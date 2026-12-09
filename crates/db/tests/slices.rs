@@ -185,6 +185,11 @@ fn conversation_writer_matches_typescript() {
 }
 
 #[test]
+fn conversation_queries_match_typescript() {
+    run("queries");
+}
+
+#[test]
 fn memory_search_and_paging_match_typescript() {
     run("memory");
 }

@@ -8,6 +8,7 @@
 
 pub mod authorizer;
 pub mod backup;
+pub mod conversation_queries;
 pub mod conversation_writer;
 pub mod endpoints;
 pub mod host;

@@ -12692,5 +12692,7021 @@
     }
    }
   ]
+ },
+ {
+  "name": "queries",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}",
+      "{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000120",
+     "commandId": "conv:1",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t1",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-09-02T09:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "Report  Final.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "text": "text of c1",
+        "createdAt": "2026-09-02T09:00:05.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "itemType": "commentary"
+       },
+       {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       {
+        "id": "w0",
+        "text": "text of w0",
+        "createdAt": "2026-09-02T08:59:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "agent_welcome"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t1"
+     },
+     "now": "2026-09-02T09:00:10.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t1",
+     "revision": 2,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "w0",
+       "text": "text of w0",
+       "createdAt": "2026-09-02T08:59:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "agent_welcome"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000122",
+     "commandId": "conv:2",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-09-02T09:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "Report  Final.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "text": "text of c1",
+        "createdAt": "2026-09-02T09:00:05.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "itemType": "commentary"
+       },
+       {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       {
+        "id": "w0",
+        "text": "text of w0",
+        "createdAt": "2026-09-02T08:59:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "agent_welcome"
+       },
+       {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       {
+        "id": "r2",
+        "text": "你好世界 and ÄPFEL",
+        "createdAt": "2026-09-02T09:10:20.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2",
+        "replyToMessageId": "u1"
+       },
+       {
+        "id": "u3",
+        "text": "steer it",
+        "createdAt": "2026-09-02T09:10:40.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "steered": true
+       },
+       {
+        "id": "r3",
+        "text": "partial",
+        "createdAt": "2026-09-02T09:10:50.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t2"
+       },
+       {
+        "id": "e1",
+        "text": "hello routine",
+        "createdAt": "2026-09-02T09:11:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "routine-event:a"
+       },
+       {
+        "id": "e2",
+        "text": "text of e2",
+        "createdAt": "2026-09-02T09:11:10.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "setting-link:b"
+       },
+       {
+        "id": "e3",
+        "text": "text of e3",
+        "createdAt": "2026-09-02T09:11:20.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "hosted-site-event:c"
+       },
+       {
+        "id": "e4",
+        "text": "hello quiet",
+        "createdAt": "2026-09-02T09:11:30.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "routine_quiet_answer"
+       },
+       {
+        "id": "e5",
+        "text": "text of e5",
+        "createdAt": "2026-09-02T09:11:40.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "itemType": "routine-run-event:d"
+       },
+       {
+        "id": "u4",
+        "text": "text of u4",
+        "createdAt": "2026-09-02T09:20:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t3",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "photo_01.png",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "notes.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "r4",
+        "text": "visual",
+        "createdAt": "2026-09-02T09:20:30.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t3",
+        "itemType": "final_answer"
+       },
+       {
+        "id": "l1",
+        "text": "no turn message",
+        "createdAt": "2026-09-02T09:21:00.000Z",
+        "author": "assistant",
+        "status": "completed"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t2"
+     },
+     "now": "2026-09-02T09:21:10.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 3,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "w0",
+       "text": "text of w0",
+       "createdAt": "2026-09-02T08:59:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "agent_welcome"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000124",
+     "commandId": "conv:3",
+     "snapshot": {
+      "agentId": "a2",
+      "threadId": "th2",
+      "activeTurnId": "t9",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "x1",
+        "text": "Hello from Beta",
+        "createdAt": "2026-09-02T09:30:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t9"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t9"
+     },
+     "now": "2026-09-02T09:30:10.000Z"
+    },
+    "result": {
+     "agentId": "a2",
+     "threadId": "th2",
+     "activeTurnId": "t9",
+     "revision": 4,
+     "messages": [
+      {
+       "id": "x1",
+       "text": "Hello from Beta",
+       "createdAt": "2026-09-02T09:30:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t9"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th3",
+     "2026-09-02T09:39:00.000Z",
+     "2026-09-02T09:39:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th4",
+     "2026-09-02T09:39:00.000Z",
+     "2026-09-02T09:39:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000126",
+     "commandId": "conv:4",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th3",
+      "activeTurnId": "t7",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "s1",
+        "text": "side thread hello",
+        "createdAt": "2026-09-02T09:40:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t7"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t7"
+     },
+     "now": "2026-09-02T09:40:10.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th3",
+     "activeTurnId": "t7",
+     "revision": 5,
+     "messages": [
+      {
+       "id": "s1",
+       "text": "side thread hello",
+       "createdAt": "2026-09-02T09:40:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t7"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000128",
+     "commandId": "conv:5",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th4",
+      "activeTurnId": "t8",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "s2",
+        "text": "archived side hello",
+        "createdAt": "2026-09-02T09:41:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t8"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t8"
+     },
+     "now": "2026-09-02T09:41:10.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th4",
+     "activeTurnId": "t8",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "s2",
+       "text": "archived side hello",
+       "createdAt": "2026-09-02T09:41:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t8"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_threads (thread_id, agent_id, legacy_task_id, origin, title, title_source, created_at, updated_at, archived_at, last_event_sequence) VALUES (?, ?, ?, 'user', 'Side', 'auto', ?, ?, ?, 0)",
+    "params": [
+     "th3",
+     "a1",
+     "task-3",
+     "2026-09-02T09:40:00.000Z",
+     "2026-09-02T09:40:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_threads (thread_id, agent_id, legacy_task_id, origin, title, title_source, created_at, updated_at, archived_at, last_event_sequence) VALUES (?, ?, ?, 'user', 'Old', 'auto', ?, ?, ?, 0)",
+    "params": [
+     "th4",
+     "a1",
+     "task-4",
+     "2026-09-02T09:41:00.000Z",
+     "2026-09-02T09:41:00.000Z",
+     "2026-09-02T09:50:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT OR REPLACE INTO projection_turns (turn_id, thread_id, status, started_at, last_event_sequence) VALUES (?, ?, 'running', ?, 5)",
+    "params": [
+     "t2",
+     "th1",
+     "2026-09-02T09:10:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT OR REPLACE INTO projection_turns (turn_id, thread_id, status, started_at, last_event_sequence) VALUES (?, ?, 'completed', ?, 3)",
+    "params": [
+     "t1",
+     "th1",
+     "2026-09-02T09:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.read",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "w0",
+       "text": "text of w0",
+       "createdAt": "2026-09-02T08:59:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "agent_welcome"
+      },
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.read",
+    "params": {
+     "agentId": "a1",
+     "threadId": null
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": null,
+     "activeTurnId": null,
+     "revision": 0,
+     "messages": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.read",
+    "params": {
+     "agentId": "a2",
+     "threadId": "th1"
+    },
+    "result": {
+     "agentId": "a2",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "revision": 0,
+     "messages": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.readTurn",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "turnId": "t2"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.latestTurnId",
+    "params": {
+     "turnIds": [
+      "t1",
+      "t2",
+      "zz"
+     ]
+    },
+    "result": "t2"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.latestTurnId",
+    "params": {
+     "turnIds": []
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.turnAssistantMessages",
+    "params": {
+     "agentId": "a1",
+     "turnId": "t2"
+    },
+    "result": [
+     {
+      "id": "r2",
+      "text": "你好世界 and ÄPFEL",
+      "createdAt": "2026-09-02T09:10:20.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t2",
+      "replyToMessageId": "u1"
+     },
+     {
+      "id": "r3",
+      "text": "partial",
+      "createdAt": "2026-09-02T09:10:50.000Z",
+      "author": "assistant",
+      "status": "streaming",
+      "turnId": "t2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.activeTurnId",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1"
+    },
+    "result": "t2"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.activeTurnId",
+    "params": {
+     "agentId": "a1",
+     "threadId": "nope"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.runningTurnIds",
+    "params": {},
+    "result": {
+     "th2": [
+      "t9"
+     ],
+     "th3": [
+      "t7"
+     ],
+     "th4": [
+      "t8"
+     ],
+     "th1": [
+      "t2"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.sentMessageStats",
+    "params": {},
+    "result": {
+     "firstSentAt": "2026-09-02T09:00:00.000Z",
+     "sentCount": 7
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.revision",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1"
+    },
+    "result": 6
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.revision",
+    "params": {
+     "agentId": "a1",
+     "threadId": null
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.runtime",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1"
+    },
+    "result": {
+     "activeTurnId": "t2",
+     "latestMessage": {
+      "id": "l1",
+      "text": "no turn message",
+      "createdAt": "2026-09-02T09:21:00.000Z",
+      "author": "assistant",
+      "status": "completed"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.runtime",
+    "params": {
+     "agentId": "a1",
+     "threadId": "nope"
+    },
+    "result": {
+     "activeTurnId": null,
+     "latestMessage": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.messages",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "messageIds": [
+      "u1",
+      "r2",
+      "zz"
+     ]
+    },
+    "result": [
+     {
+      "id": "u1",
+      "text": "text of u1",
+      "createdAt": "2026-09-02T09:00:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t1",
+      "attachments": [
+       {
+        "id": "f1",
+        "name": "Report  Final.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     {
+      "id": "r2",
+      "text": "你好世界 and ÄPFEL",
+      "createdAt": "2026-09-02T09:10:20.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t2",
+      "replyToMessageId": "u1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.messagesOfItemType",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "itemType": "final_answer"
+    },
+    "result": [
+     {
+      "id": "r4",
+      "text": "visual",
+      "createdAt": "2026-09-02T09:20:30.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t3",
+      "itemType": "final_answer"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.recoveryMessages",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2"
+    },
+    "result": [
+     {
+      "id": "r3",
+      "text": "partial",
+      "createdAt": "2026-09-02T09:10:50.000Z",
+      "author": "assistant",
+      "status": "streaming",
+      "turnId": "t2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.recoveryMessages",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": null
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9",
+      "olderCount": 14,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 12,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTo0MC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTIsImdyb3VwSWQiOiJtZXNzYWdlOmU1IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6NDAuMDAwWiIsIm9yZGluYWwiOjEyLCJtZXNzYWdlSWQiOiJlNSJ9",
+      "olderCount": 11,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTo0MC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTIsImdyb3VwSWQiOiJtZXNzYWdlOmU1IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6NDAuMDAwWiIsIm9yZGluYWwiOjEyLCJtZXNzYWdlSWQiOiJlNSJ9"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9",
+      "olderCount": 10,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9",
+      "olderCount": 9,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToxMC4wMDBaIiwiZ3JvdXBGaXJzdCI6OSwiZ3JvdXBJZCI6Im1lc3NhZ2U6ZTIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMToxMC4wMDBaIiwib3JkaW5hbCI6OSwibWVzc2FnZUlkIjoiZTIifQ",
+      "olderCount": 8,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToxMC4wMDBaIiwiZ3JvdXBGaXJzdCI6OSwiZ3JvdXBJZCI6Im1lc3NhZ2U6ZTIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMToxMC4wMDBaIiwib3JkaW5hbCI6OSwibWVzc2FnZUlkIjoiZTIifQ"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6OCwiZ3JvdXBJZCI6Im1lc3NhZ2U6ZTEiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwib3JkaW5hbCI6OCwibWVzc2FnZUlkIjoiZTEifQ",
+      "olderCount": 7,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 1,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 12,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9",
+      "olderCount": 9,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9",
+      "olderCount": 10,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 500,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 500,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e2",
+       "text": "text of e2",
+       "createdAt": "2026-09-02T09:11:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "setting-link:b"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 500,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9",
+      "olderCount": 9,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 7,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 7,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9",
+      "olderCount": 13,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 11,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTo0MC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTIsImdyb3VwSWQiOiJtZXNzYWdlOmU1IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6NDAuMDAwWiIsIm9yZGluYWwiOjEyLCJtZXNzYWdlSWQiOiJlNSJ9",
+      "olderCount": 10,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTo0MC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTIsImdyb3VwSWQiOiJtZXNzYWdlOmU1IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6NDAuMDAwWiIsIm9yZGluYWwiOjEyLCJtZXNzYWdlSWQiOiJlNSJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9",
+      "olderCount": 9,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9",
+      "olderCount": 8,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6OCwiZ3JvdXBJZCI6Im1lc3NhZ2U6ZTEiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwib3JkaW5hbCI6OCwibWVzc2FnZUlkIjoiZTEifQ",
+      "olderCount": 7,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6OCwiZ3JvdXBJZCI6Im1lc3NhZ2U6ZTEiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMTowMC4wMDBaIiwib3JkaW5hbCI6OCwibWVzc2FnZUlkIjoiZTEifQ"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 1,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9",
+      "olderCount": 11,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTMsImdyb3VwSWQiOiJ0dXJuOnQzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjA6MDAuMDAwWiIsIm9yZGluYWwiOjEzLCJtZXNzYWdlSWQiOiJ1NCJ9"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9",
+      "olderCount": 8,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMToyMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTAsImdyb3VwSWQiOiJtZXNzYWdlOmUzIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MjAuMDAwWiIsIm9yZGluYWwiOjEwLCJtZXNzYWdlSWQiOiJlMyJ9"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 3,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9",
+      "olderCount": 9,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMTozMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTEsImdyb3VwSWQiOiJtZXNzYWdlOmU0IiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MTE6MzAuMDAwWiIsIm9yZGluYWwiOjExLCJtZXNzYWdlSWQiOiJlNCJ9"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 5,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "r2"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      },
+      {
+       "id": "e1",
+       "text": "hello routine",
+       "createdAt": "2026-09-02T09:11:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-event:a"
+      },
+      {
+       "id": "e3",
+       "text": "text of e3",
+       "createdAt": "2026-09-02T09:11:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "hosted-site-event:c"
+      },
+      {
+       "id": "e4",
+       "text": "hello quiet",
+       "createdAt": "2026-09-02T09:11:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine_quiet_answer"
+      },
+      {
+       "id": "e5",
+       "text": "text of e5",
+       "createdAt": "2026-09-02T09:11:40.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "itemType": "routine-run-event:d"
+      },
+      {
+       "id": "u4",
+       "text": "text of u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3",
+       "attachments": [
+        {
+         "id": "f2",
+         "name": "photo_01.png",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        },
+        {
+         "id": "f3",
+         "name": "notes.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r4",
+       "text": "visual",
+       "createdAt": "2026-09-02T09:20:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t3",
+       "itemType": "final_answer"
+      },
+      {
+       "id": "l1",
+       "text": "no turn message",
+       "createdAt": "2026-09-02T09:21:00.000Z",
+       "author": "assistant",
+       "status": "completed"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "around",
+      "messageId": "missing"
+     },
+     "limit": 500,
+     "exclusions": {
+      "excludeSettingLinks": true
+     }
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": null,
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 5,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": null,
+     "activeTurnId": null,
+     "revision": 0,
+     "messages": [],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "latest"
+     },
+     "limit": 0,
+     "exclusions": {}
+    },
+    "result": {
+     "error": "The conversation page limit is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "!!"
+     },
+     "limit": 3,
+     "exclusions": {}
+    },
+    "result": {
+     "error": "The conversation page cursor is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoxLCJjcmVhdGVkQXQiOiIyMDI2LTA5LTAyVDA5OjEwOjIwLjAwMFoiLCJvcmRpbmFsIjowLCJtZXNzYWdlSWQiOiJyMiJ9"
+     },
+     "limit": 4,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-02T09:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "Hello World from the agent",
+       "createdAt": "2026-09-02T09:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ],
+     "references": {},
+     "pageInfo": {
+      "hasOlder": false,
+      "olderCursor": null,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.page",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "anchor": {
+      "type": "before",
+      "cursor": "eyJ2ZXJzaW9uIjoxLCJjcmVhdGVkQXQiOiIyMDI2LTA5LTAyVDA5OjEwOjIwLjAwMFoiLCJvcmRpbmFsIjo0LCJtZXNzYWdlSWQiOiJnb25lIn0"
+     },
+     "limit": 4,
+     "exclusions": {}
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "revision": 6,
+     "messages": [
+      {
+       "id": "u2",
+       "text": "hello   world 100%_done",
+       "createdAt": "2026-09-02T09:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "你好世界 and ÄPFEL",
+       "createdAt": "2026-09-02T09:10:20.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u3",
+       "text": "steer it",
+       "createdAt": "2026-09-02T09:10:40.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2",
+       "steered": true
+      },
+      {
+       "id": "r3",
+       "text": "partial",
+       "createdAt": "2026-09-02T09:10:50.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t2"
+      }
+     ],
+     "references": {
+      "u1": {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report  Final.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     },
+     "pageInfo": {
+      "hasOlder": true,
+      "olderCursor": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwib3JkaW5hbCI6NCwibWVzc2FnZUlkIjoidTIifQ",
+      "olderCount": 3,
+      "oldestAt": "2026-09-02T09:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.cursorAt",
+    "params": {
+     "threadId": "th1",
+     "messageId": "u1"
+    },
+    "result": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOTowMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MCwiZ3JvdXBJZCI6InR1cm46dDEiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOTowMDowMC4wMDBaIiwib3JkaW5hbCI6MCwibWVzc2FnZUlkIjoidTEifQ"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "u1",
+     "exclusions": {}
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "u1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "u1",
+     "exclusions": {}
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "u1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": "u1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": "u1"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.cursorAt",
+    "params": {
+     "threadId": "th1",
+     "messageId": "r2"
+    },
+    "result": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToxMDowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6NCwiZ3JvdXBJZCI6InR1cm46dDIiLCJ0dXJuUmFuayI6MywiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwOToxMDoyMC4wMDBaIiwib3JkaW5hbCI6NSwibWVzc2FnZUlkIjoicjIifQ"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "r2",
+     "exclusions": {}
+    },
+    "result": 4
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "r2",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": 4
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "r2",
+     "exclusions": {}
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "r2",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": "r2",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": "r2"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.cursorAt",
+    "params": {
+     "threadId": "th1",
+     "messageId": "l1"
+    },
+    "result": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwOToyMTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MTUsImdyb3VwSWQiOiJtZXNzYWdlOmwxIiwidHVyblJhbmsiOjAsImNyZWF0ZWRBdCI6IjIwMjYtMDktMDJUMDk6MjE6MDAuMDAwWiIsIm9yZGluYWwiOjE1LCJtZXNzYWdlSWQiOiJsMSJ9"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "l1",
+     "exclusions": {}
+    },
+    "result": 14
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "l1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": 9
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "l1",
+     "exclusions": {}
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "l1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": "l1",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": "l1"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.cursorAt",
+    "params": {
+     "threadId": "th1",
+     "messageId": "w0"
+    },
+    "result": "eyJ2ZXJzaW9uIjoyLCJncm91cFN0YXJ0IjoiMjAyNi0wOS0wMlQwODo1OTowMC4wMDBaIiwiZ3JvdXBGaXJzdCI6MywiZ3JvdXBJZCI6Im1lc3NhZ2U6dzAiLCJ0dXJuUmFuayI6MCwiY3JlYXRlZEF0IjoiMjAyNi0wOS0wMlQwODo1OTowMC4wMDBaIiwib3JkaW5hbCI6MywibWVzc2FnZUlkIjoidzAifQ"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "w0",
+     "exclusions": {}
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "w0",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "w0",
+     "exclusions": {}
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "w0",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": "w0",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.cursorAt",
+    "params": {
+     "threadId": "th1",
+     "messageId": "missing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "missing",
+     "exclusions": {}
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.countBefore",
+    "params": {
+     "threadId": "th1",
+     "messageId": "missing",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "missing",
+     "exclusions": {}
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.hasAfter",
+    "params": {
+     "threadId": "th1",
+     "messageId": "missing",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": "missing",
+     "exclusions": {
+      "excludeRoutineEvents": true,
+      "excludeRoutineRunEvents": true,
+      "excludeHostedSiteEvents": true,
+      "excludeRoutineQuietAnswers": true,
+      "excludeSettingLinks": true
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.supportedCursor",
+    "params": {
+     "threadId": "th1",
+     "through": null,
+     "exclusions": {}
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": null,
+     "limit": 2,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a2",
+       "message": {
+        "id": "x1",
+        "text": "Hello from Beta",
+        "createdAt": "2026-09-02T09:30:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t9"
+       }
+      },
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      }
+     ],
+     "total": 3,
+     "nextCursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9",
+     "limit": 2,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       }
+      }
+     ],
+     "total": 3,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": null,
+     "limit": 2,
+     "includeSideThreads": true
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "s1",
+        "text": "side thread hello",
+        "createdAt": "2026-09-02T09:40:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t7"
+       },
+       "taskId": "task-3"
+      },
+      {
+       "agentId": "a2",
+       "message": {
+        "id": "x1",
+        "text": "Hello from Beta",
+        "createdAt": "2026-09-02T09:30:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t9"
+       }
+      }
+     ],
+     "total": 4,
+     "nextCursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9",
+     "limit": 2,
+     "includeSideThreads": true
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      },
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       }
+      }
+     ],
+     "total": 4,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "HELLO world",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      },
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       }
+      }
+     ],
+     "total": 2,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello   world",
+     "agentId": "a1",
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      },
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "r1",
+        "text": "Hello World from the agent",
+        "createdAt": "2026-09-02T09:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       }
+      }
+     ],
+     "total": 2,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "100%_",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      }
+     ],
+     "total": 1,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "%",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "u2",
+        "text": "hello   world 100%_done",
+        "createdAt": "2026-09-02T09:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       }
+      }
+     ],
+     "total": 1,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "你好",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "message": {
+        "id": "r2",
+        "text": "你好世界 and ÄPFEL",
+        "createdAt": "2026-09-02T09:10:20.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2",
+        "replyToMessageId": "u1"
+       }
+      }
+     ],
+     "total": 1,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "äpfel",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "ÄPFEL",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "   ",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "text of",
+     "agentId": "a2",
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "routine",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "quiet",
+     "agentId": null,
+     "cursor": null,
+     "limit": 10,
+     "includeSideThreads": false
+    },
+    "result": {
+     "results": [],
+     "total": 0,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": "bad",
+     "limit": 2,
+     "includeSideThreads": false
+    },
+    "result": {
+     "error": "The conversation search cursor is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchMessages",
+    "params": {
+     "query": "hello",
+     "agentId": null,
+     "cursor": null,
+     "limit": 0,
+     "includeSideThreads": false
+    },
+    "result": {
+     "error": "The conversation page limit is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "",
+     "cursor": null,
+     "limit": 2
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "attachment": {
+        "id": "f3",
+        "name": "notes.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      },
+      {
+       "agentId": "a1",
+       "messageId": "u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "attachment": {
+        "id": "f2",
+        "name": "photo_01.png",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "",
+     "cursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjJ9",
+     "limit": 2
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "attachment": {
+        "id": "f1",
+        "name": "Report  Final.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "report final",
+     "cursor": null,
+     "limit": 5
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "attachment": {
+        "id": "f1",
+        "name": "Report  Final.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "PHOTO_",
+     "cursor": null,
+     "limit": 5
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "attachment": {
+        "id": "f2",
+        "name": "photo_01.png",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "txt",
+     "cursor": null,
+     "limit": 1
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u4",
+       "createdAt": "2026-09-02T09:20:00.000Z",
+       "attachment": {
+        "id": "f3",
+        "name": "notes.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjF9"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "txt",
+     "cursor": "eyJ2ZXJzaW9uIjoxLCJvZmZzZXQiOjF9",
+     "limit": 1
+    },
+    "result": {
+     "results": [
+      {
+       "agentId": "a1",
+       "messageId": "u1",
+       "createdAt": "2026-09-02T09:00:00.000Z",
+       "attachment": {
+        "id": "f1",
+        "name": "Report  Final.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.queries.searchFiles",
+    "params": {
+     "query": "%",
+     "cursor": null,
+     "limit": 5
+    },
+    "result": {
+     "results": [],
+     "nextCursor": null
+    }
+   }
+  ]
  }
 ]

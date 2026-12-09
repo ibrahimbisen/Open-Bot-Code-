@@ -77,6 +77,25 @@ pub const METHODS: &[&str] = &[
     "db:threads.writer.persistChanges",
     "db:threads.writer.deleteHistory",
     "db:threads.writer.upsertProviderHistory",
+    "db:threads.queries.read",
+    "db:threads.queries.readTurn",
+    "db:threads.queries.latestTurnId",
+    "db:threads.queries.turnAssistantMessages",
+    "db:threads.queries.activeTurnId",
+    "db:threads.queries.runningTurnIds",
+    "db:threads.queries.sentMessageStats",
+    "db:threads.queries.revision",
+    "db:threads.queries.runtime",
+    "db:threads.queries.messages",
+    "db:threads.queries.messagesOfItemType",
+    "db:threads.queries.recoveryMessages",
+    "db:threads.queries.page",
+    "db:threads.queries.cursorAt",
+    "db:threads.queries.countBefore",
+    "db:threads.queries.hasAfter",
+    "db:threads.queries.supportedCursor",
+    "db:threads.queries.searchMessages",
+    "db:threads.queries.searchFiles",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
@@ -738,6 +757,7 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
         }
+        other if other.starts_with("queries.") => conversation_queries_call(db, other, input),
         other if other.starts_with("sessions.") || other.starts_with("storage.") || other.starts_with("history.") || other.starts_with("writer.") => {
             thread_misc_call(db, other, input)
         }
@@ -851,5 +871,49 @@ fn thread_misc_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
         "history.read" => to_json(&tm::read_agent_history(conn, p.agent_id.as_deref().unwrap_or(""), &p.thread_id, &p.selection)?),
         "history.turnTrace" => to_json(&tm::turn_trace(conn, &p.thread_id, &p.turn_id)?),
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+    }
+}
+
+/// Thread piece 5 (WIP, not routed from TypeScript yet): conversation reads.
+fn conversation_queries_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    use crate::conversation_queries as q;
+    let conn = db.connection();
+    let text = |key: &str| input.get(key).and_then(Value::as_str);
+    let int = |key: &str, default: i64| input.get(key).and_then(Value::as_i64).unwrap_or(default);
+    let agent = text("agentId").unwrap_or("");
+    let thread = text("threadId");
+    let strings = |key: &str| -> Vec<String> {
+        input.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+    };
+    let exclusions = input.get("exclusions").cloned().unwrap_or(Value::Null);
+    let op = op.strip_prefix("queries.").unwrap_or(op);
+    match op {
+        "read" => Ok(q::read_conversation(conn, agent, thread)?),
+        "readTurn" => Ok(q::read_turn_conversation(conn, agent, thread.unwrap_or(""), text("turnId").unwrap_or(""))?),
+        "latestTurnId" => to_json(&q::read_latest_turn_id(conn, &strings("turnIds"))?),
+        "turnAssistantMessages" => to_json(&q::read_turn_assistant_messages(conn, agent, text("turnId").unwrap_or(""))?),
+        "activeTurnId" => to_json(&q::read_active_turn_id(conn, agent, thread)?),
+        "runningTurnIds" => Ok(q::read_running_turn_ids(conn)?),
+        "sentMessageStats" => Ok(q::read_sent_message_stats(conn)?),
+        "revision" => to_json(&q::read_conversation_revision(conn, agent, thread)?),
+        "runtime" => Ok(q::read_conversation_runtime(conn, agent, thread)?),
+        "messages" => to_json(&q::read_conversation_messages(conn, agent, thread, &strings("messageIds"))?),
+        "messagesOfItemType" => to_json(&q::read_messages_of_item_type(conn, agent, thread.unwrap_or(""), text("itemType").unwrap_or(""))?),
+        "recoveryMessages" => to_json(&q::read_recovery_messages(conn, agent, thread, text("activeTurnId"))?),
+        "page" => Ok(q::read_conversation_page(conn, agent, thread, input.get("anchor").unwrap_or(&Value::Null), int("limit", 0), &exclusions)?),
+        "cursorAt" => to_json(&q::conversation_cursor_at(conn, thread.unwrap_or(""), text("messageId").unwrap_or(""))?),
+        "countBefore" => to_json(&q::conversation_count_before(conn, thread.unwrap_or(""), text("messageId").unwrap_or(""), &exclusions)?),
+        "hasAfter" => to_json(&q::conversation_has_after(conn, thread.unwrap_or(""), text("messageId").unwrap_or(""), &exclusions)?),
+        "supportedCursor" => to_json(&q::supported_conversation_cursor(conn, thread.unwrap_or(""), text("through"), &exclusions)?),
+        "searchMessages" => Ok(q::search_conversation_messages(
+            conn,
+            text("query").unwrap_or(""),
+            text("agentId"),
+            text("cursor"),
+            int("limit", 0),
+            input.get("includeSideThreads").and_then(Value::as_bool).unwrap_or(false),
+        )?),
+        "searchFiles" => Ok(q::search_conversation_files(conn, text("query").unwrap_or(""), text("cursor"), int("limit", 0))?),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.queries.{op}"), reason: None }),
     }
 }

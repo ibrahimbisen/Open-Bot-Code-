@@ -143,6 +143,19 @@ fn is_identifier(value: Option<&Value>) -> bool {
     value.and_then(Value::as_str).is_some_and(|s| !s.is_empty() && js_len(s) <= 128)
 }
 
+/// `isAttachmentSummary` (packages/contracts/src/ipc-attachments.ts).
+pub fn is_conversation_attachment(value: &Value) -> bool {
+    let Some(map) = value.as_object() else { return false };
+    let bounded = |key: &str, max: usize| map.get(key).and_then(Value::as_str).is_some_and(|s| js_len(s) <= max);
+    is_identifier(map.get("id"))
+        && bounded("name", 255)
+        && map.get("size").and_then(Value::as_f64).is_some_and(|n| n.is_finite() && n >= 0.0)
+        && matches!(map.get("kind").and_then(Value::as_str), Some("image" | "file"))
+        && bounded("mimeType", 255)
+        && matches!(map.get("previewKind").and_then(Value::as_str), Some("image" | "pdf" | "text" | "none"))
+        && map.get("previewUrl").is_some_and(|v| v.is_null() || v.as_str().is_some_and(|s| js_len(s) <= 2048))
+}
+
 /// The top-level checks of `isConversationMessage`. DELIBERATE GAP: the nested optional fields (attachments,
 /// exchange, plan, subagents, memoryChanges, uiBlock, trace, ...) are not validated; rows are written by the
 /// validated writer, so only corrupted rows differ (TypeScript throws, Rust returns the row).

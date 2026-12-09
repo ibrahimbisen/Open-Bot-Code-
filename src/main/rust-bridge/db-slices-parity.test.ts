@@ -1672,6 +1672,281 @@ async function writerScenario(): Promise<Scenario> {
   }
 }
 
+async function queriesScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-09-02T${time}.000Z`;
+    const tick = (time: string) => {
+      vi.setSystemTime(new Date(at(time)));
+      return at(time);
+    };
+    const a1 = agent("a1", "Alpha", { provider: "claude", model: "claude-sonnet-5-5", threadId: "th1" });
+    const a2 = agent("a2", "Beta", { provider: "codex", model: "gpt-5", threadId: "th2" });
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: [JSON.stringify(a1), JSON.stringify(a2)],
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents: [a1, a2] }),
+      },
+      () => database.replaceAgents("roster:1", [a1, a2] as never, "agents.synced"),
+    );
+    const message = (id: string, author: string, time: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      text: `text of ${id}`,
+      createdAt: at(time),
+      author,
+      status: "completed",
+      ...extra,
+    });
+    const file = (id: string, name: string) => ({
+      id,
+      name,
+      size: 3,
+      kind: "file",
+      mimeType: "text/plain",
+      previewKind: "text",
+      previewUrl: null,
+    });
+    let commands = 0;
+    const persist = (agentId: string, threadId: string, active: string | null, messages: unknown[], time: string) => {
+      const now = tick(time);
+      commands += 1;
+      const commandId = `conv:${commands}`;
+      const snapshot = { agentId, threadId, activeTurnId: active, revision: 0, messages };
+      const activity = database.connection
+        .prepare("SELECT activity_id FROM projection_thread_activities ORDER BY rowid DESC LIMIT 1")
+        .get() as { activity_id: string } | undefined;
+      void activity;
+      const result = json(database.persistConversation(snapshot as never, "turn.updated", { turnId: active }, commandId));
+      const newestActivity = database.connection
+        .prepare("SELECT activity_id FROM projection_thread_activities ORDER BY rowid DESC LIMIT 1")
+        .get() as { activity_id: string } | undefined;
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.writer.persistConversation",
+        params: {
+          activityId: newestActivity?.activity_id ?? "",
+          commandId,
+          snapshot,
+          eventType: "turn.updated",
+          payload: { turnId: active },
+          now,
+        },
+        result,
+      });
+    };
+    const q = (method: string, params: Record<string, unknown>, run: () => unknown) =>
+      recorder.call(`db:threads.queries.${method}`, params, run);
+
+    // Thread th1: three turns, a steered second user message, markers, a reply reference, files.
+    persist(
+      "a1",
+      "th1",
+      "t1",
+      [
+        message("u1", "user", "09:00:00", { turnId: "t1", attachments: [file("f1", "Report  Final.txt")] }),
+        message("c1", "assistant", "09:00:05", { turnId: "t1", itemType: "commentary" }),
+        message("r1", "assistant", "09:00:09", { turnId: "t1", text: "Hello World from the agent" }),
+        message("w0", "assistant", "08:59:00", { itemType: "agent_welcome" }),
+      ],
+      "09:00:10",
+    );
+    persist(
+      "a1",
+      "th1",
+      "t2",
+      [
+        message("u1", "user", "09:00:00", { turnId: "t1", attachments: [file("f1", "Report  Final.txt")] }),
+        message("c1", "assistant", "09:00:05", { turnId: "t1", itemType: "commentary" }),
+        message("r1", "assistant", "09:00:09", { turnId: "t1", text: "Hello World from the agent" }),
+        message("w0", "assistant", "08:59:00", { itemType: "agent_welcome" }),
+        message("u2", "user", "09:10:00", { turnId: "t2", text: "hello   world 100%_done" }),
+        message("r2", "assistant", "09:10:20", { turnId: "t2", text: "\u4f60\u597d\u4e16\u754c and \u00c4PFEL", replyToMessageId: "u1" }),
+        message("u3", "user", "09:10:40", { turnId: "t2", steered: true, text: "steer it" }),
+        message("r3", "assistant", "09:10:50", { turnId: "t2", status: "streaming", text: "partial" }),
+        message("e1", "assistant", "09:11:00", { itemType: "routine-event:a", text: "hello routine" }),
+        message("e2", "assistant", "09:11:10", { itemType: "setting-link:b" }),
+        message("e3", "assistant", "09:11:20", { itemType: "hosted-site-event:c" }),
+        message("e4", "assistant", "09:11:30", { itemType: "routine_quiet_answer", text: "hello quiet" }),
+        message("e5", "assistant", "09:11:40", { itemType: "routine-run-event:d" }),
+        message("u4", "user", "09:20:00", { turnId: "t3", attachments: [file("f2", "photo_01.png"), file("f3", "notes.txt")] }),
+        message("r4", "assistant", "09:20:30", { turnId: "t3", itemType: "final_answer", text: "visual", }),
+        message("l1", "assistant", "09:21:00", { text: "no turn message" }),
+      ],
+      "09:21:10",
+    );
+    persist("a2", "th2", "t9", [message("x1", "user", "09:30:00", { turnId: "t9", text: "Hello from Beta" })], "09:30:10");
+    for (const side of ["th3", "th4"]) {
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'T', NULL, ?, ?, 0)",
+        side,
+        at("09:39:00"),
+        at("09:39:00"),
+      );
+    }
+    persist("a1", "th3", "t7", [message("s1", "user", "09:40:00", { turnId: "t7", text: "side thread hello" })], "09:40:10");
+    persist("a1", "th4", "t8", [message("s2", "user", "09:41:00", { turnId: "t8", text: "archived side hello" })], "09:41:10");
+    recorder.sql(
+      "INSERT INTO projection_agent_threads (thread_id, agent_id, legacy_task_id, origin, title, title_source, created_at, updated_at, archived_at, last_event_sequence) VALUES (?, ?, ?, 'user', 'Side', 'auto', ?, ?, ?, 0)",
+      "th3", "a1", "task-3", at("09:40:00"), at("09:40:00"), null,
+    );
+    recorder.sql(
+      "INSERT INTO projection_agent_threads (thread_id, agent_id, legacy_task_id, origin, title, title_source, created_at, updated_at, archived_at, last_event_sequence) VALUES (?, ?, ?, 'user', 'Old', 'auto', ?, ?, ?, 0)",
+      "th4", "a1", "task-4", at("09:41:00"), at("09:41:00"), at("09:50:00"),
+    );
+    recorder.sql(
+      "INSERT OR REPLACE INTO projection_turns (turn_id, thread_id, status, started_at, last_event_sequence) VALUES (?, ?, 'running', ?, 5)",
+      "t2", "th1", at("09:10:00"),
+    );
+    recorder.sql(
+      "INSERT OR REPLACE INTO projection_turns (turn_id, thread_id, status, started_at, last_event_sequence) VALUES (?, ?, 'completed', ?, 3)",
+      "t1", "th1", at("09:00:00"),
+    );
+
+    q("read", { agentId: "a1", threadId: "th1" }, () => database.readConversation("a1", "th1"));
+    q("read", { agentId: "a1", threadId: null }, () => database.readConversation("a1", null));
+    q("read", { agentId: "a2", threadId: "th1" }, () => database.readConversation("a2", "th1"));
+    q("readTurn", { agentId: "a1", threadId: "th1", turnId: "t2" }, () => database.readTurnConversation("a1", "th1", "t2"));
+    q("latestTurnId", { turnIds: ["t1", "t2", "zz"] }, () => database.readLatestTurnId(["t1", "t2", "zz"]));
+    q("latestTurnId", { turnIds: [] }, () => database.readLatestTurnId([]));
+    q("turnAssistantMessages", { agentId: "a1", turnId: "t2" }, () => database.readTurnAssistantMessages("a1", "t2"));
+    q("activeTurnId", { agentId: "a1", threadId: "th1" }, () => database.readActiveTurnId("a1", "th1"));
+    q("activeTurnId", { agentId: "a1", threadId: "nope" }, () => database.readActiveTurnId("a1", "nope"));
+    q("runningTurnIds", {}, () => Object.fromEntries(database.readRunningTurnIds()));
+    q("sentMessageStats", {}, () => database.readSentMessageStats());
+    q("revision", { agentId: "a1", threadId: "th1" }, () => database.readConversationRevision("a1", "th1"));
+    q("revision", { agentId: "a1", threadId: null }, () => database.readConversationRevision("a1", null));
+    q("runtime", { agentId: "a1", threadId: "th1" }, () => database.readConversationRuntime("a1", "th1"));
+    q("runtime", { agentId: "a1", threadId: "nope" }, () => database.readConversationRuntime("a1", "nope"));
+    q("messages", { agentId: "a1", threadId: "th1", messageIds: ["u1", "r2", "zz"] }, () =>
+      database.readConversationMessages("a1", "th1", ["u1", "r2", "zz"]),
+    );
+    q("messagesOfItemType", { agentId: "a1", threadId: "th1", itemType: "final_answer" }, () =>
+      database.readConversationMessagesOfItemType("a1", "th1", "final_answer"),
+    );
+    q("recoveryMessages", { agentId: "a1", threadId: "th1", activeTurnId: "t2" }, () =>
+      database.readConversationRecoveryMessages("a1", "th1", "t2"),
+    );
+    q("recoveryMessages", { agentId: "a1", threadId: "th1", activeTurnId: null }, () =>
+      database.readConversationRecoveryMessages("a1", "th1", null),
+    );
+
+    const exclusionSets = [
+      {},
+      { excludeRoutineEvents: true, excludeRoutineRunEvents: true, excludeHostedSiteEvents: true, excludeRoutineQuietAnswers: true, excludeSettingLinks: true },
+      { excludeSettingLinks: true },
+    ];
+    for (const exclusions of exclusionSets) {
+      for (const limit of [1, 3, 5, 500]) {
+        const page = (anchor: unknown) =>
+          q("page", { agentId: "a1", threadId: "th1", anchor, limit, exclusions }, () =>
+            database.readConversationPage("a1", "th1", anchor as never, limit, exclusions),
+          ) as { pageInfo?: { olderCursor?: string | null } };
+        const latest = page({ type: "latest" });
+        let cursor = latest.pageInfo?.olderCursor ?? null;
+        for (let depth = 0; cursor && depth < 6; depth += 1) {
+          const next = page({ type: "before", cursor });
+          cursor = next.pageInfo?.olderCursor ?? null;
+        }
+        page({ type: "around", messageId: "r2" });
+        page({ type: "around", messageId: "missing" });
+      }
+    }
+    q("page", { agentId: "a1", threadId: null, anchor: { type: "latest" }, limit: 5, exclusions: {} }, () =>
+      database.readConversationPage("a1", null, { type: "latest" }, 5, {}),
+    );
+    q("page", { agentId: "a1", threadId: "th1", anchor: { type: "latest" }, limit: 0, exclusions: {} }, () =>
+      database.readConversationPage("a1", "th1", { type: "latest" }, 0, {}),
+    );
+    q("page", { agentId: "a1", threadId: "th1", anchor: { type: "before", cursor: "!!" }, limit: 3, exclusions: {} }, () =>
+      database.readConversationPage("a1", "th1", { type: "before", cursor: "!!" }, 3, {}),
+    );
+    const v1 = Buffer.from(
+      JSON.stringify({ version: 1, createdAt: at("09:10:20"), ordinal: 0, messageId: "r2" }),
+      "utf8",
+    ).toString("base64url");
+    q("page", { agentId: "a1", threadId: "th1", anchor: { type: "before", cursor: v1 }, limit: 4, exclusions: {} }, () =>
+      database.readConversationPage("a1", "th1", { type: "before", cursor: v1 }, 4, {}),
+    );
+    const v1Missing = Buffer.from(
+      JSON.stringify({ version: 1, createdAt: at("09:10:20"), ordinal: 4, messageId: "gone" }),
+      "utf8",
+    ).toString("base64url");
+    q("page", { agentId: "a1", threadId: "th1", anchor: { type: "before", cursor: v1Missing }, limit: 4, exclusions: {} }, () =>
+      database.readConversationPage("a1", "th1", { type: "before", cursor: v1Missing }, 4, {}),
+    );
+
+    for (const id of ["u1", "r2", "l1", "w0", "missing"]) {
+      q("cursorAt", { threadId: "th1", messageId: id }, () => database.conversationCursorAt("th1", id));
+      q("countBefore", { threadId: "th1", messageId: id, exclusions: {} }, () => database.conversationCountBefore("th1", id));
+      q("countBefore", { threadId: "th1", messageId: id, exclusions: exclusionSets[1] }, () =>
+        database.conversationCountBefore("th1", id, exclusionSets[1]),
+      );
+      q("hasAfter", { threadId: "th1", messageId: id, exclusions: {} }, () => database.conversationHasAfter("th1", id));
+      q("hasAfter", { threadId: "th1", messageId: id, exclusions: exclusionSets[1] }, () =>
+        database.conversationHasAfter("th1", id, exclusionSets[1]),
+      );
+      q("supportedCursor", { threadId: "th1", through: id, exclusions: exclusionSets[1] }, () =>
+        database.supportedConversationCursor("th1", id, exclusionSets[1]),
+      );
+    }
+    q("supportedCursor", { threadId: "th1", through: null, exclusions: {} }, () =>
+      database.supportedConversationCursor("th1", null),
+    );
+
+    const searches: [string, string | undefined, string | undefined, number, boolean][] = [
+      ["hello", undefined, undefined, 2, false],
+      ["hello", undefined, undefined, 2, true],
+      ["HELLO world", undefined, undefined, 10, false],
+      ["hello   world", "a1", undefined, 10, false],
+      ["100%_", undefined, undefined, 10, false],
+      ["%", undefined, undefined, 10, false],
+      ["\u4f60\u597d", undefined, undefined, 10, false],
+      ["\u00e4pfel", undefined, undefined, 10, false],
+      ["\u00c4PFEL", undefined, undefined, 10, false],
+      ["   ", undefined, undefined, 10, false],
+      ["text of", "a2", undefined, 10, false],
+      ["routine", undefined, undefined, 10, false],
+      ["quiet", undefined, undefined, 10, false],
+    ];
+    for (const [query, agentId, cursor, limit, side] of searches) {
+      const params = { query, agentId: agentId ?? null, cursor: cursor ?? null, limit, includeSideThreads: side };
+      const first = q("searchMessages", params, () =>
+        database.searchConversationMessages(query, agentId, cursor, limit, side),
+      ) as { nextCursor?: string | null };
+      if (first.nextCursor) {
+        const next = first.nextCursor;
+        q("searchMessages", { ...params, cursor: next }, () =>
+          database.searchConversationMessages(query, agentId, next, limit, side),
+        );
+      }
+    }
+    q("searchMessages", { query: "hello", agentId: null, cursor: "bad", limit: 2, includeSideThreads: false }, () =>
+      database.searchConversationMessages("hello", undefined, "bad", 2, false),
+    );
+    q("searchMessages", { query: "hello", agentId: null, cursor: null, limit: 0, includeSideThreads: false }, () =>
+      database.searchConversationMessages("hello", undefined, undefined, 0, false),
+    );
+    for (const [query, limit] of [["", 2], ["report final", 5], ["PHOTO_", 5], ["txt", 1], ["%", 5]] as const) {
+      const first = q("searchFiles", { query, cursor: null, limit }, () =>
+        database.searchConversationFiles(query, undefined, limit),
+      ) as { nextCursor?: string | null };
+      if (first.nextCursor) {
+        const next = first.nextCursor;
+        q("searchFiles", { query, cursor: next, limit }, () => database.searchConversationFiles(query, next, limit));
+      }
+    }
+    return { name: "queries", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -1682,6 +1957,7 @@ async function build(): Promise<Scenario[]> {
     await threadMessagesScenario(),
     await threadMiscScenario(),
     await writerScenario(),
+    await queriesScenario(),
   ];
 }
 
