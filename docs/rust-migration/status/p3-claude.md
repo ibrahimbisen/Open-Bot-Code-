@@ -19,12 +19,11 @@ Branch `rust-rewrite`. Everything is behind `CODEBOT_RUST_CLAUDE` (off). Nothing
 
 ## Not done / next (in order)
 1. **Transcript scan** (`claudeHistoryReader`, `scanClaudeHistory`, `emitTurnFragments`, `selectConversation`, `populateTurnMetadata`, `resume` points): the SQLite-indexed incremental reader of `<config>/projects/*/<id>.jsonl` (about 800 lines of claude-history.ts, needs `rusqlite`/db crate access and the tool-call item shapes). Only the pure message->fragment conversion is ported. The TS keeps working; port it when the DB crate exposes a plain SQLite handle for temp index files.
-2. Container spawn (`spawnClaudeInContainer`) and launcher spawn (`spawnClaudeThroughLauncher`): TS fallback via `hostSpawnable: false`.
-3. `claudeAccountEnvironment` (account stores), `claudeFlagSettings`, `writeClaudeFlagSettings`, MCP config file writing stay in TS; they feed the options the adapter serializes. Port when the account stores move to Rust. The folder-lock PreToolUse hooks (`claudeLockHooks`) stay in TS on purpose (forwarded as `hook_callback`).
-4. Not ported (small, app state): `ClaudeSessionAliases` (aliases file), `claude-command-plugins.ts` (plugin symlink dirs), `claude-command-probe.ts` (probe options), `claude-stored-sign-in.ts`, `claude-session-resume.ts` (needs the thread DB). The SDK `listSessions` path of `listClaudeSessions` is covered by `sessions.rs` only approximately (no golden against the SDK).
-5. Custom-command folder order uses an approximate `localeCompare` (case-insensitive, punctuation < digits < letters); differs from ICU only for unusual names. Paths over 200 chars (CLI hashes the folder name) not handled in `project_dir_name`.
-6. SDK version drift: `spawn_plan.rs` is a port of SDK 0.3.309; rerun `claude-spawn.test.ts` when the SDK is bumped.
-7. Windows code path untested (see Done 7).
+2. `claudeAccountEnvironment` (account stores), `claudeFlagSettings`, `writeClaudeFlagSettings`, MCP config file writing stay in TS on purpose: they read app state (account stores, settings files) and feed the options that the adapter sends to the host. The host gets the result in `options.env`/`settings` and treats it like the SDK (checked, see the eighth run). The folder-lock PreToolUse hooks (`claudeLockHooks`) stay in TS on purpose (forwarded as `hook_callback`).
+3. Not ported (small, app state): `ClaudeSessionAliases` (aliases file), `claude-command-plugins.ts` (plugin symlink dirs), `claude-command-probe.ts` (probe options), `claude-stored-sign-in.ts`, `claude-session-resume.ts` (needs the thread DB).
+4. SDK `listSessions` parts that are not ported (see the eighth run): the ancestor walk for network shares reached through symbolic links, `Date.parse` of a date-time with no zone (local time; gives no `createdAt` here), lone UTF-16 surrogates in JSON strings (U+FFFD here).
+5. SDK version drift: `spawn_plan.rs` and `sessions.rs` are ports of SDK 0.3.309; rerun `claude-spawn.test.ts` and `claude-sessions.test.ts` when the SDK is bumped.
+6. Windows: the code compiles for `x86_64-pc-windows-msvc` (`cargo check`), but it did not run on Windows.
 
 ## Wiring patch
 Nothing left to apply for the Claude client (see Done 10). To use the ported slash/history modules from the app later they need new host methods (`claude:slash*`, `claude:history*`) in `bin/claude-host.rs`, which no TS caller uses yet.
@@ -47,3 +46,34 @@ export PATH=$HOME/.nvm/versions/node/v24.22.2/bin:$PATH
 $L node node_modules/vitest/vitest.mjs run src/main/rust-bridge/claude          # needs the binaries above (20 pass, 1 live skipped)
 CLAUDE_LIVE=1 CLAUDE_BIN=$HOME/.local/bin/claude $L node node_modules/vitest/vitest.mjs run src/main/rust-bridge/claude-host.test.ts   # tiny haiku turn
 ```
+
+## Eighth run (CLIENT stream): launch, slash listings, account env
+
+Flag `CODEBOT_RUST_CLAUDE` stays off by default. The TS path is unchanged when it is off.
+
+Done:
+1. Launch: the host starts every query itself. `launch.rs` ports `cliSpawnTarget` (Windows `.cmd`/`.bat` through `cmd.exe`, quoting like Node) and `containerExecTarget` (lock containers, `hostLaunch.container`); endpoint `claude:launch`. `process.rs` starts the child (Windows: `CREATE_NO_WINDOW`, tree kill), keeps the stderr tail (split UTF-8 safe) and gives the SDK exit errors (code, signal). The adapter no longer sends container or launcher queries to the SDK (`hostSpawnable` is gone). Tests: `claude-spawn.test.ts` cases 7 and 8 (host process equals `cliSpawnTarget`/`containerExecTarget` for all platforms and ComSpec values), `tests/process.rs`, `claude-host.test.ts` crash parity (exit error text and fields equal the SDK).
+2. Windows: `cargo check -p codebot-claude --target x86_64-pc-windows-msvc` is clean.
+3. Slash listings, exact:
+   - `sessions.rs` is a port of the SDK `listSessions` (SDK 0.3.309, `includeWorktrees: false`, files under `<config>/projects`): folder names (sanitized path per UTF-16 unit, more than 200 characters gets the CLI hash, `CLAUDE_CODE_PROJECT_DIR_NAME` when `CLAUDE_CONFIG_DIR` is set, other folders with the same 200-character prefix when a session in them ran in the project), sort and paging, head/tail reads of 64 KiB (no symbolic links), `continued-in` sessions, `custom-title.json`, title fields, first prompt rules (commands, bash input, pasted blocks, media), relocated and moved sessions, tags, dates.
+   - Golden from the real SDK: `crates/claude/tests/fixtures/sdk-sessions.json` (51 files, 6 runs, recorded by `src/main/rust-bridge/claude-sessions.test.ts`, `RECORD_CLAUDE_SESSIONS=1` rewrites it). `cargo test --test sdk_sessions` replays it (SDK rows and the app rows of `listClaudeSessions`). The scratch path is padded to 150 bytes in both tests, so file sizes match on any machine.
+   - Custom command order: ICU collation (`icu_collator`), the same as V8 `localeCompare`; the host gets the app's default locale. New golden case with punctuation, digits, accents and case in `slash.json`.
+   - Host endpoints `claude:customListing` and `claude:sessions.list` (listed in `claude-control-protocol.md`).
+   - TS call sites: `ClaudeAgentClient` asks the host for `SLASH_COMMANDS_CUSTOM_METHOD` and `CLAUDE_SESSIONS_LIST_METHOD` when its query factory is the Rust one (`claudeHostListings`/`withClaudeHostListings` in `claude.ts`). The SDK `listSessions` env (`CLAUDE_CONFIG_DIR`, home, `CLAUDE_CODE_PROJECT_DIR_NAME`) is read from the app process per request. Test: `claude-sessions.test.ts` compares host and TS answers through two real `ClaudeAgentClient`s.
+4. Account env: `claude-spawn.test.ts` case 6 also builds options with an account environment (config folder, gateway URL and token, `NODE_OPTIONS`, subagent model); the CLI command, env and `initialize` through the host equal the SDK ones.
+5. Docs: the host endpoint list moved from the top of `host.rs` to `claude-control-protocol.md` (the repo rule forbids new code comments; comments added in this stream were removed).
+
+Requests (written in `integration-health.md`):
+- CORE2: `rustClaudeQuery` in `rust-bridge/index.ts` still passes a `fallback` that never runs (no `shouldFallback`) and its doc text says that containers, launchers and Windows go to the SDK. Remove the `fallback` (and the text); then this stream removes `fallback`/`shouldFallback` from `RustClaudeFactoryOptions`.
+- CORE2: Cargo.lock: `codebot-claude` now depends on `regex`, `unicode-normalization`, `icu_collator`, `icu_locale_core` (all in the lock already).
+
+Tests (this run):
+```
+export CARGO_TARGET_DIR=$HOME/Developer/.cargo-target-obc PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH
+L=~/Developer/heavy-lock.sh
+$L cargo test -p codebot-claude --offline        # all test targets pass (lib 18 tests, sdk_sessions 2, slash 5)
+$L cargo build -p codebot-claude --bins --offline
+export CODEBOT_CLAUDE_HOST_BIN=$CARGO_TARGET_DIR/debug/claude-host CODEBOT_CLAUDE_PROBE_BIN=$CARGO_TARGET_DIR/debug/claude-probe
+$L node node_modules/vitest/vitest.mjs run src/main/rust-bridge/claude-sessions.test.ts src/main/rust-bridge/claude-slash.test.ts src/main/rust-bridge/claude-spawn.test.ts src/main/rust-bridge/claude-host.test.ts
+```
+

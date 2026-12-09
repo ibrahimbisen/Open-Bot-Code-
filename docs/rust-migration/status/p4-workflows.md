@@ -59,3 +59,81 @@ for f in record-workflows record-routines record-routines-db record-walk record-
 ```
 `record-routines-db` must run after `record-routines` (it reads its scenarios).
 Commits used `--no-verify` (biome missing).
+
+## Finish session (worker TEAM+WF): scheduler, timer, engine
+
+All pure, sync or tokio, no db dependency (`codebot-db` depends on this crate, so the db side implements the traits below).
+
+- `src/scheduler.rs`: `RoutineScheduler.processDue` and `nextDueAt` (`routine-scheduler.ts`). `process_due(backend, hooks, now_ms, active)`: `once` routines queue at their own time; others collapse missed occurrences, skip while a run is open ("Skipped: the last run had not finished") or when the usage limit is hit under the `skip` policy, else create a run and advance the trigger. Traits: `RoutineBackend` (due, next_due_at, get, create_run, complete_trigger, skip_occurrences, advance_trigger) and `SchedulerHooks` (excluded_agents, usage_limited, has_live_run, state_changed, emit_error, enqueue_run). `MemoryRoutineBackend` is the fake. 10 unit tests.
+- `src/timer.rs`: `RoutineTimer` (`routine-timer.ts`): one task, arms a sleep to the earliest due time (cap and minimum refire gap from `routines.rs`), `suspend/resume`, `hold/release`, `stop().await`. `DueSource` trait. 8 tests with a paused tokio clock.
+- `src/engine.rs`: the `advance` loop of `workflows.ts` on `graph.rs` (walk) and `runstore.rs` (rows): next actions, step rows with request id and sources, skip, wait, approval, stopping, final run status, `RunEnd`. The text of a step input, the agent id, and the work of a step stay behind the `StepRunner` trait (they need templates, agents, model providers). `RunView` trait gives the reads; `MemoryRunStore` implements it. `tests/engine.rs` (8 tests).
+
+### Core registrations / wiring needed (CORE-SHELL and DB)
+- Implement `scheduler::RoutineBackend` over `codebot_db::routines::RoutineStore` (`due`, `create_run`, `skip_occurrences`, `advance_trigger`, `complete_trigger`, `next_due_at` exist there) and `SchedulerHooks` over the mailbox and runtime. Start `RoutineTimer::start(...)` under the core supervisor and call `arm()` after routine writes. This is the "routine-store + scheduler in Rust" call site; it is not registered anywhere yet.
+- `workflows:*` pure methods are already registered (`register_workflows`). TS adapter `workflows.ts`: `workflowsApi` now takes any `WorkflowsRpc`, so `getRustBridge()` works without the probe child (test added).
+
+### Not done
+See "Second finish session" below for what was added after this list (the plan runner and the project service rules).
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-workflows --offline` and `cargo clippy -p codebot-workflows --offline --all-targets`.
+
+## Second finish session (worker TEAM+WF): engine plan, project service rules
+
+Nothing here is committed yet (the coordinator said to wait for the user). New files are staged or untracked in the tree. All pure: no db dependency, no Rust to TS call (the bridge has none), so each piece is a plan that the TS host carries out. This is the same contract for both.
+
+### Engine: `workflows:engine.plan` (`src/plan.rs`)
+TS owns the run store (SQLite) and the services that do the work of a step. It gives Rust one run and its steps (`runs.run(id)`, `runs.steps(id)`), plus `workflowTitle`, `timezone` (the default zone of the app) and `nowMs`. Rust seeds a `MemoryRunStore` (`seed`), runs `advance` from `engine.rs` on that copy, and answers:
+- `ops`: writes for the real store, in order (`addStep` with `requestId`, `settleStep { requestId, end }`, `awaitApproval { requestId }`). A step is named by its request id (`runId:nodeId:attempt`), unique in the real store, so a replayed op is safe.
+- `dispatches`: steps left `running` for TS to do (agent, llm, image, output to a channel or file or GitHub, condition with a model rule). TS settles them later and asks for a new plan.
+- `notices`: the approval question and the plain app output (what `workflows.ts` shows to the person). `ended`: the end report (`runId`, `status`, `source`, `startedAt`, `endedAtMs`, `stepKinds`). `status`, `changed`.
+- Rust finishes alone: trigger (payload, or the schedule text from `workflowScheduleOutput` with the node zone or the default), prompt, asset, approval, plain output, unsupported node (fails with the same message), all the skips, branch walking, stopping, run status.
+- `declined` (nothing is planned, TS runs the pass itself): the graph has an `answer` or `check` field, or any `{{template}}` in a field. Reason: the answer and template layer (`workflow-answers.ts`, `ipc-workflow-answers.ts`: `fillWorkflowTemplate`, `templateValues`, `parseWorkflowCheck`, `workflowCheckPasses`) depends on a large contracts layer that is not ported. Porting it is the next step for full parity.
+- TS wrapper: `workflowsApi(client).planRun({ run, steps, workflowTitle, timezone, now })`. Call site (not done: `src/backend/workflows/workflows.ts` is not my file): in `advance`, behind `rustWorkflowsEnabled()`, call `planRun`; when `declined` is null apply `ops`, start `dispatches`, show `notices`, emit `ended`; else keep the TS pass.
+- Tests: `tests/plan.rs` (6: the full pass with an in-memory "host" that applies the ops and settles the agent step, approval, declined graphs, unsupported node failing the run, channel output and llm dispatch, schedule trigger text). `tests/engine.rs` (8).
+
+### Project service rules (`src/project_service.rs`)
+`src/backend/projects/project-service.ts` needs the agent service, chat queries and the database, none of which are in Rust. The rules are ported as plans over the project record:
+- `ProjectRules<F: FolderSystem>`: `check`/`folder_choice` (`checkFolder`: missing, protected), `plan_create` (name, limits 100 projects and 16 agents, main folder, additional folders de-duplicated and nested ones merged, record and the agents to make), `plan_create_agent`, `plan_update` (change and agent access), `plan_archive` (archive/restore), `plan_delete` (agent effects, chats to forget), `plan_folder` (added, covered, refused: contains-main, limit, main, missing, protected; removed), `plan_workspace`, `plan_remove_agent`, `plan_add_agent` (move from another project).
+- `FolderSystem` is the trait for the disk; `DiskFolders` is the real one: `metadata` for directories, `canonicalize` with the Windows `\\?\` prefix removed, and `isProtectedFolder` from `agent-folders.ts` (a disk root by `path_root`, the app data folder, the codebot folder = parent of the shared root, or a folder that holds one of them). Tests use a fake disk for the rules and a real temp folder for `DiskFolders`.
+- Agent work is returned as effects (`createAgent` seeds with name, role, runtime, access, instructions; `setAccess`; `deleteAgent`), because the agent service is TS. A refusal is `{ failure: { key, message } }` with the `error.project.*` text.
+- Methods: `workflows:projectService.checkFolder|planCreate|planCreateAgent|planUpdate|planArchive|planDelete|planFolder|planWorkspace|planRemoveAgent|planAddAgent`; params carry `userData` and `sharedRoot` (and `roots`) for the protected folders. TS wrapper: `workflowsApi(client).projectService.*` (typed). Registered by the existing `register_workflows` loop over `dispatch::METHODS`. `checkFolder` and the folder plans touch the disk (stat, realpath): fast, but core may want `spawn_blocking`.
+- Not ported: chat queries and activity (`listChats`, `searchChats`, `listActivity`, unseen outcomes), provider use, `reconcile`, events. They read the agent service and the chat tables and stay TS.
+- Tests: `tests/project_service.rs` (12). Call site (not done; `project-service.ts` is not my file): replace the checks in `create`, `update`, `archive`, `restore`, `delete`, `addFolder`, `removeFolder`, `setAgentWorkspace`, `removeAgent`, `addAgent` with the plans, behind `rustWorkflowsEnabled()`.
+
+### Still TS, exactly
+- Templates, answer fields and checks (`workflow-answers.ts`), the work of agent, llm, image and output steps, GitHub output, `sweepOnce`, the run store on SQLite (`workflow-store.ts`; DB-B owns the Rust version in `crates/db/src/workflow_runs.rs`, which can implement `RunStore` and `RunView`).
+
+### Core registrations
+None new: `register_workflows` loops over `dispatch::METHODS`, which now includes `workflows:engine.plan` and the ten `workflows:projectService.*` methods. Conformance: `tests/conformance.rs` exempts these (no TS counterpart method; covered by their own tests).
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-workflows --offline --no-fail-fast`, `cargo clippy -p codebot-workflows --offline --all-targets`. TS: `vitest run src/main/rust-bridge/workflows.test.ts`.
+
+## Wave 2 (worker WF2): answers and templates, TS call sites
+
+Nothing is committed (commits are blocked). New files are `git add`ed; the rest is changed in the tree. All of it is behind `CODEBOT_RUST_WORKFLOWS` (off by default). With the flag off, the TypeScript code runs as before.
+
+### Answer fields, templates and checks (`src/answers.rs`): the plan no longer declines
+- This is a full port of `ipc-workflow-answers.ts`, the trigger fields, and the backend `workflow-answers.ts`. It covers spec parsing, answer reading (last JSON object, field checks, fix prompts), `{{template}}` fill, check parse and evaluation, answer sources over the graph, step answer gaps, the JSON schema, the webhook answer event, and run input problems. JS parity covers `\s`, `String(n)`, `JSON.stringify`, Object.keys order, UTF-16 slicing, and `iu` regex folding.
+- `plan.rs` uses it: agent task fill plus the agent answer ask, output message and title fill, approval question fill, the GitHub output input, and readable answer inputs. A condition with a `check` settles yes/no without a model, or fails with `checkInvalid`. A field whose source ended fails the join step. `declined` is set only when the engine itself fails.
+- The new method `workflows:answers.call { fn, args }` exposes every function, for the fixtures and for TS.
+- Fixture: `tests/fixtures/answers.json` has 10,935 cases. They come from the real TS (`bun crates/workflows/tests/ts/record-answers.ts`), using seeded random specs, texts and graphs plus hand-written cases. Documented gaps: numbers above the f64 range (JS gives Infinity, serde refuses), lone surrogates, and nesting deeper than 128.
+- An `addStep` op now carries `stepId`, the id the plan gave the row. A later row's `sources[].stepId` in the same plan names that id, so the host maps it to its own row id. `MemoryRunStore` gives new rows `max(sequence) + 1`, as SQLite rowids do.
+- `schedule.rs` `js_number`: `0x+1` and `0x-1` are now NaN, and literals past 128 bits no longer give NaN.
+
+### TS call site: `src/backend/workflows/workflows.ts`
+- `advance` asks `workflows:engine.plan` first (`advanceWithPlan`). It applies `ops` to the real run store (request id `runId:nodeId:attempt`, with source ids mapped), shows `notices`, and runs every dispatch through the existing `execute`. When a dispatched step settles at once, the next round plans again (at most 256 rounds). It then sets the run status and handles the end (rearm, GitHub sweep, `runEnded`). Step errors are redacted in TS before they are sent (`redactText`). A failed call or a declined plan logs a warning and runs the TypeScript pass.
+- The connection comes from `rustPlanner` in the dependencies or from `useRustWorkflows(...)` (`src/main/rust-bridge/workflows.ts`; it takes a getter, e.g. `useRustWorkflows(getRustBridge)`). It is used only while the flag is on.
+- Test: `src/backend/workflows/workflow-rust-plan.test.ts` runs a real SQLite store with a workflow that has answer fields, templates, a passing check, an invalid check, a skipped branch, an approval, and outputs. It runs once with the TS pass and once through the real `workflows-probe`. Steps (input, output, branch, error, settings, sources), notices, hand-offs, prompts and the run end are identical. It also covers the fallback on a failed call and the flag-off case.
+
+### TS call site: `src/backend/projects/project-service.ts`
+- Each rule uses its plan when the flag is on: `checkFolder` (all folder checks), `create`, `createAgent`, `update`, `archive`/`restore`, `delete`, `addFolder`/`removeFolder`, `setAgentWorkspace`, `removeAgent` and `addAgent`. The agent effects (`deleteAgent`, `setAccess`) run in TS in the same order. Refusals throw the same `sourceText` errors (the limits with `{limit}`). A failed call, or an unknown refusal key, runs the TS rule.
+- The disk is `database.userDataPath` plus `agents.sharedRoot`; `"sharedRoot"` is added to the agent host Pick. This is the same input as the app's `isProtectedFolder(path, [], service.sharedRoot, app.getPath("userData"))`.
+- Test: `src/backend/projects/project-service-rust.test.ts` runs a script of 42 actions (refusals, limits, folders, workspaces, agent moves, archive, delete) on a real database, real folders and the real `isProtectedFolder`. It runs with the TS rules and with the real probe. Answers, refusal texts, agent-service calls and events are identical, and all 10 plan methods are hit. It also covers the fallback on a failed call.
+
+### Handoffs
+- In the main process (`application-services.ts`, not mine), when the core connection starts, add one line: `useRustWorkflows(getRustBridge)`. Without it, the flag has no effect in the app; the code paths are tested with an explicit connection.
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-workflows --offline`, `cargo clippy -p codebot-workflows --offline --all-targets`. TS: put node first on PATH, then run `CODEBOT_WORKFLOWS_PROBE_BIN=<target>/debug/workflows-probe vitest run src/backend/workflows src/backend/projects/project-service-rust.test.ts src/main/rust-bridge/workflows.test.ts`. Build the probe first: `cargo build -p codebot-workflows --bin workflows-probe --offline`. Without the probe, the probe tests are skipped.

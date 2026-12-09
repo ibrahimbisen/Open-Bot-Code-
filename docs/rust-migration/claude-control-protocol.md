@@ -54,4 +54,40 @@ These pass through as `Event::Message(Value)` unmodelled on purpose: the app lay
 User message `/compact` makes the CLI emit: `session_state_changed idle/running`, `system/status {status:"compacting"}`, `system/status {status:null, compact_result:"success"}`, a second `system/init`, then `system/compact_boundary {compact_metadata:{trigger:"manual", pre_tokens, ...}}`, and a `result`. No control request is involved.
 
 ## Host sidecar (`claude-host`, crate `codebot-claude`)
-The app does not link the Node SDK path any more when `CODEBOT_RUST_CLAUDE=1`: `createRustClaudeQueryFactory` (src/main/rust-bridge/claude.ts) is a drop-in `createQuery` for `ClaudeAgentClient`. The adapter serializes the SDK `Options` (functions become markers: `canUseTool: true`, hooks get the ids `hook_0..`, in-process MCP servers are connected to a local peer), the host (`spawn_plan.rs`) turns them into the exact command line, environment and `initialize` request of the SDK (checked against the real SDK by `claude-spawn.test.ts`), spawns the CLI in its own process group and speaks the control protocol. Endpoints and events are listed at the top of `crates/claude/src/host.rs`. Questions of the CLI to the app (`can_use_tool`, `hook_callback`, `elicitation`, MCP) are events `claude:callback` answered with `claude:callback.reply`; the SDK callback code (permission UI, lock hooks, MCP tool handlers) stays in TypeScript.
+The app does not link the Node SDK path any more when `CODEBOT_RUST_CLAUDE=1`: `createRustClaudeQueryFactory` (src/main/rust-bridge/claude.ts) is a drop-in `createQuery` for `ClaudeAgentClient`. The adapter serializes the SDK `Options` (functions become markers: `canUseTool: true`, hooks get the ids `hook_0..`, in-process MCP servers are connected to a local peer), the host (`spawn_plan.rs`) turns them into the exact command line, environment and `initialize` request of the SDK (checked against the real SDK by `claude-spawn.test.ts`), spawns the CLI in its own process group and speaks the control protocol. Endpoints and events are listed below. Questions of the CLI to the app (`can_use_tool`, `hook_callback`, `elicitation`, MCP) are events `claude:callback` answered with `claude:callback.reply`; the SDK callback code (permission UI, lock hooks, MCP tool handlers) stays in TypeScript.
+
+### Host endpoints
+
+All params and results are JSON.
+
+- `claude:plan` `{optionsJson, processEnv?}` (`optionsJson` is a string, to keep the key order) returns the spawn plan
+  the Node SDK would build (command, args, env, initialize).
+- `claude:agentEnvironment`, `claude:queryEnvironment`, `claude:lockSandbox`: the app environment and sandbox ports.
+- `claude:launch` `{optionsJson, processEnv?, launch?, platform?, comspec?}` returns the process the host starts for a
+  query: `cliSpawnTarget` (Windows `.cmd`/`.bat` through `cmd.exe`) or `containerExecTarget` (`launch.container`).
+- `claude:query.start` `{queryId, optionsJson, processEnv?, mcpForward?, mcpServers?, launch?}` starts a session and
+  answers with the `initialize` response. Then the host sends events:
+  - `claude:message` `{queryId, message}`, one for each conversation message of the CLI (SDK message shapes).
+  - `claude:callback` `{queryId, callbackId, kind, payload}` when the CLI asks the app something. `kind` is
+    `can_use_tool`, `hook_callback`, `elicitation`, `mcp_message` or `mcp_tool`. The app answers with
+    `claude:callback.reply`.
+  - `claude:callback.cancel` `{callbackId}` when the CLI withdraws the question (abort the handler).
+  - `claude:diagnostic` `{queryId, message}`, and `claude:exit` `{queryId, code, signal, stderr}` one time. `stderr` is
+    the raw tail; the app redacts it.
+- `claude:query.send` `{queryId, message}` writes one user message. `claude:query.control` `{queryId, request}` sends a
+  control request (`{subtype, ...}`) and answers with the CLI response. Also `claude:query.endInput`,
+  `claude:query.close` and `claude:callback.reply` `{callbackId, result?, error?}`.
+- `claude:customListing` `{cwd, configDirectory, workspaceOnly?, userSetup?, plugins?, locale?}`: the custom slash
+  commands and skills (`claudeCustomListing`). `locale` is the default locale of the app; it sets the order of the
+  folder entries (`localeCompare`, ICU collation).
+- `claude:sessions.list` `{cwd, configDirectory, limit?, sdk?: {configDir, home, projectDirName}}`:
+  `listClaudeSessions`. When `configDirectory` is the folder of the SDK, this is the SDK `listSessions` (port in
+  `crates/claude/src/sessions.rs`), else the folder reader. `sdk` holds `CLAUDE_CONFIG_DIR`, the home folder and
+  `CLAUDE_CODE_PROJECT_DIR_NAME` of the app process (default: the values of the host).
+
+In-process MCP over the control channel, form 1 (`mcpForward: [names]`): each JSON-RPC message that the CLI sends for
+these servers goes to the app as a `mcp_message` callback `{server, message}`; the reply is the JSON-RPC answer. The
+app serves it with the MCP SDK `McpServer` instance it has (like `createSdkMcpServer`). Form 2: the app lists its
+servers in `mcpServers` (`[{name, version?, tools:[{name, description, inputSchema}]}]`). The host answers
+`initialize` and `tools/list` itself and sends each `tools/call` to the app as a `mcp_tool` callback
+(`{server, tool, arguments}`); the reply is the MCP `CallToolResult`. The tool code stays in TypeScript.

@@ -1,0 +1,174 @@
+# velm-host status: Velm inside Open Bot Code (crate `velm-host`, stream VC)
+
+Crate `crates/velm-host` (package `codebot-velm-host`, lib `codebot_velm_host`), adapter `src/main/rust-bridge/velm.ts`.
+Flag `CODEBOT_VELM` (off by default). macOS and Windows; on Linux the status is `disabled` with code
+`VELM_UNSUPPORTED` and nothing starts. Velm side: `docs/embed/protocol.md` and `docs/embed/coordination.md` in the
+Velm clone (`/Users/omerbisen/Developer/velm`).
+
+## Commit state
+- Not committed (the permission layer denies `git commit`). New files are staged with explicit paths:
+  `crates/velm-host`, `src/main/rust-bridge/velm.ts`, `src/main/rust-bridge/velm.test.ts`, this file.
+- The workspace picks the crate up by itself (`members = ["crates/*"]`). Cargo.lock already has its
+  `codebot-velm-host` entry (cargo added it; not staged by me, the lock is CORE2's). The crate uses only dependencies
+  that were already in the lock.
+- Commit with: `git commit --no-verify -m "rust: velm-host: velmd sidecar supervisor and velm:* methods" -- crates/velm-host docs/rust-migration/status/velm-host.md src/main/rust-bridge/velm.ts src/main/rust-bridge/velm.test.ts`
+  (no attribution trailer; add `Cargo.lock` only if the lock owner agrees).
+
+## How it works
+- Topology (decided): the app serves Velm's web bundle under its own origin at `/velm/` (same-origin iframe);
+  velmd is only the API on `http://127.0.0.1:<port>`, gated by a random token that the renderer passes to the iframe
+  by postMessage (`velm:init`). Never in a URL.
+- Finding velmd: `CODEBOT_VELMD_PATH` (must exist, else `VELMD_NOT_FOUND`), then bundled
+  `<resourcesPath>/bin/velmd[.exe]`, the core's own folder (`<resources>/bin` in Electron, `Contents/MacOS` in Tauri),
+  `../Resources/bin` (macOS), `resources/bin`, then the development build
+  `~/Developer/.cargo-target-velm/debug/velmd`.
+- Finding the web bundle (for the shell's `/velm/` route, `VelmHost::web_dir()`): `CODEBOT_VELM_WEB_DIR`, then
+  `<resourcesPath>/velm-web`, the same places next to the core, then `~/Developer/velm/web/dist`. It must hold
+  `index.html`. A missing bundle does not stop velmd (status `webDir: null`).
+- Data folder: `<userData>/velm` (`velm:configure {userData}`), else `CODEBOT_USER_DATA/velm`, else the OS app data
+  folder `CodeBot/velm`; `CODEBOT_VELM_DATA_DIR` overrides (tests, development). Refused: a relative path and the
+  native Velm app's own folder (`Application Support/Vellum`, `AppData/Roaming/Vellum`, `.local/share/Vellum`, also
+  inside them). Fresh start, no migration. The native app keeps its own folder and syncs with velmd over HTTP.
+- One writer per folder: the host holds `<data>/velm-host.lock` (OS file lock) while velmd is wanted; velmd holds
+  `<data>/boards/velmd.lock` itself (exit 75 `data-locked`, retried).
+- Start (lazy: the first `velm:connect-info` or board call, or `velm:start`): random 64-hex token in `VELMD_TOKEN`
+  (never an argument), `serve --sidecar --data-dir <dir> --port <last port, else 0> --app-origin <each renderer
+  origin> --parent-pid <core pid>`, cleared environment (allow-list: PATH, HOME, TMPDIR, LANG, Windows system
+  variables, RUST_LOG, RUST_BACKTRACE), stdin piped (velmd stops on EOF), no console window on Windows, own process
+  group on Unix (a terminal Ctrl+C reaches the app, which stops velmd in order).
+- Ready: the JSON ready line (`api` must be 2 or newer), then `GET /api/v1/health` (same pid) and `GET /api/v1/boards`
+  with the token (a 401 means the token was not taken: no retry). The last port is asked for again first, because the
+  native app keys remote boards by server URL; a taken port is retried at once with port 0 (not a failure).
+- Health: every 10 s; 3 misses in a row: kill and restart. Crash or exit: restart.
+- Backoff: 0.5 s doubling to 30 s; 6 failures in a row: state `failed` until the next start request (a call that needs
+  velmd, or `velm:restart`). The count resets after 60 s of good running. No retry for: velmd missing, refused folder,
+  usage (exit 64), API older than 2, bad ready line, refused token.
+- State changes are published whole: a failure moves straight from `running` to `starting` (`restarting: true`) or
+  `failed`, and a restart on request shows `starting` (`restarting: true`) while the old velmd stops, never `stopped`.
+- Stop (`velm:stop`, `velm:restart`, app exit): the page pushes its edits first (flush, below; not at core exit), then
+  stdin is closed, velmd drains (up to 5 s on its side); after 6 s `POST /api/v1/shutdown` and SIGTERM (Unix); after
+  0.5 s more, kill. If the app dies, velmd stops by itself: stdin EOF first, `--parent-pid` as the backup (both tested).
+  No Windows Job Object and no kill on drop, so a running write always finishes.
+- Files for other readers: `<data>/runtime.json` (`url, port, pid, token, version, startedAt`; mode 0600 on Unix;
+  written when velmd is ready, removed when it stops, and an old one is removed at the next start) for the native app
+  and the agent tools; `<data>/velm-host.json` (`lastPort`).
+- Logs: velmd's stdout and stderr go to `tracing` (target `velmd`) with the token replaced by `[velm token]`; the last
+  40 stderr lines are kept and the last 5 are added to a failure message. The token is never in a status, an event or a
+  log line; only `velm:connect-info` and `runtime.json` hold it.
+
+## Methods (`codebot_velm_host::rpc::register`)
+| Method | Who | Params | Result |
+| --- | --- | --- | --- |
+| `velm:status` | renderer | - | `VelmStatus` |
+| `velm:connect-info` | renderer | - | `{url, origin, port, token, generation, version}`; starts velmd and waits (25 s) |
+| `velm:restart` | renderer | - | status after the flush, stop and new start |
+| `velm:list-boards` | renderer | - | `[{id, title, items, modified}]` |
+| `velm:open-board` | renderer | `{id}` | `{id, title, path}`; event `velm:open-requested`; kept 60 s for `take-pending-open` |
+| `velm:new-board` | renderer | `{title?}` | `{id, title, path}` (default title "Untitled board", like the desktop app); sent once (velmd's create is not idempotent) |
+| `velm:take-pending-open` | renderer | - | `{id, title}` or `null` |
+| `velm:flush-done` | renderer | `{id, unsaved}` | `{accepted}` |
+| `velm:configure` | main only | `{userData?, resourcesPath?, appOrigins?}` | status; refused with `VELM_RUNNING` while velmd runs unless nothing changes |
+| `velm:start` | main only | - | status (does not wait) |
+| `velm:stop` | main only | `{flush?}` (default true) | status after velmd ended |
+
+- `VelmStatus.state`: `disabled` (with `code` `VELM_DISABLED` or `VELM_UNSUPPORTED`), `stopped`, `starting`
+  (`restarting: true` while it waits after a failure), `running` (`port, url, version, pid, generation`), `failed`
+  (`code, message`). Every status also has `enabled, supported, restarts, lastProblem, dataDir, webDir, binary`.
+- `path` is relative to the bundle root: `boards.html?board=<id>`; the renderer adds `/velm/` and `embed=1`.
+- Errors: `VELM_INVALID_PARAMS` is JSON-RPC `-32602`, every other problem `-32603`; the code is in `data.reason`
+  (velmd's HTTP status in `data.status`). Codes: `VELM_DISABLED VELM_UNSUPPORTED VELMD_NOT_FOUND VELM_DATA_DIR
+  VELM_DATA_IN_USE VELMD_SPAWN_FAILED VELMD_START_TIMEOUT VELMD_EXITED VELMD_USAGE VELMD_TOO_OLD VELMD_UNHEALTHY
+  VELM_UNAVAILABLE VELM_STOPPED VELM_SHUTTING_DOWN VELM_BOARD_NOT_FOUND VELMD_HTTP VELM_INVALID_PARAMS VELM_RUNNING`.
+- Events (to the client that called a `velm:*` method last): `velm:changed` (status, on every change),
+  `velm:open-requested` (`{id, title}`), `velm:flush-requested` (`{id}`).
+- Flush (protocol.md, Lifecycle 6): before `velm:stop` and `velm:restart` (only while velmd is ready) the host sends
+  `velm:flush-requested {id}`; the renderer posts `velm:flush` to the iframe, waits for `velm:flushed` and calls
+  `velm:flush-done {id, unsaved}`. velmd stops after the answer or after 7 s. A crash or hang restarts at once.
+- In-process users (agent tools, `codebot-velm-tools`): `VelmHost::connection() -> Option<Connection>` (`url()`,
+  `token`; `None` unless ready) and `VelmHost::connect()` (starts velmd when needed). Read it for every use: a restart
+  changes the port and the token.
+
+## TypeScript adapter (`src/main/rust-bridge/velm.ts`)
+- `rustVelmEnabled`, `velmPlatformSupported`, `velmAvailable`, `VELM_METHODS`, `VELM_RENDERER_METHODS` (allow-list:
+  never configure/start/stop), `VELM_EVENTS`, types (`VelmStatus`, `VelmConnectInfo`, `VelmBoard`,
+  `VelmOpenedBoard`, `VelmPendingOpen`, `VelmProblemCode`), `velmApi(client)`, `velmErrorReason(error)`,
+  `velmAppOrigins(env)` (`codebot-app://app` plus the `ELECTRON_RENDERER_URL` origin).
+- `attachVelm(bridge, {userData, resourcesPath, appOrigins, send})`: sends `velm:configure` to every core that becomes
+  ready and makes renderer calls wait for it (so velmd never starts in a guessed folder: the core gets no
+  `CODEBOT_USER_DATA`, and the Electron development profile is another folder), forwards the three events with
+  `send(channel, payload)`, answers a flush itself (`unsaved: false`) when `send` finds no window, and gives
+  `stopForQuit()` (calls `velm:stop`, 16 s limit, never throws). Works with `lazyBridge(getRustBridge)` from
+  messaging-direct.
+
+## Tests
+- Unit (46): settings, locate, token and redaction, ready line, HTTP client (header injection, limits, timeouts),
+  process (arguments never hold the token, capped lines, stderr tail), files (lock, runtime file 0600, last port),
+  status shape (no token), params, RPC error mapping.
+- `tests/supervisor_fake.rs` (15) with `fake-velmd` (a test binary in this crate, never shipped; its script is a JSON
+  file in the data folder because velmd gets a cleared environment): lazy start, contract arguments, environment
+  allow-list, runtime files, boards, events, ordered stop, crash and restart (same port again), give up and restart,
+  no retry for usage, old API, bad ready line and refused token, retry for a locked folder, taken last port, hung
+  velmd killed and restarted (old process gone), stop escalation when velmd ignores stdin, stop during a slow start,
+  start timeout, one supervisor per folder, configure only while stopped, off/Linux/missing velmd, native folder
+  refused, flush round trip (answer, no answer, late answer, `flush:false`).
+- `tests/rpc_wire.rs` (1): every method registered, results and errors over the core's line protocol, events reach the
+  caller, the flush answer arrives while `velm:stop` waits.
+- `tests/real_velmd.rs` (4), against the real velmd built from the Velm clone (temp data folders): start, health pid,
+  runtime.json, token gate (401 without or with a wrong token), CORS for the app origins only, create (twice, and
+  untitled), list (raw velmd row shape), open, 400 for a bad name, ordered stop (port, process and lock free, boards
+  kept); kill -9 and restart with a new token and the boards kept; a second velmd on one folder refused
+  (`VELM_DATA_IN_USE`) until the first stops; velmd stops by itself on stdin EOF and on parent exit.
+  Skips with a note when the binary is missing or old; `CODEBOT_VELM_TEST_REQUIRE=1` makes that a failure.
+- TS: `velm.test.ts` (9): flags, wrappers and params, time limits, renderer allow-list, error reasons, origins,
+  configure-before-call on every new core, refused configure, events and flush answer, stop before quit.
+- Last run (2026-12-09, macOS): `cargo test -p codebot-velm-host --offline` all pass (46 + 15 + 1 + 4), also 8 runs in
+  a row with `CODEBOT_VELM_TEST_REQUIRE=1` (real velmd of 16:19 from the Velm clone);
+  `cargo clippy -p codebot-velm-host --all-targets` and the same with `--target x86_64-pc-windows-msvc`: no warnings;
+  vitest `velm.test.ts` 9 pass; tsc `tsconfig.rust-bridge.json` no errors; biome clean on both TS files.
+- Commands (from the clone; one per lock call; Node 24 first on PATH for vitest):
+  - `~/Developer/velm-lock.sh cargo build -p velmd` (in `/Users/omerbisen/Developer/velm`)
+  - `~/Developer/heavy-lock.sh cargo test -p codebot-velm-host --offline` (add `CODEBOT_VELM_TEST_REQUIRE=1` to insist on the real velmd)
+  - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-host --all-targets --offline` (and `--target x86_64-pc-windows-msvc`)
+  - `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/velm.test.ts`
+
+## Requests to CORE2 (also in integration-health.md)
+1. `crates/core/Cargo.toml`: `codebot-velm-host = { path = "../velm-host" }`.
+2. `Services::register_with`: `let velm = codebot_velm_host::rpc::register(&mut registry);` (keep the `Arc<VelmHost>`
+   in `Services`); in `Services::shutdown`: `velm.shutdown().await`, run beside the other cleanups (not after them):
+   the core's cleanup has 3 s, and velmd finishes its own drain if the core ends first.
+3. `crates/tauri-shell`: the same registration in the in-process core; at startup `velm.configure(Configure {
+   user_data: Some(<app data dir>), resources_dir: Some(<resource dir>), app_origins: None })` (the defaults already
+   hold `tauri://localhost` and `http://tauri.localhost`; add `http://localhost:5199` in development); renderer
+   allow-list = `codebot_velm_host::RENDERER_METHODS`; forward the three events; serve `VelmHost::web_dir()` at
+   `/velm/` on the app's own origin; call `velm:stop` before exit.
+4. Electron main (owner of `src/main/index.ts` / IPC handlers): `attachVelm(lazyBridge(getRustBridge), { userData:
+   app.getPath("userData"), resourcesPath: process.resourcesPath (packaged only), send })` when
+   `velmAvailable()`; `await velm.stopForQuit()` in the quit path before the core stops; IPC handlers for the eight
+   renderer methods; serve the bundle at `codebot-app://app/velm/` (`webDir` from `velm:status`).
+5. Electron CSP (`src/main/content-security-policy.ts`): `connect-src` needs `http://127.0.0.1:*` (today only
+   `ws://127.0.0.1:*`); `frame-src 'self'`.
+6. Contracts and preload (owner to be named by the manager): the `velm` IPC group with VD's keys; channels are the
+   method names above, events `velm:changed`, `velm:open-requested`, `velm:flush-requested`.
+
+## Packaging (for CORE2's `scripts/stage-rust-binaries.ts`)
+- velmd is built in the Velm repo, not in this workspace: `cargo build -p velmd --release` there (locally
+  `CARGO_TARGET_DIR=~/Developer/.cargo-target-velm`; CI checks out the Velm repo). Copy
+  `<velm target>/<triple?>/<profile>/velmd[.exe]` to `build/rust-bin/velmd[.exe]` (Electron ships it as
+  `<resources>/bin/velmd`, the first bundled place the host looks). Keep the exec bit; sign it with the app on
+  macOS (hardened runtime: velmd needs no entitlements beyond the defaults) and Windows.
+- Web bundle: run Velm's `scripts/build-web.sh` (makes `web/dist`), copy `web/dist` to `build/velm-web`, and add to
+  `electron-builder.yml` `extraResources`: `- from: build/velm-web` / `to: velm-web`. The host looks for
+  `<resources>/velm-web/index.html`.
+- Tauri: `bundle.externalBin` for velmd (Tauri names it `velmd-<triple>` in the source and installs it next to the
+  main executable, where the host looks) and `bundle.resources` `{ "<path>/velm-web": "velm-web" }`.
+- Suggested stage-script shape: an optional `--velm-dir <clone>` (or `VELM_DIR`) that stages velmd and the bundle when
+  `CODEBOT_VELM` packaging is wanted; `--require` should then insist on both. Linux packages skip both.
+
+## Open problems / next steps
+- Wiring is not done (requests above): no core registration, no IPC handlers, no `/velm/` route, no quit hook yet.
+- `tauri://localhost`: Velm refuses to embed when `location.origin` is `"null"` (protocol.md "Unverified"); to be
+  checked in the Tauri shell.
+- VB (velmd): after the app dies, velmd's stdout/stderr pipes are closed; `say()` uses `eprintln!`, which panics on a
+  write error. Asked VB to ignore write errors there (coordination.md).
+- The native app reading `runtime.json` must check the pid or `/api/v1/health` (a hard crash of the app can leave a
+  stale file until the next start).

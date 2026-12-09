@@ -120,3 +120,87 @@ export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PR
 - DONE `src/main/rust-bridge/team.ts` uses the shared core connection: `teamApi(client: Pick<RustBridgeClient, "request">)`; `RustTeamClient`, `RustTeamError` and `resolveTeamProbeBinary` are removed. Errors are now `RustBridgeRpcError` (same message). Test `team.test.ts` starts `RustBridgeClient({ command: <target>/debug/codebot-core })` (skipped when not built) plus a fake-request test of the method name. 3 pass; biome clean; no tsc errors in team files.
 - `team-probe` binary is now unused by TS (nothing else imports it). Not deleted; `scripts/stage-rust-binaries.ts` may stop staging it if it does.
 - Reply for p4-core: in `crates/core/src/domain_endpoints.rs` delete `TEAM_METHODS` and loop over `codebot_team::dispatch::METHODS` in `register_team`; keep your test `team_methods_are_registered_and_answer`. Call site: pass `getRustBridge()` to `teamApi(...)` when `rustTeamEnabled()`.
+
+## Finish session (worker TEAM+WF): store, host front, egress mux, service
+
+New code, all behind `CODEBOT_RUST_TEAM` (off). Nothing opens a socket: TypeScript stays the HTTP and WebSocket server.
+
+- `src/store.rs` (`TeamStore`, port of `src/main/team-store.ts`, the `codebot-team-server-v2.json` v2 format, same file). Members, invitations (single use and permanent), sessions, remote sessions (account linked), owner rules, password change, v1 migration, extra keys kept, a damaged file is never overwritten, a failed write rolls the state back, file mode 0600 on Unix. Crypto matches node:crypto byte for byte (Ed25519 PKCS8/SPKI PEM through `ring`, scrypt N=16384 r=8 p=1, SHA-256 token hashes, fingerprints): fixture `tests/fixtures/team-store-crypto.json` recorded with `tests/ts/record-store-crypto.mjs` (plain node). `SharedTeamStore` implements `auth::SessionStore`. The store is a sync type with an `StoreIo` trait (`MemoryIo`, `DiskIo`), so it is NOT yet on `codebot-db`: TS keeps the team data in this JSON file, not in SQLite, so there was nothing in the db crate to use. Test: `tests/store.rs` (23).
+- `src/host.rs` (`TeamHost::handle(HostRequest) -> Outcome`): the front of `team-api-server.ts` `#handle` and `route-team.ts`: compatibility, protocol header checks (426/400), identity with proof, invitation preview, join, login (rate limited per source and user name), bearer authentication (401), me, presence (snapshot sent by TS), members list/patch/delete, invitations list/create/revoke, sessions list/revoke, leave, logout, password. Body decoding goes through the same side-route and HTTP codecs as the TS server. Answers are `Json{status,value,effects}`, `Empty`, `NeedBody` (read the body, call again) or `Unmatched` (TS goes on with its own routes; the body is never consumed). `Effect`s are the things only TS can do after the store change (revoke remote screen, release browser control, refresh presence, `onSessionRevoked`). Left to TS on purpose: `/v1/join/account`, `/v1/auth/account` (central tickets), `/v1/team/logo`, and member changes / invitations when TS passes the control plane callbacks (`externalCreateInvite`, `externalUpdateMember`, `externalRemoveMember`). Test: `tests/host.rs` (17).
+- `src/service.rs` (`TeamService`): the stateful methods `team:host.open|close|config|request` and `team:store.*` (24 names, listed in `service::METHODS`). `call` blocks (scrypt about 100 ms): run it in `spawn_blocking`. Test: `tests/service.rs` (4).
+- `src/egress.rs`: `browser-egress-v1` frame codec (control JSON, binary data frames, host name rule) and the stream mux state machine of `browser-egress-mux.ts` (credit windows 256 KiB, 64 KiB frames, 256 streams, violations close everything). No I/O: methods return `Output::Send(frame)` and `Output::Event(..)`. Test: `tests/egress.rs` (15, two muxes wired back to back).
+- `src/main/rust-bridge/team.ts`: `teamHostApi(client)` typed wrappers for `team:host.*` and `team:store.*`; `team.test.ts` has a test for them.
+
+### Core registrations needed (CORE-SHELL; crates/core is not mine)
+```rust
+// in register_team (domain_endpoints.rs), next to the pure methods:
+let service = Arc::new(codebot_team::service::TeamService::new());
+for method in codebot_team::service::METHODS {
+    let service = Arc::clone(&service);
+    registry.register(method, move |call| { let service = Arc::clone(&service); async move {
+        tokio::task::spawn_blocking(move || service.call(&call.method, &call.params))
+            .await.map_err(|e| RpcError::internal(e.to_string()))?
+            .map_err(|e| RpcError::new(i64::from(e.code), e.message))
+    }});
+}
+```
+Also: `team:host.request` carries the body as `body` (text) or `bodyBase64`; the mux (`egress`) is not registered: it needs a per connection owner in core (open a mux per WebRTC data channel and map `Event::Request` to a TCP connect).
+
+### TS call site (done in the second finish session, see below)
+The stateful `team:host.open|request` path above is for a host that has no TypeScript store. The call site in `team-api-server.ts` uses the stateless `team:host.handle` instead (TypeScript keeps the file).
+
+### Not done / next
+- `team-client` (Signal, WebRTC peer): out of scope this round.
+- Account linked store operations beyond `open_remote_session` (control plane member sync) stay in TS.
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-team --offline --no-fail-fast` (the feature adapter test takes about 190 s in debug), and `cargo clippy -p codebot-team --offline --all-targets`.
+
+## Second finish session (worker TEAM+WF): stateless host, client events, call site, TeamStore decision
+
+Nothing here is committed yet (the coordinator said to wait for the user). New files are staged, the rest is modified in the tree.
+
+### Stateless host: `team:host.handle` (service.rs, host.rs)
+Problem: `team-store.ts` owns `codebot-team-server-v2.json` and every other TS part (WebRTC, presence, remote sessions, the control plane) keeps using that `TeamStore`. Two owners of one file would break. So the front does not hold the file.
+
+- `team:host.handle { state, request, session?, publicOnly? }` takes the text of the team file, runs `TeamHost` on a copy, and returns `{ outcome, state? }`. `state` is the new file text, set only when the request changed the store. Outcomes: `json`, `empty`, `needBody` (read the body, call again), `needState` (the request needs the store: call again with `state`), `unmatched` (TS goes on).
+- `publicOnly` (no session yet): protocol check, compatibility, identity, invitation preview, join, login. Everything else is `unmatched`. With `session` (TS authenticated the bearer token): the `route-team.ts` routes only (me, presence, members, invitations, sessions, leave, logout, password, events, remote-mac). Remote WebRTC session tokens, unknown routes, `/v1/join/account`, `/v1/auth/account`, `/v1/team/logo` and the control plane callbacks stay TS. A delegated member patch or invitation is answered `unmatched` before the body is read (the stream can be read once).
+- The rate limiter lives in `TeamService`, so it counts across stateless calls. The TS limiter still serves the account routes (separate counters, so a person gets the limit of each side; not a loophole because the routes differ).
+- `team:host.config { appVersion, capabilities, external* }` is sent once per bridge client.
+- Optimistic concurrency: `TeamStore` in TS has a `revision` counter, `exportFileText()` and `adoptFileText(text, revision)` (new in `team-store.ts`). `adoptFileText` returns false when another request changed the store in between; the front then runs the request again on the new file. A failed save rolls back.
+- Tests: `tests/service.rs` (7, three new), `tests/host.rs` (17). TS: `src/main/team-store-file.test.ts` (export/adopt/revision), `src/main/team-api/rust-front.test.ts` (fake host), `src/main/team-api/rust-front.integration.test.ts` (the real `codebot-core` binary against a real TS `TeamStore`: identity, 426, login, member list, join, logout; skipped when the binary is not built).
+
+### Call site: `src/main/team-api-server.ts` (mine now)
+`#handle` calls `runRustFront` (`src/main/team-api/rust-front.ts`, wired through `dependencies.ts` `rustFront?`) when `CODEBOT_RUST_TEAM` is on. Order: public stage first, then (after TS authenticates the bearer token) the member stage. Anything `unmatched` runs the old TS code with the stream intact. If the bridge fails before the body is read, the request falls back to TS (`RustFrontUnavailable`, logged as a warning); after the body is read there is no fallback (the stream is spent) and the error goes to the normal error handler. A request that changed the file is saved with `adoptFileText` (at most 8 rounds, then a 503 `error.team.requestFailed`). Effects (remote screen stop, browser control release, view revoke, presence refresh, `onSessionRevoked`) are applied by `applyRustEffects`. Flag off: no change in behaviour.
+
+### v1 websocket client events (`client_events.rs`)
+`team:clientEvent.decode` and `team:clientEvent.encode`: the client-to-host events of protocol v1 (`decodeTeamProtocolV1Event` and the encoders), with the JS number and string rules. Fixture `tests/fixtures/client-events.json` (42 decode and 17 encode cases) recorded from the TS code with `tests/ts/record-client-events.ts`. Test: `tests/client_events.rs`.
+
+### Decision: TeamStore stays on the JSON v2 file, not on `codebot-db`
+Reasons, from what TS does today: (1) `team-store.ts` writes `codebot-team-server-v2.json` (atomic file write, mode 0600), not SQLite; the db crate has no team tables and no migration for them. (2) The file is the contract with older app versions and with the team clients that read the same host; a new SQL store would need a one-way migration and could not be rolled back. (3) TS code in WebRTC, presence and the control plane uses the same `TeamStore` object, so Rust must not own the data. Parity first: Rust reads and writes the same file bytes (JS key order, trailing newline, unknown keys kept; the crypto is checked against node:crypto). A move to SQLite is a separate project: add `cb_team_*` tables to `codebot-db`, a one-time import of the file, and a `TeamStore` backed by them; the `StoreIo` trait in `store.rs` is the seam (replace `DiskIo`). Not started.
+
+### Core registrations
+None new. `register_team` loops over `codebot_team::dispatch::METHODS` (now 14, includes `team:clientEvent.*`) and `register_team_service` loops over `service::METHODS` (includes `team:host.handle`). `service.call` blocks (scrypt ~100 ms): `spawn_blocking`, as in the snippet above.
+
+### Left
+- The egress mux (`egress.rs`) is not connected: needs a per-connection owner in core (a mux per WebRTC data channel, `Event::Request` to a TCP connect).
+- Account routes and the control plane stay TS until the central account service has a Rust client.
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-team --offline --no-fail-fast` (feature adapter test ~190 s), `cargo clippy -p codebot-team --offline --all-targets`. TS: `vitest run src/main/team-api src/main/team-store-file.test.ts src/main/rust-bridge/team.test.ts` (the integration test needs `CARGO_TARGET_DIR=<target>` with `cargo build -p codebot-core` done). Re-record client events: `bun crates/team/tests/ts/record-client-events.ts` .
+
+## Wave 2 (worker WF2): browser egress connected to the browser host's computer proxy
+
+The Rust browser host (crates/browser `computer.rs`, `BridgeLink`) emits `egress.open {requestId, memberId, host, port, bridge, token}` for each connection of a profile whose proxy is a member's computer. It then waits up to 30 s for a TCP connection to its loopback `bridge`, carrying `<token> <requestId>\n`, or for `egressRefuse {requestId, reason}`. Until this wave, nothing answered these events.
+
+- TS, now: `src/main/team-api/browser-egress-bridge.ts` (`BrowserEgressBridge`, `attachBrowserEgressBridge`). It opens the stream with `BrowserEgressHost.exit(memberId)` (the TS mux over WebRTC, as `computerExit` does today). It then connects to the bridge (127.0.0.1 only), sends the handshake and the early bytes, and pipes both ways. The refusal reasons are: `closed` (member offline, or bridge closing), `address`, `lookup`, `connect` (also an open over 25 s, a bridge that is not loopback, and a bridge that does not take the connection, in which case the member stream is ended), and `streams`.
+- Test: `browser-egress-bridge.test.ts` (6) uses a real `BrowserEgressHost` and a computer-side `BrowserEgressMux` wired back to back, a real TCP site, and a loopback bridge that speaks the `BridgeLink` handshake. Covered: 1 MiB echo through the credit windows, every refusal, the timeout, close, and the event subscription.
+- Rust, for when the data channel is owned by core: `crates/team/src/egress_link.rs` (`EgressLink`) drives `egress.rs` `Mux` under tokio, with one link per data channel. Frames out go to a channel the caller reads; frames in go through `receive`. On the browser side, `open_to_bridge(&EgressOpen)` returns `Ok`, or the `BridgeRefusal` to pass to `egressRefuse`. On the computer side, `serve(connector)` answers peer opens. The public-address rule of `BrowserEgressClient` (DNS, public addresses only) belongs to the connector and is not written in Rust yet. Flow control: a socket is read only while there is credit, and credit is returned after the bytes are written to the socket. Tokio features `net` and `io-util` were added to the crate.
+- Test: `crates/team/tests/egress_link.rs` (6) wires two links back to back with a real site and a `BridgeLink`-style bridge. Covered: 1 MiB echo, the site closing, every refusal, the open timeout, channel close, and a failed send.
+
+### Handoffs (files not mine)
+- Where the app creates the Rust browser host (`RustBrowserHost`, browser owner), add: `attachBrowserEgressBridge(host, (memberId) => browserEgress.exit(memberId))`. Here `browserEgress` is the `BrowserEgressHost` of `application-services.ts`. Call `.close()` on teardown.
+- Core (when WebRTC frames reach core): create one `EgressLink::new(Role::Client)` per egress data channel and feed it the channel frames. On each `egress.open` browser event, call `open_to_bridge`, then call the browser host's `egressRefuse` with `refusal.as_str()` on `Err`.
+
+### How to test
+`~/Developer/heavy-lock.sh cargo test -p codebot-team --offline --test egress_link`. TS: `vitest run src/main/team-api/browser-egress-bridge.test.ts`.

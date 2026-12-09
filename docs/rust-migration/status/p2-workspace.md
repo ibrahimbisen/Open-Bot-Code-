@@ -1,26 +1,88 @@
-# p2-workspace status: leaf services part 1 (crates/workspace)
+# p2-workspace status: workspace services (crates/workspace) and contracts generation
+
+Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and with `CODEBOT_RUST_CORE=1` the groups
+`explorer` and `localServers` in `CODEBOT_RUST_GROUPS`. With every flag off the app runs the TypeScript code as before.
 
 ## Done
-- `crates/workspace` (lib `codebot_workspace`, no binary): `register(&mut Registry, Arc<Workspace>)` adds every endpoint to a `codebot-bridge` registry. Not yet registered in `codebot-core` main (that file is the bridge owner's).
-- Explorer, all 15 `explorer:*` request endpoints: roots, list (page 1000, dirs first, natural name order), stat, read (5 MiB editable / 1 MiB truncated, BOM/UTF-16/latin1 sniffing, preview kinds and `codebot-attachment` URLs), write (atomic temp+rename, conflict check, mode kept, latin1 to utf8 fallback), create, rename, trash/reveal (`Desktop` trait; `SystemDesktop` uses the `trash` crate and open/explorer/xdg-open), watch/unwatch + `explorer:changed` events.
-- Git: shells out to `git` with the same args, env, 20 s timeout, 32 MiB cap as `explorer-git.ts`; status/log/commit-files/diff and states (`not-repository`, `git-missing`).
-- Watching: `notify` crate; port of explorer-watch.ts (150 ms coalesce, `.git`/`node_modules` noise rules, overflow, recursive on macOS/Windows, per-folder on Linux).
-- Project file map (`file_map.rs`, from the CURRENT app's `project-file-map.ts`): ported with the same hand-written ignore matcher (not the `ignore` crate, because the TS output must match), endpoints `workspace:file-map.refresh|build`.
-- Local servers (`local_server.rs`): registry file, ready/working line parsing, child start/send/stop(grace)/status, restart rule (3 in 10 min, 5 s), free port and open-port checks. Endpoints `workspace:local-server.*`, `workspace:port.*`.
-- TS adapter `src/main/rust-bridge/workspace.ts` (+ test): flag `CODEBOT_RUST_WORKSPACE` (off by default), `withRustExplorer(tsService, client, {folders, gitSearchPath})`, file map and local server helpers. Rust gets `folders` and `searchPath` added to each request because the agent list is in TS.
-- Fixtures: `tests/conformance/record-workspace.ts` recorded 41 `ws-*.json` from the real TS explorer code (extra `setup` field builds the tree, `${ROOT}` placeholder). `crates/workspace/tests/conformance.rs` replays them against Rust; the bridge stub test and generated-type check also load them.
+- `crates/workspace` (lib `codebot_workspace`): `handlers::register` adds every endpoint to the core registry (core
+  registers it; `Background::shutdown` calls `workspace.close()`). All `workspace:*` methods are main-process only
+  (`MAIN_ONLY_PREFIXES` in core); only the 15 `explorer:*` channels are on the Tauri renderer allow-list.
+- Explorer, all 15 `explorer:*` endpoints: roots, list, stat, read, write, create, rename, trash, reveal, watch/unwatch
+  + `explorer:changed` (port of explorer-files.ts / explorer-watch.ts).
+- Git, full port of `explorer-git.ts` (this round): repository discovery one and two levels down (400 folders,
+  1.5 s budget, batches of 16, `node_modules` skipped), the `repository` choice and `repositories` list, all-branches
+  log, pages of 200, empty repositories, refs by hash with the 10 min pause after a slow refs read, the cloud-folder
+  timeout text, the same `-c` settings, 32 MiB output cap that stops git at once, SIGTERM then SIGKILL after 2 s.
+  Inputs are checked like the TS parsers (`StatusInput::validate` and so on; hashes 4-64 hex, limits, paths), because
+  in Tauri the renderer calls `explorer:git-*` directly.
+- Local server processes (this round): `children.rs`, methods `workspace:local-server-process.spawn|write|end-input|kill`,
+  events `.line` and `.exit`. Same behaviour as a Node child for `LocalServers`: lines split like readline (`\n`,
+  `\r\n`, lone `\r`), the environment replaced (not merged), exit code or signal, at most 16 processes, 8 MiB per
+  line, ids `[A-Za-z0-9_-]{1,64}`, absolute program paths only. `workspace.close()` ends the control input, sends
+  SIGTERM, then SIGKILL after 6 s. TS side `src/main/rust-bridge/workspace-children.ts`: `RustLocalServerProcess` (a
+  `ChildProcess`) and `rustLocalServerSpawn`. Wired in `src/main/application-services.ts`: `LocalServers` gets this
+  `spawn` when `rustLocalServersEnabled` (CODEBOT_RUST_WORKSPACE, or group `localServers`) and not on Windows. When the
+  core is not ready at spawn time the process starts in Node. Ready line, member and marketplace relays, account
+  publishing and restarts stay in `LocalServers` (TS).
+- Channel folders (this round): `channel_folders::channel_member_folders(&Connection)`, port of
+  `ChannelStore.memberFolders` (same SQL, folder list checks, archived rule, member ids). Recorder
+  `crates/workspace/tools/record-channel-folders.ts` runs the real `ChannelStore` on the migration 18 schema and writes
+  `crates/workspace/tests/fixtures/channel-folders.json` (6 cases); `tests/channel_folders.rs` replays them. Core still
+  has to call it in `app_config::load_agent_folders` (request to CORE3 in `integration-health.md`).
+- Older lifecycle API `workspace:local-server.start|stop|send|status` and `workspace:port.free|open` (`local_server.rs`):
+  tested, kept for the Tauri shell, which has no TS `LocalServers`; no Electron caller.
+- Project file map (`file_map.rs`, `workspace:file-map.refresh|build`): ported from a newer app version. This branch
+  has no TS file map (`src/backend/projects/project-file-map.ts` does not exist here), so there is no caller to switch.
+- Contracts generation (this round): `scripts/gen-rust-contracts.ts` imports `@typescript/typescript6` (the TS 6
+  compiler API as its own npm package, pinned 6.0.2 in package.json and bun.lock) because TS 7 has no JS API.
+  `bun run gen:rust-contracts` and `bun run check:rust-contracts` ("Rust contracts are up to date.") run here. CI:
+  `.github/workflows/rust-contracts.yml` (drift check + `cargo test -p codebot-contracts` on pull requests to main and
+  pushes to rust-rewrite when contracts change). `crates/contracts/tests/generated.rs` checks every conformance
+  fixture whose method is a generated endpoint against the generated types (at least 110 checks, 15 explorer channels).
+  The generated `ExplorerGitFile.worktree` and `index` are now `Option` (old open problem fixed).
+- Fixtures: `tests/conformance/record-workspace.ts` records from the real TS code; 62 `ws-*.json` (21 new git cases
+  ws-042 to ws-062 on real repositories built the same way each time: `setup.git`, fixed dates and authors,
+  `${REV:repo:rev}` placeholders). `crates/workspace/tests/conformance.rs` replays all of them.
 
-## Tests
-`export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/p2-workspace; heavy-lock.sh cargo test -p codebot-workspace -p codebot-bridge` (21 unit, 12 behaviour incl. real git, watching, local server child, 1 conformance). Re-record: `bun tests/conformance/record-workspace.ts`. TS: `npx vitest run src/main/rust-bridge/workspace.test.ts`.
+## Not this stream (checked, not duplicated)
+- Password CLIs: `op` and `pass-cli` are in `crates/catalog/src/password.rs`, `bw` in `crates/services/src/bitwarden.rs`.
+- Connectors (GitHub, 1Password, Bitwarden config and stores): `crates/services/src/connectors.rs`.
+
+## Group routing
+- `explorer`: routed inside its service (`withRustExplorer`), real traffic.
+- `localServers`: routed inside its service (the process layer above), real traffic when a server is created. Request
+  to CORE3: add it to `SERVICE_ROUTED_GROUPS` (until then each `local-servers:*` call first gets METHOD_NOT_FOUND
+  from core, then runs in TS; behaviour is the same).
+- `agentFolders`, `channelFolders`: not routed. Their handlers read and change agent and channel records through the
+  TS `AgentService` and `ChannelService` (and open dialogs); core has no write path for those records, and a Rust write
+  would leave the TS caches stale. Their read side for the explorer scope is the channel folder module above.
+
+## Tests (2026-12-09, all pass)
+- `~/Developer/heavy-lock.sh cargo test --offline -p codebot-workspace -p codebot-contracts`: workspace 33 unit,
+  13 behaviour (real git, watching, both local server APIs), 1 channel folder replay, 1 conformance replay (62
+  fixtures); contracts 3 unit, 3 generated, 2 ui-blocks.
+- Windows: the crate cannot be cross-checked here as a whole (bundled SQLite needs a Windows C toolchain). A copy
+  without the SQLite module (`channel_folders.rs` has no OS-specific code) passes
+  `cargo clippy --target x86_64-pc-windows-msvc --all-targets` with no warnings.
+- TS (Node 24): `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/workspace-children.test.ts
+  src/main/rust-bridge/workspace.test.ts src/main/local-servers` (4 files, 19 tests).
+  `workspace-children.test.ts` includes a run of `LocalServers` against the real `codebot-core` binary (skipped when it
+  is not built, and on Windows).
+- Re-record: `bun tests/conformance/record-workspace.ts`, `bun crates/workspace/tools/record-channel-folders.ts`.
+- Typecheck: `bun scripts/type-checker.ts --noEmit -p tsconfig.node.json` has no errors in these files (the errors
+  it shows today are in messaging and other streams' qa tests).
 
 ## Next (ordered)
-1. Register `codebot_workspace::register` in the core binary and wire `withRustExplorer` in the app entry (needs a decision on the owner of those files).
-2. Per-call decision: Electron `trash`/`reveal` stay in TS if the `trash` crate behaves differently in packaged apps.
-3. Local servers: account publishing, token pin, members/marketplace relays still TS (need central-auth). Windows control pipe (fd 3) is not ported: Rust uses stdin on all platforms.
-4. Windows/Linux runs (symlink, rename retry, recursive=false watcher paths untested here).
+1. CORE3: channel folders in `app_config`, `localServers` in `SERVICE_ROUTED_GROUPS` (see integration-health.md).
+2. Windows local server processes: the child reads control lines from fd 3; add an extra pipe to `children.rs` (or a
+   control pipe the child opens), then drop the `win32` exception in `rustLocalServerSpawn`.
+3. Electron dev smoke with `CODEBOT_RUST_GROUPS=explorer,localServers`: create, restart and delete a local server.
+4. Windows/Linux runs (symlink, rename retry, watcher paths, git kill) have never run on those systems.
 
 ## Open problems
-- `crates/contracts` `ExplorerGitFile.worktree` is non-null in generated Rust types but TS can send null (index null/worktree null cases); Rust outputs here use their own structs, so `explorer:git-status` results with a null worktree would not parse into the generated type. Generator should emit Option.
-- Name sort approximates `Intl.Collator` (punctuation < digits < letters, Latin-1 accents folded); exotic scripts can order differently.
-- Rust UTF-16 decode replaces lone surrogates with U+FFFD (JS keeps them).
+- Name sort approximates `Intl.Collator` (punctuation < digits < letters, Latin-1 accents folded); other scripts can
+  order differently.
+- Rust UTF-16 decode replaces lone surrogates with U+FFFD (JS keeps them). Same family: a channel whose stored JSON
+  has a lone surrogate escape (`"\ud800"`, only possible in a Windows path) is skipped by `channel_member_folders`
+  (serde_json refuses it), while `JSON.parse` keeps it.
 - `file_map` second rewrite includes `.claude/` itself (same as TS).
