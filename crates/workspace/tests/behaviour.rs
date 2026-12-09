@@ -424,3 +424,83 @@ async fn local_server_lifecycle_and_ports() {
     let open = h.call_raw("workspace:port.open", Value::Null, json!({ "port": port })).await.unwrap();
     assert_eq!(open["open"], false);
 }
+
+#[cfg(unix)]
+async fn process_event(h: &mut Harness, wait: Duration) -> Value {
+    let event = h.next_event(wait).await.expect("a process event in time");
+    assert!(event["event"].as_str().unwrap().starts_with("workspace:local-server-process."), "{event}");
+    event
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn local_server_processes_stream_lines_take_input_and_stop() {
+    use codebot_workspace::children::{END_INPUT, EXIT_EVENT, KILL, LINE_EVENT, SPAWN, WRITE};
+    let mut h = harness().await;
+    let path = std::env::var("PATH").unwrap();
+    // Lines with CRLF and a lone CR, the environment it got, one control line back, then it ends on SIGTERM.
+    let script = r#"printf 'one\r\ntwo\rthree\n'; echo "env:${FOO:-none}:${HOME:-none}"; read line; echo "got:$line"; trap 'exit 7' TERM; while true; do sleep 0.05; done"#;
+    let spawned = h
+        .call_raw(SPAWN, Value::Null, json!({ "id": "p-1", "executable": "/bin/sh", "args": ["-c", script], "env": { "PATH": path, "FOO": "bar" } }))
+        .await
+        .unwrap();
+    let pid = spawned["pid"].as_u64().expect("a pid");
+    let mut lines = Vec::new();
+    while lines.len() < 4 {
+        let event = process_event(&mut h, Duration::from_secs(10)).await;
+        assert_eq!((event["event"].as_str(), event["payload"]["id"].as_str()), (Some(LINE_EVENT), Some("p-1")));
+        lines.push(event["payload"]["line"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(lines, ["one", "two", "three", "env:bar:none"], "only the given environment reaches the process");
+    let written = h.call_raw(WRITE, Value::Null, json!({ "id": "p-1", "data": "{\"type\":\"publish\"}\n" })).await.unwrap();
+    assert_eq!(written["written"], true);
+    let event = process_event(&mut h, Duration::from_secs(10)).await;
+    assert_eq!(event["payload"]["line"], "got:{\"type\":\"publish\"}");
+    let sent = h.call_raw(KILL, Value::Null, json!({ "id": "p-1", "signal": "SIGTERM" })).await.unwrap();
+    assert_eq!(sent["sent"], true);
+    let event = process_event(&mut h, Duration::from_secs(10)).await;
+    assert_eq!(event["event"], EXIT_EVENT);
+    assert_eq!(event["payload"], json!({ "id": "p-1", "code": 7, "signal": null }));
+    assert!(nix_gone(pid));
+    // The process is forgotten: input and signals go nowhere, and its id can be used again.
+    let written = h.call_raw(WRITE, Value::Null, json!({ "id": "p-1", "data": "x\n" })).await.unwrap();
+    assert_eq!(written["written"], false);
+    assert_eq!(h.call_raw(KILL, Value::Null, json!({ "id": "p-1", "signal": "SIGKILL" })).await.unwrap()["sent"], false);
+
+    // A process that ignores SIGTERM ends with SIGKILL; closing its input is reported once.
+    let stubborn = "trap '' TERM; echo started; while true; do sleep 0.05; done";
+    h.call_raw(SPAWN, Value::Null, json!({ "id": "p-1", "executable": "/bin/sh", "args": ["-c", stubborn], "env": { "PATH": std::env::var("PATH").unwrap() } }))
+        .await
+        .unwrap();
+    assert_eq!(process_event(&mut h, Duration::from_secs(10)).await["payload"]["line"], "started");
+    assert_eq!(h.call_raw(END_INPUT, Value::Null, json!({ "id": "p-1" })).await.unwrap()["ended"], true);
+    assert_eq!(h.call_raw(END_INPUT, Value::Null, json!({ "id": "p-1" })).await.unwrap()["ended"], false);
+    h.call_raw(KILL, Value::Null, json!({ "id": "p-1", "signal": "SIGTERM" })).await.unwrap();
+    assert!(h.next_event(Duration::from_millis(400)).await.is_none(), "SIGTERM was ignored");
+    h.call_raw(KILL, Value::Null, json!({ "id": "p-1", "signal": "SIGKILL" })).await.unwrap();
+    let event = process_event(&mut h, Duration::from_secs(10)).await;
+    assert_eq!(event["payload"], json!({ "id": "p-1", "code": null, "signal": "SIGKILL" }));
+
+    // Refused: a program that does not exist, a relative program, a bad id, the same id twice.
+    let env = json!({ "PATH": std::env::var("PATH").unwrap() });
+    assert!(h.call_raw(SPAWN, Value::Null, json!({ "id": "p-2", "executable": "/no/such/program", "env": env })).await.is_err());
+    let relative = h.call_raw(SPAWN, Value::Null, json!({ "id": "p-2", "executable": "sh", "env": env })).await.unwrap_err();
+    assert_eq!(relative["code"], -32602);
+    let bad_id = h.call_raw(SPAWN, Value::Null, json!({ "id": "../x", "executable": "/bin/sh", "env": env })).await.unwrap_err();
+    assert_eq!(bad_id["code"], -32602);
+    let waiting = json!({ "id": "p-3", "executable": "/bin/sh", "args": ["-c", "while true; do sleep 0.05; done"], "env": env });
+    let pid = h.call_raw(SPAWN, Value::Null, waiting.clone()).await.unwrap()["pid"].as_u64().unwrap();
+    assert!(h.call_raw(SPAWN, Value::Null, waiting).await.is_err(), "an id runs once");
+
+    // Closing the workspace stops what still runs.
+    h.workspace.close().await;
+    let event = process_event(&mut h, Duration::from_secs(10)).await;
+    assert_eq!(event["payload"], json!({ "id": "p-3", "code": null, "signal": "SIGTERM" }));
+    assert!(nix_gone(pid));
+}
+
+#[cfg(unix)]
+fn nix_gone(pid: u64) -> bool {
+    // `kill -0` fails once the process is gone (it was reaped by the workspace).
+    !std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(std::process::Stdio::null()).status().unwrap().success()
+}

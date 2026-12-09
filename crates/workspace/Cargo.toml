@@ -24,6 +24,11 @@ regex = "1"
 dunce = "1"
 trash = "5"
 tracing = "0.1"
+# Reads the channel folders from the app database (`channel_folders`); same version as codebot-core.
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["signal"] }
 
 [dev-dependencies]
 codebot-contracts = { path = "../contracts" }

@@ -548,6 +548,19 @@ pub struct AppAppearancePreference {
     pub interface_font: Option<String>,
     #[serde(rename = "codeFont")]
     pub code_font: Option<String>,
+    #[serde(rename = "agentRowSize")]
+    pub agent_row_size: AppAppearancePreferenceAgentRowSize,
+}
+
+/// TS: "medium" | "large" | "small"
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum AppAppearancePreferenceAgentRowSize {
+    #[serde(rename = "medium")]
+    Medium,
+    #[serde(rename = "large")]
+    Large,
+    #[serde(rename = "small")]
+    Small,
 }
 
 /// TS: "system" | "light" | "dark"
@@ -728,39 +741,6 @@ pub enum AppLogoColorPreferenceColor {
     Gray,
     #[serde(rename = "white")]
     White,
-}
-
-/// TS: ExternalDestination | undefined
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum AppOpenExternalPayload {
-    #[serde(rename = "opencode-install")]
-    OpencodeInstall,
-    #[serde(rename = "opencode-auth")]
-    OpencodeAuth,
-    #[serde(rename = "agent-setup")]
-    AgentSetup,
-    #[serde(rename = "claude-install")]
-    ClaudeInstall,
-    #[serde(rename = "hermes-install")]
-    HermesInstall,
-    #[serde(rename = "feedback")]
-    Feedback,
-    #[serde(rename = "report-problem")]
-    ReportProblem,
-    #[serde(rename = "changelog")]
-    Changelog,
-    #[serde(rename = "guides")]
-    Guides,
-    #[serde(rename = "discord")]
-    Discord,
-    #[serde(rename = "github")]
-    Github,
-    #[serde(rename = "grok-bot-export")]
-    GrokBotExport,
-    #[serde(rename = "download")]
-    Download,
-    #[serde(rename = "mac-screen-recording")]
-    MacScreenRecording,
 }
 
 /// TS: AppSetupState
@@ -1178,6 +1158,8 @@ pub struct ExplorerGitCommitInput {
     pub hash: String,
     pub scope: ExplorerScope,
     pub root: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 /// TS: ExplorerGitDiff
@@ -1201,6 +1183,8 @@ pub struct ExplorerGitDiffInput {
     pub original_path: Option<String>,
     pub scope: ExplorerScope,
     pub root: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 /// TS: ExplorerGitFile
@@ -1241,6 +1225,8 @@ pub struct ExplorerGitLog {
     pub state: ExplorerGitStatusState,
     pub commits: Vec<ExplorerGitCommit>,
     pub more: bool,
+    #[serde(rename = "allBranches", default, skip_serializing_if = "Option::is_none")]
+    pub all_branches: Option<bool>,
 }
 
 /// TS: ExplorerGitLogInput
@@ -1248,8 +1234,12 @@ pub struct ExplorerGitLog {
 pub struct ExplorerGitLogInput {
     pub skip: f64,
     pub limit: f64,
+    #[serde(rename = "allBranches", default, skip_serializing_if = "Option::is_none")]
+    pub all_branches: Option<bool>,
     pub scope: ExplorerScope,
     pub root: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 /// TS: ExplorerGitStatus
@@ -1261,6 +1251,8 @@ pub struct ExplorerGitStatus {
     pub branch: Option<ExplorerGitBranch>,
     pub files: Vec<ExplorerGitFile>,
     pub truncated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repositories: Option<Vec<String>>,
 }
 
 /// TS: ExplorerGitStatusInput
@@ -1269,6 +1261,8 @@ pub struct ExplorerGitStatusInput {
     pub ignored: bool,
     pub scope: ExplorerScope,
     pub root: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 /// TS: "ready" | "not-repository" | "git-missing"
@@ -1393,7 +1387,7 @@ pub struct ExplorerWriteInput {
     pub path: String,
 }
 
-/// TS: ExplorerWriteResult | undefined
+/// TS: ExplorerWriteResult
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "outcome")]
 pub enum ExplorerWriteResult {
@@ -1419,6 +1413,39 @@ pub struct ExplorerWriteResultSaved {
     #[serde(rename = "modifiedAt")]
     pub modified_at: f64,
     pub size: f64,
+}
+
+/// TS: ExternalDestination
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ExternalDestination {
+    #[serde(rename = "opencode-install")]
+    OpencodeInstall,
+    #[serde(rename = "opencode-auth")]
+    OpencodeAuth,
+    #[serde(rename = "agent-setup")]
+    AgentSetup,
+    #[serde(rename = "claude-install")]
+    ClaudeInstall,
+    #[serde(rename = "hermes-install")]
+    HermesInstall,
+    #[serde(rename = "feedback")]
+    Feedback,
+    #[serde(rename = "report-problem")]
+    ReportProblem,
+    #[serde(rename = "changelog")]
+    Changelog,
+    #[serde(rename = "guides")]
+    Guides,
+    #[serde(rename = "discord")]
+    Discord,
+    #[serde(rename = "github")]
+    Github,
+    #[serde(rename = "grok-bot-export")]
+    GrokBotExport,
+    #[serde(rename = "download")]
+    Download,
+    #[serde(rename = "mac-screen-recording")]
+    MacScreenRecording,
 }
 
 /// TS: ExternalLinkBrowser
@@ -1474,6 +1501,70 @@ pub struct ExternalLinkTargetCodebot {}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExternalLinkTargetDefault {}
 
+/// TS: OpenCodeServerCheck
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OpenCodeServerCheck {
+    pub status: OpenCodeServerCheckStatus,
+    pub version: Option<String>,
+}
+
+/// TS: OpenCodeServerCheckInput
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OpenCodeServerCheckInput {
+    pub url: String,
+    pub username: String,
+    pub password: Option<String>,
+}
+
+/// TS: "outdated" | "connected" | "invalid-url" | "unreachable" | "unauthorized" | "not-opencode"
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum OpenCodeServerCheckStatus {
+    #[serde(rename = "outdated")]
+    Outdated,
+    #[serde(rename = "connected")]
+    Connected,
+    #[serde(rename = "invalid-url")]
+    InvalidUrl,
+    #[serde(rename = "unreachable")]
+    Unreachable,
+    #[serde(rename = "unauthorized")]
+    Unauthorized,
+    #[serde(rename = "not-opencode")]
+    NotOpencode,
+}
+
+/// TS: OpenCodeServerSettings
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OpenCodeServerSettings {
+    pub mode: OpenCodeServerSettingsMode,
+    pub url: String,
+    pub username: String,
+    pub folder: String,
+    #[serde(rename = "passwordSaved")]
+    pub password_saved: bool,
+}
+
+/// TS: "local" | "remote"
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum OpenCodeServerSettingsMode {
+    #[serde(rename = "local")]
+    Local,
+    #[serde(rename = "remote")]
+    Remote,
+}
+
+/// TS: OpenCodeServerUpdate
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OpenCodeServerUpdate {
+    pub mode: OpenCodeServerSettingsMode,
+    pub url: String,
+    pub username: String,
+    pub folder: String,
+    pub password: Option<String>,
+    #[serde(rename = "clearPassword")]
+    pub clear_password: bool,
+}
+
 /// TS: Partial<Pick<AppAppearancePreference, "appearance" | "transparentWindow" | "palette" | "chatBackgroundLight" | "chatBack
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartialPick {
@@ -1491,6 +1582,19 @@ pub struct PartialPick {
     pub interface_font: Option<String>,
     #[serde(rename = "codeFont", default, skip_serializing_if = "Option::is_none")]
     pub code_font: Option<String>,
+    #[serde(rename = "agentRowSize", default, skip_serializing_if = "Option::is_none")]
+    pub agent_row_size: Option<PartialPickAgentRowSize>,
+}
+
+/// TS: "medium" | "large" | "small" | undefined
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum PartialPickAgentRowSize {
+    #[serde(rename = "medium")]
+    Medium,
+    #[serde(rename = "large")]
+    Large,
+    #[serde(rename = "small")]
+    Small,
 }
 
 /// TS: "system" | "light" | "dark" | undefined
@@ -1558,6 +1662,55 @@ pub enum ProviderApiKeyStatus {
     Unreadable,
 }
 
+/// TS: ProviderCodeLoginStart
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind")]
+pub enum ProviderCodeLoginStart {
+    #[serde(rename = "code")]
+    Code(ProviderCodeLoginStartCode),
+    #[serde(rename = "paste")]
+    Paste(ProviderCodeLoginStartPaste),
+    #[serde(rename = "link")]
+    Link(ProviderCodeLoginStartLink),
+    #[serde(rename = "connected")]
+    Connected(ProviderCodeLoginStartConnected),
+}
+
+/// TS: { kind: "code"; userCode: string; verificationUrl: string; verificationUrlComplete?: string | undefined; expiresAt: numb
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderCodeLoginStartCode {
+    #[serde(rename = "userCode")]
+    pub user_code: String,
+    #[serde(rename = "verificationUrl")]
+    pub verification_url: String,
+    #[serde(rename = "verificationUrlComplete", default, skip_serializing_if = "Option::is_none")]
+    pub verification_url_complete: Option<String>,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: f64,
+}
+
+/// TS: { kind: "connected"; }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderCodeLoginStartConnected {}
+
+/// TS: { kind: "link"; verificationUrl: string; expiresAt: number; }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderCodeLoginStartLink {
+    #[serde(rename = "verificationUrl")]
+    pub verification_url: String,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: f64,
+}
+
+/// TS: { kind: "paste"; verificationUrl: string; expiresAt: number; }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderCodeLoginStartPaste {
+    #[serde(rename = "verificationUrl")]
+    pub verification_url: String,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: f64,
+}
+
 /// TS: ProviderUsageResets
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProviderUsageResets {
@@ -1605,54 +1758,13 @@ pub enum ProvidersChooseInstalledCliPayloadProvider {
     Mistral,
 }
 
-/// TS: "codex" | "claude" | "grok" | "opencode" | "antigravity" | "cursor" | "cline" | "pi" | "muse" | "inception" | "deepseek"
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum ProvidersConnectProviderPayload {
-    #[serde(rename = "codex")]
-    Codex,
-    #[serde(rename = "claude")]
-    Claude,
-    #[serde(rename = "grok")]
-    Grok,
-    #[serde(rename = "opencode")]
-    Opencode,
-    #[serde(rename = "antigravity")]
-    Antigravity,
-    #[serde(rename = "cursor")]
-    Cursor,
-    #[serde(rename = "cline")]
-    Cline,
-    #[serde(rename = "pi")]
-    Pi,
-    #[serde(rename = "muse")]
-    Muse,
-    #[serde(rename = "inception")]
-    Inception,
-    #[serde(rename = "deepseek")]
-    Deepseek,
-    #[serde(rename = "openrouter")]
-    Openrouter,
-    #[serde(rename = "hermes")]
-    Hermes,
-    #[serde(rename = "acp")]
-    Acp,
-    #[serde(rename = "kimi")]
-    Kimi,
-    #[serde(rename = "devin")]
-    Devin,
-    #[serde(rename = "copilot")]
-    Copilot,
-    #[serde(rename = "mistral")]
-    Mistral,
-}
-
 /// TS: { automatic: boolean; }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProvidersRefreshAgentProvidersPayload {
     pub automatic: bool,
 }
 
-/// TS: "reset" | "nothingToReset" | "noCredit" | "alreadyRedeemed" | undefined
+/// TS: "reset" | "nothingToReset" | "noCredit" | "alreadyRedeemed"
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ProvidersResetProviderUsageResult {
     #[serde(rename = "reset")]
@@ -1703,86 +1815,6 @@ pub enum ProvidersSetProviderOnPayloadProvider {
     Hermes,
     #[serde(rename = "acp")]
     Acp,
-    #[serde(rename = "kimi")]
-    Kimi,
-    #[serde(rename = "devin")]
-    Devin,
-    #[serde(rename = "copilot")]
-    Copilot,
-    #[serde(rename = "mistral")]
-    Mistral,
-}
-
-/// TS: ProviderCodeLoginStart | undefined
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind")]
-pub enum ProvidersStartProviderCodeLoginResult {
-    #[serde(rename = "code")]
-    Code(ProvidersStartProviderCodeLoginResultCode),
-    #[serde(rename = "paste")]
-    Paste(ProvidersStartProviderCodeLoginResultPaste),
-    #[serde(rename = "link")]
-    Link(ProvidersStartProviderCodeLoginResultLink),
-    #[serde(rename = "connected")]
-    Connected(ProvidersStartProviderCodeLoginResultConnected),
-}
-
-/// TS: { kind: "code"; userCode: string; verificationUrl: string; verificationUrlComplete?: string | undefined; expiresAt: numb
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProvidersStartProviderCodeLoginResultCode {
-    #[serde(rename = "userCode")]
-    pub user_code: String,
-    #[serde(rename = "verificationUrl")]
-    pub verification_url: String,
-    #[serde(rename = "verificationUrlComplete", default, skip_serializing_if = "Option::is_none")]
-    pub verification_url_complete: Option<String>,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: f64,
-}
-
-/// TS: { kind: "connected"; }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProvidersStartProviderCodeLoginResultConnected {}
-
-/// TS: { kind: "link"; verificationUrl: string; expiresAt: number; }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProvidersStartProviderCodeLoginResultLink {
-    #[serde(rename = "verificationUrl")]
-    pub verification_url: String,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: f64,
-}
-
-/// TS: { kind: "paste"; verificationUrl: string; expiresAt: number; }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProvidersStartProviderCodeLoginResultPaste {
-    #[serde(rename = "verificationUrl")]
-    pub verification_url: String,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: f64,
-}
-
-/// TS: "codex" | "claude" | "grok" | "opencode" | "antigravity" | "cursor" | "cline" | "pi" | "muse" | "kimi" | "devin" | "copi
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum ProvidersUpdateProviderCliPayload {
-    #[serde(rename = "codex")]
-    Codex,
-    #[serde(rename = "claude")]
-    Claude,
-    #[serde(rename = "grok")]
-    Grok,
-    #[serde(rename = "opencode")]
-    Opencode,
-    #[serde(rename = "antigravity")]
-    Antigravity,
-    #[serde(rename = "cursor")]
-    Cursor,
-    #[serde(rename = "cline")]
-    Cline,
-    #[serde(rename = "pi")]
-    Pi,
-    #[serde(rename = "muse")]
-    Muse,
     #[serde(rename = "kimi")]
     Kimi,
     #[serde(rename = "devin")]
@@ -1941,19 +1973,19 @@ pub struct EndpointInfo {
 
 pub const ENDPOINTS: &[EndpointInfo] = &[
     EndpointInfo { group: "providers", name: "setProviderOn", channel: "app:set-provider-on", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "connectProvider", channel: "app:connect-provider", kind: EndpointKind::Request, scoped: false, payload: "Option<ProvidersConnectProviderPayload>", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "connectProviderInMainlandChina", channel: "app:connect-provider-mainland-china", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "cancelProviderSignIn", channel: "app:cancel-provider-sign-in", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "refreshAgentProviders", channel: "app:refresh-agent-providers", kind: EndpointKind::Request, scoped: false, payload: "ProvidersRefreshAgentProvidersPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "restartProvider", channel: "app:restart-provider", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "cancelProviderRestart", channel: "app:cancel-provider-restart", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "connectProvider", channel: "app:connect-provider", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "connectProviderInMainlandChina", channel: "app:connect-provider-mainland-china", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "cancelProviderSignIn", channel: "app:cancel-provider-sign-in", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "refreshAgentProviders", channel: "app:refresh-agent-providers", kind: EndpointKind::Request, scoped: false, payload: "Option<ProvidersRefreshAgentProvidersPayload>", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "restartProvider", channel: "app:restart-provider", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "cancelProviderRestart", channel: "app:cancel-provider-restart", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "chooseInstalledCli", channel: "app:choose-installed-cli", kind: EndpointKind::Request, scoped: false, payload: "ProvidersChooseInstalledCliPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "updateProviderCli", channel: "app:update-provider-cli", kind: EndpointKind::Request, scoped: false, payload: "Option<ProvidersUpdateProviderCliPayload>", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "updateProviderCli", channel: "app:update-provider-cli", kind: EndpointKind::Request, scoped: false, payload: "ProvidersChooseInstalledCliPayloadProvider", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "setProviderApiKey", channel: "app:set-provider-api-key", kind: EndpointKind::Request, scoped: false, payload: "SetProviderApiKeyInput", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "clearProviderApiKey", channel: "app:clear-provider-api-key", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "getProviderApiKeyState", channel: "app:get-provider-api-key-state", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "ProviderApiKeyState" },
-    EndpointInfo { group: "providers", name: "startProviderCodeLogin", channel: "app:start-provider-code-login", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "Option<ProvidersStartProviderCodeLoginResult>" },
-    EndpointInfo { group: "providers", name: "cancelProviderCodeLogin", channel: "app:cancel-provider-code-login", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "clearProviderApiKey", channel: "app:clear-provider-api-key", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "getProviderApiKeyState", channel: "app:get-provider-api-key-state", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "ProviderApiKeyState" },
+    EndpointInfo { group: "providers", name: "startProviderCodeLogin", channel: "app:start-provider-code-login", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "ProviderCodeLoginStart" },
+    EndpointInfo { group: "providers", name: "cancelProviderCodeLogin", channel: "app:cancel-provider-code-login", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "connectProviderAccount", channel: "app:connect-provider-account", kind: EndpointKind::Request, scoped: false, payload: "ConnectProviderAccountInput", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "connectProviderAccountKey", channel: "app:connect-provider-account-key", kind: EndpointKind::Request, scoped: false, payload: "ConnectProviderAccountKeyInput", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "cancelProviderAccountSignIn", channel: "app:cancel-provider-account-sign-in", kind: EndpointKind::Request, scoped: false, payload: "RemoveProviderAccountInput", result: "AgentStatus" },
@@ -1961,14 +1993,17 @@ pub const ENDPOINTS: &[EndpointInfo] = &[
     EndpointInfo { group: "providers", name: "removeProviderAccount", channel: "app:remove-provider-account", kind: EndpointKind::Request, scoped: false, payload: "RemoveProviderAccountInput", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "setProviderAccountPool", channel: "app:set-provider-account-pool", kind: EndpointKind::Request, scoped: false, payload: "SetProviderAccountPoolInput", result: "AgentStatus" },
     EndpointInfo { group: "providers", name: "setLiveVoiceAccount", channel: "app:set-live-voice-account", kind: EndpointKind::Request, scoped: false, payload: "SetLiveVoiceAccountInput", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "signOutProvider", channel: "app:sign-out-provider", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "AgentStatus" },
-    EndpointInfo { group: "providers", name: "providerUsageResets", channel: "app:provider-usage-resets", kind: EndpointKind::Request, scoped: false, payload: "ProvidersConnectProviderPayload", result: "Vec<ProviderUsageResets>" },
-    EndpointInfo { group: "providers", name: "resetProviderUsage", channel: "app:reset-provider-usage", kind: EndpointKind::Request, scoped: false, payload: "ResetProviderUsageInput", result: "Option<ProvidersResetProviderUsageResult>" },
+    EndpointInfo { group: "providers", name: "signOutProvider", channel: "app:sign-out-provider", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "AgentStatus" },
+    EndpointInfo { group: "providers", name: "providerUsageResets", channel: "app:provider-usage-resets", kind: EndpointKind::Request, scoped: false, payload: "ProvidersSetProviderOnPayloadProvider", result: "Vec<ProviderUsageResets>" },
+    EndpointInfo { group: "providers", name: "resetProviderUsage", channel: "app:reset-provider-usage", kind: EndpointKind::Request, scoped: false, payload: "ResetProviderUsageInput", result: "ProvidersResetProviderUsageResult" },
+    EndpointInfo { group: "providers", name: "getOpenCodeServer", channel: "app:get-opencode-server", kind: EndpointKind::Request, scoped: false, payload: "()", result: "OpenCodeServerSettings" },
+    EndpointInfo { group: "providers", name: "setOpenCodeServer", channel: "app:set-opencode-server", kind: EndpointKind::Request, scoped: false, payload: "OpenCodeServerUpdate", result: "OpenCodeServerSettings" },
+    EndpointInfo { group: "providers", name: "checkOpenCodeServer", channel: "app:check-opencode-server", kind: EndpointKind::Request, scoped: false, payload: "OpenCodeServerCheckInput", result: "OpenCodeServerCheck" },
     EndpointInfo { group: "explorer", name: "roots", channel: "explorer:roots", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerScope", result: "ExplorerRoots" },
     EndpointInfo { group: "explorer", name: "list", channel: "explorer:list", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerListInput", result: "ExplorerDirectory" },
     EndpointInfo { group: "explorer", name: "stat", channel: "explorer:stat", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerPathInput", result: "Option<ExplorerEntry>" },
     EndpointInfo { group: "explorer", name: "read", channel: "explorer:read", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerPathInput", result: "ExplorerFile" },
-    EndpointInfo { group: "explorer", name: "write", channel: "explorer:write", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerWriteInput", result: "Option<ExplorerWriteResult>" },
+    EndpointInfo { group: "explorer", name: "write", channel: "explorer:write", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerWriteInput", result: "ExplorerWriteResult" },
     EndpointInfo { group: "explorer", name: "create", channel: "explorer:create", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerCreateInput", result: "ExplorerEntry" },
     EndpointInfo { group: "explorer", name: "rename", channel: "explorer:rename", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerRenameInput", result: "ExplorerEntry" },
     EndpointInfo { group: "explorer", name: "trash", channel: "explorer:trash", kind: EndpointKind::Request, scoped: true, payload: "AgentIpcRequestExplorerPathInput", result: "()" },
@@ -2012,9 +2047,10 @@ pub const ENDPOINTS: &[EndpointInfo] = &[
     EndpointInfo { group: "app", name: "appInterfaceSizePreference", channel: "app:interface-size-preference", kind: EndpointKind::Event, scoped: false, payload: "AppInterfaceSizePreference", result: "()" },
     EndpointInfo { group: "app", name: "openSettings", channel: "app:open-settings", kind: EndpointKind::Event, scoped: false, payload: "()", result: "()" },
     EndpointInfo { group: "app", name: "openUpdateSettings", channel: "app:open-update-settings", kind: EndpointKind::Event, scoped: false, payload: "()", result: "()" },
-    EndpointInfo { group: "app", name: "openExternal", channel: "app:open-external", kind: EndpointKind::Request, scoped: false, payload: "Option<AppOpenExternalPayload>", result: "()" },
+    EndpointInfo { group: "app", name: "openExternal", channel: "app:open-external", kind: EndpointKind::Request, scoped: false, payload: "ExternalDestination", result: "()" },
     EndpointInfo { group: "app", name: "getSentMessageStats", channel: "app:get-sent-message-stats", kind: EndpointKind::Request, scoped: false, payload: "()", result: "SentMessageStats" },
     EndpointInfo { group: "app", name: "openUrl", channel: "app:open-url", kind: EndpointKind::Request, scoped: false, payload: "String", result: "()" },
+    EndpointInfo { group: "app", name: "openHtmlInBrowser", channel: "app:open-html-in-browser", kind: EndpointKind::Request, scoped: false, payload: "String", result: "()" },
     EndpointInfo { group: "app", name: "getExternalLinkPreference", channel: "app:get-external-link-preference", kind: EndpointKind::Request, scoped: false, payload: "()", result: "ExternalLinkPreference" },
     EndpointInfo { group: "app", name: "setExternalLinkPreference", channel: "app:set-external-link-preference", kind: EndpointKind::Request, scoped: false, payload: "ExternalLinkPreference", result: "ExternalLinkPreference" },
     EndpointInfo { group: "app", name: "listExternalLinkBrowsers", channel: "app:list-external-link-browsers", kind: EndpointKind::Request, scoped: false, payload: "()", result: "ExternalLinkBrowsers" },
@@ -2035,31 +2071,31 @@ pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Valu
     Some(match (channel, result) {
         ("app:set-provider-on", false) => parse::<ProvidersSetProviderOnPayload>(value),
         ("app:set-provider-on", true) => parse::<AgentStatus>(value),
-        ("app:connect-provider", false) => parse::<Option<ProvidersConnectProviderPayload>>(value),
+        ("app:connect-provider", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:connect-provider", true) => parse::<AgentStatus>(value),
-        ("app:connect-provider-mainland-china", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:connect-provider-mainland-china", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:connect-provider-mainland-china", true) => parse::<AgentStatus>(value),
-        ("app:cancel-provider-sign-in", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:cancel-provider-sign-in", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:cancel-provider-sign-in", true) => parse::<AgentStatus>(value),
-        ("app:refresh-agent-providers", false) => parse::<ProvidersRefreshAgentProvidersPayload>(value),
+        ("app:refresh-agent-providers", false) => parse::<Option<ProvidersRefreshAgentProvidersPayload>>(value),
         ("app:refresh-agent-providers", true) => parse::<AgentStatus>(value),
-        ("app:restart-provider", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:restart-provider", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:restart-provider", true) => parse::<AgentStatus>(value),
-        ("app:cancel-provider-restart", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:cancel-provider-restart", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:cancel-provider-restart", true) => parse::<AgentStatus>(value),
         ("app:choose-installed-cli", false) => parse::<ProvidersChooseInstalledCliPayload>(value),
         ("app:choose-installed-cli", true) => parse::<AgentStatus>(value),
-        ("app:update-provider-cli", false) => parse::<Option<ProvidersUpdateProviderCliPayload>>(value),
+        ("app:update-provider-cli", false) => parse::<ProvidersChooseInstalledCliPayloadProvider>(value),
         ("app:update-provider-cli", true) => parse::<AgentStatus>(value),
         ("app:set-provider-api-key", false) => parse::<SetProviderApiKeyInput>(value),
         ("app:set-provider-api-key", true) => parse::<AgentStatus>(value),
-        ("app:clear-provider-api-key", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:clear-provider-api-key", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:clear-provider-api-key", true) => parse::<AgentStatus>(value),
-        ("app:get-provider-api-key-state", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:get-provider-api-key-state", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:get-provider-api-key-state", true) => parse::<ProviderApiKeyState>(value),
-        ("app:start-provider-code-login", false) => parse::<ProvidersConnectProviderPayload>(value),
-        ("app:start-provider-code-login", true) => parse::<Option<ProvidersStartProviderCodeLoginResult>>(value),
-        ("app:cancel-provider-code-login", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:start-provider-code-login", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
+        ("app:start-provider-code-login", true) => parse::<ProviderCodeLoginStart>(value),
+        ("app:cancel-provider-code-login", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:cancel-provider-code-login", true) => parse::<AgentStatus>(value),
         ("app:connect-provider-account", false) => parse::<ConnectProviderAccountInput>(value),
         ("app:connect-provider-account", true) => parse::<AgentStatus>(value),
@@ -2075,12 +2111,18 @@ pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Valu
         ("app:set-provider-account-pool", true) => parse::<AgentStatus>(value),
         ("app:set-live-voice-account", false) => parse::<SetLiveVoiceAccountInput>(value),
         ("app:set-live-voice-account", true) => parse::<AgentStatus>(value),
-        ("app:sign-out-provider", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:sign-out-provider", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:sign-out-provider", true) => parse::<AgentStatus>(value),
-        ("app:provider-usage-resets", false) => parse::<ProvidersConnectProviderPayload>(value),
+        ("app:provider-usage-resets", false) => parse::<ProvidersSetProviderOnPayloadProvider>(value),
         ("app:provider-usage-resets", true) => parse::<Vec<ProviderUsageResets>>(value),
         ("app:reset-provider-usage", false) => parse::<ResetProviderUsageInput>(value),
-        ("app:reset-provider-usage", true) => parse::<Option<ProvidersResetProviderUsageResult>>(value),
+        ("app:reset-provider-usage", true) => parse::<ProvidersResetProviderUsageResult>(value),
+        ("app:get-opencode-server", false) => parse::<()>(value),
+        ("app:get-opencode-server", true) => parse::<OpenCodeServerSettings>(value),
+        ("app:set-opencode-server", false) => parse::<OpenCodeServerUpdate>(value),
+        ("app:set-opencode-server", true) => parse::<OpenCodeServerSettings>(value),
+        ("app:check-opencode-server", false) => parse::<OpenCodeServerCheckInput>(value),
+        ("app:check-opencode-server", true) => parse::<OpenCodeServerCheck>(value),
         ("explorer:roots", false) => parse::<AgentIpcRequestExplorerScope>(value),
         ("explorer:roots", true) => parse::<ExplorerRoots>(value),
         ("explorer:list", false) => parse::<AgentIpcRequestExplorerListInput>(value),
@@ -2090,7 +2132,7 @@ pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Valu
         ("explorer:read", false) => parse::<AgentIpcRequestExplorerPathInput>(value),
         ("explorer:read", true) => parse::<ExplorerFile>(value),
         ("explorer:write", false) => parse::<AgentIpcRequestExplorerWriteInput>(value),
-        ("explorer:write", true) => parse::<Option<ExplorerWriteResult>>(value),
+        ("explorer:write", true) => parse::<ExplorerWriteResult>(value),
         ("explorer:create", false) => parse::<AgentIpcRequestExplorerCreateInput>(value),
         ("explorer:create", true) => parse::<ExplorerEntry>(value),
         ("explorer:rename", false) => parse::<AgentIpcRequestExplorerRenameInput>(value),
@@ -2167,12 +2209,14 @@ pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Valu
         ("app:interface-size-preference", false) => parse::<AppInterfaceSizePreference>(value),
         ("app:open-settings", false) => parse::<()>(value),
         ("app:open-update-settings", false) => parse::<()>(value),
-        ("app:open-external", false) => parse::<Option<AppOpenExternalPayload>>(value),
+        ("app:open-external", false) => parse::<ExternalDestination>(value),
         ("app:open-external", true) => parse::<()>(value),
         ("app:get-sent-message-stats", false) => parse::<()>(value),
         ("app:get-sent-message-stats", true) => parse::<SentMessageStats>(value),
         ("app:open-url", false) => parse::<String>(value),
         ("app:open-url", true) => parse::<()>(value),
+        ("app:open-html-in-browser", false) => parse::<String>(value),
+        ("app:open-html-in-browser", true) => parse::<()>(value),
         ("app:get-external-link-preference", false) => parse::<()>(value),
         ("app:get-external-link-preference", true) => parse::<ExternalLinkPreference>(value),
         ("app:set-external-link-preference", false) => parse::<ExternalLinkPreference>(value),

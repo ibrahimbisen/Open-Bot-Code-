@@ -35,6 +35,7 @@ pub mod text {
     pub const NOT_DIRECTORY: &str = "This path is not a folder.";
     pub const UNKNOWN_AGENT: &str = "The agent of this file tree does not exist.";
     pub const GIT_TIMEOUT: &str = "A Git command took too long and was stopped.";
+    pub const GIT_CLOUD_TIMEOUT: &str = "Git took too long in this cloud folder. Some files are only in the cloud, and Git must wait for them to download. Try again, or keep this folder downloaded on this computer.";
 }
 
 #[derive(Debug)]

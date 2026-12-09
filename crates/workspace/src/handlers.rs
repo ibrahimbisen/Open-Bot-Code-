@@ -3,11 +3,12 @@
 //! Params are the renderer request `{ serverId, payload }` plus two optional fields the TypeScript adapter
 //! adds: `folders` (absolute folders of the agent: its working directory and extra folders) and `searchPath`
 //! (the PATH to use for `git`). The agent list lives in TypeScript, so Rust cannot compute `folders` itself.
+use crate::children::Children;
 use crate::desktop::{Desktop, SystemDesktop};
 use crate::error::{Error, Result, text};
 use crate::file_map::FileMapRefresher;
 use crate::files::{CreateInput, Files, ListInput, PathInput, RenameInput, Scope, WriteInput};
-use crate::git::{CommitInput, DiffInput, Git, LogInput, StatusInput};
+use crate::git::{CommitInput, DiffInput, Git, LogInput, SlowRefs, StatusInput};
 use crate::local_server::{RestartTracker, RunningServer, SpawnSpec, find_free_port, port_is_open};
 use crate::paths::{Root, resolve_roots};
 use crate::watch::{Notification, Watchers};
@@ -52,12 +53,14 @@ pub struct Workspace {
     config_folders: Option<FolderSource>,
     files: Files,
     git_command: String,
+    slow_refs: SlowRefs,
     watchers: Watchers,
     sink: Arc<Mutex<Option<EventSink>>>,
     forwarder: Mutex<Option<JoinHandle<()>>>,
     file_map: FileMapRefresher,
     servers: tokio::sync::Mutex<HashMap<String, RunningServer>>,
     restarts: Mutex<RestartTracker>,
+    children: Children,
 }
 
 #[derive(Deserialize)]
@@ -111,12 +114,14 @@ impl Workspace {
             config_folders: config.folders,
             files: Files { desktop: config.desktop },
             git_command: config.git_command,
+            slow_refs: SlowRefs::default(),
             watchers: Watchers::with_options(tokio::runtime::Handle::current(), tx, config.recursive_watch, config.coalesce),
             sink,
             forwarder: Mutex::new(Some(forwarder)),
             file_map: FileMapRefresher::default(),
             servers: tokio::sync::Mutex::new(HashMap::new()),
             restarts: Mutex::new(RestartTracker::default()),
+            children: Children::default(),
         })
     }
 
@@ -131,6 +136,7 @@ impl Workspace {
         for mut server in servers {
             server.stop(crate::local_server::STOP_GRACE).await;
         }
+        self.children.close(crate::local_server::STOP_GRACE).await;
     }
 
     fn folders_for(&self, params: &Value, agent_id: &str) -> Result<Vec<String>> {
@@ -146,7 +152,7 @@ impl Workspace {
     }
 
     fn git(&self, params: &Value) -> Git {
-        Git::new(self.git_command.clone(), params.get("searchPath").and_then(Value::as_str).map(str::to_owned))
+        Git::new(self.git_command.clone(), params.get("searchPath").and_then(Value::as_str).map(str::to_owned), self.slow_refs.clone())
     }
 
     pub async fn call(self: &Arc<Self>, call: Call) -> Result<Value> {
@@ -289,6 +295,7 @@ impl Workspace {
                     None => json!({ "running": false }),
                 })
             }
+            method if crate::children::METHODS.contains(&method) => self.children.call(method, &params, &call.events).await,
             other => Err(Error::Other(format!("Unknown workspace method {other}."))),
         }
     }
@@ -335,7 +342,7 @@ impl Workspace {
 
 /// Registers every `explorer:*` and `workspace:*` endpoint of this crate.
 pub fn register(registry: &mut Registry, workspace: Arc<Workspace>) {
-    const METHODS: [&str; 24] = [
+    const METHODS: [&str; 28] = [
         "explorer:roots",
         "explorer:list",
         "explorer:stat",
@@ -359,6 +366,10 @@ pub fn register(registry: &mut Registry, workspace: Arc<Workspace>) {
         "workspace:local-server.stop",
         "workspace:local-server.send",
         "workspace:local-server.status",
+        crate::children::SPAWN,
+        crate::children::WRITE,
+        crate::children::END_INPUT,
+        crate::children::KILL,
         "workspace:ping",
     ];
     for method in METHODS {

@@ -5,7 +5,11 @@
 //! - `watch`: file watching with `notify` (`explorer:watch`, `explorer:changed` events).
 //! - `file_map`: the project file map (`.claude/docs/file-map.md`).
 //! - `local_server`: registry file, child process protocol, restart rule and port helpers of local servers.
+//! - `children`: the processes of local servers that the TypeScript `LocalServers` starts through Rust.
+//! - `channel_folders`: the channel folders of each agent (`ChannelStore.memberFolders`), for the explorer scope.
 //! - `handlers`: registers all endpoints in a `codebot_bridge::server::Registry`.
+pub mod channel_folders;
+pub mod children;
 pub mod desktop;
 pub mod error;
 pub mod file_map;
