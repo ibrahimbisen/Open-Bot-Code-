@@ -97,6 +97,7 @@ import {
   QUIT_GUARDS,
   type RemoteDesktopSetupStatus,
   type RemoteDesktopTestStatus,
+  type RemoteFileTransferPreference,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
   type SentMessageStats,
@@ -511,6 +512,10 @@ export function decodeExternalLinkBrowsers(value: unknown): ExternalLinkBrowsers
 
 export function decodeExternalLinkFallback(value: unknown): ExternalLinkFallback {
   return { name: requiredString(decodeRecord(value, "external link fallback"), "name") };
+}
+
+export function decodeRemoteFileTransferPreference(value: unknown): RemoteFileTransferPreference {
+  return { enabled: requiredBoolean(decodeRecord(value, "remote file transfer preference"), "enabled") };
 }
 
 export function decodeRemoteSessionReusePreference(value: unknown): RemoteSessionReusePreference {

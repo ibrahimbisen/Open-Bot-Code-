@@ -401,6 +401,7 @@ interface ThreadConfig {
   workspaceOnly: boolean;
   excludedFolders: string[];
   excludedInstructionFiles: string[];
+  configIsolatedRoots: string[];
   folderLock: FolderLock | null;
   agentId: string | null;
 }
@@ -654,6 +655,14 @@ type ClaudeEffortCapability = { supported: ClaudeEffort[]; defaultEffort: Claude
 
 const queryLogger = createCodeBotLogger("claude-query");
 const lastAuthStatuses = new Map<string, DynamicRecord>();
+
+function claudeSdkDirectories(
+  config: Pick<ThreadConfig, "additionalDirectories" | "configIsolatedRoots">,
+  sources: NonNullable<Options["settingSources"]>,
+): string[] {
+  if (!sources.includes("project")) return config.additionalDirectories;
+  return config.additionalDirectories.filter((folder) => !config.configIsolatedRoots.includes(folder));
+}
 
 function claudeSettingSources(
   config: Pick<ThreadConfig, "profileGeneration" | "workspaceOnly">,
@@ -1858,7 +1867,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           permissionMode: "default",
           includePartialMessages: true,
           persistSession: config.persistSession,
-          additionalDirectories: config.additionalDirectories,
+          additionalDirectories: claudeSdkDirectories(config, settingSources),
           canUseTool,
           onElicitation,
           ...(settingsFile
@@ -3899,6 +3908,10 @@ function readThreadConfig(params: unknown): ThreadConfig {
     excludedInstructionFiles:
       isRecord(params) && Array.isArray(params.excludedInstructionFiles)
         ? params.excludedInstructionFiles.filter((value): value is string => isString(value))
+        : [],
+    configIsolatedRoots:
+      isRecord(params) && Array.isArray(params.configIsolatedRoots)
+        ? params.configIsolatedRoots.filter((value): value is string => isString(value) && value !== cwd)
         : [],
     folderLock: readFolderLock(params),
     agentId: mcpAgentParam(params),

@@ -14,18 +14,15 @@ const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${
 const browserExecutable = option("browser-executable");
 const givenOrigin = option("origin");
 
-const LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"] as const;
-const RIGHT_TO_LEFT = new Set<string>(["ar", "he"]);
+const LOCALES = ["ru", "tr"] as const;
 const PAGES = ["/", "/teams", "/pricing", "/contact"] as const;
 const SITEMAP_PAGES = ["/", "/teams", "/pricing"] as const;
 const ALTERNATE_COUNT = LOCALES.length + 2;
 const SCREENSHOTS = [
-  { path: "/ar", file: "ar-home.png" },
-  { path: "/he/teams", file: "he-teams.png" },
-  { path: "/he/pricing", file: "he-pricing.png" },
-  { path: "/ar/contact", file: "ar-contact.png" },
-  { path: "/zh/teams", file: "zh-teams.png" },
-  { path: "/ja", file: "ja-home.png" },
+  { path: "/ru", file: "ru-home.png" },
+  { path: "/tr/teams", file: "tr-teams.png" },
+  { path: "/ru/pricing", file: "ru-pricing.png" },
+  { path: "/tr/contact", file: "tr-contact.png" },
 ] as const;
 
 rmSync(OUT, { recursive: true, force: true });
@@ -91,7 +88,7 @@ async function checkPages(origin: string) {
       const path = localizedPath(locale, page);
       const head = await pageHead(origin, path);
       assert.ok(head.lang.startsWith(locale), `${path} has lang="${head.lang}"`);
-      assert.equal(head.dir, RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr", `${path} has dir="${head.dir}"`);
+      assert.equal(head.dir, "ltr", `${path} has dir="${head.dir}"`);
       assert.equal(head.alternates, ALTERNATE_COUNT, `${path} has ${head.alternates} hreflang links`);
       assert.notEqual(head.description, english.description, `${path} shows the English description`);
       results[path] = head;
@@ -100,11 +97,7 @@ async function checkPages(origin: string) {
   return results;
 }
 
-const CLOSING_HEADINGS = [
-  { path: "/he/teams", contains: "שעמיתי" },
-  { path: "/zh/teams", contains: "同事完成" },
-  { path: "/teams", contains: "your AI coworkers to" },
-] as const;
+const CLOSING_HEADINGS = [{ path: "/teams", contains: "your AI coworkers to" }] as const;
 
 async function checkClosingHeadings(origin: string): Promise<Record<string, string>> {
   const headings: Record<string, string> = {};
@@ -134,27 +127,27 @@ async function checkSitemap(origin: string): Promise<string[]> {
 }
 
 async function checkLanguageMenu(browser: Browser, origin: string) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 640 }, locale: "es-ES" });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 640 }, locale: "ru-RU" });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${origin}/es/pricing`);
+  await page.goto(`${origin}/ru/pricing`);
   const list = page.locator(".site-language-list");
   await page.locator(".site-language-trigger").click();
   await list.waitFor({ state: "visible" });
   const links = await list.getByRole("link").count();
-  const target = list.locator('a[hreflang^="ja"]');
+  const target = list.locator('a[hreflang^="tr"]');
   await target.scrollIntoViewIfNeeded();
   const box = await list.boundingBox();
   assert.ok(box, "The language list has no box");
   assert.ok(box.y + box.height <= 640, "The language list goes past the bottom of the window");
   await page.screenshot({ path: resolve(OUT, "language-menu.png") });
   await target.click();
-  await page.waitForURL(`${origin}/ja/pricing`);
-  await page.locator('html[lang^="ja"]').waitFor({ state: "attached" });
+  await page.waitForURL(`${origin}/tr/pricing`);
+  await page.locator('html[lang^="tr"]').waitFor({ state: "attached" });
   const languageCookie = async () => (await context.cookies()).find((item) => item.name === "codebot_lang")?.value;
   const cookie = await languageCookie();
-  assert.equal(cookie, "ja");
+  assert.equal(cookie, "tr");
   await page.locator(".site-language-trigger").click();
   await list.locator('a[hreflang^="en"]').click();
   await page.waitForURL(`${origin}/pricing`);
@@ -166,7 +159,7 @@ async function checkLanguageMenu(browser: Browser, origin: string) {
   return {
     links,
     listBottom: Math.round(box.y + box.height),
-    switchedTo: "/ja/pricing",
+    switchedTo: "/tr/pricing",
     cookie,
     switchedBack: "/pricing",
     cookieAfterEnglish,

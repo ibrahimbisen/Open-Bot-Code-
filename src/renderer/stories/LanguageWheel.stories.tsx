@@ -35,20 +35,7 @@ const meta = {
   argTypes: {
     systemLocale: {
       control: "select",
-      options: [
-        "en-US",
-        "en-GB",
-        "de-DE",
-        "es-ES",
-        "es-MX",
-        "fr-FR",
-        "fr-CA",
-        "ja-JP",
-        "pl-PL",
-        "pt-BR",
-        "ru-RU",
-        "tr-TR",
-      ],
+      options: ["en-US", "en-GB", "ru-RU", "tr-TR"],
     },
   },
   parameters: { layout: "fullscreen" },
@@ -59,6 +46,6 @@ type Story = StoryObj<typeof meta>;
 
 export const English: Story = {};
 
-export const PolishComputer: Story = { args: { systemLocale: "pl-PL" } };
+export const TurkishComputer: Story = { args: { systemLocale: "tr-TR" } };
 
-export const MexicanComputer: Story = { args: { systemLocale: "es-MX" } };
+export const RussianComputer: Story = { args: { systemLocale: "ru-RU" } };

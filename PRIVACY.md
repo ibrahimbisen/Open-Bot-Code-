@@ -1016,8 +1016,12 @@ Google account requests retain the Electron version token for sign-in compatibil
 When the owner publishes CodeBot, the app starts an authenticated Team API on a localhost port. The
 client and host use a separate CodeBot Signal service to establish WebRTC. Signal carries only
 short-lived authentication, SDP, and ICE messages. Team API data uses WebRTC DataChannels. Remote
-Desktop media and input use a separate WebRTC connection. A paste in the Remote Desktop viewer
-sends the member's clipboard text to the host, which puts it on the host's clipboard. The live browser view sends compressed
+Desktop media (the host's screen and the sound that the host plays) and input use a separate WebRTC
+connection. The sound is not stored. A paste in the Remote Desktop viewer
+sends the member's clipboard text to the host, which puts it on the host's clipboard. While a desktop
+member's Remote Desktop session is open, the host also sends each new text that is copied on the host
+to that member's app, which puts it on the member's clipboard; the member can turn this off in
+Settings › App behavior. The live browser view sends compressed
 images of the host's browser tab, and the watching member's pointer and key input, through the
 desktop DataChannel of the Team API connection. ICE uses a direct peer-to-peer path when possible. If a direct path is not possible, encrypted WebRTC traffic uses an CodeBot coturn relay.
 When the owner selects **Private network** in Settings › Mobile Connect, the host gets no STUN or
@@ -1034,7 +1038,7 @@ file and sends only its name (such as `au`) with each Signal ticket request to t
 The phone app shows a Remote Desktop in a web view that loads the host's viewer from a server on the
 phone's loopback address (`127.0.0.1`). That server takes only requests with a random token, serves
 one session, and stops when the screen closes. The viewer's files and its signaling go to the host
-through the encrypted Team API connection; the video and input use the separate WebRTC connection as
+through the encrypted Team API connection; the video, the sound and input use the separate WebRTC connection as
 on desktop. The phone does not store the viewer's files, the screen, or the connection stats that its stats
 sheet shows; Copy in that sheet puts them on the phone's clipboard only when the user taps it. It asks for Face ID, Touch ID
 or the phone unlock before a session, ends the session when the app leaves the foreground, and on

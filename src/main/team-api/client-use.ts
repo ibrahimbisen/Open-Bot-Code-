@@ -35,6 +35,7 @@ import { BROWSER_HTTP_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/br
 import { BROWSER_PAGE_STATE_ROUTES } from "@codebot/contracts/team-protocol/browser-page-state-v1";
 import { BROWSER_PERMISSIONS_ROUTES } from "@codebot/contracts/team-protocol/browser-permissions-v1";
 import { BROWSER_PROFILES_ROUTES } from "@codebot/contracts/team-protocol/browser-profiles-v1";
+import { BROWSER_TAB_LIMITS_ROUTES } from "@codebot/contracts/team-protocol/browser-tab-limits-v1";
 import { BROWSER_USER_CONTROL_ROUTES } from "@codebot/contracts/team-protocol/browser-user-control-v1";
 import { BROWSING_MEMORY_ROUTES } from "@codebot/contracts/team-protocol/browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_ROUTES } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
@@ -76,6 +77,7 @@ import { ONEPASSWORD_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/o
 import { PASSWORD_MANAGERS_ROUTES } from "@codebot/contracts/team-protocol/password-managers-v1";
 import { PENDING_APPROVAL_ROUTES } from "@codebot/contracts/team-protocol/pending-approval-v1";
 import { PENDING_PROMPTS_ROUTES } from "@codebot/contracts/team-protocol/pending-prompts-v1";
+import { PROJECT_SCAFFOLD_ROUTES } from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@codebot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@codebot/contracts/team-protocol/provider-account-pool-v1";
@@ -150,10 +152,12 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_MEMORY_LIMIT_ROUTES.settings,
   MEMORY_REVIEW_ROUTES.settings,
   SKILL_LEARNING_ROUTES.settings,
+  BROWSER_TAB_LIMITS_ROUTES.settings,
   BROWSING_MEMORY_ROUTES.settings,
   PROMPT_CACHE_TTL_ROUTES.settings,
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
+  PROJECT_SCAFFOLD_ROUTES.settings,
   PROVIDER_ENVIRONMENT_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.listing,

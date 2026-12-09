@@ -1,23 +1,7 @@
 import type { TranslatedLocale } from "@codebot/i18n";
 import { appLanguageOption } from "@codebot/i18n/languages";
 
-export const SITE_LOCALES = [
-  "en",
-  "ar",
-  "de",
-  "es",
-  "fr",
-  "he",
-  "it",
-  "ja",
-  "ko",
-  "nl",
-  "pl",
-  "pt",
-  "ru",
-  "tr",
-  "zh",
-] as const satisfies readonly TranslatedLocale[];
+export const SITE_LOCALES = ["en", "ru", "tr"] as const satisfies readonly TranslatedLocale[];
 
 export type SiteLocale = (typeof SITE_LOCALES)[number];
 
@@ -49,20 +33,8 @@ export function localizedPagePath(locale: TranslatedSiteLocale, page: EnglishPag
 export function pagePaths(page: EnglishPagePath): Record<SiteLocale, EnglishPagePath | LocalizedPagePath> {
   const paths: Record<SiteLocale, EnglishPagePath | LocalizedPagePath> = {
     en: page,
-    ar: localizedPagePath("ar", page),
-    de: localizedPagePath("de", page),
-    es: localizedPagePath("es", page),
-    fr: localizedPagePath("fr", page),
-    he: localizedPagePath("he", page),
-    it: localizedPagePath("it", page),
-    ja: localizedPagePath("ja", page),
-    ko: localizedPagePath("ko", page),
-    nl: localizedPagePath("nl", page),
-    pl: localizedPagePath("pl", page),
-    pt: localizedPagePath("pt", page),
     ru: localizedPagePath("ru", page),
     tr: localizedPagePath("tr", page),
-    zh: localizedPagePath("zh", page),
   };
   return paths;
 }

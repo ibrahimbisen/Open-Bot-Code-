@@ -4,23 +4,7 @@ import { LandingPage } from "../components/landing/LandingPage";
 import { ReferralPage } from "../components/landing/ReferralPage";
 import { loadReferralLanding, referralSearch } from "../lib/referral-landing";
 
-const PAGE_ROUTES = [
-  "/_home/",
-  "/_home/ar",
-  "/_home/de",
-  "/_home/es",
-  "/_home/fr",
-  "/_home/he",
-  "/_home/it",
-  "/_home/ja",
-  "/_home/ko",
-  "/_home/nl",
-  "/_home/pl",
-  "/_home/pt",
-  "/_home/ru",
-  "/_home/tr",
-  "/_home/zh",
-] as const;
+const PAGE_ROUTES = ["/_home/", "/_home/ru", "/_home/tr"] as const;
 
 export const Route = createFileRoute("/_home")({
   validateSearch: referralSearch,

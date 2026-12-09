@@ -193,6 +193,7 @@ import {
   searchSignIns,
 } from "./mcp-tools";
 import type { AgentPinRefusal, MessagePins } from "./message-pins";
+import { refusedModelChange } from "./model-change-approval";
 import {
   agentAccountSetup,
   agentReasoningEffort,
@@ -434,6 +435,7 @@ export interface CodeBotToolRouterHooks {
   providerStatuses(): readonly ProviderStatusRow[];
   customEndpoints(): readonly ListedCustomEndpoint[];
   preferredProvider(): AgentProvider;
+  newAgentModel?(): AgentModelOption | null;
   createAgent(
     input: CreateAgentInput,
     configure?: (agent: AgentSummary) => Effect.Effect<AgentSummary, ToolOperationFailed>,
@@ -2099,6 +2101,13 @@ export class CodeBotToolRouter {
 
     if (params.tool === "create_agent") return yield* this.#createAgent(params, senderAgentId);
 
+    if (params.tool === "update_profile" || params.tool === "update_agents") {
+      const refused = yield* refusedModelChange(params, this.#hooks, (reason) =>
+        this.#ownerApproval(client, request, params, senderAgentId, reason),
+      );
+      if (refused) return refused;
+    }
+
     if (params.tool === "update_profile") return yield* this.#updateProfile(params, senderAgentId);
 
     if (params.tool === "update_agents") return yield* handleUpdateAgentsTool(params, senderAgentId, this.#hooks);
@@ -3245,19 +3254,29 @@ export class CodeBotToolRouter {
       const listed = this.#hooks.listModels();
       const named = requestedToolModel(args, listed);
       if (named) requireRunnableProvider(named, this.#hooks.providerStatuses());
+      const opus = named === null ? (this.#hooks.newAgentModel?.() ?? null) : null;
+      const callerRunsOpus = opus !== null && opus.provider === caller.provider && opus.id === caller.model;
       const inherited =
-        named === null
+        named === null && (opus === null || callerRunsOpus)
           ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
           : null;
       if (
         named === null &&
+        opus === null &&
         inherited === null &&
         (caller.provider === "acp" || !listed.some((model) => model.provider === caller.provider))
       ) {
         throw new AgentSettingsRefused(sourceText("error.agent.creatorModelNotListed", { model: caller.model }));
       }
-      if (inherited && args.reasoningEffort !== undefined) requireReasoningEffort(inherited, args.reasoningEffort);
-      const requested = named ?? inherited;
+      const requested = named ?? inherited ?? opus;
+      if (named === null && requested && args.reasoningEffort !== undefined)
+        requireReasoningEffort(requested, args.reasoningEffort);
+      const keepsAccount =
+        requested !== null && requested === opus && caller.provider === opus.provider
+          ? this.#hooks
+              .agentModels({ provider: opus.provider, providerAccountId: caller.providerAccountId })
+              .some((model) => model.provider === opus.provider && model.id === opus.id)
+          : inherited !== null;
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
       const sectionId = this.#sidebarLayout?.getSnapshot().agentAssignments[senderAgentId] ?? null;
@@ -3278,7 +3297,7 @@ export class CodeBotToolRouter {
                   provider: requested.provider,
                   model: requested.id,
                   ...(reasoningEffort ? { reasoningEffort } : {}),
-                  ...(inherited && caller.providerAccountId ? { providerAccountId: caller.providerAccountId } : {}),
+                  ...(keepsAccount && caller.providerAccountId ? { providerAccountId: caller.providerAccountId } : {}),
                 }
               : {}),
           },

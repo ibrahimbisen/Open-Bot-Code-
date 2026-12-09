@@ -14,6 +14,7 @@ import {
   type RemoteDesktopConnectResult,
   type RemoteDesktopDisplay,
   type RemoteDesktopSession,
+  remoteViewerPermissionsOrDefault,
   type ScopedDirectMessageEvent,
   type ScopedDirectTypingEvent,
   type ScopedTeamPresenceSnapshot,
@@ -114,7 +115,11 @@ export function decodeHostStatus(value: unknown): HostStatus {
 export function decodeRemoteControlPolicy(value: unknown): RemoteControlPolicy {
   const policy = decodeRecord(value, "remote control policy");
   if (!isRemoteControlAccess(policy.access)) throw new Error("Invalid remote control access.");
-  return { access: policy.access, askOnHost: requiredBoolean(policy, "askOnHost") };
+  return {
+    access: policy.access,
+    askOnHost: requiredBoolean(policy, "askOnHost"),
+    viewerPermissions: remoteViewerPermissionsOrDefault(policy.viewerPermissions),
+  };
 }
 
 export function decodeTeamMember(value: unknown): TeamMemberSummary {

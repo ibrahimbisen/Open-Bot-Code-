@@ -193,6 +193,12 @@ export const messages = defineMessages("settings", {
   "settings.keepRemoteSessions.title": "Fast connection to servers",
   "settings.keepRemoteSessions.description":
     "Keep the connection to your joined servers between launches. OpenBot Code starts about a second faster. When you quit OpenBot Code, the OpenBot Code service does not close the connection.",
+  "settings.remoteDesktopCopy.title": "Copy from remote computers",
+  "settings.remoteDesktopCopy.description":
+    "When you copy text on a computer that you control from this app, put the text on the clipboard of this computer too.",
+  "settings.remoteFileTransfer.title": "Receive files from remote viewers",
+  "settings.remoteFileTransfer.description":
+    'Let a member who controls this computer send files to it. Files go to the Downloads folder, in "CodeBot Received". A file never replaces another file. Off by default.',
   "settings.notifications.whatYouHear": "What you hear about",
   "settings.notifications.allDevices": "All my devices",
   "settings.notifications.thisComputer": "This computer",
@@ -226,6 +232,9 @@ export const messages = defineMessages("settings", {
   "settings.taskSound.description": "Use a short sound for completed tasks.",
   "settings.soundFeedback.title": "Action sounds",
   "settings.soundFeedback.description": "Use short sounds to confirm what you do, such as sending a message.",
+  "settings.remoteDesktopSound.title": "Remote desktop sound",
+  "settings.remoteDesktopSound.description":
+    "Play the sound of the remote computer while you control it. The sound button in the remote desktop bar changes the same setting.",
   "settings.soundTheme.off": "Off",
   "settings.soundTheme.classic": "Classic",
   "settings.soundTheme.warm": "Warm",

@@ -12,6 +12,7 @@ import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
 import { EditIcon, QueueIcon, SteerIcon, TrashIcon } from "./ConversationIcons";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
+import { compareQueuePosition } from "./queue-steer";
 
 interface QueuePanelProps {
   deliveries: QueueDelivery[];
@@ -60,11 +61,7 @@ export function QueuePanel(props: QueuePanelProps) {
   const sourceDeliveries = createMemo(() =>
     props.deliveries
       .filter((delivery) => delivery.status === "queued" || delivery.status === "starting")
-      .sort((left, right) => {
-        const leftPosition = left.position ?? Number.MAX_SAFE_INTEGER;
-        const rightPosition = right.position ?? Number.MAX_SAFE_INTEGER;
-        return leftPosition - rightPosition || left.createdAt.localeCompare(right.createdAt);
-      }),
+      .sort(compareQueuePosition),
   );
   const initialSourceDeliveries = untrack(sourceDeliveries);
   const [renderedDeliveries, setRenderedDeliveries] = createSignal<QueueDelivery[]>(initialSourceDeliveries);

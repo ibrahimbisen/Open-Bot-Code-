@@ -6,6 +6,7 @@ import { type Accessor, Show } from "solid-js";
 import { ServerBrowsingMemorySetting } from "./ServerBrowsingMemorySetting";
 import { ServerMemoryLimitSetting } from "./ServerMemoryLimitSetting";
 import { ServerMemoryReviewSetting } from "./ServerMemoryReviewSetting";
+import { ServerProjectScaffoldSetting } from "./ServerProjectScaffoldSetting";
 import { ServerSkillLearningSetting } from "./ServerSkillLearningSetting";
 import { serverCanAdminister } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
@@ -24,7 +25,9 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
   const memoryReview = () => (canSet("memory-review-v1") ? props.memoryReview : undefined);
   const skillLearning = () => (canSet("skill-learning-v1") ? props.skillLearning : undefined);
   const browsingMemory = () => (canSet("browsing-memory-v1") ? props.browsingMemory : undefined);
-  const available = () => Boolean(memoryLimit() || memoryReview() || skillLearning() || browsingMemory());
+  const projectScaffold = () => (canSet("project-scaffold-v1") ? props.projectScaffold : undefined);
+  const available = () =>
+    Boolean(memoryLimit() || memoryReview() || skillLearning() || browsingMemory() || projectScaffold());
 
   function Panel() {
     return (
@@ -83,6 +86,20 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
               </Show>
             </ItemGroup>
           </SettingsSection>
+        </Show>
+        <Show when={projectScaffold()}>
+          {(options) => (
+            <SettingsSection title={t("server.settings.projectFilesCard")}>
+              <ItemGroup class="settings-modal-card">
+                <ServerProjectScaffoldSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                />
+              </ItemGroup>
+            </SettingsSection>
+          )}
         </Show>
       </>
     );

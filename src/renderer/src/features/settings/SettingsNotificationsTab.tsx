@@ -21,6 +21,7 @@ import { SoundChoiceSelect } from "@codebot/ui/features/settings/SoundChoiceSele
 import { Show } from "solid-js";
 import { playSoundChoice } from "../../completion-sound";
 import { useI18n } from "../../i18n-context";
+import { setRemoteDesktopSound, useRemoteDesktopSound } from "../../remote-desktop-sound-preference";
 import type { NotificationLevelsStore } from "./notification-levels-store";
 
 interface SettingsNotificationsTabProps {
@@ -38,6 +39,7 @@ interface SettingsNotificationsTabProps {
 
 export function SettingsNotificationsTab(props: SettingsNotificationsTabProps) {
   const i18n = useI18n();
+  const remoteDesktopSound = useRemoteDesktopSound();
   const runNotificationAction = (
     action: () => void | Promise<void>,
     failed: "settings.testNotification.failed" | "settings.testNotification.openSettingsFailed",
@@ -166,6 +168,13 @@ export function SettingsNotificationsTab(props: SettingsNotificationsTabProps) {
               />
             </ItemActions>
           </Item>
+          <SwitchField
+            data-settings-row="settings.remoteDesktopSound.title"
+            checked={remoteDesktopSound()}
+            onChange={setRemoteDesktopSound}
+            label={i18n.t("settings.remoteDesktopSound.title")}
+            description={i18n.t("settings.remoteDesktopSound.description")}
+          />
         </ItemGroup>
       </SettingsSection>
     </>

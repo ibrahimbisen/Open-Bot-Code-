@@ -41,6 +41,8 @@ asarUnpack:
 extraResources:
   - from: resources/managed-skills
     to: managed-skills
+  - from: resources/project-template
+    to: project-template
   - from: resources/plugin-catalog
     to: plugin-catalog
   - from: resources/agent-import

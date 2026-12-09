@@ -63,6 +63,7 @@ import {
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
+  type BrowserTabLimits,
   type BrowsingMemoryPreference,
   type BusyMessageModePreference,
   browserProxyAddressText,
@@ -94,6 +95,7 @@ import {
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
+  DEFAULT_BROWSER_TAB_LIMITS,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
@@ -104,6 +106,7 @@ import {
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
+  DEFAULT_PROJECT_SCAFFOLD,
   DEFAULT_PROMPT_CACHE_TTL,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
@@ -116,7 +119,9 @@ import {
   type DirectTypingRealtimeEvent,
   type DynamicIslandPreference,
   type DynamicIslandPresentation,
+  decodeBrowserTabLimits,
   decodeMachineAlertSettings,
+  decodeProjectScaffoldSetting,
   defaultProviderModel,
   type ExternalLinkBrowsers,
   type ExternalLinkPreference,
@@ -153,6 +158,7 @@ import {
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
+  type ProjectScaffoldSetting,
   type PromptCacheTtlSetting,
   type ProviderAccountStatus,
   type ProviderDetectionSettings,
@@ -169,6 +175,7 @@ import {
   type QueueHold,
   type QueueSnapshot,
   type RemoteDesktopSession,
+  type RemoteFileTransferPreference,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
   type ReorderQueueInput,
@@ -508,11 +515,13 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
+  let browserTabLimits: BrowserTabLimits = { ...DEFAULT_BROWSER_TAB_LIMITS };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let projectScaffold: ProjectScaffoldSetting = { ...DEFAULT_PROJECT_SCAFFOLD };
   let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
   const providerVariables = new Map<
     ProviderEnvironmentProvider,
@@ -523,6 +532,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   let serverAudit: ServerAuditEntry[] = clone(STORY_SERVER_AUDIT_ENTRIES);
   const agentMemoryLimitListeners = new Set<(preference: AgentMemoryLimitPreference) => void>();
   let remoteSessionReuse: RemoteSessionReusePreference = { ...DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE };
+  let remoteFileTransfer: RemoteFileTransferPreference = { enabled: false };
   let externalLinks: ExternalLinkPreference = clone(DEFAULT_EXTERNAL_LINK_PREFERENCE);
   let remoteNetworkRoute: RemoteNetworkRouteState = { route: DEFAULT_REMOTE_NETWORK_ROUTE, tailscaleConnected: true };
   let appBehavior: AppBehaviorPreference = {
@@ -1376,6 +1386,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     setAppBehaviorPreference: async (change) => {
       appBehavior = { ...appBehavior, ...change };
       return clone(appBehavior);
+    },
+    getRemoteFileTransferPreference: async () => clone(remoteFileTransfer),
+    setRemoteFileTransferPreference: async ({ enabled }) => {
+      remoteFileTransfer = { enabled };
+      return clone(remoteFileTransfer);
     },
     getRemoteSessionReusePreference: async () => clone(remoteSessionReuse),
     setRemoteSessionReusePreference: async ({ keepBetweenRuns }) => {
@@ -3215,7 +3230,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
                   id: `${turnId}:plan-continuation`,
                   author: "system",
                   source: "system",
-                  text: sourceText("status.agent.planContinues", { current: 1, limit: 8 }),
+                  text: sourceText("status.agent.planContinues", { current: 1, limit: 5 }),
                   createdAt: new Date().toISOString(),
                   status: "completed",
                   itemType: PLAN_CONTINUATION_ITEM_TYPE,
@@ -3710,6 +3725,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         browsingMemory = { enabled };
         return hostBrowsingMemory(browsingMemory);
       },
+      getBrowserTabLimits: async () => clone(browserTabLimits),
+      setBrowserTabLimits: async (limits) => {
+        browserTabLimits = decodeBrowserTabLimits(limits);
+        return clone(browserTabLimits);
+      },
       getMachineAlerts: async () => clone(machineAlerts),
       setMachineAlerts: async (settings) => {
         machineAlerts = decodeMachineAlertSettings(settings);
@@ -3726,6 +3746,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         if (typeof enabled !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
+      },
+      getProjectScaffold: async () => clone(projectScaffold),
+      setProjectScaffold: async (setting) => {
+        projectScaffold = decodeProjectScaffoldSetting(setting);
+        return clone(projectScaffold);
       },
       getClaudeUserSetup: async () => clone(claudeUserSetup),
       setClaudeUserSetup: async (enabled) => {

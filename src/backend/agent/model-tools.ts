@@ -1,3 +1,4 @@
+import { NEW_AGENT_PROVIDER, newAgentModel } from "@codebot/contracts/agent-providers";
 import type {
   AgentBackupModels,
   AgentModelChoice,
@@ -31,6 +32,7 @@ export interface ModelRequest {
 
 function providerDefault(provider: AgentProvider, models: AgentModelOption[]): AgentModelOption | null {
   return (
+    (provider === NEW_AGENT_PROVIDER ? newAgentModel(models) : null) ??
     models.find((model) => model.provider === provider && model.id === defaultProviderModel(provider)) ??
     models.find((model) => model.provider === provider) ??
     null

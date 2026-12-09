@@ -29,27 +29,15 @@ const WHEEL: readonly WheelEntry[] = APP_LANGUAGE_OPTIONS.flatMap((option) => {
 
 const FLAG_REGION: Record<TranslatedLocale, string> = {
   en: "US",
-  ar: "SA",
-  de: "DE",
-  es: "ES",
-  fr: "FR",
-  he: "IL",
-  it: "IT",
-  ja: "JP",
-  ko: "KR",
-  nl: "NL",
-  pl: "PL",
-  pt: "BR",
   ru: "RU",
   tr: "TR",
-  zh: "CN",
 };
 
 function flagFor(id: TranslatedLocale, systemLocale: string): string {
   let region = FLAG_REGION[id];
   try {
     const locale = new Intl.Locale(systemLocale);
-    if (id !== "pt" && locale.language === id && locale.region) region = locale.region;
+    if (locale.language === id && locale.region) region = locale.region;
   } catch {}
   return String.fromCodePoint(...[...region.toUpperCase()].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
 }

@@ -215,6 +215,32 @@ Local tests use a temporary HTTP listener bound to `127.0.0.1`, without publishi
 
 A local video-only test can run without native diagnostics. Its viewer iframe is inert and excluded from keyboard focus; it does not start a native input test or report input success. Local loopback test cookies use HttpOnly, Secure and SameSite=None so the embedded viewer works across the app origin.
 
+### Viewer permissions, power actions and recording
+
+The remote control policy (`codebot-remote-control-policy-v1.json`) holds `viewerPermissions`: `control`, `clipboard`,
+`fileTransfer` and `powerActions`. The defaults keep today's behavior (`powerActions` is off). The host reads the
+setting at each request, so a change takes effect in running sessions. A session can also carry its own mask
+(`RemoteScreenSessionRequest.permissions`); the effective permission is the host setting AND the session mask, and
+every permission other than `control` also needs `control`.
+
+`RemoteScreenGateway` enforces the permissions on the host for the routes it serves: `codebot-clipboard`
+(both directions), `codebot-files/*` and `codebot-power` answer 403, and the paste, copy and file scripts are
+not sent. Other code in the gateway asks `viewerPermits(sessionId, name)` (public) or `#viewerAllows(session, name)`.
+Raw mouse and keyboard events do not pass the gateway: they travel over the WebRTC data channels between the viewer
+and the Moonlight Web streamer. With `control` off, the host's injected script (`remote-desktop-viewer-actions.ts`)
+blocks trusted input events in the viewer page, so this is not a boundary against a modified client. A hard
+boundary needs a patch in the Moonlight Web streamer.
+
+`POST codebot-power` with `{ "action": "lock" | "restart" }` runs a fixed OS command from
+`remote-desktop-power.ts`: macOS `CGSession -suspend` or `pmset displaysleepnow`, and `osascript` restart; Windows
+`LockWorkStation` and `shutdown /r /t 5`; Linux `loginctl lock-session` or `xdg-screensaver lock`, and
+`systemctl reboot` or `loginctl reboot`. No command runs as root. When none works the route answers 501 and the
+viewer shows "not available". The gateway writes a `power` audit event with the action name only. Ctrl+Alt+Del is
+sent as key events from the viewer, only to a Windows host and only with `control`.
+
+Recording runs in the viewer page: a `MediaRecorder` records the stream video element to WebM (512 MB limit), and
+the page posts the file to the app, which saves it with a download.
+
 A paste in the viewer puts the member's text on the host's clipboard, and then presses the host's
 paste keys. Moonlight sends Cmd+V or Ctrl+V as keys and cancels them, so the browser fires no paste
 event and the host pastes its own clipboard. The gateway adds `codebot-paste.js` to Moonlight's
@@ -229,6 +255,66 @@ script presses V. Text that the host
 already has from an earlier paste is not sent again, so a copy made on the host stays on its
 clipboard. A host with no clipboard writer serves neither route.
 
+A copy on the host goes the other way. `GET moonlight/codebot-clipboard` behind the same checks
+starts `RemoteDesktopClipboardWatch` (`src/main/remote-desktop-copy.ts`), which reads the host's
+clipboard text every 500 ms until the last session closes. A request with no `after` returns only
+the current version, so the text that the host had before the session never leaves the host. A
+request with `after=<version>` waits up to 15 s for a newer version and returns its text, or 204.
+Text of more than 1 MiB is not sent, and text that a viewer pasted does not come back. The script
+part in `codebot-paste.js` polls only after the parent window posts `clipboard-sync` with
+`enabled: true`. It then posts each new text to that window's origin, and only while the viewer
+page has focus. The desktop app enables it when Settings → App behavior → "Copy from remote
+computers" is on (the default), and writes the text with `navigator.clipboard.writeText`. The
+phone app and the local setup test do not enable it. Nothing logs the text.
+
+Images use the same two routes. A paste of a PNG (`event.clipboardData.files`, no text) posts it to
+`POST moonlight/codebot-clipboard` with `Content-Type: image/png`. The host accepts at most 20 MiB and
+8192 by 8192 pixels, checks the PNG header before any decode, and writes it with Electron's
+`clipboard.writeImage`; the SHA-256 of the last pasted image stops a second upload of the same image.
+On the host side, `RemoteDesktopClipboardWatch` reads the clipboard image every 2 s (4 ticks), only
+while the clipboard has no text, hashes the PNG and offers it as `{version, image: {bytes}}`. The script
+fetches `GET moonlight/codebot-clipboard/image?version=N` and posts the Blob to the app page, which
+writes it with `navigator.clipboard.write` on focus, as for text. An image that the viewer pasted does
+not come back, and an image from before the session never leaves. A read or write of the clipboard that
+fails (another program holds it) is tried 3 times, 33 ms apart (`retryClipboard`).
+
+## File transfer from a viewer to the host
+
+A member can send files to the computer that they control. Routes, all under
+`moonlight/codebot-files/` (so the released Team API adapters forward them), need the viewer cookie or
+WebRTC session header, refuse `Sec-Fetch-Site` other than `same-origin`, and exist only while the session
+lives: `GET config`; `POST uploads` (JSON: `name`, `size`, `mtimeMs`, `sha256?`, `conflict`
+`rename|skip`, `folderId?`, `relPath?`); `PUT uploads/<id>?offset=N` (`application/octet-stream`, at most
+1 MiB, one chunk at a time); `GET uploads/<id>` (`receivedBytes`); `POST uploads/<id>/finish`;
+`DELETE uploads/<id>`. The host decides the offset: a chunk at another offset gets 409
+`offset_mismatch` with the true `receivedBytes`. A chunk counts only when all of its bytes arrived, so a
+cut connection leaves the offset at the last whole chunk. Error bodies are `{code}` only.
+
+The host switch is Settings > App behavior > "Receive files from remote viewers" (off by default); with it
+off, `config` says `enabled: false` and every other route answers 403 `disabled`. Files land in
+`~/Downloads/CodeBot Received`, a fixed root that the viewer cannot change. Data goes to
+`<name>.codebot-part` (mode 0600, created with `O_EXCL`) next to `<name>.codebot-part.json`; at the end
+the host syncs it, sets the modification time and links it to the final name (never replaces a file:
+`name (1).ext`), then removes the part. A part of the same member, size and time resumes at its size.
+Names pass `safeRelativeSegments`: no `..`, absolute, drive letter, UNC, control or Windows-reserved
+names, no trailing dot or space, at most 200 bytes per segment, 1,024 per path, 20 levels. Each directory
+on the way is checked with `lstat` (a symlink is refused), a dropped folder always gets a new top folder,
+and part files open with `O_NOFOLLOW`. Caps: 4 GiB per file, 20 GiB and 5,000 files per drop, 50 GiB per
+session, 3 open uploads per session, 1 GiB free space kept. Open uploads end after 15 minutes without a
+chunk and when the session closes; at start the host deletes part files older than 24 hours. The audit log
+gets `file-upload-start`, `-done` and `-failed` with the base name and size, never contents.
+
+The app page cannot call these routes (the cookie belongs to the viewer origin). `codebot-paste.js`
+holds a bridge (`remote-desktop-files-script.ts`): the app posts `file-fetch` messages with a path under
+`codebot-files/`, the viewer page runs the `fetch` and answers `file-fetch-result`. The UI side is
+`packages/ui/src/features/remote-desktop/`: `remote-file-transfer-client.ts` (queue, chunks, retries with
+backoff, resume by asking `receivedBytes`, cancel), `remote-file-bridge.ts`, and `RemoteTransferPanel.tsx`.
+A drop overlay covers the stream while files are dragged over it (the viewer page reports `file-drag`,
+because the frame hides the drag from the app page), and a "Send file" button opens a picker. Folders
+are read with `webkitGetAsEntry`. Not built yet: host to viewer download, a choice of receive folder,
+the macOS quarantine flag, a toast for a too-large clipboard, files in the clipboard, compression.
+`scripts/remote-desktop-files-e2e.ts` checks the routes through the real gateway.
+
 The same script watches the stream. Moonlight's viewer says "connected" when the video track
 arrives, before a frame, and neither Moonlight Web nor Sunshine can lower the rate during a stream.
 On a connection slower than the stream, each lost frame makes the streamer wait for a full frame,
@@ -240,8 +326,8 @@ the page shows, a peer connection is up, and the browser reports video. It then 
 with a text that says the connection is too slow, and `connected` again when frames come back.
 When Moonlight already reported its own error, such as for a host that stopped, the script stays
 quiet, so that text stays and the quality does not change. In the desktop app and the browser, a
-stall also sets Moonlight's `bitrate` and `fps` to the phone app's Data saver values (3 Mbit/s,
-30 fps) for the streams of that server in the next 24 hours, so Retry shows a picture. The key holds
+stall error in Auto quality also makes the streams of that server start at the 3 Mbit/s, 30 fps
+step for the next 24 hours, so Retry shows a picture. The key holds
 the server ID, because one viewer origin shows all joined servers. The phone app keeps the quality
 from its menu. A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
 (AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can
@@ -256,6 +342,38 @@ change the encoder: another member may see a picture, and Sunshine does not rest
 `scripts/remote-desktop-no-picture-e2e.ts` checks this through the real gateway in a browser. The
 host serves this script also when it has no clipboard writer, but then without
 the paste part.
+
+Stream quality. The desktop viewer has a quality menu: Auto (default), High, Balanced and Low. The
+renderer keeps the choice for each server in `localStorage` (`codebot:remote-desktop-quality:v1`)
+and adds it as `codebotQuality` to the viewer URL; the host's viewer page passes it on to
+`stream.html`. The host gives the script the pixel size of the shared display (Electron size times
+scale factor). Before Moonlight reads its settings, the script writes `bitrate`, `fps` and a custom
+`videoSize` to `mlSettings`. High uses the display's own size, limited to 4K and to the viewer's
+size in device pixels (not less than 1920 px on the long edge), at 60 fps and about 0.12 bit per
+pixel (6 to 50 Mbit/s). Balanced is 1920 px, 60 fps, 10 Mbit/s. Low is 1280 px, 30 fps, 3 Mbit/s.
+The script tells the parent the mode, size and frame rate (`stream-quality` message); the menu
+shows only after this message, so a host without the script shows no menu. When the user picks
+another mode, the parent sends `{ source: "codebot", type: "stream-quality", mode }` and the
+script opens `stream.html` again with the new mode. Moonlight Web and Sunshine cannot change the
+rate during a stream, so each change is a quick reconnect of the same session, as for a display
+change.
+
+In Auto, the script reads WebRTC statistics each second: decoded frames, packets lost and received,
+freeze time, PLI requests and the round-trip time of the selected candidate pair. A second is bad
+when no frame was decoded, loss is more than 5 %, the picture froze for 0.5 s, the decoder asked
+for 2 or more key frames, or the round-trip time is more than 3 times its lowest value and more
+than 250 ms. After 3 bad seconds in a row (and 2 s after the first frame), the script goes one step
+down a ladder, or 2 steps when packets came but no frame decoded or loss is more than 15 %. The
+ladder lowers the bitrate first, then the frame rate, then the size: native at 60 fps, half
+bitrate, 30 fps, 1920 px at 4 Mbit/s, 1280 px at 3 Mbit/s, 1280 px at 1.5 Mbit/s. Before the
+first frame, when packets come but no frame decodes for 10 s, it goes to the 3 Mbit/s step. It goes
+one step up only after 45 s with no bad second, 80 % of the seconds good, and 5 s with no input
+from the user. When a step up fails in 60 s, the next wait doubles, up to 10 minutes; 5 minutes
+at a step resets it. The step and the wait stay in `sessionStorage` across the reconnects. Before
+each reconnect the script sends `change` (`lower`, `raise` or `mode`), and the viewer shows the
+reason in place of "Connecting". At the lowest step, or in High, Balanced or Low, a stall still
+gives the error after 20 s. `scripts/remote-desktop-quality-e2e.ts` checks the steps through the
+real gateway in a browser.
 
 The same script also keeps keys from staying down on the host when the viewer runs on a Mac or an
 iPad (#3766). macOS browsers often send no `keyup` for a key that is released while Cmd is held.
@@ -272,6 +390,30 @@ On Linux, the gateway accepts only an X11 session (`DISPLAY` set, no `WAYLAND_DI
 sends input through XTest, so a hosted server under Xvfb needs no uinput device and no extra
 capability. On a server with an agent display, Sunshine runs on that display (see
 [Agent display on a server](#agent-display-on-a-server)). Linux has no permission checks: an X11 session is ready.
+
+### Sound
+
+Earlier runtimes had no sound: the CodeBot patch took out Moonlight Web's audio
+pipeline, and Sunshine ran with `stream_audio = disabled`. The first runtime commit gave no reason.
+Now the patch keeps the WebRTC audio track (Opus) and the viewer's `<audio>` player. The WebSocket
+transport stays out. `SunshineMoonlightRuntime` turns Sunshine audio on only when the installed
+viewer has `static/stream/audio/audio_element.js`, so an older runtime does not capture sound that
+it cannot send. The viewer asks Sunshine to keep playing the sound on the host (`play_audio_local`),
+so a session does not mute the host's speakers or change its default output device. Sunshine
+captures the sound as follows:
+
+- macOS 14 or later: a Core Audio process tap. macOS asks once for "System Audio Recording"
+  permission for Sunshine. No virtual audio driver is necessary. On older macOS there is no sound.
+- Windows: a WASAPI loopback of the default output device.
+- Linux: the monitor of the default PulseAudio or PipeWire sink. A server with no sound server has
+  no sound.
+
+When the capture fails, Sunshine streams without sound and the picture does not change. When the
+audio track arrives, the viewer posts `viewer-audio` to the app. The app then shows a sound button
+and posts `{ source: "codebot", type: "audio", muted }` to the viewer. The button and Settings ›
+Notifications › "Remote desktop sound" change the same choice on this computer
+(`remote-desktop-sound-preference.ts`). Sound is on by default. A released app does not send the
+message; its viewer then plays sound after the first click in the viewer, as Moonlight Web does.
 
 ### Host controls
 

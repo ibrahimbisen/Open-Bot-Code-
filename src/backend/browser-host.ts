@@ -307,10 +307,15 @@ const IDLE_TAB_SWEEP_MS = 60_000;
 const MAX_IDLE_AWAKE_TABS = 3;
 const AWAKE_TAB_GRACE_MS = 2 * 60_000;
 const IDLE_TAB_FREEZE_MS = 2 * 60_000;
+const IDLE_TAB_CLOSE_MS = 5 * 60_000;
+const IDLE_TAB_CLOSE_SWEEP_MS = 5 * 60_000;
+const AGENT_POPUP_TABS = 1;
 const IDLE_UNLOAD_NOTE =
   "Note: this tab was not used for some time, so its page was unloaded to free memory and loaded again from its address. Scripts that you injected, page variables, form input and the tab history from before are gone. Set them up again if you need them. An idle tab unloads sooner when several other tabs are open: close the tabs that you no longer need.";
 const PAGE_CLOSED_TAB_ERROR = (tabId: string) =>
   `Browser tab ${tabId} is closed: the page in it closed its own tab (a script of the site called window.close()). The browser did not fail. Open the address again if you need the page. A site that closes its tab each time does not let an automated browser use it.`;
+const IDLE_CLOSED_TAB_ERROR = (tabId: string) =>
+  `Browser tab ${tabId} is closed: it was idle, so CodeBot closed it to free memory. Open the address again if you need the page.`;
 const PAGE_CLOSED_TAB_LIMIT = 32;
 const PROXY_ERROR_LIST: readonly (readonly [name: string, code: number, failure: BrowserProxyFailure])[] = [
   ["net::ERR_PROXY_CONNECTION_FAILED", -130, "unreachable"],
@@ -527,7 +532,7 @@ function drivenByAgent(state: BrowserControlState, tab: BrowserHostTab): boolean
 const THIS_CHAT = "this chat";
 const NO_CHAT = "none";
 const OTHER_CHAT_TABS_NOTE =
-  'A tab whose chat is not "this chat" belongs to another chat of this agent, and this chat can use it. When otherChatWorking is true, another chat used the tab in the last 2 minutes and can still work in it: do not navigate, type in, or close it. Open a new tab instead, or wait.';
+  'A tab whose chat is not "this chat" belongs to another chat of this agent, and this chat can use it. When otherChatWorking is true, another chat used the tab in the last 2 minutes and can still work in it: do not navigate, type in, or close it. Wait, or open a new tab when the tab limit of this agent permits it.';
 const OTHER_CHAT_WORKING_MS = 120_000;
 
 type ToolTab = BrowserTab & { chat: string; otherChatWorking?: true };
@@ -602,12 +607,22 @@ export class BrowserHost {
   #destroying: Deferred.Deferred<void, BrowserOperationError> | null = null;
   readonly #pageClosedTabs = new Map<
     string,
-    { ownerThreadId: string | null; ownerAgentId: string | null; sharedThreadIds: ReadonlySet<string> }
+    {
+      ownerThreadId: string | null;
+      ownerAgentId: string | null;
+      sharedThreadIds: ReadonlySet<string>;
+      reason: "page" | "idle";
+    }
   >();
   readonly #memoryLow: () => boolean;
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
+  readonly #agentTabLimit: () => number;
+  readonly #closeIdleTabs: () => boolean;
+  readonly #turnRunning: (threadId: string) => boolean;
   readonly #idleTabSweep: NodeJS.Timeout;
+  readonly #idleTabCloseSweep: NodeJS.Timeout;
+  readonly #idleTabCloseMs: number;
   readonly #awakeTabGraceMs: number;
   readonly #idleTabFreezeMs: number;
   readonly #webPreferences: ReturnType<typeof browserWebPreferences>;
@@ -623,6 +638,9 @@ export class BrowserHost {
       memoryLow?: () => boolean;
       memoryCritical?: () => boolean;
       tabLimit?: () => number;
+      agentTabLimit?: () => number;
+      closeIdleTabs?: () => boolean;
+      turnRunning?: (threadId: string) => boolean;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
       agentChat?: (threadId: string) => BrowserAgentChat | null;
@@ -632,6 +650,7 @@ export class BrowserHost {
       quitShortcut?: (input: Input) => boolean;
       pagePreload?: string;
       tabSleep?: { sweepMs: number; awakeGraceMs: number; freezeMs?: number };
+      tabClose?: { sweepMs: number; idleMs: number };
       siteMemories?: (agentId: string, hostname: string) => BrowserSiteMemory[];
       userBrowsing?: BrowserUserBrowsing;
       hideFromWindowSwitchers?: (window: BaseWindow) => void;
@@ -651,6 +670,10 @@ export class BrowserHost {
     this.#memoryLow = options.memoryLow ?? (() => false);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
     this.#tabLimit = options.tabLimit ?? (() => INPUT_LIMITS.browserTabs);
+    this.#agentTabLimit = options.agentTabLimit ?? (() => INPUT_LIMITS.browserTabs);
+    this.#closeIdleTabs = options.closeIdleTabs ?? (() => false);
+    this.#turnRunning = options.turnRunning ?? (() => false);
+    this.#idleTabCloseMs = options.tabClose?.idleMs ?? IDLE_TAB_CLOSE_MS;
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
     this.#browserProfile = options.browserProfile ?? (() => ({ kind: "shared" }));
@@ -695,6 +718,12 @@ export class BrowserHost {
       );
     }, options.tabSleep?.sweepMs ?? IDLE_TAB_SWEEP_MS);
     this.#idleTabSweep.unref();
+    this.#idleTabCloseSweep = setInterval(() => {
+      void runCauseEffect(this.#closeIdleAgentTabs()).catch((error) =>
+        logger.warn("Unable to close idle browser tabs", { error: toLogValue(error) }),
+      );
+    }, options.tabClose?.sweepMs ?? IDLE_TAB_CLOSE_SWEEP_MS);
+    this.#idleTabCloseSweep.unref();
   }
 
   readonly restore = Effect.fn("BrowserHost.restore")(function* (
@@ -724,6 +753,7 @@ export class BrowserHost {
         undefined,
         tabSession,
       );
+      if (stored.openedByAgent) tab.openedByAgent = true;
       if (stored.sharedThreadIds) tab.sharedThreadIds = new Set(stored.sharedThreadIds);
       this.#tabs.set(tab.id, tab);
       this.#bindTabEvents(tab);
@@ -757,12 +787,16 @@ export class BrowserHost {
   readonly #sleepIdleTabs = Effect.fn("BrowserHost.sleepIdleTabs")(function* (this: BrowserHost) {
     const now = Date.now();
     this.#throttleHiddenTabs(now);
-    const idleMs = this.#memoryLow() ? LOW_MEMORY_TAB_SLEEP_MS : IDLE_TAB_SLEEP_MS;
+    const memoryLow = this.#memoryLow();
     const awake: BrowserHostTab[] = [];
     for (const tab of this.#tabs.values()) {
+      if (this.#tabInUse(tab)) {
+        tab.lastUsedAt = now;
+        continue;
+      }
       if (tab.pendingRestore || !this.#maySleep(tab)) continue;
-      if (this.#tabInUse(tab)) tab.lastUsedAt = now;
-      else if (now - tab.lastUsedAt >= idleMs) yield* this.#sleep(tab);
+      const soon = memoryLow || (this.#closeIdleTabs() && !this.#turnUsesTab(tab));
+      if (now - tab.lastUsedAt >= (soon ? LOW_MEMORY_TAB_SLEEP_MS : IDLE_TAB_SLEEP_MS)) yield* this.#sleep(tab);
       else awake.push(tab);
     }
     awake.sort((left, right) => right.lastUsedAt - left.lastUsedAt);
@@ -770,6 +804,46 @@ export class BrowserHost {
       if (now - tab.lastUsedAt >= this.#awakeTabGraceMs) yield* this.#sleep(tab);
     }
   });
+
+  readonly #closeIdleAgentTabs = Effect.fn("BrowserHost.closeIdleAgentTabs")(function* (this: BrowserHost) {
+    if (!this.#closeIdleTabs()) return;
+    const now = Date.now();
+    for (const tab of [...this.#tabs.values()]) {
+      if (tab.openerTabId !== undefined && this.#tabs.has(tab.openerTabId)) continue;
+      const family = this.#tabFamily(tab);
+      if (this.#tabs.get(tab.id) !== tab || !family.every((member) => this.#mayCloseIdle(member, now))) continue;
+      for (const member of family) this.#noteClosedTab(member, "idle");
+      yield* this.close(tab.id, false);
+    }
+  });
+
+  #tabFamily(root: BrowserHostTab): BrowserHostTab[] {
+    const family = [root];
+    for (const member of family) {
+      for (const tab of this.#tabs.values()) {
+        if (tab.openerTabId === member.id && !family.includes(tab)) family.push(tab);
+      }
+    }
+    return family;
+  }
+
+  #mayCloseIdle(tab: BrowserHostTab, now: number): boolean {
+    const idleMs = this.#turnUsesTab(tab) ? Math.max(this.#idleTabCloseMs, IDLE_TAB_SLEEP_MS) : this.#idleTabCloseMs;
+    return (
+      tab.openedByAgent === true &&
+      !tab.closing &&
+      !tab.contents.isDestroyed() &&
+      !this.#tabInUse(tab) &&
+      !tab.engine.dialog &&
+      !tab.engine.hasUploadDocuments() &&
+      now - tab.lastUsedAt >= idleMs
+    );
+  }
+
+  #turnUsesTab(tab: BrowserHostTab): boolean {
+    const threadId = tab.lastToolChat?.threadId ?? tab.ownerThreadId;
+    return threadId !== null && this.#turnRunning(threadId);
+  }
 
   readonly releaseIdleTabs = Effect.fn("BrowserHost.releaseIdleTabs")(function* (
     this: BrowserHost,
@@ -1058,6 +1132,7 @@ export class BrowserHost {
     closeOnFailure: boolean,
     firstLoadTimeoutMs: number | null,
     privateSession?: Session,
+    agentCall?: DynamicToolCallParams,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
       return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
@@ -1072,6 +1147,7 @@ export class BrowserHost {
     const previouslyFocused = focus ? null : this.#focusedContentsOutsideTabs();
     const tabSession = privateSession || !ownerAgentId ? undefined : yield* this.#agentTabSession(ownerAgentId);
     yield* this.#applyProfileProxy(tabSession);
+    if (agentCall) yield* browserSync(() => this.#requireAgentTabCapacity(agentCall));
     const tab = this.#createTab(
       randomUUID(),
       normalizedUrl,
@@ -1082,6 +1158,7 @@ export class BrowserHost {
       privateSession,
       tabSession,
     );
+    if (agentCall) tab.openedByAgent = true;
 
     this.#tabs.set(tab.id, tab);
     this.#bindTabEvents(tab);
@@ -1147,6 +1224,35 @@ export class BrowserHost {
 
   #hasTabCapacity(ownerThreadId: string | null, ownerAgentId: string | null): boolean {
     return this.#ownedTabs(ownerThreadId, ownerAgentId).length < this.#tabLimit();
+  }
+
+  #agentTabs(ownerThreadId: string | null, ownerAgentId: string | null): BrowserHostTab[] {
+    return [...this.#tabs.values()].filter(
+      (tab) =>
+        tab.openedByAgent === true &&
+        !tab.closing &&
+        !tab.contents.isDestroyed() &&
+        (ownerAgentId === null ? tab.ownerThreadId === ownerThreadId : tab.ownerAgentId === ownerAgentId),
+    );
+  }
+
+  #requireAgentTabCapacity(params: DynamicToolCallParams): void {
+    const open = this.#agentTabs(params.threadId, params.ownerAgentId ?? null);
+    const limit = this.#agentTabLimit();
+    if (open.length < limit) return;
+    const usable = open.filter((tab) => this.#canUseToolTab(params, tab)).map((tab) => tab.id);
+    const limitText = `This agent has ${open.length} open browser ${open.length === 1 ? "tab" : "tabs"} and its limit is ${limit}, so no new tab opened.`;
+    const nextStep =
+      usable.length === 0
+        ? "Another chat of this agent uses the tab. Wait until that chat closes it, then try again."
+        : `Use navigate in an open tab, or close a tab with close_tab and then open the page again. Open tabs of this chat: ${usable.join(", ")}. When list_tabs shows otherChatWorking for a tab, wait and do not close it.`;
+    throw new Error(`${limitText} ${nextStep}`);
+  }
+
+  #hasPopupCapacity(tab: BrowserHostTab): boolean {
+    if (!this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)) return false;
+    if (!tab.openedByAgent) return true;
+    return this.#agentTabs(tab.ownerThreadId, tab.ownerAgentId).length < this.#agentTabLimit() + AGENT_POPUP_TABS;
   }
 
   #ownedTabs(ownerThreadId: string | null, ownerAgentId: string | null): BrowserHostTab[] {
@@ -1415,6 +1521,7 @@ export class BrowserHost {
   readonly close = Effect.fn("BrowserHost.close")(function* (
     this: BrowserHost,
     tabId: string,
+    wakeNext = true,
   ): Effect.fn.Return<void, BrowserOperationError> {
     const tab = this.#tabs.get(tabId);
     if (!tab) return;
@@ -1428,7 +1535,7 @@ export class BrowserHost {
     const signInSession = tab.popup ? undefined : tab.privateSession;
     const childDrains = [...this.#tabs.values()]
       .filter((child) => child.openerTabId === tabId || (signInSession && child.privateSession === signInSession))
-      .map((child) => this.close(child.id));
+      .map((child) => this.close(child.id, wakeNext));
     this.#takeoverTabIds.delete(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
     this.#userControlTabIds.delete(tabId);
@@ -1447,7 +1554,7 @@ export class BrowserHost {
       const active = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
       if (active) {
         active.focusOnVisible = browserHadFocus;
-        yield* this.#wake(active);
+        if (wakeNext) yield* this.#wake(active);
       }
     }
     this.#syncAttachedView();
@@ -2591,6 +2698,8 @@ export class BrowserHost {
           false,
           true,
           AGENT_OPEN_LOAD_TIMEOUT_MS,
+          undefined,
+          params,
         );
         this.#controls.updateTab(params, tab.id);
         let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
@@ -3392,6 +3501,7 @@ export class BrowserHost {
     const done = Deferred.makeUnsafe<void, BrowserOperationError>();
     this.#destroying = done;
     clearInterval(this.#idleTabSweep);
+    clearInterval(this.#idleTabCloseSweep);
     this.#closeBackgroundWindow();
     const result = yield* Effect.exit(
       Effect.gen({ self: this }, function* () {
@@ -3998,7 +4108,7 @@ export class BrowserHost {
     });
     contents.on("close", () => {
       if (tab.contents !== contents) return;
-      if (!tab.closing && !this.#destroying && this.#tabs.get(tab.id) === tab) this.#notePageClosedTab(tab);
+      if (!tab.closing && !this.#destroying && this.#tabs.get(tab.id) === tab) this.#noteClosedTab(tab, "page");
       tab.closing = true;
       tab.focusedAtPageClose = contents.isFocused();
     });
@@ -4231,7 +4341,7 @@ export class BrowserHost {
           ? sourceText("error.backend.popupUnsupportedType")
           : !isAllowedMainUrl(url)
             ? sourceText("error.backend.popupUnsupportedAddress")
-            : !this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)
+            : !this.#hasPopupCapacity(tab)
               ? sourceText("error.backend.popupTabLimit")
               : this.#memoryLow()
                 ? sourceText("error.backend.browserLowMemory")
@@ -4260,6 +4370,7 @@ export class BrowserHost {
             tab.privateSession,
             tab.tabSession,
           );
+          if (tab.openedByAgent) popup.openedByAgent = true;
           if (tab.sharedThreadIds?.size) popup.sharedThreadIds = new Set(tab.sharedThreadIds);
           if (options.webContents?.opener) {
             popup.openerTabId = tab.id;
@@ -4657,7 +4768,7 @@ export class BrowserHost {
     if (!tab) {
       const closed = this.#pageClosedTabs.get(tabId);
       if (closed && this.#canUseToolTab(params, { ...closed, id: tabId }))
-        throw new Error(PAGE_CLOSED_TAB_ERROR(tabId));
+        throw new Error(closed.reason === "idle" ? IDLE_CLOSED_TAB_ERROR(tabId) : PAGE_CLOSED_TAB_ERROR(tabId));
     }
     if (!tab || !this.#canUseToolTab(params, tab)) throw new Error(`Unknown browser tab: ${tabId}`);
     const secret = this.#tabs.get(tabId)?.secret;
@@ -4692,13 +4803,15 @@ export class BrowserHost {
     return tab.ownerThreadId === null || chatOf(tab.ownerThreadId)?.agentId === ownerAgentId;
   }
 
-  #notePageClosedTab(tab: BrowserHostTab): void {
+  #noteClosedTab(tab: BrowserHostTab, reason: "page" | "idle"): void {
     if (tab.ownerThreadId === null && tab.ownerAgentId === null) return;
-    logger.info("A page closed its own browser tab.", { tabId: tab.id, host: logUrlHost(tab.requestedUrl) });
+    const message = reason === "idle" ? "An idle browser tab was closed." : "A page closed its own browser tab.";
+    logger.info(message, { tabId: tab.id, host: logUrlHost(tab.requestedUrl) });
     this.#pageClosedTabs.set(tab.id, {
       ownerThreadId: tab.ownerThreadId,
       ownerAgentId: tab.ownerAgentId,
       sharedThreadIds: new Set(tab.sharedThreadIds),
+      reason,
     });
     const oldest = this.#pageClosedTabs.keys().next().value;
     if (this.#pageClosedTabs.size > PAGE_CLOSED_TAB_LIMIT && oldest !== undefined) this.#pageClosedTabs.delete(oldest);
@@ -4986,6 +5099,7 @@ export class BrowserHost {
         environment: tab.environment,
         ...storedSessionFields(tab.tabSession),
         ...(tab.sharedThreadIds?.size ? { sharedThreadIds: [...tab.sharedThreadIds] } : {}),
+        ...(tab.openedByAgent ? { openedByAgent: true as const } : {}),
       })),
     };
     yield* this.#persistLock.withPermit(

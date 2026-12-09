@@ -115,12 +115,14 @@ import {
   getHostAgentAccess,
   getHostAgentMemoryLimit,
   getHostAuditLog,
+  getHostBrowserTabLimits,
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
   getHostClaudeCompactWindow,
   getHostMemoryReview,
   getHostModelVisibility,
   getHostPersonality,
+  getHostProjectScaffold,
   getHostPromptCacheTtl,
   getHostProviderEnvironment,
   getHostReleaseStatus,
@@ -132,12 +134,14 @@ import {
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
+  setHostBrowserTabLimits,
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
   setHostClaudeCompactWindow,
   setHostMemoryReview,
   setHostModelVisibility,
   setHostPersonality,
+  setHostProjectScaffold,
   setHostPromptCacheTtl,
   setHostProviderEnvironment,
   setHostSkillLearning,
@@ -266,6 +270,7 @@ import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import type { FilesPort } from "../files/files-port";
+import { ModelConfirmHost } from "../model-confirm/ModelConfirmHost";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
 import type { ScheduleRoutine } from "../schedule/SchedulePanel";
@@ -276,10 +281,12 @@ import { OwnerTransferPrompt } from "../servers/OwnerTransferPrompt";
 import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
+import type { HostBrowserTabLimitsCalls } from "../servers/ServerBrowserTabLimitsSetting";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
+import type { HostProjectScaffoldCalls } from "../servers/ServerProjectScaffoldSetting";
 import type { HostAgentAccessCalls } from "../servers/ServerRolesSection";
 import type { ServerSettingsSection } from "../servers/ServerSettingsModal";
 import type { HostSignalHomeCalls } from "../servers/ServerSignalHomeSetting";
@@ -1608,6 +1615,22 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(getHostSkillLearning(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
     setSkillLearning: async (mode, serverId) =>
       runTeamEffect(setHostSkillLearning(hostRequest(serverId), mode).pipe(Effect.mapError((error) => error.cause))),
+  };
+  const hostBrowserTabLimitsCalls: HostBrowserTabLimitsCalls = {
+    getBrowserTabLimits: async (serverId) =>
+      runTeamEffect(getHostBrowserTabLimits(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setBrowserTabLimits: async (limits, serverId) =>
+      runTeamEffect(
+        setHostBrowserTabLimits(hostRequest(serverId), limits).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const hostProjectScaffoldCalls: HostProjectScaffoldCalls = {
+    getProjectScaffold: async (serverId) =>
+      runTeamEffect(getHostProjectScaffold(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setProjectScaffold: async (setting, serverId) =>
+      runTeamEffect(
+        setHostProjectScaffold(hostRequest(serverId), setting).pipe(Effect.mapError((error) => error.cause)),
+      ),
   };
   const hostBrowsingMemoryCalls: HostBrowsingMemoryCalls = {
     getBrowsingMemory: async (serverId) =>
@@ -3359,6 +3382,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         memoryReview={{ calls: hostMemoryReviewCalls }}
                         skillLearning={{ calls: hostSkillLearningCalls }}
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
+                        browserTabLimits={{ calls: hostBrowserTabLimitsCalls }}
+                        projectScaffold={{ calls: hostProjectScaffoldCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         claudeCompactWindow={{ calls: hostClaudeCompactWindowCalls }}
@@ -3449,6 +3474,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         discard: (id, serverId) => runtime.agent.discardDraftAttachment(id, serverId),
                       }}
                       agents={workspace.profiles()}
+                      modelOptions={models()}
                       onOpenLink={(url) => void openWebLink(url)}
                       onAttachmentAction={(attachment) =>
                         void runtime.agent
@@ -3568,6 +3594,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         agents={workspace.profiles()}
                         mentionAgents={channelView.mentionAgents()}
                         modelOptions={[]}
+                        memberModelOptions={models()}
                         messages={channelView.messages()}
                         unreadCount={channelView.unreadCount()}
                         firstUnreadMessageId={channelView.firstUnreadMessageId()}
@@ -3844,6 +3871,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 <ProviderSignInDialogs api={providerSettings()?.connection} opener="composer" />
               </Show>
             </WorkspaceFrame>
+            <ModelConfirmHost />
             <Show when={loadingCover()}>{connectionNotice(true)}</Show>
           </div>
         </Show>

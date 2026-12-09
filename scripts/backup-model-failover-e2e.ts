@@ -436,6 +436,7 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
             data: [
               { model: PRIMARY, displayName: "Primary", ...TWO_EFFORTS },
               { model: BACKUP, displayName: "Backup", ...TWO_EFFORTS },
+              { model: "claude-opus-5-5", displayName: "Opus", ...TWO_EFFORTS },
             ],
           }),
         );
@@ -1822,6 +1823,35 @@ try {
       .map((turn) => turn.model);
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
     return { models, shown, nextModels };
+  });
+
+  await check("an agent that does not run Opus creates an agent on Opus", async () => {
+    const caller = agentOf((await withBackup("Creator")).id);
+    await runCauseEffect(service.updateAgent({ agentId: caller.id, model: "claude-sonnet-5-5" }));
+    failing([]);
+    assert.equal((await send(caller.id, "work")).status, "completed");
+    assert.equal(agentOf(caller.id).model, "claude-sonnet-5-5", "The caller runs Sonnet.");
+    const made = await callTool("create_agent", {
+      name: "Opus Teammate",
+      title: "Helper",
+      description: "Checks the model of a new agent.",
+      initialMessage: "Hello.",
+    });
+    assert.ok(made.success, made.text);
+    const created = JSON.parse(made.text);
+    assert.equal(created.provider, "claude");
+    assert.equal(created.model, "claude-opus-5-5", "The new agent runs Opus.");
+    const named = await callTool("create_agent", {
+      name: "Sonnet Teammate",
+      title: "Helper",
+      description: "Checks a named model.",
+      initialMessage: "Hello.",
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+    });
+    assert.ok(named.success, named.text);
+    assert.equal(JSON.parse(named.text).model, "claude-sonnet-5-5", "A named model stays.");
+    return { created: created.model };
   });
 
   report.passed = true;

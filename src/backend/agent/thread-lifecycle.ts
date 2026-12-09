@@ -53,6 +53,14 @@ import {
   toMcpShapeFailed,
   usableMcpServers,
 } from "../mcp-provider-shapes";
+import { agentProjectContext } from "../projects/project-context";
+import {
+  agentScaffoldFolder,
+  copyProjectTemplate,
+  fileMapMentioned,
+  fileMapNote,
+  prepareFileMap,
+} from "../projects/project-scaffold";
 import { decodeRecordResponse, decodeThreadResponse, getRecord, getString, type ResponseDecoder } from "../protocol";
 import { TimeoutError, withTimeout } from "../with-timeout";
 import type { AgentMemories } from "./agent-memories";
@@ -663,6 +671,7 @@ export class ThreadLifecycle {
       ...this.#mcpAgentParam(agent, client),
       ...this.#channelToolsParam(client, publicThreadId),
       ...this.#excludedInstructionFilesParam(instructionsFile),
+      ...(yield* this.#workingFolderParams(agent, client)),
       ...this.#instructions(
         agent,
         client,
@@ -1302,6 +1311,24 @@ export class ThreadLifecycle {
       : {};
   }
 
+  readonly #workingFolderParams = Effect.fn("ThreadLifecycle.workingFolderParams")(function* (
+    this: ThreadLifecycle,
+    agent: AgentSummary,
+    client: AgentClient,
+  ) {
+    const { folder, target } = agentScaffoldFolder(agent);
+    const cwd = agentWorkingDirectory(agent);
+    if (target === "project") yield* copyProjectTemplate(folder, target);
+    const mapped = yield* prepareFileMap(folder, target);
+    const cliReadsInstructions = client.provider === "claude" && !lockEnforced(agent) && folder === cwd;
+    const noted = mapped && client.turnContext === true && !(cliReadsInstructions && (yield* fileMapMentioned(folder)));
+    const ownFolderHidden = agentProjectContext(agent.id) !== null && cwd !== agent.workspacePath;
+    return {
+      ...(noted ? { fileMapNote: fileMapNote(folder) } : {}),
+      ...(ownFolderHidden ? { configIsolatedRoots: [agent.workspacePath] } : {}),
+    };
+  });
+
   readonly threadParams = Effect.fn("ThreadLifecycle.threadParams")(function* (
     this: ThreadLifecycle,
     owner: AgentSummary,
@@ -1329,6 +1356,7 @@ export class ThreadLifecycle {
       ...this.#mcpAgentParam(agent, client),
       ...this.#channelToolsParam(client, publicThreadId),
       ...this.#excludedInstructionFilesParam(instructionsFile),
+      ...(yield* this.#workingFolderParams(agent, client)),
       ...this.#instructions(
         agent,
         client,

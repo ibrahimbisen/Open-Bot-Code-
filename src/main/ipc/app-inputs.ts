@@ -34,6 +34,7 @@ import type {
   MarketplaceSkillSort,
   MemoryReviewPreference,
   NotificationPreference,
+  RemoteFileTransferPreference,
   RemoteNetworkRoutePreference,
   RemoteSessionReusePreference,
   RendererTimingReport,
@@ -173,6 +174,11 @@ export function parseExternalLinkPreference(input: unknown): ExternalLinkPrefere
   const target = isDynamicRecord(input) ? decodeExternalLinkTarget(input.target) : null;
   if (!target) throw new Error("The external link setting is required.");
   return { target };
+}
+
+export function parseRemoteFileTransferPreference(input: unknown): RemoteFileTransferPreference {
+  if (!isDynamicRecord(input) || !isBoolean(input.enabled)) throw new Error("The file transfer setting is required.");
+  return { enabled: input.enabled };
 }
 
 export function parseRemoteSessionReusePreference(input: unknown): RemoteSessionReusePreference {

@@ -123,7 +123,11 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
   }
 
   return (
-    <section class="explorer-git" aria-label={t("explorer.chat.label")}>
+    <section
+      class="explorer-git explorer-chat-changes"
+      aria-label={t("explorer.chat.label")}
+      hidden={session.state.status === "ready" && session.state.gitLoaded && !gitAvailable()}
+    >
       <header class="explorer-git-header">
         <FileDiff class="explorer-git-branch-icon" aria-hidden="true" />
         <span class="explorer-git-branch">{t("explorer.chat.title")}</span>

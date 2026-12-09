@@ -44,6 +44,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { decodeRecord, requiredString } from "@codebot/contracts/ipc-decoding";
 import { isValidSemver } from "@codebot/contracts/release-version";
+import { REMOTE_FILE_RECEIVE_FOLDER } from "@codebot/contracts/remote-file-transfer";
 import { AGENT_TASKS_ROUTES } from "@codebot/contracts/team-protocol/agent-tasks-v1";
 import { CHANNEL_ROUTES } from "@codebot/contracts/team-protocol/channels-v1";
 import { localeDirection } from "@codebot/i18n";
@@ -57,6 +58,7 @@ import { Effect, Fiber, Schema } from "effect";
 import {
   app,
   BrowserWindow,
+  ClipboardItem,
   clipboard,
   desktopCapturer,
   Menu,
@@ -108,6 +110,7 @@ import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
 import type { ProjectOperations } from "../backend/projects/project-operations";
+import { setProjectScaffoldSource } from "../backend/projects/project-scaffold";
 import { ProjectService } from "../backend/projects/project-service";
 import { sweepProviderTemp } from "../backend/provider-temp";
 import { routineFlowRoutines } from "../backend/routine-flows/routine-flow-routines";
@@ -158,6 +161,7 @@ import {
 } from "./agent-defaults-preference-store";
 import { type AgentDefaultsSettingsService, createAgentDefaultsSettings } from "./agent-defaults-settings";
 import { agentDisplayEnvironment, hasSeparateAgentDisplay } from "./agent-display";
+import { createAgentDockModelQuestion } from "./agent-dock-model-question";
 import { AgentDockFailed, AgentDockWindowController, toAgentDockFailed } from "./agent-dock-window";
 import { type AgentFolders, createAgentFolders, isProtectedFolder } from "./agent-folders";
 import { type AgentHostSettingsService, createAgentHostSettings } from "./agent-host-settings";
@@ -201,6 +205,7 @@ import {
   browserProxyConnection,
   createBrowserProfileService,
 } from "./browser-profile-service";
+import { BrowserTabLimitsPreferenceStore } from "./browser-tab-limits-preference-store";
 import { BrowserViewClient } from "./browser-view-client";
 import { BrowsingMemoryPreferenceStore } from "./browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
@@ -387,6 +392,12 @@ import { managedProtonPassCli } from "./password-managers/proton-pass-cli-instal
 import { ProtonPassDriver, protonPassRecordSchema } from "./password-managers/proton-pass-driver";
 import { PointerForwardingGate } from "./pointer-forwarding-gate";
 import { ProcessLauncher } from "./process-launcher";
+import {
+  createProjectScaffoldPreferenceStore,
+  PROJECT_SCAFFOLD_PREFERENCE_FILE,
+  type ProjectScaffoldControl,
+  projectScaffoldControl,
+} from "./project-scaffold-preference-store";
 import { PromptCacheTtlPreferenceStore } from "./prompt-cache-ttl-preference-store";
 import { ProviderAccountsHost } from "./provider-accounts-host";
 import { ProviderCredentialStore } from "./provider-credential-store";
@@ -412,6 +423,10 @@ import { createRemoteControlQuestion } from "./remote-control-question";
 import { RemoteDesktopManager } from "./remote-desktop-manager";
 import { resolveRemoteDesktopRuntime } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
+import {
+  createRemoteFileTransferPreferenceStore,
+  type RemoteFileTransferPreferenceStore,
+} from "./remote-file-transfer-preference-store";
 import { decodeVoid } from "./remote-host-decoding";
 import {
   createRemoteNetworkRoutePreferenceStore,
@@ -527,6 +542,7 @@ const AGENT_DEFAULTS_PREFERENCE_FILE = "codebot-agent-defaults-v1.json";
 const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "codebot-agent-memory-limit-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "codebot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "codebot-skill-learning-v1.json";
+const BROWSER_TAB_LIMITS_PREFERENCE_FILE = "codebot-browser-tab-limits-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "codebot-browsing-memory-v1.json";
 const USER_BROWSING_FILE = "codebot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "codebot-agent-notification-levels-v1.json";
@@ -540,6 +556,7 @@ const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "codebot-provider-environment-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "codebot-model-visibility-v1.json";
+const REMOTE_FILE_TRANSFER_PREFERENCE_FILE = "codebot-remote-file-transfer-preference-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "codebot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "codebot-external-link-preference-v1.json";
 const REMOTE_NETWORK_ROUTE_PREFERENCE_FILE = "codebot-remote-network-route-v1.json";
@@ -719,6 +736,7 @@ export interface ApplicationServices {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  browserTabLimits: BrowserTabLimitsPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
@@ -732,11 +750,13 @@ export interface ApplicationServices {
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  projectScaffold: ProjectScaffoldControl;
   advancedFeatures: AdvancedFeaturesControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
   modelVisibility: ModelVisibility;
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
+  remoteFileTransfer: RemoteFileTransferPreferenceStore;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
@@ -1115,6 +1135,11 @@ export async function createApplicationServices({
     presentMainWindow: showMainWindow,
     pointerForwarding,
     topmost,
+    confirmModels: createAgentDockModelQuestion({
+      translate: language.translate,
+      ensureMainWindow: windows.ensureMainWindow,
+      presentMainWindow: showMainWindow,
+    }),
     sendMessage: (action) =>
       Effect.suspend(() => {
         if (!criticalActionTargets) {
@@ -1348,6 +1373,10 @@ export async function createApplicationServices({
   const browserProxyStore = new BrowserProxyStore(store.database);
   const siteMemoryStore = new AgentMemoryStore(store.database);
   const browserProxyCipher = safeStorageCipher("error.app.secretStorageUnavailable");
+  const browserTabLimits = new BrowserTabLimitsPreferenceStore(
+    join(app.getPath("userData"), BROWSER_TAB_LIMITS_PREFERENCE_FILE),
+  );
+  await runCauseEffect(browserTabLimits.load());
   const browsingMemory = new BrowsingMemoryPreferenceStore(
     join(app.getPath("userData"), BROWSING_MEMORY_PREFERENCE_FILE),
   );
@@ -1368,6 +1397,9 @@ export async function createApplicationServices({
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
+    agentTabLimit: () => browserTabLimits.get().tabsPerAgent,
+    closeIdleTabs: () => browserTabLimits.get().closeIdleTabs,
+    turnRunning: (threadId) => store.database.readRunningTurnIds().has(threadId),
     browserProfile: (agentId) => {
       const agent = store.get(agentId);
       return agent ? agentBrowserProfile(agent) : { kind: "shared" };
@@ -1510,6 +1542,9 @@ export async function createApplicationServices({
   const cacheExpiryCompaction = createCacheExpiryCompactionPreferenceStore(
     join(app.getPath("userData"), CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE),
   );
+  const projectScaffoldStore = createProjectScaffoldPreferenceStore(
+    join(app.getPath("userData"), PROJECT_SCAFFOLD_PREFERENCE_FILE),
+  );
   const crmPreference = createCrmPreferenceStore(join(app.getPath("userData"), CRM_PREFERENCE_FILE));
   const claudeCompactWindow = createClaudeCompactWindowPreferenceStore(
     join(app.getPath("userData"), CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE),
@@ -1519,6 +1554,9 @@ export async function createApplicationServices({
   );
   const remoteSessionReuse = createRemoteSessionReusePreferenceStore(
     join(app.getPath("userData"), REMOTE_SESSION_REUSE_PREFERENCE_FILE),
+  );
+  const remoteFileTransfer = createRemoteFileTransferPreferenceStore(
+    join(app.getPath("userData"), REMOTE_FILE_TRANSFER_PREFERENCE_FILE),
   );
   const remoteNetworkRoute = createRemoteNetworkRoutePreferenceStore(
     join(app.getPath("userData"), REMOTE_NETWORK_ROUTE_PREFERENCE_FILE),
@@ -1557,11 +1595,13 @@ export async function createApplicationServices({
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
+      projectScaffoldStore.load(),
       advancedFeaturesStore.load(),
       crmPreference.load(),
       claudeCompactWindow.load(),
       providerEnvironment.load(),
       remoteSessionReuse.load(),
+      remoteFileTransfer.load(),
       externalLinkPreference.load(),
       remoteNetworkRoute.load(),
       remoteControlPolicy.load(),
@@ -2296,6 +2336,13 @@ export async function createApplicationServices({
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
+  const projectScaffold = projectScaffoldControl(projectScaffoldStore);
+  setProjectScaffoldSource({
+    settings: () => projectScaffold.get(),
+    bundledTemplate: app.isPackaged
+      ? join(process.resourcesPath, "project-template")
+      : resolve(__dirname, "../../resources/project-template"),
+  });
   const advancedFeatures = advancedFeaturesControl(advancedFeaturesStore);
   configureAdvancedFeatureGate(() => advancedFeatures.get());
   const claudeUserSetupSetting = claudeUserSetupControl(claudeUserSetup, () => service.notifyProviderSettingsChanged());
@@ -3332,10 +3379,12 @@ export async function createApplicationServices({
       memoryReview,
       skillLearning,
       browsingMemory,
+      browserTabLimits,
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
       advancedFeatures,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
+      projectScaffold,
       claudeCompactWindow: claudeCompactWindowSetting,
       providerEnvironment: providerEnvironmentSetting,
       providerDetection: { detection: providerDetection, settings: providerDetectionSettings },
@@ -3513,12 +3562,40 @@ export async function createApplicationServices({
         primary: display.id === primaryId,
       }));
     },
+    getRemoteDesktopDisplayPixels: (display) => {
+      const displays = screen.getAllDisplays();
+      const sameSize = (candidate: { size: { width: number; height: number } }) =>
+        candidate.size.width === display.width && candidate.size.height === display.height;
+      const match =
+        displays.find((candidate) => String(candidate.id) === display.id) ??
+        displays.find((candidate) => sameSize(candidate) && candidate.label === display.label) ??
+        displays.find(sameSize);
+      if (!match) return undefined;
+      return {
+        width: Math.round(match.size.width * match.scaleFactor),
+        height: Math.round(match.size.height * match.scaleFactor),
+      };
+    },
     getRemoteDesktopDisplayScreenOrigin: (displayId) => {
       if (process.platform !== "win32") return undefined;
       const display = screen.getAllDisplays().find((candidate) => String(candidate.id) === displayId);
       return display ? screen.dipToScreenPoint({ x: display.bounds.x, y: display.bounds.y }) : undefined;
     },
     writeRemoteDesktopClipboard: (text) => clipboard.writeText(text),
+    readRemoteDesktopClipboard: () => clipboard.readText(),
+    readRemoteDesktopClipboardImage: async () => {
+      if (!(await clipboard.has("image/png"))) return null;
+      for (const item of await clipboard.read()) {
+        if (item.types.includes("image/png")) return Buffer.from(await (await item.getType("image/png")).arrayBuffer());
+      }
+      return null;
+    },
+    writeRemoteDesktopClipboardImage: (png) =>
+      clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) })]),
+    remoteDesktopFileTransfer: {
+      enabled: () => remoteFileTransfer.get().enabled,
+      root: () => join(app.getPath("downloads"), REMOTE_FILE_RECEIVE_FOLDER),
+    },
     getRemoteDesktopIceServers: () =>
       Effect.try({
         try: () => {
@@ -4248,6 +4325,7 @@ export async function createApplicationServices({
     memoryReview,
     skillLearning,
     browsingMemory,
+    browserTabLimits,
     agentNotificationLevels,
     sidebarPins,
     agentAccess,
@@ -4262,10 +4340,12 @@ export async function createApplicationServices({
     claudeUserSetup: claudeUserSetupSetting,
     advancedFeatures,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
+    projectScaffold,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,
     modelVisibility,
     remoteSessionReuse,
+    remoteFileTransfer,
     externalLinkPreference,
     externalLinks,
     openLink,

@@ -31,8 +31,13 @@ import { desktopProviderDetectionCalls } from "./features/custom-providers/custo
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
+import { ModelConfirmHost } from "./features/model-confirm/ModelConfirmHost";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
+import {
+  readRemoteDesktopQuality,
+  writeRemoteDesktopQuality,
+} from "./features/remote-desktop/remote-desktop-quality-storage";
 import { AddServerOverlay } from "./features/servers/AddServerOverlay";
 import { mcpToolRuntimeNote } from "./features/servers/mcp-servers";
 import { OwnerTransferPrompt } from "./features/servers/OwnerTransferPrompt";
@@ -65,6 +70,12 @@ import { useNavigation } from "./navigation";
 import { usePlatform } from "./platform";
 import { useProviders } from "./providers";
 import {
+  useRemoteDesktopCopy,
+  writeRemoteCopyImageToClipboard,
+  writeRemoteCopyToClipboard,
+} from "./remote-desktop-copy-preference";
+import { setRemoteDesktopSound, useRemoteDesktopSound } from "./remote-desktop-sound-preference";
+import {
   ChannelCreateOverlay,
   GlobalSearchOverlay,
   JoinServerOverlay,
@@ -88,6 +99,7 @@ export function WorkspaceOverlays(props: AccountProps) {
     <>
       <SharedAgentInstall />
       <SlashScreenHost />
+      <ModelConfirmHost />
       <JoinServer account={props.account} />
       <AddServer />
       <CreateLocalServer />
@@ -717,6 +729,8 @@ function ServerSettings() {
           memoryReview={{}}
           skillLearning={{}}
           browsingMemory={{}}
+          browserTabLimits={{}}
+          projectScaffold={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           claudeCompactWindow={{}}
@@ -947,6 +961,8 @@ function RemoteDesktop() {
     retryRemoteDesktopWorkspace,
     selectRemoteDesktopDisplay,
   } = useRemoteDesktop();
+  const remoteDesktopSound = useRemoteDesktopSound();
+  const remoteDesktopCopy = useRemoteDesktopCopy();
 
   return (
     <Show when={!platform.landingPreview && remoteDesktopWorkspaceServer()?.id} keyed>
@@ -963,6 +979,12 @@ function RemoteDesktop() {
               connectionErrorCode={remoteDesktopConnectionErrorCode()}
               onHide={hideRemoteDesktopWorkspace}
               onViewerState={(state) => reportRemoteDesktopViewerFailed(state === "error")}
+              quality={readRemoteDesktopQuality(server().id)}
+              onQualityChange={(quality) => writeRemoteDesktopQuality(server().id, quality)}
+              audioMuted={!remoteDesktopSound()}
+              onAudioMutedChange={(muted) => setRemoteDesktopSound(!muted)}
+              onRemoteCopy={remoteDesktopCopy() ? writeRemoteCopyToClipboard : undefined}
+              onRemoteCopyImage={remoteDesktopCopy() ? writeRemoteCopyImageToClipboard : undefined}
               onDisconnect={() => disconnectRemoteDesktopWorkspace()}
               onRetry={retryRemoteDesktopWorkspace}
               onSelectDisplay={selectRemoteDesktopDisplay}

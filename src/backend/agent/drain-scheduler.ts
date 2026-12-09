@@ -27,6 +27,7 @@ import { causeHelpers } from "../effect-boundary";
 import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, MESSAGING_LANE } from "../mailbox-store";
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { chatRuntimeOverride } from "../projects/project-context";
+import { refreshAgentFileMap } from "../projects/project-scaffold";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import type { ContextCompaction } from "./context-compaction";
@@ -1087,6 +1088,7 @@ export class DrainScheduler {
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
+          yield* Effect.forkDetach(refreshAgentFileMap(agent));
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,

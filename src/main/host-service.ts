@@ -98,6 +98,7 @@ import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifac
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
 import {
   LOCAL_TEST_MEMBER_ID,
+  type RemoteScreenAuditEvent,
   RemoteScreenGateway,
   type RemoteScreenGatewayCreateRuntime,
   remoteControlDeclined,
@@ -214,10 +215,15 @@ interface HostServiceOptions {
   getRemoteDesktopRuntimeCredentials?: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
   getRemoteDesktopDisplays?: () => RemoteDesktopDisplay[];
   getRemoteDesktopDisplayScreenOrigin?: (displayId: string) => { x: number; y: number } | undefined;
+  getRemoteDesktopDisplayPixels?: (display: RemoteDesktopDisplay) => { width: number; height: number } | undefined;
   remoteDesktopScreenLocked?: () => boolean;
   wakeRemoteDesktopScreen?: () => void;
   getRemoteDesktopIceServers?: () => Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
-  writeRemoteDesktopClipboard?: (text: string) => void;
+  writeRemoteDesktopClipboard?: (text: string) => void | Promise<void>;
+  readRemoteDesktopClipboard?: () => Promise<string>;
+  readRemoteDesktopClipboardImage?: () => Promise<Buffer | null>;
+  writeRemoteDesktopClipboardImage?: (png: Buffer) => void | Promise<void>;
+  remoteDesktopFileTransfer?: { enabled: () => boolean; root: () => string };
   remoteControlPolicy?: RemoteControlPolicyStore;
   askRemoteControl?: (memberName: string) => Effect.Effect<boolean, RemoteWorkflowError>;
   platform?: "darwin" | "win32" | "linux";
@@ -358,6 +364,7 @@ export class HostService extends EventEmitter<HostEvents> {
         (() => Effect.succeed({ username: "codebot", password: "development-runtime-not-for-release" })),
       ...(options.getRemoteDesktopDisplays ? { getDisplays: options.getRemoteDesktopDisplays } : {}),
       getDisplayScreenOrigin: options.getRemoteDesktopDisplayScreenOrigin,
+      getDisplayPixels: options.getRemoteDesktopDisplayPixels,
       sessionDisconnected: windowsSessionDisconnected,
       screenLocked: options.remoteDesktopScreenLocked,
       wakeScreen: options.wakeRemoteDesktopScreen,
@@ -366,6 +373,14 @@ export class HostService extends EventEmitter<HostEvents> {
         (() => Effect.fail(new RemoteWorkflowError({ cause: new Error(sourceText("error.host.iceServersMissing")) }))),
       ...(options.createRemoteDesktopRuntime ? { createRuntime: options.createRemoteDesktopRuntime } : {}),
       ...(options.writeRemoteDesktopClipboard ? { writeClipboard: options.writeRemoteDesktopClipboard } : {}),
+      ...(options.readRemoteDesktopClipboard ? { readClipboard: options.readRemoteDesktopClipboard } : {}),
+      ...(options.readRemoteDesktopClipboardImage
+        ? { readClipboardImage: options.readRemoteDesktopClipboardImage }
+        : {}),
+      ...(options.writeRemoteDesktopClipboardImage
+        ? { writeClipboardImage: options.writeRemoteDesktopClipboardImage }
+        : {}),
+      ...(options.remoteDesktopFileTransfer ? { fileTransfer: options.remoteDesktopFileTransfer } : {}),
       ...(logDirectory
         ? {
             onDiagnostic: (source: "sunshine" | "moonlight", message: string) => {
@@ -375,6 +390,7 @@ export class HostService extends EventEmitter<HostEvents> {
         : {}),
       onScreenRecordingDenied: () => this.emit("changed", this.getStatus()),
       confirmSession: (memberId) => this.#confirmRemoteControl(memberId),
+      getViewerPermissions: () => this.getRemoteControlPolicy().viewerPermissions,
       audit: (event) => {
         this.#trackRemoteControl(event.event, event.sessionId, event.memberId);
         if (options.logDirectory) {
@@ -703,7 +719,7 @@ export class HostService extends EventEmitter<HostEvents> {
     return member?.name?.trim() || member?.username || memberId;
   }
 
-  #trackRemoteControl(event: "started" | "transport" | "ended" | "error", sessionId: string, memberId: string): void {
+  #trackRemoteControl(event: RemoteScreenAuditEvent["event"], sessionId: string, memberId: string): void {
     if (event !== "started" && event !== "ended") return;
     if (memberId !== LOCAL_TEST_MEMBER_ID) {
       if (event === "started" && !this.#remoteControlStreams.has(sessionId)) {

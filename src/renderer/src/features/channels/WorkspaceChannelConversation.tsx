@@ -63,7 +63,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
     generalSettings,
     openAppSettingRow,
   } = useSettings();
-  const { agentStatus, agentList, updateAgent, setAgentAvatar, userPausedAgentIds } = useAgents();
+  const { agentStatus, agentList, modelOptions, updateAgent, setAgentAvatar, userPausedAgentIds } = useAgents();
   const { approvals, pendingPrompts, usageLimits } = useTurns();
   const {
     browserTabs,
@@ -148,6 +148,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       agents={agentList()}
       mentionAgents={view.mentionAgents()}
       modelOptions={[]}
+      memberModelOptions={modelOptions()}
       messages={view.messages()}
       unreadCount={view.unreadCount()}
       firstUnreadMessageId={view.firstUnreadMessageId()}

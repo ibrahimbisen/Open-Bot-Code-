@@ -24,6 +24,11 @@ import {
 } from "../../compact-message-actions-preference";
 import { playSoundChoice, readTaskSound, setTaskSound } from "../../completion-sound";
 import { usePlatform } from "../../platform";
+import {
+  readRemoteDesktopCopy,
+  setRemoteDesktopCopy,
+  useRemoteDesktopCopy,
+} from "../../remote-desktop-copy-preference";
 import { readRestoreLastWorkspace, writeRestoreLastWorkspace } from "../../restore-workspace-preference";
 import { readSendShortcutMode, setSendShortcutMode, useSendShortcutMode } from "../../send-shortcut-preference";
 import { createSimpleContext } from "../../simple-context";
@@ -128,6 +133,7 @@ const Settings = createSimpleContext({
         restoreLastWorkspace: readRestoreLastWorkspace(),
         showAgentSteps: readShowAgentSteps(),
         compactMessageActions: readCompactMessageActions(),
+        remoteDesktopCopy: readRemoteDesktopCopy(),
         soundFeedback: isActionSoundEnabled(),
         soundTheme: readActionSoundTheme(),
       },
@@ -146,6 +152,15 @@ const Settings = createSimpleContext({
       (show) => {
         setGeneralSettings((current) =>
           current.showAgentSteps === show ? current : { ...current, showAgentSteps: show },
+        );
+      },
+    );
+    const remoteDesktopCopy = useRemoteDesktopCopy();
+    createEffect(
+      () => remoteDesktopCopy(),
+      (enabled) => {
+        setGeneralSettings((current) =>
+          current.remoteDesktopCopy === enabled ? current : { ...current, remoteDesktopCopy: enabled },
         );
       },
     );
@@ -171,6 +186,7 @@ const Settings = createSimpleContext({
     let agentDefaultsChanged = false;
     let agentMemoryLimitChanged = false;
     let keepRemoteSessionsChanged = false;
+    let remoteFileTransferChanged = false;
     let externalLinkTargetChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
@@ -211,6 +227,9 @@ const Settings = createSimpleContext({
       }
       if (previous.compactMessageActions !== value.compactMessageActions) {
         setCompactMessageActions(value.compactMessageActions);
+      }
+      if (previous.remoteDesktopCopy !== value.remoteDesktopCopy) {
+        setRemoteDesktopCopy(value.remoteDesktopCopy);
       }
       if (previous.soundFeedback !== value.soundFeedback || previous.soundTheme !== value.soundTheme) {
         setActionSoundChoice(value.soundFeedback ? value.soundTheme : "off");
@@ -302,6 +321,14 @@ const Settings = createSimpleContext({
           "externalLinkTarget",
           settingsPort().setExternalLinkPreference({ target: value.externalLinkTarget }),
           (preference) => preference.target,
+        );
+      }
+      if (previous.remoteFileTransfer !== value.remoteFileTransfer) {
+        remoteFileTransferChanged = true;
+        persistField(
+          "remoteFileTransfer",
+          settingsPort().setRemoteFileTransferPreference({ enabled: value.remoteFileTransfer }),
+          (preference) => preference.enabled,
         );
       }
       if (previous.keepRemoteSessions !== value.keepRemoteSessions) {
@@ -535,6 +562,12 @@ const Settings = createSimpleContext({
           .then((preference) => {
             if (externalLinkTargetChanged) return;
             setGeneralSettings((current) => ({ ...current, externalLinkTarget: preference.target }));
+          }),
+        settingsPort()
+          .getRemoteFileTransferPreference()
+          .then((preference) => {
+            if (remoteFileTransferChanged) return;
+            setGeneralSettings((current) => ({ ...current, remoteFileTransfer: preference.enabled }));
           }),
         settingsPort()
           .getRemoteSessionReusePreference()

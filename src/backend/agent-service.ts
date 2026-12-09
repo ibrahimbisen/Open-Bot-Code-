@@ -268,6 +268,7 @@ import {
   developmentDefaultsApply,
   type ModelChoice,
   modelUnavailableError,
+  newAgentChoice,
   type ProviderPreference,
   runnableStartingChoice,
   startingChoice,
@@ -649,7 +650,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
-  readonly #planContinuation = new PlanContinuation({ limit: 8 });
+  readonly #planContinuation = new PlanContinuation({ limit: 5 });
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;
@@ -2248,6 +2249,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ).pipe(toToolOperationFailed),
         updateAgent: (input, initiatingAgentId) =>
           this.updateAgent(input, initiatingAgentId).pipe(toToolOperationFailed),
+        newAgentModel: () => this.#newAgentChoice()?.model ?? null,
         setAvatar: (agentId, image) => this.setAvatar(agentId, image).pipe(toToolOperationFailed),
         ensureAgentDeletable: (agentId) => this.ensureAgentDeletable(agentId).pipe(toToolOperationFailed),
         deleteAgent: (agentId) => this.#deleteAgentAndPlaces(agentId).pipe(toToolOperationFailed),
@@ -3607,7 +3609,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               ...(account ? { providerAccountId: account } : {}),
             });
           }
-          const starting = startOnRunnableProvider ? this.#runnableStartingChoice() : this.#startingChoice();
+          const starting =
+            this.#newAgentChoice() ??
+            (startOnRunnableProvider ? this.#runnableStartingChoice() : this.#startingChoice());
           if (starting) return yield* this.#landOnStartingChoice(agent, starting);
           yield* lifecycleStep("check starting model", () => {
             this.#providers.requireProviderOn(agent.provider);
@@ -3634,6 +3638,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #startingChoice(): ModelChoice | null {
     return startingChoice(this.#startingModels(), this.#preference(), {
+      developmentDefaults: this.#developmentDefaults,
+      providerAvailable: (provider) => this.#providerAvailable(provider),
+    });
+  }
+
+  #newAgentChoice(): ModelChoice | null {
+    return newAgentChoice(this.#startingModels(), this.#preference(), this.getStatus().providers ?? [], {
       developmentDefaults: this.#developmentDefaults,
       providerAvailable: (provider) => this.#providerAvailable(provider),
     });

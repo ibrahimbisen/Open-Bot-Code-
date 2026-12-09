@@ -439,7 +439,11 @@ export function createMockTeam(
     },
     getRemoteControlPolicy: async () => clone(remoteControlPolicy),
     setRemoteControlPolicy: async (policy) => {
-      remoteControlPolicy = { access: policy.access, askOnHost: policy.askOnHost };
+      remoteControlPolicy = {
+        access: policy.access,
+        askOnHost: policy.askOnHost,
+        viewerPermissions: { ...policy.viewerPermissions },
+      };
       return clone(remoteControlPolicy);
     },
     stopRemoteControl: async () => {

@@ -17,6 +17,7 @@ import { type Accessor, createEffect } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { useTurns } from "../../turns";
 import { useAgents } from "../agents/agents-context";
+import { confirmModelChange } from "../model-confirm/model-confirm-state";
 import { useServers } from "../servers/servers-context";
 
 type UsageLimitAgent = Pick<
@@ -76,6 +77,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       rememberable: source.rememberable(),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
+        if (!(await confirmModelChange(agent.name, model?.name ?? option.choice.model))) return;
         await source.update(agentId, {
           provider: option.choice.provider,
           model: option.choice.model,

@@ -13,6 +13,12 @@ import type {
   RemoteDesktopSetupStatus,
   RemoteDesktopTestStatus,
 } from "@codebot/contracts/ipc";
+import {
+  DEFAULT_REMOTE_VIEWER_PERMISSIONS,
+  type RemoteViewerPermissionName,
+  type RemoteViewerPermissions,
+} from "@codebot/contracts/ipc";
+import { REMOTE_FILE_MAX_DROP_BYTES, REMOTE_FILE_MAX_DROP_FILES } from "@codebot/contracts/remote-file-transfer";
 import { TEAM_API_ROUTES } from "@codebot/contracts/team-api-routes";
 import { sourceText } from "@codebot/i18n/source";
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Result, Schema, Scope } from "effect";
@@ -22,11 +28,32 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { readBodyWithin } from "./http-body";
 import { listenLoopback } from "./listen-loopback";
+import {
+  acceptablePng,
+  MAX_CLIPBOARD_IMAGE_BYTES,
+  RemoteDesktopClipboardWatch,
+  remoteDesktopCopyScript,
+} from "./remote-desktop-copy";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
+import { RemoteDesktopFileReceiver, RemoteFileError, uploadStartSchema } from "./remote-desktop-files";
+import { remoteDesktopFilesScript } from "./remote-desktop-files-script";
 import { remoteDesktopKeyboardScript } from "./remote-desktop-keyboard";
 import { remoteDesktopPasteScript } from "./remote-desktop-paste";
+import {
+  isRemotePowerAction,
+  type RemotePowerAction,
+  type RemotePowerResult,
+  runRemotePowerAction,
+  systemRemotePowerDependencies,
+} from "./remote-desktop-power";
 import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifact";
-import { remoteDesktopStreamWatchScript } from "./remote-desktop-stream-watch";
+import {
+  REMOTE_DESKTOP_QUALITY_PARAM,
+  type RemoteDesktopStreamPixels,
+  remoteDesktopStreamWatchScript,
+} from "./remote-desktop-stream-watch";
+import { remoteDesktopViewerActionsScript } from "./remote-desktop-viewer-actions";
+import { defaultRemoteViewerParents, type RemoteViewerParents } from "./remote-desktop-viewer-parents";
 import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
 import {
   RemoteRuntimeStartError,
@@ -47,9 +74,14 @@ const MAX_PENDING_STREAM_FRAMES = 32;
 const MAX_PENDING_STREAM_BYTES = 1_048_576;
 const MAX_TIMER_DELAY_MS = 2_147_000_000;
 const MAX_CLIPBOARD_BYTES = 1_048_576;
+const CLIPBOARD_WAIT_MS = 15_000;
 export const LOCAL_TEST_MEMBER_ID = "local-setup";
 const PASTE_SCRIPT_PATH = "/codebot-paste.js";
 const CLIPBOARD_PATH = "/codebot-clipboard";
+const POWER_PATH = "/codebot-power";
+const CLIPBOARD_IMAGE_PATH = "/codebot-clipboard/image";
+const FILES_PATH = "/codebot-files";
+const FILE_ROUTE = /^\/codebot-files\/(config|uploads)(?:\/([0-9a-f]{32})(\/finish)?)?$/;
 const RUNTIME_START_FAILURE = {
   sunshine: "error.remote.sunshineStartFailed",
   moonlight: "error.remote.moonlightStartFailed",
@@ -65,6 +97,7 @@ const viewerStateSchema = z.object({
   message: z.string().max(1_000).optional(),
   noPicture: z.boolean().optional(),
 });
+const powerRequestSchema = z.object({ action: z.string().max(32) });
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
@@ -81,6 +114,7 @@ interface RemoteScreenGatewayOptions {
   getRuntimeCredentials: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
   getDisplays?: (() => RemoteDesktopDisplay[]) | undefined;
   getDisplayScreenOrigin?: ((displayId: string) => { x: number; y: number } | undefined) | undefined;
+  getDisplayPixels?: ((display: RemoteDesktopDisplay) => RemoteDesktopStreamPixels | undefined) | undefined;
   sessionDisconnected?: (() => boolean) | undefined;
   screenLocked?: (() => boolean) | undefined;
   wakeScreen?: (() => void) | undefined;
@@ -89,9 +123,16 @@ interface RemoteScreenGatewayOptions {
   audit?: (event: RemoteScreenAuditEvent) => void;
   now?: () => number;
   onDiagnostic?: (source: "sunshine" | "moonlight", message: string) => void;
-  writeClipboard?: (text: string) => void;
+  writeClipboard?: (text: string) => void | Promise<void>;
+  readClipboard?: () => Promise<string>;
+  readClipboardImage?: () => Promise<Buffer | null>;
+  writeClipboardImage?: (png: Buffer) => void | Promise<void>;
+  fileTransfer?: { enabled: () => boolean; root: () => string };
   onScreenRecordingDenied?: (denied: boolean) => void;
   confirmSession?: (memberId: string) => Effect.Effect<void, RemoteWorkflowError>;
+  getViewerPermissions?: () => RemoteViewerPermissions;
+  runPowerAction?: (action: RemotePowerAction) => Promise<RemotePowerResult>;
+  viewerParents?: RemoteViewerParents;
 }
 
 export interface RemoteScreenRuntime {
@@ -107,12 +148,21 @@ export interface RemoteScreenRuntime {
 }
 
 export interface RemoteScreenAuditEvent {
-  event: "started" | "transport" | "ended" | "error";
+  event:
+    | "started"
+    | "transport"
+    | "ended"
+    | "error"
+    | "power"
+    | "file-upload-start"
+    | "file-upload-done"
+    | "file-upload-failed";
   sessionId: string;
   memberId: string;
   transport: "unknown" | "p2p" | "relay";
   monitorId: string | null;
   reason?: string;
+  file?: { name: string; bytes: number };
   timestamp: string;
 }
 
@@ -126,6 +176,7 @@ interface ManagedRemoteScreenSession {
   viewerGrantHash: Buffer;
   viewerGrantUsed: boolean;
   viewerCookieHash: Buffer | null;
+  permissions: RemoteViewerPermissions;
   clientSocket: Ws.WebSocket | null;
   upstreamSocket: Ws.WebSocket | null;
 }
@@ -178,6 +229,9 @@ export class RemoteScreenGateway {
   #screenRecordingDenied = false;
   #activeStreamStart: { sessionId: string; timeout: ReturnType<typeof setTimeout> } | null = null;
   #linuxWithoutX11: boolean;
+  readonly #clipboardWatch: RemoteDesktopClipboardWatch | null;
+  readonly #files: RemoteDesktopFileReceiver | null;
+  readonly #viewerParents: RemoteViewerParents;
 
   constructor(options: RemoteScreenGatewayOptions) {
     this.#options = {
@@ -187,6 +241,14 @@ export class RemoteScreenGateway {
       now: options.now ?? Date.now,
     };
     this.#layer = ScreenDependencies.layer(options);
+    this.#viewerParents = options.viewerParents ?? defaultRemoteViewerParents();
+    this.#files = options.fileTransfer ? new RemoteDesktopFileReceiver({ root: options.fileTransfer.root }) : null;
+    void this.#files?.sweepStale();
+    this.#clipboardWatch = options.readClipboard
+      ? new RemoteDesktopClipboardWatch(options.readClipboard, MAX_CLIPBOARD_BYTES, {
+          ...(options.readClipboardImage ? { readImage: options.readClipboardImage } : {}),
+        })
+      : null;
     this.#linuxWithoutX11 = options.platform === "linux" && !isX11Session(options.sessionEnvironment ?? process.env);
     const displays = this.#options.getDisplays?.() ?? [];
     this.#selectedDisplayId = displays.find((display) => display.primary)?.id ?? displays[0]?.id ?? null;
@@ -635,6 +697,7 @@ export class RemoteScreenGateway {
       viewerGrantHash: secretHash(viewerGrant),
       viewerGrantUsed: false,
       viewerCookieHash: null,
+      permissions: { control: true, clipboard: true, fileTransfer: true, powerActions: true, ...input.permissions },
       clientSocket: null,
       upstreamSocket: null,
     });
@@ -944,6 +1007,8 @@ export class RemoteScreenGateway {
       session.clientSocket?.close(4403, reason);
       session.upstreamSocket?.close();
       this.#audit(session, "ended", reason);
+      yield* Effect.promise(() => this.#files?.closeSession(id) ?? Promise.resolve());
+      if (this.#sessions.size === 0) this.#clipboardWatch?.stop();
       if (this.#sessions.size === 0 && !this.#setupCheck && this.#startingSessions === 0) yield* this.#stopRuntime();
     },
     (operation) => this.#provide(operation),
@@ -1027,6 +1092,7 @@ export class RemoteScreenGateway {
       [...this.#sessions.keys()].map((id) => this.closeSession(id, "session_revoked")),
       { concurrency: "unbounded" },
     );
+    this.#clipboardWatch?.stop();
     yield* this.#stopRuntime();
     this.#pendingStreamStarts.splice(0);
     if (this.#activeStreamStart) clearTimeout(this.#activeStreamStart.timeout);
@@ -1167,6 +1233,12 @@ export class RemoteScreenGateway {
     return this.#runtimeState?.displays ?? this.#options.getDisplays?.() ?? [];
   }
 
+  #streamPixels(session: ManagedRemoteScreenSession): RemoteDesktopStreamPixels | null {
+    const display = this.#availableDisplays().find((candidate) => candidate.id === session.snapshot.selectedDisplayId);
+    if (!display) return null;
+    return this.#options.getDisplayPixels?.(display) ?? { width: display.width, height: display.height };
+  }
+
   readonly #proxyHttpEffect = Effect.fn("RemoteScreenGateway.proxyHttp")(function* (
     this: RemoteScreenGateway,
     request: IncomingMessage,
@@ -1183,15 +1255,88 @@ export class RemoteScreenGateway {
       );
       return;
     }
+    if (upstreamPath === FILES_PATH || upstreamPath.startsWith(`${FILES_PATH}/`)) {
+      if (!this.#viewerAllows(session, "fileTransfer")) return sendText(response, 403, "File transfer is not allowed.");
+      yield* remoteCall(() => this.#serveFiles(request, response, session, upstreamPath, search));
+      return;
+    }
+    if (upstreamPath === POWER_PATH) {
+      yield* this.#servePower(request, response, session);
+      return;
+    }
+    if (
+      (upstreamPath === CLIPBOARD_PATH || upstreamPath.startsWith(`${CLIPBOARD_PATH}/`)) &&
+      !this.#viewerAllows(session, "clipboard")
+    )
+      return sendText(response, 403, "Clipboard is not allowed.");
+    const writeClipboardImage = this.#options.writeClipboardImage;
+    if (
+      writeClipboardImage &&
+      upstreamPath === CLIPBOARD_PATH &&
+      request.method === "POST" &&
+      (request.headers["content-type"] ?? "").startsWith("image/png")
+    ) {
+      const site = request.headers["sec-fetch-site"];
+      if (site !== undefined && site !== "same-origin") return sendText(response, 403, "Paste is not allowed.");
+      const length = Number(request.headers["content-length"] ?? 0);
+      if (length > MAX_CLIPBOARD_IMAGE_BYTES) return sendText(response, 413, "Pasted image is too large.");
+      const png = yield* remoteCall(() => readBodyWithin(request, MAX_CLIPBOARD_IMAGE_BYTES));
+      if (png === null) return sendText(response, 413, "Pasted image is too large.");
+      if (!acceptablePng(png)) return sendText(response, 415, "Pasted image is not allowed.");
+      const writeImage = this.#clipboardWatch
+        ? this.#clipboardWatch.writeImage(png, writeClipboardImage)
+        : Effect.tryPromise(async () => writeClipboardImage(png)).pipe(
+            Effect.as(true),
+            Effect.catch(() => Effect.succeed(false)),
+          );
+      const written = yield* writeImage;
+      if (!written) return sendText(response, 500, "The image could not be pasted.");
+      response.writeHead(204, { "Cache-Control": "no-store" });
+      response.end();
+      return;
+    }
+    if (this.#clipboardWatch && upstreamPath === CLIPBOARD_IMAGE_PATH && request.method === "GET") {
+      const site = request.headers["sec-fetch-site"];
+      if (site !== undefined && site !== "same-origin") return sendText(response, 403, "Copy is not allowed.");
+      const version = copyVersionAfter(`?after=${new URLSearchParams(search).get("version") ?? ""}`);
+      const png = version === null ? null : this.#clipboardWatch.image(version);
+      if (!png) return sendText(response, 404, "No image.");
+      response.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "no-store" });
+      response.end(png);
+      return;
+    }
     const writeClipboard = this.#options.writeClipboard;
     if (writeClipboard && upstreamPath === CLIPBOARD_PATH && request.method === "POST") {
       const site = request.headers["sec-fetch-site"];
       if (site !== undefined && site !== "same-origin") return sendText(response, 403, "Paste is not allowed.");
       const body = yield* remoteCall(() => readBodyWithin(request, MAX_CLIPBOARD_BYTES));
       if (body === null) return sendText(response, 413, "Pasted text is too large.");
-      writeClipboard(body.toString("utf8"));
+      const text = body.toString("utf8");
+      yield* this.#clipboardWatch?.write(text, writeClipboard) ??
+        Effect.tryPromise(async () => writeClipboard(text)).pipe(Effect.ignore);
       response.writeHead(204, { "Cache-Control": "no-store" });
       response.end();
+      return;
+    }
+    const clipboardWatch = this.#clipboardWatch;
+    if (clipboardWatch && upstreamPath === CLIPBOARD_PATH && request.method === "GET") {
+      const site = request.headers["sec-fetch-site"];
+      if (site !== undefined && site !== "same-origin") return sendText(response, 403, "Copy is not allowed.");
+      clipboardWatch.start();
+      const after = copyVersionAfter(search);
+      const copy =
+        after === null
+          ? clipboardWatch.current()
+          : yield* Effect.raceFirst(clipboardWatch.waitForChange(after, CLIPBOARD_WAIT_MS), untilClosed(response));
+      if (!copy) {
+        if (!response.writableEnded && !response.destroyed) {
+          response.writeHead(204, { "Cache-Control": "no-store" });
+          response.end();
+        }
+        return;
+      }
+      response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      response.end(JSON.stringify(copy));
       return;
     }
     if (upstreamPath === PASTE_SCRIPT_PATH) {
@@ -1200,9 +1345,23 @@ export class RemoteScreenGateway {
         remoteDesktopStreamWatchScript(
           session.snapshot.serverId,
           this.#sessions.size === 1 && this.#runtime?.canSwitchToSoftwareEncoder?.() === true,
+          this.#streamPixels(session),
         ) +
-          (writeClipboard ? remoteDesktopPasteScript(this.#options.platform) : "") +
-          remoteDesktopKeyboardScript(),
+          (writeClipboard && this.#viewerAllows(session, "clipboard")
+            ? remoteDesktopPasteScript(this.#options.platform)
+            : "") +
+          (clipboardWatch && this.#viewerAllows(session, "clipboard")
+            ? remoteDesktopCopyScript(this.#viewerParents)
+            : "") +
+          (this.#files && this.#viewerAllows(session, "fileTransfer")
+            ? remoteDesktopFilesScript(this.#viewerParents)
+            : "") +
+          remoteDesktopKeyboardScript() +
+          remoteDesktopViewerActionsScript(
+            this.#viewerScriptPermissions(session),
+            this.#options.platform,
+            this.#viewerParents,
+          ),
       );
       return;
     }
@@ -1288,6 +1447,147 @@ export class RemoteScreenGateway {
     });
   }
 
+  async #serveFiles(
+    request: IncomingMessage,
+    response: ServerResponse,
+    session: ManagedRemoteScreenSession,
+    upstreamPath: string,
+    search: string,
+  ): Promise<void> {
+    const files = this.#files;
+    const settings = this.#options.fileTransfer;
+    const site = request.headers["sec-fetch-site"];
+    if (!files || !settings) return sendText(response, 404, "Moonlight route is not exposed.");
+    if (site !== undefined && site !== "same-origin") return sendText(response, 403, "File transfer is not allowed.");
+    if (session.snapshot.phase === "disconnecting") {
+      return sendFileError(response, new RemoteFileError("expired", 404));
+    }
+    const route = FILE_ROUTE.exec(upstreamPath);
+    if (!route) return sendText(response, 404, "Moonlight route is not exposed.");
+    const [, kind, uploadId, finish] = route;
+    const method = request.method ?? "GET";
+    const sessionKey = session.snapshot.id;
+    const enabled = settings.enabled();
+    if (kind === "config" && method === "GET") {
+      return sendJson(response, 200, {
+        enabled,
+        chunkBytes: files.chunkBytes,
+        maxFileBytes: files.maxFileBytes,
+        maxDropBytes: REMOTE_FILE_MAX_DROP_BYTES,
+        maxDropFiles: REMOTE_FILE_MAX_DROP_FILES,
+      });
+    }
+    if (!enabled) return sendFileError(response, new RemoteFileError("disabled", 403));
+    const base = (name: string) => name.split(/[\\/]/).at(-1) ?? "";
+    let started: { name: string; bytes: number } | null = null;
+    try {
+      if (kind === "uploads" && !uploadId && method === "POST") {
+        if (!(request.headers["content-type"] ?? "").startsWith("application/json")) {
+          throw new RemoteFileError("bad_request", 400);
+        }
+        const body = await readBodyWithin(request, 4096);
+        if (body === null) throw new RemoteFileError("bad_request", 413);
+        const parsed = parseJsonBody(body, uploadStartSchema);
+        if (parsed === null) throw new RemoteFileError("bad_request", 400);
+        started = { name: base(parsed.name), bytes: parsed.size };
+        const result = await files.start(sessionKey, session.memberId, parsed);
+        this.#audit(session, "file-upload-start", result.skipped ? "skipped" : undefined, started);
+        return sendJson(response, 200, result);
+      }
+      if (kind === "uploads" && uploadId && !finish && method === "PUT") {
+        if (!(request.headers["content-type"] ?? "").startsWith("application/octet-stream")) {
+          throw new RemoteFileError("bad_request", 400);
+        }
+        const offset = /^\d{1,16}$/.test(new URLSearchParams(search).get("offset") ?? "x")
+          ? Number(new URLSearchParams(search).get("offset"))
+          : -1;
+        if (offset < 0) throw new RemoteFileError("bad_request", 400);
+        const length = Number(request.headers["content-length"] ?? Number.NaN);
+        if (!Number.isFinite(length) || length > files.chunkBytes) throw new RemoteFileError("too_large", 413);
+        const chunk = await readBodyWithin(request, files.chunkBytes);
+        if (chunk === null) throw new RemoteFileError("too_large", 413);
+        return sendJson(response, 200, await files.append(sessionKey, uploadId, offset, chunk));
+      }
+      if (kind === "uploads" && uploadId && !finish && method === "GET") {
+        return sendJson(response, 200, files.status(sessionKey, uploadId));
+      }
+      if (kind === "uploads" && uploadId && finish && method === "POST") {
+        const done = await files.finish(sessionKey, uploadId);
+        this.#audit(session, "file-upload-done", undefined, { name: base(done.finalName), bytes: done.bytes });
+        return sendJson(response, 200, done);
+      }
+      if (kind === "uploads" && uploadId && !finish && method === "DELETE") {
+        await files.cancel(sessionKey, uploadId);
+        response.writeHead(204, { "Cache-Control": "no-store" });
+        response.end();
+        return;
+      }
+      return sendText(response, 404, "Moonlight route is not exposed.");
+    } catch (error) {
+      const failure = error instanceof RemoteFileError ? error : new RemoteFileError("failed", 500);
+      if (started || (finish && failure.code !== "expired")) {
+        this.#audit(session, "file-upload-failed", failure.code, started ?? undefined);
+      }
+      sendFileError(response, failure);
+    }
+  }
+
+  #viewerScriptPermissions(session: ManagedRemoteScreenSession): RemoteViewerPermissions {
+    return {
+      control: this.#viewerAllows(session, "control"),
+      clipboard: this.#viewerAllows(session, "clipboard"),
+      fileTransfer: this.#viewerAllows(session, "fileTransfer"),
+      powerActions: this.#viewerAllows(session, "powerActions"),
+    };
+  }
+
+  readonly #servePower = Effect.fn("RemoteScreenGateway.power")(function* (
+    this: RemoteScreenGateway,
+    request: IncomingMessage,
+    response: ServerResponse,
+    session: ManagedRemoteScreenSession,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    const site = request.headers["sec-fetch-site"];
+    if (request.method !== "POST" || (site !== undefined && site !== "same-origin"))
+      return sendText(response, 403, "Power actions are not allowed.");
+    if (!this.#viewerAllows(session, "powerActions"))
+      return sendText(response, 403, "Power actions are not allowed on this computer.");
+    const body = yield* remoteCall(() => readSmallJson(request, powerRequestSchema));
+    if (!body || !isRemotePowerAction(body.action)) return sendText(response, 400, "Power action is invalid.");
+    const action = body.action;
+    this.#audit(session, "power", action);
+    const run =
+      this.#options.runPowerAction ??
+      ((power: RemotePowerAction) =>
+        runRemotePowerAction(power, systemRemotePowerDependencies(this.#options.platform)));
+    const result = yield* Effect.tryPromise(() => run(action)).pipe(
+      Effect.catch(() => Effect.succeed<RemotePowerResult>("unavailable")),
+    );
+    if (result === "unavailable") return sendText(response, 501, "Power action is not available on this computer.");
+    response.writeHead(204, { "Cache-Control": "no-store" });
+    response.end();
+  });
+
+  viewerPermits(sessionId: string, permission: RemoteViewerPermissionName): boolean {
+    const session = this.#sessions.get(sessionId);
+    return session !== undefined && this.#viewerAllows(session, permission);
+  }
+
+  #effectivePermissions(session: ManagedRemoteScreenSession): RemoteViewerPermissions {
+    const host = this.#options.getViewerPermissions?.() ?? DEFAULT_REMOTE_VIEWER_PERMISSIONS;
+    return {
+      control: host.control && session.permissions.control,
+      clipboard: host.clipboard && session.permissions.clipboard,
+      fileTransfer: host.fileTransfer && session.permissions.fileTransfer,
+      powerActions: host.powerActions && session.permissions.powerActions,
+    };
+  }
+
+  #viewerAllows(session: ManagedRemoteScreenSession, permission: RemoteViewerPermissionName): boolean {
+    const effective = this.#effectivePermissions(session);
+    return effective[permission] && effective.control;
+  }
+
   #viewerAuthorized(request: IncomingMessage, session: ManagedRemoteScreenSession): boolean {
     const remoteSession = request.headers["x-codebot-webrtc-session"];
     if (remoteSession === session.teamSessionId) return true;
@@ -1295,7 +1595,12 @@ export class RemoteScreenGateway {
     return Boolean(cookie && session.viewerCookieHash && safeHashEqual(secretHash(cookie), session.viewerCookieHash));
   }
 
-  #audit(session: ManagedRemoteScreenSession, event: RemoteScreenAuditEvent["event"], reason?: string): void {
+  #audit(
+    session: ManagedRemoteScreenSession,
+    event: RemoteScreenAuditEvent["event"],
+    reason?: string,
+    file?: { name: string; bytes: number },
+  ): void {
     this.#options.audit({
       event,
       sessionId: session.snapshot.id,
@@ -1303,6 +1608,7 @@ export class RemoteScreenGateway {
       transport: session.snapshot.transport,
       monitorId: session.snapshot.selectedDisplayId,
       ...(reason ? { reason } : {}),
+      ...(file ? { file } : {}),
       timestamp: new Date(this.#options.now()).toISOString(),
     });
   }
@@ -1323,11 +1629,30 @@ export interface RemoteScreenSessionRequest {
   teamSessionId: string;
   teamSessionExpiresAt: string;
   publicHttpBaseUrl: string;
+  permissions?: Partial<RemoteViewerPermissions>;
   signal?: AbortSignal;
 }
 
 export function remoteControlDeclined(): HttpError {
   return new HttpError(403, sourceText("error.remote.controlDeclined"));
+}
+
+function untilClosed(response: ServerResponse): Effect.Effect<null> {
+  return Effect.callback<null>((resume) => {
+    const closed = () => resume(Effect.succeed(null));
+    if (response.destroyed || response.writableEnded) {
+      closed();
+      return;
+    }
+    response.once("close", closed);
+    return Effect.sync(() => response.off("close", closed));
+  });
+}
+
+function copyVersionAfter(search: string): number | null {
+  const value = new URLSearchParams(search).get("after");
+  if (value === null || !/^\d{1,15}$/.test(value)) return null;
+  return Number(value);
 }
 
 function untilAborted(signal: AbortSignal): Effect.Effect<never, RemoteWorkflowError> {
@@ -1377,7 +1702,7 @@ function sendViewer(
   const sessionPath = TEAM_API_ROUTES.remoteScreen.session(sessionId);
   const hostId = runtime.hostIds[streamerSlot - 1] ?? runtime.hostId;
   const target = `${sessionPath}/moonlight/stream.html?hostId=${hostId}&appId=${runtime.desktopAppId}`;
-  const html = `<!doctype html><meta charset="utf-8"><title>CodeBot Moonlight Remote</title><meta name="color-scheme" content="dark"><style>html,body{margin:0;width:100%;height:100%;background:#090b0c;color:#fff;font:14px system-ui}main{display:grid;place-items:center;height:100%}</style><main>Connecting…</main><script type="module">const grant=new URL(location.href).hash.slice(1);history.replaceState(null,"",location.pathname);const response=await fetch(${JSON.stringify(`${sessionPath}/authorize`)},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grant})});if(!response.ok){document.querySelector("main").textContent="Remote access expired";const refused=()=>parent.postMessage(${JSON.stringify({ source: "codebot-moonlight", type: "viewer-state", sessionId, state: "error" })},"*");document.readyState==="complete"?refused():addEventListener("load",refused);throw new Error("grant rejected")}location.replace(${JSON.stringify(target)});</script>`;
+  const html = `<!doctype html><meta charset="utf-8"><title>CodeBot Moonlight Remote</title><meta name="color-scheme" content="dark"><style>html,body{margin:0;width:100%;height:100%;background:#090b0c;color:#fff;font:14px system-ui}main{display:grid;place-items:center;height:100%}</style><main>Connecting…</main><script type="module">const viewerUrl=new URL(location.href);const grant=viewerUrl.hash.slice(1);const quality=viewerUrl.searchParams.get(${JSON.stringify(REMOTE_DESKTOP_QUALITY_PARAM)});history.replaceState(null,"",location.pathname);const response=await fetch(${JSON.stringify(`${sessionPath}/authorize`)},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grant})});if(!response.ok){document.querySelector("main").textContent="Remote access expired";const refused=()=>parent.postMessage(${JSON.stringify({ source: "codebot-moonlight", type: "viewer-state", sessionId, state: "error" })},"*");document.readyState==="complete"?refused():addEventListener("load",refused);throw new Error("grant rejected")}location.replace(${JSON.stringify(target)}+(quality?${JSON.stringify(`&${REMOTE_DESKTOP_QUALITY_PARAM}=`)}+encodeURIComponent(quality):""));</script>`;
   response.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy":
@@ -1413,6 +1738,27 @@ async function readSmallJson<T>(request: IncomingMessage, schema: z.ZodType<T>):
   } catch {
     return null;
   }
+}
+
+function parseJsonBody<T>(body: Buffer, schema: z.ZodType<T>): T | null {
+  try {
+    const result = schema.safeParse(JSON.parse(body.toString("utf8")));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function sendJson(response: ServerResponse, status: number, value: unknown): void {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(value));
+}
+
+function sendFileError(response: ServerResponse, error: RemoteFileError): void {
+  sendJson(response, error.status, {
+    code: error.code,
+    ...(error.receivedBytes === undefined ? {} : { receivedBytes: error.receivedBytes }),
+  });
 }
 
 function sendText(response: ServerResponse, status: number, message: string): void {

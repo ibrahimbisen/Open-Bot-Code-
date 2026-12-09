@@ -2,9 +2,7 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("explorer", {
   "explorer.pane.title": "Explorer",
-  "explorer.pane.files": "Files",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "Explorer views",
   "explorer.pane.close": "Close the explorer",
   "explorer.pane.backToList": "Back to the list",
   "explorer.tree.label": "File tree",
@@ -37,7 +35,8 @@ export const messages = defineMessages("explorer", {
   "explorer.tree.renameLabel": "New name",
   "explorer.tree.newFileLabel": "Name of the new file",
   "explorer.tree.newFolderLabel": "Name of the new folder",
-  "explorer.pane.changes": "Changes",
+  "explorer.pane.changesAndGit": "Changes & Git",
+  "explorer.pane.closeGit": "Close changes and Git",
   "explorer.chat.label": "Changes in this chat",
   "explorer.chat.title": "Changed in this chat",
   "explorer.chat.empty": "No file changed in this chat yet.",

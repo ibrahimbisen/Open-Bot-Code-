@@ -1,7 +1,9 @@
 import {
   REMOTE_CONTROL_ACCESS_LEVELS,
+  REMOTE_VIEWER_PERMISSION_NAMES,
   type RemoteControlAccess,
   type RemoteControlPolicy,
+  type RemoteViewerPermissionName,
 } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
 import {
@@ -23,7 +25,7 @@ import {
   SwitchField,
 } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
-import { createStore, onSettled, Show } from "solid-js";
+import { createStore, For, onSettled, Show } from "solid-js";
 import { serversPort } from "./servers-port";
 
 const ACCESS_LABELS = {
@@ -31,6 +33,13 @@ const ACCESS_LABELS = {
   admins: "server.desktop.accessAdmins",
   members: "server.desktop.accessMembers",
 } as const satisfies Record<RemoteControlAccess, AppTextKey>;
+
+const PERMISSION_LABELS = {
+  control: ["server.desktop.permControl", "server.desktop.permControlDescription"],
+  clipboard: ["server.desktop.permClipboard", "server.desktop.permClipboardDescription"],
+  fileTransfer: ["server.desktop.permFileTransfer", "server.desktop.permFileTransferDescription"],
+  powerActions: ["server.desktop.permPower", "server.desktop.permPowerDescription"],
+} as const satisfies Record<RemoteViewerPermissionName, readonly [AppTextKey, AppTextKey]>;
 
 interface PolicyState {
   policy: RemoteControlPolicy | null;
@@ -139,6 +148,19 @@ export function RemoteControlPolicySection(props: { activeSessions: number; menu
                 label={t("server.desktop.askLabel")}
                 description={t("server.desktop.askDescription")}
               />
+              <For each={REMOTE_VIEWER_PERMISSION_NAMES}>
+                {(name) => (
+                  <SwitchField
+                    checked={policy().viewerPermissions[name]}
+                    disabled={state.busy}
+                    onChange={(allowed) =>
+                      save({ viewerPermissions: { ...policy().viewerPermissions, [name]: allowed } })
+                    }
+                    label={t(PERMISSION_LABELS[name][0])}
+                    description={t(PERMISSION_LABELS[name][1])}
+                  />
+                )}
+              </For>
             </>
           )}
         </Show>

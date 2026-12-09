@@ -52,11 +52,10 @@ await Promise.all([
   access(join(distributionRoot, "DISTRIBUTION-SHA256SUMS.txt")),
 ]);
 
-await expectMissing(join(root, "static/stream/audio"));
 await expectMissing(join(root, "static/stream/transport/web_socket.js"));
 const embeddedStreamSource = await readFile(join(root, "static/stream/index.js"), "utf8");
-if (embeddedStreamSource.includes("WebSocketTransport") || embeddedStreamSource.includes("buildAudioPipeline")) {
-  throw new Error("The embedded viewer still contains a WebSocket or audio media pipeline.");
+if (embeddedStreamSource.includes("WebSocketTransport")) {
+  throw new Error("The embedded viewer still contains a WebSocket media pipeline.");
 }
 
 const checksumEntries = await verifyChecksums(root, "SHA256SUMS.txt");

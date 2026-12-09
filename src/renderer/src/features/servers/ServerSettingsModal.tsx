@@ -72,6 +72,7 @@ import { LocalModelServersSettings } from "../status-bar/LocalModelServersSettin
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
+import { type ServerBrowserTabLimitsOptions, ServerBrowserTabLimitsSetting } from "./ServerBrowserTabLimitsSetting";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
 import { ServerCrmSetting } from "./ServerCrmSetting";
@@ -89,6 +90,7 @@ import type { ServerMemoryReviewOptions } from "./ServerMemoryReviewSetting";
 import { createServerMemorySection } from "./ServerMemorySection";
 import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./ServerOwnerTransferSection";
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
+import type { ServerProjectScaffoldOptions } from "./ServerProjectScaffoldSetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
@@ -142,7 +144,9 @@ export interface ServerSettingsModalProps {
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
+  projectScaffold?: ServerProjectScaffoldOptions | undefined;
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
+  browserTabLimits?: ServerBrowserTabLimitsOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
   claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
@@ -235,6 +239,8 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.settings.memoryReview",
     "server.settings.skillLearning",
     "server.settings.browsingMemory",
+    "server.settings.projectTemplate",
+    "server.settings.fileMap",
   ],
   members: [
     "server.settings.publish",
@@ -245,6 +251,11 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   ],
   providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
+  "browser-profiles": [
+    "server.settings.browserTabsCard",
+    "server.settings.tabsPerAgent",
+    "server.settings.closeIdleTabs",
+  ],
   experimental: ["server.settings.experimentalCrm"],
 };
 
@@ -394,6 +405,10 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const agents = createServerAgentsSection(host, () => section() === "agents");
   const memory = createServerMemorySection(host);
 
+  const browserTabLimits = () =>
+    serverCanAdminister(props.server, "browser-tab-limits-v1") && actionsAvailable()
+      ? props.browserTabLimits
+      : undefined;
   const sectionSupported = (value: Section): boolean => {
     switch (value) {
       case "general":
@@ -426,7 +441,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "routines":
         return Boolean(props.routineFeed);
       case "browser-profiles":
-        return Boolean(props.browserProfiles);
+        return Boolean(props.browserProfiles || browserTabLimits());
       case "local-models":
         return local();
       case "experimental":
@@ -902,16 +917,27 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             </Tabs.Content>
           )}
         </Show>
-        <Show when={props.browserProfiles}>
-          {(browserProfiles) => (
-            <Tabs.Content
-              value="browser-profiles"
-              class="settings-modal-tab-panel server-settings-panel"
-              data-tab="browser-profiles"
-            >
-              <ServerBrowserProfilesPanel {...browserProfiles()} menuMount={modalElement()} />
-            </Tabs.Content>
-          )}
+        <Show when={sectionSupported("browser-profiles")}>
+          <Tabs.Content
+            value="browser-profiles"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="browser-profiles"
+          >
+            <Show when={browserTabLimits()}>
+              {(options) => (
+                <ServerBrowserTabLimitsSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  menuMount={host.menuMount()}
+                  run={host.run}
+                />
+              )}
+            </Show>
+            <Show when={props.browserProfiles}>
+              {(browserProfiles) => <ServerBrowserProfilesPanel {...browserProfiles()} menuMount={modalElement()} />}
+            </Show>
+          </Tabs.Content>
         </Show>
         <Show when={local()}>
           <Tabs.Content

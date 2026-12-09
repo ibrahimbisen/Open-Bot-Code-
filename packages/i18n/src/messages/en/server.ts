@@ -346,10 +346,30 @@ export const messages = defineMessages("server", {
   "server.settings.skillLearningAsk": "Ask first",
   "server.settings.skillLearningOff": "Off",
   "server.settings.skillLearningLoadFailed": "Could not load the skill learning setting.",
+  "server.settings.browserTabsCard": "Browser tabs",
+  "server.settings.tabsPerAgent": "Tabs per agent",
+  "server.settings.tabsPerAgentDescription":
+    "The most browser tabs that one agent can open, in all its chats together. A website can also open one sign-in or pop-up window. Tabs that you open do not count.",
+  "server.settings.closeIdleTabs": "Close idle tabs",
+  "server.settings.closeIdleTabsDescription":
+    "Every 5 minutes, close agent tabs that were idle for 5 minutes. A tab that a running agent still works with closes after 15 minutes. Tabs that you opened stay in the list, but their pages unload.",
+  "server.settings.browserTabLimitsLoadFailed": "Could not load the browser tab settings.",
   "server.settings.browsingMemory": "Learn from my browsing",
   "server.settings.browsingMemoryDescription":
     "When you control an agent's browser, the agent learns how sites work from the pages and buttons you use. Typed text is not kept.",
   "server.settings.browsingMemoryLoadFailed": "Could not load the browsing setting.",
+  "server.settings.projectFilesCard": "Project files",
+  "server.settings.projectTemplate": "Project template",
+  "server.settings.projectTemplateDescription":
+    "Copy CLAUDE.md and the .claude folder into a project folder that has neither. An agent's own folder gets only the .claude folder. Files that exist are never changed.",
+  "server.settings.projectTemplateFolder": "Template folder",
+  "server.settings.projectTemplateFolderDescription":
+    "A folder on this server with CLAUDE.md and a .claude folder. Leave it empty to use the built-in template.",
+  "server.settings.projectTemplateFolderPlaceholder": "Built-in template",
+  "server.settings.fileMap": "File map",
+  "server.settings.fileMapDescription":
+    "Keep a short list of the files of each project in {path}, so agents find files faster.",
+  "server.settings.projectFilesLoadFailed": "Could not load the project file settings.",
   "server.settings.rolesTitle": "Permissions",
   "server.settings.rolesDescription":
     "Choose the agents that members can use. A member gets the highest access of Everyone and of their roles. Owners and admins can use all agents. With no access set, members use only the agents that they created.",
@@ -550,6 +570,14 @@ export const messages = defineMessages("server", {
   "server.desktop.askLabel": "Ask on this computer",
   "server.desktop.askDescription":
     "Each session waits until a person at this computer allows it. With no answer in 30 seconds, OpenBot Code refuses it.",
+  "server.desktop.permControl": "Mouse and keyboard",
+  "server.desktop.permControlDescription": "Viewers can click and type on this computer. When off, viewers only watch.",
+  "server.desktop.permClipboard": "Clipboard",
+  "server.desktop.permClipboardDescription": "Viewers can copy and paste text between their computer and this one.",
+  "server.desktop.permFileTransfer": "File transfer",
+  "server.desktop.permFileTransferDescription": "Viewers can send files to this computer.",
+  "server.desktop.permPower": "Lock and restart",
+  "server.desktop.permPowerDescription": "Viewers can lock the screen and restart this computer. Off by default.",
   "server.desktop.activeTitle": "Active remote desktop sessions: {active}",
   "server.desktop.activeDescription": "Ends each session now. Members can ask again.",
   "server.desktop.stopAll": "Stop all remote control",

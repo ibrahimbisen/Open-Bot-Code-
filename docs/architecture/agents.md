@@ -1502,6 +1502,37 @@ for teammates and the Team API; it keeps its meaning and its 2,000-character lim
   the file name when it is not `AGENTS.md`, and the file text. A change to the file starts a new
   Codex session. Other providers read the file again when they start or resume a session.
 
+## Project template and file map
+
+Server settings → Memory → Project files holds one host setting (`project-scaffold-v1`,
+`ProjectScaffoldSetting`, file `codebot-project-scaffold-v1.json`): `templateCopy` (default on),
+`templateFolder` (default empty: the built-in template) and `fileMap` (default off).
+
+- The built-in template is `resources/project-template` (`CLAUDE.md` and `.claude/`). The build puts
+  it in `<resources>/project-template`. To refresh it from the template folder:
+  `rsync -a --delete --exclude .DS_Store "<template>/CLAUDE.md" "<template>/.claude" resources/project-template/`.
+  Scan the copy for keys, tokens and personal paths before you commit it.
+- `src/backend/projects/project-scaffold.ts` copies the template into a folder that has no
+  `CLAUDE.md` and no `.claude`. It never replaces or merges a file. It runs for a project
+  folder when the project is created, when a folder is added, when the main folder changes, and
+  when a chat session of a project agent starts. A project gets both entries. A new agent that is
+  not in a project gets only `.claude/` in its own folder, once, when it is created, because its `AGENTS.md` is its Instructions and a `CLAUDE.md` there would become the
+  Instructions file of an agent without one.
+- `src/backend/projects/project-file-map.ts` writes `.claude/docs/file-map.md` (about 4,000 tokens
+  at most) in the project main folder, or in an agent folder that is a code project. It walks the
+  folder without a provider call, follows `.gitignore` files, skips build and dependency folders,
+  and describes each listed file by its first heading, doc comment or exports. A session start
+  writes a missing map. Each turn start checks the map in the background and scans again when the
+  last scan is 10 minutes old; it writes the file only when the text changed. This costs one walk
+  per folder per 10 minutes and no file watcher.
+- When a map exists and the folder `CLAUDE.md` that the CLI reads does not name `file-map.md`,
+  `ThreadLifecycle` sends `fileMapNote`. `TurnContext` puts this one line in front of the first
+  turn of a session, and again after a compaction.
+- A project agent works in the project folder. Its own folder stays a writable root, but Claude
+  does not get it as an additional directory when Claude reads project settings
+  (`configIsolatedRoots`), so the skills, commands and agents in the agent folder's `.claude/` do
+  not load in the project.
+
 ## Agent import
 
 Server Settings > Import moves agents from a `.zip` export into the local host, or into a remote host

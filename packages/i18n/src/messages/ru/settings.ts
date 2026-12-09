@@ -202,6 +202,12 @@ export const messages = {
   "settings.keepRemoteSessions.title": "Быстрое подключение к серверам",
   "settings.keepRemoteSessions.description":
     "Сохранять подключение к серверам между запусками. OpenBot Code запускается примерно на секунду быстрее. При выходе из OpenBot Code сервис OpenBot Code не закрывает подключение.",
+  "settings.remoteDesktopCopy.title": "Копирование с удалённых компьютеров",
+  "settings.remoteDesktopCopy.description":
+    "Когда вы копируете текст на компьютере, которым управляете из этого приложения, текст также попадает в буфер обмена этого компьютера.",
+  "settings.remoteFileTransfer.title": "Приём файлов от удалённых зрителей",
+  "settings.remoteFileTransfer.description":
+    "Разрешить участнику, который управляет этим компьютером, отправлять на него файлы. Файлы попадают в папку «Загрузки», в «CodeBot Received». Файл никогда не заменяет другой файл. По умолчанию выключено.",
   "settings.notifications.whatYouHear": "О чём вы получаете уведомления",
   "settings.notifications.allDevices": "Все мои устройства",
   "settings.notifications.thisComputer": "Этот компьютер",
@@ -235,6 +241,9 @@ export const messages = {
   "settings.taskSound.description": "Короткий звук для завершённых задач.",
   "settings.soundFeedback.title": "Звуки действий",
   "settings.soundFeedback.description": "Короткие звуки подтверждают ваши действия, например отправку сообщения.",
+  "settings.remoteDesktopSound.title": "Звук удалённого рабочего стола",
+  "settings.remoteDesktopSound.description":
+    "Воспроизводить звук удалённого компьютера, пока вы им управляете. Кнопка звука на панели удалённого рабочего стола меняет эту же настройку.",
   "settings.soundTheme.off": "Выкл.",
   "settings.soundTheme.classic": "Классическая",
   "settings.soundTheme.warm": "Тёплая",

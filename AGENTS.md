@@ -23,6 +23,15 @@ Mark each claim that you could not confirm, and say where you looked.
 an explicit developer decision. All other rules are defaults: follow the developer's preference
 and state which default you set aside. Do not argue by citing this file.
 
+## No builds on this computer
+
+- Do not build the app on this computer: no `bun run build`, no DMG, EXE or AppImage, no packaged app.
+- To release, push to GitHub: the `main` branch of the `codebot` remote
+  (`ibrahimbisen/Open-Bot-Code-`). `.github/workflows/release.yml` builds and publishes the release.
+- Then download the update in the app. Do not install a local build.
+- A push to `main` starts a release. Do not use the `origin` remote: it is the upstream project.
+- This rule replaces older text that says to build or release from this computer.
+
 ## Non-negotiable
 
 - **Migrations are irreversible.** No backup of `codebot.db` is made before an upgrade. Preserve all

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentSummary } from "@codebot/contracts/ipc";
 import type { DynamicRecord } from "@codebot/contracts/runtime-values";
+import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import type { z } from "zod";
 import type {
@@ -297,6 +298,14 @@ async function callTool(
   return { success: entry.result?.success === true, text, body };
 }
 
+const approvalReasons: (string | null)[] = [];
+let approvalDecision: "accept" | "decline" = "accept";
+agents.on("event", (event) => {
+  if (event.type !== "approval") return;
+  approvalReasons.push(event.approval.reason);
+  void runCauseEffect(agents.respondToApproval({ requestId: event.approval.requestId, decision: approvalDecision }));
+});
+
 const storedAgent = (agentId: string) => {
   const agent = store.list().find((candidate) => candidate.id === agentId);
   assert.ok(agent, "The worker agent is missing.");
@@ -560,6 +569,38 @@ try {
       storedAgent(worker.id).backupModels === undefined,
     [ownSignIn, ownSignInBackup].map((call) => call.text).join("\n"),
   );
+  approvalReasons.length = 0;
+  approvalDecision = "decline";
+  const declinedModel = await callTool("declined model change", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    name: "Declined Worker",
+    model: OTHER_MODEL,
+  });
+  const declinedBulk = await callTool("declined bulk model change", coordinator.id, "update_agents", {
+    agentIds: [worker.id],
+    model: OTHER_MODEL,
+  });
+  const changeReason = sourceText("status.agent.changeModel", { agents: "Worker", model: "GPT-6 Sol" });
+  pass(
+    "A model change from an agent asks the owner, and Deny changes nothing",
+    declinedModel.text.includes('"declined"') &&
+      declinedBulk.text.includes('"declined"') &&
+      storedAgent(worker.id).model === MODEL &&
+      storedAgent(worker.id).name === "Worker" &&
+      JSON.stringify(approvalReasons) === JSON.stringify([changeReason, changeReason]),
+    `${declinedModel.text}\n${declinedBulk.text}\n${JSON.stringify(approvalReasons)}`,
+  );
+  approvalReasons.length = 0;
+  const sameModel = await callTool("same model", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    model: MODEL,
+  });
+  pass(
+    "The same model asks nothing",
+    sameModel.success && approvalReasons.length === 0,
+    `${sameModel.text}\n${JSON.stringify(approvalReasons)}`,
+  );
+  approvalDecision = "accept";
   const accountModel = await callTool("account model with its account", coordinator.id, "update_profile", {
     agentId: worker.id,
     providerAccountId: second.id,
@@ -583,6 +624,7 @@ try {
         JSON.stringify({ automatic: false, order: [{ provider: "codex", model: MODEL }] }),
     `${accountModel.text}\n${JSON.stringify(afterAccountModel.backupModels)}`,
   );
+  pass("An accepted model change asked one time", approvalReasons.length === 1, JSON.stringify(approvalReasons));
   const bulkModel = await callTool("update_agents to the account model", coordinator.id, "update_agents", {
     agentIds: [worker.id],
     model: ACCOUNT_MODEL,

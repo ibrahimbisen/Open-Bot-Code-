@@ -3,8 +3,10 @@ import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
   type AgentProviderRef,
+  type BrowserTabLimits,
   decodeAdvancedFeatureSettings,
   decodeAgentAccessSnapshot,
+  decodeBrowserTabLimits,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
@@ -16,6 +18,7 @@ import {
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
+  decodeProjectScaffoldSetting,
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
@@ -37,6 +40,7 @@ import {
   LOCAL_SERVER_ID,
   type MachineAlertSettings,
   PROVIDER_ENVIRONMENT_LIMITS,
+  type ProjectScaffoldSetting,
   type PromptCacheTtl,
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
@@ -65,6 +69,10 @@ import {
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_LIMIT_ROUTES,
 } from "@codebot/contracts/team-protocol/agent-memory-limit-v1";
+import {
+  BROWSER_TAB_LIMITS_CAPABILITY,
+  BROWSER_TAB_LIMITS_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limits-v1";
 import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
@@ -129,6 +137,10 @@ import {
   MODEL_VISIBILITY_ROUTES,
 } from "@codebot/contracts/team-protocol/model-visibility-v1";
 import {
+  PROJECT_SCAFFOLD_CAPABILITY,
+  PROJECT_SCAFFOLD_ROUTES,
+} from "@codebot/contracts/team-protocol/project-scaffold-v1";
+import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_ROUTES,
 } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -145,6 +157,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AdvancedFeaturesControl } from "../advanced-features-store";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
+import type { BrowserTabLimitsPreferenceStore } from "../browser-tab-limits-preference-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
@@ -156,6 +169,7 @@ import type { HostVoiceModelService } from "../host-voice-model";
 import type { MachineAlertMonitor } from "../machine-alerts";
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
+import type { ProjectScaffoldControl } from "../project-scaffold-preference-store";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
@@ -200,10 +214,12 @@ interface HostAdminIpcDependencies {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  browserTabLimits: BrowserTabLimitsPreferenceStore;
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  projectScaffold: ProjectScaffoldControl;
   advancedFeatures: AdvancedFeaturesControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
@@ -231,10 +247,12 @@ export function hostAdminIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  browserTabLimits,
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  projectScaffold,
   advancedFeatures,
   claudeCompactWindow,
   providerEnvironment,
@@ -302,6 +320,11 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.browsingMemoryUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowsingMemory, { method: "POST", body }));
   }
+  function remoteBrowserTabLimits(serverId: string, route: string, body: BrowserTabLimits | Record<string, never>) {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_TAB_LIMITS_CAPABILITY))
+      throw new Error(sourceText("error.team.browserTabLimitsUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeBrowserTabLimits, { method: "POST", body }));
+  }
   function remoteMachineAlerts(serverId: string, route: string, body: MachineAlertSettings | Record<string, never>) {
     if (!remoteServers.supportsCapability(serverId, MACHINE_RESOURCES_CAPABILITY))
       throw new Error(sourceText("error.team.machineResourcesUnsupported"));
@@ -333,6 +356,17 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.cacheExpiryCompactionUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
+    );
+  }
+  function remoteProjectScaffold(
+    serverId: string,
+    route: string,
+    body: ProjectScaffoldSetting | Record<string, never>,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, PROJECT_SCAFFOLD_CAPABILITY))
+      throw new Error(sourceText("error.team.projectScaffoldUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeProjectScaffoldSetting, { method: "POST", body }),
     );
   }
   function remoteClaudeCompactWindow(serverId: string, route: string, body: { tokens?: number | null }) {
@@ -576,6 +610,14 @@ export function hostAdminIpcHandlers({
         local: async (enabled) => hostBrowsingMemory(await runCauseEffect(browsingMemory.set({ enabled }))),
         remote: (enabled, serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.update, { enabled }),
       }),
+      getBrowserTabLimits: scopedQueryHandler({
+        local: () => browserTabLimits.get(),
+        remote: (serverId) => remoteBrowserTabLimits(serverId, BROWSER_TAB_LIMITS_ROUTES.settings, {}),
+      }),
+      setBrowserTabLimits: scopedHandler(decodeBrowserTabLimits, {
+        local: (limits) => runCauseEffect(browserTabLimits.set(limits)),
+        remote: (limits, serverId) => remoteBrowserTabLimits(serverId, BROWSER_TAB_LIMITS_ROUTES.update, limits),
+      }),
       getMachineAlerts: scopedQueryHandler({
         local: () => machineAlerts.alerts(),
         remote: (serverId) => remoteMachineAlerts(serverId, MACHINE_RESOURCES_ROUTES.alerts, {}),
@@ -620,6 +662,14 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(cacheExpiryCompaction.set(enabled)),
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
+      }),
+      getProjectScaffold: scopedQueryHandler({
+        local: () => projectScaffold.get(),
+        remote: (serverId) => remoteProjectScaffold(serverId, PROJECT_SCAFFOLD_ROUTES.settings, {}),
+      }),
+      setProjectScaffold: scopedHandler(decodeProjectScaffoldSetting, {
+        local: (setting) => runCauseEffect(projectScaffold.set(setting)),
+        remote: (setting, serverId) => remoteProjectScaffold(serverId, PROJECT_SCAFFOLD_ROUTES.update, setting),
       }),
       getClaudeCompactWindow: scopedQueryHandler({
         local: () => claudeCompactWindow.get(),

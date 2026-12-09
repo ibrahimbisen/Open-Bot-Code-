@@ -1,21 +1,4 @@
-export const APP_LANGUAGES = [
-  "system",
-  "en",
-  "ar",
-  "de",
-  "es",
-  "fr",
-  "he",
-  "it",
-  "ja",
-  "ko",
-  "nl",
-  "pl",
-  "pt",
-  "ru",
-  "tr",
-  "zh",
-] as const;
+export const APP_LANGUAGES = ["system", "en", "ru", "tr"] as const;
 
 export type AppLanguage = (typeof APP_LANGUAGES)[number];
 

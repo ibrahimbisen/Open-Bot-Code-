@@ -15,6 +15,7 @@ import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAuth } from "../account/account-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
+import { confirmAgentCreation } from "../model-confirm/model-confirm-state";
 import { useSetup } from "../onboarding/onboarding-context";
 import { useProjects } from "../projects/projects-context";
 import { serverCanAdminister } from "../servers/server-capabilities";
@@ -185,8 +186,12 @@ export function WorkspaceAgentSetup() {
       projects={projectChoices()}
       projectId={projectId()}
       onProjectChange={setChosenProjectId}
-      onSubmit={(draft) => {
+      onSubmit={async (draft) => {
         const targetId = projectId();
+        const option = modelOptions()?.find(
+          (candidate) => candidate.provider === draft.provider && candidate.id === draft.model,
+        );
+        if (createModelSupported() && !(await confirmAgentCreation(draft.name, draft.model, option?.name))) return;
         return targetId ? createInProject(draft, targetId) : createAgent(draft);
       }}
       onCancel={agentList().length > 0 ? cancelAgentSetup : undefined}

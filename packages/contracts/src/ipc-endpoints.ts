@@ -249,6 +249,7 @@ import type {
   SetBrowserProfileProxyInput,
 } from "./ipc-browser-proxies";
 import type { LocalBrowserSecretResponse } from "./ipc-browser-secret";
+import type { BrowserTabLimits } from "./ipc-browser-tab-limits";
 import type { CacheExpiryCompactionSetting } from "./ipc-cache-expiry-compaction";
 import type {
   BrowseChannelFoldersInput,
@@ -500,6 +501,7 @@ import type {
   OnePasswordHostConnectInput,
 } from "./ipc-onepassword-connector";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
+import type { ProjectScaffoldSetting } from "./ipc-project-scaffold";
 import type {
   ChooseProjectFolderInput,
   CreateProjectAgentInput,
@@ -559,6 +561,7 @@ import type {
   RemoteDesktopTestStatus,
 } from "./ipc-remote-desktop-setup";
 import type {
+  RemoteFileTransferPreference,
   RemoteNetworkRoutePreference,
   RemoteNetworkRouteState,
   RemoteSessionReusePreference,
@@ -817,6 +820,10 @@ export const IPC_ENDPOINTS = {
     getRemoteSessionReusePreference: request<undefined, RemoteSessionReusePreference>()("app:get-remote-session-reuse"),
     setRemoteSessionReusePreference: request<RemoteSessionReusePreference, RemoteSessionReusePreference>()(
       "app:set-remote-session-reuse",
+    ),
+    getRemoteFileTransferPreference: request<undefined, RemoteFileTransferPreference>()("app:get-remote-file-transfer"),
+    setRemoteFileTransferPreference: request<RemoteFileTransferPreference, RemoteFileTransferPreference>()(
+      "app:set-remote-file-transfer",
     ),
     getRemoteNetworkRoute: request<undefined, RemoteNetworkRouteState>()("app:get-remote-network-route"),
     setRemoteNetworkRoute: request<RemoteNetworkRoutePreference, RemoteNetworkRouteState>()(
@@ -1314,6 +1321,10 @@ export const IPC_ENDPOINTS = {
     setSkillLearning: scopedRequest<string, HostSkillLearning, "required">()("host-admin:set-skill-learning"),
     getBrowsingMemory: scopedQuery<HostBrowsingMemory, "required">()("host-admin:get-browsing-memory"),
     setBrowsingMemory: scopedRequest<boolean, HostBrowsingMemory, "required">()("host-admin:set-browsing-memory"),
+    getBrowserTabLimits: scopedQuery<BrowserTabLimits, "required">()("host-admin:get-browser-tab-limits"),
+    setBrowserTabLimits: scopedRequest<BrowserTabLimits, BrowserTabLimits, "required">()(
+      "host-admin:set-browser-tab-limits",
+    ),
     getMachineAlerts: scopedQuery<MachineAlertSettings, "required">()("host-admin:get-machine-alerts"),
     setMachineAlerts: scopedRequest<MachineAlertSettings, MachineAlertSettings, "required">()(
       "host-admin:set-machine-alerts",
@@ -1327,6 +1338,10 @@ export const IPC_ENDPOINTS = {
     ),
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
+    ),
+    getProjectScaffold: scopedQuery<ProjectScaffoldSetting, "required">()("host-admin:get-project-scaffold"),
+    setProjectScaffold: scopedRequest<ProjectScaffoldSetting, ProjectScaffoldSetting, "required">()(
+      "host-admin:set-project-scaffold",
     ),
     getClaudeUserSetup: scopedQuery<ClaudeUserSetupSetting, "required">()("host-admin:get-claude-user-setup"),
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(

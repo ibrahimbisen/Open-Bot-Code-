@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
+import { leadingAddress } from "@codebot/contracts/chat-tag-references";
 import type {
   AgentDockAction,
+  AgentDockAgent,
   AgentDockDisplayInfo,
   AgentDockDragPhase,
   AgentDockEdge,
@@ -42,6 +44,11 @@ export const { rewrap: toAgentDockFailed } = causeHelpers(AgentDockFailed);
 
 type AgentDockWindowKind = "panel" | "tool" | "x11";
 
+export interface AgentDockModelQuestion {
+  name: string;
+  model: string;
+}
+
 export interface AgentDockWindowControllerOptions {
   windowKind: AgentDockWindowKind | null;
   createWindow: (bounds: Rectangle) => BrowserWindow;
@@ -50,6 +57,7 @@ export interface AgentDockWindowControllerOptions {
   getMainWindow: () => BrowserWindow | null;
   ensureMainWindow?: () => Promise<BrowserWindow>;
   presentMainWindow: (window: BrowserWindow) => void;
+  confirmModels?: (agents: readonly AgentDockModelQuestion[]) => Effect.Effect<boolean, AgentDockFailed>;
   sendMessage: (action: AgentDockSendAction) => Effect.Effect<void, AgentDockFailed>;
   pointerForwarding?: PointerForwardingGate | null;
   topmost?: WindowsTopmostKeeper | null;
@@ -73,6 +81,7 @@ export class AgentDockWindowController {
   #windows: DockWindow[] = [];
   #chatOwner: number | null = null;
   readonly #sends = new Map<string, Deferred.Deferred<void, AgentDockFailed>>();
+  readonly #confirmedModels = new Set<string>();
   readonly #reconciliation = Semaphore.makeUnsafe(1);
   #offsets = new Map<number, number>();
   #drag: { rendererId: number; pointerY: number; windowY: number } | null = null;
@@ -319,7 +328,8 @@ export class AgentDockWindowController {
           action.type === "open-agent" ||
           action.type === "open-browser-takeover" ||
           action.type === "open-channel" ||
-          action.type === "open-settings"
+          action.type === "open-settings" ||
+          action.type === "usage-limit-send"
         ) {
           this.#options.presentMainWindow(window);
         }
@@ -339,10 +349,48 @@ export class AgentDockWindowController {
     if (existing) return Deferred.await(existing);
     const done = Deferred.makeUnsafe<void, AgentDockFailed>();
     this.#sends.set(key, done);
-    return this.#options.sendMessage(action).pipe(
+    return this.#confirmModels(action).pipe(
+      Effect.andThen(Effect.suspend(() => this.#options.sendMessage(action))),
       Effect.onExit((exit) => {
         if (this.#sends.get(key) === done) this.#sends.delete(key);
         return Deferred.done(done, exit);
+      }),
+    );
+  }
+
+  #receivers(action: AgentDockSendAction): AgentDockAgent[] {
+    const presentation = this.#presentation;
+    if (presentation?.serverId !== action.serverId) return [];
+    if (action.type === "start-thread" || action.seat.kind === "agent") {
+      const agentId = action.type === "start-thread" ? action.agentId : action.seat.id;
+      return presentation.agents.filter((agent) => agent.id === agentId);
+    }
+    const mention = leadingAddress(action.text).mentions[0]?.id;
+    if (mention) return presentation.agents.filter((agent) => agent.id === mention);
+    const channelId = action.seat.id;
+    const channel = [
+      ...presentation.availableChannels,
+      ...presentation.seats.flatMap((seat) => (seat.kind === "channel" ? [seat.channel] : [])),
+    ].find((candidate) => candidate.id === channelId);
+    const members = new Set(channel?.members);
+    return presentation.agents.filter((agent) => members.has(agent.id));
+  }
+
+  #confirmModels(action: AgentDockSendAction): Effect.Effect<void, AgentDockFailed> {
+    const ask = this.#options.confirmModels;
+    if (!ask) return Effect.void;
+    const asked = this.#receivers(action).flatMap((agent) => {
+      if (agent.confirmModel === undefined) return [];
+      const key = [action.serverId, agent.id, agent.confirmModel].join("\u0000");
+      return this.#confirmedModels.has(key) ? [] : [{ key, name: agent.name, model: agent.confirmModel }];
+    });
+    if (asked.length === 0) return Effect.void;
+    return ask(asked.map(({ name, model }) => ({ name, model }))).pipe(
+      Effect.flatMap((confirmed) => {
+        if (!confirmed)
+          return Effect.fail(new AgentDockFailed({ cause: new Error(sourceText("error.app.messageNotSent")) }));
+        for (const { key } of asked) this.#confirmedModels.add(key);
+        return Effect.void;
       }),
     );
   }

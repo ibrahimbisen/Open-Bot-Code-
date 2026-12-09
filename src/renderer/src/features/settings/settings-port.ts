@@ -12,6 +12,8 @@ export interface SettingsPort {
   onExternalLinkFallback: CodeBotDesktopApi["onExternalLinkFallback"];
   getRemoteNetworkRoute: CodeBotDesktopApi["getRemoteNetworkRoute"];
   getRemoteSessionReusePreference: CodeBotDesktopApi["getRemoteSessionReusePreference"];
+  getRemoteFileTransferPreference: CodeBotDesktopApi["getRemoteFileTransferPreference"];
+  setRemoteFileTransferPreference: CodeBotDesktopApi["setRemoteFileTransferPreference"];
   onAgentMemoryLimitPreference: CodeBotDesktopApi["onAgentMemoryLimitPreference"];
   onApprovalAutomation: CodeBotDesktopApi["onApprovalAutomation"];
   onOpenSettings: CodeBotDesktopApi["onOpenSettings"];

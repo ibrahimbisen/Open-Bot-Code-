@@ -623,6 +623,20 @@ export function isNewCustomAgentId(value: string): boolean {
   return isCustomAgentId(value) && !isAgentProvider(value);
 }
 
+export const NEW_AGENT_PROVIDER: AgentProviderId = "claude";
+export const NEW_AGENT_MODEL: AgentModelId = "claude-opus-5-5";
+
+export function isOpusModel(model: string): boolean {
+  return /(?:^|[^a-z])opus(?:[^a-z]|$)/i.test(model);
+}
+
+export function newAgentModel<Option extends { provider: string; id: AgentModelId }>(
+  models: readonly Option[],
+): Option | undefined {
+  const own = models.filter((model) => model.provider === NEW_AGENT_PROVIDER);
+  return own.find((model) => model.id === NEW_AGENT_MODEL) ?? own.find((model) => isOpusModel(model.id));
+}
+
 export const CUSTOM_AGENT_DEFAULT_MODEL = "default";
 
 export function customAgentIdOfModel(model: string): string | null {

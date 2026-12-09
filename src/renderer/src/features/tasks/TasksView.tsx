@@ -11,6 +11,7 @@ import type {
   AgentTasksSnapshot,
   AttachmentDataInput,
   AttachmentSummary,
+  ClientAgentModelOption,
   ConversationSnapshot,
   DraftAttachment,
   ResponseStyle,
@@ -53,6 +54,7 @@ import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../co
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
+import { chatAgentsNeedConfirm, chatModelAgent, confirmChatAgents } from "../model-confirm/model-confirm-state";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import type { TaskEvent, TasksSource } from "./tasks-port";
 
@@ -86,6 +88,7 @@ export type TasksVoiceAdapter = TasksVoice & {
 };
 
 interface TasksViewProps {
+  modelOptions?: readonly ClientAgentModelOption[] | undefined;
   serverId: string;
   hostName: string;
   failureText?: ((error: string) => string) | undefined;
@@ -431,7 +434,33 @@ export function TasksView(props: TasksViewProps) {
     if (pending) void commit();
   }
 
+  function taskModelConfirm(agentId: string): (() => Promise<boolean>) | undefined {
+    const agent = agentOf(agentId);
+    if (!agent) return undefined;
+    const serverId = untrack(() => props.serverId);
+    const agents = [
+      chatModelAgent(
+        agent,
+        ({ provider, model }) =>
+          props.modelOptions?.find((option) => option.provider === provider && option.id === model)?.name,
+      ),
+    ];
+    return chatAgentsNeedConfirm(serverId, agents).length > 0 ? () => confirmChatAgents(serverId, agents) : undefined;
+  }
+
   function start(text: string): boolean {
+    const owner = agentId();
+    const confirmModel =
+      owner && (text.trim() || filesOf(START_FILES).length > 0) ? taskModelConfirm(owner) : undefined;
+    if (!confirmModel) return begin(text);
+    const current = generation;
+    void confirmModel().then((confirmed) => {
+      if (confirmed && current === generation && agentId() === owner) begin(text);
+    });
+    return false;
+  }
+
+  function begin(text: string): boolean {
     if (!plainTaskTitle(expandAttachmentReferences(text)))
       text = filesOf(START_FILES)
         .map((file) => serializeAttachmentReference(file.name, file.id))
@@ -513,6 +542,8 @@ export function TasksView(props: TasksViewProps) {
   async function sendToTask(taskId: string, text: string): Promise<boolean> {
     const task = taskOf(taskId);
     if (!task || task.id.startsWith("pending:")) return false;
+    const confirmModel = taskModelConfirm(task.agentId);
+    if (confirmModel && !(await confirmModel())) return false;
     const target = { agentId: task.agentId, taskId: task.id };
     const serverId = untrack(() => props.serverId);
     const files = untrack(() => filesOf(taskId));
@@ -889,9 +920,18 @@ export function TasksView(props: TasksViewProps) {
       }}
       voice={composerVoice}
       took={took()}
-      onTookAgentChange={(id) => {
-        if (!pending) return;
-        pending.task = { ...pending.task, agentId: id };
+      onTookAgentChange={async (id) => {
+        const started = pending;
+        if (!started) return;
+        const confirmModel = taskModelConfirm(id);
+        if (confirmModel) {
+          clearTimeout(started.timer);
+          const confirmed = await confirmModel();
+          if (pending !== started) return;
+          started.timer = setTimeout(() => void commit(), UNDO_MS);
+          if (!confirmed) return;
+        }
+        started.task = { ...started.task, agentId: id };
         writeAgentSelection(TASK_AGENT_STORAGE_KEY, props.serverId, id);
         setState((draft) => {
           if (draft.pending) draft.pending.agentId = id;

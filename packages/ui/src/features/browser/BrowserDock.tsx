@@ -6,6 +6,7 @@ import type { BrowserSecretVault } from "@codebot/ui/features/conversation/Brows
 import { ComposerEditor } from "@codebot/ui/features/conversation/ComposerEditor";
 import { StopIcon } from "@codebot/ui/features/conversation/ConversationIcons";
 import { QueuePanel } from "@codebot/ui/features/conversation/QueuePanel";
+import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import type { SendShortcut } from "@codebot/ui/features/conversation/send-shortcut";
 import { EASE_OUT, ISLAND_CLOSE, ISLAND_OPEN, type Spring, springKeyframes } from "@codebot/ui/spring-motion";
 import { useText } from "@codebot/ui/text";
@@ -486,6 +487,12 @@ export function BrowserDock(props: BrowserDockProps) {
     props.onSteer?.(id);
   };
 
+  const steerNext = () => {
+    if (!props.canSteer || !props.onSteer || editing() || props.value.trim()) return undefined;
+    const next = nextSteerableDelivery(props.deliveries);
+    return next ? () => steer(next.id) : undefined;
+  };
+
   onSettled(() => {
     if (untrack(phase) === "hidden" && dock) dock.style.setProperty("--browser-dock-open-width", px(dock.offsetWidth));
     return () => {
@@ -654,6 +661,7 @@ export function BrowserDock(props: BrowserDockProps) {
               disabled={false}
               sendShortcut={props.sendShortcut}
               onSubmit={send}
+              onSteerQueued={steerNext()}
               onValueChange={props.onValueChange}
             />
           </div>

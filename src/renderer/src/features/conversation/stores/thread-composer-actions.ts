@@ -9,6 +9,7 @@ import type { ComposerPasteResult, ComposerSelection } from "@codebot/ui/feature
 import { DRAFT_THREAD_ID } from "@codebot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@codebot/ui/text";
 import { actionToast } from "../../../action-toast";
+import { chatModelConfirm } from "../chat-model-confirm";
 import { EMPTY_DRAFT, insertAtSelection, insertPastedText } from "../composer-draft";
 import { threadDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
@@ -241,6 +242,8 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     const typedText = key ? draft(key).text.trim() : typed;
     const text = typedText || images.map((image) => serializeAttachmentReference(image.name, image.id)).join(" ");
     if (!text) return false;
+    const confirmModel = chatModelConfirm(deps.props, target, text);
+    if (confirmModel && !(await confirmModel())) return false;
     const before = key ? draft(key).text : "";
     const attachments = key ? draft(key).attachments : [];
     const replyToMessageId = key && deps.props.threads?.acceptsReplies ? draft(key).replyToMessageId : null;

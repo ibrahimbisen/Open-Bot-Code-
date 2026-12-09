@@ -42,6 +42,7 @@ export const AGENT_DOCK_LIMITS = {
   backupModels: 64,
   backupModelKey: 400,
   backupModelLabel: 200,
+  modelName: 200,
   pageTitle: 500,
   pageOrigin: 2048,
   threads: 50,
@@ -60,6 +61,7 @@ export interface AgentDockAgent {
   avatarColor: AvatarColor | null;
   avatarUrl: string | null;
   chatColor?: AvatarColor;
+  confirmModel?: string;
 }
 
 export const AGENT_DOCK_MOODS = ["idle", "working", "waiting", "failed", "responded", "connecting", "asleep"] as const;
@@ -517,7 +519,8 @@ function isAgent(value: unknown): value is AgentDockAgent {
     (value.avatarHue === null || isAvatarHue(value.avatarHue)) &&
     (value.avatarColor === null || isAvatarColor(value.avatarColor)) &&
     isNullableBoundedString(value.avatarUrl, INPUT_LIMITS.avatarUrl) &&
-    (value.chatColor === undefined || isAvatarColor(value.chatColor))
+    (value.chatColor === undefined || isAvatarColor(value.chatColor)) &&
+    (value.confirmModel === undefined || isBoundedString(value.confirmModel, AGENT_DOCK_LIMITS.modelName))
   );
 }
 

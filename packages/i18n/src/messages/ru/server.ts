@@ -315,10 +315,30 @@ export const messages = {
   "server.settings.skillLearningAsk": "Сначала спросить",
   "server.settings.skillLearningOff": "Выкл.",
   "server.settings.skillLearningLoadFailed": "Не удалось загрузить настройку обучения навыкам.",
+  "server.settings.browserTabsCard": "Вкладки браузера",
+  "server.settings.tabsPerAgent": "Вкладок на агента",
+  "server.settings.tabsPerAgentDescription":
+    "Наибольшее число вкладок браузера, которые один агент может открыть во всех своих чатах вместе. Сайт может открыть ещё одно окно входа или всплывающее окно. Вкладки, которые открыли вы, не считаются.",
+  "server.settings.closeIdleTabs": "Закрывать неактивные вкладки",
+  "server.settings.closeIdleTabsDescription":
+    "Каждые 5 минут закрывать вкладки агентов, которые не использовались 5 минут. Вкладка, с которой ещё работает агент, закрывается через 15 минут. Вкладки, которые открыли вы, остаются в списке, но их страницы выгружаются из памяти.",
+  "server.settings.browserTabLimitsLoadFailed": "Не удалось загрузить настройки вкладок браузера.",
   "server.settings.browsingMemory": "Учиться на моём браузинге",
   "server.settings.browsingMemoryDescription":
     "Когда вы управляете браузером агента, агент узнаёт, как работают сайты, по страницам и кнопкам, которые вы используете. Введённый текст не сохраняется.",
   "server.settings.browsingMemoryLoadFailed": "Не удалось загрузить настройку браузинга.",
+  "server.settings.projectFilesCard": "Файлы проекта",
+  "server.settings.projectTemplate": "Шаблон проекта",
+  "server.settings.projectTemplateDescription":
+    "Копировать CLAUDE.md и папку .claude в папку проекта, где их нет. В собственную папку агента копируется только папка .claude. Существующие файлы не меняются.",
+  "server.settings.projectTemplateFolder": "Папка шаблона",
+  "server.settings.projectTemplateFolderDescription":
+    "Папка на этом сервере с CLAUDE.md и папкой .claude. Оставьте поле пустым, чтобы использовать встроенный шаблон.",
+  "server.settings.projectTemplateFolderPlaceholder": "Встроенный шаблон",
+  "server.settings.fileMap": "Карта файлов",
+  "server.settings.fileMapDescription":
+    "Хранить краткий список файлов каждого проекта в {path}, чтобы агенты быстрее находили файлы.",
+  "server.settings.projectFilesLoadFailed": "Не удалось загрузить настройки файлов проекта.",
   "server.settings.remoteOnline": "Хост в сети. Публикацией управляет его владелец.",
   "server.settings.remoteOffline": "Хост не в сети. Публикацией управляет его владелец.",
   "server.settings.reachable": "Доступен из интернета. Войти могут только приглашённые.",
@@ -485,6 +505,17 @@ export const messages = {
   "server.desktop.askLabel": "Спрашивать на этом компьютере",
   "server.desktop.askDescription":
     "Каждый сеанс ждёт, пока человек за этим компьютером его разрешит. Если ответа нет 30 секунд, OpenBot Code его отклоняет.",
+  "server.desktop.permControl": "Мышь и клавиатура",
+  "server.desktop.permControlDescription":
+    "Зрители могут нажимать и печатать на этом компьютере. Если выключено, они только смотрят.",
+  "server.desktop.permClipboard": "Буфер обмена",
+  "server.desktop.permClipboardDescription":
+    "Зрители могут копировать и вставлять текст между своим компьютером и этим.",
+  "server.desktop.permFileTransfer": "Передача файлов",
+  "server.desktop.permFileTransferDescription": "Зрители могут отправлять файлы на этот компьютер.",
+  "server.desktop.permPower": "Блокировка и перезагрузка",
+  "server.desktop.permPowerDescription":
+    "Зрители могут блокировать экран и перезагружать этот компьютер. По умолчанию выключено.",
   "server.desktop.activeTitle": "Активные сеансы удалённого рабочего стола: {active}",
   "server.desktop.activeDescription": "Сразу завершает каждый сеанс. Участники могут запросить снова.",
   "server.desktop.stopAll": "Остановить всё удалённое управление",

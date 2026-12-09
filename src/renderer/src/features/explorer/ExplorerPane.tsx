@@ -1,5 +1,5 @@
 import type { ExplorerScope } from "@codebot/contracts/ipc";
-import { ArrowLeft, ConfirmDialog, IconButton, SlidingTabs, X } from "@codebot/ui";
+import { ArrowLeft, ConfirmDialog, IconButton, X } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
@@ -11,11 +11,12 @@ import type { ExplorerDiffTarget } from "./explorer-types";
 import { FilePanel } from "./FilePanel";
 import { GitPanel } from "./GitPanel";
 
-type ExplorerView = "files" | "changes" | "git";
+export type ExplorerView = "files" | "git";
 
 type ExplorerContent = { type: "file"; file: ExplorerFileTarget } | { type: "diff"; target: ExplorerDiffTarget };
 
 export interface ExplorerPaneProps {
+  view: ExplorerView;
   serverId: string;
   scope: ExplorerScope;
   port?: ExplorerPort | undefined;
@@ -26,13 +27,9 @@ export interface ExplorerPaneProps {
   onOpenLink: (url: string) => void;
 }
 
-function isView(value: string): value is ExplorerView {
-  return value === "files" || value === "changes" || value === "git";
-}
-
 export default function ExplorerPane(props: ExplorerPaneProps): JSX.Element {
   const { t } = useText();
-  const [view, setView] = createSignal<ExplorerView>("files");
+  const git = () => props.view === "git";
   const [content, setContent] = createSignal<ExplorerContent | null>(null);
   const [dirty, setDirty] = createSignal(false);
   const [pending, setPending] = createSignal<{ next: ExplorerContent | null } | null>(null);
@@ -60,55 +57,57 @@ export default function ExplorerPane(props: ExplorerPaneProps): JSX.Element {
   const openFile = (file: ExplorerFileTarget) => request({ type: "file", file });
 
   return (
-    <aside id="explorer-panel" class="browser-panel explorer-pane" aria-label={t("explorer.pane.title")}>
+    <aside
+      id={git() ? "explorer-git-panel" : "explorer-panel"}
+      class="browser-panel explorer-pane"
+      aria-label={t(git() ? "explorer.pane.changesAndGit" : "explorer.pane.title")}
+    >
       {props.resizer}
-      <Show when={content() === null}>
-        <header class="explorer-pane-header">
-          <SlidingTabs.Root value={view()} onChange={(value) => isView(value) && setView(value)}>
-            <SlidingTabs.List aria-label={t("explorer.pane.views")}>
-              <SlidingTabs.Trigger value="files">{t("explorer.pane.files")}</SlidingTabs.Trigger>
-              <SlidingTabs.Trigger value="changes">{t("explorer.pane.changes")}</SlidingTabs.Trigger>
-              <SlidingTabs.Trigger value="git">{t("explorer.pane.git")}</SlidingTabs.Trigger>
-            </SlidingTabs.List>
-          </SlidingTabs.Root>
-          <span class="explorer-file-spacer" />
-          <Show when={props.onClose}>
-            {(close) => (
-              <IconButton variant="ghost" size="icon-xs" label={t("explorer.pane.close")} onClick={() => close()()}>
-                <X aria-hidden="true" />
-              </IconButton>
-            )}
-          </Show>
-        </header>
+      <Show when={content() === null && props.onClose}>
+        {(close) => (
+          <header class="explorer-pane-header">
+            <span class="explorer-file-spacer" />
+            <IconButton
+              variant="ghost"
+              size="icon-xs"
+              label={t(git() ? "explorer.pane.closeGit" : "explorer.pane.close")}
+              onClick={() => close()()}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </header>
+        )}
       </Show>
       <div class="explorer-pane-body">
-        <div class="explorer-pane-view" hidden={content() !== null || view() !== "files"}>
-          <ExplorerTree
-            serverId={props.serverId}
-            scope={props.scope}
-            port={props.port}
-            activePath={activePath()}
-            canReveal={props.canReveal}
-            onOpenFile={openFile}
-          />
-        </div>
-        <div class="explorer-pane-view" hidden={content() !== null || view() !== "changes"}>
-          <ChatChangesPanel
-            serverId={props.serverId}
-            scope={props.scope}
-            port={props.port}
-            since={props.chatSince ?? null}
-            onOpenDiff={openDiff}
-          />
-        </div>
-        <div class="explorer-pane-view" hidden={content() !== null || view() !== "git"}>
-          <GitPanel
-            serverId={props.serverId}
-            scope={props.scope}
-            port={props.port}
-            onOpenDiff={openDiff}
-            onOpenFile={openFile}
-          />
+        <div class="explorer-pane-view" hidden={content() !== null}>
+          <Show
+            when={git()}
+            fallback={
+              <ExplorerTree
+                serverId={props.serverId}
+                scope={props.scope}
+                port={props.port}
+                activePath={activePath()}
+                canReveal={props.canReveal}
+                onOpenFile={openFile}
+              />
+            }
+          >
+            <ChatChangesPanel
+              serverId={props.serverId}
+              scope={props.scope}
+              port={props.port}
+              since={props.chatSince ?? null}
+              onOpenDiff={openDiff}
+            />
+            <GitPanel
+              serverId={props.serverId}
+              scope={props.scope}
+              port={props.port}
+              onOpenDiff={openDiff}
+              onOpenFile={openFile}
+            />
+          </Show>
         </div>
         <Show when={content()} keyed>
           {(current) => (

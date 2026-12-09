@@ -206,7 +206,8 @@ export function parseBrowserStep(value: unknown): BrowserStep {
 export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "open",
-    description: "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+    description:
+      "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot. An agent has a small tab limit in all its chats together: use navigate in an open tab, or close_tab before you open another.",
     shape: {
       url: requiredString(INPUT_LIMITS.browserUrl),
       browser: z.literal("chrome").optional(),

@@ -58,10 +58,10 @@ function anchors(path: string): Set<string> {
   return found;
 }
 
-const VENDORED = "marketplace/production-catalog/bundles/";
+const VENDORED = ["marketplace/production-catalog/bundles/", "resources/project-template/"];
 const files = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" })
   .split("\n")
-  .filter((file) => file !== "" && !file.startsWith(VENDORED) && existsSync(join(ROOT, file)));
+  .filter((file) => file !== "" && !VENDORED.some((folder) => file.startsWith(folder)) && existsSync(join(ROOT, file)));
 const failures: string[] = [];
 
 for (const file of files) {

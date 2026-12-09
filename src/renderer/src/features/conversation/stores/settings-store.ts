@@ -6,6 +6,7 @@ import type {
   AgentRuntimeSettingsPatch,
 } from "@codebot/ui/features/conversation/AgentSettingsPanel";
 import { currentText } from "@codebot/ui/text";
+import { confirmModelChange } from "../../model-confirm/model-confirm-state";
 import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 
@@ -128,6 +129,16 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     return { saved: false, refusal };
   }
 
+  async function modelChangeConfirmed(provider: AgentProviderId, model: AgentModelId): Promise<boolean> {
+    const agent = deps.props.agent;
+    if (!agent) return true;
+    const runtime = agent.pendingRuntime ?? agent;
+    if (runtime.provider === provider && runtime.model === model) return true;
+    const name = findModelOption(deps.props.modelOptions, deps.props.agentStatus.providers, provider, model)?.name;
+    const confirmed = await confirmModelChange(agent.name, name ?? model);
+    return confirmed && deps.viewIsMounted() && deps.props.agent?.id === agent.id;
+  }
+
   async function updateRuntimeSettings(
     agentId: string,
     settings: AgentRuntimeSettings,
@@ -177,6 +188,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     accountId?: string | null,
     reasoningEffort?: AgentReasoningEffort,
   ): Promise<void> {
+    if (!(await modelChangeConfirmed(provider, model))) return;
     await selectModel(model, provider, true, true, accountId, reasoningEffort);
   }
 
@@ -199,6 +211,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
 
   return {
     saveRuntimeSettings,
+    modelChangeConfirmed,
     updateRuntimeSettings,
     selectModel,
     selectAndConfirmModel,

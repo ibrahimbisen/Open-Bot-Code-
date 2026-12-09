@@ -1,3 +1,4 @@
+import { NEW_AGENT_PROVIDER, newAgentModel } from "@codebot/contracts/agent-providers";
 import { developmentStartingModel } from "@codebot/contracts/development-defaults";
 import {
   type AgentModelId,
@@ -45,6 +46,14 @@ export function resolveCreationModel(
     const row = status?.providers?.find((item) => item.id === provider);
     return !row || row.state === "available" || row.state === "checking";
   };
+  const builtInDefault = (preferred ?? "codex") === "codex" || preferred === NEW_AGENT_PROVIDER;
+  const ownRow = status?.providers?.find((item) => item.id === NEW_AGENT_PROVIDER);
+  const opusReady =
+    preferred === NEW_AGENT_PROVIDER ? runnable(NEW_AGENT_PROVIDER) : ownRow?.state === "available" && !ownRow.off;
+  if (!developmentStart && builtInDefault && !setup?.preferredModel && opusReady) {
+    const opus = newAgentModel(modelOptions);
+    if (opus) return { provider: NEW_AGENT_PROVIDER, model: opus.id, reasoningEffort: opus.defaultReasoningEffort };
+  }
   for (const provider of ordered) {
     if (developmentStart && !development?.providerAvailable(provider)) continue;
     if (provider !== preferred && !runnable(provider)) continue;

@@ -197,6 +197,12 @@ export const messages = {
   "settings.keepRemoteSessions.title": "Sunuculara hızlı bağlantı",
   "settings.keepRemoteSessions.description":
     "Katıldığınız sunuculara olan bağlantıyı açılışlar arasında koruyun. OpenBot Code yaklaşık bir saniye daha hızlı başlar. OpenBot Code'dan çıktığınızda OpenBot Code hizmeti bağlantıyı kapatmaz.",
+  "settings.remoteDesktopCopy.title": "Uzak bilgisayarlardan kopyala",
+  "settings.remoteDesktopCopy.description":
+    "Bu uygulamadan kontrol ettiğiniz bir bilgisayarda metin kopyaladığınızda metin bu bilgisayarın panosuna da gelir.",
+  "settings.remoteFileTransfer.title": "Uzak izleyicilerden dosya al",
+  "settings.remoteFileTransfer.description":
+    'Bu bilgisayarı kontrol eden bir üyenin buraya dosya göndermesine izin verin. Dosyalar İndirilenler klasöründeki "CodeBot Received" içine gider. Bir dosya başka bir dosyanın yerini almaz. Varsayılan olarak kapalı.',
   "settings.notifications.whatYouHear": "Neler hakkında bildirim alırsın",
   "settings.notifications.allDevices": "Tüm cihazlarım",
   "settings.notifications.thisComputer": "Bu bilgisayar",
@@ -230,6 +236,9 @@ export const messages = {
   "settings.taskSound.description": "Tamamlanan görevler için kısa bir ses kullanın.",
   "settings.soundFeedback.title": "İşlem sesleri",
   "settings.soundFeedback.description": "Mesaj göndermek gibi işlemleri onaylamak için kısa sesler kullanın.",
+  "settings.remoteDesktopSound.title": "Uzak masaüstü sesi",
+  "settings.remoteDesktopSound.description":
+    "Uzak bilgisayarı kontrol ederken onun sesini çalın. Uzak masaüstü çubuğundaki ses düğmesi aynı ayarı değiştirir.",
   "settings.soundTheme.off": "Kapalı",
   "settings.soundTheme.classic": "Klasik",
   "settings.soundTheme.warm": "Sıcak",

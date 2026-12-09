@@ -68,6 +68,7 @@ await Promise.all([
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
   access(asarPath),
   access(resolve(resourcesPath, "managed-skills")),
+  access(resolve(resourcesPath, "project-template", ".claude")),
   access(resolve(resourcesPath, "licenses/Electron-LICENSE")),
   access(resolve(resourcesPath, "licenses/LICENSES.chromium.html")),
   access(resolve(resourcesPath, "licenses/sherpa-onnx-LICENSE")),

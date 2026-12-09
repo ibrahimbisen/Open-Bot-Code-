@@ -276,7 +276,11 @@ describe("team decoders", () => {
     [
       "remote control policy",
       decodeRemoteControlPolicy,
-      { access: "admins", askOnHost: true } satisfies RemoteControlPolicy,
+      {
+        access: "admins",
+        askOnHost: true,
+        viewerPermissions: { control: true, clipboard: false, fileTransfer: true, powerActions: true },
+      } satisfies RemoteControlPolicy,
     ],
   ] as const)("keeps a valid %s", (_name, decode: (value: unknown) => unknown, value) => {
     expect(decode(value)).toEqual(value);

@@ -1,4 +1,4 @@
-import { customAgentIdOfModel } from "@codebot/contracts/agent-providers";
+import { customAgentIdOfModel, NEW_AGENT_PROVIDER, newAgentModel } from "@codebot/contracts/agent-providers";
 import { developmentStartingModel } from "@codebot/contracts/development-defaults";
 import type { AgentModelId, AgentModelOption, AgentProviderStatus, CreateAgentInput } from "@codebot/contracts/ipc";
 import { defaultProviderModel, PICKER_PROVIDERS } from "@codebot/contracts/ipc";
@@ -77,6 +77,7 @@ export function creationModel(
   }
   if (provider === undefined) return null;
   const model =
+    (provider === NEW_AGENT_PROVIDER ? newAgentModel(models) : undefined) ??
     models.find((candidate) => candidate.provider === provider && candidate.id === defaultProviderModel(provider)) ??
     models.find((candidate) => candidate.provider === provider) ??
     null;
@@ -90,6 +91,21 @@ export function developmentDefaultsApply(preference: ProviderPreference, develop
 
 function builtInDefault(preference: ProviderPreference): boolean {
   return preference.provider === DEFAULT_AGENT_PROVIDER && preference.model === null;
+}
+
+export function newAgentChoice(
+  models: AgentModelOption[],
+  preference: ProviderPreference,
+  providers: readonly AgentProviderStatus[],
+  context: { developmentDefaults: boolean; providerAvailable: (provider: AgentProvider) => boolean },
+): ModelChoice | null {
+  if (developmentDefaultsApply(preference, context.developmentDefaults)) return null;
+  const chosen = preference.provider === NEW_AGENT_PROVIDER && preference.model === null;
+  if (!chosen && !builtInDefault(preference)) return null;
+  if (!chosen && !context.providerAvailable(NEW_AGENT_PROVIDER)) return null;
+  if (!providerCanRun(NEW_AGENT_PROVIDER, providers)) return null;
+  const model = newAgentModel(models);
+  return model ? { provider: NEW_AGENT_PROVIDER, model } : null;
 }
 
 export function startingChoice(

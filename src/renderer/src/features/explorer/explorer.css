@@ -27,7 +27,8 @@
   flex-direction: column;
 }
 
-.explorer-pane-view[hidden] {
+.explorer-pane-view[hidden],
+.explorer-chat-changes[hidden] {
   display: none;
 }
 
@@ -562,6 +563,12 @@
   flex: 1;
   flex-direction: column;
   font-size: var(--codebot-text-sm);
+}
+
+.explorer-chat-changes {
+  max-height: 45%;
+  flex: none;
+  border-block-end: 1px solid var(--codebot-border);
 }
 
 .explorer-git-header {

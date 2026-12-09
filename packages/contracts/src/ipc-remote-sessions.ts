@@ -6,6 +6,12 @@ export interface RemoteSessionReusePreference {
 
 export const DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE: RemoteSessionReusePreference = { keepBetweenRuns: true };
 
+export interface RemoteFileTransferPreference {
+  enabled: boolean;
+}
+
+export const DEFAULT_REMOTE_FILE_TRANSFER_PREFERENCE: RemoteFileTransferPreference = { enabled: false };
+
 export const REMOTE_NETWORK_ROUTES = ["codebot", "private"] as const;
 export type RemoteNetworkRoute = (typeof REMOTE_NETWORK_ROUTES)[number];
 export const DEFAULT_REMOTE_NETWORK_ROUTE: RemoteNetworkRoute = "codebot";

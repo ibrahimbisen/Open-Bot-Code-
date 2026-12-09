@@ -502,7 +502,7 @@ The dialog shows the notes in the app language. Each translated language has
 `src/renderer/src/features/updates/whats-new/<locale>.json` in the shape of the English file. When
 you add a release to the English file, add its translation to each of these files: the same version
 and date, the same notices, groups and item order, and one item for each English item. Write the
-first sentence of each item as its headline, as in English; Chinese and Japanese end it with `。`.
+first sentence of each item as its headline, as in English.
 Use the tone, the terms, and the screen names of the app catalogs in [i18n.md](i18n.md#terms).
 An agent gives these translations to small-model subagents, as the
 [release-upgrade-safety skill](../.agents/skills/release-upgrade-safety/SKILL.md#subagents-and-models) says.

@@ -220,6 +220,10 @@ import {
   decodeBrowserSignInStorageResult,
 } from "@codebot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
+  BROWSER_TAB_LIMITS_CAPABILITY,
+  BROWSER_TAB_LIMITS_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limits-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_ROUTES,
   decodeBrowserTeachSteps,
@@ -406,6 +410,10 @@ import {
   PENDING_PROMPTS_ROUTES,
 } from "@codebot/contracts/team-protocol/pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY, PHONE_FEEDBACK_ROUTES } from "@codebot/contracts/team-protocol/phone-feedback-v1";
+import {
+  PROJECT_SCAFFOLD_CAPABILITY,
+  PROJECT_SCAFFOLD_ROUTES,
+} from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
@@ -602,6 +610,7 @@ import {
 } from "../src/main/bitwarden-connector-service";
 import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
+import { BrowserTabLimitsPreferenceStore } from "../src/main/browser-tab-limits-preference-store";
 import { BrowsingMemoryPreferenceStore } from "../src/main/browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "../src/main/busy-message-mode-preference-store";
 import {
@@ -636,6 +645,10 @@ import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preferenc
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
+import {
+  createProjectScaffoldPreferenceStore,
+  projectScaffoldControl,
+} from "../src/main/project-scaffold-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -2667,6 +2680,10 @@ const chatSkills = new SkillMarketplaceService(
 
 const skillLearningFile = join(root, "skill-learning.json");
 const skillLearning = new SkillLearningPreferenceStore(skillLearningFile);
+const browserTabLimitsFile = join(root, "browser-tab-limits.json");
+const browserTabLimits = new BrowserTabLimitsPreferenceStore(browserTabLimitsFile);
+const projectScaffoldFile = join(root, "project-scaffold.json");
+const projectScaffold = projectScaffoldControl(createProjectScaffoldPreferenceStore(projectScaffoldFile));
 const browsingMemoryFile = join(root, "browsing-memory.json");
 const browsingMemory = new BrowsingMemoryPreferenceStore(browsingMemoryFile);
 const agentLevelsFile = join(root, "agent-notification-levels.json");
@@ -2938,6 +2955,8 @@ try {
       memoryReview,
       skillLearning,
       browsingMemory,
+      browserTabLimits,
+      projectScaffold,
       hostKey: {
         rotate: () =>
           refuseHostKeyRotation
@@ -8136,6 +8155,83 @@ try {
       "an origin with a path, or an unknown field, gets 400 and sets nothing",
       withPath.status === 400 && extra.status === 400 && callsOf("importSignIn").length === 2,
       [summary(withPath), summary(extra)],
+    );
+  }
+
+  {
+    const capabilities = [BROWSER_TAB_LIMITS_CAPABILITY];
+    const read = { path: BROWSER_TAB_LIMITS_ROUTES.settings, json: {} };
+    const update = { path: BROWSER_TAB_LIMITS_ROUTES.update, json: { tabsPerAgent: 3, closeIdleTabs: false } };
+    const defaults = await call("POST", read.path, { token: adaToken, json: read.json, capabilities });
+    check(
+      "an admin reads the default: one browser tab per agent, and idle tabs close",
+      defaults.status === 200 && isDeepStrictEqual(defaults.body, { tabsPerAgent: 1, closeIdleTabs: true }),
+      summary(defaults),
+    );
+    const unsupported = await call("POST", read.path, { token: adaToken, json: read.json });
+    const memberSet = await call("POST", update.path, { token: bobToken, json: update.json, capabilities });
+    const invalid = await call("POST", update.path, {
+      token: adaToken,
+      json: { tabsPerAgent: 0, closeIdleTabs: true },
+      capabilities,
+    });
+    check(
+      "the browser tab limits refuse a client without the capability, a member, and an unknown limit",
+      errorIs(unsupported, 400, sourceText("error.team.browserTabLimitsUnsupported")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        invalid.status === 400 &&
+        !existsSync(browserTabLimitsFile),
+      [summary(unsupported), summary(memberSet), summary(invalid)],
+    );
+    const saved = await call("POST", update.path, { token: adaToken, json: update.json, capabilities });
+    const reloaded = new BrowserTabLimitsPreferenceStore(browserTabLimitsFile);
+    await runCauseEffect(reloaded.load());
+    check(
+      "an admin changes the browser tab limits; the host saves them and a restart reads them",
+      saved.status === 200 &&
+        isDeepStrictEqual(saved.body, update.json) &&
+        isDeepStrictEqual(reloaded.get(), update.json),
+      summary(saved),
+    );
+  }
+
+  {
+    const capabilities = [PROJECT_SCAFFOLD_CAPABILITY];
+    const read = { path: PROJECT_SCAFFOLD_ROUTES.settings, json: {} };
+    const wanted = { templateCopy: false, templateFolder: "/srv/templates/web", fileMap: true };
+    const defaults = await call("POST", read.path, { token: adaToken, json: read.json, capabilities });
+    check(
+      "an admin reads the default project files: the built-in template is on, and the file map is off",
+      defaults.status === 200 &&
+        isDeepStrictEqual(defaults.body, { templateCopy: true, templateFolder: "", fileMap: false }),
+      summary(defaults),
+    );
+    const unsupported = await call("POST", read.path, { token: adaToken, json: read.json });
+    const memberSet = await call("POST", PROJECT_SCAFFOLD_ROUTES.update, {
+      token: bobToken,
+      json: wanted,
+      capabilities,
+    });
+    const invalid = await call("POST", PROJECT_SCAFFOLD_ROUTES.update, {
+      token: adaToken,
+      json: { templateCopy: "yes", templateFolder: "", fileMap: true },
+      capabilities,
+    });
+    check(
+      "the project files refuse a client without the capability, a member, and a wrong value",
+      errorIs(unsupported, 400, sourceText("error.team.projectScaffoldUnsupported")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        invalid.status === 400 &&
+        !existsSync(projectScaffoldFile),
+      [summary(unsupported), summary(memberSet), summary(invalid)],
+    );
+    const saved = await call("POST", PROJECT_SCAFFOLD_ROUTES.update, { token: adaToken, json: wanted, capabilities });
+    const reloaded = createProjectScaffoldPreferenceStore(projectScaffoldFile);
+    await runCauseEffect(reloaded.load());
+    check(
+      "an admin changes the project files; the host saves them and a restart reads them",
+      saved.status === 200 && isDeepStrictEqual(saved.body, wanted) && isDeepStrictEqual(reloaded.get(), wanted),
+      summary(saved),
     );
   }
 

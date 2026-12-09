@@ -16,50 +16,6 @@ interface LocaleCatalogs {
 type LoadableLocale = Exclude<TranslatedLocale, "en">;
 
 const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
-  ar: () =>
-    Promise.all([import("./messages/ar/index"), import("./messages/ar/source"), import("./messages/ar/format")]).then(
-      ([app, source, format]) => ({ app: app.ar, source: source.source, format: format.messages }),
-    ),
-  de: () =>
-    Promise.all([import("./messages/de/index"), import("./messages/de/source"), import("./messages/de/format")]).then(
-      ([app, source, format]) => ({ app: app.de, source: source.source, format: format.messages }),
-    ),
-  es: () =>
-    Promise.all([import("./messages/es/index"), import("./messages/es/source"), import("./messages/es/format")]).then(
-      ([app, source, format]) => ({ app: app.es, source: source.source, format: format.messages }),
-    ),
-  fr: () =>
-    Promise.all([import("./messages/fr/index"), import("./messages/fr/source"), import("./messages/fr/format")]).then(
-      ([app, source, format]) => ({ app: app.fr, source: source.source, format: format.messages }),
-    ),
-  he: () =>
-    Promise.all([import("./messages/he/index"), import("./messages/he/source"), import("./messages/he/format")]).then(
-      ([app, source, format]) => ({ app: app.he, source: source.source, format: format.messages }),
-    ),
-  it: () =>
-    Promise.all([import("./messages/it/index"), import("./messages/it/source"), import("./messages/it/format")]).then(
-      ([app, source, format]) => ({ app: app.it, source: source.source, format: format.messages }),
-    ),
-  ja: () =>
-    Promise.all([import("./messages/ja/index"), import("./messages/ja/source"), import("./messages/ja/format")]).then(
-      ([app, source, format]) => ({ app: app.ja, source: source.source, format: format.messages }),
-    ),
-  ko: () =>
-    Promise.all([import("./messages/ko/index"), import("./messages/ko/source"), import("./messages/ko/format")]).then(
-      ([app, source, format]) => ({ app: app.ko, source: source.source, format: format.messages }),
-    ),
-  nl: () =>
-    Promise.all([import("./messages/nl/index"), import("./messages/nl/source"), import("./messages/nl/format")]).then(
-      ([app, source, format]) => ({ app: app.nl, source: source.source, format: format.messages }),
-    ),
-  pl: () =>
-    Promise.all([import("./messages/pl/index"), import("./messages/pl/source"), import("./messages/pl/format")]).then(
-      ([app, source, format]) => ({ app: app.pl, source: source.source, format: format.messages }),
-    ),
-  pt: () =>
-    Promise.all([import("./messages/pt/index"), import("./messages/pt/source"), import("./messages/pt/format")]).then(
-      ([app, source, format]) => ({ app: app.pt, source: source.source, format: format.messages }),
-    ),
   ru: () =>
     Promise.all([import("./messages/ru/index"), import("./messages/ru/source"), import("./messages/ru/format")]).then(
       ([app, source, format]) => ({ app: app.ru, source: source.source, format: format.messages }),
@@ -67,10 +23,6 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
   tr: () =>
     Promise.all([import("./messages/tr/index"), import("./messages/tr/source"), import("./messages/tr/format")]).then(
       ([app, source, format]) => ({ app: app.tr, source: source.source, format: format.messages }),
-    ),
-  zh: () =>
-    Promise.all([import("./messages/zh/index"), import("./messages/zh/source"), import("./messages/zh/format")]).then(
-      ([app, source, format]) => ({ app: app.zh, source: source.source, format: format.messages }),
     ),
 };
 

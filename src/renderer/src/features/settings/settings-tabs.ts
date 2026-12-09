@@ -108,6 +108,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.testNotification.title", descriptionKey: "settings.testNotification.description" },
       { titleKey: "settings.taskSound.title", descriptionKey: "settings.taskSound.description" },
       { titleKey: "settings.soundFeedback.title", descriptionKey: "settings.soundFeedback.description" },
+      { titleKey: "settings.remoteDesktopSound.title", descriptionKey: "settings.remoteDesktopSound.description" },
     ],
   },
   {
@@ -179,6 +180,8 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.launchAtLogin.title", descriptionKey: "settings.launchAtLogin.description" },
       { titleKey: "settings.restoreWorkspace.title", descriptionKey: "settings.restoreWorkspace.description" },
       { titleKey: "settings.keepRemoteSessions.title", descriptionKey: "settings.keepRemoteSessions.description" },
+      { titleKey: "settings.remoteDesktopCopy.title", descriptionKey: "settings.remoteDesktopCopy.description" },
+      { titleKey: "settings.remoteFileTransfer.title", descriptionKey: "settings.remoteFileTransfer.description" },
       { titleKey: "settings.quitGuard.title", descriptionKey: "settings.quitGuard.description", macOS: true },
       { titleKey: "settings.keepRunning.title", descriptionKey: "settings.keepRunning.description", macOS: false },
       { titleKey: "settings.menuBar.title", descriptionKey: "settings.menuBar.description", macOS: true },

@@ -499,14 +499,23 @@ function claudeAgentEnvironment(
   const environment = withAccountEnvironment(context);
   return (inherited) => {
     const compactWindow = context.claudeCompactWindow?.() ?? null;
+    const own = { ...environment?.(inherited, "count"), ...context.providerEnvironment?.("claude") };
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
         ? { ENABLE_PROMPT_CACHING_1H: "1" }
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
-      ...environment?.(inherited, "count"),
-      ...context.providerEnvironment?.("claude"),
+      ...claudeSubagentDefaults({ ...(inherited ?? process.env), ...own }),
+      ...own,
     };
+  };
+}
+
+function claudeSubagentDefaults(environment: NodeJS.ProcessEnv): Readonly<Record<string, string>> {
+  const modelChosen = Boolean(environment.CLAUDE_CODE_SUBAGENT_MODEL?.trim() || environment.ANTHROPIC_BASE_URL?.trim());
+  return {
+    ...(modelChosen ? {} : { CLAUDE_CODE_SUBAGENT_MODEL: "sonnet" }),
+    ...(environment.CLAUDE_CODE_SUBAGENT_EFFORT?.trim() ? {} : { CLAUDE_CODE_SUBAGENT_EFFORT: "medium" }),
   };
 }
 

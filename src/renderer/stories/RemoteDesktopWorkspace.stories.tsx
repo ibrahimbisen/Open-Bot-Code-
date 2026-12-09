@@ -30,6 +30,8 @@ const session: RemoteDesktopSession = {
   grantExpiresAt: "2026-08-21T12:01:00.000Z",
 };
 
+const STORY_QUALITY = { mode: "auto", width: 3024, height: 1964, fps: 60 } as const;
+
 const args: Parameters<typeof RemoteDesktopWorkspace>[0] = {
   visible: true,
   platform: "darwin",
@@ -56,6 +58,95 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ConnectedP2P: Story = {};
+
+export const ConnectedWithSound: Story = {
+  args: {
+    session: { ...session, viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, { audio: true }) },
+    audioMuted: false,
+    onAudioMutedChange: fn(),
+  },
+};
+
+export const ConnectedSoundMuted: Story = {
+  args: {
+    session: { ...session, viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, { audio: true }) },
+    audioMuted: true,
+    onAudioMutedChange: fn(),
+  },
+};
+
+export const ConnectedAutoQuality: Story = {
+  args: {
+    session: { ...session, viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, { quality: STORY_QUALITY }) },
+    quality: "auto",
+    onQualityChange: fn(),
+  },
+};
+
+export const LoweringQuality: Story = {
+  args: {
+    session: {
+      ...session,
+      viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, { quality: STORY_QUALITY, change: "lower" }),
+    },
+    quality: "auto",
+    onQualityChange: fn(),
+  },
+};
+
+const storyFileTransport: NonNullable<Parameters<typeof RemoteDesktopWorkspace>[0]["fileTransferTransport"]> = async (
+  request,
+) => {
+  const json = (status: number, value: unknown) => ({ status, body: JSON.stringify(value) });
+  if (request.path.endsWith("/config")) {
+    return json(200, {
+      enabled: true,
+      chunkBytes: 1_048_576,
+      maxFileBytes: 4 * 1024 ** 3,
+      maxDropBytes: 20 * 1024 ** 3,
+      maxDropFiles: 5000,
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  if (request.method === "POST" && request.path.endsWith("/uploads")) {
+    return json(200, { uploadId: "story-upload", chunkBytes: 1_048_576, receivedBytes: 0, finalName: "story.txt" });
+  }
+  if (request.method === "PUT") {
+    const offset = Number(new URL(request.path, "http://story.invalid").searchParams.get("offset"));
+    const size = request.body instanceof Blob ? request.body.size : 0;
+    return json(200, { receivedBytes: offset + size });
+  }
+  return json(200, { finalName: "story.txt", bytes: 0 });
+};
+
+export const ConnectedFileTransfer: Story = {
+  args: { fileTransferTransport: storyFileTransport },
+};
+
+export const ConnectedWithPowerActions: Story = {
+  args: {
+    session: {
+      ...session,
+      viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, {
+        permissions: { control: true, clipboard: true, fileTransfer: true, powerActions: true },
+        hostPlatform: "win32",
+      }),
+    },
+  },
+};
+
+export const ConnectedRecording: Story = {
+  args: {
+    session: {
+      ...session,
+      viewerUrl: createMockViewerUrl(macDesktopMock, sessionId, {
+        permissions: { control: true, clipboard: true, fileTransfer: true, powerActions: false },
+        hostPlatform: "darwin",
+        recording: true,
+      }),
+    },
+  },
+};
 
 export const ConnectedSingleDisplay: Story = {
   args: {
@@ -89,7 +180,18 @@ export const UpdateRequired: Story = {
   args: { server: { ...server, remoteDesktopAvailable: false }, session: undefined },
 };
 
-function createMockViewerUrl(imageUrl: string, id: string) {
+function createMockViewerUrl(
+  imageUrl: string,
+  id: string,
+  options: {
+    audio?: boolean;
+    quality?: typeof STORY_QUALITY;
+    change?: "lower" | "raise" | "mode";
+    permissions?: { control: boolean; clipboard: boolean; fileTransfer: boolean; powerActions: boolean };
+    hostPlatform?: "darwin" | "win32" | "linux";
+    recording?: boolean;
+  } = {},
+) {
   const absoluteImageUrl = new URL(imageUrl, window.location.origin).href;
   const viewerState = JSON.stringify({
     source: "codebot-moonlight",
@@ -99,6 +201,34 @@ function createMockViewerUrl(imageUrl: string, id: string) {
     transport: "p2p",
     message: "Remote control connected.",
   });
+  const viewerPermissions = options.permissions
+    ? JSON.stringify({
+        source: "codebot-moonlight",
+        type: "viewer-permissions",
+        sessionId: id,
+        permissions: options.permissions,
+        hostPlatform: options.hostPlatform ?? "darwin",
+      })
+    : "";
+  const recordingState = JSON.stringify({
+    source: "codebot-moonlight",
+    type: "recording-state",
+    sessionId: id,
+    state: "started",
+  });
+  const viewerAudio = JSON.stringify({ source: "codebot-moonlight", type: "viewer-audio", sessionId: id });
+  const streamQuality = options.quality
+    ? JSON.stringify({ source: "codebot-moonlight", type: "stream-quality", sessionId: id, ...options.quality })
+    : "";
+  const streamChange = options.quality
+    ? JSON.stringify({
+        source: "codebot-moonlight",
+        type: "stream-quality",
+        sessionId: id,
+        ...options.quality,
+        change: options.change,
+      })
+    : "";
   const html = `<!doctype html>
 <html>
   <head>
@@ -114,6 +244,11 @@ function createMockViewerUrl(imageUrl: string, id: string) {
     <script>
       window.addEventListener("load", () => {
         setTimeout(() => parent.postMessage(${viewerState}, "*"), 0);
+        ${viewerPermissions ? `setTimeout(() => parent.postMessage(${viewerPermissions}, "*"), 0);` : ""}
+        ${options.recording ? `setTimeout(() => parent.postMessage(${recordingState}, "*"), 50);` : ""}
+        ${options.audio ? `setTimeout(() => parent.postMessage(${viewerAudio}, "*"), 0);` : ""}
+        ${streamQuality ? `setTimeout(() => parent.postMessage(${streamQuality}, "*"), 0);` : ""}
+        ${options.change ? `setTimeout(() => parent.postMessage(${streamChange}, "*"), 50);` : ""}
       });
     </script>
   </body>

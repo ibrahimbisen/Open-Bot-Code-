@@ -471,12 +471,36 @@ export type RemoteDesktopErrorCode = (typeof REMOTE_DESKTOP_ERROR_CODES)[number]
 export const REMOTE_CONTROL_ACCESS_LEVELS = ["owner", "admins", "members"] as const;
 export type RemoteControlAccess = (typeof REMOTE_CONTROL_ACCESS_LEVELS)[number];
 
+export const REMOTE_VIEWER_PERMISSION_NAMES = ["control", "clipboard", "fileTransfer", "powerActions"] as const;
+export type RemoteViewerPermissionName = (typeof REMOTE_VIEWER_PERMISSION_NAMES)[number];
+export type RemoteViewerPermissions = Record<RemoteViewerPermissionName, boolean>;
+
+export const DEFAULT_REMOTE_VIEWER_PERMISSIONS: RemoteViewerPermissions = {
+  control: true,
+  clipboard: true,
+  fileTransfer: true,
+  powerActions: false,
+};
+
+export function isRemoteViewerPermissions(value: unknown): value is RemoteViewerPermissions {
+  return isDynamicRecord(value) && REMOTE_VIEWER_PERMISSION_NAMES.every((name) => typeof value[name] === "boolean");
+}
+
+export function remoteViewerPermissionsOrDefault(value: unknown): RemoteViewerPermissions {
+  return isRemoteViewerPermissions(value) ? { ...value } : { ...DEFAULT_REMOTE_VIEWER_PERMISSIONS };
+}
+
 export interface RemoteControlPolicy {
   access: RemoteControlAccess;
   askOnHost: boolean;
+  viewerPermissions: RemoteViewerPermissions;
 }
 
-export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = { access: "members", askOnHost: false };
+export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = {
+  access: "members",
+  askOnHost: false,
+  viewerPermissions: DEFAULT_REMOTE_VIEWER_PERMISSIONS,
+};
 
 export function isRemoteControlAccess(value: unknown): value is RemoteControlAccess {
   return isOneOf(REMOTE_CONTROL_ACCESS_LEVELS, value);

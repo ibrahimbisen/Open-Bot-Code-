@@ -48,7 +48,7 @@ export const Gallery: Story = {
           <LanguageRow />
         </SettingsSection>
         <SettingsSection title="Language, disabled">
-          <LanguageRow initial="ja" disabled />
+          <LanguageRow initial="tr" disabled />
         </SettingsSection>
       </div>
     </main>
@@ -60,7 +60,7 @@ export const Expanded: Story = {
     <main class="foundation-story">
       <div class="settings-story-panel">
         <SettingsSection title="Language">
-          <LanguageRow initial="ja" />
+          <LanguageRow initial="tr" />
         </SettingsSection>
       </div>
     </main>

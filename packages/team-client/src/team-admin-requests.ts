@@ -37,6 +37,7 @@ import {
   type BrowserProfileSummary,
   type BrowserProxyList,
   type BrowserProxySummary,
+  type BrowserTabLimits,
   type CacheExpiryCompactionSetting,
   type CancelMcpSignInInput,
   type ChannelFolderChange,
@@ -69,6 +70,7 @@ import {
   decodeBrowserProfileSummary,
   decodeBrowserProxyList,
   decodeBrowserProxySummary,
+  decodeBrowserTabLimits,
   decodeChannelFolderChangeFromMain,
   decodeChannelFolderListFromMain,
   decodeChannelStorageUsage,
@@ -114,6 +116,7 @@ import {
   decodeMcpSignInStates,
   decodeMcpSignInStatus,
   decodeMcpTestResult,
+  decodeProjectScaffoldSetting,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -195,6 +198,7 @@ import {
   type PasswordManagerConnectInput,
   type PasswordManagerId,
   type PasswordManagerStatus,
+  type ProjectScaffoldSetting,
   type PromptCacheTtl,
   type PromptCacheTtlSetting,
   type ProviderAccountCodeLoginStart,
@@ -324,6 +328,7 @@ import {
 import { BITWARDEN_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/bitwarden-connector-v1";
 import { BROWSER_PROFILES_ROUTES } from "@codebot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_PROXIES_ROUTES } from "@codebot/contracts/team-protocol/browser-proxies-v1";
+import { BROWSER_TAB_LIMITS_ROUTES } from "@codebot/contracts/team-protocol/browser-tab-limits-v1";
 import { BROWSING_MEMORY_ROUTES } from "@codebot/contracts/team-protocol/browsing-memory-v1";
 import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
@@ -373,6 +378,7 @@ import { MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-re
 import { MODEL_VISIBILITY_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@codebot/contracts/team-protocol/password-managers-v1";
+import { PROJECT_SCAFFOLD_ROUTES } from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@codebot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_ROUTES } from "@codebot/contracts/team-protocol/provider-account-keys-v1";
@@ -1023,6 +1029,32 @@ export function setHostBrowsingMemory(
   enabled: boolean,
 ): Effect.Effect<HostBrowsingMemory, TeamAdminRequestError> {
   return adminCall(() => request("POST", BROWSING_MEMORY_ROUTES.update, decodeHostBrowsingMemory, { enabled }));
+}
+
+export function getHostBrowserTabLimits(
+  request: TeamApiRequest,
+): Effect.Effect<BrowserTabLimits, TeamAdminRequestError> {
+  return adminCall(() => request("POST", BROWSER_TAB_LIMITS_ROUTES.settings, decodeBrowserTabLimits, {}));
+}
+
+export function setHostBrowserTabLimits(
+  request: TeamApiRequest,
+  limits: BrowserTabLimits,
+): Effect.Effect<BrowserTabLimits, TeamAdminRequestError> {
+  return adminCall(() => request("POST", BROWSER_TAB_LIMITS_ROUTES.update, decodeBrowserTabLimits, { ...limits }));
+}
+
+export function getHostProjectScaffold(
+  request: TeamApiRequest,
+): Effect.Effect<ProjectScaffoldSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", PROJECT_SCAFFOLD_ROUTES.settings, decodeProjectScaffoldSetting, {}));
+}
+
+export function setHostProjectScaffold(
+  request: TeamApiRequest,
+  setting: ProjectScaffoldSetting,
+): Effect.Effect<ProjectScaffoldSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", PROJECT_SCAFFOLD_ROUTES.update, decodeProjectScaffoldSetting, { ...setting }));
 }
 
 export function getHostAgentAccess(request: TeamApiRequest): Effect.Effect<AgentAccessSnapshot, TeamAdminRequestError> {

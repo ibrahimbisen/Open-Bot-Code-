@@ -1,4 +1,9 @@
-import { DEFAULT_REMOTE_CONTROL_POLICY, isRemoteControlAccess, type RemoteControlPolicy } from "@codebot/contracts/ipc";
+import {
+  DEFAULT_REMOTE_CONTROL_POLICY,
+  isRemoteControlAccess,
+  type RemoteControlPolicy,
+  remoteViewerPermissionsOrDefault,
+} from "@codebot/contracts/ipc";
 import { isBoolean, isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { PreferenceStore } from "./preference-file";
 
@@ -13,7 +18,11 @@ export function createRemoteControlPolicyStore(path: string): RemoteControlPolic
       parsed.version === 1 &&
       isRemoteControlAccess(parsed.access) &&
       isBoolean(parsed.askOnHost)
-        ? { access: parsed.access, askOnHost: parsed.askOnHost }
+        ? {
+            access: parsed.access,
+            askOnHost: parsed.askOnHost,
+            viewerPermissions: remoteViewerPermissionsOrDefault(parsed.viewerPermissions),
+          }
         : null,
   });
 }

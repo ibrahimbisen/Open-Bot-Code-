@@ -197,6 +197,7 @@ export interface AgentSettingsPanelProps {
   detailOpen?: boolean;
   children?: JSX.Element;
   onUpdateAgent: (agentId: string, updates: Omit<UpdateAgentInput, "agentId">) => Promise<void>;
+  onConfirmModelChange?: ((provider: AgentProviderId, model: AgentModelId) => Promise<boolean>) | undefined;
   onUpdateRuntimeSettings: (
     agentId: string,
     settings: AgentRuntimeSettings,
@@ -769,6 +770,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       reasoningEffort: draft.runtime.reasoningEffort,
     };
     const agentId = props.agent.id;
+    if (props.onConfirmModelChange && !(await props.onConfirmModelChange(nextProvider, nextModel))) return;
+    if (disposed || props.agent.id !== agentId) return;
     const preferred = preferredEffort ?? previous.reasoningEffort;
     const settings: AgentRuntimeSettings = {
       model: nextModel,

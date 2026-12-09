@@ -1,4 +1,4 @@
-import { agentProviderDescriptor } from "@codebot/contracts/agent-providers";
+import { NEW_AGENT_MODEL, NEW_AGENT_PROVIDER } from "@codebot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import type {
   AccountUsage,
@@ -128,8 +128,8 @@ export function createFirstAgentDraft(random: () => number = Math.random): First
     avatarSeed: FIRST_AGENT_AVATAR_SEEDS[index] ?? "first-bot",
     avatarHue: null,
     suggestionId: null,
-    provider: "codex",
-    model: agentProviderDescriptor("codex").defaultModel,
+    provider: NEW_AGENT_PROVIDER,
+    model: NEW_AGENT_MODEL,
   };
 }
 

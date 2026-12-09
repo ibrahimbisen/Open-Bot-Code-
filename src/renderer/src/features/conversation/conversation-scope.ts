@@ -397,7 +397,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const result = await save?.catch(() => null);
       if (result?.saved === true) return "saved";
     }
-    return sendCardReplyNow(reply, target) ? "sent" : null;
+    return (await sendCardReplyNow(reply, target)) ? "sent" : null;
   }
   const skills = createSkillsStore({ props, settingsOpen });
   const { installedSkills, installedSkillsLoadFailed } = skills;
@@ -1400,7 +1400,7 @@ export function createConversationViewScope(props: ConversationProps) {
     viewIsMounted,
     saveAgentPatch,
   });
-  const { updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
+  const { modelChangeConfirmed, updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
   let scrollElement: HTMLDivElement | undefined;
   let virtualRoot: HTMLDivElement | undefined;
   let agentActivitySlot: HTMLDivElement | undefined;
@@ -2941,6 +2941,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openAgentSettingRow,
     handleAgentSettingRowRequest,
     routineSettingsRequest,
+    modelChangeConfirmed,
     updateRuntimeSettings,
     scheduleUnreadDividerVisibilityUpdate,
     screenOpen,

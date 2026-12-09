@@ -5,20 +5,8 @@ import { type SiteChrome, siteText } from "./site-text";
 
 export const SITE_OPEN_GRAPH_LOCALES: Record<SiteLocale, string> = {
   en: "en_US",
-  ar: "ar_AR",
-  de: "de_DE",
-  es: "es_ES",
-  fr: "fr_FR",
-  he: "he_IL",
-  it: "it_IT",
-  ja: "ja_JP",
-  ko: "ko_KR",
-  nl: "nl_NL",
-  pl: "pl_PL",
-  pt: "pt_BR",
   ru: "ru_RU",
   tr: "tr_TR",
-  zh: "zh_CN",
 };
 
 export function siteLocale(locale: TranslatedLocale): SiteLocale {

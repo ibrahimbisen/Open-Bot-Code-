@@ -177,6 +177,20 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               label={i18n.t("settings.keepRemoteSessions.title")}
               description={i18n.t("settings.keepRemoteSessions.description")}
             />
+            <SwitchField
+              data-settings-row="settings.remoteFileTransfer.title"
+              checked={props.value.remoteFileTransfer}
+              onChange={(checked) => props.onUpdateSetting("remoteFileTransfer", checked)}
+              label={i18n.t("settings.remoteFileTransfer.title")}
+              description={i18n.t("settings.remoteFileTransfer.description")}
+            />
+            <SwitchField
+              data-settings-row="settings.remoteDesktopCopy.title"
+              checked={props.value.remoteDesktopCopy}
+              onChange={(checked) => props.onUpdateSetting("remoteDesktopCopy", checked)}
+              label={i18n.t("settings.remoteDesktopCopy.title")}
+              description={i18n.t("settings.remoteDesktopCopy.description")}
+            />
             <Show when={props.value.quitGuard}>
               {(quitGuard) => (
                 <Item data-settings-row="settings.quitGuard.title" class="settings-modal-row">

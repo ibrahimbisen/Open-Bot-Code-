@@ -23,6 +23,7 @@ import type {
 import {
   isRemoteControlAccess,
   type RemoteControlPolicy,
+  remoteViewerPermissionsOrDefault,
   SERVER_MUTE_DURATIONS_MS,
   SERVER_NOTIFICATION_LEVELS,
 } from "@codebot/contracts/ipc";
@@ -242,7 +243,11 @@ export function parseSetServerNotificationLevel(value: unknown): SetServerNotifi
 export function parseRemoteControlPolicy(value: unknown): RemoteControlPolicy {
   if (!isObject(value) || !isRemoteControlAccess(value.access) || !isBoolean(value.askOnHost))
     throw new Error("Invalid remote control policy.");
-  return { access: value.access, askOnHost: value.askOnHost };
+  return {
+    access: value.access,
+    askOnHost: value.askOnHost,
+    viewerPermissions: remoteViewerPermissionsOrDefault(value.viewerPermissions),
+  };
 }
 
 export function parseRemoteDesktopSetupAction(value: unknown): RemoteDesktopSetupAction {

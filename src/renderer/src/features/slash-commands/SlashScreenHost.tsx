@@ -5,6 +5,7 @@ import { useText } from "@codebot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { useAgents } from "../agents/agents-context";
+import { confirmModelChange } from "../model-confirm/model-confirm-state";
 import { closeSlashScreen, slashScreenRequest } from "./slash-screen-state";
 
 type LoadState = "loading" | "ready" | "failed";
@@ -77,6 +78,7 @@ function SlashScreen(props: { request: NonNullable<ReturnType<typeof slashScreen
     void run(
       id,
       async () => {
+        if (!(await confirmModelChange(current.name, target.name))) return;
         await updateAgent(current.id, { model: id, ...effort });
         closeSlashScreen();
       },

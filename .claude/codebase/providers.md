@@ -195,7 +195,7 @@
 
 ### Claude auth and environment
 
-- `claudeAgentEnvironment` (provider-drivers.ts ~496): sets `ENABLE_PROMPT_CACHING_1H=1` when the cache TTL is `1h`. Sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` when a compact window is set. Adds account and provider env.
+- `claudeAgentEnvironment` (provider-drivers.ts ~496): sets `ENABLE_PROMPT_CACHING_1H=1` when the cache TTL is `1h`. Sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` when a compact window is set. `claudeSubagentDefaults` sets `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` (not with `ANTHROPIC_BASE_URL`) and `CLAUDE_CODE_SUBAGENT_EFFORT=medium` when no env sets them. Adds account and provider env.
 - `claudeFallbackApiKey` (~513): uses the Claude key from the key store only when there is no account environment, and no own `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` variable.
 - `#readAuthStatusEffect` (claude-client.ts ~1405) and `readClaudeStoredSignIn` (claude-stored-sign-in.ts ~215) decide the sign-in state. A settings file with `apiKeyHelper` or auth env overrides the stored login.
 

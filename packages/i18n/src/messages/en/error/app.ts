@@ -4,6 +4,7 @@ export const messages = defineMessages("error.app", {
   "error.app.externalLinkProtocol": "Only HTTP(S) links can open in the external browser.",
   "error.app.notificationsUnsupported": "This system does not support desktop notifications.",
   "error.app.notificationSettingsMissing": "This system has no notification settings page.",
+  "error.app.messageNotSent": "The message was not sent.",
   "error.app.notReady": "OpenBot Code is not ready.",
   "error.app.macSecureStorageUnavailable": "macOS secure storage is unavailable.",
   "error.app.secretStorageUnavailable": "System secret storage is unavailable.",

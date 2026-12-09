@@ -66,6 +66,7 @@
   align-items: center;
 }
 
+.remote-desktop-sound-button,
 .remote-desktop-back-button,
 .remote-desktop-disconnect-button {
   flex: 0 0 auto;
@@ -110,6 +111,31 @@
 
 .remote-desktop-display-select-content {
   z-index: calc(var(--codebot-layer-toast) + 1);
+}
+
+.remote-desktop-quality-controls {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: 8px;
+}
+
+.remote-desktop-quality-select {
+  width: min(128px, 16vw);
+  min-width: 96px;
+  flex: 0 0 auto;
+  font-size: var(--codebot-text-sm);
+}
+
+.remote-desktop-quality-detail {
+  overflow: hidden;
+  color: var(--codebot-text-muted);
+  font-size: var(--codebot-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .remote-desktop-overlay {
@@ -211,4 +237,143 @@
   border: 1px solid var(--codebot-bg-sidebar);
   border-radius: var(--codebot-radius-pill);
   background: var(--codebot-success);
+}
+
+.remote-desktop-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--codebot-accent-solid, currentColor);
+  background: var(--codebot-bg-overlay);
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.remote-transfer-panel {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 12px;
+  z-index: 3;
+  display: flex;
+  width: min(320px, calc(100% - 24px));
+  max-height: 50%;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--codebot-border);
+  border-radius: var(--codebot-radius-lg);
+  background: var(--codebot-bg-elevated, var(--codebot-bg-canvas));
+  padding: 10px;
+  font-size: var(--codebot-text-sm);
+}
+
+.remote-transfer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.remote-transfer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-transfer-status {
+  grid-column: 1 / -1;
+  color: var(--codebot-text-muted);
+  font-size: var(--codebot-text-xs);
+}
+
+.remote-transfer-failed .remote-transfer-status {
+  color: var(--codebot-danger, var(--codebot-text-muted));
+}
+
+.remote-transfer-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--codebot-radius-pill);
+  background: var(--codebot-border);
+}
+
+.remote-transfer-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--codebot-accent-solid, currentColor);
+}
+
+.remote-desktop-action-notice {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--codebot-text-muted);
+  font-size: var(--codebot-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-desktop-recording-indicator {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  color: var(--codebot-danger);
+  font-size: var(--codebot-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.remote-desktop-recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--codebot-radius-pill);
+  background: var(--codebot-danger);
+  animation: remote-desktop-recording-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes remote-desktop-recording-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remote-desktop-recording-dot {
+    animation: none;
+  }
+}
+
+.remote-desktop-record-button[aria-pressed="true"] {
+  color: var(--codebot-danger);
+}
+
+.remote-desktop-actions-trigger {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--codebot-radius-sm, 6px);
+  background: transparent;
+  color: var(--codebot-text-muted);
+}
+
+.remote-desktop-actions-trigger:hover:not(:disabled),
+.remote-desktop-actions-trigger:focus-visible:not(:disabled),
+.remote-desktop-actions-trigger[aria-expanded="true"] {
+  background: var(--codebot-bg-hover, var(--codebot-border));
+  color: var(--codebot-text-primary);
+}
+
+.remote-desktop-actions-trigger:disabled {
+  opacity: 0.5;
+}
+
+.remote-desktop-actions-menu {
+  z-index: calc(var(--codebot-layer-toast) + 1);
 }

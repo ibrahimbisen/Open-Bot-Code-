@@ -46,6 +46,8 @@ export interface GeneralSettingsValue {
   agentDefaults: AgentDefaults;
   agentMemoryLimit: AgentMemoryLimit;
   keepRemoteSessions: boolean;
+  remoteFileTransfer: boolean;
+  remoteDesktopCopy: boolean;
   soundFeedback: boolean;
   soundTheme: SoundTheme;
   autoDownloadUpdates: boolean;
@@ -79,6 +81,8 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   agentDefaults: DEFAULT_AGENT_DEFAULTS,
   agentMemoryLimit: DEFAULT_AGENT_MEMORY_LIMIT,
   keepRemoteSessions: true,
+  remoteFileTransfer: false,
+  remoteDesktopCopy: true,
   soundFeedback: false,
   soundTheme: "default",
   autoDownloadUpdates: true,

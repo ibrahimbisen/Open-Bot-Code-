@@ -1,4 +1,10 @@
-import { type AgentProviderId, OPENCODE_DEFAULT_FREE_MODEL } from "./agent-providers";
+import {
+  type AgentProviderId,
+  NEW_AGENT_MODEL,
+  NEW_AGENT_PROVIDER,
+  newAgentModel,
+  OPENCODE_DEFAULT_FREE_MODEL,
+} from "./agent-providers";
 import type { AgentModelId, AgentReasoningEffort } from "./ipc-agent-identity";
 
 export interface DevelopmentDefault {
@@ -8,8 +14,8 @@ export interface DevelopmentDefault {
 }
 
 export const DEVELOPMENT_CLAUDE_DEFAULT: DevelopmentDefault = {
-  provider: "claude",
-  model: "claude-haiku-5-5",
+  provider: NEW_AGENT_PROVIDER,
+  model: NEW_AGENT_MODEL,
   reasoningEffort: "medium",
 };
 export const DEVELOPMENT_FREE_DEFAULT: DevelopmentDefault = {
@@ -36,7 +42,10 @@ export function developmentStartingModel<Option extends DevelopmentModelOption>(
 }): { provider: AgentProviderId; model: Option } | null {
   if (!input.enabled) return null;
   for (const candidate of DEVELOPMENT_DEFAULTS) {
-    const listed = input.models.find((model) => model.provider === candidate.provider && model.id === candidate.model);
+    const listed =
+      candidate.provider === NEW_AGENT_PROVIDER
+        ? newAgentModel(input.models)
+        : input.models.find((model) => model.provider === candidate.provider && model.id === candidate.model);
     if (!listed || !input.providerAvailable(candidate.provider)) continue;
     const model = listed.supportedReasoningEfforts.includes(candidate.reasoningEffort)
       ? { ...listed, defaultReasoningEffort: candidate.reasoningEffort }

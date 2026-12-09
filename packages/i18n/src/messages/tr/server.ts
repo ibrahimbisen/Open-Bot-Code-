@@ -310,10 +310,30 @@ export const messages = {
   "server.settings.skillLearningAsk": "Önce sor",
   "server.settings.skillLearningOff": "Kapalı",
   "server.settings.skillLearningLoadFailed": "Beceri öğrenme ayarı yüklenemedi.",
+  "server.settings.browserTabsCard": "Tarayıcı sekmeleri",
+  "server.settings.tabsPerAgent": "Ajan başına sekme",
+  "server.settings.tabsPerAgentDescription":
+    "Bir ajanın tüm sohbetlerinde toplam açabileceği en fazla tarayıcı sekmesi. Bir web sitesi ayrıca bir oturum açma veya açılır pencere açabilir. Sizin açtığınız sekmeler sayılmaz.",
+  "server.settings.closeIdleTabs": "Boştaki sekmeleri kapat",
+  "server.settings.closeIdleTabsDescription":
+    "Her 5 dakikada bir, 5 dakikadır boşta olan ajan sekmelerini kapatır. Çalışan bir ajanın kullandığı sekme 15 dakika sonra kapanır. Sizin açtığınız sekmeler listede kalır, ancak sayfaları bellekten kaldırılır.",
+  "server.settings.browserTabLimitsLoadFailed": "Tarayıcı sekmesi ayarları yüklenemedi.",
   "server.settings.browsingMemory": "Gezinmemden öğren",
   "server.settings.browsingMemoryDescription":
     "Bir ajanın tarayıcısını kontrol ettiğinizde, ajan kullandığınız sayfalardan ve düğmelerden sitelerin nasıl çalıştığını öğrenir. Yazdığınız metin saklanmaz.",
   "server.settings.browsingMemoryLoadFailed": "Gezinme ayarı yüklenemedi.",
+  "server.settings.projectFilesCard": "Proje dosyaları",
+  "server.settings.projectTemplate": "Proje şablonu",
+  "server.settings.projectTemplateDescription":
+    "CLAUDE.md dosyasını ve .claude klasörünü, ikisi de olmayan bir proje klasörüne kopyala. Ajanın kendi klasörüne yalnızca .claude klasörü kopyalanır. Var olan dosyalar asla değiştirilmez.",
+  "server.settings.projectTemplateFolder": "Şablon klasörü",
+  "server.settings.projectTemplateFolderDescription":
+    "Bu sunucuda CLAUDE.md ve .claude klasörü içeren bir klasör. Yerleşik şablonu kullanmak için boş bırakın.",
+  "server.settings.projectTemplateFolderPlaceholder": "Yerleşik şablon",
+  "server.settings.fileMap": "Dosya haritası",
+  "server.settings.fileMapDescription":
+    "Ajanların dosyaları daha hızlı bulması için her projenin dosyalarının kısa bir listesini {path} içinde tut.",
+  "server.settings.projectFilesLoadFailed": "Proje dosyası ayarları yüklenemedi.",
   "server.settings.remoteOnline": "Ana makine çevrim içi. Yayımlama sahibi tarafından kontrol edilir.",
   "server.settings.remoteOffline": "Ana makine çevrim dışı. Yayımlama sahibi tarafından kontrol edilir.",
   "server.settings.reachable": "Çevrim içi erişilebilir. Yalnızca davet edilen kişiler oturum açabilir.",
@@ -469,6 +489,17 @@ export const messages = {
   "server.desktop.askLabel": "Bu bilgisayarda sor",
   "server.desktop.askDescription":
     "Her oturum, bu bilgisayarın başındaki bir kişi izin verene kadar bekler. 30 saniye içinde yanıt gelmezse OpenBot Code oturumu reddeder.",
+  "server.desktop.permControl": "Fare ve klavye",
+  "server.desktop.permControlDescription":
+    "İzleyiciler bu bilgisayarda tıklayıp yazabilir. Kapalıyken yalnızca izlerler.",
+  "server.desktop.permClipboard": "Pano",
+  "server.desktop.permClipboardDescription":
+    "İzleyiciler kendi bilgisayarları ile bu bilgisayar arasında metin kopyalayıp yapıştırabilir.",
+  "server.desktop.permFileTransfer": "Dosya aktarımı",
+  "server.desktop.permFileTransferDescription": "İzleyiciler bu bilgisayara dosya gönderebilir.",
+  "server.desktop.permPower": "Kilitle ve yeniden başlat",
+  "server.desktop.permPowerDescription":
+    "İzleyiciler ekranı kilitleyebilir ve bu bilgisayarı yeniden başlatabilir. Varsayılan olarak kapalı.",
   "server.desktop.activeTitle": "Etkin uzak masaüstü oturumları: {active}",
   "server.desktop.activeDescription": "Her oturumu hemen sonlandırır. Üyeler yeniden isteyebilir.",
   "server.desktop.stopAll": "Tüm uzaktan kontrolü durdur",

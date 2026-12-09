@@ -3,9 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "Gezgin",
-  "explorer.pane.files": "Dosyalar",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "Gezgin görünümleri",
   "explorer.pane.close": "Gezgini kapat",
   "explorer.pane.backToList": "Listeye dön",
   "explorer.tree.label": "Dosya ağacı",
@@ -38,7 +36,8 @@ export const messages = {
   "explorer.tree.renameLabel": "Yeni ad",
   "explorer.tree.newFileLabel": "Yeni dosyanın adı",
   "explorer.tree.newFolderLabel": "Yeni klasörün adı",
-  "explorer.pane.changes": "Değişiklikler",
+  "explorer.pane.changesAndGit": "Değişiklikler & Git",
+  "explorer.pane.closeGit": "Değişiklikleri ve Git'i kapat",
   "explorer.chat.label": "Bu sohbetteki değişiklikler",
   "explorer.chat.title": "Bu sohbette değişenler",
   "explorer.chat.empty": "Bu sohbette henüz hiçbir dosya değişmedi.",

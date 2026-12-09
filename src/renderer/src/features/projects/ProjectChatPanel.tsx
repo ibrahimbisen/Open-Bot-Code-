@@ -29,6 +29,7 @@ import { latestVisibleAgentMessageId } from "../conversation/conversation-read-s
 import { stepDetailsLoader } from "../conversation/step-details-loader";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { useTurnTrace } from "../conversation/turn-trace";
+import { confirmChatModel } from "../model-confirm/model-confirm-state";
 import { useServers } from "../servers/servers-context";
 import { createSlashCommandsFor } from "../slash-commands/slash-commands-source";
 import { ProjectModelPicker } from "./ProjectModelPicker";
@@ -114,7 +115,12 @@ function PanelHeader(props: {
       <Show when={props.working}>
         <Spinner class="project-panel-spinner" />
       </Show>
-      <ProjectModelPicker runtime={props.runtime} label={t("panel.header.model")} onChange={props.onRuntime} />
+      <ProjectModelPicker
+        runtime={props.runtime}
+        label={t("panel.header.model")}
+        confirmName={agentName()?.name ?? props.title}
+        onChange={props.onRuntime}
+      />
       <Show when={projectSlots.chatFileTree !== undefined}>
         <IconButton
           label={t("panel.header.files")}
@@ -152,6 +158,20 @@ function useRuntimeFor(
   };
 }
 
+function useConfirmRuntime(): (agentId: string, runtime: ProjectRuntime) => Promise<boolean> {
+  const agents = useAgents();
+  const { activeServerId } = useServers();
+  return (agentId, runtime) => {
+    const option = agents
+      .modelOptions()
+      .find((candidate) => candidate.provider === runtime.provider && candidate.id === runtime.model);
+    const name = agents.agentList().find((agent) => agent.id === agentId)?.name ?? "";
+    return runtime.model
+      ? confirmChatModel(activeServerId(), agentId, name, runtime, option?.name ?? runtime.model)
+      : Promise.resolve(true);
+  };
+}
+
 function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParams; project: ProjectSummary }) {
   const { t } = useText();
   const projects = useProjects();
@@ -165,6 +185,7 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
     () => undefined,
   );
   const runtime = () => runtimeChoice() ?? defaultRuntime();
+  const confirmRuntime = useConfirmRuntime();
   const [sending, setSending] = createSignal(false);
   const [treeOpen, setTreeOpen] = createSignal(false);
   const draftKey = `draft:${props.api.id}`;
@@ -174,7 +195,7 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
 
   async function send(text: string): Promise<boolean> {
     const agent = chosenAgent();
-    if (!agent || sending()) return false;
+    if (!agent || sending() || !(await confirmRuntime(agent, runtime()))) return false;
     setSending(true);
     const chat = await projects.startChat({
       projectId: props.project.id,
@@ -263,6 +284,7 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
   );
   const [treeOpen, setTreeOpen] = createSignal(false);
   const runtime = useRuntimeFor(() => props.project, agentId, chat);
+  const confirmRuntime = useConfirmRuntime();
   const agents = useAgents();
   const profile = () => agents.agentList().find((agent) => agent.id === agentId());
   const [visible, setVisible] = createSignal(props.api.isVisible);
@@ -344,7 +366,7 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
 
   async function send(text: string): Promise<boolean> {
     const current = task();
-    if (!current) return false;
+    if (!current || !(await confirmRuntime(agentId(), runtime()))) return false;
     if (current.state === "closed" && !(await tasks.reopenTask(agentId(), current.id))) return false;
     const sent = await tasks.sendToTask(agentId(), current.id, text);
     if (sent && (projects.state.drafts[taskId()] ?? "").trim() === text) projects.setDraft(taskId(), "");

@@ -1,4 +1,4 @@
-import type { AgentProviderRef } from "@codebot/contracts/agent-providers";
+import { type AgentProviderRef, isOpusModel } from "@codebot/contracts/agent-providers";
 import { leadingAddress } from "@codebot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
@@ -31,7 +31,8 @@ import {
 import { isAgentTaskActive } from "@codebot/team-client/agent-tasks";
 import { retryOperationIds } from "@codebot/team-client/retry-operation-id";
 import { approvalIsCut } from "@codebot/team-client/runtime-attention";
-import type { AgentMessage, ComposerAgent } from "@codebot/ui/data";
+import { findModelOption } from "@codebot/ui/components/provider-accounts";
+import type { AgentMessage, AgentProfile, ComposerAgent } from "@codebot/ui/data";
 import {
   AgentDock,
   type AgentDockChatAnswers,
@@ -80,6 +81,7 @@ import { latestVisibleAgentMessageId } from "../conversation/conversation-read-s
 import { createAgentMessageDeleteAccess, desktopAgentMessageDeleteAccess } from "../conversation/message-delete-access";
 import { narrationRows, placeTurnRowsByTime } from "../conversation/narration-rows";
 import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
+import { type AgentModelRef, chatModelAgent, confirmChatAgents } from "../model-confirm/model-confirm-state";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
@@ -192,6 +194,15 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const shown = agentThreads.activeId(agentId);
     return agentTasks.snapshot(agentId)?.tasks.find((task) => task.id === shown);
   };
+  const modelName = (runtime: AgentModelRef) =>
+    findModelOption(modelOptions(), agentStatus().providers, runtime.provider, runtime.model)?.name;
+  const confirmModels = (receives: (agent: AgentProfile) => boolean) =>
+    confirmChatAgents(
+      serverId,
+      agentList()
+        .filter(receives)
+        .map((agent) => chatModelAgent(agent, modelName)),
+    );
   const draftShown = (agentId: string) => agentThreads.activeId(agentId) === DRAFT_THREAD_ID;
   const threadSendIds = retryOperationIds(() => crypto.randomUUID());
   const threadMessages = (agentId: string, thread: AgentTask): AgentMessage[] => {
@@ -697,6 +708,10 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   return {
     agents: agentList,
+    confirmModelOf: (agent: AgentProfile): string | undefined => {
+      const chat = chatModelAgent(agent, modelName);
+      return isOpusModel(chat.model) ? undefined : chat.modelName;
+    },
     seats,
     available,
     availableChannels,
@@ -726,6 +741,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       agentThreads.startNew(agentId);
     },
     async sendToAgent(agentId: string, text: string): Promise<AgentDockSendResult> {
+      if (!(await confirmModels((agent) => agent.id === agentId))) return { error: t("error.app.messageNotSent") };
       if (draftShown(agentId)) {
         const started = await agentThreads.sendDraft(agentId, text, []);
         return started ? { messageId: crypto.randomUUID() } : { error: t("conversation.threads.error.start") };
@@ -810,6 +826,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       failed(answerKey("usage-limit", agentId, usageLimitAsk(agentId)?.resetsAt ?? ""));
     },
     async sendToChannel(channelId: string, text: string): Promise<AgentDockSendResult> {
+      const mention = leadingAddress(text).mentions[0]?.id;
+      const members = new Set(
+        channels.state.channels.find((channel) => channel.id === channelId)?.members.map((member) => member.agentId),
+      );
+      if (!(await confirmModels((agent) => (mention ? agent.id === mention : members.has(agent.id)))))
+        return { error: t("error.app.messageNotSent") };
       const sequenceBefore = channelPage(channelId)?.throughSequence ?? 0;
       const operationId =
         failedSend && failedSend.channelId === channelId && failedSend.text === text
@@ -930,9 +952,15 @@ function ScreenAgentDock(props: { serverId: string }) {
                   temporary: seat.temporary === true,
                 },
         ),
-      available: dock.available().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      available: dock
+        .available()
+        .slice(0, INPUT_LIMITS.agents)
+        .map((agent) => dockAgent(agent)),
       availableChannels: dock.availableChannels().slice(0, AGENT_DOCK_LIMITS.channels).map(plainChannel),
-      agents: dock.agents().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      agents: dock
+        .agents()
+        .slice(0, INPUT_LIMITS.agents)
+        .map((agent) => dockAgent(agent, dock.confirmModelOf(agent))),
       chats: openChats(dock.openSeat(), dock.chat, (seat) =>
         seat.kind === "channel" ? dock.channelMessages() : dock.agentMessages(seat.id),
       ),
@@ -1042,8 +1070,9 @@ function ScreenAgentDock(props: { serverId: string }) {
   return null;
 }
 
-function dockAgent(agent: ComposerAgent): AgentDockAgent {
+function dockAgent(agent: ComposerAgent, confirmModel?: string): AgentDockAgent {
   return {
+    ...(confirmModel === undefined ? {} : { confirmModel: confirmModel.slice(0, AGENT_DOCK_LIMITS.modelName) }),
     id: agent.id,
     name: agent.name.slice(0, INPUT_LIMITS.agentName),
     title: agent.title.slice(0, INPUT_LIMITS.agentTitle),

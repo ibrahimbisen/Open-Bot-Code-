@@ -17,6 +17,7 @@ export interface StoredBrowserTab {
   agentSession?: string;
   profile?: string;
   sharedThreadIds?: string[];
+  openedByAgent?: true;
 }
 
 export type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
@@ -177,6 +178,7 @@ function storedBrowserTab(value: unknown): StoredBrowserTab | null {
     ...(value.agentSession === undefined ? {} : { agentSession: value.agentSession }),
     ...(value.profile === undefined ? {} : { profile: value.profile }),
     ...(sharedThreadIds.length === 0 ? {} : { sharedThreadIds }),
+    ...(value.openedByAgent === true ? { openedByAgent: true as const } : {}),
   };
 }
 

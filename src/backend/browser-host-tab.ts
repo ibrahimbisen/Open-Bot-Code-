@@ -34,6 +34,7 @@ export interface BrowserHostTab {
   ownerThreadId: string | null;
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
+  openedByAgent?: true;
   revision: number;
   operations?: number;
   image?: { operation: number; url: string; taken: number };

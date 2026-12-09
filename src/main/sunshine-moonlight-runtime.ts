@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual, X509Certificate } from "node:crypto";
 import { createSocket } from "node:dgram";
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import https from "node:https";
 import { createServer as createTcpServer } from "node:net";
@@ -478,6 +478,24 @@ export class SunshineMoonlightRuntime {
     return false;
   });
 
+  readonly #viewerPlaysAudioEffect = Effect.fn("SunshineMoonlightRuntime.viewerPlaysAudio")(function* (
+    this: SunshineMoonlightRuntime,
+  ): Effect.fn.Return<boolean, RemoteDesktopOperationError> {
+    const player = join(
+      dirname(this.#options.paths.moonlightWebServer),
+      "static",
+      "stream",
+      "audio",
+      "audio_element.js",
+    );
+    return yield* desktopCall(() =>
+      access(player).then(
+        () => true,
+        () => false,
+      ),
+    );
+  });
+
   #softwareEncoderMarker(): string {
     return join(this.#options.stateDirectory, "sunshine-software-encoder");
   }
@@ -650,11 +668,12 @@ export class SunshineMoonlightRuntime {
     if (basePort === null) return yield* desktopFailure(new Error("Sunshine ports have not been allocated yet."));
     const directory = windowsShortPath(this.#options.stateDirectory);
     this.#softwareEncoder = this.#options.platform === "win32" && (yield* this.#softwareEncoderActiveEffect());
+    const viewerPlaysAudio = yield* this.#viewerPlaysAudioEffect();
     const values = [
       "sunshine_name = CodeBot Remote Desktop",
       `port = ${basePort}`,
       "upnp = disabled",
-      "stream_audio = disabled",
+      ...(viewerPlaysAudio ? [] : ["stream_audio = disabled"]),
       "origin_web_ui_allowed = pc",
       "address_family = ipv4",
       "bind_address = 127.0.0.1",
