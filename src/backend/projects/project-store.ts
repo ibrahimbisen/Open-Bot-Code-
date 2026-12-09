@@ -14,14 +14,10 @@ import {
 import { type DynamicRecord, isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "../codebot-database";
+import { type AreaStatements, areaStatements } from "../database/area-statements";
 import { deleteAggregateHistory } from "../database/database-core";
-import {
-  databaseRow,
-  databaseRows,
-  optionalStringColumn,
-  requiredNumberColumn,
-  requiredStringColumn,
-} from "../database/database-rows";
+import { optionalStringColumn, requiredNumberColumn, requiredStringColumn } from "../database/database-rows";
+import { projectsGoToRust } from "../database/projects-route";
 
 export type ProjectUnseenOutcome = "completed" | "failed";
 
@@ -68,24 +64,25 @@ function emptyProjectChatSettings(threadId: string): ProjectChatSettings {
 
 export class ProjectStore {
   readonly #database: CodeBotDatabase;
+  /** One catalogue statement on Rust (`db:projects.q`) or the same SQL on the TS connection. */
+  readonly #sql: AreaStatements;
 
   constructor(options: ProjectStoreOptions) {
     this.#database = options.database;
+    this.#sql = areaStatements(options.database, projectsGoToRust, "db:projects.q");
   }
 
   list(): ProjectSummary[] {
-    return databaseRows(
-      this.#database.connection.prepare(`${SELECT_PROJECT} ORDER BY created_at, project_id`).all(),
-    ).map(decodeProject);
+    return this.#sql.all("list", `${SELECT_PROJECT} ORDER BY created_at, project_id`, []).map(decodeProject);
   }
 
   get(projectId: string): ProjectSummary | null {
-    const row = databaseRow(this.#database.connection.prepare(`${SELECT_PROJECT} WHERE project_id = ?`).get(projectId));
+    const row = this.#sql.get("get", `${SELECT_PROJECT} WHERE project_id = ?`, [projectId]);
     return row ? decodeProject(row) : null;
   }
 
   count(): number {
-    const row = databaseRow(this.#database.connection.prepare("SELECT COUNT(*) AS count FROM cb_projects").get());
+    const row = this.#sql.get("count", "SELECT COUNT(*) AS count FROM cb_projects", []);
     return row ? requiredNumberColumn(row, "count") : 0;
   }
 
@@ -96,6 +93,17 @@ export class ProjectStore {
 
   create(project: ProjectSummary, operationId?: string): ProjectSummary {
     if (!isProjectSummary(project)) throw new Error("Invalid project record.");
+    const rust = projectsGoToRust(this.#database);
+    if (rust) {
+      const stored = rust.call<unknown>("db:projects.create", {
+        commandId: operationId === undefined ? `project-created:${project.id}` : createCommandId(operationId),
+        payloadJson: JSON.stringify({ project }),
+        occurredAt: project.createdAt,
+        project: projectRow(project),
+      });
+      if (!isDynamicRecord(stored) || !isString(stored.projectId)) throw new Error("Invalid project create result.");
+      return this.#require(stored.projectId);
+    }
     const result = this.#database.dispatch(
       operationId === undefined ? `project-created:${project.id}` : createCommandId(operationId),
       [
@@ -142,6 +150,18 @@ export class ProjectStore {
     const current = this.#require(projectId);
     const next: ProjectSummary = { ...current, ...change, updatedAt: new Date().toISOString() };
     if (!isProjectSummary(next)) throw new Error("Invalid project record.");
+    const rust = projectsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:projects.update", {
+        commandId: `${eventType}:${projectId}:${randomUUID()}`,
+        projectId,
+        eventType,
+        payloadJson: JSON.stringify({ change }),
+        occurredAt: next.updatedAt,
+        project: projectRow(next),
+      });
+      return this.#require(projectId);
+    }
     this.#database.dispatch(
       `${eventType}:${projectId}:${randomUUID()}`,
       [
@@ -184,6 +204,15 @@ export class ProjectStore {
 
   delete(projectId: string): void {
     if (!this.get(projectId)) return;
+    const rust = projectsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:projects.delete", {
+        commandId: `project-deleted:${projectId}:${randomUUID()}`,
+        projectId,
+        payloadJson: JSON.stringify({ projectId }),
+      });
+      return;
+    }
     this.#database.dispatch(
       `project-deleted:${projectId}:${randomUUID()}`,
       [
@@ -203,9 +232,7 @@ export class ProjectStore {
   }
 
   chat(threadId: string): ProjectChatSettings {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM cb_project_chats WHERE thread_id = ?").get(threadId),
-    );
+    const row = this.#sql.get("chat", "SELECT * FROM cb_project_chats WHERE thread_id = ?", [threadId]);
     return row ? decodeChat(row) : emptyProjectChatSettings(threadId);
   }
 
@@ -214,6 +241,21 @@ export class ProjectStore {
     const next: ProjectChatSettings = { ...current, ...change };
     if (sameChatSettings(current, next)) return current;
     const now = new Date().toISOString();
+    const rust = projectsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:projects.setChat", {
+        commandId: `project-chat-changed:${threadId}:${randomUUID()}`,
+        threadId,
+        payloadJson: JSON.stringify({ change }),
+        occurredAt: now,
+        now,
+        runtimeJson: next.runtime === null ? null : JSON.stringify(next.runtime),
+        archived: next.archived,
+        pinned: next.pinned,
+        unseenOutcome: next.unseenOutcome,
+      });
+      return next;
+    }
     this.#database.dispatch(
       `project-chat-changed:${threadId}:${randomUUID()}`,
       [
@@ -254,6 +296,15 @@ export class ProjectStore {
 
   forgetChats(threadIds: readonly string[]): void {
     if (threadIds.length === 0) return;
+    const rust = projectsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:projects.forgetChats", {
+        commandId: `project-chats-forgotten:${randomUUID()}`,
+        threadIds,
+        payloadJson: JSON.stringify({ threadIds }),
+      });
+      return;
+    }
     this.#database.dispatch(
       `project-chats-forgotten:${randomUUID()}`,
       [
@@ -274,15 +325,15 @@ export class ProjectStore {
   }
 
   chatsWithoutThread(): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT thread_id FROM cb_project_chats
+    return this.#sql
+      .all(
+        "chatsWithoutThread",
+        `SELECT thread_id FROM cb_project_chats
            WHERE thread_id NOT IN (SELECT thread_id FROM projection_agent_threads)
            ORDER BY thread_id LIMIT 500`,
-        )
-        .all(),
-    ).map((row) => requiredStringColumn(row, "thread_id"));
+        [],
+      )
+      .map((row) => requiredStringColumn(row, "thread_id"));
   }
 
   #require(projectId: string): ProjectSummary {
@@ -290,6 +341,27 @@ export class ProjectStore {
     if (!project) throw new Error(sourceText("error.project.notFound"));
     return project;
   }
+}
+
+/** The row of `cb_projects` as text columns, the way the SQL writes bind them (Rust takes it as it is). */
+function projectRow(project: ProjectSummary): Record<string, string | null> {
+  return {
+    id: project.id,
+    name: project.name,
+    color: project.color,
+    mainFolder: project.mainFolder,
+    additionalFoldersJson: JSON.stringify(project.additionalFolders),
+    accessLevel: project.accessLevel,
+    defaultRuntimeJson: project.defaultRuntime === null ? null : JSON.stringify(project.defaultRuntime),
+    replyRule: project.replyRule,
+    instructions: project.instructions,
+    agentIdsJson: JSON.stringify(project.agentIds),
+    agentWorkspacesJson: JSON.stringify(project.agentWorkspaces ?? {}),
+    ownerId: project.ownerId,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
+    archivedAt: project.archivedAt,
+  };
 }
 
 function createCommandId(operationId: string): string {

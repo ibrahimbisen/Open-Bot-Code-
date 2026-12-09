@@ -17,14 +17,15 @@ import {
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "../codebot-database";
+import { type AreaStatements, areaStatements } from "../database/area-statements";
 import { COLLAPSE_WHITESPACE_FUNCTION, LOWERCASE_FUNCTION } from "../database/database-core";
 import {
-  databaseRow,
   databaseRows,
   optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { projectsGoToRust } from "../database/projects-route";
 import { decodeProjectChatSettings, type ProjectChatSettings, type ProjectUnseenOutcome } from "./project-store";
 
 export interface ProjectChatRow {
@@ -88,6 +89,22 @@ const SEARCHED_MESSAGE = `COALESCE(json_extract(message.message_json, '$.deliver
   AND COALESCE(message.item_type, '') NOT LIKE '${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}%'
   AND COALESCE(message.item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'`;
 
+/** The message item types and prefixes that a text search skips (the Rust search builds the same filter from these). */
+const SEARCH_EXCLUDED_TYPES = [
+  "commentary",
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+  AGENT_WELCOME_ITEM_TYPE,
+  CHANNEL_RESUME_ITEM_TYPE,
+];
+const SEARCH_EXCLUDED_PREFIXES = [
+  SKILL_EVENT_ITEM_TYPE_PREFIX,
+  ROUTINE_EVENT_ITEM_TYPE_PREFIX,
+  ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX,
+  HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
+  MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
+  SETTING_LINK_ITEM_TYPE_PREFIX,
+];
+
 interface ListCursor {
   pinned: number;
   updatedAt: string;
@@ -96,9 +113,12 @@ interface ListCursor {
 
 export class ProjectChatQueries {
   readonly #database: CodeBotDatabase;
+  /** One catalogue statement on Rust (`db:projects.q`) or the same SQL on the TS connection. */
+  readonly #sql: AreaStatements;
 
   constructor(options: ProjectChatQueriesOptions) {
     this.#database = options.database;
+    this.#sql = areaStatements(options.database, projectsGoToRust, "db:projects.q");
   }
 
   page(
@@ -109,10 +129,10 @@ export class ProjectChatQueries {
   ): ProjectChatRowPage {
     if (agentIds.length === 0) return { rows: [], nextCursor: null };
     const after = cursor === undefined ? null : decodeListCursor(cursor);
-    const rows = databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
+    const rows = this.#sql
+      .all(
+        "cqPage",
+        `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
            WHERE ${PROJECT_CHAT}
              AND (? = 'include' OR COALESCE(chat.user_archived, 0) = ?)
              AND (? IS NULL
@@ -121,8 +141,7 @@ export class ProjectChatQueries {
                  AND (thread.updated_at < ? OR (thread.updated_at = ? AND thread.thread_id > ?))))
            ORDER BY COALESCE(chat.pinned, 0) DESC, thread.updated_at DESC, thread.thread_id
            LIMIT ?`,
-        )
-        .all(
+        [
           JSON.stringify(agentIds),
           archived,
           archived === "only" ? 1 : 0,
@@ -133,8 +152,9 @@ export class ProjectChatQueries {
           after?.updatedAt ?? "",
           after?.threadId ?? "",
           limit + 1,
-        ),
-    ).map(decodeChatRow);
+        ],
+      )
+      .map(decodeChatRow);
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
     return {
@@ -151,74 +171,74 @@ export class ProjectChatQueries {
   }
 
   chat(agentId: string, taskId: string): ProjectChatRow | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
+    const row = this.#sql.get(
+      "cqChat",
+      `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
            WHERE thread.agent_id = ? AND thread.routine_id IS NULL
              AND (thread.legacy_task_id = ? OR (thread.legacy_task_id IS NULL AND thread.thread_id = ?))`,
-        )
-        .get(agentId, taskId, taskId),
+      [agentId, taskId, taskId],
     );
     return row ? decodeChatRow(row) : null;
   }
 
   chatsOfThreads(threadIds: readonly string[]): ProjectChatRow[] {
     if (threadIds.length === 0) return [];
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
+    return this.#sql
+      .all(
+        "cqChatsOfThreads",
+        `SELECT ${CHAT_COLUMNS} FROM ${CHAT_SOURCE}
            WHERE thread.routine_id IS NULL AND thread.thread_id IN (SELECT value FROM json_each(?))`,
-        )
-        .all(JSON.stringify(threadIds)),
-    ).map(decodeChatRow);
+        [JSON.stringify(threadIds)],
+      )
+      .map(decodeChatRow);
   }
 
   counts(agentIds: readonly string[]): Map<string, number> {
     if (agentIds.length === 0) return new Map();
     return new Map(
-      databaseRows(
-        this.#database.connection
-          .prepare(
-            `SELECT thread.agent_id, COUNT(*) AS count FROM projection_agent_threads thread
+      this.#sql
+        .all(
+          "cqCounts",
+          `SELECT thread.agent_id, COUNT(*) AS count FROM projection_agent_threads thread
              WHERE ${PROJECT_CHAT} GROUP BY thread.agent_id`,
-          )
-          .all(JSON.stringify(agentIds)),
-      ).map((row) => [requiredStringColumn(row, "agent_id"), requiredNumberColumn(row, "count")]),
+          [JSON.stringify(agentIds)],
+        )
+        .map((row) => [requiredStringColumn(row, "agent_id"), requiredNumberColumn(row, "count")]),
     );
   }
 
   threadIds(agentIds: readonly string[]): string[] {
     if (agentIds.length === 0) return [];
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT thread_id FROM projection_agent_threads WHERE agent_id IN (SELECT value FROM json_each(?))")
-        .all(JSON.stringify(agentIds)),
-    ).map((row) => requiredStringColumn(row, "thread_id"));
+    return this.#sql
+      .all(
+        "cqThreadIds",
+        "SELECT thread_id FROM projection_agent_threads WHERE agent_id IN (SELECT value FROM json_each(?))",
+        [JSON.stringify(agentIds)],
+      )
+      .map((row) => requiredStringColumn(row, "thread_id"));
   }
 
   unseen(): ProjectUnseenChat[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT chat.thread_id, thread.agent_id, chat.unseen_outcome
+    return this.#sql
+      .all(
+        "cqUnseen",
+        `SELECT chat.thread_id, thread.agent_id, chat.unseen_outcome
            FROM cb_project_chats chat
            JOIN projection_agent_threads thread ON thread.thread_id = chat.thread_id
            WHERE chat.unseen_outcome IS NOT NULL AND chat.user_archived = 0 AND thread.routine_id IS NULL`,
-        )
-        .all(),
-    ).flatMap((row) => {
-      const outcome = requiredStringColumn(row, "unseen_outcome");
-      if (outcome !== "completed" && outcome !== "failed") return [];
-      return [
-        {
-          threadId: requiredStringColumn(row, "thread_id"),
-          agentId: requiredStringColumn(row, "agent_id"),
-          outcome,
-        },
-      ];
-    });
+        [],
+      )
+      .flatMap((row) => {
+        const outcome = requiredStringColumn(row, "unseen_outcome");
+        if (outcome !== "completed" && outcome !== "failed") return [];
+        return [
+          {
+            threadId: requiredStringColumn(row, "thread_id"),
+            agentId: requiredStringColumn(row, "agent_id"),
+            outcome,
+          },
+        ];
+      });
   }
 
   search(agentIds: readonly string[], query: string, cursor: string | undefined, limit: number): ProjectChatMatchPage {
@@ -236,10 +256,19 @@ export class ProjectChatQueries {
         ? `${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${text})) LIKE ? ESCAPE '\\'`
         : textMatch;
     const textParameters = terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern];
+    const searchArgs = [agents, pattern, agents, ...textParameters, limit + 1, offset];
+    const rust = projectsGoToRust(this.#database);
     const rows = databaseRows(
-      this.#database.connection
-        .prepare(
-          `WITH matches AS MATERIALIZED (
+      rust
+        ? rust.call("db:projects.chatSearch", {
+            args: searchArgs,
+            multipleTerms: terms.length > 1,
+            excludedTypes: SEARCH_EXCLUDED_TYPES,
+            excludedPrefixes: SEARCH_EXCLUDED_PREFIXES,
+          })
+        : this.#database.connection
+            .prepare(
+              `WITH matches AS MATERIALIZED (
              SELECT thread.thread_id AS match_thread_id, 'title' AS kind, NULL AS message_id, thread.title AS text,
                thread.updated_at AS at, 0 AS ordinal
              FROM projection_agent_threads thread
@@ -262,8 +291,8 @@ export class ProjectChatQueries {
            JOIN projection_agent_threads thread ON thread.thread_id = found.match_thread_id
            LEFT JOIN cb_project_chats chat ON chat.thread_id = thread.thread_id
            ORDER BY found.at DESC, found.kind DESC, found.ordinal DESC, found.match_thread_id, found.message_id`,
-        )
-        .all(agents, pattern, agents, ...textParameters, limit + 1, offset),
+            )
+            .all(...searchArgs),
     );
     const matches = rows.slice(0, limit).map((row): ProjectChatMatchRow => {
       const kind = requiredStringColumn(row, "kind");

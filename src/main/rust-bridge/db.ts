@@ -73,7 +73,7 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
   };
 }
 
-export type RustDbArea = "memory" | "roster" | "usage" | "threads" | "routines" | "mcp" | "workflows" | "channels" | "agentstate" | "browser" | "messaging";
+export type RustDbArea = "memory" | "roster" | "usage" | "threads" | "routines" | "mcp" | "workflows" | "channels" | "agentstate" | "browser" | "messaging" | "projects";
 
 export const RUST_DB_AREAS: readonly RustDbArea[] = [
   "memory",
@@ -87,6 +87,7 @@ export const RUST_DB_AREAS: readonly RustDbArea[] = [
   "agentstate",
   "browser",
   "messaging",
+  "projects",
 ];
 
 /**
