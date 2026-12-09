@@ -346,3 +346,10 @@ Done: `crates/runtime/src/turn_core.rs`. Port of the continuation decision of `T
 Left of 7a (about 4,300 lines): the notification handlers (turn/started, item/*, turn/completed), the turn start and finish path, traces, finish check, the provider event translation. A whole-turn recorder (real TurnLifecycle with 14 option deps, real ConversationRuntime) is the next step and is the largest piece; it needs the provider client API below.
 
 Provider API need (for the providers and claude owners): Rust has no common event stream like TS `AgentClient` (`request(method, params)`, `notify`, `respond`, `on` notification/request/diagnostic, `once` exit, capability members). claude exposes `ClaudeSession` with `Event`/`next_event`; providers expose `rpc::Incoming`. Needed: one trait (or enum) with `request`, `notify`, `respond`, a single ordered stream of notifications, server requests, diagnostics and exit, plus the capability flags, so the turn loop can be written once and replayed from recorded event streams.
+
+## Twenty-ninth pass: AgentClient trait (e85036118f) and finish check (7a, second slice)
+
+- `agent_client.rs`: provider client trait, adapter needs in `p4-runtime-ports.md` (commit e85036118f).
+- `finish_check.rs`: port of `finish-check.ts` (`finishCheckPrompt`, `finishCheckGap`, constants). Recorder `tools/record-finish-check.ts` (60 random prompts incl. clipping, earlier answers and gaps, teammate wait; 0.55 MB), replay `tests/finish_check.rs`. Known difference: a slice that cuts a surrogate pair gives U+FFFD in Rust (JS keeps a lone surrogate); the corpus has no astral characters.
+- Whole-turn recorder: `turn-lifecycle.ts` is 4,021 lines of Effect code with 14 deps (handleNotification 740 lines, completeTurn 660). It is built slice by slice; each slice gets its own recorder with logging fakes of exactly the deps it touches. Next slices: turn traces, then the notification handlers.
+- Test run before this commit: `cargo test -p codebot-runtime --features rpc --offline` 75 passed, 0 failed.
