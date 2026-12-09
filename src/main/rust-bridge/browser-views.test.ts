@@ -2,7 +2,8 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserCdpEngine, BrowserScreencastFrame } from "../../backend/browser-cdp";
-import { type RustPageHostPort, type RustPageRoute, routeEngine } from "../../backend/browser-rust-pages";
+import { popupRefusal, type RustPageHostPort, type RustPageRoute, routeEngine } from "../../backend/browser-rust-pages";
+import { RustTabSignals } from "../../backend/browser-rust-signals";
 import type { BrowserHostEvent } from "./browser";
 import { HostScreencastHub } from "./browser-screencast";
 
@@ -229,5 +230,54 @@ describe("viewers of a hosted tab through the engine", () => {
       expect(innerCalls[0]).toBe("startScreencast");
       expect(hostCalls).toEqual([]);
     }
+  });
+});
+
+describe("popups of a hosted tab", () => {
+  const open = {
+    openerSecret: false,
+    url: "https://a.test/next",
+    addressAllowed: (url: string) => url.startsWith("https:"),
+    browserOn: true,
+    privateOpener: false,
+    hasCapacity: true,
+    memoryLow: false,
+  };
+
+  it("follows the Electron popup rules in the same order", () => {
+    expect(popupRefusal(open)).toBeUndefined();
+    expect(popupRefusal({ ...open, openerSecret: true, url: "file:///x", hasCapacity: false })).toBe(
+      "error.backend.popupSecureInput",
+    );
+    expect(popupRefusal({ ...open, url: "file:///x", browserOn: false })).toBe("error.backend.popupUnsupportedAddress");
+    expect(popupRefusal({ ...open, browserOn: false, hasCapacity: false })).toBe("error.advanced.browserOff");
+    // A private tab opens popups even when the browser switch is off.
+    expect(popupRefusal({ ...open, browserOn: false, privateOpener: true })).toBeUndefined();
+    expect(popupRefusal({ ...open, hasCapacity: false, memoryLow: true })).toBe("error.backend.popupTabLimit");
+    expect(popupRefusal({ ...open, memoryLow: true })).toBe("error.backend.browserLowMemory");
+    // A popup that starts blank has no address to check yet.
+    expect(popupRefusal({ ...open, url: "about:blank", addressAllowed: () => false })).toBeUndefined();
+  });
+
+  it("maps a host tab to an app tab, and closes a refused popup in the host", async () => {
+    const closed: string[] = [];
+    const signals = new RustTabSignals({
+      closeTab: async (id: string) => {
+        closed.push(id);
+        return OK;
+      },
+      tabsHold: async () => OK,
+      tabsFlags: async () => OK,
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub with the three host calls this test reads.
+    } as never);
+    signals.attach("app-1", "host-1");
+    signals.attach("app-2", "host-2");
+    expect(signals.tabIdOf("host-2")).toBe("app-2");
+    signals.closeHost("host-9");
+    await Promise.resolve();
+    expect(closed).toEqual(["host-9"]);
+    signals.close("app-2");
+    expect(closed).toContain("host-2");
+    expect(signals.tabIdOf("host-2")).toBeUndefined();
   });
 });

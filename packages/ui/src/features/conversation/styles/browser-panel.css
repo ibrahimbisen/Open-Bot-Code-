@@ -166,6 +166,20 @@
   object-fit: contain;
 }
 
+/* Takes the focus for input methods; draws nothing. */
+.browser-live-view .browser-live-view-ime {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  opacity: 0;
+  outline: none;
+  pointer-events: none;
+  resize: none;
+}
+
 .browser-live-view-dialog-scrim {
   position: absolute;
   display: flex;

@@ -125,6 +125,7 @@ import { BrowserRecorder, recordingFrameSize } from "./browser-recorder";
 import {
   cookieBannerRoute,
   hostNavigation,
+  popupRefusal,
   type RustPageHostPort,
   type RustPagesOptions,
   routeEngine,
@@ -4974,6 +4975,21 @@ export class BrowserHost {
    */
   rustHostEvent(event: BrowserHostEvent): void {
     if (!this.#rustPages?.pane) return;
+    if (
+      event.kind === "tab.created" &&
+      event.openerId !== null &&
+      this.#rustSignals?.tabIdOf(event.tabId) === undefined
+    ) {
+      this.#adoptHostPopup(event.tabId, event.openerId, event.url, event.title);
+      return;
+    }
+    if (event.kind === "tab.closed") {
+      // A popup that closes itself (window.close()) goes away like an Electron popup does.
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      const closed = tabId === undefined ? undefined : this.#tabs.get(tabId);
+      if (closed?.popup) void runCauseEffect(this.close(closed.id)).catch(this.#hostError("close popup"));
+      return;
+    }
     if (event.kind === "tab.created" || event.kind === "tab.updated") {
       const tabId = this.#rustSignals?.tabIdOf(event.tabId);
       if (tabId === undefined || !this.#tabs.has(tabId)) return;
@@ -4984,6 +5000,65 @@ export class BrowserHost {
     } else if (event.kind === "download") {
       this.#hostedDownloads.handle(event);
     }
+  }
+
+  /**
+   * A page of a hosted tab opened a new tab (`window.open`, target=_blank): the host's tab with an opener becomes a new app
+   * tab with the same owner, session and shared context, under the rules of the Electron popup handler (secure input,
+   * address, switch, tab limit, memory). A refused popup is closed in the host and reported through `popupFailure`.
+   * Not known to the host event: `noopener` (a popup is always treated as connected to its opener, the stricter case) and
+   * the address of a popup that starts at about:blank (checked only when it is not blank).
+   */
+  #adoptHostPopup(hostTabId: string, openerHostId: string, url: string, title: string): void {
+    const signals = this.#rustSignals;
+    const openerId = signals?.tabIdOf(openerHostId);
+    const opener = openerId === undefined ? undefined : this.#tabs.get(openerId);
+    if (!signals || !opener || this.#destroying) return;
+    const blank = url === "" || url === "about:blank";
+    const refusal = popupRefusal({
+      openerSecret: opener.secret !== undefined,
+      url,
+      addressAllowed: isAllowedMainUrl,
+      browserOn: this.#enabled(),
+      privateOpener: opener.privateSession !== undefined,
+      hasCapacity: this.#hasTabCapacity(opener.ownerThreadId, opener.ownerAgentId),
+      memoryLow: this.#memoryLow(),
+    });
+    const failure = refusal === undefined ? undefined : sourceText(refusal);
+    if (failure) {
+      opener.popupFailure = { id: randomUUID(), message: failure };
+      signals.closeHost(hostTabId);
+      this.#emitChanged();
+      return;
+    }
+    const popup = this.#createTab(
+      randomUUID(),
+      blank ? "about:blank" : url,
+      opener.ownerThreadId,
+      opener.ownerAgentId,
+      structuredClone(opener.environment),
+      undefined,
+      opener.privateSession,
+      opener.tabSession,
+    );
+    popup.popup = true;
+    if (opener.sharedThreadIds?.size) popup.sharedThreadIds = new Set(opener.sharedThreadIds);
+    if (opener.userOpened) popup.userOpened = true;
+    popup.popupParentId = opener.id;
+    popup.openerTabId = opener.id;
+    popup.hasSharedBrowsingContext = true;
+    opener.hasSharedBrowsingContext = true;
+    this.#tabs.set(popup.id, popup);
+    this.#hostedInfo.set(popup.id, { url, title });
+    this.attachRustTab(popup.id, hostTabId);
+    this.#pushHold(opener);
+    this.#bindTabEvents(popup);
+    opener.popupFailure = undefined;
+    this.#activeTabId = popup.id;
+    popup.focusOnVisible = this.#tabHasFocus();
+    this.#syncAttachedView();
+    this.#emitChanged();
+    this.#schedulePersist();
   }
 
   /** Host download events carry no tab id: the shown hosted tab owns the download, else the most recently used hosted tab. */

@@ -167,6 +167,11 @@ export class RustTabSignals {
     this.#send("closeTab", this.#host.closeTab(hostId));
   }
 
+  /** Close a host tab that has no app tab (a popup the app refused). */
+  closeHost(hostTabId: string): void {
+    this.#send("closeTab", this.#host.closeTab(hostTabId));
+  }
+
   /** The user finished a take-over: a check that is still there afterwards is a block. */
   challengeTakeover(tabId: string): void {
     const hostId = this.#hostIds.get(tabId);

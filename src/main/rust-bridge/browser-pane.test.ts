@@ -146,6 +146,20 @@ describe("hosted pane input mapping", () => {
     expect(paneInputFor({ type: "copy" }, null)).toBeNull();
     expect(paneInputFor({ type: "ack", sequence: 3 }, null)).toBeNull();
   });
+
+  it("maps composition input to the host's ime input, committed or not", () => {
+    expect(paneInputFor({ type: "ime", text: "ni", selectionStart: 2, selectionEnd: 2 }, null)).toEqual({
+      type: "ime",
+      text: "ni",
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    expect(paneInputFor({ type: "ime", text: "你好", commit: true }, null)).toEqual({
+      type: "ime",
+      text: "你好",
+      commit: true,
+    });
+  });
 });
 
 describe("hosted pane stream", () => {

@@ -517,3 +517,32 @@ export function cookieBannerRoute(
   }
   if (action === "stop") hosted.host.consentStop(hosted.hostTabId).catch(onError);
 }
+
+export type PopupRefusal =
+  | "error.backend.popupSecureInput"
+  | "error.backend.popupUnsupportedAddress"
+  | "error.advanced.browserOff"
+  | "error.backend.popupTabLimit"
+  | "error.backend.browserLowMemory";
+
+/**
+ * Why a popup of a hosted tab is not opened as an app tab (the same order and texts as the Electron
+ * `setWindowOpenHandler`), or undefined when it may open. A popup that starts at about:blank has no address to check yet.
+ */
+export function popupRefusal(state: {
+  openerSecret: boolean;
+  url: string;
+  addressAllowed: (url: string) => boolean;
+  browserOn: boolean;
+  privateOpener: boolean;
+  hasCapacity: boolean;
+  memoryLow: boolean;
+}): PopupRefusal | undefined {
+  const blank = state.url === "" || state.url === "about:blank";
+  if (state.openerSecret) return "error.backend.popupSecureInput";
+  if (!blank && !state.addressAllowed(state.url)) return "error.backend.popupUnsupportedAddress";
+  if (!state.browserOn && !state.privateOpener) return "error.advanced.browserOff";
+  if (!state.hasCapacity) return "error.backend.popupTabLimit";
+  if (state.memoryLow) return "error.backend.browserLowMemory";
+  return undefined;
+}

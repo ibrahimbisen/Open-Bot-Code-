@@ -24,6 +24,13 @@ function BrowserPictureInPicture() {
     setState(next);
   };
 
+  /** The tab the live view shows: every tab of a remote server (`view=live`), or a tab whose page runs in the Rust browser. */
+  const liveTab = () => {
+    const id = state().activeTabId;
+    const tab = id === null ? undefined : state().tabs.find((entry) => entry.id === id);
+    return tab && (liveView || tab.hosted === true) ? tab : undefined;
+  };
+
   const syncBounds = () => {
     if (!surface) return;
     const bounds = surface.getBoundingClientRect();
@@ -70,14 +77,14 @@ function BrowserPictureInPicture() {
   return (
     <aside class="browser-pip-window" aria-label={t("browser.pip.window")}>
       <div class="browser-surface browser-pip-surface" ref={surface}>
-        <Show when={liveView && state().activeTabId}>
-          {(tabId) => (
+        <Show when={liveTab()}>
+          {(tab) => (
             <BrowserLiveView
               runtime={browserPort().browser}
-              tabId={tabId()}
+              tabId={tab().id}
               active
-              clipboard={liveViewClipboard}
-              site={browserPageSite(state().tabs.find((entry) => entry.id === tabId())?.url)}
+              clipboard={liveViewClipboard || tab().hosted === true}
+              site={browserPageSite(tab().url)}
             />
           )}
         </Show>

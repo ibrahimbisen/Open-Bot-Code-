@@ -9,7 +9,7 @@ import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserCdpEngine, BrowserScreencastFrame } from "../../backend/browser-cdp";
 import { type RustPageRoute, routeEngine } from "../../backend/browser-rust-pages";
-import { RustBrowserHost, resolveBrowserHostBinary } from "./browser";
+import { type BrowserHostEvent, RustBrowserHost, resolveBrowserHostBinary } from "./browser";
 import { HostScreencastHub } from "./browser-screencast";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
@@ -24,6 +24,8 @@ const PAGE = `<!doctype html><meta charset=utf-8><title>views</title>
 <div style="position:absolute;left:320px;top:0;width:200px;height:200px;background:#0000e0"></div>
 <button id=b style="position:absolute;left:100px;top:250px;width:120px;height:40px" onclick="document.title='clicked'">Click me</button>
 <input id=t aria-label=Name style="position:absolute;left:100px;top:320px;width:300px;height:30px">
+<a id=l href="/popup" target=_blank style="position:absolute;left:100px;top:400px">Open popup</a>
+<button id=w onclick="window.open('/popup')" style="position:absolute;left:100px;top:440px">Open window</button>
 <script>window.compositions=[];addEventListener('compositionupdate',e=>compositions.push('u:'+e.data));addEventListener('compositionend',e=>compositions.push('e:'+e.data));</script>`;
 
 interface Fixture {
@@ -48,8 +50,12 @@ afterEach(async () => {
 
 async function start(): Promise<Fixture> {
   const dir = mkdtempSync(join(tmpdir(), "cb-browser-test-views-"));
-  const server = createServer((_request, response) => {
+  const server = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html" });
+    if (request.url === "/popup") {
+      response.end("<!doctype html><title>popup page</title><button id=c onclick='window.close()'>close</button>");
+      return;
+    }
     response.end(PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -159,5 +165,82 @@ describe.skipIf(!built || !hasChrome)("viewers and previews of a hosted tab agai
     await vi.waitFor(async () => expect(await evaluate(current.host, tabId, "document.title")).toBe("clicked"));
     await Effect.runPromise(stop());
     expect(current.hub.viewers(tabId)).toBe(0);
+  }, 60_000);
+  it("types Chinese and Japanese with an input method: composition, then the committed text", async () => {
+    const current = await start();
+    const { tabId } = await current.host.openTab(current.url);
+    await current.host.navigate(tabId, current.url, "load", 20_000);
+    const engine = hostedEngine(current, tabId);
+    const send = (input: Parameters<BrowserCdpEngine["dispatchViewportInput"]>[0]) =>
+      Effect.runPromise(engine.dispatchViewportInput(input));
+    // Click into the field (center 250,335).
+    for (const action of ["down", "up"] as const) {
+      await send({
+        type: "pointer",
+        action,
+        x: 250,
+        y: 335,
+        button: "left",
+        clickCount: 1,
+        deltaX: 0,
+        deltaY: 0,
+        modifiers: 0,
+      });
+    }
+    await vi.waitFor(async () => expect(await evaluate(current.host, tabId, "document.activeElement.id")).toBe("t"));
+    await send({ type: "ime", text: "ni", selectionStart: 2, selectionEnd: 2 });
+    await vi.waitFor(async () =>
+      expect(await evaluate(current.host, tabId, "compositions.join(',')")).toContain("u:ni"),
+    );
+    await send({ type: "ime", text: "你", selectionStart: 1, selectionEnd: 1 });
+    await send({ type: "ime", text: "你好", commit: true });
+    await vi.waitFor(async () =>
+      expect(await evaluate(current.host, tabId, "document.getElementById('t').value")).toBe("你好"),
+    );
+    await send({ type: "ime", text: "にほんご", selectionStart: 4, selectionEnd: 4 });
+    await send({ type: "ime", text: "日本語", commit: true });
+    await vi.waitFor(async () =>
+      expect(await evaluate(current.host, tabId, "document.getElementById('t').value")).toBe("你好日本語"),
+    );
+    // The composition text must not be left behind in the field next to the committed text.
+    expect(await evaluate(current.host, tabId, "compositions.join(',')")).toContain("e:");
+  }, 60_000);
+  it("a page that opens a popup gives the host a new tab with an opener, and a closing popup is reported", async () => {
+    const current = await start();
+    const events: BrowserHostEvent[] = [];
+    current.host.onEvent((event) => events.push(event));
+    const { tabId } = await current.host.openTab(current.url, { ownerThreadId: "thread-1" });
+    await current.host.navigate(tabId, current.url, "load", 20_000);
+    // A real click (a user gesture): scripted clicks do not pass the browser's popup blocker.
+    const engine = hostedEngine(current, tabId);
+    for (const at of [
+      { x: 110, y: 408 },
+      { x: 120, y: 455 },
+    ]) {
+      for (const action of ["down", "up"] as const) {
+        await Effect.runPromise(
+          engine.dispatchViewportInput({
+            type: "pointer",
+            action,
+            ...at,
+            button: "left",
+            clickCount: 1,
+            deltaX: 0,
+            deltaY: 0,
+            modifiers: 0,
+          }),
+        );
+      }
+    }
+    const created = () =>
+      events.flatMap((event) => (event.kind === "tab.created" && event.openerId === tabId ? [event] : []));
+    await vi.waitFor(() => expect(created().length).toBeGreaterThanOrEqual(2), { timeout: 15_000 });
+    for (const popup of created()) expect(popup.url).toMatch(/(\/popup)?$|^about:blank$/);
+    const popupId = created()[0]?.tabId ?? "";
+    await vi.waitFor(async () => expect((await current.host.location(popupId)).title).toBe("popup page"));
+    // The popup belongs to the same owner as its opener.
+    expect((await current.host.tabsClosedNote(popupId)).ownerThreadId ?? "thread-1").toBe("thread-1");
+    await evaluate(current.host, popupId, "document.getElementById('c').click()");
+    await vi.waitFor(() => expect(events).toContainEqual({ kind: "tab.closed", tabId: popupId }), { timeout: 15_000 });
   }, 60_000);
 });

@@ -53,6 +53,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     reference: null,
   });
   const [canvas, setCanvas] = createSignal<HTMLCanvasElement>();
+  const [editor, setEditor] = createSignal<HTMLTextAreaElement>();
   const [frame, setFrame] = createSignal<{ sequence: number; width: number; height: number }>();
   const [dialog, setDialog] = createSignal<BrowserLiveViewDialog | null>(null);
   let pendingFrame: Promise<void> | undefined;
@@ -244,7 +245,29 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     );
   };
 
+  // Input methods (Chinese, Japanese, Korean) need an editable element: a hidden textarea takes the focus when the page is
+  // clicked, and its composition events go to the page as composition input (the text still being composed, then the
+  // finished text). The canvas keeps drawing, the textarea draws nothing.
+  const composition = (text: string, commit: boolean) =>
+    send({
+      type: "ime",
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+      ...(commit ? { commit: true } : {}),
+    });
+  const composing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || event.key === "Process";
+  const focusInput = () => (editor() ?? canvas())?.focus({ preventScroll: true });
+  const placeEditor = (event: MouseEvent) => {
+    const element = editor();
+    const bounds = element?.parentElement?.getBoundingClientRect();
+    if (!element || !bounds) return;
+    element.style.left = `${Math.max(0, event.clientX - bounds.left)}px`;
+    element.style.top = `${Math.max(0, event.clientY - bounds.top)}px`;
+  };
+
   const key = (event: KeyboardEvent, action: "down" | "up") => {
+    if (composing(event)) return;
     const letter = clipboardLetter(event);
     if (letter !== "v" || !props.clipboard) event.preventDefault();
     send({ type: "key", action, key: event.key, code: event.code, modifiers: modifiers(event) });
@@ -284,7 +307,12 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
       if (!element) return;
       const document = element.ownerDocument;
       const clipboardEvent = (event: ClipboardEvent) => {
-        if (event.target !== element && document.activeElement !== element) return;
+        const input = editor();
+        const onView =
+          event.target === element ||
+          document.activeElement === element ||
+          (input !== undefined && (event.target === input || document.activeElement === input));
+        if (!onView) return;
         event.stopImmediatePropagation();
         if (event.type === "paste") paste(event);
         else menuCopy(event.type === "cut");
@@ -306,7 +334,9 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         hidden={!state.live}
         onMouseMove={(event) => pointer(event, "move")}
         onMouseDown={(event) => {
-          canvas()?.focus();
+          placeEditor(event);
+          event.preventDefault();
+          focusInput();
           pointer(event, "down");
         }}
         onMouseUp={(event) => pointer(event, "up")}
@@ -327,6 +357,26 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         }}
         onKeyDown={(event) => key(event, "down")}
         onKeyUp={(event) => key(event, "up")}
+      />
+      <textarea
+        ref={setEditor}
+        class="browser-live-view-ime"
+        tabindex="-1"
+        aria-hidden="true"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck={false}
+        rows={1}
+        onKeyDown={(event) => key(event, "down")}
+        onKeyUp={(event) => key(event, "up")}
+        onCompositionUpdate={(event) => composition(event.data, false)}
+        onCompositionEnd={(event) => {
+          composition(event.data, event.data !== "");
+          event.currentTarget.value = "";
+        }}
+        onInput={(event) => {
+          event.currentTarget.value = "";
+        }}
       />
       <Show when={!state.live}>
         <div class="browser-empty-state">
@@ -351,7 +401,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
                 onOpenAutoFocus={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => {
                   event.preventDefault();
-                  canvas()?.focus({ preventScroll: true });
+                  focusInput();
                 }}
                 onInteractOutside={(event) => event.preventDefault()}
                 onEscapeKeyDown={(event) => {
