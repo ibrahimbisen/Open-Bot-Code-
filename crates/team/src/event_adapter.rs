@@ -2,8 +2,9 @@
 //! `V8`): current agent keys to wire keys, the base event codec, then the marks that the frozen codec drops
 //! (conversation plans, senders, ui blocks, subagents, video, memory changes, prompt multi select, browser secrets,
 //! background work, context usage, usage windows, pending runtimes, queue hold, error link).
-//! The decoding direction (`decodeTeamProtocolVNBaseCurrentEvent`) ends with `isAgentEvent` / `isTeamRealtimeEvent`
-//! and is not ported yet.
+//! The decoding direction (`decodeTeamProtocolVNBaseCurrentEvent`, ends with `isAgentEvent` / `isTeamRealtimeEvent`),
+//! the v1 current event functions and the WebRTC `createTeamProtocolVNEvent` / `decodeTeamProtocolVNCurrentEvent` are at
+//! the end of this file.
 
 use serde_json::{Map, Value};
 
@@ -18,7 +19,10 @@ use crate::marks::{
     with_usage_read_failed, with_usage_tertiary,
 };
 use crate::v1_adapter::{downconvert_current_tags, to_wire_agent_keys, with_provider_display_names};
-use crate::v1_http::{events::encode_event, Profile};
+use crate::agent_events::{is_agent_event, is_team_realtime_event};
+use crate::framing::{decode_event_frame, decode_json};
+use crate::v1_adapter::to_current_agent_keys;
+use crate::v1_http::{events::{decode_event, encode_event, EventDecode}, Profile, V1, V4_BASE, V5_BASE, V6_BASE, V7_BASE, V8_BASE};
 
 type Obj = Map<String, Value>;
 type Res<T = Value> = Result<T, ProtocolError>;
@@ -555,4 +559,208 @@ pub fn encode_current_event(version: Version, profile: &Profile, event: &Value, 
         output = with_agent_error_link(&output, &current, true)?;
     }
     Ok(Some(stringify(&output)))
+}
+
+// ---- the decoding direction and the WebRTC event functions -------------------------------------------------------------
+
+impl Version {
+    /// The provider-aware profile of the base adapter.
+    pub fn profile(self) -> &'static Profile {
+        match self {
+            Version::V4 => &V4_BASE,
+            Version::V5 => &V5_BASE,
+            Version::V6 => &V6_BASE,
+            Version::V7 => &V7_BASE,
+            Version::V8 => &V8_BASE,
+        }
+    }
+}
+
+/// The marks that a version puts back when it decodes (`withEventConversationPlans(..., value, value, ...)`).
+const DECODE_OPTIONS: EventOptions = EventOptions {
+    preserve_semantic_tags: false,
+    preserve_browser_secrets: false,
+    browser_sign_in: false,
+    browser_vault_skip: false,
+    ui_blocks: true,
+    subagents: true,
+    prompt_multi_select: false,
+    video_generation: true,
+    context_usage: false,
+    background_work: false,
+    usage_tertiary: false,
+    usage_groups: false,
+    usage_read_failed: false,
+    agent_pending_runtime: false,
+    memory_changes: true,
+    queue_hold: false,
+    queue_hold_sign_in: false,
+    error_link: false,
+};
+
+/// The helper chain of `decodeTeamProtocolVNBaseCurrentEvent` after the base decoder accepted the event.
+fn decode_chain(version: Version, decoded: &Value, wire: &Value) -> Res {
+    let mut current = decoded.clone();
+    if version >= Version::V8 {
+        current = with_agent_error_link(&current, wire, false)?;
+        current = with_runtime_snapshot_context_usage(&current, wire, false)?;
+        current = with_runtime_snapshot_background_work(&current, wire, false)?;
+        current = with_usage_event(&current, wire, false, with_usage_tertiary)?;
+        current = with_usage_event(&current, wire, false, with_usage_groups)?;
+        current = with_usage_event(&current, wire, false, with_usage_read_failed)?;
+        current = with_event_agent_pending_runtimes(&current, wire, false)?;
+        current = with_queue_event_hold(&current, wire, false, true)?;
+    }
+    current = to_current_agent_keys(&current);
+    current = restore_browser_secret_metadata(&current, wire)?;
+    if version >= Version::V8 {
+        current = restore_browser_takeover_reason(&current, wire)?;
+        current = restore_browser_vault_skip(&current, wire)?;
+    }
+    current = with_event_conversation_plans(version, &DECODE_OPTIONS, &current, wire, wire)?;
+    if version >= Version::V7 {
+        current = with_event_prompt_multi_select(&current, wire)?;
+    }
+    Ok(current)
+}
+
+/// `decodeTeamProtocolV4BaseCurrentEvent` ... `V8`.
+pub fn decode_current_event(version: Version, value: &Value) -> Res<EventDecode> {
+    if value.is_object() && type_of(value) == Some("turn-progress") {
+        let current = to_current_agent_keys(value);
+        return Ok(if is_agent_event(&current) { EventDecode::Known(current) } else { EventDecode::Invalid(Some("turn-progress".into())) });
+    }
+    let EventDecode::Known(decoded) = decode_event(version.profile(), value)? else { return decode_event(version.profile(), value) };
+    let kind = type_of(&decoded).map(str::to_string);
+    Ok(match decode_chain(version, &decoded, value) {
+        Ok(current) if is_agent_event(&current) || is_team_realtime_event(&current) => EventDecode::Known(current),
+        _ => EventDecode::Invalid(kind),
+    })
+}
+
+/// `JSON.stringify` of a `decodeTeamProtocolVNBaseCurrentEvent` / `decodeTeamProtocolV1CurrentEvent` result.
+pub fn decode_result_text(result: &EventDecode) -> String {
+    let mut out = Obj::new();
+    match result {
+        EventDecode::Known(event) => {
+            out.insert("kind".into(), "known".into());
+            out.insert("event".into(), event.clone());
+        }
+        EventDecode::Unknown(kind) => {
+            out.insert("kind".into(), "unknown".into());
+            out.insert("type".into(), kind.clone().into());
+        }
+        EventDecode::Invalid(kind) => {
+            out.insert("kind".into(), "invalid".into());
+            out.insert("type".into(), kind.clone().map_or(Value::Null, Value::from));
+        }
+    }
+    stringify(&Value::Object(out))
+}
+
+/// `decodeTeamProtocolV1CurrentEvent`.
+pub fn decode_v1_current_event(value: &Value) -> Res<EventDecode> {
+    if value.is_object() && type_of(value) == Some("turn-progress") {
+        let current = to_current_agent_keys(value);
+        return Ok(if is_agent_event(&current) { EventDecode::Known(current) } else { EventDecode::Invalid(Some("turn-progress".into())) });
+    }
+    Ok(match decode_event(&V1, value)? {
+        EventDecode::Known(event) => EventDecode::Known(to_current_agent_keys(&event)),
+        other => other,
+    })
+}
+
+/// `encodeTeamProtocolV1CurrentEvent`: the JSON text, `None` when the event is not known.
+pub fn encode_v1_current_event(event: &Value, preserve_semantic_tags: bool) -> Res<Option<String>> {
+    if type_of(event) == Some("turn-progress") {
+        return Ok(Some(stringify(&to_wire_agent_keys(event))));
+    }
+    let wire = to_wire_agent_keys(event);
+    let down = if preserve_semantic_tags { wire } else { downconvert_current_tags(&wire, "") };
+    encode_event(&V1, &down)
+}
+
+fn event_frame(sequence: &Value, payload: Value) -> Value {
+    let mut frame = Obj::new();
+    frame.insert("version".into(), Value::from(2));
+    frame.insert("type".into(), "event".into());
+    frame.insert("sequence".into(), sequence.clone());
+    frame.insert("payload".into(), payload);
+    Value::Object(frame)
+}
+
+fn parse_text(text: &str) -> Res {
+    serde_json::from_str(text).map_err(|e| ProtocolError::new(e.to_string()))
+}
+
+/// `createTeamProtocolV2Event` (also used for v3).
+pub fn create_v2_event(sequence: &Value, value: &Value, preserve_semantic_tags: bool) -> Res {
+    let unsupported = || ProtocolError::new("The event is not supported by Team protocol v2.");
+    let EventDecode::Known(current) = decode_v1_current_event(value)? else { return Err(unsupported()) };
+    let Some(encoded) = encode_v1_current_event(&current, preserve_semantic_tags)? else { return Err(unsupported()) };
+    let payload = decode_json(&parse_text(&encoded)?).map_err(|e| ProtocolError::new(e.0))?;
+    let frame = decode_event_frame(&event_frame(sequence, payload)).map_err(|e| ProtocolError::new(e.0))?;
+    Ok(frame.to_value())
+}
+
+/// `createTeamProtocolV4Event` ... `V8`.
+pub fn create_event(version: Version, sequence: &Value, value: &Value, options: &EventOptions) -> Res {
+    let number = match version {
+        Version::V4 => 4,
+        Version::V5 => 5,
+        Version::V6 => 6,
+        Version::V7 => 7,
+        Version::V8 => 8,
+    };
+    let invalid = || ProtocolError::new(format!("Invalid Team protocol v{number} event."));
+    let EventDecode::Known(current) = decode_current_event(version, value)? else { return Err(invalid()) };
+    let Some(encoded) = encode_current_event(version, version.profile(), &current, options)? else { return Err(invalid()) };
+    let payload = decode_json(&parse_text(&encoded)?).map_err(|e| ProtocolError::new(e.0))?;
+    Ok(event_frame(sequence, payload))
+}
+
+/// `{ status }` of `decodeTeamProtocolVNCurrentEvent`: `status` is `known` (with `event`), `unknown` or `invalid`.
+fn frame_status(result: &EventDecode, payload: Option<&Value>) -> Value {
+    let mut out = Obj::new();
+    match result {
+        EventDecode::Known(event) => {
+            out.insert("status".into(), "known".into());
+            out.insert("event".into(), event.clone());
+        }
+        EventDecode::Invalid(_) if !payload.and_then(Value::as_object).is_some_and(|m| m.get("type").is_some_and(Value::is_string)) => {
+            out.insert("status".into(), "unknown".into());
+        }
+        EventDecode::Invalid(_) => {
+            out.insert("status".into(), "invalid".into());
+        }
+        EventDecode::Unknown(_) => {
+            out.insert("status".into(), "unknown".into());
+        }
+    }
+    Value::Object(out)
+}
+
+/// `decodeTeamProtocolV4CurrentEvent` ... `V8` (the frame is read as it is, without the frame decoder).
+pub fn decode_current_event_frame(version: Version, frame: &Value) -> Res {
+    if frame.get("type").and_then(Value::as_str) != Some("event") {
+        let mut out = Obj::new();
+        out.insert("status".into(), "invalid".into());
+        return Ok(Value::Object(out));
+    }
+    let payload = frame.get("payload");
+    let result = decode_current_event(version, payload.unwrap_or(&Value::Null))?;
+    Ok(frame_status(&result, payload))
+}
+
+/// `decodeTeamProtocolV2CurrentEvent` (also used for v3): the frame is decoded first.
+pub fn decode_v2_current_event_frame(frame: &Value) -> Res {
+    let decoded = decode_event_frame(frame).map_err(|e| ProtocolError::new(e.0))?.to_value();
+    if decoded.get("type").and_then(Value::as_str) != Some("event") {
+        let mut out = Obj::new();
+        out.insert("status".into(), "invalid".into());
+        return Ok(Value::Object(out));
+    }
+    let payload = decoded.get("payload");
+    let result = decode_v1_current_event(payload.unwrap_or(&Value::Null))?;
+    Ok(frame_status(&result, payload))
 }

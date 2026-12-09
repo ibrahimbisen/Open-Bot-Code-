@@ -351,3 +351,56 @@ fn current_event_encoders_v4_to_v8() {
     });
     assert!(count > 6_000, "{count}");
 }
+
+#[test]
+fn current_event_decoders_and_webrtc_events() {
+    use codebot_team::event_adapter::{
+        create_event, create_v2_event, decode_current_event, decode_current_event_frame, decode_result_text, decode_v1_current_event, decode_v2_current_event_frame,
+        EventOptions, Version,
+    };
+    let all = EventOptions {
+        preserve_browser_secrets: true,
+        browser_sign_in: true,
+        browser_vault_skip: true,
+        ui_blocks: true,
+        subagents: true,
+        prompt_multi_select: true,
+        video_generation: true,
+        context_usage: true,
+        background_work: true,
+        usage_tertiary: true,
+        usage_groups: true,
+        usage_read_failed: true,
+        agent_pending_runtime: true,
+        memory_changes: true,
+        queue_hold: true,
+        queue_hold_sign_in: true,
+        error_link: true,
+        ..EventOptions::default()
+    };
+    let count = replay_adapter("adapter-events-decode.json", |name, s: &AdapterSample, input: &Value| {
+        let version = match s.path.as_str() {
+            "/event/v2" => None,
+            "/event/v4" => Some(Version::V4),
+            "/event/v5" => Some(Version::V5),
+            "/event/v6" => Some(Version::V6),
+            "/event/v7" => Some(Version::V7),
+            "/event/v8" => Some(Version::V8),
+            other => panic!("unknown path {other}"),
+        };
+        let sequence = Value::from(3);
+        let frame = || serde_json::json!({ "version": 2, "type": "event", "sequence": 3, "payload": input });
+        match (name, version) {
+            ("dec", None) => decode_v1_current_event(input).map(|r| decode_result_text(&r)).map_err(|e| e.0),
+            ("dec", Some(v)) => decode_current_event(v, input).map(|r| decode_result_text(&r)).map_err(|e| e.0),
+            ("frame", None) => decode_v2_current_event_frame(&frame()).map(|v| stringify(&v)).map_err(|e| e.0),
+            ("frame", Some(v)) => decode_current_event_frame(v, &frame()).map(|v| stringify(&v)).map_err(|e| e.0),
+            ("create", None) => create_v2_event(&sequence, input, false).map(|v| stringify(&v)).map_err(|e| e.0),
+            ("create", Some(v)) => create_event(v, &sequence, input, &EventOptions::default()).map(|v| stringify(&v)).map_err(|e| e.0),
+            ("createAll", None) => create_v2_event(&sequence, input, true).map(|v| stringify(&v)).map_err(|e| e.0),
+            ("createAll", Some(v)) => create_event(v, &sequence, input, &all).map(|v| stringify(&v)).map_err(|e| e.0),
+            (other, _) => panic!("unknown function {other}"),
+        }
+    });
+    assert!(count > 8_000, "{count}");
+}
