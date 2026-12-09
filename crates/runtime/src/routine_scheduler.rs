@@ -32,6 +32,9 @@ pub struct AgentRef {
 pub struct DeliveryInfo {
     pub status: String,
     pub turn_id: Option<String>,
+    /// `delivery.sender.kind` and, for a routine sender, `sender.routineId`.
+    pub sender_kind: Option<String>,
+    pub sender_routine_id: Option<String>,
 }
 
 /// An open conversation transaction: the thread and the snapshot copy that the work changes.
@@ -92,9 +95,20 @@ pub trait RoutinePorts {
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str);
     // ---- the small extras (routine_extras.rs) ----
     /// `routineScheduler.#deletionAgents.has(agentId)`: a routine delete is running for the agent.
-    fn deletion_in_progress(&mut self, _agent_id: &str) -> bool {
-        false
-    }
+    fn deletion_in_progress(&mut self, agent_id: &str) -> bool;
+    /// Adds or removes the agent in `#deletionAgents`.
+    fn deletion_set(&mut self, agent_id: &str, deleting: bool);
+    /// `mailbox.queuedDeliveryIds(agentId)`.
+    fn queued_delivery_ids(&mut self, agent_id: &str) -> Vec<String>;
+    /// `mailbox.restorePersistedState()` (a failed delete puts the cancelled deliveries back).
+    fn restore_mailbox_state(&mut self);
+    /// `hooks.routineDeleted(agentId, routineId)`.
+    fn routine_deleted(&mut self, agent_id: &str, routine_id: &str) -> Res<()>;
+    /// `AgentRoutineStore.delete(agentId, routineId)`.
+    fn routine_delete(&mut self, agent_id: &str, routine_id: &str) -> Res<()>;
+    /// `withDatabaseTransaction(database, ...)` around the routine delete of a webhook routine.
+    fn begin_db_tx(&mut self) -> Res<()>;
+    fn end_db_tx(&mut self, ok: bool);
     /// `mailbox.findDeliveryByTurn(turnId)`: the delivery id and the sender kind.
     fn delivery_for_turn(&mut self, turn_id: &str) -> Option<(String, String)>;
     /// `AgentRoutineStore.duplicate(source, target, now)`: the copied routines as `[oldId, routine]` pairs.

@@ -88,7 +88,7 @@ pub fn resume_pending_runs<P: RoutinePorts>(ports: &mut P) -> Res<()> {
 }
 
 /// `#interruptRunsEffect`: the runs to cancel; fails when a run is still starting or no session can stop the turn.
-fn interrupt_runs<P: RoutinePorts>(ports: &mut P, agent_id: &str, runs: &[Value]) -> Res<Vec<Value>> {
+pub(crate) fn interrupt_runs<P: RoutinePorts>(ports: &mut P, agent_id: &str, runs: &[Value]) -> Res<Vec<Value>> {
     let mut starting = false;
     for run in runs {
         let Some(delivery_id) = run.get("deliveryId").and_then(Value::as_str).filter(|d| !d.is_empty()) else { continue };

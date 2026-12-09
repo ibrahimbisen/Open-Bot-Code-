@@ -3,8 +3,8 @@
 //! Replayed against the real `RoutineScheduler` (`tests/routine_scheduler.rs`). Not here yet: `delete` and `handleTool`.
 
 use crate::js_text::js_trim;
-use crate::routine_ops::{data_text, require_known_agent};
-use crate::routine_scheduler::{Res, RoutinePorts, enqueue_run, text, transition_run};
+use crate::routine_ops::{data_text, interrupt_runs, require_known_agent};
+use crate::routine_scheduler::{Res, RoutinePorts, enqueue_run, event_item_type, in_conversation_tx, push_sorted, run_event_item_type, text, transition_run};
 use serde_json::{Value, json};
 
 /// `test(input, access)`: a webhook routine can only be tested with webhook access.
@@ -127,4 +127,150 @@ fn transition_interaction<P: RoutinePorts>(ports: &mut P, run: &Value, status: &
         Ok(_) => ports.state_changed(&current_agent),
         Err(error) => ports.emit_error("delivery_reconciliation_pending", &error, Some(&current_agent)),
     }
+}
+
+/// Options of `delete(input, options)`.
+#[derive(Debug, Clone, Default)]
+pub struct DeleteOptions {
+    /// `recordConversationEvent === false`.
+    pub no_conversation_event: bool,
+    pub turn_id: Option<String>,
+    /// `RoutineTriggerAccess.webhook`: the caller may delete a webhook routine.
+    pub webhook: bool,
+}
+
+fn cancel_queued_routine_deliveries<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str) {
+    for id in ports.queued_delivery_ids(agent_id) {
+        let Some(d) = ports.delivery(&id) else { continue };
+        if d.sender_kind.as_deref() == Some("routine") && d.sender_routine_id.as_deref() == Some(routine_id) {
+            ports.cancel_now(agent_id, &id);
+        }
+    }
+}
+
+fn cancel_run_delivery<P: RoutinePorts>(ports: &mut P, agent_id: &str, run: &Value) {
+    if text(run, "status") == "queued"
+        && let Some(delivery_id) = run.get("deliveryId").and_then(Value::as_str).filter(|d| !d.is_empty())
+        && ports.delivery(delivery_id).is_some_and(|d| d.status == "queued")
+    {
+        ports.cancel_now(agent_id, delivery_id);
+    }
+}
+
+/// `#runsToCancelOnDeletion`.
+fn runs_to_cancel<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str, interrupted: Vec<Value>) -> Res<Vec<Value>> {
+    let current = ports.active_runs(agent_id, routine_id)?;
+    let mut runs: Vec<Value> = interrupted.iter().map(|r| current.iter().find(|c| text(c, "id") == text(r, "id")).cloned().unwrap_or_else(|| r.clone())).collect();
+    let known: Vec<String> = runs.iter().map(|r| text(r, "id").to_string()).collect();
+    for run in &current {
+        if known.iter().any(|k| k == text(run, "id")) {
+            continue;
+        }
+        let delivery = run.get("deliveryId").and_then(Value::as_str).filter(|d| !d.is_empty());
+        let status = delivery.and_then(|d| ports.delivery(d)).map(|d| d.status);
+        if delivery.is_none() || status.as_deref() == Some("queued") {
+            runs.push(run.clone());
+        }
+    }
+    Ok(runs)
+}
+
+fn delete_body<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str, routine: &Value, options: &DeleteOptions) -> Res<()> {
+    let active = ports.active_runs(agent_id, routine_id)?;
+    let interrupted = interrupt_runs(ports, agent_id, &active)?;
+    let runs = runs_to_cancel(ports, agent_id, routine_id, interrupted)?;
+    let schedule = routine.get("trigger").is_some_and(|t| text(t, "kind") == "schedule");
+    if options.no_conversation_event || !schedule {
+        ports.begin_db_tx()?;
+        let done = (|| -> Res<()> {
+            for run in &runs {
+                cancel_run_delivery(ports, agent_id, run);
+                ports.update_run_status(text(run, "id"), "cancelled", None)?;
+            }
+            cancel_queued_routine_deliveries(ports, agent_id, routine_id);
+            ports.routine_delete(agent_id, routine_id)
+        })();
+        ports.end_db_tx(done.is_ok());
+        if done.is_err() {
+            ports.restore_mailbox_state();
+        }
+        done?;
+    } else {
+        let done = in_conversation_tx(ports, agent_id, None, |ports, tx| {
+            let mut changed: Vec<Value> = vec![];
+            for run in &runs {
+                cancel_run_delivery(ports, agent_id, run);
+                let updated = ports.update_run_status(text(run, "id"), "cancelled", None)?;
+                let message = json!({
+                    "id": ports.new_id(),
+                    "author": "system",
+                    "source": "system",
+                    "text": run["routineName"],
+                    "createdAt": updated.get("updatedAt").cloned().unwrap_or(Value::Null),
+                    "status": "completed",
+                    "itemType": run_event_item_type("cancelled", text(run, "routineId"), text(run, "id"))?,
+                });
+                if let Some(list) = tx.snapshot.get_mut("messages").and_then(Value::as_array_mut) {
+                    list.push(message.clone());
+                }
+                changed.push(message);
+            }
+            cancel_queued_routine_deliveries(ports, agent_id, routine_id);
+            ports.routine_delete(agent_id, routine_id)?;
+            let created_at = ports.now_iso();
+            let mut message = serde_json::Map::new();
+            message.insert("id".into(), json!(ports.new_id()));
+            if let Some(turn) = options.turn_id.as_deref().filter(|t| !t.is_empty()) {
+                message.insert("turnId".into(), json!(turn));
+            }
+            message.insert("author".into(), json!("system"));
+            message.insert("source".into(), json!("system"));
+            message.insert("text".into(), routine.get("name").cloned().unwrap_or(Value::Null));
+            message.insert("createdAt".into(), json!(created_at));
+            message.insert("status".into(), json!("completed"));
+            message.insert("itemType".into(), json!(event_item_type("deleted", text(routine, "id"))?));
+            let message = Value::Object(message);
+            push_sorted(&mut tx.snapshot, message.clone());
+            changed.push(message.clone());
+            let revision = ports.persist_conversation_changes(&json!({
+                "agentId": agent_id,
+                "threadId": tx.thread_id,
+                "activeTurnId": tx.snapshot.get("activeTurnId").cloned().unwrap_or(Value::Null),
+                "changedMessages": changed,
+                "eventType": "routine.deleted",
+                "detail": { "action": "deleted", "routineId": text(routine, "id"), "routineName": text(routine, "name"), "messageId": text(&message, "id") },
+            }))?;
+            tx.snapshot["revision"] = json!(revision);
+            Ok(())
+        });
+        if done.is_err() {
+            ports.restore_mailbox_state();
+        }
+        done?;
+    }
+    ports.emit_queue(agent_id);
+    ports.state_changed(agent_id);
+    ports.arm();
+    Ok(())
+}
+
+/// `delete({agentId, routineId}, options)`: cancels the routine's runs and queued deliveries, removes the routine
+/// and records a chat event (schedule routines). The agent is blocked from draining while it runs.
+pub fn delete_routine<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str, options: &DeleteOptions) -> Res<()> {
+    require_known_agent(ports, agent_id)?;
+    let routine = match ports.get_record(agent_id, routine_id)? {
+        Some(r) if !(r.get("trigger").is_some_and(|t| text(t, "kind") == "webhook") && !options.webhook) => r,
+        _ => return Err(data_text("error.backend.routineGone")),
+    };
+    if ports.deletion_in_progress(agent_id) {
+        return Err(data_text("error.backend.routineDeletionBusy"));
+    }
+    ports.deletion_set(agent_id, true);
+    let used = delete_body(ports, agent_id, routine_id, &routine, options);
+    ports.deletion_set(agent_id, false);
+    if ports.has_next_queued(agent_id) {
+        ports.schedule_drain(agent_id);
+    }
+    used?;
+    ports.routine_deleted(agent_id, routine_id)
 }

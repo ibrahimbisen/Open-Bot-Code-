@@ -1,7 +1,7 @@
 //! Replays `tests/fixtures/routine-scheduler.json`: the real `RoutineScheduler` (`processDue`, `reconcileDelivery`,
 //! `resumePendingRuns`, `stopRun` with `interruptRuns`, `create`, `update`) on a real SQLite database. The fake ports
 //! return the recorded results in order and log every call in the recorded shape; the whole log must equal the TS one.
-use codebot_runtime::routine_extras::{duplicate, enqueue_handoff, mark_needs_attention, mark_running_for_turn, pause_for_agents_hidden_before_work, run_with_payload, runs_turn, test_routine};
+use codebot_runtime::routine_extras::{DeleteOptions, delete_routine, duplicate, enqueue_handoff, mark_needs_attention, mark_running_for_turn, pause_for_agents_hidden_before_work, run_with_payload, runs_turn, test_routine};
 use codebot_runtime::routine_ops::{MutationOptions, create, import_runs, receive_webhook, reconcile_delivery, resume_pending_runs, save_record, skip_missed, stop_run, update};
 use codebot_runtime::routine_scheduler::{AgentRef, ConversationTx, DeliveryInfo, DueRoutine, Res, RoutinePorts, process_due};
 use serde_json::{Value, json};
@@ -19,10 +19,11 @@ struct Fake {
     restarts: usize,
     ids: VecDeque<String>,
     times: VecDeque<String>,
+    deleting: Vec<String>,
 }
 
 /// Kinds that are only logged (the TS fakes return nothing and cannot fail).
-const LOG_ONLY: [&str; 10] = ["agentsChanged", "active", "changed", "error", "prepare", "cancelNow", "emitQueue", "scheduleDrain", "endTx", "arm"];
+const LOG_ONLY: [&str; 12] = ["restoreMailbox", "routineDeleted", "agentsChanged", "active", "changed", "error", "prepare", "cancelNow", "emitQueue", "scheduleDrain", "endTx", "arm"];
 
 impl Fake {
     fn entry(&mut self, kind: &str) -> Value {
@@ -122,7 +123,7 @@ impl RoutinePorts for Fake {
     }
     fn delivery(&mut self, delivery_id: &str) -> Option<DeliveryInfo> {
         let ret = self.fields("delivery", json!({ "id": delivery_id })).unwrap();
-        (!ret.is_null()).then(|| DeliveryInfo { status: s(&ret["status"]).into(), turn_id: opt(ret["turnId"].clone()) })
+        (!ret.is_null()).then(|| DeliveryInfo { status: s(&ret["status"]).into(), turn_id: opt(ret["turnId"].clone()), sender_kind: opt(ret["sender"]["kind"].clone()), sender_routine_id: opt(ret["sender"]["routineId"].clone()) })
     }
     fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>) {
         self.push(json!({ "k": "error", "code": code, "message": error, "agentId": agent_id }));
@@ -173,6 +174,32 @@ impl RoutinePorts for Fake {
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str) {
         self.push(json!({ "k": "cancelNow", "agentId": agent_id, "id": delivery_id }));
     }
+    fn deletion_in_progress(&mut self, agent_id: &str) -> bool {
+        self.deleting.iter().any(|a| a == agent_id)
+    }
+    fn deletion_set(&mut self, agent_id: &str, deleting: bool) {
+        self.deleting.retain(|a| a != agent_id);
+        if deleting {
+            self.deleting.push(agent_id.to_string());
+        }
+    }
+    fn queued_delivery_ids(&mut self, agent_id: &str) -> Vec<String> {
+        self.fields("queuedIds", json!({ "agentId": agent_id })).unwrap().as_array().unwrap().iter().map(|v| s(v).to_string()).collect()
+    }
+    fn restore_mailbox_state(&mut self) {
+        self.push(json!({ "k": "restoreMailbox" }));
+    }
+    fn routine_deleted(&mut self, agent_id: &str, routine_id: &str) -> Res<()> {
+        self.push(json!({ "k": "routineDeleted", "agentId": agent_id, "routineId": routine_id }));
+        Ok(())
+    }
+    fn routine_delete(&mut self, agent_id: &str, routine_id: &str) -> Res<()> {
+        self.store("delete", json!([agent_id, routine_id])).map(|_| ())
+    }
+    fn begin_db_tx(&mut self) -> Res<()> {
+        Ok(())
+    }
+    fn end_db_tx(&mut self, _ok: bool) {}
     fn delivery_for_turn(&mut self, turn_id: &str) -> Option<(String, String)> {
         let ret = self.fields("deliveryByTurn", json!({ "turnId": turn_id })).unwrap();
         (!ret.is_null()).then(|| (s(&ret["id"]).to_string(), s(&ret["kind"]).to_string()))
@@ -306,9 +333,11 @@ fn scheduler_matches_ts() {
                 ids.push_back(s(&e["input"]["message"]["id"]).to_string());
             }
             if k == "persist" {
-                let m = &e["input"]["changedMessages"][0];
-                ids.push_back(s(&m["id"]).to_string());
-                times.push_back(s(&m["createdAt"]).to_string());
+                let list = e["input"]["changedMessages"].as_array().unwrap();
+                for m in list {
+                    ids.push_back(s(&m["id"]).to_string());
+                }
+                times.push_back(s(&list[list.len() - 1]["createdAt"]).to_string());
             }
             *totals.entry(k.to_string()).or_default() += 1;
         }
@@ -324,6 +353,7 @@ fn scheduler_matches_ts() {
             restarts: 0,
             ids,
             times,
+            deleting: vec![],
         };
         let result: Option<Res<Value>> = match op {
             "processDue" => {
@@ -363,6 +393,11 @@ fn scheduler_matches_ts() {
             "runWithPayload" => Some(run_with_payload(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), s(&sc["payload"]), s(&sc["source"]), sc["waitId"].as_str())),
             "duplicate" => Some(duplicate(&mut fake, s(&sc["source"]), s(&sc["target"]), s(&sc["now"]))),
             "pauseHidden" => Some(pause_for_agents_hidden_before_work(&mut fake).map(|n| json!(n))),
+            "delete" => {
+                let o = &sc["options"];
+                let options = DeleteOptions { no_conversation_event: o["recordConversationEvent"] == false, turn_id: opt(o["turnId"].clone()), webhook: o["webhook"] == true };
+                Some(delete_routine(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), &options).map(|_| Value::Null))
+            }
             "handoff" => {
                 let i = &sc["input"];
                 let paths: Vec<String> = i["sourcePaths"].as_array().map(|a| a.iter().map(|v| s(v).to_string()).collect()).unwrap_or_default();
@@ -386,7 +421,7 @@ fn scheduler_matches_ts() {
             assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
         }
     }
-    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "deliveryByTurn", "duplicate", "pauseForAgentsHiddenBeforeWork", "listAgents", "agentsChanged"] {
+    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "deliveryByTurn", "duplicate", "pauseForAgentsHiddenBeforeWork", "listAgents", "agentsChanged", "delete", "queuedIds", "restoreMailbox", "routineDeleted"] {
         assert!(totals.get(kind).copied().unwrap_or(0) > 0, "no {kind} case");
     }
 }
