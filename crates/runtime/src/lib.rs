@@ -4,6 +4,7 @@
 //! Every module is checked against fixtures recorded from the TypeScript functions
 //! (`tools/record-fixtures.ts` writes `tests/fixtures/*.json`).
 
+pub mod agent_client;
 pub mod context_budget;
 pub mod conversation_order;
 pub mod conversation_runtime;

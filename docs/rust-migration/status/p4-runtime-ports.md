@@ -121,3 +121,13 @@ runs inside the conversation transaction like `create`/`update`, so it must hit 
 | `skip_missed(now_iso, held)` | `db:routines.skipMissed` with `held = {since, until}` ISO strings or none |
 
 Replay: `crates/runtime/tests/routine_scheduler.rs` (scenarios `save`, `webhook`, `import`, `skipMissed`).
+
+## Provider client trait (decided by the coordinator, defined by p4-runtime)
+
+`crates/runtime/src/agent_client.rs` defines `AgentClient`, mirroring `src/backend/agent-client.ts`: `request(method, params, timeout)`, `notify`, `respond`, `respond_error`, one ordered event stream `next_event() -> ClientEvent` (`Notification`, `Request`, `Diagnostic`, `Exit`), `capabilities()` (plain members) and defaulted per-thread members (`prompt_cache_ttl_ms`, `context_window`, `deferred_mcp_tools`, `mcp_tools_fixed_at_start`, `image_input`, `catalog_as_mcp_tools`, `runs_turn`, `release_thread`, `archive_thread`, `newest_turn_id`, `name_thread`, `read_usage_text`, `holds_background_work`, `wakes_after_background_work`). Params and results are `serde_json::Value`; errors are `ClientError`.
+
+Adapter needs (for the providers and claude owners, thin wrappers only, no change to their crates):
+- claude: `ClaudeSession::next_event` maps to `ClientEvent` (its `Event` already carries notification-like items; map approval/user-input prompts to `Request` with an id, and process end to `Exit`). `respond`/`respond_error` answer those ids.
+- providers (`rpc::Incoming`): `Incoming` notifications to `Notification`, server-initiated requests to `Request`, stderr lines to `Diagnostic{stderr}`, EOF or child exit to `Exit`; `request` is the existing call with a timeout (`ClientError::Timeout`).
+- Order: events must be delivered in the order the provider produced them, across all four kinds.
+- Optional members that a provider lacks keep the trait default (the TS "member absent" answer).
