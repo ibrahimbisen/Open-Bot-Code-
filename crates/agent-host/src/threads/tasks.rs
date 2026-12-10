@@ -50,8 +50,9 @@ pub struct TaskState {
     stopped_turns: HashMap<String, String>,
     /// `#userStops`: the turn that the user stopped, by task.
     user_stops: HashMap<String, String>,
-    /// `#progressPublish`: the timer of the next list with progress, by agent (its number).
-    progress_publish: HashMap<String, u64>,
+    /// `#progressPublish`: the timer of the next list with progress, by agent (its number, and its cancel signal:
+    /// removing the entry is `clearTimeout`).
+    progress_publish: HashMap<String, (u64, oneshot::Sender<()>)>,
     next_timer: u64,
     /// `#turnEndWaiters`, by task: each waiter's number and its signal.
     turn_end_waiters: HashMap<String, Vec<(u64, oneshot::Sender<()>)>>,
@@ -257,6 +258,11 @@ pub fn create(host: &Arc<AgentHost>, agent_id: &str, text: &str, origin: &str) -
     })?;
     register_task_thread(host, agent_id, &task.thread_id)?;
     Ok(task)
+}
+
+/// `#store.task(taskId)`: the record of any task, open or closed.
+pub fn task(host: &Arc<AgentHost>, task_id: &str) -> AgentResult<Option<ThreadRecord>> {
+    store(host).task(task_id)
 }
 
 /// `routineThread(agentId, routineId, routineName)`: the thread where the routine runs (opened again, or made).
@@ -1200,22 +1206,28 @@ pub fn changed(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
 
 /// `#progressChanged(agentId)`: the list with the new progress, at most once each `PROGRESS_PUBLISH_MS`.
 fn progress_changed(host: &Arc<AgentHost>, agent_id: &str) {
-    let timer = {
+    let (timer, cancelled) = {
         let mut state = threads(host).state();
         if state.progress_publish.contains_key(agent_id) {
             return;
         }
         state.next_timer += 1;
         let timer = state.next_timer;
-        state.progress_publish.insert(agent_id.to_string(), timer);
-        timer
+        let (cancel, cancelled) = oneshot::channel();
+        state.progress_publish.insert(agent_id.to_string(), (timer, cancel));
+        (timer, cancelled)
     };
+    let sleep = threads(host).clock.sleep(PROGRESS_PUBLISH_MS);
     let agent_id = agent_id.to_string();
     host.spawn(move |host| async move {
-        tokio::time::sleep(std::time::Duration::from_millis(PROGRESS_PUBLISH_MS)).await;
+        tokio::select! {
+            biased;
+            _ = cancelled => return,
+            () = sleep => {}
+        }
         {
             let mut state = threads(&host).state();
-            if state.progress_publish.get(&agent_id) != Some(&timer) {
+            if state.progress_publish.get(&agent_id).map(|(number, _)| *number) != Some(timer) {
                 return;
             }
             state.progress_publish.remove(&agent_id);
@@ -1388,9 +1400,7 @@ fn reports_turn(host: &Arc<AgentHost>, task: &ThreadRecord, event: &Value) -> Ag
 /// `#reportOnce(task, event)`, forked: the report is pending until it is queued.
 fn report_once(host: &Arc<AgentHost>, task: ThreadRecord, event: Value) {
     *threads(host).state().pending_reports.entry(task.task_id.clone()).or_insert(0) += 1;
-    let owner = Arc::clone(host);
-    crate::threads::fork(host, async move {
-        let host = owner;
+    crate::threads::fork(host, move |host| async move {
         report(&host, &task, &event).await;
         let mut state = threads(&host).state();
         let left = state.pending_reports.get(&task.task_id).copied().unwrap_or(1).saturating_sub(1);

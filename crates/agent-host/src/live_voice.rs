@@ -1,0 +1,110 @@
+//! Owner: VOICE-B. `#liveVoiceRelayed` of `AgentService` (`src/backend/agent-service.ts`): the requests that live
+//! voice relayed to an agent, by delivery id, for the prompt of their turn (`liveVoicePrompt` of
+//! `delivery-content.ts`). Two engines read them: the drain scheduler (its hook `liveVoiceRelayed`, the port
+//! `hooks.liveVoiceRelayed` of the "drain" scope) and the steer of a queued message (`queue-controls.ts`, the same
+//! hook), both `this.#liveVoiceRelayed.get(deliveryId) ?? null`.
+//!
+//! The writer is `#sendUserMessage(..., relayed)`, called by the `send` hook of the live voice engine
+//! (`LiveVoice` of `src/backend/agent/live-voice.ts`): it keeps the last [`LIVE_VOICE_RELAYED_LIMIT`]. Until that
+//! engine runs in the Tauri app (`AgentService::start_live_voice` is not ready), nothing is relayed and every delivery
+//! answers `null`, as Electron answers for a message that live voice did not relay.
+use crate::host::AgentHost;
+use crate::ports::AgentPorts;
+use codebot_runtime::host_ports::HostCall;
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// `LIVE_VOICE_RELAYED_LIMIT`.
+pub const LIVE_VOICE_RELAYED_LIMIT: usize = 50;
+/// The hook of the drain scheduler and of the queue controls.
+pub const PORT: &str = "hooks.liveVoiceRelayed";
+/// The scope of the drain scheduler's hooks.
+const DRAIN_SCOPE: &str = "drain";
+
+/// `#liveVoiceRelayed`: a `Map<deliveryId, LiveVoiceRelayed>` (`{ shown, request, heard }`), in insertion order.
+#[derive(Default)]
+pub struct LiveVoiceRelayed {
+    entries: Mutex<Vec<(String, Value)>>,
+}
+
+impl LiveVoiceRelayed {
+    /// `this.#liveVoiceRelayed.set(deliveryId, relayed)`, then the oldest go while there are more than the limit. A
+    /// known delivery keeps its place and takes the new value (`Map.set`).
+    pub fn record(&self, delivery_id: &str, relayed: Value) {
+        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+        match entries.iter_mut().find(|(known, _)| known == delivery_id) {
+            Some(entry) => entry.1 = relayed,
+            None => entries.push((delivery_id.to_owned(), relayed)),
+        }
+        let excess = entries.len().saturating_sub(LIVE_VOICE_RELAYED_LIMIT);
+        entries.drain(..excess);
+    }
+
+    /// `this.#liveVoiceRelayed.get(deliveryId)`.
+    pub fn get(&self, delivery_id: &str) -> Option<Value> {
+        let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+        entries.iter().find(|(known, _)| known == delivery_id).map(|(_, relayed)| relayed.clone())
+    }
+}
+
+/// Answers [`PORT`] in `scope` from `relayed` (`get(deliveryId) ?? null`; an id that is not a string finds nothing,
+/// as `Map.get` does).
+pub fn register_ports(ports: &AgentPorts, scope: &'static str, relayed: Arc<LiveVoiceRelayed>) {
+    ports.answer(scope, PORT, move |request| {
+        Ok(request.arg(0).as_str().and_then(|delivery_id| relayed.get(delivery_id)).unwrap_or(Value::Null))
+    });
+}
+
+/// The host's part: one store, answered in the drain scope. Returns the store for the writer (the live voice engine).
+pub fn install(host: &Arc<AgentHost>) -> Arc<LiveVoiceRelayed> {
+    let relayed = Arc::new(LiveVoiceRelayed::default());
+    register_ports(host.ports(), DRAIN_SCOPE, Arc::clone(&relayed));
+    relayed
+}
+
+/// `hooks.liveVoiceRelayed(deliveryId)` for a caller outside the drain engine (the queue controls' steer): the
+/// relayed request, or `None` (`null`).
+pub fn live_voice_relayed(host: &AgentHost, delivery_id: &str) -> Option<Value> {
+    host.ports()
+        .handle(&HostCall::new(DRAIN_SCOPE, None, PORT, vec![json!(delivery_id)]))
+        .ok()
+        .filter(|relayed| !relayed.is_null())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relayed(request: &str) -> Value {
+        json!({ "shown": request, "request": request, "heard": [{ "role": "user", "text": request }] })
+    }
+
+    #[test]
+    fn the_store_keeps_the_last_fifty_in_map_order() {
+        let store = LiveVoiceRelayed::default();
+        assert_eq!(store.get("d0"), None);
+        for index in 0..LIVE_VOICE_RELAYED_LIMIT {
+            store.record(&format!("d{index}"), relayed(&format!("r{index}")));
+        }
+        // A known delivery keeps its place: d0 is still the oldest.
+        store.record("d0", relayed("again"));
+        assert_eq!(store.get("d0"), Some(relayed("again")));
+        store.record("d50", relayed("r50"));
+        assert_eq!(store.get("d0"), None);
+        assert_eq!(store.get("d1"), Some(relayed("r1")));
+        assert_eq!(store.get("d50"), Some(relayed("r50")));
+    }
+
+    #[test]
+    fn the_port_answers_the_relayed_request_or_null() {
+        let ports = AgentPorts::new();
+        let store = Arc::new(LiveVoiceRelayed::default());
+        register_ports(&ports, DRAIN_SCOPE, Arc::clone(&store));
+        store.record("d1", relayed("Ask the agent."));
+        let ask = |args: Vec<Value>| ports.handle(&HostCall::new(DRAIN_SCOPE, None, PORT, args));
+        assert_eq!(ask(vec![json!("d1")]), Ok(relayed("Ask the agent.")));
+        assert_eq!(ask(vec![json!("d2")]), Ok(Value::Null));
+        assert_eq!(ask(vec![json!(1)]), Ok(Value::Null));
+        assert_eq!(ask(vec![]), Ok(Value::Null));
+    }
+}

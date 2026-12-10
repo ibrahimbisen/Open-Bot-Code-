@@ -135,6 +135,9 @@ pub struct ProviderRuntimeOptions {
     /// The runtime of the client process I/O and of the engines' blocking client calls (`None`: the multi-thread
     /// runtime of the caller of [`ProviderRuntime::new`], else a shared one; see [`super::client::io_handle`]).
     pub io: Option<tokio::runtime::Handle>,
+    /// `developmentDefaults` of the agent service (`appVariant === "dev"`): a new agent of the built-in default
+    /// preference starts on a development model ([`super::model_choice::development_starting_model`]).
+    pub development_defaults: bool,
 }
 
 impl Default for ProviderRuntimeOptions {
@@ -147,6 +150,7 @@ impl Default for ProviderRuntimeOptions {
             request_timeout: Duration::from_millis(30_000),
             long_start_timeout: LONG_START_TIMEOUT,
             io: None,
+            development_defaults: false,
         }
     }
 }
@@ -382,7 +386,7 @@ fn label(provider: &str) -> &'static str {
     drivers::provider_name(provider)
 }
 
-fn with_provider(key: &str, provider: &str) -> String {
+pub(crate) fn with_provider(key: &str, provider: &str) -> String {
     text_with(key, &[("provider", Param::Text(label(provider)))])
 }
 
@@ -491,6 +495,14 @@ pub struct ProviderRuntime {
     long_start_timeout: Duration,
     /// `#providerActivation` (a semaphore of one).
     activation: tokio::sync::Mutex<()>,
+    sign_in_waits: super::sign_in_waits::SignInWaits,
+    development_defaults: bool,
+    /// The service state of the failover (`#poolReads`, `#poolReading`, `#haikuSkipped` of `AgentService`).
+    failover: Mutex<super::failover::FailoverState>,
+    /// `#poolInUse`: the account of each pool that the agents use now.
+    pool_in_use: Mutex<HashMap<String, Option<String>>>,
+    /// Every client handle this runtime made, apart from its state lock ([`ProviderRuntime::describe_client`]).
+    described: Mutex<Vec<Weak<ClientHandle>>>,
 }
 
 impl ProviderRuntime {
@@ -562,6 +574,11 @@ impl ProviderRuntime {
             request_timeout: options.request_timeout,
             long_start_timeout: options.long_start_timeout,
             activation: tokio::sync::Mutex::new(()),
+            sign_in_waits: super::sign_in_waits::SignInWaits::default(),
+            development_defaults: options.development_defaults,
+            failover: Mutex::new(super::failover::FailoverState::default()),
+            pool_in_use: Mutex::new(HashMap::new()),
+            described: Mutex::new(Vec::new()),
         })
     }
 
@@ -571,6 +588,44 @@ impl ProviderRuntime {
 
     pub fn set_context(&self, context: Arc<dyn ProviderContext>) {
         *self.context.write().unwrap_or_else(PoisonError::into_inner) = context;
+    }
+
+    /// `signInWaits`: the agents whose work waits for a provider sign-in.
+    pub fn sign_in_waits(&self) -> &super::sign_in_waits::SignInWaits {
+        &self.sign_in_waits
+    }
+
+    /// `developmentDefaults` of the agent service.
+    pub fn development_defaults(&self) -> bool {
+        self.development_defaults
+    }
+
+    /// The failover state of the service ([`super::failover`]). Do not hold it across an await.
+    pub(crate) fn failover_state(&self) -> MutexGuard<'_, super::failover::FailoverState> {
+        lock(&self.failover)
+    }
+
+    /// The capabilities and the optional members of a client of this runtime, without its lock and without the
+    /// runtime's state lock (a caller may hold either). `None` for a client that this runtime did not make or that
+    /// has ended.
+    pub fn describe_client(
+        &self,
+        client: &SharedClient,
+    ) -> Option<(codebot_runtime::agent_client::Capabilities, codebot_runtime::agent_client::ClientMembers)> {
+        let handle = self.described_handle(client)?;
+        Some((handle.client.capabilities(), handle.client.members()))
+    }
+
+    /// The handle of `client` from the registry of [`ProviderRuntime::describe_client`].
+    fn described_handle(&self, client: &SharedClient) -> Option<Arc<ClientHandle>> {
+        let mut described = lock(&self.described);
+        described.retain(|handle| handle.strong_count() > 0);
+        described.iter().filter_map(Weak::upgrade).find(|handle| handle.is(client))
+    }
+
+    /// Adds a new client handle to the registry of [`ProviderRuntime::describe_client`].
+    fn describe(&self, handle: &Arc<ClientHandle>) {
+        lock(&self.described).push(Arc::downgrade(handle));
     }
 
     /// The model visibility of the host settings (PROV-ADMIN's `ModelVisibility`; default: every model shows).
@@ -806,8 +861,9 @@ impl ProviderRuntime {
             .collect()
     }
 
-    /// `accountModels(provider, accountId)`: the models of a person account (no account here, so none).
-    pub fn account_models(&self, _provider: &str) -> Vec<Value> {
+    /// `accountModels(provider, accountId)`: the models of an added account (`ProviderAccounts.models`). No account
+    /// is in the Rust runtime yet, so none.
+    pub fn account_models(&self, _provider: &str, _account_id: Option<&str>) -> Vec<Value> {
         Vec::new()
     }
 
@@ -820,6 +876,43 @@ impl ProviderRuntime {
     /// The account ids of `poolMembers(provider, model, personPool)`: none, as [`ProviderRuntime::account_pool`].
     pub fn pool_members(&self, _provider: &str) -> Vec<String> {
         Vec::new()
+    }
+
+    /// `setPoolInUse(provider, accountId)`: the account of the pool that the agents use now (it shows in the status).
+    pub fn set_pool_in_use(&self, provider: &str, account_id: Option<&str>) {
+        {
+            let mut in_use = lock(&self.pool_in_use);
+            if in_use.get(provider).cloned().flatten().as_deref() == account_id {
+                return;
+            }
+            in_use.insert(provider.to_string(), account_id.map(str::to_string));
+        }
+        self.set_status(Map::new());
+    }
+
+    /// `#poolInUse.get(provider) ?? null`.
+    pub fn pool_in_use(&self, provider: &str) -> Option<String> {
+        lock(&self.pool_in_use).get(provider).cloned().flatten()
+    }
+
+    /// `readPoolUsage(provider)`: `usage(undefined, provider)` with its failure ignored. The usage reads of the
+    /// accounts are not in the Rust runtime yet, so this reads nothing.
+    pub async fn read_pool_usage(&self, _provider: &str) {}
+
+    /// `hasProviderKey(provider)`: an API key of the provider is saved.
+    pub fn has_provider_key(&self, provider: &str) -> bool {
+        self.context().api_key(provider).is_some()
+    }
+
+    /// `ownSignInUsesKey(provider)`: the provider's own sign-in is the Claude API key account.
+    pub fn own_sign_in_uses_key(&self, provider: &str) -> bool {
+        self.state().accounts.get(provider).and_then(|account| account.get("type")).and_then(Value::as_str)
+            == Some("claude-api-key")
+    }
+
+    /// `#isProviderBusy(provider)` of the service (the `isProviderBusy` hook).
+    pub fn provider_busy(&self, provider: &str) -> bool {
+        self.hooks().is_provider_busy(provider)
     }
 
     /// `hasProviderAccount(provider, accountId)`: no added account is known yet.
@@ -1904,6 +1997,7 @@ impl ProviderRuntime {
                 .create(provider, &resolved, self.request_timeout, &*self.context())
                 .map_err(ProviderError::Other)?;
             let candidate = ClientHandle::new(created, Some(self.io.clone()));
+            self.describe(&candidate);
             client = Some(Arc::clone(&candidate));
             self.bind_client(&candidate);
             candidate.start().map_err(ProviderError::Other)?;
@@ -3174,6 +3268,7 @@ impl ProviderRuntime {
             .create(provider, cli, self.request_timeout, &*self.context())
             .map_err(|message| self.with_exit_detail(ProviderError::Other(message)))?;
         let client = ClientHandle::new(created, Some(self.io.clone()));
+        self.describe(&client);
         let result: Result<Map<String, Value>, ProviderError> = async {
             self.bind_client(&client);
             client.start().map_err(ProviderError::Other)?;

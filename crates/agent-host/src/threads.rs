@@ -43,12 +43,68 @@ struct ManualClock {
     now_ms: i64,
     prefix: String,
     ids: u64,
+    /// The waiting `setTimeout`s, in the order they were set.
+    timers: Vec<ManualTimer>,
+}
+
+struct ManualTimer {
+    due_ms: i64,
+    fire: tokio::sync::oneshot::Sender<()>,
 }
 
 impl Clock {
     /// Tests: the clock stays at `now_ms` until [`Clock::set_now`]; ids are `<prefix>1`, `<prefix>2`, ...
     pub fn use_manual(&self, now_ms: i64, prefix: &str) {
-        *lock(&self.manual) = Some(ManualClock { now_ms, prefix: prefix.to_string(), ids: 0 });
+        *lock(&self.manual) = Some(ManualClock { now_ms, prefix: prefix.to_string(), ids: 0, timers: Vec::new() });
+    }
+
+    /// Tests: fires the first waiting timer that is due at `until_ms` (the earliest; of equal times the first set) and
+    /// moves the clock to its time, as a fake `setTimeout` does. A timer whose wait was dropped (`clearTimeout`) is
+    /// skipped. False when no timer is due.
+    pub fn fire_next(&self, until_ms: i64) -> bool {
+        let mut guard = lock(&self.manual);
+        let Some(manual) = guard.as_mut() else { return false };
+        manual.timers.retain(|timer| !timer.fire.is_closed());
+        let next = manual
+            .timers
+            .iter()
+            .enumerate()
+            .filter(|(_, timer)| timer.due_ms <= until_ms)
+            .min_by_key(|(index, timer)| (timer.due_ms, *index))
+            .map(|(index, _)| index);
+        let Some(index) = next else { return false };
+        let timer = manual.timers.remove(index);
+        manual.now_ms = manual.now_ms.max(timer.due_ms);
+        let _ = timer.fire.send(());
+        true
+    }
+
+    /// `setTimeout(resolve, ms)`: a real sleep, or with the manual clock a wait until a test fires it.
+    pub fn sleep(&self, ms: u64) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let manual = lock(&self.manual).as_mut().map(|manual| {
+            let (fire, fired) = tokio::sync::oneshot::channel();
+            let due_ms = manual.now_ms.saturating_add(i64::try_from(ms.max(1)).unwrap_or(i64::MAX));
+            manual.timers.push(ManualTimer { due_ms, fire });
+            fired
+        });
+        async move {
+            match manual {
+                Some(fired) => {
+                    let _ = fired.await;
+                }
+                None => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
+            }
+        }
+    }
+
+    /// `Effect.timeoutOption(ms)`: the value of `work`, or `None` when [`Clock::sleep`] ends first.
+    pub async fn timeout<T>(&self, ms: u64, work: impl std::future::Future<Output = T>) -> Option<T> {
+        let sleep = self.sleep(ms);
+        tokio::select! {
+            biased;
+            value = work => Some(value),
+            () = sleep => None,
+        }
     }
 
     /// Tests: moves the manual clock.
@@ -130,15 +186,21 @@ pub(crate) fn log_failure(message: &str, result: crate::error::AgentResult<()>) 
     }
 }
 
-/// `fork(work)` of the TS hooks (`Effect.forkIn(scope, { startImmediately: true })`): the work runs now, on the agent
-/// thread, up to its first wait; the rest runs later on the agent thread. Off the agent thread it all runs later.
-pub(crate) fn fork(host: &Arc<AgentHost>, work: impl std::future::Future<Output = ()> + 'static) {
-    let mut work = Box::pin(work);
-    if host.on_agent_thread() {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        if work.as_mut().poll(&mut context).is_ready() {
-            return;
-        }
+/// `fork(work)` of the TS hooks (`Effect.forkIn(scope, { startImmediately: true })`): on the agent thread the work
+/// runs now, up to its first wait, and the rest runs later on the agent thread (`spawn_local` on its `LocalSet`; the
+/// first poll there gives the real waker). Off the agent thread it all runs later on the agent thread.
+pub(crate) fn fork<F, Fut>(host: &Arc<AgentHost>, make: F)
+where
+    F: FnOnce(Arc<AgentHost>) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()> + 'static,
+{
+    if !host.on_agent_thread() {
+        host.spawn(make);
+        return;
     }
-    host.spawn(move |_| work);
+    let mut work = Box::pin(make(Arc::clone(host)));
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    if work.as_mut().poll(&mut context).is_pending() {
+        tokio::task::spawn_local(work);
+    }
 }

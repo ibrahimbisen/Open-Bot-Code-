@@ -20,13 +20,17 @@ pub mod cli;
 pub mod client;
 pub mod diagnostics;
 pub mod drivers;
+pub mod agent_update;
 pub mod failover;
+pub mod model_choice;
 pub mod ports;
 pub mod runtime;
+pub mod service;
+pub mod sign_in_waits;
 pub mod source_match;
 pub mod status;
 
-pub use client::{ClientWait, ReaderEvent, RuntimeClient};
+pub use client::{ClientWait, NO_HISTORY_READER, ReaderEvent, RuntimeClient, UNREADABLE_HISTORY};
 pub use ports::register_ports;
 pub use runtime::{BindClient, ProviderError, ProviderFailed, ProviderRuntime, ProviderRuntimeOptions};
 
@@ -192,6 +196,11 @@ pub trait ModelVisibility: Send + Sync {
     fn named(&self, models: Vec<Value>) -> Vec<Value>;
     /// `modelVisibility.hiddenIn(provider)`: the ids of the hidden models of `provider`.
     fn hidden_in(&self, provider: &str) -> Option<std::collections::HashSet<String>>;
+    /// `modelName(provider, model)` of the service options (`ModelNames.nameOf`): the name that the user gave the
+    /// model, `None` when there is none.
+    fn model_name(&self, _provider: &str, _model: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The visibility of an app with no model settings: every model shows, with its own name.

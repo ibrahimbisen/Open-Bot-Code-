@@ -1,0 +1,136 @@
+//! The provider methods of `AgentService` (`src/backend/agent-service.ts`) that other channel groups call through
+//! `codebot_app_services::AgentService` (`crate::service` forwards to these). Each one runs on the agent thread.
+use super::ProviderError;
+use crate::error::{AgentError, AgentResult};
+use crate::host::AgentHost;
+use super::failover::CLAUDE_API_KEY_ACCOUNT_ID;
+use futures_util::future::BoxFuture;
+use serde_json::Value;
+use std::future::Future;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Runs `work` on the agent thread of `host`.
+async fn on_agent_thread<T, F, Fut>(host: &AgentHost, work: F) -> AgentResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<AgentHost>) -> Fut + Send + 'static,
+    Fut: Future<Output = AgentResult<T>> + 'static,
+{
+    let host = host.arc().ok_or_else(|| AgentError::text("error.app.notReady"))?;
+    host.run(work).await?
+}
+
+/// `listModels()`.
+pub async fn list_models(host: &AgentHost) -> AgentResult<Vec<Value>> {
+    on_agent_thread(host, |host| async move { Ok(crate::status::list_models(&host)) }).await
+}
+
+/// `getStatus()`.
+pub async fn get_status(host: &AgentHost) -> AgentResult<Value> {
+    on_agent_thread(host, |host| async move { Ok(crate::status::get_status(&host)) }).await
+}
+
+/// `refreshProvider(provider)`.
+pub async fn refresh_provider(host: &AgentHost, provider: &str) -> AgentResult<Value> {
+    let provider = provider.to_string();
+    on_agent_thread(host, move |host| async move { Ok(host.providers().refresh_provider(&provider).await?) }).await
+}
+
+/// `projectProvidersOn()`.
+pub async fn project_providers_on(host: &AgentHost) -> AgentResult<Vec<String>> {
+    on_agent_thread(host, |host| async move { Ok(host.providers().project_providers_on()) }).await
+}
+
+/// `providerGloballyOn(provider)`.
+pub async fn provider_globally_on(host: &AgentHost, provider: &str) -> AgentResult<bool> {
+    let provider = provider.to_string();
+    on_agent_thread(host, move |host| async move { Ok(host.providers().provider_setting_on(&provider)) }).await
+}
+
+/// `reloadCustomProviderConfig(harness)`: `"restarted"`, `"deferred"` or `"unchanged"` (`CustomProviderRestart`).
+pub async fn reload_custom_provider_config(host: &AgentHost, harness: &str) -> AgentResult<String> {
+    let harness = harness.to_string();
+    on_agent_thread(host, move |host| async move {
+        Ok(host.providers().reload_custom_provider_config(&harness).await.to_string())
+    })
+    .await
+}
+
+/// A credential write of the caller, as the runtime runs it (`change: () => Effect<void>`).
+pub type CredentialWrite = BoxFuture<'static, Result<(), String>>;
+
+/// `changeProviderCredential(provider, change)`: the runtime holds the provider, runs the write and checks the
+/// provider again. A key that the own sign-in used resets the usage limits of the account; the credential change goes
+/// to the usage-limit gate.
+pub async fn change_provider_credential(host: &AgentHost, provider: &str, change: CredentialWrite) -> AgentResult<Value> {
+    let provider = provider.to_string();
+    on_agent_thread(host, move |host| async move {
+        let runtime = Arc::clone(host.providers());
+        let used_key = Arc::new(AtomicBool::new(provider != "claude"));
+        let flag = Arc::clone(&used_key);
+        let watched = Arc::clone(&runtime);
+        let key = provider.clone();
+        let write: BoxFuture<'static, Result<(), ProviderError>> = Box::pin(async move {
+            if watched.own_sign_in_uses_key(&key) {
+                flag.store(true, Ordering::SeqCst);
+            }
+            change.await.map_err(ProviderError::Other)
+        });
+        let status = runtime.change_provider_credential(&provider, write).await?;
+        let limits = host.usage_limits();
+        if used_key.load(Ordering::SeqCst) || runtime.own_sign_in_uses_key(&provider) {
+            limits.account_reset(&provider, None);
+        }
+        limits.credential_changed(&provider, None);
+        if provider == "claude" {
+            return claude_key_changed(&host).await;
+        }
+        Ok(status)
+    })
+    .await
+}
+
+/// `clearProviderCredential(provider, clear)`: the Claude API key account goes first, then the credential changes.
+pub async fn clear_provider_credential(host: &AgentHost, provider: &str, clear: CredentialWrite) -> AgentResult<Value> {
+    if provider == "claude" {
+        let busy_check = {
+            let provider = provider.to_string();
+            on_agent_thread(host, move |host| async move {
+                let runtime = host.providers();
+                if !runtime.has_provider_account(&provider, CLAUDE_API_KEY_ACCOUNT_ID) {
+                    return Ok(false);
+                }
+                if runtime.provider_busy(&provider) {
+                    return Err(AgentError::new(super::runtime::with_provider("error.provider.cliBusyRetry", &provider)));
+                }
+                Ok(true)
+            })
+            .await?
+        };
+        if busy_check {
+            // `removeProviderAccount(provider, CLAUDE_API_KEY_ACCOUNT_ID)`: the accounts are not in the Rust runtime
+            // yet, so no such account exists and this does not run.
+            return Err(AgentError::text("error.app.notReady"));
+        }
+    }
+    change_provider_credential(host, provider, clear).await
+}
+
+/// `#claudeKeyChanged()`: the Claude key or its account changed.
+async fn claude_key_changed(host: &Arc<AgentHost>) -> AgentResult<Value> {
+    let runtime = host.providers();
+    let status = if runtime.has_provider_key("claude") {
+        runtime.provider_key_changed("claude").await
+    } else if runtime.has_provider_account("claude", CLAUDE_API_KEY_ACCOUNT_ID) {
+        // `removeProviderAccount("claude", CLAUDE_API_KEY_ACCOUNT_ID)`: no added account exists in the Rust runtime
+        // yet, so this branch does not run.
+        return Err(AgentError::text("error.app.notReady"));
+    } else {
+        runtime.status()
+    };
+    let limits = host.usage_limits();
+    limits.account_reset("claude", Some(CLAUDE_API_KEY_ACCOUNT_ID));
+    limits.credential_changed("claude", Some(CLAUDE_API_KEY_ACCOUNT_ID));
+    Ok(status)
+}

@@ -15,6 +15,9 @@
 //! | `ask_ui`, `acknowledge_request`, `request_location`, the screen capture, the API keys, the MCP servers | [`prelude`] | `#askUi`, `#acknowledgeRequest`, `#locationTool`, `#screenCaptureTool`, `#apiKeyTool`, `#mcpServerTool` |
 //! | the tools of the Rust tools engine (Velm, sidebar, data) | [`engine`] | `#rustTool`, `RustToolRoute` |
 //! | every other `codebot` tool | [`codebot`] | `#handleCodeBotTool` |
+//! | `list_agents` | [`agents`] | `#handleCodeBotTool`, `#reachableAgents` |
+//! | `react_to_user_message`, `pin_message` | [`messages`] | `#react`, `#pin` |
+//! | who asked in a turn, the routine run of a turn | [`turn`] | `#requestedByPerson`, `#memberRequesters`, `#runRoutinePause`, `#endRoutineRunTurn` |
 //! | the wording of failures for the model | [`errors`] | `profileToolErrorMessage`, `channelAgentToolErrorMessage` |
 //!
 //! The router reaches the rest of the service through [`env::ToolEnv`]: one method for each call of the TS. The host's
@@ -37,6 +40,7 @@ pub mod env;
 pub mod errors;
 pub mod history;
 pub mod host_env;
+pub mod messages;
 pub mod names;
 pub mod prelude;
 pub mod request;
@@ -97,17 +101,73 @@ impl Bounded {
     }
 }
 
-/// The router's state on the host (`AgentHost::tools`).
+/// What a cancellation of a request does ([`Requests::cancel`]).
+#[derive(Debug, Clone)]
+pub enum Cancel {
+    /// `handle` runs: cancel its token (and the registry's step for the request).
+    Running(CancellationToken),
+    /// `handle` ended: the abort listener runs `attention.cancelRequest`.
+    Arrived,
+    /// The request has not come: it comes aborted, and is not handled.
+    Early,
+    /// The listener already fired.
+    Done,
+}
+
+/// The abort listeners of the requests: which requests run, which ended with their listener still set, and the
+/// cancellations that came first. A request is a `(client id, request id key)` pair.
 #[derive(Default)]
-pub struct Tools {
-    /// The state of `CodeBotToolRouter` (tool failures, browser primer, feedback searches, routine runs).
-    pub state: state::RouterState,
+pub struct Requests {
     /// The requests whose `handle` runs, with their tokens.
     running: Mutex<HashMap<Key, CancellationToken>>,
     /// The requests whose `handle` ended and whose abort listener has not fired.
     arrived: Mutex<Bounded>,
     /// Cancellations that came before their request (`signal.aborted` when it comes).
     early: Mutex<Bounded>,
+}
+
+impl Requests {
+    /// A request comes: its token, or `None` when it was cancelled before it came (`signal.aborted`: not handled).
+    pub fn begin(&self, client_id: &str, id: &RequestId) -> Option<CancellationToken> {
+        let key = (client_id.to_string(), request::id_key(id));
+        if lock(&self.early).take(&key) {
+            return None;
+        }
+        let token = CancellationToken::new();
+        lock(&self.running).insert(key, token.clone());
+        Some(token)
+    }
+
+    /// `handle` of a request ended: its abort listener stays until it fires (once).
+    pub fn end(&self, client_id: &str, id: &RequestId) {
+        let key = (client_id.to_string(), request::id_key(id));
+        let token = lock(&self.running).remove(&key);
+        if token.is_some_and(|token| !token.is_cancelled()) {
+            lock(&self.arrived).insert(key, ARRIVED_LIMIT);
+        }
+    }
+
+    /// The provider stopped waiting for a request.
+    pub fn cancel(&self, client_id: &str, id: &RequestId) -> Cancel {
+        let key = (client_id.to_string(), request::id_key(id));
+        if let Some(token) = lock(&self.running).get(&key).cloned() {
+            return if token.is_cancelled() { Cancel::Done } else { Cancel::Running(token) };
+        }
+        if lock(&self.arrived).take(&key) {
+            return Cancel::Arrived;
+        }
+        lock(&self.early).insert(key, EARLY_LIMIT);
+        Cancel::Early
+    }
+}
+
+/// The router's state on the host (`AgentHost::tools`).
+#[derive(Default)]
+pub struct Tools {
+    /// The state of `CodeBotToolRouter` (tool failures, browser primer, feedback searches, routine runs).
+    pub state: state::RouterState,
+    /// The abort listeners of the requests.
+    pub requests: Requests,
     /// The tool names of the Rust tools engine (`runtime:tools.list`), read at the first engine route.
     pub(crate) engine_tools: tokio::sync::OnceCell<HashSet<String>>,
     /// `toolGate()`.
@@ -146,26 +206,20 @@ pub fn default_gate() -> Gate {
 
 /// `router.handle(client, request)` with the abort listener of the TS: runs the request on the agent thread.
 pub fn on_request(host: &Arc<AgentHost>, client: &SharedClient, request: ServerRequest) {
-    let key = (crate::attention::client_id(host, client), request::id_key(&request.id));
-    let tools = host.tools();
-    if lock(&tools.early).take(&key) {
+    let client_id = crate::attention::client_id(host, client);
+    let Some(token) = host.tools().requests.begin(&client_id, &request.id) else {
         // `if (request.signal?.aborted) return;`: no listener, no answer.
         return;
-    }
-    let token = CancellationToken::new();
-    lock(&tools.running).insert(key.clone(), token.clone());
+    };
     let client = SharedClient::clone(client);
     let run = move |host: Arc<AgentHost>| async move {
+        let id = request.id.clone();
         let request = request::ToolRequest::new(request, token);
         let tool_client = client::HostClient::new(&client);
         let env = host_env::HostEnv::new(&host, &client);
         let cx = dispatch::Cx { env: &env, state: &host.tools().state, client: &tool_client };
         dispatch::handle(&cx, &request).await;
-        let tools = host.tools();
-        let token = lock(&tools.running).remove(&key);
-        if token.is_some_and(|token| !token.is_cancelled()) {
-            lock(&tools.arrived).insert(key, ARRIVED_LIMIT);
-        }
+        host.tools().requests.end(&client_id, &id);
     };
     if host.on_agent_thread() {
         start_immediately(run(Arc::clone(host)));
@@ -183,23 +237,20 @@ pub fn on_request_cancelled(
     provider_stopped_waiting: bool,
 ) {
     let client_id = crate::attention::client_id(host, client);
-    let key = (client_id.clone(), request::id_key(id));
-    let tools = host.tools();
-    let token = lock(&tools.running).get(&key).cloned();
-    if let Some(token) = token {
-        if token.is_cancelled() {
-            return;
+    match host.tools().requests.cancel(&client_id, id) {
+        Cancel::Running(token) => crate::attention::browser(host).abort_request(
+            &client_id,
+            &request::id_json(id),
+            &token,
+            provider_stopped_waiting,
+        ),
+        Cancel::Arrived => {
+            if let Err(error) = crate::attention::cancel_request(host, client, id, provider_stopped_waiting) {
+                tracing::warn!(error = %error.message, "A request could not be cancelled in the attention registry.");
+            }
         }
-        crate::attention::browser(host).abort_request(&client_id, &request::id_json(id), &token, provider_stopped_waiting);
-        return;
+        Cancel::Early | Cancel::Done => {}
     }
-    if lock(&tools.arrived).take(&key) {
-        if let Err(error) = crate::attention::cancel_request(host, client, id, provider_stopped_waiting) {
-            tracing::warn!(error = %error.message, "A request could not be cancelled in the attention registry.");
-        }
-        return;
-    }
-    lock(&tools.early).insert(key, EARLY_LIMIT);
 }
 
 /// `Effect.forkIn(scope, { startImmediately: true })`: the work runs at once up to its first wait, then as a task of the
@@ -217,4 +268,66 @@ fn start_immediately(work: impl Future<Output = ()> + 'static) {
 pub fn install(host: &Arc<AgentHost>) {
     engine::register_ports(host);
     host.client_readers().set_request_handler(Arc::new(on_request));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Cancel, Requests};
+    use codebot_runtime::agent_client::RequestId;
+
+    #[test]
+    fn a_cancellation_before_the_request_drops_it() {
+        let requests = Requests::default();
+        assert!(matches!(requests.cancel("c1", &RequestId::Num(7)), Cancel::Early));
+        assert!(requests.begin("c1", &RequestId::Num(7)).is_none());
+        // Once only: the same id comes again as a new request.
+        assert!(requests.begin("c1", &RequestId::Num(7)).is_some());
+    }
+
+    #[test]
+    fn a_cancellation_while_handle_runs_cancels_its_token_once() {
+        let requests = Requests::default();
+        let token = requests.begin("c1", &RequestId::Str("a".into())).expect("token");
+        let Cancel::Running(running) = requests.cancel("c1", &RequestId::Str("a".into())) else { panic!("running") };
+        running.cancel();
+        assert!(token.is_cancelled());
+        assert!(matches!(requests.cancel("c1", &RequestId::Str("a".into())), Cancel::Done));
+        // The listener fired while `handle` ran: nothing stays after it.
+        requests.end("c1", &RequestId::Str("a".into()));
+        assert!(matches!(requests.cancel("c1", &RequestId::Str("a".into())), Cancel::Early));
+    }
+
+    #[test]
+    fn the_listener_stays_after_handle_until_it_fires() {
+        let requests = Requests::default();
+        requests.begin("c1", &RequestId::Num(1)).expect("token");
+        requests.end("c1", &RequestId::Num(1));
+        assert!(matches!(requests.cancel("c1", &RequestId::Num(1)), Cancel::Arrived));
+        assert!(matches!(requests.cancel("c1", &RequestId::Num(1)), Cancel::Early));
+    }
+
+    #[test]
+    fn requests_of_other_clients_and_ids_are_apart() {
+        let requests = Requests::default();
+        let first = requests.begin("c1", &RequestId::Num(1)).expect("first");
+        let other_client = requests.begin("c2", &RequestId::Num(1)).expect("other client");
+        let text_id = requests.begin("c1", &RequestId::Str("1".into())).expect("text id");
+        let Cancel::Running(token) = requests.cancel("c2", &RequestId::Num(1)) else { panic!("running") };
+        token.cancel();
+        assert!(other_client.is_cancelled() && !first.is_cancelled() && !text_id.is_cancelled());
+        requests.end("c1", &RequestId::Num(1));
+        assert!(matches!(requests.cancel("c1", &RequestId::Num(1)), Cancel::Arrived));
+        assert!(matches!(requests.cancel("c1", &RequestId::Str("1".into())), Cancel::Running(_)));
+    }
+
+    #[test]
+    fn the_early_cancellations_are_bounded() {
+        let requests = Requests::default();
+        for id in 0..(super::EARLY_LIMIT as i64 + 10) {
+            requests.cancel("c1", &RequestId::Num(id));
+        }
+        // The oldest were dropped: those requests are handled.
+        assert!(requests.begin("c1", &RequestId::Num(0)).is_some());
+        assert!(requests.begin("c1", &RequestId::Num(super::EARLY_LIMIT as i64 + 9)).is_none());
+    }
 }

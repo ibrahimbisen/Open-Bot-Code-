@@ -672,7 +672,7 @@ pub fn read_stored_mailbox_state(stored: &Value) -> Result<(StoredState, Vec<Ski
             })
             .cloned()
             .collect()
-    };
+    }
     let kept_messages = keep(&mut skipped, "message", messages, &is_stored_message);
     let skipped_messages: std::collections::HashSet<String> = skipped.iter().filter_map(|row| row.id.clone()).collect();
     let kept_deliveries = keep(&mut skipped, "delivery", deliveries, &|row| {

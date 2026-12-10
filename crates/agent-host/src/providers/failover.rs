@@ -13,7 +13,27 @@
 //! Each function runs on the agent thread.
 use crate::host::AgentHost;
 use codebot_runtime::usage_limit_gate::LimitKey;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+/// `POOL_READ_INTERVAL_MS`.
+pub const POOL_READ_INTERVAL_MS: f64 = 4.0 * 60_000.0;
+
+/// `MODEL_SWITCH_ITEM_TYPES["haiku-skipped"]`.
+pub const HAIKU_SKIPPED_ITEM_TYPE: &str = "model-switch:haiku-skipped";
+
+/// The private fields of `AgentService` that the failover keeps (held by the provider runtime of the host).
+#[derive(Debug, Default)]
+pub struct FailoverState {
+    /// `#poolReads`: when the usage of each pool was last read (`Date.now()`).
+    pool_reads: HashMap<String, f64>,
+    /// `#poolReading`: the pools whose usage is being read.
+    pool_reading: HashSet<String>,
+    /// `#haikuSkipped`: `JSON.stringify([agentId, provider, model])` of the agents that were told that only Haiku
+    /// backups are left.
+    haiku_skipped: HashSet<String>,
+}
 
 /// `DEFAULT_PROVIDER_ACCOUNT_ID`.
 pub const DEFAULT_PROVIDER_ACCOUNT_ID: &str = "default";
@@ -106,17 +126,17 @@ pub fn workspace_only_unavailable(provider: &str) -> bool {
 }
 
 /// `lockEnforced(agent)`: with no project for the agent, its own workspace access.
-fn lock_enforced(agent: &Value) -> bool {
+pub fn lock_enforced(agent: &Value) -> bool {
     text(agent, "access") == Some("workspace")
 }
 
 /// `#agentModels(choice)`: the available models and the models of the choice's account.
-fn agent_models(host: &AgentHost, choice: &Value) -> Vec<Value> {
+pub fn agent_models(host: &AgentHost, choice: &Value) -> Vec<Value> {
     let mut models = crate::status::list_models(host);
     let provider = text(choice, "provider").unwrap_or_default();
     let own: Vec<Value> = host
         .providers()
-        .account_models(provider)
+        .account_models(provider, text(choice, "providerAccountId"))
         .into_iter()
         .filter(|option| {
             !models.iter().any(|model| model.get("provider") == option.get("provider") && model.get("id") == option.get("id"))
@@ -208,7 +228,7 @@ fn person_pool_on(_agent_id: &str, _provider: &str) -> Option<bool> {
 }
 
 /// `#pooled(choice, agentId)`: `personPoolOn(agentId, provider) ?? accountPool(provider) !== null`.
-fn pooled(host: &AgentHost, choice: &Value, agent_id: &str) -> bool {
+pub fn pooled(host: &AgentHost, choice: &Value, agent_id: &str) -> bool {
     let provider = text(choice, "provider").unwrap_or_default();
     if provider == "claude" && text(choice, "providerAccountId") == Some(CLAUDE_API_KEY_ACCOUNT_ID) {
         return false;
@@ -223,8 +243,16 @@ fn ready_pool_members(host: &AgentHost, provider: &str, _model: Option<&str>, _a
 }
 
 /// `#poolPick(provider, model, current, openOnly, agentId)`: the account to use (`pickPoolAccount` over the ready
-/// members).
-fn pool_pick(host: &AgentHost, provider: &str, model: Option<&str>, current: Option<&str>, agent_id: &str) -> Option<String> {
+/// members). With no members (no pools in the Rust runtime yet) there is none; `open_only` matters only to the member
+/// order of `pickPoolAccount`, which comes with the pools.
+pub fn pool_pick(
+    host: &AgentHost,
+    provider: &str,
+    model: Option<&str>,
+    current: Option<&str>,
+    _open_only: bool,
+    agent_id: &str,
+) -> Option<String> {
     let members = ready_pool_members(host, provider, model, agent_id);
     if members.is_empty() {
         return None;
@@ -233,13 +261,13 @@ fn pool_pick(host: &AgentHost, provider: &str, model: Option<&str>, current: Opt
 }
 
 /// `#keepsPinnedAccount(agent)`.
-fn keeps_pinned_account(host: &AgentHost, agent: &Value) -> bool {
+pub fn keeps_pinned_account(host: &AgentHost, agent: &Value) -> bool {
     let choice = agent_model_choice(agent);
     text(agent, "pinnedAccountId") == Some(account_or_default(&choice).as_str()) && usage_limit_ready(host, &choice)
 }
 
 /// `#movesInPool(agent)`.
-fn moves_in_pool(host: &AgentHost, agent: &Value, agent_id: &str) -> bool {
+pub fn moves_in_pool(host: &AgentHost, agent: &Value, agent_id: &str) -> bool {
     pooled(host, &agent_model_choice(agent), agent_id) && !keeps_pinned_account(host, agent)
 }
 
@@ -252,7 +280,7 @@ pub fn pool_backup(host: &AgentHost, agent_id: &str) -> bool {
     let choice = agent_model_choice(&agent);
     let current = account_or_default(&choice);
     let provider = text(&choice, "provider").unwrap_or_default();
-    pool_pick(host, provider, text(&choice, "model"), Some(&current), agent_id).is_some_and(|pick| pick != current)
+    pool_pick(host, provider, text(&choice, "model"), Some(&current), false, agent_id).is_some_and(|pick| pick != current)
 }
 
 /// `#poolHasOtherAccount(agentId)`.
@@ -336,12 +364,15 @@ pub fn backups_at_limit(host: &AgentHost, agent_id: &str) -> Option<&'static str
 
 /// `#returnTarget(returnTo, agentId)`: the model to return to, on another account of its pool when its own is not
 /// ready.
-fn return_target(host: &AgentHost, return_to: &Value, agent_id: &str) -> Value {
+pub fn return_target(host: &AgentHost, return_to: &Value, agent_id: &str) -> Value {
     if usage_limit_ready(host, return_to) || !pooled(host, return_to, agent_id) {
         return return_to.clone();
     }
     let provider = text(return_to, "provider").unwrap_or_default();
-    let Some(pick) = pool_pick(host, provider, text(return_to, "model"), None, agent_id) else {
+    if let Some(host) = host.arc() {
+        read_pool_when_stale(&host, provider);
+    }
+    let Some(pick) = pool_pick(host, provider, text(return_to, "model"), None, true, agent_id) else {
         return return_to.clone();
     };
     let mut choice = return_to.as_object().cloned().unwrap_or_default();
@@ -390,5 +421,126 @@ mod tests {
         ));
         let limit = usage_limit_of(&json!({ "provider": "codex", "model": "m", "providerAccountId": "default" }));
         assert_eq!(limit, LimitKey::new("codex", None, "m"));
+    }
+}
+
+/// `store.list()` as JSON records.
+fn all_agents(host: &AgentHost) -> Vec<Value> {
+    host.store().map(|store| store.list().into_iter().map(Value::Object).collect()).unwrap_or_default()
+}
+
+/// `#refreshPoolInUse(provider)`: the account that the agents of the pool use now.
+pub fn refresh_pool_in_use(host: &AgentHost, provider: &str) {
+    let runtime = host.providers();
+    let Some(pool) = runtime.account_pool(provider) else { return };
+    let agents = all_agents(host);
+    let model = agents
+        .iter()
+        .find(|agent| text(&agent_model_choice(agent), "provider") == Some(provider))
+        .and_then(|agent| text(agent, "model"))
+        .map(str::to_string);
+    let in_use = text(&pool, "inUse").map(str::to_string);
+    let pick = pool_pick(host, provider, model.as_deref(), in_use.as_deref(), false, "");
+    runtime.set_pool_in_use(provider, pick.as_deref());
+}
+
+/// `#readPoolWhenStale(provider)`: reads the usage of the pool when the last read is older than
+/// [`POOL_READ_INTERVAL_MS`], then sets the account in use and wakes the agents of the provider that have work.
+pub fn read_pool_when_stale(host: &Arc<AgentHost>, provider: &str) {
+    let now = codebot_db::schema::now_millis() as f64;
+    {
+        let runtime = host.providers();
+        let mut state = runtime.failover_state();
+        let last = state.pool_reads.get(provider).copied().unwrap_or(0.0);
+        if state.pool_reading.contains(provider) || now - last < POOL_READ_INTERVAL_MS {
+            return;
+        }
+        state.pool_reads.insert(provider.to_string(), now);
+        state.pool_reading.insert(provider.to_string());
+    }
+    let provider = provider.to_string();
+    let _sent = host.spawn(move |host| async move {
+        host.providers().read_pool_usage(&provider).await;
+        host.providers().failover_state().pool_reading.remove(&provider);
+        refresh_pool_in_use(&host, &provider);
+        let agents = all_agents(&host);
+        for agent in agents {
+            let Some(agent_id) = text(&agent, "id") else { continue };
+            if text(&agent_model_choice(&agent), "provider") == Some(provider.as_str()) && has_waiting_work(&host, agent_id) {
+                crate::engine_routes::drain::schedule_drain(&host, agent_id);
+            }
+        }
+    });
+}
+
+/// `#hasWaitingWork(agentId)`: a queued message of the agent (main lane, task lanes, side lanes) or channel work.
+pub fn has_waiting_work(host: &AgentHost, agent_id: &str) -> bool {
+    mailbox_has_waiting_work(host, agent_id) || channel_owns_waiting_work(host, agent_id)
+}
+
+fn mailbox_has_waiting_work(host: &AgentHost, agent_id: &str) -> bool {
+    host.mailbox().with(|mailbox| {
+        if mailbox.next_queued(agent_id, None).ok().flatten().is_some() {
+            return true;
+        }
+        let mut lanes = mailbox.queued_task_ids(agent_id);
+        lanes.extend(mailbox.side_lanes(agent_id, true));
+        lanes.iter().any(|lane| mailbox.next_queued(agent_id, Some(lane)).ok().flatten().is_some())
+    })
+}
+
+/// `channels.ownsWaitingWork(agentId)`: the channel tasks that wait for the agent. The channels
+/// (`crate::channels`, AGENT-TASKS) keep no tasks yet, so none waits.
+fn channel_owns_waiting_work(_host: &AgentHost, _agent_id: &str) -> bool {
+    false
+}
+
+/// `channels.noteModelSwitch(agentId, text, itemType)`: a note in each channel task that waits for the agent. The
+/// channels (AGENT-TASKS) keep no tasks yet, so there is no task to note.
+fn note_channel_model_switch(_host: &AgentHost, _agent_id: &str, _text: &str, _item_type: &str) {}
+
+fn haiku_key(agent_id: &str, provider: Option<&str>, model: Option<&str>) -> String {
+    json!([agent_id, provider, model]).to_string()
+}
+
+/// `#noteHaikuSkipped(agentId)`: once per agent and model, when the agent has work and only Haiku backups are left,
+/// a note in its chat (and in its waiting channel tasks) says so.
+pub fn note_haiku_skipped(host: &Arc<AgentHost>, agent_id: &str) {
+    let Some(agent) = agent_of(host, agent_id) else { return };
+    let key = haiku_key(agent_id, text(&agent, "provider"), text(&agent, "model"));
+    if host.providers().failover_state().haiku_skipped.contains(&key) || !has_waiting_work(host, agent_id) {
+        return;
+    }
+    if backups_at_limit(host, agent_id) != Some("haiku") {
+        return;
+    }
+    host.providers().failover_state().haiku_skipped.insert(key);
+    let note = crate::texts::text("error.agent.backupModelsOnlyHaiku");
+    note_channel_model_switch(host, agent_id, &note, HAIKU_SKIPPED_ITEM_TYPE);
+    let message = json!({
+        "id": format!("model-switch-{}", uuid::Uuid::new_v4()),
+        "author": "system",
+        "source": "system",
+        "text": note,
+        "createdAt": codebot_db::schema::iso_from_millis(codebot_db::schema::now_millis()),
+        "status": "completed",
+        "itemType": HAIKU_SKIPPED_ITEM_TYPE,
+    });
+    if let Err(error) = crate::conversation::append_system_message(host, agent_id, message, "thread.model-switched") {
+        let reported = crate::host::ReportedError::error(error.message, None);
+        host.emit_error("model_switch_marker_failed", &reported, Some(agent_id), None, None);
+    }
+}
+
+/// `#forgetHaikuSkipped(limit)`: the agents on the model of `limit` may be told again.
+pub fn forget_haiku_skipped(host: &AgentHost, provider: &str, model: &str) {
+    let agents = all_agents(host);
+    let runtime = host.providers();
+    let mut state = runtime.failover_state();
+    for agent in agents {
+        if text(&agent, "provider") == Some(provider) && text(&agent, "model") == Some(model) {
+            let agent_id = text(&agent, "id").unwrap_or_default();
+            state.haiku_skipped.remove(&haiku_key(agent_id, Some(provider), Some(model)));
+        }
     }
 }

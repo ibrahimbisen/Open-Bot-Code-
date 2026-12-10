@@ -16,7 +16,7 @@
 //!   that sent the event. `client.<method>` ports go to that client. A late call of an ended request is refused. With
 //!   serial requests (the `turns` scope), a call of a request that nobody opened gets a context that lasts until a call
 //!   of another request comes.
-//! - Clients cross as `{ "$client": id, provider, readsHistory }` ([`AgentPorts::encode_client`],
+//! - Clients cross as `{ "$client": id, provider, readsHistory, turnContext?, methods? }` ([`AgentPorts::encode_client`],
 //!   [`PortRequest::client_arg`]); errors as `{ "$error": text }`. A client in an answer becomes the client of the
 //!   request (the last one, in the order of the answer), as `encode` does.
 //! - Snapshots (the scopes with [`AgentPorts::set_live_snapshots`]: `turns`): an argument that is a conversation
@@ -68,6 +68,10 @@ pub type PortHandler = Arc<dyn Fn(&mut PortRequest<'_>) -> Answer + Send + Sync>
 
 /// One engine event that needs no answer.
 pub type EventHandler = Arc<dyn Fn(&Value) + Send + Sync>;
+
+/// The keys `turnContext` and `methods` of a client value ([`AgentPorts::set_client_describer`]): what the thread
+/// lifecycle reads of a client (`Client::from_json` of the runtime). It must not lock the client: callers may hold it.
+pub type ClientDescriber = Arc<dyn Fn(&SharedClient) -> Option<Value> + Send + Sync>;
 
 /// `ENDED_CONTEXT_LIMIT`.
 const ENDED_CONTEXT_LIMIT: usize = 4096;
@@ -210,6 +214,8 @@ pub struct AgentPorts {
     bases: Mutex<HashMap<&'static str, Bases>>,
     /// `servingHostCalls`: the port calls being answered now (an answer that waits counts until it ends).
     serving: std::sync::atomic::AtomicUsize,
+    /// The `turnContext` and `methods` of the clients ([`AgentPorts::set_client_describer`]).
+    describer: std::sync::OnceLock<ClientDescriber>,
 }
 
 tokio::task_local! {
@@ -276,7 +282,7 @@ impl PortRequest<'_> {
         error_text(self.arg(index))
     }
 
-    /// A client as an answer: `{ "$client": id, provider, readsHistory }`. It becomes the client of the request.
+    /// A client as an answer ([`AgentPorts::encode_client`]). It becomes the client of the request.
     pub fn encode_client(&mut self, client: &SharedClient, provider: &str, reads_history: bool) -> Value {
         self.context.client = Some(Arc::clone(client));
         self.ports.encode_client(client, provider, reads_history)
@@ -318,11 +324,14 @@ pub fn encode_error(text: &str) -> Value {
     json!({ "$error": text })
 }
 
-/// A client value: `$client`, with no other keys than `provider` and `readsHistory`.
+/// A client value: `$client`, with no other keys than `provider`, `readsHistory`, `turnContext` and `methods`.
 fn client_id(value: &Value) -> Option<&str> {
     let record = value.as_object()?;
     let id = record.get("$client")?.as_str()?;
-    record.keys().all(|key| key == "$client" || key == "provider" || key == "readsHistory").then_some(id)
+    record
+        .keys()
+        .all(|key| matches!(key.as_str(), "$client" | "provider" | "readsHistory" | "turnContext" | "methods"))
+        .then_some(id)
 }
 
 impl AgentPorts {
@@ -485,10 +494,29 @@ impl AgentPorts {
         }
     }
 
-    /// A client as the engines know it: `{ "$client": id, provider, readsHistory }`.
+    /// A client as the engines know it: `{ "$client": id, provider, readsHistory }`, with the `turnContext` and
+    /// `methods` of the describer when it knows the client (the thread lifecycle reads a client with `provider` as a
+    /// full description).
     pub fn encode_client(&self, client: &SharedClient, provider: &str, reads_history: bool) -> Value {
         let id = lock(&self.clients).id_of(client);
-        json!({ "$client": id, "provider": provider, "readsHistory": reads_history })
+        let mut value = json!({ "$client": id, "provider": provider, "readsHistory": reads_history });
+        if let Some(describe) = self.describer.get()
+            && let Some(Value::Object(extra)) = describe(client)
+        {
+            for key in ["turnContext", "methods"] {
+                if let Some(member) = extra.get(key) {
+                    value[key] = member.clone();
+                }
+            }
+        }
+        value
+    }
+
+    /// Sets the describer of [`AgentPorts::encode_client`] (once; the engine routes set it at the host setup).
+    pub fn set_client_describer(&self, describer: ClientDescriber) {
+        if self.describer.set(describer).is_err() {
+            tracing::warn!("The client describer of the port host was already set.");
+        }
     }
 
     /// The client of a `$client` value: `Ok(None)` when `value` is no client value.
@@ -811,6 +839,25 @@ mod tests {
             ports.decode_client(&json!({ "$client": "c1" })).map(|found| found.is_some()),
             Err("The client c1 is gone.".into())
         );
+    }
+
+    #[test]
+    fn the_describer_adds_turn_context_and_methods_and_decoding_accepts_them() {
+        let ports = AgentPorts::new();
+        let described = client();
+        let plain = client();
+        let known = described.clone();
+        ports.set_client_describer(Arc::new(move |client| {
+            Arc::ptr_eq(client, &known).then(|| json!({ "turnContext": true, "methods": ["releaseThread"], "other": 1 }))
+        }));
+        let value = ports.encode_client(&described, "codex", true);
+        assert_eq!(
+            value,
+            json!({ "$client": "c1", "provider": "codex", "readsHistory": true, "turnContext": true, "methods": ["releaseThread"] })
+        );
+        assert_eq!(ports.encode_client(&plain, "claude", false), json!({ "$client": "c2", "provider": "claude", "readsHistory": false }));
+        let back = ports.decode_client(&value).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&back, &described));
     }
 
     #[test]

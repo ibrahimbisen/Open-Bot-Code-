@@ -7,7 +7,7 @@
 //! error that TypeScript throws: Node's text of a failed file call (`ENOENT: no such file or directory, stat '<path>'`)
 //! or the app text.
 use super::names::{
-    attachment_metadata, attachment_record, is_supported_attachment_name, node_basename, node_extname, safe_archive_segment,
+    attachment_metadata, attachment_record, is_supported_attachment_name, node_basename, safe_archive_segment,
     sanitize_name, unique_name,
 };
 use crate::error::AgentError;
@@ -873,7 +873,7 @@ mod tests {
             .store_generated(&GeneratedInput { bytes: Some(b"png".to_vec()), owner_agent_id: Some("a".into()), ..Default::default() })
             .unwrap();
         assert_eq!(generated["ownerAgentId"], "a");
-        assert_eq!(files.generated_root_for_path(generated["path"].as_str().unwrap()).is_some(), true);
+        assert!(files.generated_root_for_path(generated["path"].as_str().unwrap()).is_some());
         files.reset_drafts(&[]).unwrap();
         assert!(files.resolve_draft(&drafts[0]).is_none());
     }

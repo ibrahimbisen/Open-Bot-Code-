@@ -9,12 +9,10 @@
 //! the engine lock that boot recovery shares.
 //!
 //! Owner: AGENT-ENGINES.
-use super::{port_now, reply_result, start_engines};
+use super::{InlinePorts, port_now, reply_result, start_engines};
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
 use crate::ports::Answer;
-use codebot_runtime::host_ports::HostCall;
-use codebot_runtime::turn_lifecycle::{PortError, PortResult as EnginePortResult, TurnPorts};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -68,24 +66,13 @@ pub async fn set_project_workspace(host: &Arc<AgentHost>, agent_id: &str, worksp
     request(host, "setProjectWorkspace", json!({ "agentId": agent_id, "workspace": workspace })).await.map(drop)
 }
 
-/// The ports of a read on the agent thread: each call is answered at once by the `boot` scope.
-struct InlinePorts<'a>(&'a Arc<AgentHost>);
-
-impl TurnPorts for InlinePorts<'_> {
-    fn call(&mut self, name: &str, args: &[Value]) -> EnginePortResult {
-        self.0.ports().handle(&HostCall::new("boot", None, name, args.to_vec())).map_err(PortError)
-    }
-
-    fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
-}
-
 /// `hasOrphanedOwnChatDelivery(agentId)`, at once (on the agent thread; from another thread it waits for it).
 pub fn has_orphaned_own_chat_delivery(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<bool> {
     let agent = agent_id.to_string();
     host.run_blocking(move |host| {
         let engines = host.engines()?;
         engines
-            .boot_read(&mut InlinePorts(&host), |boot, ports| boot.has_orphaned_own_chat_delivery(ports, &agent))
+            .boot_read(&mut InlinePorts { host: &host, scope: "boot" }, |boot, ports| boot.has_orphaned_own_chat_delivery(ports, &agent))
             .map_err(|error| AgentError::new(super::drain::turn_error_text(error)))
     })?
 }

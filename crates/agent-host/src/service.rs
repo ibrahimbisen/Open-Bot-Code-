@@ -83,6 +83,50 @@ impl AgentService for AgentHost {
     async fn mark_task_read(&self, input: Value, member_id: &str, options: Value) -> Result<Value, ServiceError> {
         Ok(crate::threads::service::service_mark_task_read(self, input, member_id, options).await?)
     }
+
+    // ---------- providers (AGENT-PROV, `crate::providers::service`) ----------
+
+    async fn list_models(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::providers::service::list_models(self).await?)
+    }
+
+    async fn get_status(&self) -> Result<Value, ServiceError> {
+        Ok(crate::providers::service::get_status(self).await?)
+    }
+
+    async fn reload_custom_provider_config(&self, harness: &str) -> Result<String, ServiceError> {
+        Ok(crate::providers::service::reload_custom_provider_config(self, harness).await?)
+    }
+
+    async fn change_provider_credential(
+        &self,
+        provider: &str,
+        change: codebot_app_services::agents::CredentialChange,
+    ) -> Result<Value, ServiceError> {
+        let write = Box::pin(async move { change.await.map_err(|error| error.message) });
+        Ok(crate::providers::service::change_provider_credential(self, provider, write).await?)
+    }
+
+    async fn clear_provider_credential(
+        &self,
+        provider: &str,
+        clear: codebot_app_services::agents::CredentialChange,
+    ) -> Result<Value, ServiceError> {
+        let write = Box::pin(async move { clear.await.map_err(|error| error.message) });
+        Ok(crate::providers::service::clear_provider_credential(self, provider, write).await?)
+    }
+
+    async fn refresh_provider(&self, provider: &str) -> Result<Value, ServiceError> {
+        Ok(crate::providers::service::refresh_provider(self, provider).await?)
+    }
+
+    async fn project_providers_on(&self) -> Result<Vec<String>, ServiceError> {
+        Ok(crate::providers::service::project_providers_on(self).await?)
+    }
+
+    async fn provider_globally_on(&self, provider: &str) -> Result<bool, ServiceError> {
+        Ok(crate::providers::service::provider_globally_on(self, provider).await?)
+    }
 }
 
 #[cfg(test)]

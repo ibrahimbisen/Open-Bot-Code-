@@ -20,14 +20,14 @@
 //!   for the lanes of one agent.
 //!
 //! Owner: AGENT-ENGINES.
-use super::{boot, port_now, reply_result, start_engines};
+use super::{InlinePorts, boot, port_now, reply_result, start_engines};
 use crate::error::{AgentError, AgentResult};
 use crate::host::{AgentHost, ReportedError};
 use crate::ports::PortRequest;
 use codebot_runtime::drain_scheduler::DrainScheduler;
 use codebot_runtime::host_ports::HostCall;
 use codebot_runtime::host_ports::engines::DRAIN_CHANGED_EVENT;
-use codebot_runtime::turn_lifecycle::{PortError, PortResult as EnginePortResult, TurnPorts};
+use codebot_runtime::turn_lifecycle::TurnPorts;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -94,13 +94,13 @@ pub(super) fn install(host: &Arc<AgentHost>) {
             Some(reply) => {
                 let _ = take_reply(&host, "fireTimer", reply);
             }
-            None => tracing::warn!(
-                error = %payload.get("error").and_then(Value::as_str).unwrap_or_default(),
-                "A timer of the Rust drain scheduler failed."
-            ),
+            None => {
+                let error = payload.get("error").and_then(|error| error.as_str()).unwrap_or_default();
+                tracing::warn!(error, "A timer of the Rust drain scheduler failed.");
+            }
         }
     });
-    host.set_schedule_drain(Arc::new(|host, agent_id| schedule_drain(host, agent_id)));
+    host.set_schedule_drain(Arc::new(schedule_drain));
     register_hooks(host);
     register_turn_ports(host);
 }
@@ -274,20 +274,6 @@ pub fn task_for(host: &Arc<AgentHost>) -> Option<impl std::future::Future<Output
 
 // ---------- the reads that TypeScript makes at once ----------
 
-/// The ports of a read on the agent thread: each call is answered at once by the `drain` scope.
-struct InlinePorts<'a> {
-    host: &'a Arc<AgentHost>,
-    scope: &'static str,
-}
-
-impl TurnPorts for InlinePorts<'_> {
-    fn call(&mut self, name: &str, args: &[Value]) -> EnginePortResult {
-        self.host.ports().handle(&HostCall::new(self.scope, None, name, args.to_vec())).map_err(PortError)
-    }
-
-    fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
-}
-
 /// A synchronous read of the scheduler on the agent thread (at once there; from another thread it waits for the agent
 /// thread, so never call it on an async worker thread).
 fn read<R: Send + 'static>(
@@ -378,8 +364,7 @@ pub fn drain_calls(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<u64> {
 
 // ---------- the hooks of the `DrainScheduler` constructor that are AgentService code ----------
 
-/// A synchronous answer of another part's port in the drain scope (the port table is the interface of the parts that
-/// are not compiled in yet: the mailbox while `mailbox-wip` is off).
+/// A synchronous answer of another part's port in the drain scope (the mailbox queries, as the engine asks them).
 fn port(host: &Arc<AgentHost>, name: &str, args: Vec<Value>) -> Result<Value, String> {
     host.ports().handle(&HostCall::new("drain", None, name, args))
 }
@@ -575,12 +560,6 @@ fn register_hooks(host: &Arc<AgentHost>) {
     ports.answer(scope, "hooks.settleStaleTaskTurns", port_now(&weak, |host, request| {
         settle_stale_task_turns_once(host, request.arg(0).as_str().unwrap_or_default());
         Ok(Value::Null)
-    }));
-    ports.answer(scope, "hooks.mayFailOver", port_now(&weak, |host, request| {
-        Ok(json!(crate::providers::failover::may_fail_over(host, request.arg(0).as_str().unwrap_or_default())))
-    }));
-    ports.answer(scope, "hooks.mayContinueOnBackup", port_now(&weak, |host, request| {
-        Ok(json!(crate::providers::failover::may_continue_stopped_work(host, request.arg(0).as_str().unwrap_or_default())))
     }));
     ports.answer(scope, "crypto.randomUUID", |_| Ok(json!(crate::files::random_uuid())));
 }

@@ -223,13 +223,13 @@ pub fn schedule_drain(host: &Arc<AgentHost>, agent_id: &str) {
 }
 
 /// `#drain.endPlanContinuation(agentId, taskId)`.
-pub async fn end_plan_continuation(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: Option<&str>) -> AgentResult<()> {
-    Ok(())
+pub async fn end_plan_continuation(host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> AgentResult<()> {
+    crate::engine_routes::drain::end_plan_continuation(host, agent_id, task_id).await
 }
 
 /// `#drain.taskHold(agentId, taskId)`: the reason the queued work of a task waits.
-pub fn task_hold(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<Option<String>> {
-    Ok(None)
+pub fn task_hold(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<Option<String>> {
+    Ok(crate::engine_routes::drain::task_hold(host, agent_id, task_id)?.map(str::to_string))
 }
 
 // ---- delivery and turns (RT-WIRE3) ----

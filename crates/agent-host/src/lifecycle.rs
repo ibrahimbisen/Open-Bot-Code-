@@ -37,6 +37,8 @@ pub struct Lifecycle {
     deleting: Mutex<HashSet<String>>,
     /// The sidebar layout and pins ([`crate::admin`]).
     admin: crate::admin::Admin,
+    /// The reader identity ([`crate::identity`]).
+    identity: crate::identity::Identity,
 }
 
 impl Lifecycle {
@@ -72,6 +74,11 @@ impl Lifecycle {
     /// The sidebar layout and pins.
     pub fn admin(&self) -> &crate::admin::Admin {
         &self.admin
+    }
+
+    /// The reader identity's state.
+    pub fn identity(&self) -> &crate::identity::Identity {
+        &self.identity
     }
 }
 
@@ -115,6 +122,24 @@ pub fn set_avatar(host: &Arc<AgentHost>, input: &inputs::SetAgentAvatarInput) ->
     let agent = store.set_avatar(&input.agent_id, image)?;
     emit_agents_changed(host)?;
     Ok(Value::Object(agent))
+}
+
+/// `AgentRemoval.closeBrowserTabs(agent)`: closes the browser tabs that the agent owns (`ownerAgentId`), or, for a tab
+/// with no owner agent, that its main thread owns (`ownerThreadId`). A tab that does not close is logged, not an
+/// error. The host has no browser yet (`attention::ports::stand_in::list_tabs` lists no tab), so this closes nothing
+/// until the browser host replaces the stand-in.
+pub fn close_browser_tabs(host: &Arc<AgentHost>, agent: &Agent) {
+    let agent_id = crate::store::agent::id(agent);
+    let thread_id = agent.get("threadId").and_then(Value::as_str).filter(|thread| !thread.is_empty());
+    let text = |tab: &Value, key: &str| tab.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(str::to_string);
+    let owned = crate::attention::ports::stand_in::list_tabs(host).into_iter().filter(|tab| match text(tab, "ownerAgentId") {
+        Some(owner) => owner == agent_id,
+        None => thread_id.is_some_and(|thread| text(tab, "ownerThreadId").as_deref() == Some(thread)),
+    });
+    for _tab in owned {
+        // `browser.close(tab.id)`: no browser host to close it.
+        tracing::warn!(code = "unknown", "Could not close an agent's browser tab.");
+    }
 }
 
 /// The work of a channel on the agent thread.

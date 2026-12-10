@@ -119,7 +119,33 @@ pub trait RuntimeClient: Send + Sync {
     async fn replace_for_next_turn(&self, _thread_ids: &[String]) -> bool {
         false
     }
+    /// `readHistory?(request, consume)` with a consumer that keeps every fragment: the fragments
+    /// (`ProviderHistoryFragment[]`) of `request` (`{ threadId, cwd?, items: "none" | "full" }`), newest turn first. A
+    /// history that the provider cannot read (`LineTooLongError`, a missing Codex rollout) fails with a text that
+    /// starts with [`UNREADABLE_HISTORY`]. Ask only a client whose [`ClientMembers::read_history`] is true.
+    async fn read_history(&self, _request: Value) -> Result<Value, ClientFailure> {
+        Err(ClientFailure::Other(NO_HISTORY_READER.into()))
+    }
+    /// `wakesAfterBackgroundWork?(threadId)`: false when the client has no such member.
+    async fn wakes_after_background_work(&self, _thread_id: &str) -> Result<bool, ClientFailure> {
+        Ok(false)
+    }
+    /// `wakeAfterLostWork?(threadId)`: nothing when the client has no such member.
+    async fn wake_after_lost_work(&self, _thread_id: &str) -> Result<(), ClientFailure> {
+        Ok(())
+    }
+    /// `sessionMcpServerName?(config, cwd)`: `None` when the client has no such member (the caller then uses
+    /// `providerMcpServerName(config.name)`).
+    fn session_mcp_server_name(&self, _config: &Value, _workspace: Option<&str>) -> Option<String> {
+        None
+    }
 }
+
+/// The text prefix of a history that the provider cannot read (`unreadableHistory(failure)` of boot recovery).
+pub const UNREADABLE_HISTORY: &str = "unreadable-history:";
+
+/// The failure of `readHistory` on a client without a history reader (`handoff-tool-steps.ts`).
+pub const NO_HISTORY_READER: &str = "Provider history reader is unavailable.";
 
 /// One item of a bound client's stream as the host's reader takes it ([`ClientHandle::next_reader_event`]): an event
 /// of the engine's stream, or the cancellation of a server request, in the order the provider produced them.
@@ -353,7 +379,8 @@ struct EngineClient {
     handle: Handle,
 }
 
-fn engine_error(provider: &str, failure: ClientFailure) -> engine::ClientError {
+/// The engine's error of a failed client call (also for the context compaction's requests).
+pub(crate) fn engine_error(provider: &str, failure: ClientFailure) -> engine::ClientError {
     match failure {
         ClientFailure::Timeout { method, .. } => engine::ClientError::Timeout { provider: provider.to_string(), method },
         ClientFailure::Rpc { code, message, .. } => engine::ClientError::Rpc(code, message),
@@ -701,6 +728,70 @@ impl RuntimeClient for CodexRuntimeClient {
 
     async fn replace_for_next_turn(&self, thread_ids: &[String]) -> bool {
         self.client.replace_for_next_turn(thread_ids).await
+    }
+
+    /// `CodexAppServerClient.readHistory`.
+    async fn read_history(&self, request: Value) -> Result<Value, ClientFailure> {
+        let thread_id = request.get("threadId").and_then(Value::as_str).unwrap_or_default().to_string();
+        let with_items = request.get("items").and_then(Value::as_str) != Some("none");
+        let mut fragments = Vec::new();
+        let mut consume = |fragment: codebot_providers::codex::HistoryFragment| {
+            fragments.push(history_fragment(fragment));
+            true
+        };
+        self.client
+            .read_history(&thread_id, with_items, &codebot_providers::codex::is_turn_context_block, &mut consume)
+            .await
+            .map_err(history_failure)?;
+        Ok(Value::Array(fragments))
+    }
+}
+
+/// `toHistoryFragment(turn, items, complete, itemOffset)`.
+fn history_fragment(fragment: codebot_providers::codex::HistoryFragment) -> Value {
+    let mut record = serde_json::Map::new();
+    record.insert("turnId".into(), json!(fragment.turn_id));
+    if let Some(status) = fragment.status {
+        record.insert("status".into(), json!(status));
+    }
+    if let Some(started_at) = fragment.started_at {
+        record.insert("startedAt".into(), json!(started_at));
+    }
+    if let Some(offset) = fragment.item_offset {
+        record.insert("itemOffset".into(), json!(offset));
+    }
+    record.insert("items".into(), Value::Array(fragment.items));
+    record.insert("complete".into(), json!(fragment.complete));
+    Value::Object(record)
+}
+
+/// The text of the Rust JSON-RPC peer when a line was over its limit (`codebot_providers::rpc`).
+const LINE_TOO_LONG_TEXT: &str = "A provider message was larger than ";
+
+/// A `readHistory` failure: a history that Codex cannot give (`LineTooLongError`, `isCodexMissingRollout`) carries
+/// [`UNREADABLE_HISTORY`], with the text of the TS error.
+fn history_failure(error: codebot_providers::codex::ClientError) -> ClientFailure {
+    use codebot_providers::codex::ClientError as Codex;
+    use codebot_providers::rpc::{LINE_LIMIT_BYTES, RpcError};
+    match &error {
+        Codex::Rpc(RpcError::Closed(reason) | RpcError::ProcessExit { message: reason, .. })
+            if reason.starts_with(LINE_TOO_LONG_TEXT) =>
+        {
+            let limit = (LINE_LIMIT_BYTES / (1024 * 1024)) as f64;
+            let text = crate::texts::text_with(
+                "error.provider.messageTooLarge",
+                &[("provider", crate::texts::Param::Text("Codex")), ("limit", crate::texts::Param::Number(limit))],
+            );
+            ClientFailure::Other(format!("{UNREADABLE_HISTORY} {text}"))
+        }
+        Codex::Rpc(RpcError::Remote { code, message, .. })
+            if codebot_runtime::provider_errors::is_codex_missing_rollout(
+                &json!({ "kind": "AppServerError", "code": code, "message": message }),
+            ) =>
+        {
+            ClientFailure::Other(format!("{UNREADABLE_HISTORY} {message}"))
+        }
+        _ => codex_failure(error),
     }
 }
 

@@ -323,7 +323,7 @@ pub async fn close_task(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) ->
     return_task_answers(host, agent_id, task_id).await?;
     stop_task_by(host, agent_id, task_id, false).await?;
     if let Some(running) = running {
-        let _ = tokio::time::timeout(std::time::Duration::from_millis(TASK_STOP_WAIT_MS), running.wait()).await;
+        let _ = host.threads().clock.timeout(TASK_STOP_WAIT_MS, running.wait()).await;
     }
     return_task_answers(host, agent_id, task_id).await?;
     let task = tasks::require(host, agent_id, task_id)?;

@@ -9,8 +9,7 @@
 //! (`host.conversation()`), the mailbox work (AGENT-MAILBOX), the turns (`host.turns()`), the attention (AGENT-ATTN).
 //! The usage limits come from `host.usage_limits()` (RT-WIRE3). The compaction displays are not in the host yet
 //! (RT-WIRE3): until they are, the snapshot has what TypeScript has with no compaction display (empty lists). The
-//! mailbox work comes from `host.mailbox()` only with the `mailbox-wip` feature (AGENT-MAILBOX); without it the work
-//! list is empty.
+//! mailbox work comes from `host.mailbox()` (AGENT-MAILBOX).
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
 use crate::request::scoped_payload;
@@ -176,13 +175,7 @@ pub fn runtime_snapshot(host: &Arc<AgentHost>) -> AgentResult<Value> {
     }
     let failed_turns = host.turns().failed_turns();
     let failed_map: HashMap<String, String> = failed_turns.iter().cloned().collect();
-    #[cfg(feature = "mailbox-wip")]
     let work = host.mailbox().with(|mailbox| mailbox.list_runtime_work(&ids, &failed_map))?;
-    #[cfg(not(feature = "mailbox-wip"))]
-    let work: Vec<Value> = {
-        let _ = &failed_map;
-        Vec::new()
-    };
     let attention = crate::attention::step(host, |registry, _| registry.runtime_attention())?;
     let mut snapshot = Map::new();
     snapshot.insert("agents".into(), Value::Array(runtime_agents));

@@ -70,9 +70,8 @@ fn task_failed(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResu
 /// `Effect.runFork(this.#tasks.releaseAfterLostWork(taskId))`: the work goes on after the answer.
 fn task_background_lost(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
     let task_id = text_arg(request, 0).unwrap_or_default();
-    let owner = Arc::clone(host);
-    crate::threads::fork(host, async move {
-        if let Err(error) = tasks::release_after_lost_work(&owner, &task_id).await {
+    crate::threads::fork(host, move |host| async move {
+        if let Err(error) = tasks::release_after_lost_work(&host, &task_id).await {
             tracing::warn!(task_id, error = %error.message, "The held requests of a task with lost work were not released.");
         }
     });

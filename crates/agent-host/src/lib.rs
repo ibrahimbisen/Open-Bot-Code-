@@ -20,9 +20,16 @@ pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
 pub mod channels;
+// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
+#[cfg(feature = "rt-wire-wip")]
+pub mod client_ports;
 pub mod client_reader;
+pub mod compaction;
 pub mod contracts;
 pub mod conversation;
+// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
+#[cfg(feature = "rt-wire-wip")]
+pub mod deltas;
 pub mod delivery;
 pub mod engine_routes;
 pub mod engines;
@@ -32,12 +39,15 @@ pub mod files;
 pub mod host;
 pub mod identity;
 pub mod idle_sessions;
+// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
+#[cfg(feature = "rt-wire-wip")]
+pub mod images;
 pub mod instructions;
 pub mod lifecycle;
+// VOICE-B: `#liveVoiceRelayed` and its port `hooks.liveVoiceRelayed`.
+pub mod live_voice;
 pub mod memories;
 pub mod pins;
-// AGENT-MAILBOX: behind `mailbox-wip` until it compiles; then always on.
-#[cfg(feature = "mailbox-wip")]
 pub mod mailbox;
 pub mod ports;
 pub mod profile;
@@ -54,6 +64,9 @@ pub mod threads;
 pub mod tools;
 pub mod turns;
 pub mod usage_limits;
+// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
+#[cfg(feature = "rt-wire-wip")]
+pub mod usage_collect;
 pub mod waits;
 pub mod workspace_files;
 
@@ -79,6 +92,7 @@ const MODULES: &[&[&str]] = &[
     pins::METHODS,
     reads::METHODS,
     admin::METHODS,
+    mailbox::channels::METHODS,
 ];
 
 /// Every app channel that the host answers.
@@ -119,8 +133,19 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     instructions::register_ports(host, turns::SCOPE);
     host.usage_limits().start(host);
     usage_limits::register_ports(host, turns::SCOPE);
+    host.compaction().start(host);
+    compaction::register_ports(host, turns::SCOPE);
+    #[cfg(feature = "rt-wire-wip")]
+    client_ports::register_ports(host, turns::SCOPE);
+    #[cfg(feature = "rt-wire-wip")]
+    deltas::register_ports(host, turns::SCOPE);
+    #[cfg(feature = "rt-wire-wip")]
+    images::register_ports(host, turns::SCOPE);
+    #[cfg(feature = "rt-wire-wip")]
+    usage_collect::register_ports(host, turns::SCOPE);
     // `AgentMemories.#stateChanged`: a memory change unloads the agent's provider threads (REV-BD).
     memories::install(host);
+    memories::register_ports(host, turns::SCOPE);
     // `hooks.bindClient`: each new provider client gets its reader.
     host.providers().set_bind_client(Box::new(client_reader::bind));
     // The provider requests of the readers (`CodeBotToolRouter.handle`) and the ports of the Rust tools engine.
@@ -134,8 +159,14 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     threads::register_ports(host, "turns");
     // The agent store's ports (`store.*`) and `hooks.listAgents` of the turn engine (AGENT-STORE).
     lifecycle::register_ports(host, turns::SCOPE);
+    // `hooks.liveVoiceRelayed` of the drain scheduler (VOICE-B): the requests that live voice relayed.
+    live_voice::install(host);
     // The drain, boot and thread routes (their scopes and their `turns` ports).
     engine_routes::install(host);
+    // The mailbox (AGENT-MAILBOX): the app's redactor for its texts, and its `mailbox.*` and `mailboxSync.*` ports.
+    mailbox::install(host);
+    mailbox::ports::register_ports(host, turns::SCOPE);
+    mailbox::sync::register_ports(host, turns::SCOPE);
     // Last: the turn engine starts after every part has set its hooks and its `turns` ports.
     turns::install(host);
 }
@@ -154,6 +185,7 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     pins::register(registry, host);
     reads::register(registry, host);
     admin::register(registry, host);
+    mailbox::channels::register(registry, host);
 }
 
 #[cfg(test)]

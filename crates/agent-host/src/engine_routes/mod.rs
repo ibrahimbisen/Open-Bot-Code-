@@ -16,11 +16,15 @@
 pub mod boot;
 pub mod drain;
 pub mod fs;
+pub mod limits;
+pub mod thread_calls;
 pub mod user_errors;
 
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
 use crate::ports::{PortRequest, PortResult};
+use codebot_runtime::host_ports::HostCall;
+use codebot_runtime::turn_lifecycle::{PortError, PortResult as EnginePortResult, TurnPorts};
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
@@ -31,6 +35,7 @@ pub const SCOPES: [&str; 3] = ["drain", "boot", "threads"];
 #[derive(Default)]
 pub struct EngineRoutes {
     drain: drain::DrainRoute,
+    limits: limits::Limits,
     /// The engines got their construction values (`runtime:threads.init`, `runtime:drain.init`).
     started: tokio::sync::OnceCell<()>,
     /// The thread lifecycle values that the app gives (`serverHost`, `agentCursorDrawn`, `computerUseOnWayland`,
@@ -43,6 +48,11 @@ impl EngineRoutes {
     /// The drain route (`#drain`).
     pub fn drain(&self) -> &drain::DrainRoute {
         &self.drain
+    }
+
+    /// The state of the usage-limit and runtime follow-ups.
+    pub fn limits(&self) -> &limits::Limits {
+        &self.limits
     }
 
     /// Sets the thread lifecycle values of the app (before the first engine request; later values are not used).
@@ -60,17 +70,19 @@ pub fn install(host: &Arc<AgentHost>) {
         crate::lifecycle::register_ports(host, scope);
         crate::threads::register_ports(host, scope);
         crate::ports::database::register_ports(host, scope);
-        #[cfg(feature = "mailbox-wip")]
+        crate::compaction::register_ports(host, scope);
         crate::mailbox::ports::register_ports(host, scope);
     }
-    for scope in ["drain", "boot"] {
+    for scope in SCOPES {
         crate::providers::register_ports(host, scope);
     }
     crate::usage_limits::register_ports(host, "drain");
     // The answers of these routes.
     fs::register_ports(host, "threads");
+    thread_calls::install(host);
     user_errors::register_ports(host, "drain");
     boot::register_hooks(host);
+    limits::install(host);
     drain::install(host);
 }
 
@@ -140,5 +152,75 @@ pub(crate) fn port_now(
     move |request| {
         let host = host.upgrade().ok_or_else(|| AgentError::text("error.app.notReady").message)?;
         answer(&host, request)
+    }
+}
+
+/// The ports of a synchronous engine read on the agent thread: each call is answered at once by one scope of the port
+/// table (as the TypeScript objects answer a synchronous call of the engine object).
+pub(crate) struct InlinePorts<'a> {
+    pub host: &'a Arc<AgentHost>,
+    pub scope: &'static str,
+}
+
+impl TurnPorts for InlinePorts<'_> {
+    fn call(&mut self, name: &str, args: &[Value]) -> EnginePortResult {
+        self.host.ports().handle(&HostCall::new(self.scope, None, name, args.to_vec())).map_err(PortError)
+    }
+
+    fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::{AgentHostConfig, HostHooks};
+    use codebot_app_services::AppServices;
+    use codebot_db::endpoints::MainDb;
+    use std::collections::BTreeSet;
+
+    /// The ports that the drain scheduler, boot recovery and the thread lifecycle call, by scope (from the runtime's
+    /// sources: `drain_scheduler*`, `turn_slots.rs`, `start_retry.rs`, `boot_recovery.rs`, `thread_lifecycle*`).
+    const ENGINE_PORTS: &str = include_str!("engine_ports.json");
+
+    /// The ports with no answer yet, by owner (the gap table of `agent-host.md`). A port that gets an answer leaves the
+    /// list; a new port with no answer fails the test.
+    const KNOWN_GAPS: &[&str] = &[];
+
+    fn host() -> Arc<AgentHost> {
+        let folder = std::env::temp_dir().join(format!("codebot-engine-routes-{}", uuid::Uuid::new_v4()));
+        AgentHost::with_hooks(
+            AgentHostConfig {
+                user_data: folder.clone(),
+                home: folder,
+                app_version: "0.0.0".into(),
+                db: Arc::new(MainDb::new(None)),
+                services: AppServices::default(),
+            },
+            HostHooks::default(),
+        )
+    }
+
+    // Ignored until KNOWN_GAPS is filled from its first run (handoff step 1 in `agent-host.md`).
+    #[ignore]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn every_engine_port_has_an_answer_or_is_a_known_gap() {
+        let host = host();
+        let ports: Map<String, Value> = serde_json::from_str(ENGINE_PORTS).unwrap();
+        let known: BTreeSet<&str> = KNOWN_GAPS.iter().copied().collect();
+        let mut missing = BTreeSet::new();
+        let mut filled = BTreeSet::new();
+        for (scope, names) in &ports {
+            let answered: BTreeSet<String> = host.ports().answered(scope).into_iter().collect();
+            for name in names.as_array().unwrap().iter().filter_map(Value::as_str) {
+                let key = format!("{scope} {name}");
+                match (answered.contains(name), known.contains(key.as_str())) {
+                    (false, false) => missing.insert(key),
+                    (true, true) => filled.insert(key),
+                    _ => false,
+                };
+            }
+        }
+        eprintln!("Known gaps now answered (remove them from KNOWN_GAPS): {filled:#?}");
+        assert!(missing.is_empty(), "Engine ports with no answer and no gap entry: {missing:#?}");
     }
 }

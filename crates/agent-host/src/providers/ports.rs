@@ -45,6 +45,14 @@ fn register_hooks(host: &Arc<AgentHost>, scope: &'static str) {
         }
     };
     let weak = Arc::downgrade(host);
+    ports.answer(scope, "hooks.signInWait", move |request| {
+        let host = weak.upgrade().ok_or_else(not_ready)?;
+        let agent_id = request.arg(0).as_str().unwrap_or_default();
+        let provider = request.arg(1).as_str().unwrap_or_default();
+        host.providers().sign_in_waits().note(agent_id, provider);
+        Ok(Value::Null)
+    });
+    let weak = Arc::downgrade(host);
     ports.answer(scope, "hooks.emitRuntimeSnapshot", move |_| {
         let host = weak.upgrade().ok_or_else(not_ready)?;
         crate::status::emit_runtime_snapshot(&host);
@@ -135,7 +143,7 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
     ports.answer(
         scope,
         "providers.accountModels",
-        now(&weak, |runtime, request| Ok(json!(runtime.account_models(&provider_arg(request, 0))))),
+        now(&weak, |runtime, request| Ok(json!(runtime.account_models(&provider_arg(request, 0), request.arg(1).as_str())))),
     );
     ports.answer(
         scope,

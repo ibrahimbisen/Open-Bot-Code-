@@ -160,6 +160,16 @@ pub struct AgentHost {
     instructions: crate::instructions::InstructionsChanges,
     /// The usage-limit gate (RT-WIRE3, [`crate::usage_limits`]).
     usage_limits: crate::usage_limits::UsageLimits,
+    /// The context compaction (RT-WIRE3, [`crate::compaction`]).
+    compaction: crate::compaction::Compaction,
+    /// The streamed text buffer (RT-WIRE3, [`crate::deltas`]).
+    #[cfg(feature = "rt-wire-wip")]
+    deltas: crate::deltas::Deltas,
+    /// The agent memories of the turns (REV-BD, [`crate::memories`]).
+    memories: crate::memories::Memories,
+    /// The image and video generation of the turns (RT-WIRE3, [`crate::images`]).
+    #[cfg(feature = "rt-wire-wip")]
+    images: crate::images::Images,
     /// `#drain.scheduleDrain(agentId)`, set by the drain route (AGENT-ENGINES).
     schedule_drain: OnceLock<ScheduleDrain>,
     /// The host itself, for code that has only `&self` (the `AgentService` methods).
@@ -167,7 +177,6 @@ pub struct AgentHost {
     /// The server requests of the providers and the agent tools (AGENT-TOOLS, [`crate::tools`]).
     tools: crate::tools::Tools,
     /// The mailbox: messages, deliveries, queues and attachment files (AGENT-MAILBOX, [`crate::mailbox`]).
-    #[cfg(feature = "mailbox-wip")]
     mailbox: crate::mailbox::Mailbox,
 }
 
@@ -198,7 +207,6 @@ impl AgentHost {
             app_version: config.app_version.clone(),
             db: Arc::clone(&config.db),
         }));
-        #[cfg(feature = "mailbox-wip")]
         let mailbox = crate::mailbox::Mailbox::new(
             &config.user_data,
             store.shared_root(),
@@ -236,9 +244,14 @@ impl AgentHost {
             file_history: crate::file_history::FileHistory::default(),
             instructions: crate::instructions::InstructionsChanges::default(),
             usage_limits: crate::usage_limits::UsageLimits::default(),
+            compaction: crate::compaction::Compaction::default(),
+            #[cfg(feature = "rt-wire-wip")]
+            deltas: crate::deltas::Deltas::default(),
+            memories: crate::memories::Memories::default(),
+            #[cfg(feature = "rt-wire-wip")]
+            images: crate::images::Images::default(),
             schedule_drain: OnceLock::new(),
             tools: crate::tools::Tools::default(),
-            #[cfg(feature = "mailbox-wip")]
             mailbox,
         });
         host.providers.attach_host(&host);
@@ -449,7 +462,6 @@ impl AgentHost {
     }
 
     /// The mailbox (`MailboxStore`): run a change with [`crate::mailbox::Mailbox::with`] on the agent thread.
-    #[cfg(feature = "mailbox-wip")]
     pub fn mailbox(&self) -> &crate::mailbox::Mailbox {
         &self.mailbox
     }
@@ -501,6 +513,28 @@ impl AgentHost {
     /// The host as an `Arc` (`None` while it is dropped), for code that has only `&self`.
     pub fn arc(&self) -> Option<Arc<AgentHost>> {
         self.me.upgrade()
+    }
+
+    /// The image and video generation of the turns ([`crate::images`]).
+    #[cfg(feature = "rt-wire-wip")]
+    pub fn images(&self) -> &crate::images::Images {
+        &self.images
+    }
+
+    /// The agent memories of the turns ([`crate::memories`]).
+    pub fn memories(&self) -> &crate::memories::Memories {
+        &self.memories
+    }
+
+    /// The streamed text buffer ([`crate::deltas`]).
+    #[cfg(feature = "rt-wire-wip")]
+    pub fn deltas(&self) -> &crate::deltas::Deltas {
+        &self.deltas
+    }
+
+    /// The context compaction ([`crate::compaction`]).
+    pub fn compaction(&self) -> &crate::compaction::Compaction {
+        &self.compaction
     }
 
     /// The usage-limit gate ([`crate::usage_limits`]).

@@ -158,6 +158,24 @@ fn parse_reorder(payload: &Value) -> AgentResult<Value> {
     Ok(Value::Object(input))
 }
 
+/// The decoded payload of a queue channel, as the TypeScript decoder gives it (for the parity replay).
+pub fn decode(method: &str, payload: &Value) -> AgentResult<Value> {
+    match method {
+        LIST_QUEUE => crate::request::agent_id(payload).map(Value::String),
+        LIST_ACTIVE_QUEUES => identifier_list(Some(payload), "agent IDs", AGENT_ACTIVE_QUEUES_LIMIT).map(|ids| json!(ids)),
+        CANCEL_QUEUED_MESSAGE => parse_cancel(payload).map(|(agent_id, delivery_id)| json!({ "agentId": agent_id, "deliveryId": delivery_id })),
+        EDIT_QUEUED_MESSAGE => parse_edit(payload).map(|(agent_id, input)| {
+            let mut decoded = Map::new();
+            decoded.insert("agentId".into(), json!(agent_id));
+            decoded.extend(input.as_object().cloned().unwrap_or_default());
+            Value::Object(decoded)
+        }),
+        UPDATE_QUEUED_MESSAGE => parse_update(payload),
+        REORDER_QUEUE => parse_reorder(payload),
+        _ => Err(AgentError::invalid(format!("Unknown queue channel: {method}"))),
+    }
+}
+
 /// The renderer's error of a failed queue operation: the cause, as `runCauseEffect` throws it.
 fn queue_error(failure: QueueFailure) -> AgentError {
     AgentError::new(failure.message)

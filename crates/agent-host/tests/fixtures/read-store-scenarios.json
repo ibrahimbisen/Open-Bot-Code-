@@ -1,0 +1,2104 @@
+{
+ "generator": "crates/agent-host/tools/record-reads.ts",
+ "scenarios": [
+  {
+   "name": "thread-cursors",
+   "steps": [
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm1', NULL, 'user', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"m1\",\"author\":\"user\",\"text\":\"m1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:m1', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm2', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:02:00.000Z', 2, '{\"id\":\"m2\",\"author\":\"assistant\",\"text\":\"m2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\"}', 0, '2026-01-01T00:02:00.000Z', 2, 'message:m2', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm3', NULL, 'assistant', 'completed', 'commentary', '2026-01-01T00:03:00.000Z', 3, '{\"id\":\"m3\",\"author\":\"assistant\",\"text\":\"m3\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"itemType\":\"commentary\"}', 0, '2026-01-01T00:03:00.000Z', 3, 'message:m3', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm4', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:04:00.000Z', 4, '{\"id\":\"m4\",\"author\":\"assistant\",\"text\":\"m4\",\"createdAt\":\"2026-01-01T00:04:00.000Z\"}', 0, '2026-01-01T00:04:00.000Z', 4, 'message:m4', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm5', NULL, 'assistant', 'completed', 'visual-reply:chart', '2026-01-01T00:05:00.000Z', 5, '{\"id\":\"m5\",\"author\":\"assistant\",\"text\":\"m5\",\"createdAt\":\"2026-01-01T00:05:00.000Z\",\"itemType\":\"visual-reply:chart\"}', 0, '2026-01-01T00:05:00.000Z', 5, 'message:m5', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm6', NULL, 'assistant', 'completed', 'agent_welcome', '2026-01-01T00:06:00.000Z', 6, '{\"id\":\"m6\",\"author\":\"assistant\",\"text\":\"m6\",\"createdAt\":\"2026-01-01T00:06:00.000Z\",\"itemType\":\"agent_welcome\"}', 0, '2026-01-01T00:06:00.000Z', 6, 'message:m6', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm7', NULL, 'system', 'completed', NULL, '2026-01-01T00:07:00.000Z', 7, '{\"id\":\"m7\",\"author\":\"system\",\"text\":\"m7\",\"createdAt\":\"2026-01-01T00:07:00.000Z\"}', 0, '2026-01-01T00:07:00.000Z', 7, 'message:m7', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "alice",
+      null
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "alice",
+      ""
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "alice",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 4,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:alice:<uuid:1>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:alice:<uuid:1>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "alice",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 4,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "alice",
+      "missing-thread"
+     ],
+     "error": {
+      "message": "FOREIGN KEY constraint failed",
+      "reference": "errno/ERR_SQLITE_ERROR"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m2"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:alice:<uuid:2>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": "m2"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:alice:<uuid:2>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       "m2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m1"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "gone"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      null
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m4"
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m6",
+      "throughMessageId": "m4"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:alice:<uuid:3>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": "m4"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:alice:<uuid:3>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       "m4",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m6"
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "m7",
+      "throughMessageId": "m5"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:alice:<uuid:4>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": "m6"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:alice:<uuid:4>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       "m6",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m6",
+      {
+       "excludeRoutineEvents": true
+      }
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "m7",
+      "throughMessageId": "m5"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "alice",
+      null,
+      "m2"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markUnreadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m4"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m3"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:alice:<uuid:5>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": "m3"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:alice:<uuid:5>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       "m3",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markUnreadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "gone"
+     ],
+     "error": {
+      "message": "The read boundary is no longer available.",
+      "reference": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markUnreadForThread",
+     "args": [
+      "alice",
+      "t1",
+      "m1"
+     ],
+     "result": {
+      "unreadCount": 4,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:alice:<uuid:6>",
+       "thread-read",
+       "t1:alice",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "alice",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:alice:<uuid:6>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markUnreadForThread",
+     "args": [
+      "alice",
+      "t1",
+      null
+     ],
+     "result": {
+      "unreadCount": 4,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "bob",
+      "t1",
+      ""
+     ],
+     "result": {
+      "unreadCount": 4,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:bob:<uuid:7>",
+       "thread-read",
+       "t1:bob",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "bob",
+        "throughMessageId": ""
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:bob:<uuid:7>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "bob",
+       "",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "bob",
+      "t1",
+      "m7"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m7"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:bob:<uuid:8>",
+       "thread-read",
+       "t1:bob",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "bob",
+        "throughMessageId": "m7"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:bob:<uuid:8>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "alice",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "bob",
+       "m7",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "listStates",
+     "args": [
+      "alice",
+      [
+       {
+        "id": "a1",
+        "threadId": "t1"
+       },
+       {
+        "id": "a2",
+        "threadId": null
+       },
+       {
+        "id": "7",
+        "threadId": "t1"
+       }
+      ]
+     ],
+     "result": {
+      "7": {
+       "unreadCount": 4,
+       "firstUnreadMessageId": "m2",
+       "throughMessageId": null
+      },
+      "a1": {
+       "unreadCount": 4,
+       "firstUnreadMessageId": "m2",
+       "throughMessageId": null
+      },
+      "a2": {
+       "unreadCount": 0,
+       "firstUnreadMessageId": null,
+       "throughMessageId": null
+      }
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "listStates",
+     "args": [
+      "alice",
+      [
+       {
+        "id": "a1",
+        "threadId": "t1"
+       },
+       {
+        "id": "a3",
+        "threadId": "t-none"
+       }
+      ]
+     ],
+     "error": {
+      "message": "FOREIGN KEY constraint failed",
+      "reference": "errno/ERR_SQLITE_ERROR"
+     },
+     "events": [],
+     "receipts": []
+    }
+   ]
+  },
+  {
+   "name": "adopt",
+   "steps": [
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm1', NULL, 'user', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"m1\",\"author\":\"user\",\"text\":\"m1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:m1', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm2', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:02:00.000Z', 2, '{\"id\":\"m2\",\"author\":\"assistant\",\"text\":\"m2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\"}', 0, '2026-01-01T00:02:00.000Z', 2, 'message:m2', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm3', NULL, 'assistant', 'completed', 'commentary', '2026-01-01T00:03:00.000Z', 3, '{\"id\":\"m3\",\"author\":\"assistant\",\"text\":\"m3\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"itemType\":\"commentary\"}', 0, '2026-01-01T00:03:00.000Z', 3, 'message:m3', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm4', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:04:00.000Z', 4, '{\"id\":\"m4\",\"author\":\"assistant\",\"text\":\"m4\",\"createdAt\":\"2026-01-01T00:04:00.000Z\"}', 0, '2026-01-01T00:04:00.000Z', 4, 'message:m4', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm5', NULL, 'assistant', 'completed', 'visual-reply:chart', '2026-01-01T00:05:00.000Z', 5, '{\"id\":\"m5\",\"author\":\"assistant\",\"text\":\"m5\",\"createdAt\":\"2026-01-01T00:05:00.000Z\",\"itemType\":\"visual-reply:chart\"}', 0, '2026-01-01T00:05:00.000Z', 5, 'message:m5', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm6', NULL, 'assistant', 'completed', 'agent_welcome', '2026-01-01T00:06:00.000Z', 6, '{\"id\":\"m6\",\"author\":\"assistant\",\"text\":\"m6\",\"createdAt\":\"2026-01-01T00:06:00.000Z\",\"itemType\":\"agent_welcome\"}', 0, '2026-01-01T00:06:00.000Z', 6, 'message:m6', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm7', NULL, 'system', 'completed', NULL, '2026-01-01T00:07:00.000Z', 7, '{\"id\":\"m7\",\"author\":\"system\",\"text\":\"m7\",\"createdAt\":\"2026-01-01T00:07:00.000Z\"}', 0, '2026-01-01T00:07:00.000Z', 7, 'message:m7', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": []
+    },
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t2', 'a2', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t2', 'n1', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"n1\",\"author\":\"assistant\",\"text\":\"n1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:n1', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "local-user:acct",
+      "t1",
+      "m4"
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m6",
+      "throughMessageId": "m4"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:local-user:acct:<uuid:1>",
+       "thread-read",
+       "t1:local-user:acct",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "local-user:acct",
+        "throughMessageId": "m4"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:local-user:acct:<uuid:1>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "local-user:acct",
+       "m4",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "local-user:acct",
+      "t2",
+      "n1"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "n1"
+     },
+     "events": [
+      [
+       "thread-read:marked:t2:local-user:acct:<uuid:2>",
+       "thread-read",
+       "t2:local-user:acct",
+       "thread-read.marked",
+       {
+        "threadId": "t2",
+        "memberId": "local-user:acct",
+        "throughMessageId": "n1"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t2:local-user:acct:<uuid:2>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "local-user:acct",
+       "m4",
+       "<time>"
+      ],
+      [
+       "t2",
+       "local-user:acct",
+       "n1",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "member-1",
+      "t2",
+      null
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "n1",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:marked:t2:member-1:<uuid:3>",
+       "thread-read",
+       "t2:member-1",
+       "thread-read.marked",
+       {
+        "threadId": "t2",
+        "memberId": "member-1",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t2:member-1:<uuid:3>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "local-user:acct",
+       "m4",
+       "<time>"
+      ],
+      [
+       "t2",
+       "local-user:acct",
+       "n1",
+       "<time>"
+      ],
+      [
+       "t2",
+       "member-1",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "adoptMemberState",
+     "args": [
+      "local-user:acct",
+      "local-user:acct"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "adoptMemberState",
+     "args": [
+      "local-user:acct",
+      "member-1"
+     ],
+     "result": null,
+     "events": [
+      [
+       "thread-read:initialized:t1:member-1:<uuid:4>",
+       "thread-read",
+       "t1:member-1",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "member-1",
+        "throughMessageId": "m4"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:member-1:<uuid:4>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "local-user:acct",
+       "m4",
+       "<time>"
+      ],
+      [
+       "t1",
+       "member-1",
+       "m4",
+       "<time>"
+      ],
+      [
+       "t2",
+       "local-user:acct",
+       "n1",
+       "<time>"
+      ],
+      [
+       "t2",
+       "member-1",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "adoptMemberState",
+     "args": [
+      "nobody",
+      "member-1"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "member-1",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m6",
+      "throughMessageId": "m4"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "member-1",
+      "t2"
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "n1",
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    }
+   ]
+  },
+  {
+   "name": "baselines-and-gone-cursors",
+   "steps": [
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm1', NULL, 'user', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"m1\",\"author\":\"user\",\"text\":\"m1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:m1', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm2', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:02:00.000Z', 2, '{\"id\":\"m2\",\"author\":\"assistant\",\"text\":\"m2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\"}', 0, '2026-01-01T00:02:00.000Z', 2, 'message:m2', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm3', NULL, 'assistant', 'completed', 'commentary', '2026-01-01T00:03:00.000Z', 3, '{\"id\":\"m3\",\"author\":\"assistant\",\"text\":\"m3\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"itemType\":\"commentary\"}', 0, '2026-01-01T00:03:00.000Z', 3, 'message:m3', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm4', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:04:00.000Z', 4, '{\"id\":\"m4\",\"author\":\"assistant\",\"text\":\"m4\",\"createdAt\":\"2026-01-01T00:04:00.000Z\"}', 0, '2026-01-01T00:04:00.000Z', 4, 'message:m4', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm5', NULL, 'assistant', 'completed', 'visual-reply:chart', '2026-01-01T00:05:00.000Z', 5, '{\"id\":\"m5\",\"author\":\"assistant\",\"text\":\"m5\",\"createdAt\":\"2026-01-01T00:05:00.000Z\",\"itemType\":\"visual-reply:chart\"}', 0, '2026-01-01T00:05:00.000Z', 5, 'message:m5', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm6', NULL, 'assistant', 'completed', 'agent_welcome', '2026-01-01T00:06:00.000Z', 6, '{\"id\":\"m6\",\"author\":\"assistant\",\"text\":\"m6\",\"createdAt\":\"2026-01-01T00:06:00.000Z\",\"itemType\":\"agent_welcome\"}', 0, '2026-01-01T00:06:00.000Z', 6, 'message:m6', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm7', NULL, 'system', 'completed', NULL, '2026-01-01T00:07:00.000Z', 7, '{\"id\":\"m7\",\"author\":\"system\",\"text\":\"m7\",\"createdAt\":\"2026-01-01T00:07:00.000Z\"}', 0, '2026-01-01T00:07:00.000Z', 7, 'message:m7', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": []
+    },
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t2', 'a2', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t2', 'n1', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"n1\",\"author\":\"assistant\",\"text\":\"n1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:n1', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t2', 'n2', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:02:00.000Z', 2, '{\"id\":\"n2\",\"author\":\"assistant\",\"text\":\"n2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\"}', 0, '2026-01-01T00:02:00.000Z', 2, 'message:n2', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_thread_read_baselines (thread_id, through_message_id, initialized_at) VALUES ('t1', 'm2', '2026-01-01T00:00:00.000Z'), ('t2', 'gone', '2026-01-01T00:00:00.000Z');"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "carol",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:carol:<uuid:1>",
+       "thread-read",
+       "t1:carol",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "carol",
+        "throughMessageId": "m2"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:carol:<uuid:1>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "carol",
+      "t2"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "n2"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t2:carol:<uuid:2>",
+       "thread-read",
+       "t2:carol",
+       "thread-read.initialized",
+       {
+        "threadId": "t2",
+        "memberId": "carol",
+        "throughMessageId": "n2"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t2:carol:<uuid:2>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "dave",
+      "t1",
+      "m4"
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m6",
+      "throughMessageId": "m4"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:dave:<uuid:3>",
+       "thread-read",
+       "t1:dave",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "dave",
+        "throughMessageId": "m4"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:dave:<uuid:3>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t1",
+       "dave",
+       "m4",
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "sql",
+     "args": [
+      "DELETE FROM projection_thread_messages WHERE message_id = 'm4';"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "dave",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m7"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:dave:<uuid:4>",
+       "thread-read",
+       "t1:dave",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "dave",
+        "throughMessageId": "m7"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:dave:<uuid:4>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t1",
+       "dave",
+       "m7",
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "sql",
+     "args": [
+      "UPDATE projection_thread_reads SET through_message_id = '' WHERE member_id = 'dave';"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t1",
+       "dave",
+       "",
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "dave",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m7"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:dave:<uuid:5>",
+       "thread-read",
+       "t1:dave",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "dave",
+        "throughMessageId": "m7"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:dave:<uuid:5>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t1",
+       "dave",
+       "m7",
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "sql",
+     "args": [
+      "UPDATE projection_thread_reads SET through_message_id = NULL WHERE member_id = 'dave';"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": [
+      [
+       "t1",
+       "carol",
+       "m2",
+       "<time>"
+      ],
+      [
+       "t1",
+       "dave",
+       null,
+       "<time>"
+      ],
+      [
+       "t2",
+       "carol",
+       "n2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readStateForThread",
+     "args": [
+      "dave",
+      "t1"
+     ],
+     "result": {
+      "unreadCount": 3,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    }
+   ]
+  },
+  {
+   "name": "snapshots",
+   "steps": [
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm1', NULL, 'user', 'completed', NULL, '2026-01-01T00:01:00.000Z', 1, '{\"id\":\"m1\",\"author\":\"user\",\"text\":\"m1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\"}', 0, '2026-01-01T00:01:00.000Z', 1, 'message:m1', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm2', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:02:00.000Z', 2, '{\"id\":\"m2\",\"author\":\"assistant\",\"text\":\"m2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\"}', 0, '2026-01-01T00:02:00.000Z', 2, 'message:m2', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm3', NULL, 'assistant', 'completed', 'commentary', '2026-01-01T00:03:00.000Z', 3, '{\"id\":\"m3\",\"author\":\"assistant\",\"text\":\"m3\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"itemType\":\"commentary\"}', 0, '2026-01-01T00:03:00.000Z', 3, 'message:m3', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm4', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:04:00.000Z', 4, '{\"id\":\"m4\",\"author\":\"assistant\",\"text\":\"m4\",\"createdAt\":\"2026-01-01T00:04:00.000Z\"}', 0, '2026-01-01T00:04:00.000Z', 4, 'message:m4', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm5', NULL, 'assistant', 'completed', 'visual-reply:chart', '2026-01-01T00:05:00.000Z', 5, '{\"id\":\"m5\",\"author\":\"assistant\",\"text\":\"m5\",\"createdAt\":\"2026-01-01T00:05:00.000Z\",\"itemType\":\"visual-reply:chart\"}', 0, '2026-01-01T00:05:00.000Z', 5, 'message:m5', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm6', NULL, 'assistant', 'completed', 'agent_welcome', '2026-01-01T00:06:00.000Z', 6, '{\"id\":\"m6\",\"author\":\"assistant\",\"text\":\"m6\",\"createdAt\":\"2026-01-01T00:06:00.000Z\",\"itemType\":\"agent_welcome\"}', 0, '2026-01-01T00:06:00.000Z', 6, 'message:m6', 0);\nINSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank) VALUES ('t1', 'm7', NULL, 'system', 'completed', NULL, '2026-01-01T00:07:00.000Z', 7, '{\"id\":\"m7\",\"author\":\"system\",\"text\":\"m7\",\"createdAt\":\"2026-01-01T00:07:00.000Z\"}', 0, '2026-01-01T00:07:00.000Z', 7, 'message:m7', 0);"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": [],
+     "reads": []
+    },
+    {
+     "op": "readState",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": null,
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readState",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:erin:<uuid:1>",
+       "thread-read",
+       "t1:erin",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "erin",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:erin:<uuid:1>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readState",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      },
+      "m2"
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:erin:<uuid:2>",
+       "thread-read",
+       "t1:erin",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "erin",
+        "throughMessageId": "m2"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:erin:<uuid:2>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       "m2",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      },
+      "m1"
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      },
+      null
+     ],
+     "result": {
+      "unreadCount": 1,
+      "firstUnreadMessageId": "m4",
+      "throughMessageId": "m2"
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      },
+      "gone"
+     ],
+     "error": {
+      "message": "The read boundary is no longer available.",
+      "reference": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      },
+      "m5"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m5"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:erin:<uuid:3>",
+       "thread-read",
+       "t1:erin",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "erin",
+        "throughMessageId": "m5"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:erin:<uuid:3>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       "m5",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markRead",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": null,
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": []
+      },
+      "m5"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "markUnread",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 2,
+      "firstUnreadMessageId": "m2",
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:erin:<uuid:4>",
+       "thread-read",
+       "t1:erin",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "erin",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:erin:<uuid:4>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markUnread",
+     "args": [
+      "erin",
+      {
+       "agentId": "a1",
+       "threadId": null,
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": []
+      }
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "sql",
+     "args": [
+      "INSERT INTO projection_thread_read_baselines (thread_id, through_message_id, initialized_at) VALUES ('t1', 'm9', '2026-01-01T00:00:00.000Z');"
+     ],
+     "result": null,
+     "events": [],
+     "receipts": []
+    },
+    {
+     "op": "readState",
+     "args": [
+      "frank",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m5"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:frank:<uuid:5>",
+       "thread-read",
+       "t1:frank",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "frank",
+        "throughMessageId": "m5"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:frank:<uuid:5>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "frank",
+       "m5",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readState",
+     "args": [
+      "gina",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": []
+      }
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": null
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:gina:<uuid:6>",
+       "thread-read",
+       "t1:gina",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "gina",
+        "throughMessageId": null
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:gina:<uuid:6>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "frank",
+       "m5",
+       "<time>"
+      ],
+      [
+       "t1",
+       "gina",
+       null,
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "markReadForThread",
+     "args": [
+      "hank",
+      "t1",
+      "m7"
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m7"
+     },
+     "events": [
+      [
+       "thread-read:marked:t1:hank:<uuid:7>",
+       "thread-read",
+       "t1:hank",
+       "thread-read.marked",
+       {
+        "threadId": "t1",
+        "memberId": "hank",
+        "throughMessageId": "m7"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:marked:t1:hank:<uuid:7>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "frank",
+       "m5",
+       "<time>"
+      ],
+      [
+       "t1",
+       "gina",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "hank",
+       "m7",
+       "<time>"
+      ]
+     ]
+    },
+    {
+     "op": "readState",
+     "args": [
+      "hank",
+      {
+       "agentId": "a1",
+       "threadId": "t1",
+       "activeTurnId": null,
+       "revision": 1,
+       "messages": [
+        {
+         "id": "m1",
+         "author": "user",
+         "text": "m1",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m2",
+         "author": "assistant",
+         "text": "m2",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m3",
+         "author": "assistant",
+         "text": "m3",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "commentary"
+        },
+        {
+         "id": "m4",
+         "author": "assistant",
+         "text": "m4",
+         "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+         "id": "m5",
+         "author": "assistant",
+         "text": "m5",
+         "createdAt": "2026-01-01T00:00:00.000Z",
+         "itemType": "visual-reply:chart"
+        }
+       ]
+      }
+     ],
+     "result": {
+      "unreadCount": 0,
+      "firstUnreadMessageId": null,
+      "throughMessageId": "m5"
+     },
+     "events": [
+      [
+       "thread-read:initialized:t1:hank:<uuid:8>",
+       "thread-read",
+       "t1:hank",
+       "thread-read.initialized",
+       {
+        "threadId": "t1",
+        "memberId": "hank",
+        "throughMessageId": "m5"
+       }
+      ]
+     ],
+     "receipts": [
+      [
+       "thread-read:initialized:t1:hank:<uuid:8>",
+       null
+      ]
+     ],
+     "reads": [
+      [
+       "t1",
+       "erin",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "frank",
+       "m5",
+       "<time>"
+      ],
+      [
+       "t1",
+       "gina",
+       null,
+       "<time>"
+      ],
+      [
+       "t1",
+       "hank",
+       "m5",
+       "<time>"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -28,6 +28,17 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
+/// Connects the mailbox to the host (in `install_parts`): its texts (`redactText` of the delivery errors) go through the
+/// app's redactor, with the secrets that the app registered.
+pub fn install(host: &Arc<crate::host::AgentHost>) {
+    let weak = Arc::downgrade(host);
+    let redact: store::Redact = Arc::new(move |text: &str| match weak.upgrade() {
+        Some(host) => host.parts().redactor().redact_text(text),
+        None => codebot_runtime::redaction::redact_text(text),
+    });
+    host.mailbox().with(|store| store.use_redactor(redact));
+}
+
 /// A check of one text (`hooks.taskOpen(taskId)`).
 pub type TextProbe = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 

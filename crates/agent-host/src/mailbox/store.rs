@@ -9,8 +9,8 @@ use super::files::AttachmentFiles;
 use super::gate::MailboxDeliveryGate;
 use super::names::to_attachment_summary;
 use super::state::{
-    StoredState, assign, compare_queue_order, delete, has, is_active, js_keys, js_truthy, locale_compare,
-    normalize_stored_state, previous_turn_ids, read_stored_mailbox_state, reaction_row_key, s, sender_agent, set,
+    StoredState, assign, compare_queue_order, delete, has, js_keys, js_truthy, locale_compare,
+    normalize_stored_state, read_stored_mailbox_state, reaction_row_key, s, sender_agent, set,
     status, str_of, truthy, truthy_str, waits_for_plan,
 };
 use crate::error::{AgentError, AgentResult};
@@ -1233,10 +1233,6 @@ impl MailboxStore {
             + 1.0
     }
 
-    /// The previous turns of a delivery (`resumeAfterUsageLimit?.previousTurnIds ?? []`).
-    pub(super) fn previous_turns(delivery: &Value) -> Vec<String> {
-        previous_turn_ids(delivery)
-    }
 }
 
 /// `Math.max(a, b)`: NaN when either is NaN.

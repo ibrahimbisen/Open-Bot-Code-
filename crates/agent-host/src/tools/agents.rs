@@ -1,7 +1,118 @@
-//! The agent helpers of the router: `unknownAgentMessage` (`src/backend/agent/unknown-agent.ts`).
+//! The agent helpers of the router: `unknownAgentMessage` (`src/backend/agent/unknown-agent.ts`), the agents that a
+//! turn may reach (`#reachableAgents`) and the `list_agents` tool.
+use super::codebot::listed_description;
+use super::dispatch::Cx;
+use super::env::Res;
+use super::turn;
 use crate::contracts::{is_generated_agent_id, is_uuid_v4};
 use crate::texts::{Param, text_with};
-use serde_json::Value;
+use codebot_runtime::tools::tool_result;
+use codebot_runtime::turn_lifecycle::util::{date_parse, iso};
+use serde_json::{Map, Value, json};
+use std::collections::HashSet;
+
+/// `AGENT_ACCESS_LEVELS`, lowest first.
+const ACCESS_LEVELS: [&str; 4] = ["none", "view", "chat", "manage"];
+
+/// `agentAccessRank(level)` (`-1` for a level that is not known).
+fn access_rank(level: &str) -> isize {
+    ACCESS_LEVELS.iter().position(|known| *known == level).map_or(-1, |rank| rank as isize)
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+/// `#reachableAgents(senderAgentId, requesterIds)`: the sender, and each agent that every requester may chat with.
+pub fn reachable_agents(cx: &Cx<'_>, sender: &str, requester_ids: &[String]) -> Res<Vec<Value>> {
+    let mut reachable = Vec::new();
+    for agent in cx.env.list_agents()? {
+        let id = text(&agent, "id");
+        let mut allowed = true;
+        if id != sender {
+            for person in requester_ids {
+                if access_rank(&cx.env.person_agent_level(person, id)?) < access_rank("chat") {
+                    allowed = false;
+                    break;
+                }
+            }
+        }
+        if allowed {
+            reachable.push(agent);
+        }
+    }
+    Ok(reachable)
+}
+
+/// `new Date(ms).toISOString()`.
+fn iso_at(ms: f64) -> String {
+    iso(ms.trunc() as i64)
+}
+
+/// `list_agents`: the agents the turn may reach, with their state.
+pub fn list_agents(cx: &Cx<'_>, sender: &str, turn_id: &str) -> Res<Value> {
+    let env = cx.env;
+    let unresolved: HashSet<String> = env
+        .unresolved_deliveries()?
+        .iter()
+        .filter_map(|context| context.pointer("/delivery/recipientAgentId").and_then(Value::as_str))
+        .map(str::to_string)
+        .collect();
+    let open_waits = env.waits_count_by_agent()?;
+    let requester_ids = turn::member_requesters(cx, sender, turn_id)?;
+    let mut agents = Vec::new();
+    for agent in reachable_agents(cx, sender, &requester_ids)? {
+        let id = text(&agent, "id");
+        let queue = env.list_queue(id)?;
+        let deliveries = queue.get("deliveries").and_then(Value::as_array).cloned().unwrap_or_default();
+        let queued = deliveries.iter().filter(|delivery| text(delivery, "status") == "queued").count();
+        let working = env.runs_turn(id)? || unresolved.contains(id);
+        let mut active_turn = env
+            .working_snapshot(id)?
+            .and_then(|snapshot| snapshot.get("activeTurnId").and_then(Value::as_str).map(str::to_string));
+        if active_turn.is_none() {
+            active_turn = env.working_channel_snapshots(id)?.iter().find_map(|snapshot| {
+                snapshot.get("activeTurnId").and_then(Value::as_str).filter(|turn| !turn.is_empty()).map(str::to_string)
+            });
+        }
+        let (started_at, last_event_at) = env.turn_activity(id, active_turn.as_deref())?;
+        let waiting_for = if working { env.waits_for(id)? } else { Vec::new() };
+        let last_activity = deliveries.iter().fold(last_event_at.unwrap_or(0.0).max(started_at.unwrap_or(0.0)), |latest, delivery| {
+            let created = delivery.get("createdAt").and_then(Value::as_str).and_then(date_parse).unwrap_or(0);
+            latest.max(created as f64)
+        });
+        let mut entry = Map::new();
+        for key in ["id", "name", "title"] {
+            if let Some(value) = agent.get(key) {
+                entry.insert(key.into(), value.clone());
+            }
+        }
+        entry.insert("description".into(), json!(listed_description(text(&agent, "description"))));
+        let status = if working {
+            "working"
+        } else if queued > 0 {
+            "queued"
+        } else {
+            "ready"
+        };
+        entry.insert("status".into(), json!(status));
+        entry.insert("queuedMessages".into(), json!(queued));
+        if working && let Some(started_at) = started_at {
+            entry.insert("turnStartedAt".into(), json!(iso_at(started_at)));
+        }
+        if !waiting_for.is_empty() {
+            entry.insert("waitingFor".into(), Value::Array(waiting_for));
+        }
+        if last_activity > 0.0 {
+            entry.insert("lastActivityAt".into(), json!(iso_at(last_activity)));
+        }
+        if let Some((_, count)) = open_waits.iter().find(|(agent_id, _)| agent_id == id) {
+            entry.insert("openWaits".into(), json!(count));
+        }
+        agents.push(Value::Object(entry));
+    }
+    Ok(tool_result(&json!({ "agents": agents })))
+}
 
 const NEAR_ID_EDITS: usize = 2;
 

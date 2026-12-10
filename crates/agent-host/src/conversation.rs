@@ -294,6 +294,84 @@ pub fn turn_active(host: &Arc<AgentHost>, agent_id: &str, thread_id: Option<&str
     Ok(active.is_some())
 }
 
+/// `#runsTurn(agentId)`: a snapshot of the agent has a turn running, or a compaction holds the agent.
+pub fn runs_turn(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<bool> {
+    let working = host.conversation().with(host, |runtime| runtime.any_working_snapshot(agent_id).is_some()).map_err(AgentError::new)?;
+    Ok(working || !host.compaction().may_drain(agent_id))
+}
+
+/// The body of an append: the message joins the snapshot in conversation order and the database stores it.
+fn append_in(
+    host: &Arc<AgentHost>,
+    runtime: &mut ConversationRuntime<HostConversationStore>,
+    agent_id: &str,
+    side_thread: Option<&str>,
+    message: Value,
+    event_type: &str,
+) -> Res<()> {
+    let mut transaction = runtime.begin_transaction(agent_id, side_thread)?;
+    let mut messages = transaction.snapshot.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+    messages.push(message.clone());
+    transaction.snapshot["messages"] = Value::Array(codebot_runtime::conversation_order::sort_conversation_messages(&messages));
+    let mut input = Map::new();
+    input.insert("agentId".into(), json!(agent_id));
+    input.insert("threadId".into(), json!(transaction.thread_id));
+    if let Some(active) = transaction.snapshot.get("activeTurnId") {
+        input.insert("activeTurnId".into(), active.clone());
+    }
+    let written = match side_thread {
+        // `#appendSideThreadSystemMessage`: `persistConversationChanges` with the one changed message.
+        Some(_) => {
+            input.insert("changedMessages".into(), json!([message]));
+            input.insert("eventType".into(), json!(event_type));
+            let input = Value::Object(input);
+            host.with_db(|db| conversation_writer::persist_conversation_changes(db, &input))
+        }
+        // `#appendSystemMessage`: `appendConversationMessage`.
+        None => {
+            input.insert("message".into(), message);
+            input.insert("eventType".into(), json!(event_type));
+            let input = Value::Object(input);
+            host.with_db(|db| conversation_writer::append_conversation_message(db, &input))
+        }
+    };
+    let revision = written.map_err(|error| error.message).and_then(|written| written.map_err(|error| error.to_string()));
+    match revision {
+        Ok(revision) => {
+            transaction.snapshot["revision"] = json!(revision);
+            runtime.end_transaction(transaction, true)
+        }
+        Err(error) => {
+            runtime.end_transaction(transaction, false)?;
+            Err(error)
+        }
+    }
+}
+
+/// `#appendSystemMessage(agentId, message, eventType)`: a message of the app at its place in the agent's chat
+/// (`withConversationTransaction`).
+pub fn append_system_message(host: &Arc<AgentHost>, agent_id: &str, message: Value, event_type: &str) -> AgentResult<()> {
+    host.conversation()
+        .with(host, |runtime| append_in(host, runtime, agent_id, None, message, event_type))
+        .and_then(|appended| appended)
+        .map_err(AgentError::new)
+}
+
+/// `#appendSideThreadSystemMessage(agentId, threadId, message, eventType)`: the same in a task or channel thread
+/// (`withThreadTransaction`).
+pub fn append_side_thread_system_message(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    thread_id: &str,
+    message: Value,
+    event_type: &str,
+) -> AgentResult<()> {
+    host.conversation()
+        .with(host, |runtime| append_in(host, runtime, agent_id, Some(thread_id), message, event_type))
+        .and_then(|appended| appended)
+        .map_err(AgentError::new)
+}
+
 /// The text when the host has stopped.
 const STOPPED: &str = "The agent service has stopped.";
 
@@ -313,7 +391,12 @@ impl HostLiveSnapshots {
 
 /// Where `ensureSnapshot(agentId, threadId)` found its snapshot: the execution snapshot of the public thread, else the
 /// agent's own.
-fn live_target(runtime: &ConversationRuntime<HostConversationStore>, agent_id: &str, thread_id: Option<&str>) -> Target {
+/// The cache place of the live snapshot of `(agentId, threadId)` (after `ensure_snapshot`).
+pub(crate) fn live_target(
+    runtime: &ConversationRuntime<HostConversationStore>,
+    agent_id: &str,
+    thread_id: Option<&str>,
+) -> Target {
     if let Some(thread) = thread_id {
         let public = runtime.registry.public_thread_for(thread).unwrap_or(thread);
         if runtime.cache().has_execution(public) {

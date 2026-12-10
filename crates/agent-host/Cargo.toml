@@ -44,14 +44,18 @@ sha2 = "0.10"
 tokio-util = "0.7"
 # Joins and selects of tool calls (AGENT-TOOLS); `futures` itself is not in the lock file.
 futures-util = "0.3"
+# NFKC of the prompt words in the names of generated videos (RT-WIRE3: `images`).
+unicode-normalization = "0.1"
+# WHATWG URL parsing of the message links (`new URL`, `withCodeBotSource`) (AGENT-STORE: `reads`).
+url = "2"
 
 [target.'cfg(unix)'.dependencies]
 # `kill` and `getuid` of the background processes, without `unsafe` (AGENT-ATTN).
 nix = { version = "0.30", features = ["signal", "user", "fs"] }
 
 [features]
-# AGENT-MAILBOX: the mailbox port while it is not yet compiled in (removed once it is).
-mailbox-wip = []
+# RT-WIRE3: client_ports, deltas, images and usage_collect while they are not yet compiled (removed once they are).
+rt-wire-wip = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

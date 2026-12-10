@@ -129,6 +129,36 @@ pub fn parse_set_agent_hidden(value: &Value) -> AgentResult<SetAgentHidden> {
     }
 }
 
+/// `SERVER_NOTIFICATION_LEVELS`.
+const SERVER_NOTIFICATION_LEVELS: [&str; 3] = ["all", "needs-me", "nothing"];
+
+/// `SetAgentNotificationLevelInput`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetAgentNotificationLevel {
+    pub agent_id: String,
+    pub level: Option<String>,
+}
+
+/// `parseSetAgentNotificationLevelInput`: only `agentId` (an identifier) and `level` (`null` or a server level).
+pub fn parse_set_agent_notification_level(value: &Value) -> AgentResult<SetAgentNotificationLevel> {
+    let refused = || invalid("Invalid agent notification level request.");
+    let fields = object(value).ok_or_else(refused)?;
+    if fields.keys().any(|key| key != "agentId" && key != "level") {
+        return Err(refused());
+    }
+    let agent_id = fields
+        .get("agentId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty() && utf16_len(id) <= IDENTIFIER_LIMIT)
+        .ok_or_else(refused)?;
+    let level = match fields.get("level") {
+        Some(Value::Null) => None,
+        Some(Value::String(level)) if SERVER_NOTIFICATION_LEVELS.contains(&level.as_str()) => Some(level.clone()),
+        _ => return Err(refused()),
+    };
+    Ok(SetAgentNotificationLevel { agent_id: agent_id.to_string(), level })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +201,21 @@ mod tests {
             parse_sidebar_layout_action(&json!({ "type": "assign", "agentId": "a", "sectionId": "" })).unwrap(),
             Action::Assign { agent_id: "a".into(), section_id: Some(String::new()) }
         );
+    }
+
+    #[test]
+    fn notification_level_requests() {
+        assert_eq!(
+            parse_set_agent_notification_level(&json!({ "agentId": "a", "level": null })).unwrap(),
+            SetAgentNotificationLevel { agent_id: "a".into(), level: None }
+        );
+        assert_eq!(
+            parse_set_agent_notification_level(&json!({ "agentId": "a", "level": "needs-me" })).unwrap().level.as_deref(),
+            Some("needs-me")
+        );
+        for bad in [json!({ "agentId": "a" }), json!({ "agentId": "a", "level": "some" }), json!({ "agentId": 1, "level": null })] {
+            assert_eq!(message(parse_set_agent_notification_level(&bad)), "Invalid agent notification level request.");
+        }
     }
 
     #[test]

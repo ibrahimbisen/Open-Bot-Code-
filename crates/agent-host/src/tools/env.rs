@@ -419,8 +419,14 @@ pub trait ToolEnv {
     fn routines_list(&self, agent_id: &str) -> Res<Vec<Value>> {
         gap("routines.list")
     }
-    /// `routines.handleTool(params, agentId, requestedByPerson)`.
-    fn routines_handle_tool<'a>(&'a self, params: &'a Value, agent_id: &'a str, requested_by_person: bool) -> Fut<'a, Option<Value>> {
+    /// `routines.handleTool(params, agentId, requestedByPerson)` (`requestedByPerson` is read only when the tool needs
+    /// it).
+    fn routines_handle_tool<'a>(
+        &'a self,
+        params: &'a Value,
+        agent_id: &'a str,
+        requested_by_person: &'a dyn Fn() -> Res<bool>,
+    ) -> Fut<'a, Option<Value>> {
         ready(gap("routines.handleTool"))
     }
     /// `routines.resumeAfterRunPause(pause, params)`: `"resumed" | "kept" | "failed"`.

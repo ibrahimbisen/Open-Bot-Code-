@@ -252,7 +252,7 @@ impl MailboxSyncPorts for HostSyncPorts<'_> {
     }
 
     fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>) {
-        self.host.emit_error(code, &crate::host::ReportedError::error(error, None), agent_id);
+        self.host.emit_error(code, &crate::host::ReportedError::error(error, None), agent_id, None, None);
     }
 
     fn queue_hold(&mut self, agent_id: &str) -> Option<Value> {
@@ -332,6 +332,12 @@ pub fn sync_delivery_message(host: &Arc<AgentHost>, snapshot: &mut Value, delive
 /// `mailboxSync.syncMailboxMessages(snapshot)` on a snapshot value.
 pub fn sync_mailbox_messages(host: &Arc<AgentHost>, snapshot: &mut Value) {
     run(host, |sync, ports, redactor| sync.sync_mailbox_messages(ports, redactor, snapshot, None));
+}
+
+/// `mailboxSync.refreshQueuePositions(messages)`: the queued deliveries of a page get their queue positions (added by
+/// AGENT-STORE for `agent:read-conversation-page`).
+pub fn refresh_queue_positions(host: &Arc<AgentHost>, messages: &mut [Value]) {
+    run(host, |sync, ports, _| sync.refresh_queue_positions(ports, messages));
 }
 
 /// `mailboxSync.reconcilePersistedMailboxMessages(agent)`.

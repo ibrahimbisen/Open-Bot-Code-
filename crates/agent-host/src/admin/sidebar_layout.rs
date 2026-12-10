@@ -152,10 +152,10 @@ pub fn folder_parents(sections: &[Section], order: &[String]) -> Parents {
     }
     for section_id in folder_tree_order(order, &parents) {
         let chain = folder_ancestors(&parents, &section_id);
-        if chain.len() >= FOLDER_LEVELS {
-            if let Some(parent_id) = chain.get(FOLDER_LEVELS - 2) {
-                parents.insert(section_id, parent_id.clone());
-            }
+        if chain.len() >= FOLDER_LEVELS
+            && let Some(parent_id) = chain.get(FOLDER_LEVELS - 2)
+        {
+            parents.insert(section_id, parent_id.clone());
         }
     }
     parents
@@ -312,10 +312,10 @@ fn apply_flat(current: &Layout, action: &Action, chat_ids: &[String], new_id: &m
                 )));
             }
             let name = valid_section_name(name, &current.sections)?;
-            if let Some(agent_id) = agent_id {
-                if !known(agent_id) {
-                    return Err(AgentError::new("Unknown agent."));
-                }
+            if let Some(agent_id) = agent_id
+                && !known(agent_id)
+            {
+                return Err(AgentError::new("Unknown agent."));
             }
             if let Some(parent_id) = parent_id {
                 require_custom_section(current, parent_id)?;

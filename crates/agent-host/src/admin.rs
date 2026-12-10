@@ -29,6 +29,10 @@ const SET_SIDEBAR_PINS: &str = "agent:sidebar-pins:set";
 const SEED_SIDEBAR_PINS: &str = "agent:sidebar-pins:seed";
 const LIST_HIDDEN: &str = "agent:hidden:list";
 const SET_HIDDEN: &str = "agent:hidden:set";
+const LIST_NOTIFICATION_LEVELS: &str = "agent:notification-levels:list";
+const SET_NOTIFICATION_LEVEL: &str = "agent:notification-levels:set";
+/// `LOCAL_SERVER_ID`.
+const LOCAL_SERVER_ID: &str = "local";
 
 pub const METHODS: &[&str] = &[
     GET_SIDEBAR_LAYOUT,
@@ -38,6 +42,8 @@ pub const METHODS: &[&str] = &[
     SEED_SIDEBAR_PINS,
     LIST_HIDDEN,
     SET_HIDDEN,
+    LIST_NOTIFICATION_LEVELS,
+    SET_NOTIFICATION_LEVEL,
 ];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -52,16 +58,15 @@ pub struct Admin {
 }
 
 /// Runs `work` with the sidebar layout (opened and reconciled at the first call). Do not call the layout again inside.
-pub fn with_layout<T>(host: &Arc<AgentHost>, work: impl FnOnce(&mut SidebarLayoutStore) -> AgentResult<T>) -> AgentResult<T> {
+pub fn with_layout<T>(host: &AgentHost, work: impl FnOnce(&mut SidebarLayoutStore) -> AgentResult<T>) -> AgentResult<T> {
     let mut slot = lock(&host.lifecycle().admin().layout);
     if slot.is_none() {
+        // `initialize()` and `reconcileAgents(sidebarChatIds())` run before index.ts adds its `changed` listener, so
+        // this first change does not go to the renderer.
         let mut store = SidebarLayoutStore::open(host.user_data())?;
         let chats = crate::lifecycle::sidebar_chat_ids(host)?;
-        let (layout, changed) = store.reconcile_agents(&chats)?;
+        store.reconcile_agents(&chats)?;
         *slot = Some(store);
-        if changed {
-            layout_changed(host, &layout);
-        }
     }
     work(slot.as_mut().expect("the sidebar layout is open"))
 }
@@ -180,6 +185,31 @@ pub fn set_agent_hidden(host: &Arc<AgentHost>, input: &inputs::SetAgentHidden) -
     Ok(snapshot)
 }
 
+/// A failure of the remote server manager, as the IPC error shows it.
+fn service_failure(error: codebot_app_services::ServiceError) -> crate::error::AgentError {
+    let failure = crate::error::AgentError::new(error.message);
+    match error.reference {
+        Some(reference) => failure.with_reference(&reference),
+        None => failure,
+    }
+}
+
+/// `remoteServers.cachedNotificationLevels(LOCAL_SERVER_ID)`: the owner's levels of the local level store (the manager
+/// of SRV1 answers the local server from its cache, with no request).
+pub async fn list_notification_levels(host: &AgentHost) -> AgentResult<Value> {
+    host.services().servers().notification_levels(LOCAL_SERVER_ID).await.map_err(service_failure)
+}
+
+/// `remoteServers.setAgentNotificationLevel(LOCAL_SERVER_ID, input)`: the manager's level store sends
+/// `agent-notification-levels-changed` itself.
+pub async fn set_notification_level(host: &AgentHost, input: &inputs::SetAgentNotificationLevel) -> AgentResult<Value> {
+    host.services()
+        .servers()
+        .set_agent_notification_level(LOCAL_SERVER_ID, &input.agent_id, input.level.as_deref())
+        .await
+        .map_err(service_failure)
+}
+
 /// The work of a channel on the agent thread.
 type ChannelWork<T> = fn(Arc<AgentHost>, T) -> std::pin::Pin<Box<dyn std::future::Future<Output = AgentResult<Value>>>>;
 
@@ -223,5 +253,11 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     channel(registry, host, LIST_HIDDEN, |_| Ok(()), |host, ()| Box::pin(async move { list_hidden_agents(&host) }));
     channel(registry, host, SET_HIDDEN, inputs::parse_set_agent_hidden, |host, input| {
         Box::pin(async move { set_agent_hidden(&host, &input) })
+    });
+    channel(registry, host, LIST_NOTIFICATION_LEVELS, |_| Ok(()), |host, ()| {
+        Box::pin(async move { list_notification_levels(&host).await })
+    });
+    channel(registry, host, SET_NOTIFICATION_LEVEL, inputs::parse_set_agent_notification_level, |host, input| {
+        Box::pin(async move { set_notification_level(&host, &input).await })
     });
 }

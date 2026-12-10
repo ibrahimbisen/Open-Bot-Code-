@@ -227,6 +227,18 @@ pub fn finish_turn(memories: &mut HostAgentMemories, turn_id: &str, status: &str
     Ok(Value::Object(answer))
 }
 
+/// The turn engine's `memories.*` ports: `memories.finishTurn [turnId, status]` commits (a completed turn) or drops the
+/// memory writes that the turn's tools staged, and answers the changes per agent.
+pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
+    let weak = Arc::downgrade(host);
+    host.ports().answer(scope, "memories.finishTurn", move |request| {
+        let host = weak.upgrade().ok_or_else(|| STOPPED.to_owned())?;
+        let turn_id = request.str_arg(0)?.to_owned();
+        let status = request.str_arg(1)?.to_owned();
+        host.memories().with(&host, |memories| finish_turn(memories, &turn_id, &status))
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

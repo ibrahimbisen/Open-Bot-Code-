@@ -100,7 +100,7 @@ fn same_pins(left: &[Pin], right: &[Pin]) -> bool {
 /// `decodeFile(parsed)`.
 fn decode_file(parsed: &Value) -> Option<Vec<(String, MemberPins)>> {
     let file = parsed.as_object()?;
-    if file.get("version") != Some(&json!(1)) && file.get("version").and_then(Value::as_f64) != Some(1.0) {
+    if file.get("version").and_then(Value::as_f64) != Some(1.0) {
         return None;
     }
     let members = file.get("members")?.as_object()?;

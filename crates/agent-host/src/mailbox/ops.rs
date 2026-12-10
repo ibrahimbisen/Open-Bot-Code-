@@ -14,13 +14,13 @@ use super::state::{
 };
 use super::store::{
     DRAFT_ATTACHMENTS_LIMIT, FAILED_REQUEST_KEY_PREFIX, FAILED_REQUEST_REASON_LIMIT, IDENTIFIER_LIMIT, MAX_ATTACHMENTS,
-    MESSAGE_RECIPIENTS_LIMIT, MESSAGE_TEXT_LIMIT, MailboxStore, dedupe, draft_gone, object, queue_save_hash,
+    MESSAGE_RECIPIENTS_LIMIT, MESSAGE_TEXT_LIMIT, MailboxStore, dedupe, draft_gone, queue_save_hash,
     record_finished_queue_edit,
 };
 use super::{Io, Mailbox};
 use crate::error::{AgentError, AgentResult};
 use crate::files::random_uuid;
-use crate::texts::{Param, text, text_with};
+use crate::texts::{Param, text_with};
 use codebot_db::mailbox_projection;
 use codebot_runtime::js_text::{js_trim, utf16_head, utf16_len};
 use serde_json::{Map, Value, json};
@@ -1918,10 +1918,3 @@ fn backup_legacy_file(path: &Path, backup_root: &Path) -> AgentResult<()> {
     Ok(())
 }
 
-impl Mailbox {
-    /// The text of [`MailboxStore`]'s missing message (tests).
-    #[cfg(test)]
-    pub(crate) fn object_of(value: Value) -> Map<String, Value> {
-        object(value)
-    }
-}

@@ -27,8 +27,8 @@ pub const SENDER_UNKNOWN: &str = "The sending CodeBot agent is unknown.";
 pub const CHANNEL_AGENT_TOOL_NEEDS_LOCAL_PERSON: &str = "In a channel task, create_channel and update_channel work only when this computer's user made the request that started the task. This task started from a routine run, an agent, a member reply or a team member. Ask the user to request it in your own chat.";
 /// `QUIET_NOTE`.
 pub const QUIET_NOTE: &str = "This turn ends without a message or a notification. End your turn now.";
-/// `ROUTINE_NO_UPDATE_MARKER` of the routine runs.
-pub const ROUTINE_NO_UPDATE_MARKER: &str = "NO_UPDATE";
+/// `ROUTINE_NO_UPDATE_MARKER` (`routine-quiet-runs.ts`).
+pub const ROUTINE_NO_UPDATE_MARKER: &str = "[[no-update]]";
 /// `LISTED_DESCRIPTION_LENGTH`.
 const LISTED_DESCRIPTION_LENGTH: usize = 300;
 /// `INPUT_LIMITS`.
@@ -224,6 +224,9 @@ pub async fn handle_codebot_tool(cx: &Cx<'_>, request: &ToolRequest, params: &Va
         }
         return family().await;
     }
+    if tool == "list_agents" {
+        return super::agents::list_agents(cx, sender, turn_id);
+    }
     if tool == "start_new_chat" {
         let agent = env.store_list()?.into_iter().find(|agent| string(agent, "id") == Some(sender));
         let defaults = env.agent_defaults()?;
@@ -289,8 +292,8 @@ pub async fn handle_codebot_tool(cx: &Cx<'_>, request: &ToolRequest, params: &Va
         }));
     }
     let routine_result = if ROUTINE_TOOLS.contains(&tool) {
-        let requested = turn::requested_by_person(cx, sender, turn_id, &execution)?;
-        env.routines_handle_tool(params, sender, requested).await?
+        let requested = || turn::requested_by_person(cx, sender, turn_id, &execution);
+        env.routines_handle_tool(params, sender, &requested).await?
     } else {
         None
     };
@@ -390,7 +393,12 @@ pub async fn handle_codebot_tool(cx: &Cx<'_>, request: &ToolRequest, params: &Va
         return Ok(result);
     }
     if !WAIT_TOOLS.contains(&tool) && !TASK_TOOLS.contains(&tool) {
-        return family().await;
+        // The tools after the waits and the tasks (the data tools are the Rust tools engine's).
+        return match tool {
+            "react_to_user_message" => super::messages::react(cx, params, sender).await,
+            "pin_message" => super::messages::pin(cx, params, sender).await,
+            _ => family().await,
+        };
     }
 
     let caller_task = env.task_for_thread(&execution)?;
