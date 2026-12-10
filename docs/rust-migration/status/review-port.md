@@ -831,6 +831,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:27 SRV2 `6344d5e8d` Team API workflow routes: `agents_visible` = TS `workflowAgentsVisible`
+  (`host/src/api_routes/workflows.rs:344`-`:346` = `team-api/workflow-visibility.ts:35`-`:41`: hidden agents never,
+  others only if listed unless admin); the graph check adds the peer-hidden providers; a run of a graph needs `chat`
+  on each agent (`:507`-`:511`); folder writes need admin (`:405`, `:411`). Replayed from the TS recorder
+  (`team-api-workflows.json`). QA-E2E-B `db3f5e505` vault scenario: the e2e shell runs with `CODEBOT_SHELL_TEST=1`
+  (`e2e/webkit/shell-host.ts:258`), so the vault uses test keys; the saved key is a fake `sk-qa-e2e-b-...`.
 - 2026-12-10 06:20 CLIENT-B `bf7ec4b54` local model servers and provider detection: the tests reach only their own
   127.0.0.1:0 mock; `OnlyMock` refuses every other origin, so the default probes (`127.0.0.1:11434`, `:1234`, `:8000`,
   `scan.rs:126`-`:128`) never touch a real Ollama or LM Studio on this computer (`scan.rs:630`-`:637`,
