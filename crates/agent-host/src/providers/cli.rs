@@ -1,0 +1,775 @@
+//! The provider CLI lookup of `src/backend/cli.ts`: the candidates (`CODEBOT_<ID>_PATH`, the copy in the app, the login
+//! shell's `PATH`, the usual install folders), the `--version` read, the minimum versions, the installed-first choice
+//! (`chooseInstalledFirst`) and the error texts and codes of `CodexCliError`.
+use crate::texts::{Param, text, text_with};
+use regex::Regex;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
+
+/// `ResolvedCli` / `AgentCliInfo`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CliInfo {
+    pub executable: String,
+    pub version: String,
+    pub source: CliSource,
+    pub launch_path: Option<String>,
+    pub incomplete: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CliSource {
+    System,
+    Managed,
+}
+
+impl CliSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CliSource::System => "system",
+            CliSource::Managed => "managed",
+        }
+    }
+}
+
+/// `CodexCliError`: the message and its code (`missing`, `invalid`, `outdated`, `timeout`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CliError {
+    pub message: String,
+    pub code: &'static str,
+}
+
+impl CliError {
+    fn new(message: String, code: &'static str) -> Self {
+        Self { message, code }
+    }
+}
+
+/// `{ cli, passedOver }` of `chooseInstalledFirst`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledFirstChoice {
+    pub cli: CliInfo,
+    pub passed_over: Option<PassedOver>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassedOver {
+    pub source: CliSource,
+    pub version: String,
+    pub incomplete: bool,
+}
+
+const MINIMUM_CODEX_VERSION: [u64; 3] = [0, 156, 0];
+const MINIMUM_CLAUDE_VERSION: [u64; 3] = [2, 1, 232];
+const MINIMUM_GROK_VERSION: [u64; 3] = [1, 0, 5];
+const MINIMUM_CLINE_VERSION: [u64; 3] = [3, 0, 68];
+const MINIMUM_KIMI_VERSION: [u64; 3] = [1, 52, 0];
+const MINIMUM_PI_VERSION: [u64; 3] = [1, 1, 0];
+const CLI_VERSION_TIMEOUT: Duration = Duration::from_millis(10_000);
+const SLOW_CLI_VERSION_TIMEOUT: Duration = Duration::from_millis(120_000);
+const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_millis(5_000);
+const LOGIN_SHELL_MAX_OUTPUT_BYTES: usize = 64 * 1024;
+const LOGIN_PATH_TTL: Duration = Duration::from_millis(60_000);
+const VERSION_OUTPUT_LIMIT: usize = 64 * 1024;
+
+/// `cliCommandName(provider)`.
+pub fn cli_command_name(provider: &str) -> &str {
+    match provider {
+        "cursor" => "cursor-agent",
+        "mistral" => "vibe-acp",
+        other => other,
+    }
+}
+
+/// `configuredCliPath(provider)`: `CODEBOT_<ID>_PATH`, trimmed, when it is not empty.
+pub fn configured_cli_path(provider: &str) -> Option<String> {
+    let value = std::env::var(format!("CODEBOT_{}_PATH", provider.to_uppercase())).ok()?;
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_string())
+}
+
+/// `isMinimumVersion(version, minimum)`.
+pub fn is_minimum_version(version: &str, minimum: &[u64]) -> bool {
+    let parts: Vec<Option<f64>> = version.split('.').map(|part| part.parse::<f64>().ok()).collect();
+    for (index, required) in minimum.iter().enumerate() {
+        let Some(Some(part)) = parts.get(index).copied() else { return false };
+        let required = *required as f64;
+        if part > required {
+            return true;
+        }
+        if part < required {
+            return false;
+        }
+    }
+    true
+}
+
+fn regex(pattern: &'static str) -> Regex {
+    Regex::new(pattern).expect("valid version pattern")
+}
+
+fn semver_from(captures: &regex::Captures<'_>) -> String {
+    let number = |index: usize| captures.get(index).map_or(0, |found| found.as_str().parse::<u64>().unwrap_or(0));
+    format!("{}.{}.{}", number(1), number(2), number(3))
+}
+
+fn unreadable(key: &str) -> CliError {
+    CliError::new(text(key), "invalid")
+}
+
+fn native_unreadable(name: &str) -> CliError {
+    CliError::new(text_with("error.provider.nativeVersionUnreadable", &[("provider", Param::Text(name))]), "invalid")
+}
+
+/// The `parse<Provider>Version` functions of cli.ts.
+pub fn parse_version(provider: &str, output: &str) -> Result<String, CliError> {
+    static PATTERNS: OnceLock<HashMap<&'static str, Regex>> = OnceLock::new();
+    let patterns = PATTERNS.get_or_init(|| {
+        HashMap::from([
+            ("codex", regex(r"(?i)(?:codex-cli\s+)?(\d+)\.(\d+)\.(\d+)")),
+            ("claude", regex(r"(?i)(\d+)\.(\d+)\.(\d+)(?:\s+\(Claude Code\))?")),
+            ("grok", regex(r"(?i)(?:grok(?:-cli)?\s+)?v?(\d+)\.(\d+)\.(\d+)")),
+            ("opencode", regex(r"(?i)^(?:opencode\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$")),
+            ("cline", regex(r"(?i)^(?:cline\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$")),
+            ("kimi", regex(r"(?i)^(?:kimi,?\s+version\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+.][\w.-]+)?$")),
+            ("pi", regex(r"(?:^|\s)v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?(?:\s|$)")),
+            ("muse-r", regex(r"\b\d+\.\d+\.\d+-R\d+(?:\.\d+)?\b")),
+            ("plain", regex(r"\b\d+\.\d+\.\d+\b")),
+            ("devin", regex(r"(?i)\bdevin[ \t]+v?(\d+\.\d+\.\d+)\b")),
+            ("copilot", regex(r"(?i)\bCopilot CLI[ \t]+v?(\d+\.\d+\.\d+)\b")),
+            ("mistral", regex(r"(?i)\bvibe-acp[ \t]+v?(\d+\.\d+\.\d+)\b")),
+        ])
+    });
+    let semver = |key: &str, input: &str, unreadable_key: &str| {
+        patterns[key].captures(input).map(|found| semver_from(&found)).ok_or_else(|| unreadable(unreadable_key))
+    };
+    let named = |key: &str, name: &str| {
+        patterns[key]
+            .captures(output)
+            .and_then(|found| found.get(1).map(|version| version.as_str().to_string()))
+            .or_else(|| patterns["plain"].find(output).map(|found| found.as_str().to_string()))
+            .ok_or_else(|| native_unreadable(name))
+    };
+    match provider {
+        "codex" => semver("codex", output, "error.provider.codexVersionUnreadable"),
+        "claude" => semver("claude", output, "error.provider.claudeVersionUnreadable"),
+        "grok" => semver("grok", output, "error.provider.grokVersionUnreadable"),
+        "opencode" => semver("opencode", output.trim(), "error.provider.opencodeVersionUnreadable"),
+        "cline" => semver("cline", output.trim(), "error.provider.clineVersionUnreadable"),
+        "kimi" => semver("kimi", output.trim(), "error.provider.kimiVersionUnreadable"),
+        "pi" => patterns["pi"]
+            .captures(output.trim())
+            .and_then(|found| found.get(1).map(|version| version.as_str().to_string()))
+            .ok_or_else(|| native_unreadable("Pi")),
+        "muse" => patterns["muse-r"]
+            .find(output)
+            .or_else(|| patterns["plain"].find(output))
+            .map(|found| found.as_str().to_string())
+            .ok_or_else(|| native_unreadable("Muse")),
+        "devin" => named("devin", "Devin"),
+        "copilot" => named("copilot", "GitHub Copilot"),
+        "mistral" => named("mistral", "Mistral Vibe"),
+        _ => Err(native_unreadable(super::drivers::provider_name(provider))),
+    }
+}
+
+/// `bundledProviderExecutable(provider, platform, arch, resourcesPath)`; `resources` is `process.resourcesPath` (none
+/// in development: the repository's `build` folder).
+pub fn bundled_provider_executable(provider: &str, resources: Option<&Path>) -> Option<String> {
+    let architecture = node_architecture();
+    let platform = match (std::env::consts::OS, architecture) {
+        ("macos", "arm64" | "x64") => "mac",
+        ("linux", "x64" | "arm64") => "linux",
+        ("windows", "x64") => "win",
+        _ => return None,
+    };
+    let executable = if cfg!(windows) { format!("{provider}.exe") } else { provider.to_string() };
+    let path = match resources {
+        Some(resources) => resources.join(provider).join(platform).join(architecture).join("bin").join(executable),
+        None => std::env::current_dir()
+            .unwrap_or_default()
+            .join("build")
+            .join(provider)
+            .join(platform)
+            .join(architecture)
+            .join("bin")
+            .join(executable),
+    };
+    Some(path.display().to_string())
+}
+
+fn node_architecture() -> &'static str {
+    match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        "x86_64" => "x64",
+        "x86" => "ia32",
+        other => other,
+    }
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+}
+
+/// `posixFallbackPaths(provider)`.
+pub fn posix_fallback_paths(provider: &str, user_home: &Path) -> Vec<String> {
+    let command = cli_command_name(provider);
+    let join = |parts: &[&str]| {
+        let mut path = user_home.to_path_buf();
+        for part in parts {
+            path.push(part);
+        }
+        path.display().to_string()
+    };
+    let mut paths = vec![join(&[".local", "bin", command])];
+    match command {
+        "claude" => paths.push(join(&[".claude", "local", "claude"])),
+        "opencode" => paths.push(join(&[".opencode", "bin", "opencode"])),
+        "grok" => paths.push(join(&[".grok", "bin", "grok"])),
+        "kimi" => paths.push(join(&[".kimi-code", "bin", "kimi"])),
+        _ => {}
+    }
+    paths.push(join(&[".npm-global", "bin", command]));
+    paths.push(join(&[".volta", "bin", command]));
+    paths.push(join(&[".bun", "bin", command]));
+    paths.push(if cfg!(target_os = "macos") {
+        join(&["Library", "pnpm", command])
+    } else {
+        join(&[".local", "share", "pnpm", command])
+    });
+    paths.push(format!("/opt/homebrew/bin/{command}"));
+    paths.push(format!("/usr/local/bin/{command}"));
+    paths.push(format!("/usr/bin/{command}"));
+    paths
+}
+
+fn login_shell_command() -> (String, Vec<&'static str>) {
+    let preferred = std::env::var("SHELL").ok().map(|shell| shell.trim().to_string()).filter(|shell| !shell.is_empty());
+    const MAC_LOGIN_SHELLS: [&str; 5] = ["bash", "fish", "ksh", "sh", "zsh"];
+    match preferred {
+        None if cfg!(target_os = "linux") => ("/bin/sh".into(), vec!["-lc"]),
+        Some(shell)
+            if !cfg!(target_os = "linux")
+                && (!Path::new(&shell).is_absolute()
+                    || !MAC_LOGIN_SHELLS
+                        .contains(&Path::new(&shell).file_name().and_then(|name| name.to_str()).unwrap_or(""))) =>
+        {
+            ("/bin/zsh".into(), vec!["-lic"])
+        }
+        None => ("/bin/zsh".into(), vec!["-lic"]),
+        Some(shell) => {
+            let args = if shell.ends_with("/sh") { vec!["-lc"] } else { vec!["-lic"] };
+            (shell, args)
+        }
+    }
+}
+
+async fn run_in_login_shell(script: &str) -> Result<String, String> {
+    use tokio::io::AsyncReadExt;
+    let (command, args) = login_shell_command();
+    let mut child = tokio::process::Command::new(&command)
+        .args(&args)
+        .arg(script)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .process_group(0)
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    let mut stdout = child.stdout.take().ok_or("no output")?;
+    let read = async {
+        let mut output = Vec::new();
+        let mut chunk = [0u8; 8192];
+        loop {
+            let count = stdout.read(&mut chunk).await.map_err(|error| error.to_string())?;
+            if count == 0 {
+                break;
+            }
+            output.extend_from_slice(&chunk[..count]);
+            if output.len() > LOGIN_SHELL_MAX_OUTPUT_BYTES {
+                return Err("The login shell printed too much output.".to_string());
+            }
+        }
+        let status = child.wait().await.map_err(|error| error.to_string())?;
+        if status.success() {
+            Ok(String::from_utf8_lossy(&output).into_owned())
+        } else {
+            Err(format!("The login shell exited with code {}.", status.code().unwrap_or(-1)))
+        }
+    };
+    match tokio::time::timeout(LOGIN_SHELL_TIMEOUT, read).await {
+        Ok(result) => result,
+        Err(_) => Err(format!("The login shell did not finish in {} seconds.", LOGIN_SHELL_TIMEOUT.as_secs())),
+    }
+}
+
+/// `loginSearchPath()`: the login shell's `PATH` and the app's own `PATH`, without repeats, kept for 60 seconds.
+pub async fn login_search_path() -> Vec<String> {
+    static KEPT: OnceLock<tokio::sync::Mutex<Option<(Instant, Vec<String>)>>> = OnceLock::new();
+    let kept = KEPT.get_or_init(|| tokio::sync::Mutex::new(None));
+    let mut kept = kept.lock().await;
+    if let Some((read_at, path)) = kept.as_ref()
+        && read_at.elapsed() < LOGIN_PATH_TTL
+    {
+        return path.clone();
+    }
+    let shell_path = run_in_login_shell("printf %s \"$PATH\"")
+        .await
+        .unwrap_or_default()
+        .split('\n')
+        .next_back()
+        .map(|line| line.trim_end_matches('\r').trim().to_string())
+        .unwrap_or_default();
+    let own = std::env::var("PATH").unwrap_or_default();
+    let mut folders: Vec<String> = Vec::new();
+    for folder in shell_path.split(':').chain(own.split(':')) {
+        if !folder.is_empty() && !folders.iter().any(|known| known == folder) {
+            folders.push(folder.to_string());
+        }
+    }
+    *kept = Some((Instant::now(), folders.clone()));
+    folders
+}
+
+/// `cliLaunchPath(executable, source)`: the login shell folders, with the CLI's own folder for an installed CLI.
+pub async fn cli_launch_path(executable: &str, source: CliSource) -> Option<String> {
+    if cfg!(windows) {
+        return None;
+    }
+    let mut folders: Vec<String> =
+        login_search_path().await.into_iter().filter(|folder| Path::new(folder).is_absolute()).collect();
+    let own = Path::new(executable).parent().map(|folder| folder.display().to_string()).unwrap_or_default();
+    if source == CliSource::System && !folders.contains(&own) {
+        folders.push(own);
+    }
+    (!folders.is_empty()).then(|| folders.join(":"))
+}
+
+/// `cliPathEnvironment(cli)`.
+pub fn cli_path_environment(cli: &CliInfo) -> Vec<(String, String)> {
+    cli.launch_path.iter().map(|path| ("PATH".to_string(), path.clone())).collect()
+}
+
+/// `isExecutable(path)`: `access(path, X_OK)` (`F_OK` on Windows) and a regular file.
+pub fn is_executable(path: &str) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(name) = std::ffi::CString::new(std::ffi::OsStr::new(path).as_bytes()) else { return false };
+        if unsafe { libc::access(name.as_ptr(), libc::X_OK) } != 0 {
+            return false;
+        }
+    }
+    std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
+}
+
+#[derive(Debug, Clone)]
+struct Candidate {
+    executable: String,
+    source: CliSource,
+}
+
+async fn collect_candidates(provider: &str, configured: Option<&str>) -> Vec<String> {
+    if let Some(configured) = configured.map(str::trim).filter(|path| !path.is_empty()) {
+        return vec![configured.to_string()];
+    }
+    let command = cli_command_name(provider);
+    let mut candidates: Vec<String> = Vec::new();
+    for folder in login_search_path().await {
+        if Path::new(&folder).is_absolute() {
+            candidates.push(Path::new(&folder).join(command).display().to_string());
+        }
+    }
+    candidates.extend(posix_fallback_paths(provider, &home()));
+    let mut unique = Vec::new();
+    for candidate in candidates {
+        if !unique.contains(&candidate) {
+            unique.push(candidate);
+        }
+    }
+    unique
+}
+
+async fn cli_candidates(
+    provider: &str,
+    system_candidates: Option<&[String]>,
+    bundled: Option<&str>,
+) -> Vec<Candidate> {
+    let configured = if system_candidates.is_none() { configured_cli_path(provider) } else { None };
+    let system: Vec<Candidate> = match system_candidates {
+        Some(list) => list.to_vec(),
+        None => collect_candidates(provider, configured.as_deref()).await,
+    }
+    .into_iter()
+    .map(|executable| Candidate { executable, source: CliSource::System })
+    .collect();
+    let managed: Vec<Candidate> =
+        bundled.map(|executable| Candidate { executable: executable.to_string(), source: CliSource::Managed }).into_iter().collect();
+    let ordered: Vec<Candidate> =
+        if configured.is_some() { system.into_iter().chain(managed).collect() } else { managed.into_iter().chain(system).collect() };
+    let mut unique: Vec<Candidate> = Vec::new();
+    for candidate in ordered {
+        if !unique.iter().any(|known| known.executable == candidate.executable) {
+            unique.push(candidate);
+        }
+    }
+    unique
+}
+
+fn slow_version_reads() -> &'static Mutex<std::collections::HashSet<String>> {
+    static SLOW: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    SLOW.get_or_init(Mutex::default)
+}
+
+enum VersionReadFailure {
+    Timeout(CliError),
+    Start(String),
+}
+
+fn version_read_env(provider: &str) -> &'static [(&'static str, &'static str)] {
+    match provider {
+        "copilot" => &[("COPILOT_AUTO_UPDATE", "false")],
+        "antigravity" => &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
+        _ => &[],
+    }
+}
+
+async fn read_cli_version(
+    candidate: &Candidate,
+    provider: &str,
+    args: &[&str],
+) -> Result<(String, Option<String>), VersionReadFailure> {
+    let launch_path = cli_launch_path(&candidate.executable, candidate.source).await;
+    let slow = slow_version_reads().lock().unwrap_or_else(PoisonError::into_inner).contains(&candidate.executable);
+    let first = if provider == "antigravity" { Duration::from_millis(90_000) } else { CLI_VERSION_TIMEOUT };
+    let timeout = if slow { SLOW_CLI_VERSION_TIMEOUT } else { first };
+    let mut command = tokio::process::Command::new(&candidate.executable);
+    command
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    for (key, value) in version_read_env(provider) {
+        command.env(key, value);
+    }
+    if let Some(path) = &launch_path {
+        command.env("PATH", path);
+    }
+    let run = async {
+        let output = command.output().await.map_err(|error| error.to_string())?;
+        if output.stdout.len() > VERSION_OUTPUT_LIMIT || output.stderr.len() > VERSION_OUTPUT_LIMIT {
+            return Err("stdout maxBuffer length exceeded".to_string());
+        }
+        if !output.status.success() {
+            return Err(format!("Command failed: {} {}", candidate.executable, args.join(" ")));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    match tokio::time::timeout(timeout, run).await {
+        Ok(Ok(stdout)) => Ok((stdout, launch_path)),
+        Ok(Err(message)) => Err(VersionReadFailure::Start(message)),
+        Err(_) => {
+            let mut reads = slow_version_reads().lock().unwrap_or_else(PoisonError::into_inner);
+            if slow {
+                reads.remove(&candidate.executable);
+            } else {
+                reads.insert(candidate.executable.clone());
+            }
+            Err(VersionReadFailure::Timeout(CliError::new(
+                text_with(
+                    "error.provider.cliTimedOutRefresh",
+                    &[("provider", Param::Text(super::drivers::provider_name(provider)))],
+                ),
+                "timeout",
+            )))
+        }
+    }
+}
+
+fn has_code_mode_host(executable: &str) -> bool {
+    let Ok(program) = std::fs::canonicalize(executable) else { return true };
+    static LAUNCHER: OnceLock<Regex> = OnceLock::new();
+    let launcher = LAUNCHER.get_or_init(|| regex(r"(?i)^(?:volta-shim|mise|aqua-proxy)(?:\.exe)?$"));
+    if program.file_name().and_then(|name| name.to_str()).is_some_and(|name| launcher.is_match(name)) {
+        return true;
+    }
+    if cfg!(windows) {
+        if program.extension().and_then(|ext| ext.to_str()).map(str::to_lowercase).as_deref() != Some("exe") {
+            return true;
+        }
+        let stem = program.with_extension("");
+        if stem.with_extension("bunx").is_file() || stem.with_extension("shim").is_file() {
+            return true;
+        }
+    } else {
+        use std::io::Read;
+        let Ok(mut file) = std::fs::File::open(&program) else { return true };
+        let mut head = [0u8; 2];
+        if file.read_exact(&mut head).is_ok() && &head == b"#!" {
+            return true;
+        }
+    }
+    let host = if cfg!(windows) { "codex-code-mode-host.exe" } else { "codex-code-mode-host" };
+    let folder = program.parent().map(Path::to_path_buf).unwrap_or_default();
+    folder.join(host).is_file() || folder.join("..").join("codex-resources").join(host).is_file()
+}
+
+/// What a `resolve<Provider>Cli` does once its candidates are tried, by provider.
+#[derive(Clone, Copy)]
+enum Rules {
+    Codex,
+    Claude,
+    Grok,
+    Opencode,
+    ClineKimi { minimum: [u64; 3], outdated: &'static str, not_started: &'static str, missing: &'static str },
+    Native,
+}
+
+fn rules(provider: &str) -> Option<Rules> {
+    Some(match provider {
+        "codex" => Rules::Codex,
+        "claude" => Rules::Claude,
+        "grok" => Rules::Grok,
+        "opencode" => Rules::Opencode,
+        "cline" => Rules::ClineKimi {
+            minimum: MINIMUM_CLINE_VERSION,
+            outdated: "error.provider.clineOutdated",
+            not_started: "error.provider.clineNotStarted",
+            missing: "error.provider.clineMissing",
+        },
+        "kimi" => Rules::ClineKimi {
+            minimum: MINIMUM_KIMI_VERSION,
+            outdated: "error.provider.kimiOutdated",
+            not_started: "error.provider.kimiNotStarted",
+            missing: "error.provider.kimiMissing",
+        },
+        "pi" | "muse" | "devin" | "copilot" | "mistral" => Rules::Native,
+        _ => return None,
+    })
+}
+
+fn version_check(provider: &str, stdout: &str) -> Result<String, CliError> {
+    let version = parse_version(provider, stdout)?;
+    let outdated = |key: &str, minimum: &[u64]| -> Result<(), CliError> {
+        if is_minimum_version(&version, minimum) {
+            Ok(())
+        } else {
+            Err(CliError::new(text_with(key, &[("version", Param::Text(&version))]), "outdated"))
+        }
+    };
+    match provider {
+        "codex" => outdated("error.provider.codexOutdated", &MINIMUM_CODEX_VERSION)?,
+        "claude" => outdated("error.provider.claudeOutdated", &MINIMUM_CLAUDE_VERSION)?,
+        "grok" => outdated("error.provider.grokOutdated", &MINIMUM_GROK_VERSION)?,
+        "cline" => outdated("error.provider.clineOutdated", &MINIMUM_CLINE_VERSION)?,
+        "kimi" => outdated("error.provider.kimiOutdated", &MINIMUM_KIMI_VERSION)?,
+        "pi" => outdated("error.provider.piOutdated", &MINIMUM_PI_VERSION)?,
+        _ => {}
+    }
+    Ok(version)
+}
+
+/// `resolve<Provider>Cli({ systemCandidates?, bundledExecutable })` for the providers with a CLI lookup in cli.ts.
+/// `bundled` is the copy in the app (`None`: no copy).
+pub async fn resolve_cli(
+    provider: &str,
+    system_candidates: Option<&[String]>,
+    bundled: Option<&str>,
+) -> Result<CliInfo, CliError> {
+    let Some(rules) = rules(provider) else {
+        return Err(CliError::new(
+            text_with("error.provider.nativeMissing", &[("provider", Param::Text(super::drivers::provider_name(provider)))]),
+            "missing",
+        ));
+    };
+    let candidates = cli_candidates(provider, system_candidates, bundled).await;
+    let configured = if system_candidates.is_none() { configured_cli_path(provider) } else { None };
+    let mut failures: Vec<CliError> = Vec::new();
+    let mut first_failed: Option<CliSource> = None;
+    let mut incomplete: Option<CliInfo> = None;
+    let mut found = false;
+    let not_started = match rules {
+        Rules::Codex => "error.provider.codexNotStarted",
+        Rules::Claude => "error.provider.claudeNotStarted",
+        Rules::Grok => "error.provider.grokNotStarted",
+        Rules::ClineKimi { not_started, .. } => not_started,
+        Rules::Opencode | Rules::Native => "",
+    };
+    for candidate in &candidates {
+        if !is_executable(&candidate.executable) {
+            continue;
+        }
+        found = true;
+        let attempt = match read_cli_version(candidate, provider, &["--version"]).await {
+            Ok((stdout, launch_path)) => version_check(provider, &stdout).map(|version| CliInfo {
+                executable: candidate.executable.clone(),
+                version,
+                source: candidate.source,
+                launch_path,
+                incomplete: false,
+            }),
+            Err(VersionReadFailure::Timeout(error)) => {
+                if let (Rules::Codex, Some(incomplete)) = (rules, incomplete.clone()) {
+                    return Ok(incomplete);
+                }
+                return Err(error);
+            }
+            Err(VersionReadFailure::Start(_)) => Err(CliError::new(String::new(), "start")),
+        };
+        match attempt {
+            Ok(cli) => {
+                if let Rules::Codex = rules
+                    && !(cli.source == CliSource::Managed
+                        || configured.as_deref() == Some(cli.executable.as_str())
+                        || has_code_mode_host(&cli.executable))
+                {
+                    incomplete.get_or_insert(CliInfo { incomplete: true, ..cli });
+                    continue;
+                }
+                return Ok(cli);
+            }
+            Err(error) => {
+                if matches!(rules, Rules::Opencode) {
+                    continue;
+                }
+                if matches!(rules, Rules::Native) && error.code == "outdated" {
+                    failures.push(error);
+                    continue;
+                }
+                first_failed.get_or_insert(candidate.source);
+                failures.push(if error.code == "start" { CliError::new(text(not_started), "invalid") } else { error });
+            }
+        }
+    }
+    if let Some(incomplete) = incomplete {
+        return Ok(incomplete);
+    }
+    let outdated = failures.iter().find(|failure| failure.code == "outdated").cloned();
+    match rules {
+        Rules::Codex | Rules::Claude | Rules::Grok => {
+            if let Some(outdated) = outdated {
+                return Err(outdated);
+            }
+            let (managed, hint, missing) = match rules {
+                Rules::Codex => (
+                    "error.provider.codexManagedNotStarted",
+                    "error.provider.codexNotStartedHint",
+                    "error.provider.codexMissing",
+                ),
+                Rules::Claude => (
+                    "error.provider.claudeManagedNotStarted",
+                    "error.provider.claudeNotStartedHint",
+                    "error.provider.claudeMissing",
+                ),
+                _ => ("error.provider.grokNotStartedHint", "error.provider.grokNotStartedHint", "error.provider.grokMissing"),
+            };
+            if !failures.is_empty() {
+                let key = if first_failed == Some(CliSource::Managed) { managed } else { hint };
+                return Err(CliError::new(text(key), "invalid"));
+            }
+            Err(CliError::new(text(missing), "missing"))
+        }
+        Rules::Opencode => Err(if found {
+            CliError::new(text("error.provider.opencodeNotStarted"), "invalid")
+        } else {
+            CliError::new(text("error.provider.opencodeMissing"), "missing")
+        }),
+        Rules::ClineKimi { missing, .. } => {
+            Err(outdated.or_else(|| failures.first().cloned()).unwrap_or_else(|| CliError::new(text(missing), "missing")))
+        }
+        Rules::Native => {
+            if let Some(outdated) = outdated {
+                return Err(outdated);
+            }
+            let name = super::drivers::provider_name(provider);
+            let (key, code) = if !found {
+                ("error.provider.nativeMissing", "missing")
+            } else if first_failed == Some(CliSource::Managed) {
+                ("error.provider.nativeManagedNotStarted", "invalid")
+            } else {
+                ("error.provider.nativeNotStarted", "invalid")
+            };
+            Err(CliError::new(text_with(key, &[("provider", Param::Text(name))]), code))
+        }
+    }
+}
+
+fn older_version(left: &str, right: &str) -> bool {
+    let parse = |version: &str| -> Vec<u64> {
+        version.split(['.', '-', '+']).take(3).map(|part| part.parse::<u64>().unwrap_or(0)).collect()
+    };
+    parse(left) < parse(right)
+}
+
+/// `chooseInstalledFirst(resolve, bundledExecutable, preferInstalled, installedChosen)`.
+pub async fn choose_installed_first(
+    provider: &str,
+    bundled: Option<&str>,
+    prefer_installed: bool,
+    installed_chosen: bool,
+) -> Result<InstalledFirstChoice, CliError> {
+    let choose = |resolved: CliInfo, installed: Option<CliInfo>| -> InstalledFirstChoice {
+        let Some(installed) = installed.filter(|installed| installed.source == CliSource::System) else {
+            return InstalledFirstChoice { cli: resolved, passed_over: None };
+        };
+        if resolved.source != CliSource::Managed {
+            return InstalledFirstChoice { cli: resolved, passed_over: None };
+        }
+        let as_new = installed.version == resolved.version || older_version(&resolved.version, &installed.version);
+        if prefer_installed && (installed_chosen || (as_new && !installed.incomplete)) {
+            let copy_offered = installed.incomplete || older_version(&installed.version, &resolved.version);
+            let passed_over = copy_offered
+                .then(|| PassedOver { source: CliSource::Managed, version: resolved.version.clone(), incomplete: false });
+            return InstalledFirstChoice { cli: installed, passed_over };
+        }
+        let passed_over =
+            PassedOver { source: CliSource::System, version: installed.version.clone(), incomplete: installed.incomplete };
+        InstalledFirstChoice { cli: resolved, passed_over: Some(passed_over) }
+    };
+    if let Some(bundled) = bundled {
+        let (resolved, installed) =
+            tokio::join!(resolve_cli(provider, None, Some(bundled)), resolve_cli(provider, None, None));
+        return Ok(choose(resolved?, installed.ok()));
+    }
+    let resolved = resolve_cli(provider, None, None).await?;
+    if resolved.source == CliSource::Managed {
+        let installed = resolve_cli(provider, None, None).await.ok();
+        return Ok(choose(resolved, installed));
+    }
+    Ok(InstalledFirstChoice { cli: resolved, passed_over: None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_parse_as_in_cli_ts() {
+        assert_eq!(parse_version("codex", "codex-cli 0.160.2\n").unwrap(), "0.160.2");
+        assert_eq!(parse_version("claude", "2.1.240 (Claude Code)").unwrap(), "2.1.240");
+        assert_eq!(parse_version("kimi", "kimi, version 1.52.3").unwrap(), "1.52.3");
+        assert_eq!(parse_version("muse", "muse 1.2.3-R4.1").unwrap(), "1.2.3-R4.1");
+        assert_eq!(parse_version("devin", "Devin v2.0.1").unwrap(), "2.0.1");
+        assert_eq!(parse_version("codex", "no version").unwrap_err().code, "invalid");
+    }
+
+    #[test]
+    fn the_minimum_version_compares_numerically() {
+        assert!(is_minimum_version("0.156.0", &MINIMUM_CODEX_VERSION));
+        assert!(is_minimum_version("1.0.0", &MINIMUM_CODEX_VERSION));
+        assert!(!is_minimum_version("0.155.9", &MINIMUM_CODEX_VERSION));
+        assert!(!is_minimum_version("x", &MINIMUM_CODEX_VERSION));
+    }
+
+    #[test]
+    fn the_fallback_folders_follow_cli_ts() {
+        let paths = posix_fallback_paths("claude", Path::new("/h"));
+        assert_eq!(paths[0], "/h/.local/bin/claude");
+        assert_eq!(paths[1], "/h/.claude/local/claude");
+        assert_eq!(paths.last().map(String::as_str), Some("/usr/bin/claude"));
+        assert_eq!(cli_command_name("cursor"), "cursor-agent");
+    }
+}

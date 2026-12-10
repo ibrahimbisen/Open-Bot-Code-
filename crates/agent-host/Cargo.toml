@@ -1,0 +1,39 @@
+[package]
+name = "codebot-agent-host"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The agent service of the Tauri app (no TypeScript main process): the `agent` IPC group and `background-processes:*`, with the results, errors, events and stored data of AgentService"
+
+[lints]
+workspace = true
+
+[lib]
+name = "codebot_agent_host"
+path = "src/lib.rs"
+
+[dependencies]
+codebot-app-services = { path = "../app-services" }
+codebot-bridge = { path = "../bridge" }
+codebot-db = { path = "../db" }
+# The provider clients (Codex app-server), the model catalog and the CLI checks of ProviderRuntime (AGENT-PROV).
+codebot-providers = { path = "../providers" }
+# `memory-db`: the agent memories over the app database (AGENT-ATTN).
+codebot-runtime = { path = "../runtime", features = ["rpc", "memory-db"] }
+# Workspace folders and files of the agents (AGENT-ATTN: `workspace_files`).
+codebot-workspace = { path = "../workspace" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros", "process", "io-util"] }
+tracing = "0.1"
+regex = "1"
+# `#[async_trait] impl AgentService for AgentHost` (the trait of codebot-app-services).
+async-trait = "0.1"
+uuid = { version = "1", features = ["v4"] }
+# `kill` and `getuid` of the background processes (AGENT-ATTN).
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tempfile = "3"
