@@ -59,6 +59,101 @@ export function replaceInPlace(target: Record<string, unknown>, source: Record<s
   Object.assign(target, source);
 }
 
+export function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((item, index) => sameJson(item, right[index]));
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord).filter((key) => leftRecord[key] !== undefined);
+  const rightKeys = Object.keys(rightRecord).filter((key) => rightRecord[key] !== undefined);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => key in rightRecord && sameJson(leftRecord[key], rightRecord[key]));
+}
+
+function applyChanges(
+  target: Record<string, unknown>,
+  base: Record<string, unknown>,
+  copy: Record<string, unknown>,
+  skip?: string,
+): void {
+  for (const key of new Set([...Object.keys(base), ...Object.keys(copy)])) {
+    if (key === skip || sameJson(base[key], copy[key])) continue;
+    if (key in copy && copy[key] !== undefined) target[key] = structuredClone(copy[key]);
+    else delete target[key];
+  }
+}
+
+function messagesById(messages: unknown): Map<string, Record<string, unknown>> | null {
+  if (!Array.isArray(messages)) return null;
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const message of messages) {
+    const id = (message as { id?: unknown } | null)?.id;
+    if (typeof id !== "string" || byId.has(id)) return null;
+    byId.set(id, message as Record<string, unknown>);
+  }
+  return byId;
+}
+
+export function mergeSnapshot(
+  live: Record<string, unknown>,
+  base: Record<string, unknown>,
+  copy: Record<string, unknown>,
+): void {
+  const baseMessages = messagesById(base.messages);
+  const copyMessages = messagesById(copy.messages);
+  const liveMessages = messagesById(live.messages);
+  if (!baseMessages || !copyMessages || !liveMessages || !Array.isArray(live.messages)) {
+    applyChanges(live, base, copy);
+    return;
+  }
+  applyChanges(live, base, copy, "messages");
+  const merged: unknown[] = [];
+  for (const [id, message] of copyMessages) {
+    const before = baseMessages.get(id);
+    const current = liveMessages.get(id);
+    if (before === undefined || current === undefined) {
+      if (before === undefined || !sameJson(before, message))
+        merged.push(current === undefined ? structuredClone(message) : mergeInto(current, before ?? {}, message));
+      continue;
+    }
+    merged.push(sameJson(before, message) ? current : mergeInto(current, before, message));
+  }
+  const placed = new Set(merged);
+  const after = new Map<unknown, unknown[]>();
+  let previous: unknown = null;
+  for (const message of live.messages) {
+    const id = (message as { id: string }).id;
+    if (placed.has(message)) previous = message;
+    else if (!baseMessages.has(id) && !copyMessages.has(id)) {
+      const list = after.get(previous) ?? [];
+      list.push(message);
+      after.set(previous, list);
+    }
+  }
+  const ordered = [...(after.get(null) ?? [])];
+  for (const message of merged) ordered.push(message, ...(after.get(message) ?? []));
+  live.messages.splice(0, live.messages.length, ...ordered);
+}
+
+function mergeInto(
+  current: Record<string, unknown>,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Record<string, unknown> {
+  applyChanges(current, before, after);
+  return current;
+}
+
+const SNAPSHOT_BASE_LIMIT = 512;
+
+function snapshotKey(snapshot: SnapshotLike): string {
+  return `${snapshot.agentId}\u0000${typeof snapshot.threadId === "string" ? snapshot.threadId : ""}`;
+}
+
 interface RequestContext {
   client: AgentClient | null;
 }
@@ -69,6 +164,7 @@ export interface HostPortServerOptions {
   special?: Record<string, (args: unknown[], context: RequestContext) => unknown>;
   adapt?: Record<string, (args: unknown[]) => unknown[]>;
   liveSnapshot?: (snapshot: SnapshotLike) => Record<string, unknown> | undefined;
+  snapshotCopies?: readonly string[];
 }
 
 const ENDED_CONTEXT_LIMIT = 4096;
@@ -79,6 +175,8 @@ export class HostPortServer {
   readonly #special: Record<string, (args: unknown[], context: RequestContext) => unknown>;
   readonly #adapt: Record<string, (args: unknown[]) => unknown[]>;
   readonly #liveSnapshot: HostPortServerOptions["liveSnapshot"];
+  readonly #snapshotCopies: ReadonlySet<string>;
+  readonly #snapshotBases = new Map<string, Record<string, unknown>>();
   readonly #contexts = new Map<string, RequestContext>();
   readonly #ended = new Set<string>();
 
@@ -88,6 +186,7 @@ export class HostPortServer {
     this.#special = options.special ?? {};
     this.#adapt = options.adapt ?? {};
     this.#liveSnapshot = options.liveSnapshot;
+    this.#snapshotCopies = new Set(options.snapshotCopies ?? []);
   }
 
   open(ctx: string, client: AgentClient | null): () => void {
@@ -106,7 +205,8 @@ export class HostPortServer {
     if (call.ctx !== null && this.#ended.has(call.ctx))
       throw new Error(`The engine request ${call.ctx} has ended, so the app refuses its late port call ${call.name}.`);
     const context = (call.ctx !== null ? this.#contexts.get(call.ctx) : undefined) ?? { client: null };
-    const decoded = call.args.map((arg) => this.#decode(arg));
+    const copies = this.#snapshotCopies.has(call.name);
+    const decoded = call.args.map((arg) => this.#decode(arg, copies));
     const adapt = this.#adapt[call.name];
     const args = adapt ? adapt(decoded) : decoded;
     const special = this.#special[call.name];
@@ -135,9 +235,9 @@ export class HostPortServer {
     return this.encode(answer, context);
   }
 
-  #decode(arg: unknown): unknown {
+  #decode(arg: unknown, copies = false): unknown {
     if (typeof arg !== "object" || arg === null) return arg;
-    if (Array.isArray(arg)) return arg.map((item) => this.#decode(item));
+    if (Array.isArray(arg)) return arg.map((item) => this.#decode(item, copies));
     const record = arg as Record<string, unknown>;
     if (typeof record.$error === "string" && Object.keys(record).length === 1) return new Error(record.$error);
     if (
@@ -149,10 +249,10 @@ export class HostPortServer {
       if (!client) throw new Error(`The client ${record.$client} is gone.`);
       return client;
     }
-    if (isSnapshotJson(arg) && this.#liveSnapshot) {
+    if (!copies && isSnapshotJson(arg) && this.#liveSnapshot) {
       const live = this.#liveSnapshot(arg);
       if (live) {
-        replaceInPlace(live, arg as unknown as Record<string, unknown>);
+        this.#writeSnapshot(live, arg);
         return live;
       }
     }
@@ -182,7 +282,26 @@ export class HostPortServer {
       if (item === undefined || typeof item === "function") continue;
       out[key] = this.encode(item, context);
     }
+    if (this.#liveSnapshot && isSnapshotJson(out)) this.#keepBase(out);
     return out;
+  }
+
+  #writeSnapshot(live: Record<string, unknown>, copy: SnapshotLike): void {
+    const record = copy as unknown as Record<string, unknown>;
+    const base = this.#snapshotBases.get(snapshotKey(copy));
+    if (base) mergeSnapshot(live, base, record);
+    else replaceInPlace(live, structuredClone(record));
+    this.#keepBase(record);
+  }
+
+  #keepBase(snapshot: SnapshotLike | Record<string, unknown>): void {
+    const key = snapshotKey(snapshot as SnapshotLike);
+    this.#snapshotBases.delete(key);
+    this.#snapshotBases.set(key, snapshot as Record<string, unknown>);
+    if (this.#snapshotBases.size > SNAPSHOT_BASE_LIMIT) {
+      const [oldest] = this.#snapshotBases.keys();
+      if (oldest !== undefined) this.#snapshotBases.delete(oldest);
+    }
   }
 }
 

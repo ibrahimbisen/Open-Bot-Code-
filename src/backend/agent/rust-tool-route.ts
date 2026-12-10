@@ -59,12 +59,10 @@ function thrownText(failure: ReturnType<typeof failureOf>): string {
   return String("failure" in failure ? failure.failure : failure.defect);
 }
 
-function causeOf(value: unknown): unknown {
-  return typeof value === "object" && value !== null && "cause" in value ? value.cause : value;
-}
-
 function sidebarErrorText(failure: ReturnType<typeof failureOf>): string {
-  return profileToolErrorMessage("failure" in failure ? causeOf(failure.failure) : failure.defect);
+  if (!("failure" in failure)) return profileToolErrorMessage(failure.defect);
+  const value = failure.failure;
+  return profileToolErrorMessage(typeof value === "object" && value !== null && "cause" in value ? value.cause : value);
 }
 
 export class RustToolRoute {

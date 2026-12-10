@@ -177,11 +177,13 @@ export class RustTurnRoute implements TurnLoop {
     this.#deps = options.deps;
     this.#channelTurns = options.rust.uses("channels");
     const { conversation, store, hooks, mailboxSync } = options.deps;
+    const liveSnapshot = (snapshot: { agentId: string; threadId: string | null }) =>
+      conversation.ensureSnapshot(snapshot.agentId, snapshot.threadId) as unknown as Record<string, unknown>;
     this.#ports = new HostPortServer({
       deps: { ...options.deps, fileHistory: options.ts.fileHistory } as unknown as Record<string, unknown>,
       clients: this.#clients,
-      liveSnapshot: (snapshot) =>
-        conversation.ensureSnapshot(snapshot.agentId, snapshot.threadId) as unknown as Record<string, unknown>,
+      liveSnapshot,
+      snapshotCopies: ["conversation.emitConversation"],
       adapt: {
         "hooks.attachAnswerFiles": ([agentId, snapshot, answer, paths]) => [
           agentId,
@@ -209,6 +211,17 @@ export class RustTurnRoute implements TurnLoop {
           const live = conversation.ensureSnapshot(agentId as string, threadId as string);
           if (snapshot !== live && isSnapshotJson(snapshot))
             replaceInPlace(live as unknown as Record<string, unknown>, snapshot as unknown as Record<string, unknown>);
+          return null;
+        },
+        "conversation.emitConversation": ([copy, eventType, detail]) => {
+          if (!isSnapshotJson(copy))
+            throw new Error("The engine sent conversation.emitConversation without a snapshot.");
+          const queued = copy as unknown as Record<string, unknown>;
+          conversation.emitConversation(
+            liveSnapshot(copy) as unknown as Parameters<typeof conversation.emitConversation>[0],
+            typeof eventType === "string" ? eventType : undefined,
+            detail ?? { activeTurnId: queued.activeTurnId, messageCount: copy.messages.length },
+          );
           return null;
         },
         "conversation.publishConversation": ([snapshot, signature]) => {

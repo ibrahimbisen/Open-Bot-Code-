@@ -3,7 +3,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { AgentClient } from "../agent-client";
-import { ClientIds, HostPortServer } from "./rust-host-ports";
+import { ClientIds, HostPortServer, mergeSnapshot, sameJson } from "./rust-host-ports";
 
 function client(provider = "codex", extra: Record<string, unknown> = {}): AgentClient {
   return { provider, request: () => undefined, on: () => undefined, ...extra } as unknown as AgentClient;
@@ -202,6 +202,79 @@ describe("HostPortServer", () => {
     expect(live).toEqual({ agentId: "a", threadId: "t", revision: 2, messages: [{ id: "m" }] });
   });
 
+  it("writes only the engine's changes into the live snapshot once the engine has read it", async () => {
+    const live: Record<string, unknown> = {
+      agentId: "a",
+      threadId: "t",
+      revision: 1,
+      activeTurnId: "t1",
+      messages: [
+        { id: "u1", author: "user", text: "Hi", delivery: { id: "u1", status: "running" } },
+        { id: "a1", author: "assistant", text: "Hel", status: "streaming" },
+      ],
+    };
+    const server = new HostPortServer({
+      deps: {
+        conversation: { ensureSnapshot: () => live },
+        mailboxSync: {
+          emitQueue: () => {
+            const messages = live.messages as Array<Record<string, unknown>>;
+            messages.splice(1, 0, { id: "u2", author: "user", text: "More", delivery: { id: "u2", status: "queued" } });
+            Object.assign(messages[0] as object, { delivery: { id: "u1", status: "completed" } });
+            live.revision = 2;
+          },
+        },
+      },
+      clients: new ClientIds(),
+      special: { "conversation.$putSnapshot": () => null },
+      liveSnapshot: () => live,
+    });
+    const answer = await server.handle(call("conversation.ensureSnapshot", ["a", "t"]));
+    const copy = JSON.parse(JSON.stringify(answer)) as Record<string, unknown>;
+    await server.handle(call("mailboxSync.emitQueue", ["a"]));
+    const messages = copy.messages as Array<Record<string, unknown>>;
+    Object.assign(messages[1] as object, { text: "Hello", status: "completed" });
+    messages.push({ id: "a2", author: "assistant", text: "Done", status: "completed" });
+    copy.activeTurnId = null;
+    await server.handle(call("conversation.$putSnapshot", ["a", "t", copy]));
+    expect(live).toEqual({
+      agentId: "a",
+      threadId: "t",
+      revision: 2,
+      activeTurnId: null,
+      messages: [
+        { id: "u1", author: "user", text: "Hi", delivery: { id: "u1", status: "completed" } },
+        { id: "u2", author: "user", text: "More", delivery: { id: "u2", status: "queued" } },
+        { id: "a1", author: "assistant", text: "Hello", status: "completed" },
+        { id: "a2", author: "assistant", text: "Done", status: "completed" },
+      ],
+    });
+    (live.messages as Array<Record<string, unknown>>).push({ id: "x" });
+    expect(copy.messages).toHaveLength(3);
+  });
+
+  it("gives the ports that take a snapshot copy the copy, not the live snapshot", async () => {
+    const live: Record<string, unknown> = { agentId: "a", threadId: "t", revision: 1, messages: [{ id: "m" }] };
+    let got: unknown;
+    const server = new HostPortServer({
+      deps: {
+        conversation: {
+          emitConversation: (snapshot: unknown) => {
+            got = snapshot;
+          },
+        },
+      },
+      clients: new ClientIds(),
+      liveSnapshot: () => live,
+      snapshotCopies: ["conversation.emitConversation"],
+    });
+    const copy = { agentId: "a", threadId: "t", revision: 0, messages: [] };
+    await server.handle(call("conversation.emitConversation", [copy]));
+    expect(got).toEqual(copy);
+    expect(got).not.toBe(live);
+    expect(live).toEqual({ agentId: "a", threadId: "t", revision: 1, messages: [{ id: "m" }] });
+  });
+
   it("answers special ports first", async () => {
     const server = new HostPortServer({
       deps: { usage: { collect: () => "table" } },
@@ -214,5 +287,67 @@ describe("HostPortServer", () => {
   it("reports a gone client", async () => {
     const server = new HostPortServer({ deps: { a: { b: (x: unknown) => x } }, clients: new ClientIds() });
     await expect(server.handle(call("a.b", [{ $client: "c99" }]))).rejects.toThrow("The client c99 is gone.");
+  });
+});
+
+describe("mergeSnapshot", () => {
+  const user = (id: string, status: string) => ({ id, author: "user", delivery: { id, status } });
+
+  it("applies what the engine changed against its base, and keeps what the app changed", () => {
+    const base = { agentId: "a", revision: 1, mode: "x", messages: [user("u1", "running"), { id: "a1", text: "A" }] };
+    const live: Record<string, unknown> = {
+      agentId: "a",
+      revision: 2,
+      mode: "x",
+      extra: true,
+      messages: [user("u0", "completed"), { id: "a1", text: "A", reactions: [] }, user("u1", "completed")],
+    };
+    const copy = {
+      agentId: "a",
+      revision: 1,
+      messages: [user("u1", "running"), { id: "a1", text: "AB" }, { id: "a2" }],
+    };
+    mergeSnapshot(live, base, copy);
+    expect(live).toEqual({
+      agentId: "a",
+      revision: 2,
+      extra: true,
+      messages: [
+        user("u0", "completed"),
+        user("u1", "completed"),
+        { id: "a1", text: "AB", reactions: [] },
+        { id: "a2" },
+      ],
+    });
+  });
+
+  it("removes what the engine removed, keeps the app's removal of an unchanged message, and lets an engine change win", () => {
+    const base = { agentId: "a", revision: 1, messages: [{ id: "m1" }, { id: "m2" }, { id: "m3", text: "a" }] };
+    const live: Record<string, unknown> = { agentId: "a", revision: 1, messages: [{ id: "m1" }, { id: "m2" }] };
+    const copy = { agentId: "a", revision: 1, messages: [{ id: "m2" }, { id: "m3", text: "b" }] };
+    mergeSnapshot(live, base, copy);
+    expect(live.messages).toEqual([{ id: "m2" }, { id: "m3", text: "b" }]);
+    const without = { agentId: "a", revision: 1, messages: [{ id: "m1" }, { id: "m2" }] };
+    mergeSnapshot(live, without, { ...without, messages: [{ id: "m1" }, { id: "m2" }] });
+    expect(live.messages).toEqual([{ id: "m2" }, { id: "m3", text: "b" }]);
+  });
+
+  it("takes the whole message list when the ids do not name each message once", () => {
+    const base = { agentId: "a", revision: 1, messages: [{ id: "m" }, { id: "m" }] };
+    const live: Record<string, unknown> = {
+      agentId: "a",
+      revision: 1,
+      messages: [{ id: "m" }, { id: "m" }, { id: "n" }],
+    };
+    mergeSnapshot(live, base, { agentId: "a", revision: 1, messages: [{ id: "m" }] });
+    expect(live.messages).toEqual([{ id: "m" }]);
+  });
+
+  it("compares JSON values without the key order and without undefined members", () => {
+    expect(sameJson({ a: 1, b: [1, { c: null }] }, { b: [1, { c: null }], a: 1 })).toBe(true);
+    expect(sameJson({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    expect(sameJson({ a: 1 }, { a: 1, b: null })).toBe(false);
+    expect(sameJson([1, 2], [2, 1])).toBe(false);
+    expect(sameJson([], {})).toBe(false);
   });
 });

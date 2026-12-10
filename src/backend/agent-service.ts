@@ -310,6 +310,7 @@ import {
 import { type RoutineMutationOptions, RoutineScheduler, toRoutineOperationFailed } from "./agent/routine-scheduler";
 import { localTimezone } from "./agent/routine-tools";
 import { buildRuntimeSnapshot } from "./agent/runtime-snapshot";
+import { RustTurnRoute, type TurnLoop, typeScriptTurnLoop } from "./agent/rust-turn-route";
 import type { ScreenCaptureHost } from "./agent/screen-capture";
 import { SessionSettings } from "./agent/session-settings";
 import { SIDE_QUESTION_CHAT_MESSAGES, sideQuestionPrompt } from "./agent/side-question";
@@ -326,7 +327,6 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import { RustTurnRoute, type TurnLoop, typeScriptTurnLoop } from "./agent/rust-turn-route";
 import {
   type AgentBrowserHost,
   FAILOVER_CAUSES,

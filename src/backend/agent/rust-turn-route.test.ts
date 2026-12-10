@@ -482,6 +482,60 @@ describe("RustTurnRoute", () => {
     expect(live.messages).toHaveLength(2);
   });
 
+  it("keeps the app's snapshot changes that the engine copy does not have, and emits the live snapshot", async () => {
+    const r = fakeRust();
+    const base = deps().deps as unknown as Record<string, Record<string, unknown>>;
+    const live = {
+      agentId: "a",
+      threadId: "thr-a",
+      activeTurnId: "t1" as string | null,
+      revision: 3,
+      messages: [{ id: "d1", author: "user", turnId: "t1", delivery: { id: "d1", status: "running" } }] as Array<
+        Record<string, unknown>
+      >,
+    };
+    const emitted: unknown[][] = [];
+    const routeDeps = {
+      ...base,
+      conversation: {
+        ...base.conversation,
+        ensureSnapshot: () => live,
+        emitConversation: (snapshot: unknown, eventType?: string, detail?: unknown) => {
+          emitted.push([snapshot === live, eventType, detail, structuredClone(live.messages.map((m) => m.id))]);
+          live.revision += 1;
+        },
+      },
+      mailboxSync: {
+        emitQueue: () => {
+          live.messages.push({ id: "d2", author: "user", delivery: { id: "d2", status: "queued" } });
+          Object.assign(live.messages[0] as object, { delivery: { id: "d1", status: "completed" } });
+        },
+      },
+    };
+    const turns = new RustTurnRoute({ rust: r.rust, ts: fakeTs().ts, deps: routeDeps as never, home: "/home/u" });
+    await turns.ready;
+    const port = async (name: string, args: unknown[]) =>
+      JSON.parse(JSON.stringify((await r.hostCall({ ctx: null, name, args })) ?? null)) as unknown;
+
+    const copy = (await port("conversation.ensureSnapshot", ["a", "thr-a"])) as typeof live;
+    await port("mailboxSync.emitQueue", ["a"]);
+    copy.messages.push({ id: "a1", author: "assistant", turnId: "t1", text: "Done" });
+    copy.activeTurnId = null;
+    await port("conversation.$putSnapshot", ["a", "thr-a", copy]);
+    const queued = JSON.parse(JSON.stringify(copy)) as typeof live;
+    queued.messages.pop();
+    await port("conversation.emitConversation", [queued, null, null]);
+    await port("conversation.emitConversation", [copy, "turn.completed", { turnId: "t1" }]);
+
+    expect(live.messages.map((message) => message.id)).toEqual(["d1", "d2", "a1"]);
+    expect(live.messages[0]).toMatchObject({ delivery: { status: "completed" } });
+    expect(live).toMatchObject({ activeTurnId: null, revision: 5 });
+    expect(emitted).toEqual([
+      [true, undefined, { activeTurnId: null, messageCount: 1 }, ["d1", "d2", "a1"]],
+      [true, "turn.completed", { turnId: "t1" }, ["d1", "d2", "a1"]],
+    ]);
+  });
+
   it("reports an engine error value to the app as an Error with its message", async () => {
     const { hostCall, usageCalls } = await route();
     await hostCall({ ctx: null, name: "hooks.emitError", args: ["turn_completion_failed", { $error: "Lost." }, "a"] });

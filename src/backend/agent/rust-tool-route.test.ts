@@ -5,12 +5,17 @@ import { describe, expect, it } from "vitest";
 import { RustRuntime, type ToolCallReply } from "../../main/rust-bridge/runtime";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { DynamicToolCallParams } from "../protocol";
-import { RustToolError, RustToolRoute, type RustToolPorts } from "./rust-tool-route";
+import { RustToolError, type RustToolPorts, RustToolRoute } from "./rust-tool-route";
 import type { AgentSidebar } from "./sidebar-tools";
 
 type HostReply = { id: number; result?: unknown; error?: { message: string } };
 
-function harness(answer: (params: Record<string, unknown>, host: (name: string, args: unknown[]) => Promise<HostReply>) => Promise<unknown>) {
+function harness(
+  answer: (
+    params: Record<string, unknown>,
+    host: (name: string, args: unknown[]) => Promise<HostReply>,
+  ) => Promise<unknown>,
+) {
   const requests: { method: string; params: Record<string, unknown> }[] = [];
   const waiting = new Map<number, (reply: HostReply) => void>();
   let emit: (event: string, payload: unknown) => void = () => undefined;
@@ -130,7 +135,10 @@ describe("RustToolRoute", () => {
     await route.ready;
     expect(await route.call(params)).toEqual({ kind: "typescript" });
     expect(await route.call(params)).toEqual({ kind: "cancelled" });
-    expect(await route.call(params)).toEqual({ kind: "error", message: "Error: The sending CodeBot agent is unknown." });
+    expect(await route.call(params)).toEqual({
+      kind: "error",
+      message: "Error: The sending CodeBot agent is unknown.",
+    });
     expect(await route.call(params)).toEqual({
       kind: "error",
       message: "Error: The Rust tool router did not answer: runtime:tools.call took longer than 300000 ms.",

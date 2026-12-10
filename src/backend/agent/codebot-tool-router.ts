@@ -81,8 +81,8 @@ import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, maskIdentifiers, redactText, registerSecretValue, toLogValue } from "@codebot/logging";
 import { Effect, Result } from "effect";
 import { z } from "zod";
-import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
 import type { RustRuntime } from "../../main/rust-bridge/runtime";
+import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
@@ -223,6 +223,7 @@ import { apiKeyFormSpec, browserUserControlResult, locationFormSpec } from "./pr
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { type CodeBotToolResponse, codeBotToolFailure, codeBotToolResult } from "./routine-tools";
+import { RustToolError, RustToolRoute } from "./rust-tool-route";
 import {
   captureScreenToolSchema,
   type ScreenCaptureFailed,
@@ -238,7 +239,6 @@ import {
   searchSettingLinks,
   settingLinkSummary,
 } from "./setting-links";
-import { RustToolError, RustToolRoute } from "./rust-tool-route";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
 import { isDynamicToolCall } from "./thread-items";
@@ -689,21 +689,15 @@ export class CodeBotToolRouter {
   ): Effect.Effect<boolean> {
     return Effect.promise(() => route.call(toolRequest.params, toolRequest.signal)).pipe(
       Effect.flatMap((outcome) => {
-        switch (outcome.kind) {
-          case "typescript":
-            return Effect.succeed(false);
-          case "cancelled":
-            return Effect.succeed(true);
-          case "answer":
-            return Effect.sync(() => {
-              for (const failure of outcome.remembered)
-                this.#rememberToolFailure(failure.threadId, failure.tool, failure.answer);
-              client.respond(toolRequest.id, outcome.answer);
-              return true;
-            });
-          case "error":
-            return Effect.die(new RustToolError(outcome.message));
-        }
+        if (outcome.kind === "typescript") return Effect.succeed(false);
+        if (outcome.kind === "cancelled") return Effect.succeed(true);
+        if (outcome.kind === "error") return Effect.die(new RustToolError(outcome.message));
+        return Effect.sync(() => {
+          for (const failure of outcome.remembered)
+            this.#rememberToolFailure(failure.threadId, failure.tool, failure.answer);
+          client.respond(toolRequest.id, outcome.answer);
+          return true;
+        });
       }),
     );
   }
