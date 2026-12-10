@@ -1,8 +1,17 @@
 //! Endpoint glue: parses the bridge params, resolves the folders of a scope and calls the services.
 //!
-//! Params are the renderer request `{ serverId, payload }` plus two optional fields the TypeScript adapter
-//! adds: `folders` (absolute folders of the agent: its working directory and extra folders) and `searchPath`
-//! (the PATH to use for `git`). The agent list lives in TypeScript, so Rust cannot compute `folders` itself.
+//! Params are the renderer request `{ serverId, payload }` plus, from the TypeScript adapter of the Electron app, two
+//! trusted fields: `folders` (absolute folders of the agent: its working directory and extra folders) and `searchPath`
+//! (the PATH to use for `git`). There the agent list lives in TypeScript, so Rust cannot compute `folders` itself.
+//!
+//! A core with its own folder source ([`WorkspaceConfig::folders`], the app without a TypeScript main process) gets the
+//! renderer's params as the page sent them, so it never reads `folders` or `searchPath` from params: the roots are
+//! always its own folders of the agent and `git` runs with the core's own `PATH` (review RP-001, RP-002).
+//!
+//! `subscriber` names the window of `explorer:watch` and `explorer:unwatch` (Electron: `event.sender.id`). The Tauri
+//! shell sets it from the calling web view's label; without it the subscriber is `main` (the sidecar of the Electron
+//! app has one client, the main process). Each `explorer:changed` event names its `subscriber`, and
+//! `workspace:explorer.release` ends every watch of a window that closed or reloaded (review RP-003).
 use crate::children::Children;
 use crate::desktop::{Desktop, SystemDesktop};
 use crate::error::{Error, Result, text};
@@ -23,14 +32,19 @@ use std::time::{Duration, Instant};
 use tokio::task::JoinHandle;
 
 const LOCAL_SERVER_ID: &str = "local";
+/// The watch subscriber of a call without `subscriber` (the Electron app's main process).
 const WATCH_SUBSCRIBER: &str = "main";
+/// `INPUT_LIMITS.identifier`: the longest `subscriber` (UTF-16 code units).
+const MAX_SUBSCRIBER: usize = 128;
 
 pub type FolderSource = Arc<dyn Fn(&str) -> Option<Vec<String>> + Send + Sync>;
 
 pub struct WorkspaceConfig {
     pub git_command: String,
     pub desktop: Arc<dyn Desktop>,
-    /// Used when a request carries no `folders`.
+    /// The folders of each agent, when this core knows them itself (the app without a TypeScript main process). Then
+    /// the `folders` and `searchPath` of a request are never read: the request comes from a page. `None`: the trusted
+    /// TypeScript main process sends `folders` (and `searchPath`) with each request.
     pub folders: Option<FolderSource>,
     pub coalesce: Duration,
     /// Watch folders recursively (default: macOS and Windows only).
@@ -83,6 +97,16 @@ fn payload<T: DeserializeOwned>(params: &Value) -> Result<T> {
     Ok(parse::<Envelope<T>>(params)?.payload)
 }
 
+/// The window of a watch call: `subscriber` of the params (set by the Tauri shell from the web view label), else
+/// [`WATCH_SUBSCRIBER`].
+fn subscriber(params: &Value) -> Result<String> {
+    match params.get("subscriber") {
+        None | Some(Value::Null) => Ok(WATCH_SUBSCRIBER.to_owned()),
+        Some(Value::String(id)) if !id.is_empty() && id.encode_utf16().count() <= MAX_SUBSCRIBER => Ok(id.clone()),
+        Some(_) => Err(Error::InvalidParams("subscriber must be a window id.".into())),
+    }
+}
+
 fn out<T: serde::Serialize>(value: T) -> Result<Value> {
     serde_json::to_value(value).map_err(|e| Error::Other(e.to_string()))
 }
@@ -106,6 +130,9 @@ impl Workspace {
                 if let Some(map) = body.as_object_mut() {
                     map.insert("serverId".into(), json!(LOCAL_SERVER_ID));
                     map.insert("scope".into(), json!({ "agentId": scope }));
+                    // The window to tell (Electron sends the change to the watching window only); the hosts remove it
+                    // before the change reaches a page.
+                    map.insert("subscriber".into(), json!(note.subscriber));
                 }
                 target.emit("explorer:changed", body).await;
             }
@@ -139,11 +166,17 @@ impl Workspace {
         self.children.close(crate::local_server::STOP_GRACE).await;
     }
 
+    /// The folders of an agent: the core's own when it has a folder source (a page's `folders` are never read), else
+    /// the `folders` that the TypeScript main process sends.
     fn folders_for(&self, params: &Value, agent_id: &str) -> Result<Vec<String>> {
-        if let Some(list) = params.get("folders").and_then(Value::as_array) {
-            return Ok(list.iter().filter_map(Value::as_str).map(str::to_owned).collect());
+        let unknown = || Error::Other(text::UNKNOWN_AGENT.to_owned());
+        if let Some(source) = &self.config_folders {
+            return source(agent_id).ok_or_else(unknown);
         }
-        self.config_folders.as_ref().and_then(|f| f(agent_id)).ok_or_else(|| Error::Other(text::UNKNOWN_AGENT.to_owned()))
+        match params.get("folders").and_then(Value::as_array) {
+            Some(list) => Ok(list.iter().filter_map(Value::as_str).map(str::to_owned).collect()),
+            None => Err(unknown()),
+        }
     }
 
     async fn roots_of(&self, params: &Value, agent_id: &str) -> Result<Vec<Root>> {
@@ -151,8 +184,14 @@ impl Workspace {
         blocking(move || Ok(resolve_roots(&folders))).await
     }
 
+    /// `git` with the `PATH` that the TypeScript main process sends; a core with its own folder source uses its own
+    /// `PATH` (a page must not choose the program that runs).
     fn git(&self, params: &Value) -> Git {
-        Git::new(self.git_command.clone(), params.get("searchPath").and_then(Value::as_str).map(str::to_owned), self.slow_refs.clone())
+        let search_path = match self.config_folders {
+            Some(_) => None,
+            None => params.get("searchPath").and_then(Value::as_str).map(str::to_owned),
+        };
+        Git::new(self.git_command.clone(), search_path, self.slow_refs.clone())
     }
 
     pub async fn call(self: &Arc<Self>, call: Call) -> Result<Value> {
@@ -178,13 +217,14 @@ impl Workspace {
                     expanded: Vec<String>,
                 }
                 let input: Watch = payload(&params)?;
+                let subscriber = subscriber(&params)?;
                 *self.sink.lock().unwrap() = Some(call.events.clone());
                 let roots = self.roots_of(&params, &input.scope.agent_id).await?;
                 let paths: Vec<String> = roots.into_iter().map(|r| r.path).collect();
                 let watchers = self.watchers.clone();
                 let key = format!("agent:{}", input.scope.agent_id);
                 blocking(move || {
-                    watchers.subscribe(&key, WATCH_SUBSCRIBER, &paths, &input.expanded);
+                    watchers.subscribe(&key, &subscriber, &paths, &input.expanded);
                     Ok(())
                 })
                 .await?;
@@ -192,9 +232,21 @@ impl Workspace {
             }
             "explorer:unwatch" => {
                 let scope: Scope = payload(&params)?;
+                let subscriber = subscriber(&params)?;
                 let watchers = self.watchers.clone();
                 blocking(move || {
-                    watchers.unsubscribe(&format!("agent:{}", scope.agent_id), WATCH_SUBSCRIBER);
+                    watchers.unsubscribe(&format!("agent:{}", scope.agent_id), &subscriber);
+                    Ok(())
+                })
+                .await?;
+                Ok(Value::Null)
+            }
+            // Main process only: a window closed or loaded another page (Electron: `unwatchAll(sender.id)`).
+            "workspace:explorer.release" => {
+                let subscriber = subscriber(&params)?;
+                let watchers = self.watchers.clone();
+                blocking(move || {
+                    watchers.unsubscribe_all(&subscriber);
                     Ok(())
                 })
                 .await?;
@@ -342,7 +394,7 @@ impl Workspace {
 
 /// Registers every `explorer:*` and `workspace:*` endpoint of this crate.
 pub fn register(registry: &mut Registry, workspace: Arc<Workspace>) {
-    const METHODS: [&str; 28] = [
+    const METHODS: [&str; 29] = [
         "explorer:roots",
         "explorer:list",
         "explorer:stat",
@@ -358,6 +410,7 @@ pub fn register(registry: &mut Registry, workspace: Arc<Workspace>) {
         "explorer:git-log",
         "explorer:git-commit-files",
         "explorer:git-diff",
+        "workspace:explorer.release",
         "workspace:file-map.refresh",
         "workspace:file-map.build",
         "workspace:port.free",
