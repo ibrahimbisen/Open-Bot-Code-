@@ -23,9 +23,9 @@ import { MessagingStore } from "../../backend/messaging/messaging-store";
 import { RoutineResultStore } from "../../backend/routine-results/routine-result-store";
 import { createRoutineResults, type RoutineResultsHandle } from "../../backend/routine-results/routine-results";
 import { registerIpcGroup } from "../ipc/define-ipc-group";
+import { routineResultIpcHandlers } from "../ipc/routine-result-handlers";
 import { RemoteProtocolError } from "../remote-server-errors";
 import { RemoteWorkflowError } from "../remote-service-effects";
-import { routineResultIpcHandlers } from "../ipc/routine-result-handlers";
 
 const { registrations } = vi.hoisted(() => ({
   registrations: new Map<string, (event: unknown, payload?: unknown) => unknown>(),
@@ -54,7 +54,8 @@ const TRUSTED = { senderFrame: { url: "codebot-app://app/index.html" }, sender: 
 const MESSAGING_NAME_LIMIT = 256;
 const WAIT_MS = 40;
 
-type Json = any; // biome-ignore lint: recorder
+// biome-ignore lint/suspicious/noExplicitAny: recorder
+type Json = any;
 type Sql = string | number | null;
 
 /** The outbound double: the places of each connection (`"fail"`: the call fails) and the answers of the posts. */
@@ -138,7 +139,8 @@ class Recorder {
         .filter((record) => record.enabled)
         .map((record) => {
           const places = this.outbound?.places[record.connectionId];
-          const answer = this.outbound && places !== undefined && places !== "fail" ? { places } : { error: "x" };
+          const answer: { places: Exclude<typeof places, undefined | "fail"> } | { error: string } =
+            this.outbound && places !== undefined && places !== "fail" ? { places } : { error: "x" };
           return {
             connectionId: record.connectionId,
             platform: record.platform,
@@ -155,7 +157,7 @@ class Recorder {
 
   /** `MessagingThreads.deliver` over the outbound double. */
   deliver(connectionId: string, placeId: string, markdown: string): Effect.Effect<Json> {
-    return Effect.suspend(() => {
+    return Effect.suspend((): Effect.Effect<Json> => {
       if (!this.messaging.connection(connectionId)?.enabled) return Effect.succeed({ failure: "gone" });
       const outbound = this.outbound;
       if (!outbound) return Effect.succeed({ failure: "not-running" });
@@ -215,7 +217,13 @@ class Recorder {
       if (!(error instanceof Error)) throw new Error(`${channel} threw ${String(error)}`, { cause: error });
       const reference = /^Error\[ref:(.+)\]$/u.exec(error.name)?.[1] ?? null;
       await this.settle();
-      this.steps.push({ kind: "call", channel, payload, error: { message: error.message, reference }, ...this.effects() });
+      this.steps.push({
+        kind: "call",
+        channel,
+        payload,
+        error: { message: error.message, reference },
+        ...this.effects(),
+      });
     }
   }
 
@@ -393,7 +401,9 @@ async function scenario(r: Recorder): Promise<void> {
         ],
         extra: true,
       },
-      { connections: [{ connectionId: "c1", platform: "matrix", connectionName: "M", places: [], placesFailed: false }] },
+      {
+        connections: [{ connectionId: "c1", platform: "matrix", connectionName: "M", places: [], placesFailed: false }],
+      },
       { connections: "none" },
       { destination: null },
       {
@@ -444,11 +454,19 @@ async function scenario(r: Recorder): Promise<void> {
   );
   await r.call(
     "routine-results:set-destination",
-    local({ agentId: "a1", routineId: "r2", destination: { connectionId: "c-discord", placeId: "D01", placeName: "news" } }),
+    local({
+      agentId: "a1",
+      routineId: "r2",
+      destination: { connectionId: "c-discord", placeId: "D01", placeName: "news" },
+    }),
   );
   await r.call(
     "routine-results:set-destination",
-    local({ agentId: "a2", routineId: "r3", destination: { connectionId: "c-slack", placeId: "C02", placeName: "#weekly" } }),
+    local({
+      agentId: "a2",
+      routineId: "r3",
+      destination: { connectionId: "c-slack", placeId: "C02", placeName: "#weekly" },
+    }),
   );
   await r.call("routine-results:destination", local({ agentId: "a1", routineId: "r1" }));
   r.setOutbound({

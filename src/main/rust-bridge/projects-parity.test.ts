@@ -46,11 +46,22 @@ function lifecycleFailed(operation: string, message: string) {
   return { _tag: "AgentLifecycleFailed" as const, operation, cause: new Error(message) };
 }
 
-const FIXTURES = join(import.meta.dirname, "..", "..", "..", "crates", "workflow-app", "tests", "projects", "fixtures.json");
+const FIXTURES = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "..",
+  "crates",
+  "workflow-app",
+  "tests",
+  "projects",
+  "fixtures.json",
+);
 const TRUSTED = { senderFrame: { url: "codebot-app://app/index.html" }, sender: { id: 1 } };
 const ROOT = "<root>";
 
-type Json = any; // biome-ignore lint: recorder
+// biome-ignore lint/suspicious/noExplicitAny: recorder
+type Json = any;
 type Emitted = { channel: string; payload: Json };
 type Step =
   | { kind: "clock"; now: string }
@@ -99,7 +110,10 @@ class AgentHost {
   readonly agents: Json[] = [];
   readonly calls: Json[] = [];
   readonly tasks = new Map<string, Json[]>();
-  readonly listeners = { event: new Set<(event: AgentEvent) => void>(), taskRead: new Set<(...args: Json[]) => void>() };
+  readonly listeners = {
+    event: new Set<(event: AgentEvent) => void>(),
+    taskRead: new Set<(...args: Json[]) => void>(),
+  };
   attention = new Set<string>();
   readonly unread = new Map<string, number>();
   next = 0;
@@ -152,7 +166,8 @@ class AgentHost {
       createProjectAgent: (input: Json) =>
         Effect.suspend(() => {
           this.record({ call: "createProjectAgent", input });
-          if (input.name === "Refused") return Effect.fail(lifecycleFailed("create agent", "The agent limit is reached."));
+          if (input.name === "Refused")
+            return Effect.fail(lifecycleFailed("create agent", "The agent limit is reached."));
           return Effect.succeed({ ...this.make(input) });
         }),
       updateAgent: (input: Json) =>
@@ -406,7 +421,14 @@ class Recorder {
     try {
       const result = json(await listener(TRUSTED, this.real(payload)));
       const events = this.emitted.splice(0);
-      this.steps.push({ kind: "call", channel, payload, result: this.rooted(result), events, after: await this.later() });
+      this.steps.push({
+        kind: "call",
+        channel,
+        payload,
+        result: this.rooted(result),
+        events,
+        after: await this.later(),
+      });
       return result;
     } catch (error) {
       if (!(error instanceof Error))
@@ -512,7 +534,7 @@ async function scenario(r: Recorder): Promise<void> {
     }),
   );
   const alphaId: string = alpha.project.id;
-  const [ann, bob] = alpha.project.agentIds as string[];
+  const [ann, bob] = alpha.project.agentIds as [string, string];
   r.setSender(null);
   r.clock(at("09:02:00"));
   const gamma = await r.must("projects:create", local({ name: "Gamma", mainFolder: outside }));
@@ -539,16 +561,25 @@ async function scenario(r: Recorder): Promise<void> {
   // Provider use.
   r.clock(at("09:04:00"));
   await r.call("projects:set-provider-use", local({ projectId: alphaId }));
-  await r.call("projects:set-provider-use", local({ projectId: alphaId, providerUse: { providers: { acp: "on" }, offAccounts: {} } }));
   await r.call(
     "projects:set-provider-use",
-    local({ projectId: alphaId, providerUse: { providers: { codex: "off", claude: "on" }, offAccounts: { codex: ["a1", "a1", "b2"] } } }),
+    local({ projectId: alphaId, providerUse: { providers: { acp: "on" }, offAccounts: {} } }),
+  );
+  await r.call(
+    "projects:set-provider-use",
+    local({
+      projectId: alphaId,
+      providerUse: { providers: { codex: "off", claude: "on" }, offAccounts: { codex: ["a1", "a1", "b2"] } },
+    }),
   );
   await r.call(
     "projects:set-provider-use",
     local({ projectId: gammaId, providerUse: { providers: { gemini: "on" }, offAccounts: {} } }),
   );
-  await r.call("projects:set-provider-use", local({ projectId: alphaId, providerUse: { providers: {}, offAccounts: {} } }));
+  await r.call(
+    "projects:set-provider-use",
+    local({ projectId: alphaId, providerUse: { providers: {}, offAccounts: {} } }),
+  );
   await r.call(
     "projects:set-provider-use",
     local({ projectId: alphaId, providerUse: { providers: { claude: "off" }, offAccounts: {} } }),
@@ -616,9 +647,17 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("projects:start-chat", local({ projectId: alphaId, agentId: ann, text: "refuse" }));
   await r.call(
     "projects:start-chat",
-    local({ projectId: alphaId, agentId: ann, text: "hi", runtime: { provider: "claude", model: "opus", reasoningEffort: "low" } }),
+    local({
+      projectId: alphaId,
+      agentId: ann,
+      text: "hi",
+      runtime: { provider: "claude", model: "opus", reasoningEffort: "low" },
+    }),
   );
-  const first = await r.must("projects:start-chat", local({ projectId: alphaId, agentId: ann, text: "Plan the launch" }));
+  const first = await r.must(
+    "projects:start-chat",
+    local({ projectId: alphaId, agentId: ann, text: "Plan the launch" }),
+  );
   r.clock(at("10:01:00"));
   await r.call(
     "projects:start-chat",
@@ -640,7 +679,10 @@ async function scenario(r: Recorder): Promise<void> {
     }),
   );
   r.clock(at("10:02:00"));
-  const third = await r.must("projects:start-chat", local({ projectId: alphaId, agentId: bob, text: "Check the build" }));
+  const third = await r.must(
+    "projects:start-chat",
+    local({ projectId: alphaId, agentId: bob, text: "Check the build" }),
+  );
   r.setSender(null);
   for (const [id, thread, text, ordinal] of [
     ["m1", "thread-1", "The launch plan has five steps.", 1],
@@ -684,11 +726,19 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("projects:set-chat-archived", local({ agentId: ann, taskId: first.taskId, archived: false }));
   await r.call(
     "projects:set-chat-runtime",
-    local({ agentId: ann, taskId: second.taskId, runtime: { provider: "claude", model: "opus", reasoningEffort: "low" } }),
+    local({
+      agentId: ann,
+      taskId: second.taskId,
+      runtime: { provider: "claude", model: "opus", reasoningEffort: "low" },
+    }),
   );
   await r.call(
     "projects:set-chat-runtime",
-    local({ agentId: ann, taskId: second.taskId, runtime: { provider: "codex", model: "gpt-5-mini", reasoningEffort: "low" } }),
+    local({
+      agentId: ann,
+      taskId: second.taskId,
+      runtime: { provider: "codex", model: "gpt-5-mini", reasoningEffort: "low" },
+    }),
   );
   await r.call("projects:set-chat-runtime", local({ agentId: ann, taskId: second.taskId, runtime: null }));
   await r.call("projects:set-chat-pinned", local({ agentId: ann, taskId: "task-404", pinned: true }));
@@ -699,7 +749,12 @@ async function scenario(r: Recorder): Promise<void> {
   await r.agentEvent({ type: "prompt", agentId: ann, taskId: second.taskId });
   await r.agentEvent({ type: "routines-changed" });
   r.setTaskState(ann, first.taskId, "idle", false);
-  await r.agentEvent({ type: "thread-turn-completed", agentId: ann, taskId: first.taskId, turn: { status: "completed" } });
+  await r.agentEvent({
+    type: "thread-turn-completed",
+    agentId: ann,
+    taskId: first.taskId,
+    turn: { status: "completed" },
+  });
   r.setTaskState(bob, third.taskId, "idle", false);
   await r.agentEvent({ type: "thread-turn-completed", agentId: bob, taskId: third.taskId, turn: { status: "failed" } });
   await r.call("projects:list-activity", local());
