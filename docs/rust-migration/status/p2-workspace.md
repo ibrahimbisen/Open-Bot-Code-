@@ -157,6 +157,10 @@ Electron: `src/main/ipc/computer-use-handlers.ts` (6 requests) and the event `co
 My paths: `crates/core/src/channels/computer_use.rs`, `crates/tauri-shell/src/ws_groups/computer_use.rs` (WS keeps
 the rest of `ws_groups/`), this section. Coordination: integration-health.md, 04:41 WS-B.
 
+State (2026-12-10 05:45): `computer-use:get-state` is TAURI (f63042446; 5 unit tests pass, clippy clean, coverage
+939 of 995). Left: the 5 shell requests (waiting for CORE3's `objc2-app-kit` features for the drag and the icon;
+open, close and reveal need nothing more and come first), and the event (no owner; manager asked).
+
 Reading of the manager's rule "cua supervision through the Rust remote crate, `CODEBOT_RUST_REMOTE` stays off": the
 Tauri app uses `codebot_remote::supervisor::Supervisor` in process (it has no TS runtime to choose); Electron's flag
 and routing are not touched; the answers are those of Electron's default path (the message is the English source text,
