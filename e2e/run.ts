@@ -105,7 +105,8 @@ if (values["tauri-only"]) {
   if (values.keep) args.push("--keep");
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
   const summary = writeSummary(runDir, runId, profileNamesIn(runDir), builtAtOf(runDir));
-  process.exit(call.status !== 0 || !summary.tauri ? 2 : tauriPassed(summary) ? 0 : 1);
+  const tauriRan = summary.tauri && summary.tauri.status !== "missing" && summary.tauri.status !== "blocked";
+  process.exit(call.status !== 0 || !tauriRan ? 2 : tauriPassed(summary) ? 0 : 1);
 }
 
 if (values["shell-only"]) {
