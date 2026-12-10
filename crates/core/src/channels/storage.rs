@@ -1,9 +1,171 @@
 //! `storage` (`IPC_ENDPOINTS.storage`), owner CORE3. Electron: `src/main/ipc/storage-handlers.ts`.
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
+//!
+//! `storage:get-machine-metrics` and `:get-machine-load` are the shell's (`routes.rs`). The other channels need the
+//! storage scanner (`StorageUsageService`, `LibraryFoldersService`) and are not ported yet; `storage:open-location`
+//! is here.
 use super::{Context, Group};
-use codebot_bridge::server::Registry;
+use crate::agent_groups::{Failure, inputs};
+use codebot_app_services::{AppServices, RemoteRequestInit};
+use codebot_bridge::protocol::RpcError;
+use codebot_bridge::server::{Call, Registry};
+use serde_json::{Map, Value, json};
+use std::path::{Path, PathBuf};
 
-pub const GROUP: Group = Group { name: "storage", requests: &[], remote: &[], events: &[], register };
+/// `storage:get-disk`: the free and whole size of the disk that holds the data folder (`storage.disk()`).
+pub const GET_DISK: &str = "storage:get-disk";
+/// `STORAGE_USER_FILES_CAPABILITY`, `STORAGE_USER_FILES_ROUTES.disk`.
+pub const USER_FILES_CAPABILITY: &str = "storage-user-files-v1";
+pub const USER_FILES_ROUTE: &str = "/v1/storage/user-files";
+/// `STORAGE_DISK_CAPABILITY`, `STORAGE_DISK_ROUTES.disk`.
+pub const DISK_CAPABILITY: &str = "storage-disk-v1";
+pub const DISK_ROUTE: &str = "/v1/storage/disk";
+/// `storage:open-location`: opens the agent's workspace folder in the file manager (`shell.openPath`).
+pub const OPEN_LOCATION: &str = "storage:open-location";
+/// `sourceText("error.storage.agentMissing")`.
+pub const AGENT_MISSING: &str = "The agent does not exist.";
+/// `Number.MAX_SAFE_INTEGER`.
+const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+pub const GROUP: Group = Group {
+    name: "storage",
+    requests: &["storage:get-disk", "storage:open-location"],
+    remote: &["storage:get-disk"],
+    events: &[],
+    register,
+};
+
+fn register(registry: &mut Registry, context: &Context) {
+    let data = context.user_data.clone();
+    let services = context.services.clone();
+    let disk_services = services.clone();
+    registry.register(GET_DISK, move |call: Call| get_disk(data.clone(), disk_services.clone(), call.params));
+    registry.register(OPEN_LOCATION, move |call: Call| open_location(services.clone(), call.params));
+}
+
+/// `parseOpenStorageLocationInput`, then the agent's `workspacePath` through `shell.openPath`: its error text, if
+/// any, is the error of the call.
+async fn open_location(services: AppServices, params: Value) -> Result<Value, RpcError> {
+    let agent_id = open_location_input(&params).map_err(|text| RpcError::from(Failure::plain(text)))?;
+    let agents = services.agents().list_agents().await?;
+    let folder = agents
+        .iter()
+        .find(|agent| agent["id"].as_str() == Some(agent_id.as_str()))
+        .and_then(|agent| agent["workspacePath"].as_str())
+        .ok_or_else(|| RpcError::from(Failure::plain(AGENT_MISSING.to_owned())))?;
+    let error = services.shell().open_path(Path::new(folder))?;
+    if error.is_empty() { Ok(Value::Null) } else { Err(RpcError::from(Failure::plain(error))) }
+}
+
+/// `{ agentId: identifier(...) }`: a non-empty string of at most 128 UTF-16 units.
+fn open_location_input(params: &Value) -> Result<String, String> {
+    let request = params.as_object().ok_or("Invalid location request.")?;
+    match request.get("agentId").and_then(Value::as_str) {
+        Some(id) if !id.is_empty() && id.encode_utf16().count() <= inputs::IDENTIFIER => Ok(id.to_owned()),
+        _ => Err("Invalid agent.".to_owned()),
+    }
+}
+
+/// `scopedQueryHandler`: `local` reads the disk of the data folder; another server answers through its
+/// `storage-user-files-v1` route, else its `storage-disk-v1` route, else `null`.
+async fn get_disk(data: PathBuf, services: AppServices, params: Value) -> Result<Value, RpcError> {
+    let server = inputs::agent_scope(&params).map_err(|text| RpcError::from(Failure::plain(text)))?;
+    if server == inputs::LOCAL_SERVER_ID {
+        return Ok(tokio::task::spawn_blocking(move || disk_space(&data)).await.unwrap_or_else(|_| no_disk()));
+    }
+    let servers = services.servers();
+    let route = if servers.supports_capability(&server, USER_FILES_CAPABILITY).await {
+        USER_FILES_ROUTE
+    } else if servers.supports_capability(&server, DISK_CAPABILITY).await {
+        DISK_ROUTE
+    } else {
+        return Ok(Value::Null);
+    };
+    Ok(servers.request_decoded(&server, route, RemoteRequestInit::post(json!({})), decode_disk).await?)
+}
+
+/// `diskSpace(path)` of `src/backend/storage-usage.ts`: `statfs(path)`, `{freeBytes: bavail * bsize, totalBytes:
+/// blocks * bsize}`; both `null` when the reading fails. (A number over `Number.MAX_SAFE_INTEGER` makes the whole
+/// reading `null` here and only that number in Electron: no disk is that large.)
+pub fn disk_space(path: &Path) -> Value {
+    match codebot_os::machine::read_disk(path) {
+        Some(disk) => json!({ "freeBytes": disk.free_bytes, "totalBytes": disk.total_bytes }),
+        None => no_disk(),
+    }
+}
+
+fn no_disk() -> Value {
+    json!({ "freeBytes": null, "totalBytes": null })
+}
+
+/// `decodeStorageDisk` (`packages/contracts/src/ipc-storage.ts`), with its texts.
+pub fn decode_disk(value: &Value) -> Result<Value, String> {
+    let disk = value.as_object().ok_or("Invalid disk space.")?;
+    let count = |field: &str, label: &str| -> Result<Value, String> {
+        match disk.get(field) {
+            Some(Value::Null) => Ok(Value::Null),
+            Some(value) => byte_count(value).map(Value::from).ok_or_else(|| format!("Invalid {label}.")),
+            None => Err(format!("Invalid {label}.")),
+        }
+    };
+    let mut decoded = Map::new();
+    decoded.insert("freeBytes".to_owned(), count("freeBytes", "free space")?);
+    decoded.insert("totalBytes".to_owned(), count("totalBytes", "disk size")?);
+    if disk.contains_key("userBytes") {
+        decoded.insert("userBytes".to_owned(), count("userBytes", "user files")?);
+    }
+    Ok(Value::Object(decoded))
+}
+
+/// `byteCount`: a safe, non-negative integer (`2.0` counts, as in JavaScript).
+fn byte_count(value: &Value) -> Option<u64> {
+    let number = value.as_f64()?;
+    let whole = number.fract() == 0.0 && (0.0..=MAX_SAFE_INTEGER as f64).contains(&number);
+    whole.then_some(number as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_location_request_is_that_of_the_contract() {
+        assert_eq!(open_location_input(&json!({ "agentId": "a1" })), Ok("a1".to_owned()));
+        assert_eq!(open_location_input(&json!([])), Err("Invalid location request.".to_owned()));
+        assert_eq!(open_location_input(&Value::Null), Err("Invalid location request.".to_owned()));
+        assert_eq!(open_location_input(&json!({ "agentId": "" })), Err("Invalid agent.".to_owned()));
+        assert_eq!(open_location_input(&json!({ "agentId": 3 })), Err("Invalid agent.".to_owned()));
+        assert_eq!(open_location_input(&json!({ "agentId": "x".repeat(129) })), Err("Invalid agent.".to_owned()));
+    }
+
+    #[test]
+    fn the_disk_of_the_data_folder_has_numbers_and_a_missing_folder_has_none() {
+        let folder = tempfile::tempdir().unwrap();
+        let disk = disk_space(folder.path());
+        let free = disk["freeBytes"].as_u64().expect("free bytes");
+        let total = disk["totalBytes"].as_u64().expect("total bytes");
+        assert!(free <= total && total > 0, "{disk}");
+        assert_eq!(disk_space(&folder.path().join("missing")), no_disk());
+    }
+
+    #[test]
+    fn the_remote_answer_is_decoded_as_decode_storage_disk_does() {
+        assert_eq!(
+            decode_disk(&json!({ "freeBytes": 1, "totalBytes": null })),
+            Ok(json!({ "freeBytes": 1, "totalBytes": null }))
+        );
+        assert_eq!(
+            decode_disk(&json!({ "freeBytes": 2.0, "totalBytes": 3, "userBytes": null, "other": 1 })),
+            Ok(json!({ "freeBytes": 2, "totalBytes": 3, "userBytes": null }))
+        );
+        assert_eq!(decode_disk(&json!([])), Err("Invalid disk space.".to_owned()));
+        assert_eq!(decode_disk(&json!({ "totalBytes": 1 })), Err("Invalid free space.".to_owned()));
+        assert_eq!(decode_disk(&json!({ "freeBytes": -1, "totalBytes": 1 })), Err("Invalid free space.".to_owned()));
+        assert_eq!(decode_disk(&json!({ "freeBytes": 1, "totalBytes": 1.5 })), Err("Invalid disk size.".to_owned()));
+        assert_eq!(
+            decode_disk(&json!({ "freeBytes": 1, "totalBytes": 1, "userBytes": 9_007_199_254_740_992_u64 })),
+            Err("Invalid user files.".to_owned())
+        );
+    }
+}
