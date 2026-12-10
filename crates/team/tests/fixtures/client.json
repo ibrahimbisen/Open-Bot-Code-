@@ -1,0 +1,2267 @@
+{
+ "retry": [
+  [
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": true,
+    "advance": 1000,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": false,
+    "advance": 1000,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": false,
+    "advance": 0,
+    "id": "id-2"
+   }
+  ],
+  [
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": true,
+    "advance": 600000,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": false,
+    "advance": 0,
+    "id": "id-2"
+   }
+  ],
+  [
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": true,
+    "advance": 599999,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": true,
+    "advance": 10,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": false,
+    "advance": 0,
+    "id": "id-1"
+   }
+  ],
+  [
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": true,
+    "advance": 0,
+    "id": "id-1"
+   },
+   {
+    "request": {
+     "a": 2
+    },
+    "fail": false,
+    "advance": 0,
+    "id": "id-2"
+   },
+   {
+    "request": {
+     "a": 1
+    },
+    "fail": false,
+    "advance": 0,
+    "id": "id-3"
+   }
+  ],
+  [
+   {
+    "request": [
+     "x",
+     null,
+     1.5
+    ],
+    "fail": true,
+    "advance": 5,
+    "id": "id-1"
+   },
+   {
+    "request": [
+     "x",
+     null,
+     1.5
+    ],
+    "fail": true,
+    "advance": 5,
+    "id": "id-1"
+   },
+   {
+    "request": [
+     "x",
+     null,
+     1.5
+    ],
+    "fail": false,
+    "advance": 5,
+    "id": "id-1"
+   },
+   {
+    "request": "text",
+    "fail": true,
+    "advance": 5,
+    "id": "id-2"
+   },
+   {
+    "request": "text",
+    "fail": false,
+    "advance": 5,
+    "id": "id-2"
+   }
+  ]
+ ],
+ "ice": [
+  {
+   "url": "stun:stun.codebot.example:3478",
+   "code": 701,
+   "text": "STUN host lookup received error.",
+   "detail": "stun:stun.codebot.example:3478 701 STUN host lookup received error."
+  },
+  {
+   "url": "turn:turn.codebot.example:3478?transport=udp",
+   "code": 701,
+   "text": "Address 10.0.0.12 failed from 192.168.1.4",
+   "detail": "turn:turn.codebot.example:3478?transport=udp 701 Address [address] failed from [address]"
+  },
+  {
+   "url": "turns:relay.example.com:5349?transport=tcp",
+   "code": 600,
+   "text": "fe80::1ff:fe23:4567:890a timed out",
+   "detail": "turns:[host]:5349?transport=tcp 600 [address] timed out"
+  },
+  {
+   "url": "TURN:EU.CODEBOT.EXAMPLE",
+   "code": 401,
+   "text": "  Unauthorized  ",
+   "detail": "TURN:eu.codebot.example 401 Unauthorized"
+  },
+  {
+   "url": "stun:codebot.example",
+   "code": 0,
+   "text": "",
+   "detail": "stun:codebot.example 0"
+  },
+  {
+   "url": "stun:evilcodebot.example:19302",
+   "code": 701,
+   "text": "x",
+   "detail": "stun:[host]:19302 701 x"
+  },
+  {
+   "url": "https://codebot.example",
+   "code": 701,
+   "text": "no",
+   "detail": "unknown server 701 no"
+  },
+  {
+   "url": "stun:host_name:1",
+   "code": 701,
+   "text": "bad",
+   "detail": "unknown server 701 bad"
+  },
+  {
+   "url": "turn:a.b:123456",
+   "code": 1,
+   "text": "port",
+   "detail": "unknown server 1 port"
+  },
+  {
+   "url": "turn:a.b:1?transport=quic",
+   "code": 1,
+   "text": "transport",
+   "detail": "unknown server 1 transport"
+  },
+  {
+   "url": "stun:a.b",
+   "code": 701,
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "detail": "stun:[host] 701 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  {
+   "url": "stun:a.b",
+   "code": 701,
+   "text": "[2001:db8::1]:3478 and 1.2.3.4 and 999.999.999.999 and ::",
+   "detail": "stun:[host] 701 [address]:3478 and [address] and [address] and ::"
+  },
+  {
+   "url": "stun:a.b",
+   "code": 701,
+   "text": "abc:def:0123 then dead:beef",
+   "detail": "stun:[host] 701 [address] then dead:beef"
+  },
+  {
+   "url": "stun:a.b",
+   "code": -1,
+   "text": "   ",
+   "detail": "stun:[host] -1"
+  }
+ ],
+ "routes": [
+  {
+   "local": null,
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": {},
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "unknown/unknown -> host/udp"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "unknown/unknown -> relay/tls"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "unknown/unknown -> relay/tcp"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "unknown/unknown -> srflx/unknown"
+  },
+  {
+   "local": null,
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": {},
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "unknown/unknown -> host/udp"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "unknown/unknown -> relay/tls"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "unknown/unknown -> relay/tcp"
+  },
+  {
+   "local": null,
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "unknown/unknown -> srflx/unknown"
+  },
+  {
+   "local": {},
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": {},
+   "remote": null,
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": {},
+   "remote": {},
+   "route": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "local": {},
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "unknown/unknown -> host/udp"
+  },
+  {
+   "local": {},
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "unknown/unknown -> relay/tls"
+  },
+  {
+   "local": {},
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "unknown/unknown -> relay/tcp"
+  },
+  {
+   "local": {},
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "unknown/unknown -> srflx/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": null,
+   "route": "host/udp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": null,
+   "route": "host/udp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": {},
+   "route": "host/udp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "host/udp -> host/udp"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "host/udp -> relay/tls"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "host/udp -> relay/tcp"
+  },
+  {
+   "local": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "host/udp -> srflx/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": null,
+   "route": "relay/tls -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": null,
+   "route": "relay/tls -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": {},
+   "route": "relay/tls -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "relay/tls -> host/udp"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "relay/tls -> relay/tls"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "relay/tls -> relay/tcp"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "relay/tls -> srflx/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": null,
+   "route": "relay/tcp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": null,
+   "route": "relay/tcp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": {},
+   "route": "relay/tcp -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "relay/tcp -> host/udp"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "relay/tcp -> relay/tls"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "relay/tcp -> relay/tcp"
+  },
+  {
+   "local": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "relay/tcp -> srflx/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": null,
+   "route": "srflx/unknown -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": null,
+   "route": "srflx/unknown -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": {},
+   "route": "srflx/unknown -> unknown/unknown"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "host",
+    "protocol": "udp"
+   },
+   "route": "srflx/unknown -> host/udp"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "udp",
+    "relayProtocol": "tls"
+   },
+   "route": "srflx/unknown -> relay/tls"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "relay",
+    "protocol": "tcp"
+   },
+   "route": "srflx/unknown -> relay/tcp"
+  },
+  {
+   "local": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "remote": {
+    "candidateType": "srflx",
+    "relayProtocol": "tcp"
+   },
+   "route": "srflx/unknown -> srflx/unknown"
+  }
+ ],
+ "knownRoutes": [
+  {
+   "route": null,
+   "known": "unknown"
+  },
+  {
+   "route": "",
+   "known": "unknown"
+  },
+  {
+   "route": "host/udp -> relay/tls",
+   "known": "host/udp -> relay/tls"
+  },
+  {
+   "route": "unknown/unknown -> unknown/unknown",
+   "known": "unknown/unknown -> unknown/unknown"
+  },
+  {
+   "route": "Host/udp -> relay/tls",
+   "known": "unknown"
+  },
+  {
+   "route": "host/udp->relay/tls",
+   "known": "unknown"
+  },
+  {
+   "route": "abcdefghi/udp -> a/b",
+   "known": "unknown"
+  },
+  {
+   "route": "a/b -> c/d ",
+   "known": "unknown"
+  },
+  {
+   "route": "a/b -> c/d\n",
+   "known": "unknown"
+  }
+ ],
+ "templates": [
+  {
+   "path": "/v1/agents",
+   "template": "/v1/agents"
+  },
+  {
+   "path": "/v1/agents/abc123/conversation",
+   "template": "/v1/agents/:id/conversation"
+  },
+  {
+   "path": "/v1/agents/Agent_1/queue?after=5&limit=10",
+   "template": "/v1/agents/:id/queue?after&limit"
+  },
+  {
+   "path": "/v1/files/x?=1&a=2&B-c=3&&d",
+   "template": "/v1/files/x?a&d"
+  },
+  {
+   "path": "/v10/workflows/run-now",
+   "template": "/v10/workflows/run-now"
+  },
+  {
+   "path": "/v1/agents/abc?",
+   "template": "/v1/agents/abc"
+  },
+  {
+   "path": "",
+   "template": ""
+  },
+  {
+   "path": "/",
+   "template": "/"
+  },
+  {
+   "path": "//double//",
+   "template": "//double//"
+  },
+  {
+   "path": "relative/path/ok",
+   "template": "relative/path/ok"
+  },
+  {
+   "path": "/v1/a1/b-/c--d/-e",
+   "template": "/v1/:id/b-/c--d/:id"
+  },
+  {
+   "path": "/v1/x?id=1&id=2&ünï=3",
+   "template": "/v1/x?id&id"
+  },
+  {
+   "path": "/v1/x?a=1?b=2",
+   "template": "/v1/x?a"
+  }
+ ],
+ "profile": {
+  "steps": [
+   {
+    "op": "start",
+    "name": "a",
+    "method": "GET",
+    "path": "/v1/agents/x1/queue?after=1",
+    "frame": "frame-é",
+    "transport": "webrtc"
+   },
+   {
+    "op": "advance",
+    "by": 5
+   },
+   {
+    "op": "start",
+    "name": "b",
+    "method": "POST",
+    "path": "/v1/agents",
+    "frame": "xxxxxxxxxx",
+    "transport": "http"
+   },
+   {
+    "op": "responded",
+    "name": "a",
+    "response": "réponse"
+   },
+   {
+    "op": "advance",
+    "by": 3
+   },
+   {
+    "op": "responded",
+    "name": "b",
+    "response": 4096
+   },
+   {
+    "op": "end",
+    "name": "a",
+    "exit": "success"
+   },
+   {
+    "op": "end",
+    "name": "a",
+    "exit": "failure"
+   },
+   {
+    "op": "start",
+    "name": "c",
+    "method": "GET",
+    "path": "/v1/compatibility",
+    "frame": "",
+    "transport": "webrtc"
+   },
+   {
+    "op": "advance",
+    "by": 2
+   },
+   {
+    "op": "end",
+    "name": "b",
+    "exit": "failure"
+   },
+   {
+    "op": "end",
+    "name": "c",
+    "exit": "interrupt"
+   },
+   {
+    "op": "start",
+    "name": "d",
+    "method": "PUT",
+    "path": "/v1/x/9",
+    "frame": "{}",
+    "transport": "webrtc"
+   },
+   {
+    "op": "end",
+    "name": "d",
+    "exit": "referenced"
+   }
+  ],
+  "started": 4,
+  "noSink": true,
+  "records": [
+   {
+    "route": "/v1/agents/:id/queue?after",
+    "method": "GET",
+    "transport": "webrtc",
+    "startedAt": 50,
+    "respondedAt": 55,
+    "endedAt": 58,
+    "requestBytes": 8,
+    "responseBytes": 8,
+    "inFlight": 1,
+    "outcome": "ok"
+   },
+   {
+    "route": "/v1/agents",
+    "method": "POST",
+    "transport": "http",
+    "startedAt": 55,
+    "respondedAt": 58,
+    "endedAt": 60,
+    "requestBytes": 10,
+    "responseBytes": 4096,
+    "inFlight": 2,
+    "outcome": "error",
+    "failure": "error/unknown"
+   },
+   {
+    "route": "/v1/compatibility",
+    "method": "GET",
+    "transport": "webrtc",
+    "startedAt": 58,
+    "respondedAt": null,
+    "endedAt": 60,
+    "requestBytes": 0,
+    "responseBytes": 0,
+    "inFlight": 2,
+    "outcome": "aborted"
+   },
+   {
+    "route": "/v1/x/:id",
+    "method": "PUT",
+    "transport": "webrtc",
+    "startedAt": 60,
+    "respondedAt": null,
+    "endedAt": 60,
+    "requestBytes": 2,
+    "responseBytes": 0,
+    "inFlight": 1,
+    "outcome": "error",
+    "failure": "transport/timeout"
+   }
+  ]
+ },
+ "safe": [
+  {
+   "message": "The app is in the background.",
+   "safe": true
+  },
+  {
+   "message": "The connection was replaced.",
+   "safe": true
+  },
+  {
+   "message": "The server no longer has this connection. Connecting again.",
+   "safe": true
+  },
+  {
+   "message": "The selected server is offline.",
+   "safe": true
+  },
+  {
+   "message": "The server disconnected.",
+   "safe": true
+  },
+  {
+   "message": "The desktop went offline.",
+   "safe": true
+  },
+  {
+   "message": "The desktop did not connect.",
+   "safe": true
+  },
+  {
+   "message": "The desktop connection needs to be restored.",
+   "safe": true
+  },
+  {
+   "message": "The host already has an active remote session.",
+   "safe": true
+  },
+  {
+   "message": "Too many active remote connections.",
+   "safe": true
+  },
+  {
+   "message": "The server request failed.",
+   "safe": true
+  },
+  {
+   "message": "The remote session is not active.",
+   "safe": true
+  },
+  {
+   "message": "The account session has ended.",
+   "safe": true
+  },
+  {
+   "message": "The host is offline.",
+   "safe": true
+  },
+  {
+   "message": "The remote session ended.",
+   "safe": true
+  },
+  {
+   "message": "Remote ticket is invalid or expired.",
+   "safe": true
+  },
+  {
+   "message": "The desktop identity could not be verified.",
+   "safe": true
+  },
+  {
+   "message": "The host sent data before authentication.",
+   "safe": true
+  },
+  {
+   "message": "The host event stream has a gap.",
+   "safe": true
+  },
+  {
+   "message": "The host returned a malformed event.",
+   "safe": true
+  },
+  {
+   "message": "Signal returned an invalid message.",
+   "safe": true
+  },
+  {
+   "message": "The saved chat preferences could not be read.",
+   "safe": true
+  },
+  {
+   "message": "The desktop request timed out.",
+   "safe": true
+  },
+  {
+   "message": "The remote session is invalid.",
+   "safe": true
+  },
+  {
+   "message": "The connection ticket is invalid.",
+   "safe": true
+  },
+  {
+   "message": "The WebRTC channel is not open.",
+   "safe": true
+  },
+  {
+   "message": "Signal is offline.",
+   "safe": true
+  },
+  {
+   "message": "Update OpenBot Code Mobile or the desktop app before connecting.",
+   "safe": true
+  },
+  {
+   "message": "Update OpenBot Code on the host before connecting.",
+   "safe": true
+  },
+  {
+   "message": "The host is busy with another connection. Try again in a moment.",
+   "safe": true
+  },
+  {
+   "message": "Your account does not have access to this host. Ask the owner for access.",
+   "safe": true
+  },
+  {
+   "message": "Signal and this app do not agree on the connection protocol. Update OpenBot Code, then try again.",
+   "safe": true
+  },
+  {
+   "message": "Signal refused the connection.",
+   "safe": true
+  },
+  {
+   "message": "The connection to Signal closed before the host answered.",
+   "safe": true
+  },
+  {
+   "message": "Signal sent no relay servers for this connection. Try again later.",
+   "safe": true
+  },
+  {
+   "message": "A direct connection to the host could not be made. A firewall, VPN or proxy can block it.",
+   "safe": true
+  },
+  {
+   "message": "This computer cannot reach the OpenBot Code connection service. Check its internet connection. OpenBot Code connects again automatically.",
+   "safe": true
+  },
+  {
+   "message": "The server did not answer in time. OpenBot Code connects again automatically.",
+   "safe": true
+  },
+  {
+   "message": "The connection to the server closed during sign-in. If this continues, make sure that the date and time are correct on the server and on this device.",
+   "safe": true
+  },
+  {
+   "message": "The direct connection to the host was lost.",
+   "safe": true
+  },
+  {
+   "message": "OpenBot Code could not reach the OpenBot Code service. Check your connection.",
+   "safe": true
+  },
+  {
+   "message": "The OpenBot Code service did not answer in time. Try again.",
+   "safe": true
+  },
+  {
+   "message": "This invitation was already used. Ask for a new invitation.",
+   "safe": true
+  },
+  {
+   "message": "This invitation does not exist or has expired. Ask for a new invitation.",
+   "safe": true
+  },
+  {
+   "message": "This host has reached its member limit. Ask the owner to make space.",
+   "safe": true
+  },
+  {
+   "message": "The server owner's license has no free user. Ask the owner to add a user to the license.",
+   "safe": true
+  },
+  {
+   "message": "This host is no longer registered with the OpenBot Code service.",
+   "safe": true
+  },
+  {
+   "message": "You are no longer a member of this host. Ask the owner for a new invitation.",
+   "safe": true
+  },
+  {
+   "message": "Your sign-in is no longer active. Sign in again.",
+   "safe": true
+  },
+  {
+   "message": "This host belongs to another account.",
+   "safe": true
+  },
+  {
+   "message": "Remote connections are not set up on this OpenBot Code service.",
+   "safe": true
+  },
+  {
+   "message": "OpenBot Code cannot verify this server because its security key is missing or changed. Ask the server owner to check the server.",
+   "safe": true
+  },
+  {
+   "message": "OpenBot Code could not start the connection to this server. If this continues, quit OpenBot Code and open it again.",
+   "safe": true
+  },
+  {
+   "message": "The app is in the background. ",
+   "safe": false
+  },
+  {
+   "message": "The connection was replaced. ",
+   "safe": false
+  },
+  {
+   "message": "The server no longer has this connection. Connecting again. ",
+   "safe": false
+  },
+  {
+   "message": "The selected server is offline. ",
+   "safe": false
+  },
+  {
+   "message": "The server disconnected. ",
+   "safe": false
+  },
+  {
+   "message": "The desktop went offline. ",
+   "safe": false
+  },
+  {
+   "message": "The desktop did not connect. ",
+   "safe": false
+  },
+  {
+   "message": "The desktop connection needs to be restored. ",
+   "safe": false
+  },
+  {
+   "message": "The host already has an active remote session. ",
+   "safe": false
+  },
+  {
+   "message": "Too many active remote connections. ",
+   "safe": false
+  },
+  {
+   "message": "The server request failed. ",
+   "safe": false
+  },
+  {
+   "message": "The remote session is not active. ",
+   "safe": false
+  },
+  {
+   "message": "The account session has ended. ",
+   "safe": false
+  },
+  {
+   "message": "The host is offline. ",
+   "safe": false
+  },
+  {
+   "message": "The remote session ended. ",
+   "safe": false
+  },
+  {
+   "message": "Remote ticket is invalid or expired. ",
+   "safe": false
+  },
+  {
+   "message": "The desktop identity could not be verified. ",
+   "safe": false
+  },
+  {
+   "message": "The host sent data before authentication. ",
+   "safe": false
+  },
+  {
+   "message": "The host event stream has a gap. ",
+   "safe": false
+  },
+  {
+   "message": "The host returned a malformed event. ",
+   "safe": false
+  },
+  {
+   "message": "Signal returned an invalid message. ",
+   "safe": false
+  },
+  {
+   "message": "The saved chat preferences could not be read. ",
+   "safe": false
+  },
+  {
+   "message": "The desktop request timed out. ",
+   "safe": false
+  },
+  {
+   "message": "The remote session is invalid. ",
+   "safe": false
+  },
+  {
+   "message": "The connection ticket is invalid. ",
+   "safe": false
+  },
+  {
+   "message": "The WebRTC channel is not open. ",
+   "safe": false
+  },
+  {
+   "message": "Signal is offline. ",
+   "safe": false
+  },
+  {
+   "message": "Update OpenBot Code Mobile or the desktop app before connecting. ",
+   "safe": false
+  },
+  {
+   "message": "Update OpenBot Code on the host before connecting. ",
+   "safe": false
+  },
+  {
+   "message": "The host is busy with another connection. Try again in a moment. ",
+   "safe": false
+  },
+  {
+   "message": "Your account does not have access to this host. Ask the owner for access. ",
+   "safe": false
+  },
+  {
+   "message": "Signal and this app do not agree on the connection protocol. Update OpenBot Code, then try again. ",
+   "safe": false
+  },
+  {
+   "message": "Signal refused the connection. ",
+   "safe": false
+  },
+  {
+   "message": "The connection to Signal closed before the host answered. ",
+   "safe": false
+  },
+  {
+   "message": "Signal sent no relay servers for this connection. Try again later. ",
+   "safe": false
+  },
+  {
+   "message": "A direct connection to the host could not be made. A firewall, VPN or proxy can block it. ",
+   "safe": false
+  },
+  {
+   "message": "This computer cannot reach the OpenBot Code connection service. Check its internet connection. OpenBot Code connects again automatically. ",
+   "safe": false
+  },
+  {
+   "message": "The server did not answer in time. OpenBot Code connects again automatically. ",
+   "safe": false
+  },
+  {
+   "message": "The connection to the server closed during sign-in. If this continues, make sure that the date and time are correct on the server and on this device. ",
+   "safe": false
+  },
+  {
+   "message": "The direct connection to the host was lost. ",
+   "safe": false
+  },
+  {
+   "message": "OpenBot Code could not reach the OpenBot Code service. Check your connection. ",
+   "safe": false
+  },
+  {
+   "message": "The OpenBot Code service did not answer in time. Try again. ",
+   "safe": false
+  },
+  {
+   "message": "This invitation was already used. Ask for a new invitation. ",
+   "safe": false
+  },
+  {
+   "message": "This invitation does not exist or has expired. Ask for a new invitation. ",
+   "safe": false
+  },
+  {
+   "message": "This host has reached its member limit. Ask the owner to make space. ",
+   "safe": false
+  },
+  {
+   "message": "The server owner's license has no free user. Ask the owner to add a user to the license. ",
+   "safe": false
+  },
+  {
+   "message": "This host is no longer registered with the OpenBot Code service. ",
+   "safe": false
+  },
+  {
+   "message": "You are no longer a member of this host. Ask the owner for a new invitation. ",
+   "safe": false
+  },
+  {
+   "message": "Your sign-in is no longer active. Sign in again. ",
+   "safe": false
+  },
+  {
+   "message": "This host belongs to another account. ",
+   "safe": false
+  },
+  {
+   "message": "Remote connections are not set up on this OpenBot Code service. ",
+   "safe": false
+  },
+  {
+   "message": "OpenBot Code cannot verify this server because its security key is missing or changed. Ask the server owner to check the server. ",
+   "safe": false
+  },
+  {
+   "message": "OpenBot Code could not start the connection to this server. If this continues, quit OpenBot Code and open it again. ",
+   "safe": false
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in 7 seconds.",
+   "safe": true
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in 123456 seconds.",
+   "safe": true
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in 1234567 seconds.",
+   "safe": false
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in  seconds.",
+   "safe": false
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in -1 seconds.",
+   "safe": false
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in 1.5 seconds.",
+   "safe": false
+  },
+  {
+   "message": "Too many connection attempts. OpenBot Code tries again in ٣ seconds.",
+   "safe": false
+  },
+  {
+   "message": "The host refused the request (7).",
+   "safe": true
+  },
+  {
+   "message": "The host refused the request (123456).",
+   "safe": true
+  },
+  {
+   "message": "The host refused the request (1234567).",
+   "safe": false
+  },
+  {
+   "message": "The host refused the request ().",
+   "safe": false
+  },
+  {
+   "message": "The host refused the request (-1).",
+   "safe": false
+  },
+  {
+   "message": "The host refused the request (1.5).",
+   "safe": false
+  },
+  {
+   "message": "The host refused the request (٣).",
+   "safe": false
+  },
+  {
+   "message": "Remote server request failed (7).",
+   "safe": true
+  },
+  {
+   "message": "Remote server request failed (123456).",
+   "safe": true
+  },
+  {
+   "message": "Remote server request failed (1234567).",
+   "safe": false
+  },
+  {
+   "message": "Remote server request failed ().",
+   "safe": false
+  },
+  {
+   "message": "Remote server request failed (-1).",
+   "safe": false
+  },
+  {
+   "message": "Remote server request failed (1.5).",
+   "safe": false
+  },
+  {
+   "message": "Remote server request failed (٣).",
+   "safe": false
+  },
+  {
+   "message": "",
+   "safe": false
+  },
+  {
+   "message": "Could not complete this connection step.",
+   "safe": false
+  },
+  {
+   "message": "random failure",
+   "safe": false
+  }
+ ],
+ "readTimeouts": [
+  {
+   "method": "POST",
+   "path": "/v1/sidebar-folders",
+   "timeout": 15000
+  },
+  {
+   "method": "POST",
+   "path": "/v1/sidebar-folders?x=1",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sidebar-folders",
+   "timeout": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1/compatibility",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/compatibility?x",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/status",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/models",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/sidebar-layout",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/browser/tabs",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/conversation-reads",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/a1/conversation",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/a1/conversation-page?before=3",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/a1/queue",
+   "timeout": 15000
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/a/b/queue",
+   "timeout": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents//queue",
+   "timeout": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/a1/conversations",
+   "timeout": null
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/agents",
+   "timeout": null
+  },
+  {
+   "method": "get",
+   "path": "/v1/agents",
+   "timeout": null
+  },
+  {
+   "method": "GET",
+   "path": "",
+   "timeout": null
+  }
+ ],
+ "deadlines": [
+  {
+   "timeout": 15000,
+   "answers": [],
+   "events": [
+    {
+     "timer": 15000
+    },
+    {
+     "fire": 15000,
+     "lastAnswer": 0
+    },
+    {
+     "expire": 15000
+    }
+   ]
+  },
+  {
+   "timeout": 15000,
+   "answers": [
+    10000
+   ],
+   "events": [
+    {
+     "timer": 15000
+    },
+    {
+     "fire": 15000,
+     "lastAnswer": 10000
+    },
+    {
+     "timer": 10000
+    },
+    {
+     "fire": 25000,
+     "lastAnswer": 10000
+    },
+    {
+     "expire": 25000
+    }
+   ]
+  },
+  {
+   "timeout": 15000,
+   "answers": [
+    10000,
+    20000,
+    34000,
+    47000,
+    59000
+   ],
+   "events": [
+    {
+     "timer": 15000
+    },
+    {
+     "fire": 15000,
+     "lastAnswer": 10000
+    },
+    {
+     "timer": 10000
+    },
+    {
+     "fire": 25000,
+     "lastAnswer": 20000
+    },
+    {
+     "timer": 10000
+    },
+    {
+     "fire": 35000,
+     "lastAnswer": 34000
+    },
+    {
+     "timer": 14000
+    },
+    {
+     "fire": 49000,
+     "lastAnswer": 47000
+    },
+    {
+     "timer": 11000
+    },
+    {
+     "fire": 60000,
+     "lastAnswer": 59000
+    },
+    {
+     "expire": 60000
+    }
+   ]
+  },
+  {
+   "timeout": 70000,
+   "answers": [
+    69000
+   ],
+   "events": [
+    {
+     "timer": 70000
+    },
+    {
+     "fire": 70000,
+     "lastAnswer": 69000
+    },
+    {
+     "expire": 70000
+    }
+   ]
+  },
+  {
+   "timeout": 1000,
+   "answers": [
+    999,
+    1999,
+    2500,
+    3400
+   ],
+   "events": [
+    {
+     "timer": 1000
+    },
+    {
+     "fire": 1000,
+     "lastAnswer": 999
+    },
+    {
+     "timer": 999
+    },
+    {
+     "fire": 1999,
+     "lastAnswer": 1999
+    },
+    {
+     "timer": 1000
+    },
+    {
+     "fire": 2999,
+     "lastAnswer": 2500
+    },
+    {
+     "timer": 501
+    },
+    {
+     "fire": 3500,
+     "lastAnswer": 3400
+    },
+    {
+     "timer": 900
+    },
+    {
+     "fire": 4400,
+     "lastAnswer": 3400
+    },
+    {
+     "expire": 4400
+    }
+   ]
+  },
+  {
+   "timeout": 0,
+   "answers": [],
+   "events": [
+    {
+     "timer": 0
+    },
+    {
+     "fire": 0,
+     "lastAnswer": 0
+    },
+    {
+     "expire": 0
+    }
+   ]
+  }
+ ],
+ "handover": {
+  "fingerprints": [
+   {
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA"
+   },
+   {
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE"
+   },
+   {
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "j0jh8sLOQY11o4Cg7fqgxQnGTdgiw0P-2GSZTVQ-tbU"
+   },
+   {
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "2EbzljKKkp5drk_kkSsibtaEPMIAW2YknvFLHgm-qEI"
+   }
+  ],
+  "follow": [
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 300,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
+      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 300,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
+      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     }
+    ],
+    "followed": false
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 300,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
+      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDA"
+     }
+    ],
+    "followed": false
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     }
+    ],
+    "followed": false
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDR"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-2",
+      "issuedAt": 150,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "mGhz-RFJZn1T5-gZe53uK0OXgajZzzMWnBiiTT9ZoAK36Wc9h1AFAvPfMkRbh5ueuLsGvei6qQHYpOWk7gGyAw",
+      "signature": "XrP44N3IWvVP2qjcAFojy6OjEbucth2h2wjnBZUooF5mUT_2i3RVy7iN1BcJjEroOhhtPPiNBz0YOJ-Y0GB2CA"
+     }
+    ],
+    "followed": false
+   },
+   {
+    "hostId": "host-2",
+    "trustedFingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-2",
+      "issuedAt": 150,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "mGhz-RFJZn1T5-gZe53uK0OXgajZzzMWnBiiTT9ZoAK36Wc9h1AFAvPfMkRbh5ueuLsGvei6qQHYpOWk7gGyAw",
+      "signature": "XrP44N3IWvVP2qjcAFojy6OjEbucth2h2wjnBZUooF5mUT_2i3RVy7iN1BcJjEroOhhtPPiNBz0YOJ-Y0GB2CA"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [],
+    "followed": false
+   },
+   {
+    "hostId": "hôst- \"q\"",
+    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "hôst- \"q\"",
+      "issuedAt": 400,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "pL2OpNmOLaxIwgHttAlOeY5ftggjOLA_remb4QkfKz0qeNt3tb2Y0NzmUtOArdDHC3zKPE2OjBOzMLSH2tuXBw",
+      "signature": "jjL94VXXDb2lRKwHj_tR8HUWQC958oy6As9u977ao4Hk89ZRORgfq617IkPNuLoEbHsMDEwyyb3LfS1IXn_aCw"
+     }
+    ],
+    "followed": true
+   },
+   {
+    "hostId": "host-1",
+    "trustedFingerprint": "j0jh8sLOQY11o4Cg7fqgxQnGTdgiw0P-2GSZTVQ-tbU",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     }
+    ],
+    "followed": false
+   }
+  ],
+  "changed": [
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     }
+    ],
+    "changedAt": 100
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 300,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
+      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+     }
+    ],
+    "changedAt": 200
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 999,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     }
+    ],
+    "changedAt": null
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     },
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     }
+    ],
+    "changedAt": null
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDA"
+     }
+    ],
+    "changedAt": null
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDR"
+     }
+    ],
+    "changedAt": 200
+   },
+   {
+    "hostId": "host-2",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 200,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
+      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+     }
+    ],
+    "changedAt": null
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "handovers": [
+     {
+      "hostId": "host-1",
+      "issuedAt": 100,
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     }
+    ],
+    "changedAt": null
+   },
+   {
+    "hostId": "host-1",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "handovers": [],
+    "changedAt": null
+   }
+  ],
+  "verify": [
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "valid": true
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "valid": false
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"] ",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "valid": false
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArANDaFN9voHdCaUfwo4L\ny390ECTTq9L1/9lSVfO2aKjsOf99EiJp6uj0NyPke0F3HCKCf12znZd5p31Zy+n/\nrZQv55MjG8OTqCzW6MiOh183YOQKSO9inF/0tc7XMMrjbPtexe6aqL4GR0ExY39/\nfchISk/C/xUnrptPTENXXZx2t5ecR+Y6dp4MqTegbxLHr3EnPAgIZTIlxmhyEH3q\nND9GdiNsxZN4y9LliY0CI3w5QOqMi7Le0+i0ViB3cezioZ/CXqpY1i6SkuG1coNx\nzqH6QHu/YJbv4cioDzNsMaKxSfyu8KMTPnulfctPpcCvfT/G22EMDtWvj/j7IFcx\nvwIDAQAB\n-----END PUBLIC KEY-----\n",
+    "valid": false
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "not a key",
+    "valid": false
+   },
+   {
+    "signature": "",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "valid": false
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw==",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "valid": true
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0+3udnTuJVcWDc0ZGKRioJioXxvWJb+H8YG4y12Qfv2a/sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "valid": true
+   },
+   {
+    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\r\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\r\n-----END PUBLIC KEY-----\r\n",
+    "valid": true
+   }
+  ],
+  "statements": [
+   {
+    "handover": {
+     "hostId": "host-1",
+     "issuedAt": 100,
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+    },
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+   },
+   {
+    "handover": {
+     "hostId": "hôst- \"q\"",
+     "issuedAt": 400,
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "pL2OpNmOLaxIwgHttAlOeY5ftggjOLA_remb4QkfKz0qeNt3tb2Y0NzmUtOArdDHC3zKPE2OjBOzMLSH2tuXBw",
+     "signature": "jjL94VXXDb2lRKwHj_tR8HUWQC958oy6As9u977ao4Hk89ZRORgfq617IkPNuLoEbHsMDEwyyb3LfS1IXn_aCw"
+    },
+    "statement": "[\"codebot-host-key-handover-v1\",\"hôst- \\\"q\\\"\",400,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+   },
+   {
+    "handover": {
+     "hostId": "host-1",
+     "issuedAt": 1.5e+21,
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+    },
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",1.5e+21,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+   },
+   {
+    "handover": {
+     "hostId": "host-1",
+     "issuedAt": 0,
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
+     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+    },
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",0,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+   }
+  ]
+ }
+}

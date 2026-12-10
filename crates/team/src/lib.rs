@@ -35,3 +35,4 @@ pub mod service;
 pub mod egress;
 pub mod egress_link;
 pub mod client_events;
+pub mod client;

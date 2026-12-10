@@ -274,3 +274,34 @@ The Team API loopback server of the Tauri host is owned by SRV2 now: `crates/tea
 (`listen_loopback`, axum on 127.0.0.1) and `crates/host/src/api_server.rs` (`LoopbackTeamApi`, the `TeamHost`
 front plus the host's member routes). Some `host.rs` helpers became `pub` for it (`read_json`, `string_field`,
 `require_admin`, ...). Status and gaps: `srv2.md`.
+
+## TEAM-PROTO (2026-12-10): team-client for the main process
+
+The codec (v1..v10) was already complete (rounds 5-7). The API list for SRV2, SRV3 and TEAM-RTC is in
+`integration-health.md` (2026-12-10 TEAM-PROTO). New: `codebot_team::client`, the `@codebot/team-client` modules that
+`src/main` imports and that had no Rust copy. The renderer and the mobile app keep the TS package.
+
+| TS module (`packages/team-client/src`) | Rust (`crates/team/src/client/`) | Main-process user (Rust owner) |
+| --- | --- | --- |
+| `retry-operation-id.ts` | `retry_operation_id.rs` (`RetryOperationIds`) | remote workflow writes (SRV1) |
+| `ice-diagnostics.ts` | `ice_diagnostics.rs` | WebRTC transport (TEAM-RTC) |
+| `sync-profile.ts` | `sync_profile.rs` (`route_template`, `SyncProfiler`, global sink) | WebRTC transport, dev profile file |
+| `remote-recovery.ts` (main parts) | `remote_recovery.rs` (`is_safe_connection_error`, `remote_workspace_read_timeout`, `RequestDeadline`) | connection status (SRV1), WebRTC transport |
+| `host-key-handover.ts` + `verifyHostKeySignature` | `host_key_handover.rs` (follow, changed-at, statement, Ed25519 verify) | host directory (SRV1, gap 1) |
+
+Not ported, because a Rust copy exists: `focus-use` (`codebot_servers::manager`), `optionalHostKeyHandovers`
+(`codebot_account::remote_records`), routine-schedule/routines-once/routine-calendar (catalog, core), workflow and CRM
+decoding (workflow-app, app-catalog). Still TS only, waiting for their Rust user: `remote-directory`,
+`instance-transfer-copy`, `team-api-requests`, the notification and live-activity helpers (`agent-notifications`,
+`channel-notifications`, `push-notification-seal`, `live-activity-*`, `dynamic-island-coordinator`).
+
+Tests: `tests/ts/record-client.ts` (bun; writes `tests/fixtures/client.json` and the English text table
+`data/client-texts.json` from the i18n catalog; test keys are made on each run) and `tests/client.rs` (5 replays:
+retry ids with a fake clock, ICE details and routes, route templates and a profile scenario, safe connection texts,
+read timeouts and deadline timelines with fake timers, handover chains / changed-at / verify / statements).
+
+Known differences: `iceServerErrorDetail` cuts a surrogate pair at 120 units whole (TS keeps half); `verify` accepts
+only an Ed25519 SPKI PEM (Node also takes a private key PEM; hosts never send one).
+
+Run: `$OBC/tools/heavy.sh cargo test -p codebot-team --offline --test client`; record again:
+`$OBC/tools/heavy.sh bun crates/team/tests/ts/record-client.ts`.
