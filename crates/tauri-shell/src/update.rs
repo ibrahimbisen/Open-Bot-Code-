@@ -700,6 +700,11 @@ impl<B: Backend> Updates<B> {
         self.inner.status()
     }
 
+    /// `getDiagnostics()`: the last phases (`at`, `phase`, `errorCode`), oldest first.
+    pub fn diagnostics(&self) -> Vec<Value> {
+        self.inner.lock().history.clone()
+    }
+
     /// `setFeed(configured)`: a new update server.
     pub fn set_feed(&self, configured: bool) {
         self.inner.set_feed(configured);

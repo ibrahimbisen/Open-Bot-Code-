@@ -144,6 +144,35 @@ impl ShellEffects for Effects {
         blocking(move || app.opener().reveal_item_in_dir(path).map_err(|error| error.to_string())).await
     }
 
+    /// `updater.getStatus()` for the diagnostics file.
+    async fn update_status(&self) -> Result<Value, ServiceError> {
+        let native = self.app.try_state::<Arc<crate::native::Native>>().ok_or_else(ServiceError::not_ready)?;
+        serde_json::to_value(native.updates().status()).map_err(failed)
+    }
+
+    /// `updater.getDiagnostics()`.
+    async fn update_diagnostics(&self) -> Result<Value, ServiceError> {
+        let native = self.app.try_state::<Arc<crate::native::Native>>().ok_or_else(ServiceError::not_ready)?;
+        Ok(Value::Array(native.updates().diagnostics()))
+    }
+
+    /// `resources.diagnostics()`. The resource monitor is not ported: its sample fields are empty.
+    async fn resource_diagnostics(&self) -> Result<Value, ServiceError> {
+        Ok(json!({ "device": null, "sampleIntervalMs": 60_000, "lastSample": null, "lastStallProfile": null,
+            "today": null, "previousDay": null }))
+    }
+
+    /// `browser.listTabs()` (the browser's own channel, as the main window asks it).
+    async fn list_browser_tabs(&self) -> Result<Vec<Value>, ServiceError> {
+        let answer = crate::browser::call(&self.app, shell::MAIN_LABEL, "browser:list-tabs", &[]).await.map_err(failed)?;
+        Ok(answer.as_array().cloned().unwrap_or_default())
+    }
+
+    /// `browser.getControlState()`.
+    async fn browser_control_state(&self) -> Result<Value, ServiceError> {
+        crate::browser::call(&self.app, shell::MAIN_LABEL, "browser:get-control-state", &[]).await.map_err(failed)
+    }
+
     fn downloads_folder(&self) -> Option<PathBuf> {
         // The test mode never writes into the user's Downloads: the save folder of the test run, else none.
         if self.test_mode {
