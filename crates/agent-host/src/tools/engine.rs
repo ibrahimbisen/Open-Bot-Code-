@@ -71,9 +71,9 @@ fn table_failure(message: &str) -> PortResult {
     Ok(json!({ "ok": false, "message": format!("Error: {message}") }))
 }
 
-/// Registers the ports of scope `tools`. The Velm guard and the sidebar layout answer from the host. The host has no
-/// MCP gateway (redaction for agents masks no MCP value), no channel (`ids.channels` is empty) and no shared tables
-/// part yet: the `tables.*` ports fail as a not-ready app.
+/// Registers the ports of scope `tools`. The Velm guard, the sidebar layout and the channel ids answer from the host.
+/// The host has no MCP gateway (redaction for agents masks no MCP value) and no shared tables part yet: the
+/// `tables.*` ports fail as a not-ready app.
 pub fn register_ports(host: &Arc<AgentHost>) {
     let ports = host.ports();
     let weak = Arc::downgrade(host);
@@ -165,8 +165,15 @@ pub fn register_ports(host: &Arc<AgentHost>) {
             Ok(layout)
         });
     }
-    // The Rust host has no channel service yet (AGENT-TASKS): it knows no channel, as `lifecycle::sidebar_chat_ids`.
-    ports.answer(SCOPE, "ids.channels", |_| Ok(Value::Array(Vec::new())));
+    {
+        let with_host = with_host.clone();
+        // `channels.store.ids()`.
+        ports.answer(SCOPE, "ids.channels", move |_| {
+            let host = with_host()?;
+            let ids = crate::channels::store::store(&host).ids().map_err(|error| error.message)?;
+            Ok(json!(ids))
+        });
+    }
     for name in ["tables.list", "tables.query", "tables.execute", "tables.remove"] {
         let part = name.to_string();
         ports.answer(SCOPE, name, move |_| table_failure(&super::env::not_ready(&part).message()));

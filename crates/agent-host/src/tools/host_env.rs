@@ -311,13 +311,13 @@ impl ToolEnv for HostEnv {
     }
 
     // ------------------------------------------------------------------ channels and messaging
-    // The Rust host has no channel service and no messaging threads yet (AGENT-TASKS, MSG3): no thread is a channel
-    // task or an external chat there, and no channel turn or messaging-lane turn runs. These are the answers of the
-    // TypeScript stores for such a thread (as `lifecycle::sidebar_chat_ids`, which lists no channel).
-    fn channel_for_thread(&self, _thread_id: &str) -> Res<Option<String>> {
-        Ok(None)
+    /// `channels.store.channelForThread(threadId)` (AGENT-TASKS's channel store).
+    fn channel_for_thread(&self, thread_id: &str) -> Res<Option<String>> {
+        crate::channels::store::store(&self.host).channel_for_thread(thread_id).map_err(failed)
     }
 
+    /// `messaging.store.linkForThread(threadId)`. The Rust host has no messaging links yet (MSG3): no thread is an
+    /// external chat, the answer of the TS store without links.
     fn link_for_thread(&self, _thread_id: &str) -> Res<Option<Value>> {
         Ok(None)
     }
@@ -377,11 +377,10 @@ impl ToolEnv for HostEnv {
         Ok(self.host.memories().with(&self.host, |memories| memories.handle_tool(&call, agent_id, &redact, turn_unfinished)))
     }
 
-    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked. The Rust host has
-    /// no MCP gateway yet (AGENT-ATTN), so no MCP value is masked here; the process redactor still knows the secrets
-    /// that the app registered.
+    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked (AGENT-ATTN,
+    /// `service_parts::mcp`).
     fn redact_mcp_for_agent(&self, text: &str) -> Res<String> {
-        Ok(codebot_runtime::redaction::redact_secrets(text))
+        Ok(crate::service_parts::mcp::redact_for_agent(&self.host, text))
     }
 
     // ------------------------------------------------------------------ hooks (the turn route, the store)
