@@ -434,14 +434,21 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   `agent:edit-queued-message`, `agent:update-queued-message`, `agent:reorder-queue`).
 - Handle: `host.mailbox()`. Sync calls `with(|m| ..)` (never nested, never held across an await); the calls that wait
   for files take an `Io` (`Io::Spawn` on the agent thread; `Io::Inline` inside the synchronous runtime ports).
-- Start (RT-WIRE3): `host.mailbox().initialize(Io::Spawn).await` once the agent store has started, before the engines
-  run (`application-services.ts` 1430). `install_parts` calls `mailbox::install` (the app's redactor) and registers
-  the `turns` ports; AGENT-ENGINES calls `mailbox::ports::register_ports` / `mailbox::sync::register_ports` for drain
-  and boot.
-- Hooks other parts set: `set_task_open`, the store's `use_messaging_lane` / `use_task_runs_in_provider`,
-  `sync_state().set_thread_requests_changed`, `queue_state().set_channel_assignment` (AGENT-TASKS);
-  `sync_state().set_routines` (REV-BD); `sync_state().set_queue_hold`, `queue_state().set_schedule_drain`
-  (AGENT-ENGINES, AGENT-PROV). Unset hooks answer as an app without the part (no hold, no routine change, closed task).
+- Start: `startup.rs` calls `host.mailbox().initialize(Io::Spawn).await` once the agent store has started, before the
+  engines run (`application-services.ts` 1430). `install_parts` calls `mailbox::install` (the app's redactor) and
+  registers the `turns` ports; AGENT-ENGINES calls `mailbox::ports::register_ports` / `mailbox::sync::register_ports`
+  for drain and boot.
+- Hooks other parts set: `set_task_open`, `sync_state().set_thread_requests_changed`,
+  `queue_state().set_channel_assignment` (set by AGENT-TASKS in `threads::install`); the store's `use_messaging_lane`
+  (AGENT-TASKS, waits for the lanes) and `use_task_runs_in_provider` (the turns part, `turn-lifecycle.ts:539`), not set
+  yet; `sync_state().set_routines` (REV-BD, not set yet); `sync_state().set_queue_hold`,
+  `queue_state().set_schedule_drain` (set in `engine_routes/drain.rs`). Unset hooks answer as an app without the part
+  (no hold, no routine change, closed task).
+- AgentService methods from the mailbox (`mailbox/service.rs`, one forward each in `service.rs`, on the agent thread):
+  `prepare_attachments`, `prepare_imported_attachments` (`bytes` read with `lifecycle::inputs::byte_array`),
+  `prepare_voice_recording`, `discard_draft_attachment`, `resolve_attachment` (`{ path, mimeType, name }`),
+  `workflow_delivery`, `workflow_attachment_path`, `keep_workflow_picture`, `routine_run_turns`. Also
+  `queue_controls::wake_after_edit_hold(host, agent)` and `HostQueuePorts::new(host)` (for the steer's ports).
 - Restart activity: `mailbox::record_restart_activity` / `restart_activity_generation` (process-wide, like
   `restart-activity.ts`).
 - Known differences (no new outcome; each is one TypeScript can also have): the file work of `discardDraft` and
@@ -449,36 +456,41 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   that a hook asks for while one runs runs right after it; `updateQueuedMessage` finds its message again by id after
   the disk work (TypeScript keeps the object).
 - Proof: `tests/mailbox_store.rs` replays `tests/fixtures/mailbox-store.json` (`tools/record-mailbox-store.ts`, the
-  real `MailboxStore` on a real database): order, dedup and the gate, queue edits and saves, lifecycle and stops,
-  restart recovery (two restarts, an edit hold kept and expired), attachments, and races (a fast send during a slow one,
-  the same key twice, a delete block during a send, a save racing cancel, edit and update, a stop racing start, end and
-  cancel); each step's result or error, events, receipts, the stored rows as text and the files. It also checks the
-  decoders of the six queue channels.
-- Handoff (AGENT-MAILBOX, paused 2026-12-10):
-  - Done: the whole `src/mailbox/` port. The `mailbox-wip` feature and every cfg that used it are gone, and the
-    mailbox is always on (lib.rs MODULES/register, `install_parts`, host.rs). The lib compiled clean with the mailbox
-    on (the last check was before the cfg cleanup and wiring edits). The fixture was recorded:
-    `tests/fixtures/mailbox-store.json` (5 scenarios, 147 steps, plus decoders).
-  - Not yet verified: `cargo clippy -p codebot-agent-host --tests -- -D warnings` after the last edits. Also not yet
-    run: the replay tests `tests/mailbox_store.rs` (`the_rust_mailbox_replays_the_typescript_mailbox`,
-    `the_queue_channels_decode_as_electron_does`) and the unit test in `mailbox/channels.rs`.
+  real `MailboxStore` on a real database and a fake clock; 11 scenarios, 357 steps): order, dedup and the gate, queue
+  edits and saves, lifecycle and stops, restart recovery (two restarts, an edit hold kept and expired), attachments,
+  races; the migrations of existing data (legacy `mailbox.json` v1 and v2 with a BOM, old keys renamed, the backup made
+  with mode 600 or an older one kept, drafts kept or cleared; an unreadable, a corrupt (all or nothing) and an empty
+  file; stored rows normalized, unreadable rows skipped but kept in the database); retries (markRunning twice,
+  requeue after restart, refused, plan continuations, steering, failed requests answered, idempotency keys forgotten
+  and across a restart, block/block/release); tasks (moveToTask, taskWork, lanes, returnTaskAnswers,
+  deleteTaskMessages). Each step's result or error, events, receipts, the stored rows as text and the files. It also
+  checks the decoders of the six queue channels. The recorder masks the `saveHash` values (they hash raw ids) and
+  sizes files with the folder as `<root>`, and formats the fixture with biome (as the pre-commit hook does); two
+  recordings in a row are byte-identical. Known deviation in the
+  harness: `userData/` shows 755 (codebot-db sets it to 0700; AGENT-STORE's request to the codebot-db owner).
+- Handoff (AGENT-MAILBOX, 2026-12-10, resumed):
+  - Done: the replay is green (see Proof); it found and fixed four places that read the sender's kind from the wrong
+    value (`ops.rs`: `senderMember` and `requesterIds` were never stored, a voice draft was always refused, an agent's
+    answer never got its messaging return). The AgentService methods above. Commits c31155fa1, 6b72a88f8,
+    4ecd2ac5f. Clippy `--all-targets -D warnings` was clean at 04:29 (with the service methods); later runs stop at
+    other streams' errors (`analytics.rs`, `channels/*`, `providers/acp_client.rs`), so the later test-harness edits
+    (`Started`, `without_root`) are not linted yet.
+  - Tests (through `$OBC/tools/heavy.sh`, after `. $OBC/tools/env.sh` for biome):
+    `bun crates/agent-host/tools/record-mailbox-store.ts` (rewrites the fixture; run twice and `cmp`),
+    `cargo test -p codebot-agent-host --test mailbox_store` (2 passed), `cargo test -p codebot-agent-host --lib --
+    mailbox::` (14 passed), `cargo clippy -p codebot-agent-host --all-targets -- -D warnings`.
   - Next, in order:
-    1. Run clippy with `--tests` and fix anything in `src/mailbox/*`, `tests/mailbox_store.rs`, or the cfg-cleaned
-       functions in status.rs, reads.rs, providers/failover.rs and providers/agent_update.rs.
-    2. Run `cargo test -p codebot-agent-host --test mailbox_store` and fix the parity differences in Rust (never in
-       the fixture).
-    3. Run `git add` on the new files: src/mailbox/, tools/record-mailbox-store.ts, tests/mailbox_store.rs,
-       tests/fixtures/mailbox-store.json.
-    4. Tell AGENT-STORE and AGENT-TASKS that the mailbox is always on.
-    5. Tell AGENT-ENGINES, AGENT-PROV and AGENT-STORE about the cfg cleanup in their files.
-    6. Add a recorder for the queue channels through `QueueControls` and `MailboxSync` (emitQueue events and edit-hold
-       wakes).
-  - Open requests:
-    - RT-WIRE3: call `host.mailbox().initialize(Io::Spawn).await` at host start.
-    - AGENT-TASKS: set the hooks listed above.
-    - REV-BD: set `sync_state().set_routines`.
-    - AGENT-ENGINES: set `set_queue_hold` and `set_schedule_drain`.
-    - Owner of `crates/runtime/src/redaction.rs`: `Redactor` now derives `Clone` (noted in integration-health.md).
+    1. A host-level recording of the queue channels through `QueueControls` and `MailboxSync` (emitQueue events,
+       edit-hold wakes) and its replay.
+    2. The steer's host ports (`codebot_runtime::queue_controls::steer::SteerPorts`, about 37 methods over the
+       mailbox, providers, conversation, routines and tasks; AGENT-ENGINES puts them with the queue controls, the split
+       puts `agent:steer-queued-message` with RT-WIRE3: agree who writes them). Its `live_voice_relayed` is
+       `live_voice::live_voice_relayed`.
+    3. `stop_workflow_delivery` and `turn_answer` once RT-WIRE3 has `interrupt` and the turn reads (or hand them
+       over).
+  - Open requests (integration-health.md, section AGENT-MAILBOX): AGENT-TASKS / the turns part: the two store hooks
+    above. REV-BD: `set_routines`; the attachment channels can use the methods above. AGENT-ENGINES: the mailbox seams in
+    `limits.rs` (mapping given). codebot-db owner: the 0700 user data folder.
 
 ## Drain, boot and threads routes (AGENT-ENGINES): handoff
 
