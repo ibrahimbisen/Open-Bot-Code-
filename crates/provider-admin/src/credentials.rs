@@ -207,9 +207,9 @@ impl ProviderCredentialStore {
 
     /// `clear(provider)`.
     pub fn clear(&self, provider: &str) -> Result<()> {
-        let missing = self.status(provider)? == KeyStatus::Missing;
         self.edit(|keys, _| {
-            if missing {
+            // As TS: the status is read inside the write permit, so a change that is being written counts.
+            if self.status(provider)? == KeyStatus::Missing {
                 return Ok(false);
             }
             delete(keys, provider);
