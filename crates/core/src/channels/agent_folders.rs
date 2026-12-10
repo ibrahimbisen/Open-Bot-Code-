@@ -10,6 +10,7 @@
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
 use codebot_app_services::ServiceError;
+use codebot_bridge::protocol::RpcError;
 use codebot_bridge::server::Registry;
 use codebot_workspace_app::agent_folders::{AgentFolders, AgentFoldersConfig};
 use codebot_workspace_app::ports::{FolderPicker, MemberFolders, ProjectContexts};
@@ -43,6 +44,21 @@ pub const GROUP: Group = Group {
 fn register(registry: &mut Registry, context: &Context) {
     let folders = context.shared(|context| AgentFolders::build(config(context)));
     codebot_workspace_app::agent_folders::register(registry, &folders);
+    install_remote_explorer(context);
+}
+
+/// The explorer's branch for another server (review RP-013): the scoped `explorer:*` calls whose `serverId` is not
+/// `local` go to that server's team API (`codebot_workspace_app::explorer_remote`). The explorer has no group module
+/// (its channels are in `domain_endpoints::RENDERER_METHODS`), so the folder group of the same owner installs it on the
+/// core's workspace. The shell lets such a call through when `routes_remote` names the channel.
+fn install_remote_explorer(context: &Context) {
+    let services = context.services.clone();
+    context.core.workspace.set_remote_explorer(Arc::new(move |method, params| {
+        let services = services.clone();
+        Box::pin(async move {
+            codebot_workspace_app::explorer_remote::call(&services, &method, &params).await.map_err(RpcError::from)
+        })
+    }));
 }
 
 fn config(context: &Context) -> AgentFoldersConfig {
