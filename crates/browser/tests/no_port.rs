@@ -120,16 +120,19 @@ async fn no_listening_port_belongs_to_the_agents_browser() {
     let started = next_event(&mut rx, "browser.started", 10_000).await.expect("browser.started");
     let pid = started["pid"].as_u64().expect("pid") as u32;
     let id = tab["tabId"].clone();
-    host.handle("navigate", json!({"tabId": id, "url": format!("http://127.0.0.1:{port}/basic.html"), "waitUntil": "load"}))
+    host.handle("navigate", json!({"tabId": id, "url": format!("http://127.0.0.1:{port}/01-form.html"), "waitUntil": "load"}))
         .await
         .unwrap();
-    // The features that used the port before all work over the pipe: a page, a screenshot, the live view.
-    let shot = host.handle("screenshot", json!({"tabId": id, "format": "png"})).await.unwrap();
-    assert!(shot["data"].as_str().is_some_and(|d| d.len() > 100), "{shot}");
-    host.handle("screencastStart", json!({"tabId": id})).await.unwrap();
-    assert!(next_event(&mut rx, "screencast.frame", 10_000).await.is_some() || true);
+    // The features that used the port before all work over the pipe: a page, its snapshot, a screenshot, the live view.
     let snapshot = host.handle("snapshot", json!({"tabId": id})).await.unwrap();
-    assert!(snapshot.to_string().len() > 10);
+    assert!(snapshot.to_string().contains("textbox") || snapshot.to_string().contains("button"), "{snapshot}");
+    let shot = host.handle("screenshot", json!({"tabId": id, "format": "png"})).await.unwrap();
+    assert!(shot["data"].as_str().is_some_and(|d| d.starts_with("iVBOR")), "{shot}");
+    host.handle("screencastStart", json!({"tabId": id})).await.unwrap();
+    host.handle("navigate", json!({"tabId": id, "url": format!("http://127.0.0.1:{port}/anim.html"), "waitUntil": "load"}))
+        .await
+        .unwrap();
+    assert!(next_event(&mut rx, "screencast.frame", 10_000).await.is_some(), "the live view gets frames");
 
     assert_eq!(browser_listeners(pid).unwrap(), Vec::<u32>::new(), "a process of the agents' browser listens on TCP");
     assert!(!profile.join("DevToolsActivePort").exists(), "no DevTools port was opened");

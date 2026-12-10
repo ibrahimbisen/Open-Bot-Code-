@@ -119,6 +119,12 @@ pub struct BridgeLink {
     answer_timeout: Duration,
 }
 
+/// Equal secrets, compared in a time that does not depend on where they differ (the port is open to every local
+/// program, so the token must not leak through timing).
+fn same_secret(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
 impl BridgeLink {
     pub async fn start(events: mpsc::Sender<Value>) -> Res<Arc<BridgeLink>> {
         Self::start_with(events, ANSWER_TIMEOUT).await
@@ -165,7 +171,7 @@ impl BridgeLink {
                     let text = String::from_utf8_lossy(&line).to_string();
                     let mut parts = text.trim_end().split(' ');
                     let (Some(t), Some(id), None) = (parts.next(), parts.next(), parts.next()) else { return };
-                    if t != tok {
+                    if !same_secret(t.as_bytes(), tok.as_bytes()) {
                         return;
                     }
                     let waiter = w.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
@@ -244,6 +250,13 @@ pub fn refuse_from_params(link: &BridgeLink, p: &Value) -> Res<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_token_must_match_in_full() {
+        assert!(same_secret(b"0a1b", b"0a1b"));
+        assert!(!same_secret(b"0a1b", b"0a1c") && !same_secret(b"0a1b", b"0a1") && !same_secret(b"", b"0"));
+        assert!(same_secret(b"", b""));
+    }
 
     #[test]
     fn target_hosts() {
