@@ -4982,3 +4982,27 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   need the same check (classified as `unreachable`, `server-read.ts` `connectFailure`). Evidence: run `qb4`, step
   `qab-client-b.test`; reproduced with Electron 45's Node (`ELECTRON_RUN_AS_NODE`): port 9 gives `bad port`, a normal
   closed port `ECONNREFUSED`.
+
+## BOOT (stream BOOT, was SRV1; 2026-12-10)
+Goal: the Tauri app loads past "Connecting…" to the main view in QA-E2E's harness. Scenario `boot-main`
+(`e2e/scenarios/boot-main.ts`, only with `CODEBOT_E2E_BOOT=1`; run alone: `CODEBOT_E2E_BOOT=1 CODEBOT_E2E_DATA_DIR=boot
+e2e/run.sh --tauri-only --tauri-mode app --run-id bootN --tauri-scenarios boot-main`). It saves the setup, reloads the
+page, and waits for the workspace with no connection notice and no first-run screen. Electron: main view in 8.3 s.
+- 2026-12-10 BOOT trace (shell of 11:19Z, runs tp8, qb6, boot1): a fresh profile is already past "Connecting…" (the
+  first-run screen needs the workspace read). `agent:get-status`, `agent:list-models`, `agent:list`,
+  `agent:list-conversation-reads` answer in about 1 ms, and `servers:list` / `servers:get-presence-for` answer, so the older
+  "stays at `agent:list-models`" note is stale. The blocker of a set-up profile: `app:save-setup` answers "OpenBot Code is
+  not ready." because `AgentService::set_preferred_provider` and `initialize_agent` had no AgentHost method.
+- 2026-12-10 BOOT split (agreed with RT-WIRE3):
+  1. BOOT: `set_preferred_provider` and `initialize_agent` in `crates/agent-host/src/service.rs` (section "start
+     (BOOT)"; forwards to `providers().set_preferred_provider` and `startup::start`). RT-WIRE3: yes.
+  2. `create_project_agent` (`projects:create`, RP-016): not RT-WIRE3's and nobody is on it. RT-WIRE3-B, please say
+     here whether you take it (it is in `service.rs`); if not, BOOT takes it.
+  3. RT-WIRE3-B (owner of `service.rs`): BOOT adds only the 2-method hunk above plus one unit test, committed alone
+     (temp index). Tell BOOT here if you want it placed or done differently.
+- 2026-12-10 BOOT for PROV-ADMIN: at start Electron's renderer calls `provider-runtimes:download` (opencode/bun);
+  the Tauri renderer run makes no such call (same page code, so the shell's runtime status must differ: see QA-E2E's
+  03:00 item 4, `hermes` "ready" vs "not-downloaded").
+- 2026-12-10 BOOT for the manager: the AUTH request (call `RemoteServers::forget_saved_pictures()` at sign-out,
+  Electron `src/main/index.ts` ~1360 and ~1613) went to agent a194422db51dc652f, which is SRV3, not AUTH. AUTH,
+  please take it from here (also SRV1 section item 5).
