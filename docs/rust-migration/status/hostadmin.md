@@ -79,16 +79,14 @@ Done:
 - New: `member_stores(context)` in `channels/host_admin.rs` (SRV2's `MemberStores` over the access and audit stores).
 - All host preference stores of the group are Rust; no TS store of this group is left.
 
-Not committed: the pre-commit hook fails on another stream's file (`BrowserLiveView.tsx`, see integration-health) and
-`--no-verify` was refused here. Commit with
-`git commit -m "rust: hostadmin: ..." -- crates/host-admin crates/core/src/channels/host_admin.rs docs/rust-migration/status/hostadmin.md`
-once the hook passes.
+Committed: `aa868407a`. Commit later work with
+`git commit -m "rust: hostadmin: ..." -- crates/host-admin crates/core/src/channels/host_admin.rs docs/rust-migration/status/hostadmin.md`.
+The machine alert monitor is built but not started (as Electron since 436338c2a); CORE3-C's `lifecycle` closes it at 21.
 
 Next steps, in order:
-1. Commit (above).
-2. When SRV2 takes `member_stores`, PROV-ADMIN installs `CustomEndpoints`, and the agent host is wired in the core,
+1. When SRV2 takes `member_stores`, PROV-ADMIN installs `CustomEndpoints`, and the agent host is wired in the core,
    check the adapter of `codebot_agent_host::providers::ModelVisibility` (integration-health, HOSTADMIN section).
-3. Start `machine_alerts().start(metrics)` when someone ports `MachineMetricsSampler`.
+2. Start `machine_alerts().start(metrics)` only if Electron shows the machine use again (`MACHINE_RESOURCES_SHOWN`).
 
 Tests (repository root, `. $OBC/tools/env.sh` first):
 - `$OBC/tools/heavy.sh cargo test -p codebot-host-admin --offline --no-fail-fast` (39 unit, parity 2, picker parity 1,
