@@ -23,8 +23,8 @@ pub const TEST_MODE_ENV: &str = "CODEBOT_SHELL_TEST";
 /// is in use and not take the focus: every window is made hidden and unfocused, [`present`] does not show or focus a
 /// window, no tray icon is made, on macOS the app has no Dock icon and its start does not take the focus from the
 /// active app (`main.rs`: `ActivationPolicy::Accessory` and `activate_ignoring_other_apps(false)`, both given to the
-/// event loop before it runs), and the `SPIKE_EVAL_FILE` script runs once, when the main page has finished loading
-/// (not after a fixed 8 s). The script must wait for the app state that it needs itself. With
+/// event loop before it runs), and the `SPIKE_EVAL_FILE` script runs when the main page has finished loading, again
+/// after every later load (not after a fixed 8 s). The script must wait for the app state that it needs itself. With
 /// `CODEBOT_SHELL_TEST_RENDER=1` too, the windows render while nobody sees them, and the harness can take snapshots
 /// (`test_render`).
 pub fn test_mode() -> bool {
@@ -37,8 +37,9 @@ pub fn test_mode_from(value: Option<&str>) -> bool {
     value.is_some_and(|value| ["1", "true", "on", "yes"].contains(&value.trim().to_ascii_lowercase().as_str()))
 }
 
-/// The `SPIKE_EVAL_FILE` script of the test mode: given out once, for the first finished load of an app page (not
-/// `about:`).
+/// The `SPIKE_EVAL_FILE` script of the test mode: given out at every finished load of an app page (not `about:`),
+/// so that the harness's page driver starts again in a page that was reloaded (the old page's driver is gone; the
+/// step server takes the newest poller). Only the test mode gives a script ([`eval_script`]).
 pub struct EvalOnLoad(Mutex<Option<PathBuf>>);
 
 impl EvalOnLoad {
@@ -48,11 +49,20 @@ impl EvalOnLoad {
 
     /// The script to run now, if any.
     pub fn take_for(&self, event: PageLoadEvent, url: &tauri::Url) -> Option<PathBuf> {
-        if !matches!(event, PageLoadEvent::Finished) || url.scheme() == "about" {
+        self.script_for(matches!(event, PageLoadEvent::Finished), url)
+    }
+
+    fn script_for(&self, finished: bool, url: &tauri::Url) -> Option<PathBuf> {
+        if !finished || url.scheme() == "about" {
             return None;
         }
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
+}
+
+/// The page script of the harness: `SPIKE_EVAL_FILE`, and only in the test mode (`test`). Never in a normal run.
+pub fn eval_script(test: bool, file: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    file.filter(|_| test).map(PathBuf::from)
 }
 
 /// Runs the script file in `window` (test hook for measurements, screenshots and the end-to-end harness).
@@ -99,7 +109,7 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // Its place and size: the saved bounds back on their display, else 1200x820 on the pointer's display (`features`).
     let builder = crate::features::main_window_builder(app, builder(app, MAIN_LABEL, "").title("OpenBot Code"));
     // Test mode: the `SPIKE_EVAL_FILE` script runs when the main page has finished loading.
-    let script = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| test_mode()).map(PathBuf::from);
+    let script = eval_script(test_mode(), std::env::var_os("SPIKE_EVAL_FILE"));
     let builder = match script {
         Some(path) => {
             let pending = EvalOnLoad::new(Some(path));
@@ -448,5 +458,32 @@ mod tests {
             assert!(!listens_in_app_window(&EventTarget::WebviewWindow { label: label.into() }), "{label}");
         }
         assert!(!listens_in_app_window(&EventTarget::App));
+    }
+}
+
+#[cfg(test)]
+mod eval_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_script_is_off_without_the_test_mode() {
+        let file = Some(std::ffi::OsString::from("/tmp/steps.js"));
+        assert_eq!(eval_script(false, file.clone()), None);
+        assert_eq!(eval_script(true, file), Some(PathBuf::from("/tmp/steps.js")));
+        assert_eq!(eval_script(true, None), None);
+        assert!(!test_mode_from(None));
+        assert!(!test_mode_from(Some("0")));
+    }
+
+    #[test]
+    fn the_page_script_runs_at_every_finished_app_load() {
+        let pending = EvalOnLoad::new(Some(PathBuf::from("steps.js")));
+        let app: tauri::Url = "tauri://localhost/index.html?mode=app".parse().unwrap();
+        let blank: tauri::Url = "about:blank".parse().unwrap();
+        assert_eq!(pending.script_for(false, &app), None);
+        assert_eq!(pending.script_for(true, &blank), None);
+        assert_eq!(pending.script_for(true, &app), Some(PathBuf::from("steps.js")));
+        assert_eq!(pending.script_for(true, &app), Some(PathBuf::from("steps.js")));
+        assert_eq!(EvalOnLoad::new(None).script_for(true, &app), None);
     }
 }
