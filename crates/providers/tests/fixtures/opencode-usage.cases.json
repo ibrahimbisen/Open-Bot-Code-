@@ -1,0 +1,1260 @@
+{
+  "usage": [
+    {
+      "name": "{\"usage\":{\"rolling\":{\"percent\":12.5,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"rolling\":{\"percent\":12.5,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": {
+              "usedPercent": 12.5,
+              "windowDurationMins": 300,
+              "resetsAt": 1772323200
+            },
+            "secondary": null
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"rolling\":{\"percent\":150,\"resetsAt\":null},\"weekly\":{\"percent\":-3,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"rolling\":{\"percent\":150,\"resetsAt\":null},\"weekly\":{\"percent\":-3,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": {
+              "usedPercent": 100,
+              "windowDurationMins": 300,
+              "resetsAt": null
+            },
+            "secondary": {
+              "usedPercent": 0,
+              "windowDurationMins": 10080,
+              "resetsAt": 1772323200
+            }
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"weekly\":{\"percent\":40,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":60,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"weekly\":{\"percent\":40,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":60,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": null,
+            "secondary": {
+              "usedPercent": 60,
+              "windowDurationMins": 43200,
+              "resetsAt": 1775001600
+            }
+          },
+          "tertiary": {
+            "usedPercent": 40,
+            "windowDurationMins": 10080,
+            "resetsAt": 1772323200
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"weekly\":{\"percent\":70,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":60,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"weekly\":{\"percent\":70,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":60,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": null,
+            "secondary": {
+              "usedPercent": 70,
+              "windowDurationMins": 10080,
+              "resetsAt": 1772323200
+            }
+          },
+          "tertiary": {
+            "usedPercent": 60,
+            "windowDurationMins": 43200,
+            "resetsAt": 1775001600
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"weekly\":{\"percent\":100,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"},\"monthly\":{\"percent\":100,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"weekly\":{\"percent\":100,\"resetsAt\":\"2026-04-01T00:00:00.000Z\"},\"monthly\":{\"percent\":100,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": null,
+            "secondary": {
+              "usedPercent": 100,
+              "windowDurationMins": 10080,
+              "resetsAt": 1775001600
+            }
+          },
+          "tertiary": {
+            "usedPercent": 100,
+            "windowDurationMins": 43200,
+            "resetsAt": 1772323200
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"weekly\":{\"percent\":100,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":100}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"weekly\":{\"percent\":100,\"resetsAt\":\"2026-03-01T00:00:00.000Z\"},\"monthly\":{\"percent\":100}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": null,
+            "secondary": {
+              "usedPercent": 100,
+              "windowDurationMins": 43200,
+              "resetsAt": null
+            }
+          },
+          "tertiary": {
+            "usedPercent": 100,
+            "windowDurationMins": 10080,
+            "resetsAt": 1772323200
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"monthly\":{\"percent\":5,\"resetsAt\":\"not a date\"}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"monthly\":{\"percent\":5,\"resetsAt\":\"not a date\"}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": null,
+            "secondary": {
+              "usedPercent": 5,
+              "windowDurationMins": 43200,
+              "resetsAt": null
+            }
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"rolling\":{\"percent\":\"5\"},\"weekly\":[],\"monthly\":null}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"rolling\":{\"percent\":\"5\"},\"weekly\":[],\"monthly\":null}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":{\"rolling\":{\"percent\":1,\"resetsAt\":7}}}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":{\"rolling\":{\"percent\":1,\"resetsAt\":7}}}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": {
+            "limitId": "opencode",
+            "primary": {
+              "usedPercent": 1,
+              "windowDurationMins": 300,
+              "resetsAt": null
+            },
+            "secondary": null
+          },
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{\"usage\":[]}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{\"usage\":[]}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "{}",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{}"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "[]",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "[]"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "null",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "null"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "unauthorized",
+      "replies": {
+        "k": {
+          "status": 401
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "forbidden",
+      "replies": {
+        "k": {
+          "status": 403,
+          "body": "nope"
+        }
+      },
+      "result": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      }
+    },
+    {
+      "name": "server error",
+      "replies": {
+        "k": {
+          "status": 500,
+          "body": "x"
+        }
+      },
+      "result": {
+        "error": "OpenCode Go usage returned HTTP 500."
+      }
+    },
+    {
+      "name": "not found",
+      "replies": {
+        "k": {
+          "status": 404
+        }
+      },
+      "result": {
+        "error": "OpenCode Go usage returned HTTP 404."
+      }
+    },
+    {
+      "name": "bad json",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": "{oops"
+        }
+      },
+      "result": {
+        "error": "JSON Parse error: Expected '}'"
+      }
+    },
+    {
+      "name": "empty body",
+      "replies": {
+        "k": {
+          "status": 200,
+          "body": ""
+        }
+      },
+      "result": {
+        "error": "Unexpected end of JSON input"
+      }
+    },
+    {
+      "name": "network",
+      "replies": {
+        "k": {
+          "fail": "fetch failed"
+        }
+      },
+      "result": {
+        "error": "fetch failed"
+      }
+    }
+  ],
+  "keys": [
+    {
+      "name": "nothing",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-tktWR0"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "go key in auth",
+      "auth": "{\"opencode-go\":{\"type\":\"api\",\"key\":\" go1 \"}}",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-EWl3Jg"
+      },
+      "tried": ["go1"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "env key",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-bc668s",
+        "OPENCODE_API_KEY": " envkey "
+      },
+      "noDb": true,
+      "folderRelative": true,
+      "tried": ["envkey"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "auth go wins over env",
+      "auth": "{\"opencode-go\":{\"type\":\"api\",\"key\":\"go1\"}}",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-aPaavR",
+        "OPENCODE_API_KEY": "envkey"
+      },
+      "noDb": true,
+      "folderRelative": true,
+      "tried": ["go1"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "console in auth",
+      "auth": "{\"opencode\":{\"type\":\"api\",\"key\":\"c1\",\"metadata\":{\"server\":\"https://opencode.ai/console/\"}},\"opencode-go\":{\"type\":\"oauth\",\"key\":\"x\"}}",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-mCpwF6"
+      },
+      "tried": ["c1"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "console in auth, other server",
+      "auth": "{\"opencode\":{\"type\":\"api\",\"key\":\"c1\",\"metadata\":{\"server\":\"https://example.com/console\"}}}",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-qDtKQA"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "console in auth, metadata not record",
+      "auth": "{\"opencode\":{\"type\":\"api\",\"key\":\"c2\",\"metadata\":[1]}}",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-TSsUWI"
+      },
+      "tried": ["c2"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "console in auth, server path",
+      "auth": "{\"opencode\":{\"type\":\"api\",\"key\":\"c3\",\"metadata\":{\"server\":\"HTTPS://OpenCode.ai:443/console//?x=1\"}}}",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-vpzKDC"
+      },
+      "tried": ["c3"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "auth not json",
+      "auth": "{",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-LjnCWf",
+        "OPENCODE_API_KEY": "e"
+      },
+      "noDb": true,
+      "folderRelative": true,
+      "tried": ["e"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "auth array",
+      "auth": "[1]",
+      "noDb": true,
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-ZPE23T"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "inline auth",
+      "auth": "{\"opencode-go\":{\"type\":\"api\",\"key\":\"file\"}}",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-PSzCc0",
+        "OPENCODE_AUTH_CONTENT": "{\"opencode-go\":{\"type\":\"api\",\"key\":\"inline\"}}"
+      },
+      "credentials": [["1", "opencode", "{\"type\":\"key\",\"key\":\"dbkey\"}", 1, 5]],
+      "folderRelative": true,
+      "tried": ["inline"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "dbkey",
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db console key",
+      "credentials": [
+        ["1", "opencode", "{\"type\":\"key\",\"key\":\"old\"}", 1, 1],
+        ["2", "opencode", "{\"type\":\"key\",\"key\":\" newer \"}", 1, 9],
+        ["3", "opencode", "{\"type\":\"key\",\"key\":\"inactive\"}", 0, 99],
+        ["4", "opencode-go", "{\"type\":\"key\",\"key\":\"go-db\"}", 1, 1]
+      ],
+      "auth": "{\"opencode-go\":{\"type\":\"api\",\"key\":\"go1\"},\"opencode\":{\"type\":\"api\",\"key\":\"newer\"}}",
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-4knpGk"
+      },
+      "tried": ["newer", "go1"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "newer",
+        "opencode-go": "go-db",
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db console key other server",
+      "credentials": [
+        [
+          "1",
+          "opencode",
+          "{\"type\":\"key\",\"key\":\"srv\",\"metadata\":{\"server\":\"https://elsewhere.dev\"}}",
+          1,
+          1
+        ]
+      ],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-9zsn7v"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "srv",
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db active ordering",
+      "credentials": [
+        ["a", "opencode", "{\"type\":\"key\",\"key\":\"one\"}", 1, 9],
+        ["b", "opencode", "{\"type\":\"key\",\"key\":\"two\"}", 2, 1],
+        ["c", "opencode", "{\"type\":\"key\",\"key\":\"three\"}", null, 50]
+      ],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-VDAYZx"
+      },
+      "tried": ["two"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "two",
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db bad values",
+      "credentials": [
+        ["a", "opencode", "{not json", 1, 9],
+        ["b", "opencode-go", "{\"type\":\"api\",\"key\":\"x\"}", 1, 1],
+        ["c", "anthropic", "{\"type\":\"oauth\"}", 1, 1]
+      ],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-Quhz5Q"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": true,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db metadata null",
+      "credentials": [["a", "opencode", "{\"type\":\"key\",\"key\":\"mn\",\"metadata\":null}", 1, 1]],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-Knkaal"
+      },
+      "tried": ["mn"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "mn",
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db metadata array",
+      "credentials": [["a", "opencode", "{\"type\":\"key\",\"key\":\"ma\",\"metadata\":[]}", 1, 1]],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-hTqYhB"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db blank key",
+      "credentials": [["a", "opencode", "{\"type\":\"key\",\"key\":\"  \"}", 1, 1]],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-Nldykz"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db custom file",
+      "dbFile": "other.db",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-PkHHgS",
+        "OPENCODE_DB": "other.db"
+      },
+      "credentials": [["a", "opencode", "{\"type\":\"key\",\"key\":\"custom\"}", 1, 1]],
+      "folderRelative": true,
+      "tried": ["custom"],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": true,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": "custom",
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "db memory",
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-eMdnT0",
+        "OPENCODE_DB": ":memory:"
+      },
+      "credentials": [["a", "opencode", "{\"type\":\"key\",\"key\":\"mem\"}", 1, 1]],
+      "folderRelative": true,
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "provider keys in auth",
+      "auth": "{\"anthropic\":{\"type\":\"oauth\"},\"openai\":{\"key\":1},\"google\":\"x\",\"\":{\"type\":\"\"}}",
+      "credentials": [["a", "openrouter", "{}", 1, 1], ["b", "mistral", "{}", 0, 1]],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-KiBrDp"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": true,
+        "openai": false,
+        "google": false,
+        "": true,
+        "openrouter": true,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": null,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    },
+    {
+      "name": "messages",
+      "credentials": [],
+      "messages": [
+        ["s1", 1, "{\"error\":{\"type\":\"provider.auth\",\"status\":401}}"],
+        ["s1", 2, "{\"error\":{\"type\":\"provider.auth\",\"status\":403.5}}"],
+        ["s2", 5, "{\"error\":{\"type\":\"provider.auth\",\"status\":401}}"],
+        ["s2", 6, "{\"error\":{\"type\":\"other\",\"status\":401}}"],
+        ["s3", 1, "{\"error\":{\"type\":\"provider.auth\",\"status\":\"401\"}}"],
+        ["s4", 1, 42],
+        ["s5", 1, "nope"]
+      ],
+      "folderRelative": true,
+      "env": {
+        "XDG_DATA_HOME": "/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/opencode-usage-rec-CN7FH7/case-fOVgeI"
+      },
+      "tried": [],
+      "usage": {
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      "has": {
+        "anthropic": false,
+        "openai": false,
+        "google": false,
+        "": false,
+        "openrouter": false,
+        "mistral": false,
+        "opencode": false,
+        "constructor": false
+      },
+      "refusals": {
+        "s1": 403.5,
+        "s2": null,
+        "s3": null,
+        "s4": null,
+        "s5": null,
+        "missing": null
+      },
+      "stored": {
+        "opencode": null,
+        "opencode-go": null,
+        "anthropic": null
+      }
+    }
+  ]
+}

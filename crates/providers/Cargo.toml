@@ -28,6 +28,8 @@ codebot-workflows = { path = "../workflows" }
 ureq = "3.6"
 # REV-RT: lines from Node or Python CLIs with a lone UTF-16 surrogate escape (`JSON.parse` reads them; serde_json does not).
 codebot-line-json = { path = "../line-json" }
+# CLIENT: the read-only reads of OpenCode's `opencode.db` (`opencode_usage`). Same version as the other crates.
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [[bin]]
 name = "provider-probe"
