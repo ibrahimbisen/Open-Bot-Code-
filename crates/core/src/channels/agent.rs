@@ -47,7 +47,6 @@ pub const GROUP: Group = Group {
         // channels (AGENT-TASKS)
         "agent:channels:read", // RT-WIRE3-B
         "agent:channels:list", // GAPS2 (markdown preview port, channel_store parity)
-        "agent:channels:list", // GAPS2 (markdown preview port, channel_store parity)
         "agent:channels:delete", // GAPS2 (channel_store parity, service-delete-channel)
         "agent:channels:delete-message", // GAPS2 (channel_store parity)
         "agent:channels:set-image", // GAPS2
