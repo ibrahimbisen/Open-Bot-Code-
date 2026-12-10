@@ -2982,4 +2982,4 @@ request with tests, and moves it to "Served" with the files it changed and the t
      the walk can check the attachment pickers. Until then the walk does not click file inputs in the shell.
   3. FYI, no change asked: files from the panel have no path (`webUtils.getPathForFile` is "" for them, only drops are
      recorded), so attachments picked this way go to `importAttachments` as bytes (`data`) and not as `paths` as in
-     Electron. The import works; the stored attachment is the same.
+     Electron. The preload handles both forms; not yet checked end to end in the shell.
