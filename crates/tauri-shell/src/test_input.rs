@@ -291,7 +291,15 @@ mod macos {
         let number = window.windowNumber();
         let down = key_event(NSEventType::KeyDown, number, chars, code, modifiers).ok_or("No key event.")?;
         let up = key_event(NSEventType::KeyUp, number, chars, code, modifiers).ok_or("No key event.")?;
-        if !(modifiers.contains(&Modifier::Meta) && view.performKeyEquivalent(&down)) {
+        // As AppKit routes a ⌘ key: the views (a wry child web view answers NO), then the main menu, then keyDown.
+        let taken = modifiers.contains(&Modifier::Meta)
+            && (view.performKeyEquivalent(&down)
+                || objc2::MainThreadMarker::new().is_some_and(|mtm| {
+                    objc2_app_kit::NSApplication::sharedApplication(mtm)
+                        .mainMenu()
+                        .is_some_and(|menu| menu.performKeyEquivalent(&down))
+                }));
+        if !taken {
             view.keyDown(&down);
         }
         view.keyUp(&up);

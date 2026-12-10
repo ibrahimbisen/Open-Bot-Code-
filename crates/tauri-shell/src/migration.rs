@@ -530,12 +530,26 @@ mod tests {
         let json = |path: &str| -> serde_json::Value { serde_json::from_str(&read(path)).unwrap() };
         // The staged folder (`tools/stage-voice-runtime.ts`) becomes `<resources>/voice`; the voice host reads
         // `<resources>/voice/runtime`, as Electron's `join(process.resourcesPath, "voice")`.
+        // The live editor (`vendor/live-editor`) and its licenses go where electron-builder puts them.
         let resources = &json("tauri.release.conf.json")["bundle"]["resources"];
-        assert_eq!(resources, &serde_json::json!({ "../../.codebot-build/tauri-resources/voice/": "voice/" }));
+        assert_eq!(
+            resources,
+            &serde_json::json!({
+                "../../.codebot-build/tauri-resources/voice/": "voice/",
+                "../../vendor/live-editor/live-editor.html": "live-editor/live-editor.html",
+                "../../vendor/live-editor/live-editor.js": "live-editor/live-editor.js",
+                "../../vendor/live-editor/live-editor.css": "live-editor/live-editor.css",
+                "../../vendor/live-editor/LICENSES.txt": "licenses/live-editor-LICENSES.txt",
+            })
+        );
         // Development builds bundle nothing: they read `<repository>/.codebot-build/voice` (`with_resources`), and
         // tauri-build would fail without the staged folder.
         assert!(json("tauri.conf.json")["bundle"].get("resources").is_none());
         let electron = read("../../electron-builder.yml");
+        assert!(electron.contains("  - from: vendor/live-editor\n    to: live-editor\n"));
+        assert!(
+            electron.contains("  - from: vendor/live-editor/LICENSES.txt\n    to: licenses/live-editor-LICENSES.txt\n")
+        );
         let from_to = "    - from: .codebot-build/voice/runtime\n      to: voice/runtime\n";
         assert_eq!(electron.matches(from_to).count(), 3, "macOS, Windows and Linux bundle the runtime");
         let stage = read("tools/stage-voice-runtime.ts");
