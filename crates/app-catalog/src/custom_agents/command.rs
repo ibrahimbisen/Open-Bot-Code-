@@ -107,7 +107,7 @@ fn where_exe(command: &str) -> Option<String> {
         let lower = line.to_ascii_lowercase();
         pathext.split(';').filter(|extension| !extension.is_empty()).any(|extension| lower.ends_with(extension))
     };
-    lines.iter().find(runnable).or_else(|| lines.first()).map(|line| (*line).to_owned())
+    lines.iter().find(|line| runnable(line)).or_else(|| lines.first()).map(|line| (*line).to_owned())
 }
 
 #[cfg(not(windows))]

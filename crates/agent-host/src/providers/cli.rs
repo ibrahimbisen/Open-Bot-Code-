@@ -270,16 +270,18 @@ fn login_shell_command() -> (String, Vec<&'static str>) {
 async fn run_in_login_shell(script: &str) -> Result<String, String> {
     use tokio::io::AsyncReadExt;
     let (command, args) = login_shell_command();
-    let mut child = tokio::process::Command::new(&command)
+    let mut login = tokio::process::Command::new(&command);
+    login
         .args(&args)
         .arg(script)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
-        .process_group(0)
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| error.to_string())?;
+        .kill_on_drop(true);
+    // A process group exists only on Unix; Windows has no such call.
+    #[cfg(unix)]
+    login.process_group(0);
+    let mut child = login.spawn().map_err(|error| error.to_string())?;
     let mut stdout = child.stdout.take().ok_or("no output")?;
     let read = async {
         let mut output = Vec::new();
