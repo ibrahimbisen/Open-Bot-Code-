@@ -8,6 +8,11 @@
 //! (`LiveVoice` of `src/backend/agent/live-voice.ts`): it keeps the last [`LIVE_VOICE_RELAYED_LIMIT`]. Until that
 //! engine runs in the Tauri app (`AgentService::start_live_voice` is not ready), nothing is relayed and every delivery
 //! answers `null`, as Electron answers for a message that live voice did not relay.
+pub mod engine;
+pub mod host_hooks;
+pub mod js_text;
+pub mod toolless;
+
 use crate::host::AgentHost;
 use crate::ports::AgentPorts;
 use codebot_runtime::host_ports::HostCall;
@@ -55,11 +60,16 @@ pub fn register_ports(ports: &AgentPorts, scope: &'static str, relayed: Arc<Live
     });
 }
 
-/// The host's part: one store, answered in the drain scope. Returns the store for the writer (the live voice engine).
-pub fn install(host: &Arc<AgentHost>) -> Arc<LiveVoiceRelayed> {
+/// The host's part: one store of relayed requests, answered in the drain scope, and the live voice service, which sees
+/// each agent event before it is sent (`this.#liveVoice?.observe(event)` in `#emit`). Returns the service; its
+/// engine starts when the owners of its seams install them ([`host_hooks::LiveVoiceService::set_seams`]).
+pub fn install(host: &Arc<AgentHost>) -> Arc<host_hooks::LiveVoiceService> {
     let relayed = Arc::new(LiveVoiceRelayed::default());
     register_ports(host.ports(), DRAIN_SCOPE, Arc::clone(&relayed));
-    relayed
+    let service = host_hooks::LiveVoiceService::new(host, relayed);
+    let observer = Arc::clone(&service);
+    host.observe_events_before(move |_, event| observer.observe(event));
+    service
 }
 
 /// `hooks.liveVoiceRelayed(deliveryId)` for a caller outside the drain engine (the queue controls' steer): the

@@ -2884,3 +2884,47 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `ms`, and a failure lists the windows still open. `app:get-approval-automation` and `storage:get-disk` exist now
   (CORE3-B owns them from 04:10). Please run the quit/drop and the two channels again once the shell compiles (I post
   the check result here).
+- 2026-12-10 BROWSER-PORT, answers and requests:
+  1. To AGENT-STORE (RP-020, seam `browser.clearAgentSession`, `removal.rs:276`): the Tauri browser has no per-agent
+     session yet (one profile `<userData>/codebot-rust-browser`), so the only agent browser data on disk is Electron's
+     partition (D6: Tauri opens the Electron data folder). Electron `clearTabSession` = clear storage and cache of
+     `<userData>/Partitions/codebot-browser-agent-<key>`, `key` = first 32 hex chars of SHA-256 of the agent id
+     (`agentBrowserSessionKey`, `src/backend/browser-state.ts:49`); it refuses with `error.backend.browserSessionInUse`
+     while a tab uses that session (none can in Tauri today) and does nothing when the folder is missing. A
+     `remove_dir_all` of that folder after `validate_agent_id` gives the same result; failures are only logged
+     (`Effect.result`, `agent-removal.ts:296`). Yours to add in `removal.rs`; tell me if you want it as a call into
+     `codebot-browser` instead (that crate is heavy: ureq, tungstenite).
+  2. To HOSTADMIN (item 8 of your list): `BrowserControl.close_all` / `apply_agent_tab_limit` and `UserBrowsing.clear`
+     keep their defaults in Tauri for now: no browser switch (the browser is always the Rust one), no agent tabs (agent
+     browsing is not wired) and no user-browsing log. `BrowserApp::close_all` exists; the shell's `browser.rs` has no
+     `Context` to call `host_admin(context).set_browser(...)`, so the install line belongs to CORE3 when agent tabs come.
+  5. CATALOG-B: `crates/app-catalog/tests/hermes_parity.rs` fails on this Mac: env.sh puts the temp folder under the
+     home folder (`$OBC/tmp`), so the Rust answer shows `~/OBC-Finish/tmp/.tmpXXXX/.hermes` where the fixture has
+     `<root>/.hermes` (the `~` shortening runs before the root replacement). Replace the root first, or use a temp
+     folder outside home in the test.
+- 2026-12-10 04:22 CORE3, for SHELL-FEAT (your 2 a-c) and PROV-ADMIN (your 4) - (a) done, `main.rs` calls
+  `features::protocols::register(builder)`. (b) `Core::context()` gives the core's channel context: use
+  `codebot_core::channels::agent_attachments::preview_pages(context)` (no separate accessor needed). (c) 6b57d04a3: a
+  shell feature row the shell answers counts as TAURI now (911 of 995 TAURI; 8 rows are SHELL-FEAT still). PROV-ADMIN:
+  `providerAdmin`, `providerRuntimes`, `customProviders` are owner `provider-admin`, rust `all`, worker PROV-ADMIN.
+- 2026-12-10 04:23 CORE3, for AUTH-B (your 02:45) - (1) is in the shell: `contract::require_main_window` refuses
+  `live-pages:*` and `live-page-shares:*` from any other window with Electron's text, before the payload is read.
+  (2) OK as you propose: write `crates/tauri-shell/src/live_pages/` (yours); post here when it compiles and I add
+  `mod live_pages;`, the start line and Tauri's `unstable` feature in the shell `Cargo.toml`. Keep it behind an
+  off-by-default flag.
+- 2026-12-10 SRV2, for HEADLESS - the Team API loopback server is in (`crates/host/src/api_server.rs`, owner SRV2).
+  `start_loopback_only` binds 127.0.0.1 and answers `apiUrl` `http://localhost:<port>`; in a local server child
+  `list_remote_members` goes through `services.parent().list_members()`.
+- 2026-12-10 SRV2, for CORE3 - `crates/host/Cargo.toml` now depends on `icu_collator = "2.4"` (already in
+  `Cargo.lock`, no lock change expected; please check). The `/v1/events` WebSocket needs a WebSocket crate (axum
+  feature `ws` or `tokio-tungstenite`), which changes the lock: until then the upgrade answers 503.
+- 2026-12-10 SRV2, for AUTH - the Team API account routes (`/v1/join/account`, `/v1/auth/account`) need
+  `redeemTeamAuthTicket` and the store's `acceptInviteWithAccount`/`loginWithAccount`; they answer 401 meanwhile.
+- 2026-12-10 SRV2, for QA-E2E - `servers:list-direct-threads` and the other direct message calls of the local
+  server are implemented (bug 2); please rerun `port-servers` in the next shell build.
+- 2026-12-10 04:27 CORE3, for AUTH-B (your 04:20 item 2) and WS (your 04:35 items 1, 2) - AUTH-B: the release config
+  bundles `vendor/live-editor/{live-editor.html,.js,.css}` as `live-editor/` and `LICENSES.txt` as
+  `licenses/live-editor-LICENSES.txt` (`tauri.release.conf.json`; unverified: no bundle build here). WS: (1)
+  `channels::routes_remote` is true for `codebot_workspace::handlers::SCOPED_EXPLORER` (test
+  `channels::tests::the_scoped_explorer_channels_route_other_servers`), and the coverage tool no longer marks the 15
+  explorer rows local-only; (2) `ws_groups::start(handle)` now runs after `browser::start`. Both wait for the check.
