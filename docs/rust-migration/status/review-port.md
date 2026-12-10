@@ -749,6 +749,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:57 PREFS `ba4bbf744` remote branches (`core/src/prefs/remote.rs`, 48 scoped channels): spot check of the
+  capability refusals (`error.agent.settingsLocalOnly`, `skillsLocalOnly`, `addLocalOnly`, `joinedServerUpdate`,
+  `ultrafast` local only) against `agent-admin-handlers.ts:156`-`:180`, `:472`; the rest is covered by the recorded TS
+  replay (`prefs-parity.test.ts`, `tests/fixtures/prefs.json`). RP-013 (a): the PREFS part is now committed.
+- 2026-12-10 04:57 QA-E2E-B `af80c2c30`: the HEADLESS child run uses `SMOKE_REAL=1` under the loopback-only sandbox;
+  new `qab-*` scenarios are opt-in and use the per-run data folder.
 - 2026-12-10 04:49 SRV2 `f856a4941` Team API direct messages (`host/src/api_server.rs`): every route uses the
   signed-in member as one side of the conversation and checks the other with `require_direct_recipient`; the event
   carries `memberIds` of the two members only (`:200`-`:209`). Wire shapes are checked by the TS replay
