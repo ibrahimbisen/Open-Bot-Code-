@@ -2,6 +2,7 @@
 //! compares each one with the catalog.
 
 pub const SECRET_STORAGE_UNAVAILABLE: &str = "System secret storage is unavailable.";
+pub const REMOTE_SERVER_NOT_FOUND: &str = "Remote server not found.";
 
 pub mod crm {
     pub const SERVER_TOO_OLD: &str =
@@ -74,6 +75,7 @@ mod tests {
     #[test]
     fn texts_match_the_english_catalog() {
         assert_catalog("error/app.ts", &[("error.app.secretStorageUnavailable", SECRET_STORAGE_UNAVAILABLE)]);
+        assert_catalog("error/remote.ts", &[("error.remote.serverNotFound", REMOTE_SERVER_NOT_FOUND)]);
         assert_catalog(
             "error/crm.ts",
             &[

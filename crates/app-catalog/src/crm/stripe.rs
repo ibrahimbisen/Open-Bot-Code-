@@ -176,12 +176,9 @@ impl Stripe {
 
 /// `^rk_(live|test)_[A-Za-z0-9]+$`.
 fn restricted_mode(key: &str) -> Option<&'static str> {
-    let (mode, rest) = if let Some(rest) = key.strip_prefix("rk_live_") {
-        ("live", rest)
-    } else if let Some(rest) = key.strip_prefix("rk_test_") {
-        ("test", rest)
-    } else {
-        return None;
+    let (mode, rest) = match key.strip_prefix("rk_live_") {
+        Some(rest) => ("live", rest),
+        None => ("test", key.strip_prefix("rk_test_")?),
     };
     (!rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphanumeric())).then_some(mode)
 }
@@ -211,7 +208,8 @@ fn js_round(value: f64) -> f64 {
 /// `minor(amount, currency)`.
 fn minor(amount: f64, currency: &str) -> f64 {
     let value = if matches!(currency, "ISK" | "UGX") { js_round(amount / 100.0) } else { amount };
-    js_round(value).max(0.0).min(LIMIT_AMOUNT_MINOR)
+    // `clamp` keeps a NaN, as `Math.min(Math.max(0, NaN), limit)` does.
+    js_round(value).clamp(0.0, LIMIT_AMOUNT_MINOR)
 }
 
 /// `every(interval, count)`.

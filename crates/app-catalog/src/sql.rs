@@ -50,7 +50,7 @@ fn json_of(value: ValueRef<'_>) -> Value {
 
 pub fn all<E>(db: &Connection, sql: &str, params: &[SqlValue]) -> Result<Vec<Row>, Fail<E>> {
     let mut statement = db.prepare_cached(sql)?;
-    let names: Vec<String> = statement.column_names().iter().map(|name| (*name).to_owned()).collect();
+    let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
     let mut rows = statement.query(params_from_iter(params.iter()))?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {

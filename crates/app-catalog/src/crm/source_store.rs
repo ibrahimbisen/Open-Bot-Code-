@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::contract::{LIMIT_CUSTOMER_PLANS, LIMIT_LABEL, LIMIT_NAME, LIMIT_TEXT};
 use super::store::{
-    Actor, CrmResult, NewCustomer, NewPayment, Source, Store, Write, new_crm_id, refused,
+    Actor, CrmResult, NewCustomer, NewPayment, Source, Store, Write, refused,
 };
 use crate::js::{js_slice_to, js_trim, number_value, stringify};
 use crate::sql::{self, Row, int, num, opt_text, optional_string, required_string, text};
@@ -105,7 +105,7 @@ impl<'s, 'a> SourceStore<'s, 'a> {
             if sql::get(db, "SELECT 1 AS found FROM crm_sources WHERE kind = ?", &[text(kind)])?.is_some() {
                 return refused(texts::SOURCE_CONNECTED);
             }
-            let source_id = new_crm_id();
+            let source_id = self.store.new_id();
             sql::run(
                 db,
                 "INSERT INTO crm_sources (source_id, kind, test_mode, account_label, key_hint, state, connected_at)
@@ -457,7 +457,7 @@ impl<'s, 'a, 'k> SourceSync<'s, 'a, 'k> {
                 "INSERT INTO crm_plans (plan_id, customer_id, name, amount_minor, every, starts_on, ends_on, source_id,
              source_ref, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 &[
-                    text(new_crm_id()),
+                    text(self.store.new_id()),
                     text(&customer_id),
                     text(&name),
                     num(plan.amount_minor),

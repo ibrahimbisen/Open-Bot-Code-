@@ -388,6 +388,216 @@ pub fn is_settings(value: &Value) -> bool {
     value.as_object().is_some_and(|value| has_only(value, &["enabled"]) && value.get("enabled").is_some_and(Value::is_boolean))
 }
 
+/// `CRM_LIMITS.reason`.
+pub const LIMIT_REASON: usize = 1_000;
+
+fn object(value: Option<&Value>) -> Option<&Map<String, Value>> {
+    value.and_then(Value::as_object)
+}
+
+fn list(value: Option<&Value>, maximum: usize, guard: impl Fn(Option<&Value>) -> bool) -> bool {
+    value.and_then(Value::as_array).is_some_and(|items| items.len() <= maximum && items.iter().all(|item| guard(Some(item))))
+}
+
+fn is_status(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_nullable(value.get("label"), |label| is_label(label, LIMIT_LABEL))
+            && is_one_of(&TONES, value.get("tone"))
+    })
+}
+
+fn is_tag(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| is_identifier(value.get("id")) && is_label(value.get("label"), LIMIT_TAG))
+}
+
+fn is_source_kind(value: Option<&Value>) -> bool {
+    is_null(value) || is_one_of(&SOURCE_KINDS, value)
+}
+
+fn is_plan(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_identifier(value.get("customerId"))
+            && is_label(value.get("name"), LIMIT_LABEL)
+            && is_crm_amount(value.get("amountMinor"))
+            && is_one_of(&EVERY, value.get("every"))
+            && is_crm_date(value.get("startsOn"))
+            && is_nullable(value.get("endsOn"), is_crm_date)
+            && is_source_kind(value.get("source"))
+    })
+}
+
+/// `isMoney`: a safe integer, 0 or more.
+fn is_money(value: Option<&Value>) -> bool {
+    integer_in_range(value, 0.0, MAX_SAFE_INTEGER)
+}
+
+fn is_number(value: Option<&Value>) -> bool {
+    integer_in_range(value, 1.0, MAX_SAFE_INTEGER)
+}
+
+/// `isCrmCustomer`.
+pub fn is_crm_customer(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_number(value.get("number"))
+            && TEXT_FIELDS.iter().all(|(field, _)| is_text(field, value.get(*field)))
+            && is_identifier(value.get("statusId"))
+            && is_nullable(value.get("ownerAgentId"), is_identifier)
+            && is_nullable(value.get("method"), is_method)
+            && is_crm_currency(value.get("currency"))
+            && is_id_list(value.get("tagIds"), LIMIT_CUSTOMER_TAGS)
+            && list(value.get("plans"), LIMIT_CUSTOMER_PLANS as usize, is_plan)
+            && is_crm_timestamp(value.get("createdAt"))
+            && is_crm_timestamp(value.get("updatedAt"))
+            && is_number(value.get("revision"))
+            && is_money(value.get("paidMinor"))
+            && is_money(value.get("openMinor"))
+            && is_money(value.get("lateMinor"))
+            && is_nullable(value.get("nextDueOn"), is_crm_date)
+            && is_nullable(value.get("lastPaidAt"), is_crm_timestamp)
+            && is_source_kind(value.get("source"))
+    })
+}
+
+/// `isCrmPayment`.
+pub fn is_crm_payment(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_number(value.get("number"))
+            && is_identifier(value.get("customerId"))
+            && is_nullable(value.get("planId"), is_identifier)
+            && is_label(value.get("label"), LIMIT_LABEL)
+            && is_crm_amount(value.get("amountMinor"))
+            && is_crm_currency(value.get("currency"))
+            && is_crm_date(value.get("dueOn"))
+            && is_nullable(value.get("paidAt"), is_crm_timestamp)
+            && is_nullable(value.get("method"), is_method)
+            && is_source_kind(value.get("source"))
+    })
+}
+
+fn is_detail_value(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => js_len(text) <= LIMIT_NOTES,
+        Value::Number(number) => number.as_f64().is_some_and(f64::is_finite),
+        _ => false,
+    }
+}
+
+/// `/^[a-z][a-z0-9-]{0,47}$/u`.
+fn is_activity_kind(value: Option<&Value>) -> bool {
+    value.and_then(Value::as_str).is_some_and(|kind| {
+        let bytes = kind.as_bytes();
+        (1..=48).contains(&bytes.len())
+            && bytes[0].is_ascii_lowercase()
+            && bytes[1..].iter().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
+    })
+}
+
+/// `isCrmActivity`.
+pub fn is_crm_activity(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_identifier(value.get("customerId"))
+            && object(value.get("actor")).is_some_and(|actor| {
+                is_one_of(&ACTOR_KINDS, actor.get("kind"))
+                    && is_nullable(actor.get("id"), is_identifier)
+                    && is_nullable(actor.get("name"), |name| is_bounded_string(name, LIMIT_NAME))
+            })
+            && is_activity_kind(value.get("kind"))
+            && object(value.get("details")).is_some_and(|details| details.len() <= 16 && details.values().all(is_detail_value))
+            && is_nullable(value.get("proposedBy"), is_identifier)
+            && is_crm_timestamp(value.get("createdAt"))
+    })
+}
+
+/// `isCrmProposal`.
+pub fn is_crm_proposal(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_identifier(value.get("agentId"))
+            && is_nullable(value.get("customerId"), is_identifier)
+            && is_nullable(value.get("threadId"), is_identifier)
+            && is_bounded_string(value.get("reason"), LIMIT_REASON)
+            && value.get("change").is_some_and(is_crm_proposed_change)
+            && is_crm_timestamp(value.get("createdAt"))
+    })
+}
+
+fn is_skip_count(value: Option<&Value>) -> bool {
+    integer_in_range(value, 0.0, MAX_SAFE_INTEGER)
+}
+
+/// `isCrmSource`.
+pub fn is_crm_source(value: Option<&Value>) -> bool {
+    object(value).is_some_and(|value| {
+        is_identifier(value.get("id"))
+            && is_one_of(&SOURCE_KINDS, value.get("kind"))
+            && value.get("testMode").is_some_and(Value::is_boolean)
+            && is_bounded_string(value.get("accountLabel"), LIMIT_NAME)
+            && is_bounded_string(value.get("keyHint"), 8)
+            && is_one_of(&SOURCE_STATES, value.get("state"))
+            && is_nullable(value.get("errorCode"), |code| is_one_of(&SOURCE_ERRORS, code))
+            && is_nullable(value.get("syncedAt"), is_crm_timestamp)
+            && is_crm_timestamp(value.get("connectedAt"))
+            && object(value.get("skipped")).is_some_and(|skipped| {
+                is_skip_count(skipped.get("currency"))
+                    && is_skip_count(skipped.get("interval"))
+                    && is_skip_count(skipped.get("limit"))
+            })
+    })
+}
+
+/// `isCrmOverview`.
+pub fn is_crm_overview(value: &Value) -> bool {
+    value.as_object().is_some_and(|value| {
+        list(value.get("statuses"), LIMIT_STATUSES as usize, is_status)
+            && list(value.get("tags"), LIMIT_TAGS as usize, is_tag)
+            && list(value.get("privateFields"), usize::MAX, |field| is_one_of(&PRIVATE_FIELDS, field))
+            && is_id_list(value.get("agentIds"), LIMIT_AGENTS)
+            && list(value.get("proposals"), LIMIT_PENDING_PROPOSALS as usize, is_crm_proposal)
+            && list(value.get("sources"), SOURCE_KINDS.len(), is_crm_source)
+    })
+}
+
+/// `isCrmCustomerPage`.
+pub fn is_crm_customer_page(value: &Value) -> bool {
+    value.as_object().is_some_and(|value| {
+        list(value.get("customers"), LIMIT_PAGE, is_crm_customer) && is_nullable(value.get("next"), is_number)
+    })
+}
+
+/// `isCrmPaymentPage`.
+pub fn is_crm_payment_page(value: &Value) -> bool {
+    value.as_object().is_some_and(|value| {
+        list(value.get("payments"), LIMIT_PAGE, is_crm_payment) && is_nullable(value.get("next"), is_cursor)
+    })
+}
+
+/// `isCrmActivityPage`.
+pub fn is_crm_activity_page(value: &Value) -> bool {
+    value.as_object().is_some_and(|value| {
+        list(value.get("activity"), LIMIT_PAGE, is_crm_activity) && is_nullable(value.get("next"), is_cursor)
+    })
+}
+
+/// `isCrmSettings` for an answer (the same check as for an input).
+pub fn is_settings_result(value: &Value) -> bool {
+    is_settings(value)
+}
+
+/// `isCrmApplyResult`.
+pub fn is_crm_apply_result(value: &Value) -> bool {
+    value.as_object().is_some_and(|value| match value.get("ok") {
+        Some(Value::Bool(true)) => is_nullable(value.get("id"), is_identifier),
+        Some(Value::Bool(false)) => value.get("conflict").and_then(Value::as_str) == Some("revision"),
+        _ => false,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -67,6 +67,13 @@ pub fn system_clock() -> Clock {
     Arc::new(crate::js::now_ms)
 }
 
+/// The id source: `newCrmId()` in the app; a counter in the parity tests.
+pub type Ids = Arc<dyn Fn() -> String + Send + Sync>;
+
+pub fn random_ids() -> Ids {
+    Arc::new(new_crm_id)
+}
+
 /// `newCrmId()`: 16 random bytes in hex.
 pub fn new_crm_id() -> String {
     let mut bytes = [0u8; 16];
@@ -540,11 +547,17 @@ pub const AGENT_PENDING_PROPOSALS: i64 = 50;
 pub struct Store<'a> {
     pub db: &'a Connection,
     pub clock: &'a Clock,
+    pub ids: &'a Ids,
 }
 
 impl<'a> Store<'a> {
-    pub fn new(db: &'a Connection, clock: &'a Clock) -> Self {
-        Self { db, clock }
+    pub fn new(db: &'a Connection, clock: &'a Clock, ids: &'a Ids) -> Self {
+        Self { db, clock, ids }
+    }
+
+    /// `newCrmId()`.
+    pub fn new_id(&self) -> String {
+        (self.ids)()
     }
 
     /// `localCrmDate(now())`.
@@ -1007,7 +1020,7 @@ impl<'s, 'a> Write<'s, 'a> {
             "INSERT INTO crm_activity (activity_id, customer_id, actor_kind, actor_id, actor_name, kind, details_json,
            proposed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
-                text(new_crm_id()),
+                text(self.store.new_id()),
                 text(customer_id),
                 text(self.actor.kind),
                 opt_text(self.actor.id.clone()),
@@ -1183,7 +1196,7 @@ impl<'s, 'a> Write<'s, 'a> {
             texts_of[index] =
                 input.texts.iter().find(|(name, _)| name == field).map(|(_, value)| value.clone()).unwrap_or_default();
         }
-        let customer_id = new_crm_id();
+        let customer_id = self.store.new_id();
         let number = self.next_number("customer")?;
         let mut values = vec![
             text(&customer_id),
@@ -1352,7 +1365,7 @@ impl<'s, 'a> Write<'s, 'a> {
 
     /// `insertPayment(input)`: the id and number of the new payment.
     pub fn insert_payment(&self, input: NewPayment<'_>) -> CrmResult<(String, f64)> {
-        let id = new_crm_id();
+        let id = self.store.new_id();
         let number = self.next_number("payment")?;
         sql::run(
             self.db(),
@@ -1386,7 +1399,7 @@ impl<'s, 'a> Write<'s, 'a> {
         {
             return refused(texts::TOO_MANY_PLANS);
         }
-        let plan_id = new_crm_id();
+        let plan_id = self.store.new_id();
         let (name, every, starts_on) = (field("name"), field("every"), field("startsOn"));
         sql::run(
             self.db(),
@@ -1758,7 +1771,7 @@ impl<'s, 'a> Write<'s, 'a> {
         if sql::get(self.db(), "SELECT 1 AS found FROM crm_tags WHERE label = ?", &[text(label)])?.is_some() {
             return refused(texts::TAG_EXISTS);
         }
-        let tag_id = new_crm_id();
+        let tag_id = self.store.new_id();
         sql::run(
             self.db(),
             "INSERT INTO crm_tags (tag_id, label, created_at) VALUES (?, ?, ?)",
@@ -1798,7 +1811,7 @@ impl<'s, 'a> Write<'s, 'a> {
             return refused(texts::STATUS_EXISTS);
         }
         let tone = TONES[(count as usize) % TONES.len()];
-        let status_id = new_crm_id();
+        let status_id = self.store.new_id();
         sql::run(
             self.db(),
             "INSERT INTO crm_statuses (status_id, label, tone, position, created_at)

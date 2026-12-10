@@ -13,18 +13,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use codebot_app_services::servers::LOCAL_SERVER_ID;
+use codebot_app_services::{AppServices, Decoder, RemoteRequestInit, ServiceError};
+use codebot_bridge::protocol::RpcError;
+use codebot_bridge::server::Registry;
 use codebot_db::endpoints::MainDb;
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
 use self::files::{KeyStore, Settings, SharedCipher};
 use self::source_store::{Skips, SourceBatch, SourceStore, StatePatch};
-use self::store::{Actor, Clock, CrmError, CrmFail, CrmResult, Store, channel_error, missing, refused};
+use self::store::{Actor, Clock, CrmError, CrmFail, CrmResult, Ids, Store, channel_error, missing, refused};
 use self::stripe::{PullFail, Stripe, failure_text};
 use crate::error::{ChannelError, Outcome};
 use crate::js::{iso_string, js_slice_last, js_trim};
 use crate::scope;
-use crate::services::{LOCAL_SERVER_ID, Services};
 use crate::sql::Fail;
 use crate::text::crm as texts;
 
@@ -55,14 +58,16 @@ pub struct CrmOptions {
     /// `CODEBOT_DEV_STRIPE_API_BASE` of a development app; `None` is `https://api.stripe.com`.
     pub stripe_api_base: Option<String>,
     pub clock: Clock,
+    /// `newCrmId()`; a fixed sequence in the parity tests.
+    pub ids: Ids,
     /// `changed()`: `AgentService.notifyCrmChanged()`.
     pub changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 pub struct Crm {
-    user_data: PathBuf,
     db: Arc<MainDb>,
     clock: Clock,
+    ids: Ids,
     settings: Settings,
     keys: KeyStore,
     stripe: Stripe,
@@ -85,9 +90,9 @@ impl Crm {
             settings: Settings::new(&options.user_data),
             keys: KeyStore::new(&options.user_data, options.cipher),
             stripe: Stripe::new(options.stripe_api_base, options.clock.clone(), Arc::clone(&stopped)),
-            user_data: options.user_data,
             db: options.db,
             clock: options.clock,
+            ids: options.ids,
             lock: tokio::sync::Mutex::new(()),
             changed: options.changed,
             tasks: Mutex::new(Vec::new()),
@@ -96,13 +101,13 @@ impl Crm {
         })
     }
 
-    /// Runs `work` on the CRM tables. The first call opens the app database (`db:init` with the data folder).
+    /// Runs `work` on the CRM tables. The first call opens the app database (`db:init`: the data folder of the `MainDb`).
     fn with_store<T>(&self, work: impl FnOnce(&Store<'_>) -> CrmResult<T>) -> CrmResult<T> {
         self.db
-            .call("db:init", &json!({ "userData": self.user_data }))
+            .call("db:init", &json!({}))
             .map_err(|error| defect(error.message))?;
         self.db
-            .with_db(|db| work(&Store::new(db.connection(), &self.clock)))
+            .with_db(|db| work(&Store::new(db.connection(), &self.clock, &self.ids)))
             .unwrap_or_else(|| Err(defect("The database is not open.")))
     }
 
@@ -276,19 +281,18 @@ impl Crm {
     fn pull(&self, source_id: &str, session: &mut stripe::Session<'_>) -> Result<Skips, PullFail> {
         let mut skips = Skips::default();
         let mut seen: HashSet<String> = HashSet::new();
-        let mut write = |batch: SourceBatch, skips: &mut Skips| -> Result<(), PullFail> {
-            for reference in batch.plans.iter().map(|plan| &plan.reference).chain(batch.payments.iter().map(|payment| &payment.reference)) {
-                seen.insert(reference.clone());
-            }
+        let write = |batch: SourceBatch, skips: &mut Skips, seen: &mut HashSet<String>| -> Result<(), PullFail> {
+            let plans = batch.plans.iter().map(|plan| &plan.reference);
+            seen.extend(plans.chain(batch.payments.iter().map(|payment| &payment.reference)).cloned());
             self.with_store(|store| SourceStore::new(store).apply(source_id, &batch, skips))?;
             Ok(())
         };
-        session.list(&mut |batch| write(batch, &mut skips))?;
+        session.list(&mut |batch| write(batch, &mut skips, &mut seen))?;
         let open = self.with_store(|store| SourceStore::new(store).open_refs(source_id))?;
         let missing: Vec<String> = open.into_iter().filter(|reference| !seen.contains(reference)).collect();
         if !missing.is_empty() {
             let batch = session.objects(&missing)?;
-            write(batch, &mut skips)?;
+            write(batch, &mut skips, &mut seen)?;
         }
         Ok(skips)
     }
@@ -349,8 +353,75 @@ fn local<T>(result: CrmResult<T>) -> Outcome<T> {
     result.map_err(channel_error)
 }
 
+/// `CRM_ROUTES` (team-protocol/crm-v1.ts) and the answer decoder (`@codebot/team-client/crm-decoding`) of a channel.
+fn route(method: &str) -> (&'static str, Decoder) {
+    match method {
+        "crm:overview" => ("/v1/crm/overview", decode_overview),
+        "crm:customers" => ("/v1/crm/customers", decode_customer_page),
+        "crm:payments" => ("/v1/crm/payments", decode_payment_page),
+        "crm:activity" => ("/v1/crm/activity", decode_activity_page),
+        "crm:apply" => ("/v1/crm/apply", decode_apply_result),
+        "crm:source-connect" => ("/v1/crm/source-connect", decode_apply_result),
+        "crm:source-disconnect" => ("/v1/crm/source-disconnect", decode_apply_result),
+        "crm:source-sync" => ("/v1/crm/source-sync", decode_apply_result),
+        "crm:settings" => ("/v1/crm/settings", decode_settings),
+        _ => ("/v1/crm/set-settings", decode_settings),
+    }
+}
+
+/// `guardedDecoder(guard, label)`: the value, or `Invalid <label>.`.
+fn guarded(value: &Value, guard: fn(&Value) -> bool, label: &str) -> Result<Value, String> {
+    if guard(value) { Ok(value.clone()) } else { Err(format!("Invalid {label}.")) }
+}
+
+fn decode_overview(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_crm_overview, "remote CRM overview")
+}
+
+fn decode_customer_page(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_crm_customer_page, "remote CRM customers")
+}
+
+fn decode_payment_page(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_crm_payment_page, "remote CRM payments")
+}
+
+fn decode_activity_page(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_crm_activity_page, "remote CRM activity")
+}
+
+fn decode_apply_result(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_crm_apply_result, "remote CRM change result")
+}
+
+fn decode_settings(value: &Value) -> Result<Value, String> {
+    guarded(value, contract::is_settings_result, "remote CRM settings")
+}
+
+fn service_error(error: ServiceError) -> ChannelError {
+    ChannelError { message: error.message, reference: error.reference }
+}
+
+/// Registers the channels of [`METHODS`] (`crmIpcHandlers`). The Stripe poll starts here when a runtime runs, else at
+/// the first call.
+pub fn register(registry: &mut Registry, crm: &Arc<Crm>, services: &AppServices) {
+    if tokio::runtime::Handle::try_current().is_ok() {
+        crm.start_poll();
+    }
+    for method in METHODS {
+        let (crm, services) = (Arc::clone(crm), services.clone());
+        registry.register(method, move |request| {
+            let (crm, services) = (Arc::clone(&crm), services.clone());
+            async move {
+                crm.start_poll();
+                call(&crm, &services, &request.method, request.params).await.map_err(RpcError::from)
+            }
+        });
+    }
+}
+
 /// One CRM channel call, as `crmIpcHandlers` answers it.
-pub async fn call(crm: &Arc<Crm>, services: &Services, method: &str, params: Value) -> Outcome<Value> {
+pub async fn call(crm: &Arc<Crm>, services: &AppServices, method: &str, params: Value) -> Outcome<Value> {
     let (server_id, payload) = scope::parse(&params)?;
     let server_id = server_id.to_owned();
     let payload = payload.cloned();
@@ -369,11 +440,17 @@ pub async fn call(crm: &Arc<Crm>, services: &Services, method: &str, params: Val
         _ => return Err(bad(&format!("Unknown CRM channel {method}."))),
     };
     if server_id != LOCAL_SERVER_ID {
-        // `remote(serverId, ...)`: the request goes to the server only when it has the CRM.
-        if !services.remote_supports(&server_id, CRM_CAPABILITY) {
+        // `remote(serverId, path, decoder, body)`: a POST to the server, only when it has the CRM.
+        let servers = services.servers();
+        if !servers.supports_capability(&server_id, CRM_CAPABILITY).await {
             return Err(bad(texts::SERVER_TOO_OLD));
         }
-        return Err(bad(texts::SERVER_TOO_OLD));
+        let body = if input.is_null() { json!({}) } else { input };
+        let (path, decoder) = route(method);
+        return servers
+            .request_decoded(&server_id, path, RemoteRequestInit::post(body), decoder)
+            .await
+            .map_err(service_error);
     }
     let text_of = |key: &str| input.get(key).and_then(Value::as_str).map(str::to_owned);
     let crm = Arc::clone(crm);

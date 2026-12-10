@@ -1,7 +1,7 @@
 //! The two CRM files in the data folder: the setting (`codebot-crm-v1.json`, crm-preference-store.ts on
 //! `PreferenceStore`) and the Stripe key (`crm-stripe-key.json`, `VoiceApiKeyStore` with the app's secret cipher).
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
 use base64::Engine;
 use serde_json::{Value, json};
@@ -14,9 +14,8 @@ use crate::text::{self, crm as texts};
 pub const SETTINGS_FILE: &str = "codebot-crm-v1.json";
 pub const STRIPE_KEY_FILE: &str = "crm-stripe-key.json";
 
-/// The app's secret cipher (`secretCipher` of application-services.ts). `None` until the app gives one: then no key
-/// can be kept, as with an unavailable `safeStorage`.
-pub type SharedCipher = Arc<Mutex<Option<Box<dyn codebot_services::Cipher + Send>>>>;
+/// The app's secret cipher (`secretCipher`; in the app `channels::Context::cipher` of the core).
+pub type SharedCipher = std::sync::Arc<dyn codebot_services::Cipher + Send + Sync>;
 
 /// What `readFile(path, "utf8")` and `JSON.parse` give.
 enum Read {
@@ -74,7 +73,7 @@ impl Settings {
             Read::Missing | Read::NotJson => false,
             Read::Failed(error) => return Err(read_failure(&self.path, &error)),
             Read::Parsed(parsed) => {
-                let decoded = parsed.as_object().filter(|file| file.get("version") == Some(&json!(1)));
+                let decoded = parsed.as_object().filter(|file| file.get("version").and_then(Value::as_f64) == Some(1.0));
                 decoded.and_then(|file| file.get("enabled")).and_then(Value::as_bool).unwrap_or(false)
             }
         };
@@ -116,17 +115,15 @@ impl KeyStore {
             Read::Missing | Read::NotJson => return Ok(None),
             Read::Failed(error) => return Err(read_failure(&self.path, &error)),
             Read::Parsed(parsed) => {
-                let file = parsed.as_object().filter(|file| file.get("version") == Some(&json!(1)));
+                let file = parsed.as_object().filter(|file| file.get("version").and_then(Value::as_f64) == Some(1.0));
                 match file.and_then(|file| file.get("key")).and_then(Value::as_str) {
                     Some(sealed) => sealed.to_owned(),
                     None => return Ok(None),
                 }
             }
         };
-        let cipher = self.cipher.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(cipher) = cipher.as_ref() else { return Ok(None) };
         let bytes = base64_lenient(&sealed);
-        Ok(cipher.decrypt(&bytes).ok().filter(|key| !key.is_empty()))
+        Ok(self.cipher.decrypt(&bytes).ok().filter(|key| !key.is_empty()))
     }
 
     /// `get()`: the kept key.
@@ -166,11 +163,10 @@ impl KeyStore {
 
     /// The key encrypted and in base64.
     fn seal(&self, key: &str) -> Result<String, SaveFail> {
-        let cipher = self.cipher.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(cipher) = cipher.as_ref().filter(|cipher| cipher.can_persist()) else {
+        if !self.cipher.can_persist() {
             return Err(SaveFail::Unavailable);
-        };
-        let sealed = cipher.encrypt(key).map_err(|error| SaveFail::Cipher(error.message))?;
+        }
+        let sealed = self.cipher.encrypt(key).map_err(|error| SaveFail::Cipher(error.message))?;
         Ok(base64::engine::general_purpose::STANDARD.encode(sealed))
     }
 }
@@ -206,6 +202,7 @@ fn base64_lenient(text: &str) -> Vec<u8> {
 mod tests {
     use super::*;
     use codebot_services::FakeCipher;
+    use std::sync::Arc;
 
     #[test]
     fn the_setting_file_follows_the_preference_store() {
@@ -223,7 +220,7 @@ mod tests {
     #[test]
     fn the_key_file_is_sealed_with_the_cipher() {
         let folder = tempfile::tempdir().unwrap();
-        let cipher: SharedCipher = Arc::new(Mutex::new(Some(Box::new(FakeCipher { persist: true }))));
+        let cipher: SharedCipher = Arc::new(FakeCipher { persist: true });
         let keys = KeyStore::new(folder.path(), cipher.clone());
         assert_eq!(keys.get().unwrap(), None);
         keys.set(Some("rk_test_abc")).unwrap();
@@ -232,7 +229,7 @@ mod tests {
         assert_eq!(KeyStore::new(folder.path(), cipher).get().unwrap().as_deref(), Some("rk_test_abc"));
         keys.set(None).unwrap();
         assert!(!folder.path().join(STRIPE_KEY_FILE).exists());
-        let none: SharedCipher = Arc::new(Mutex::new(None));
+        let none: SharedCipher = Arc::new(FakeCipher { persist: false });
         let refused = KeyStore::new(folder.path(), none).set(Some("rk_test_abc")).unwrap_err();
         assert_eq!(refused, Fail::Expected(CrmError::refused(text::SECRET_STORAGE_UNAVAILABLE)));
     }
