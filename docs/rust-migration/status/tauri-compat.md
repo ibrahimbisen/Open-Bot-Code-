@@ -28,6 +28,18 @@ Eleven problems were found and fixed, all on the renderer and shim side:
 The four shell requests are served by CORE3 (see the last section). The shim now uses the folder answer and the
 colour sampler; in-page drag and drop still needs one drag by hand in a dev build.
 
+Session of 2026-12-10 (new Mac, macOS 27, Retina screen). Two more problems were found and fixed:
+
+- **Native file drops never reached the page in the shell.** The shim listened for Tauri's `tauri://drag-*` events
+  with a bare label as the target. Tauri 2.13 sends drag events with `emit_to_window` / `emit_to_webview`, which match
+  only `Window`, `Webview` or `WebviewWindow` targets, so no drop overlay showed and no drop arrived. The stand-in
+  Tauri global of the WebKit host delivered to any target, so the WebKit-host check passed. Fixed: the shim listens
+  with a `WebviewWindow` target, and the stand-in delivers drag events as Tauri does. `check-shell-drop` covers it
+  in the real shell.
+- **`test_compat` `a_missing_appearance_is_an_error`** (now `the_light_and_dark_appearances_are_found_by_name`)
+  failed: AppKit of macOS 27 answers `+[NSAppearance appearanceNamed:]` for any name, with that name. The shell now
+  asks only for the two system appearances (aqua, dark aqua).
+
 ## Run it
 
 ```sh
@@ -39,7 +51,17 @@ e2e/webkit/run.sh --run-id R              # output to .codebot-build/e2e/webkit/
 ```
 
 This is macOS only; on other systems it says so and exits 0. It needs Node 24 and the Electron cache of
-`e2e/harness` (`~/Developer/.codebot-e2e-cache`). The run writes `summary.md` and `result.json`, and exits 1 on any
+`e2e/harness` (`~/Developer/.codebot-e2e-cache`).
+
+On the OBC-Finish Mac, source the stream's environment first and run through the lock:
+`. $OBC/data/tauri-compat/env.sh && $OBC/tools/heavy.sh e2e/webkit/run.sh ...`. It points the harness at folders inside
+`$OBC`: the cache (`CODEBOT_E2E_CACHE`), the lock (`CODEBOT_E2E_HEAVY_LOCK`), the Electron of `node_modules`
+(`CODEBOT_E2E_ELECTRON`, no download), and `TMPDIR` (the shell runs' temp homes and profiles) in
+`$OBC/data/tauri-compat/`. The shell binary: `--shell $OBC/data/tauri-compat/shell-bin/codebot-tauri-shell` (a copy
+kept by `$OBC/data/tauri-compat/build-retry.sh`, as the slot binaries are overwritten by other streams).
+
+The Chromium twin renders at the scale of the WebKit side's screenshots (2 on a Retina screen, 1 otherwise), so the
+screenshots have the same size on any Mac. The run writes `summary.md` and `result.json`, and exits 1 on any
 failure. It opens no visible window and never takes the focus:
 
 - The WebKit host (`wk-runner.swift`, compiled on demand) is a borderless window with alpha 0 that ignores the mouse.
@@ -117,6 +139,12 @@ listed in a note.
 | `variant-projects-1` | WebKit host and Chromium, project shell on | 4 | 3 screens, 0.15 to 0.32 % | pass |
 | `variant-people-1` | WebKit host and Chromium, People on | 16 | People screens 0.26 to 0.65 %, all screens at most 0.69 % | pass |
 | `rowdrag-5` | `check-sidebar-row-drag` | 1 | 1 screen, 0.42 % | pass in both hosts |
+| `compat-7` | all checks, WebKit host, new Mac (Retina), page of 2026-12-10 03:35 | 96 | 82 screens | source, css, api, media ok; walk failed only on screenshot sizes (Chromium 1x, WebKit 2x): fixed in `run.ts` |
+| `compat-7b` | `--checks walk` after the scale fix | 96 | 82 screens, 0.02 to 0.92 % | pass; every `check-*` step ok in both hosts |
+| `variant-projects-2` | `--variant projects --walk projects` | 3 | 3 screens, 0.04 to 0.08 % | pass |
+| `shell-app-4` | `--shell-mode app`, real app (first run done), shell of 05:22 | 52 | no twin, 46 shots | pass: 51 ok, 1 skipped, no page error |
+| `shell-first-run-1` | `--shell-mode app --shell-first-run` | 2 | no twin, 2 shots | screens ok; failed only on "the WebKit store was still there after the quit" (CORE3's `web_data.rs`, QA-E2E item) |
+| `variant-people-2` | `--variant people --walk people` | 3 | 3 screens, 0.23 to 0.26 % | pass |
 
 Not run yet: `shell-3`, the full walk with the test hooks in `test_compat.rs`. The hooks compile and pass clippy, but
 the shell has not been rebuilt with them (see the handoff).
@@ -148,7 +176,22 @@ are built only by the harness (`.codebot-build/e2e/webkit/web-<variant>`); the a
 
 ### App mode (the real preload)
 
-`shell-app-2`: every step passed and the renderer threw nothing of its own. Its page errors (`browser:set-visible`,
+`shell-app-4` (2026-12-10, shell built 05:22): the real app now opens its workspace in the shell (the Rust core
+answers most channels). The walk (`walk-app.js`) covers 52 steps: the boot screen, the shim checks
+(`app-check-engine-flag`, `app-check-ime-enter`, `app-check-eye-dropper`), the sidebar search, filter and new menus,
+the rail pages (Workflows, Threads, Usage, Library, Live Pages, Browsers, My computers), the help menu and its two
+dialogs, the server menu and "Add a server", all 13 Settings tabs, all 14 server settings tabs, and the dark boot and
+Settings screens. 51 passed, 1 skipped (CRM has no rail button in the real app; it is on only in the preview mock).
+The page logged no error. Channels still missing: `agent:channels:list`, `host:get-analytics`,
+`storage:get-library-folders`, `storage:get-usage`; failures with an answer: `auth:list-*` (signed out),
+`projects:get`, `remote-desktop:check-setup`, `workflows:github-catalog` (not ready).
+
+The shell host now writes a finished first run (`codebot-setup-v2.json`, as Electron's `writeSetupState`) into the
+run's data folder in app mode, so the app opens its workspace. `--shell-first-run` leaves it out: the app then opens
+its first run, and the walk shoots `app-first-run-choice` (as `app-boot`) and `app-first-run-subscription`
+(`shell-first-run-1`). Screens checked by eye: no WebKit layout problem.
+
+Earlier, `shell-app-2`: every step passed and the renderer threw nothing of its own. Its page errors (`browser:set-visible`,
 `app:list-external-link-browsers`, `replies:get-rule`) all come from channels the Rust shell does not implement yet,
 which are M4 work. The other channels it called and did not have: `agent:get-runtime-snapshot`, `agent:list`,
 `agent:list-models`, `app:get-approval-automation`, `app:get-remote-network-route`, `app:list-installed-fonts`,
@@ -354,7 +397,9 @@ Shim (`crates/tauri-shell/web/src`):
   - Asks the shell which dropped paths are folders (`shell_drop_path_kinds`) before the drop, and makes
     `webkitGetAsEntry()` of those items answer `isDirectory` as Electron does. Folders can be dropped on the agent
     folders list again, and the side thread no longer takes a folder as a file attachment.
-  - `drop-paths.dom.test.ts` covers the payload parsing, the units and the folder answer.
+  - Listens with a `WebviewWindow` target (`{ kind: "WebviewWindow", label }`): Tauri's drag events match no bare
+    label (2026-12-10; before, the shell got no drop at all).
+  - `drop-paths.dom.test.ts` covers the payload parsing, the units, the folder answer and the listener target.
 - `eye-dropper.ts` (macOS shell only): `window.EyeDropper` on top of `shell_pick_color`; a cancel is an `AbortError`,
   as in Chromium (`eye-dropper.dom.test.ts`).
 
