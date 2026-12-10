@@ -12,15 +12,15 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
 
 | Id | Severity | Owner | Channels | Where | Test |
 | --- | --- | --- | --- | --- | --- |
-| RP-003 | medium | WS, CORE3 (shell) | `explorer:watch`, `explorer:unwatch`, `explorer:changed` | `crates/workspace/src/handlers.rs:26`, `:187`, `:197` | `crates/workspace/tests/qa_review_explorer_watch.rs` `rp003_one_window_unwatch_keeps_the_other_windows_watch`. WS side fixed 2026-12-10 01:50 (`#[ignore]` removed, passes); the shell part is open (see the WS note below). Recheck 03:55 (new Mac): the shell part is in code, committed at the 02:48 checkpoint: `tauri-shell/src/windows.rs` `stamp` (page value replaced by the web view label), `addressed` (`explorer:changed` to the named window only, field removed), `release_calls` on `Destroyed`, page load `Started` and renderer loss (`main.rs:144`, `:265`, `:393`-`:411`). `workspace:explorer.release` and `voice:live.*` are not renderer-callable (`Core::has_method` keeps only `renderer_may_call` methods). Moves to Fixed when the shell's `windows::` tests pass (bin crate, not run yet) |
-| RP-005 | low | CORE3 (`app_prefs.rs`) | `app:set-remote-session-reuse` | `crates/core/src/app_prefs.rs:610` | `crates/core/tests/qa_review_app_prefs.rs` `rp005_turning_session_reuse_off_removes_the_saved_sessions`. Recheck 03:55: still open; no Rust code reads or removes `codebot-remote-sessions-v1.bin` (grep finds only this test), and `crates/servers` keeps no session cache |
-| RP-006 | low | PREFS | `agent:instructions:reveal` (Windows) | `crates/core/src/prefs/instructions.rs:69`, `:79` | `crates/core/tests/qa_review_prefs.rs` `rp006_reveal_gives_explorer_a_path_without_the_verbatim_prefix` (Windows only; not run here). Recheck 03:55: code fixed (PREFS): `find_file` (`instructions.rs:68`) now uses `codebot_workspace::paths::real_path` (`dunce::canonicalize`), so `reveal_path` gives `C:\...`. Still `#[ignore]`; needs one Windows run, then Fixed |
-| RP-009 | medium | RT-WIRE3 (`AgentHost`), CATALOG (rows) | all 10 `crm:*` (flipped TAURI) | `crates/core/src/channels/crm.rs:56`, `crates/app-services/src/agents.rs:911` | `crates/core/tests/qa_review_crm.rs` `rp009_a_crm_change_reaches_the_app_windows`. Leftover part fixed 2026-12-10 03:05 (CATALOG-B): when `emit_event` gives false, `LeftoverHost` sends `agent:event` `{serverId: "local", event}` through `Context::emit` for the events of `leftoverEventForLocal` (`leftover::host::tests`). Recheck 03:55: the CRM part is still open: `channels/crm.rs:56` calls `notify_crm_changed`, and the only `fn notify_crm_changed` in the tree is the no-op default (`app-services/src/agents.rs:917`) |
-| RP-013 | high | CORE3 (shell limit), PREFS (`agentAdmin`, `agentInstructions`, `replies`); since 02:48 also WF-PORT, WS, REV-BD, CONN | 138 TAURI rows (26, then 112 at the 02:48 flip; see below) | `crates/core/src/channels/agent_admin.rs`, `agent_instructions.rs`, `replies.rs` (`remote: &[]`); `crates/tauri-shell/src/contract.rs` `require_local_server` | `crates/core/tests/qa_review_remote_routing.rs` `rp013_flipped_channels_with_a_remote_branch_route_other_servers`, `rp013_b_the_rows_flipped_at_0248_route_other_servers`. Recheck 03:55: committed tree unchanged (138 refused). Working tree, uncommitted at 03:55: `projects` (23) and `routineResults` (3) list their channels in `remote`; their remote code is committed (`workflow-app/src/projects/remote.rs`, `routine_results/mod.rs` `remote`) and matches `project-handlers.ts` / `routine-result-handlers.ts` (routes, `{input}` body vs. raw body, capability checks, `error.project.serverTooOld`, `error.team.routineResultsUnsupported`). So 112 stay: PREFS 26, workflows 24, explorer 15, REV-BD 28, CONN 19. In progress, untracked: `core/src/prefs/remote.rs` (PREFS), `connectors/src/vault/remote.rs`, `password_managers/remote.rs` (CONN), `core/src/agent_groups/remote.rs` plus groups with `remote` lists (REV-BD). `explorer:*` is in no `Group`, so `routes_remote` cannot see it (as W-13): WS must move it into a group |
+| RP-003 | medium | WS, CORE3 (shell) | `explorer:watch`, `explorer:unwatch`, `explorer:changed` | `crates/workspace/src/handlers.rs:26`, `:187`, `:197` | `crates/workspace/tests/qa_review_explorer_watch.rs` `rp003_one_window_unwatch_keeps_the_other_windows_watch`. WS side fixed 2026-12-10 01:50 (`#[ignore]` removed, passes); the shell part is open (see the WS note below). Recheck 03:48 (new Mac): the shell part is in code, committed at the 02:48 checkpoint: `tauri-shell/src/windows.rs` `stamp` (page value replaced by the web view label), `addressed` (`explorer:changed` to the named window only, field removed), `release_calls` on `Destroyed`, page load `Started` and renderer loss (`main.rs:144`, `:265`, `:393`-`:411`). `workspace:explorer.release` and `voice:live.*` are not renderer-callable (`Core::has_method` keeps only `renderer_may_call` methods). Moves to Fixed when the shell's `windows::` tests pass (bin crate, not run yet) |
+| RP-005 | low | CORE3 (`app_prefs.rs`) | `app:set-remote-session-reuse` | `crates/core/src/app_prefs.rs:610` | `crates/core/tests/qa_review_app_prefs.rs` `rp005_turning_session_reuse_off_removes_the_saved_sessions`. Recheck 03:48: still open; no Rust code reads or removes `codebot-remote-sessions-v1.bin` (grep finds only this test), and `crates/servers` keeps no session cache |
+| RP-006 | low | PREFS | `agent:instructions:reveal` (Windows) | `crates/core/src/prefs/instructions.rs:69`, `:79` | `crates/core/tests/qa_review_prefs.rs` `rp006_reveal_gives_explorer_a_path_without_the_verbatim_prefix` (Windows only; not run here). Recheck 03:48: code fixed (PREFS): `find_file` (`instructions.rs:68`) now uses `codebot_workspace::paths::real_path` (`dunce::canonicalize`), so `reveal_path` gives `C:\...`. Still `#[ignore]`; needs one Windows run, then Fixed |
+| RP-009 | medium | RT-WIRE3 (`AgentHost`), CATALOG (rows) | all 10 `crm:*` (flipped TAURI) | `crates/core/src/channels/crm.rs:56`, `crates/app-services/src/agents.rs:911` | `crates/core/tests/qa_review_crm.rs` `rp009_a_crm_change_reaches_the_app_windows`. Leftover part fixed 2026-12-10 03:05 (CATALOG-B): when `emit_event` gives false, `LeftoverHost` sends `agent:event` `{serverId: "local", event}` through `Context::emit` for the events of `leftoverEventForLocal` (`leftover::host::tests`). Recheck 03:48: the CRM part is still open: `channels/crm.rs:56` calls `notify_crm_changed`, and the only `fn notify_crm_changed` in the tree is the no-op default (`app-services/src/agents.rs:917`) |
+| RP-013 | high | CORE3 (shell limit), PREFS (`agentAdmin`, `agentInstructions`, `replies`); since 02:48 also WF-PORT, WS, REV-BD, CONN | 138 TAURI rows (26, then 112 at the 02:48 flip; see below) | `crates/core/src/channels/agent_admin.rs`, `agent_instructions.rs`, `replies.rs` (`remote: &[]`); `crates/tauri-shell/src/contract.rs` `require_local_server` | `crates/core/tests/qa_review_remote_routing.rs` `rp013_flipped_channels_with_a_remote_branch_route_other_servers`, `rp013_b_the_rows_flipped_at_0248_route_other_servers`. Recheck 03:48: committed tree unchanged (138 refused). Working tree, uncommitted at 03:48: `projects` (23) and `routineResults` (3) list their channels in `remote`; their remote code is committed (`workflow-app/src/projects/remote.rs`, `routine_results/mod.rs` `remote`) and matches `project-handlers.ts` / `routine-result-handlers.ts` (routes, `{input}` body vs. raw body, capability checks, `error.project.serverTooOld`, `error.team.routineResultsUnsupported`). So 112 stay: PREFS 26, workflows 24, explorer 15, REV-BD 28, CONN 19. In progress, untracked: `core/src/prefs/remote.rs` (PREFS), `connectors/src/vault/remote.rs`, `password_managers/remote.rs` (CONN), `core/src/agent_groups/remote.rs` plus groups with `remote` lists (REV-BD). `explorer:*` is in no `Group`, so `routes_remote` cannot see it (as W-13): WS must move it into a group. 03:56: RP-013 (c), 66 more rows (see below): `agent:*` 56 and `background-processes:*` 2 (RT-WIRE3), `workflows:*` runs 7 (WF-B), `agent:admin:preview-template` 1 (PREFS); test `rp013_c_the_local_only_rows_of_0344_route_other_servers` |
 | RP-014 | medium | CATALOG-B | `agent-import:apply`, `agent-import:apply-hermes` (Windows; group not wired yet) | `crates/app-catalog/src/import/archive.rs:510` | `crates/app-catalog/tests/qa_review_import.rs` `rp014_written_files_stay_on_the_drive_of_the_workspace` (fails on Windows only). Fixed 2026-12-10 03:00 (CATALOG-B): on `RootDir`, `resolve` pushes the root and so keeps the drive; `#[ignore]` removed, passes here (the Windows case needs a Windows run); the import feature is gone, the group is wired |
 | RP-015 | low | CATALOG-B | `agent-import:apply`, `agent-import:apply-hermes` (Windows; group not wired yet) | `crates/app-catalog/src/import/archive.rs:557` | `crates/app-catalog/tests/qa_review_import.rs` `rp015_a_second_copy_keeps_its_folder_and_name_style` (fails on Windows only). Fixed 2026-12-10 03:00 (CATALOG-B): `extname` splits at `std::path::is_separator`; `#[ignore]` removed, passes here (the Windows case needs a Windows run) |
-| RP-016 | high | RT-WIRE3, CORE3 (no `install_agents` in the app core); rows of CATALOG, WF-PORT, PREFS | every TAURI row that uses `services.agents()` (projects, custom agents, templates, leftover, CRM events, import) | `crates/app-services/src/agents.rs` not-ready defaults; no non-test `install_agents` call in `crates/core` | `crates/core/tests/qa_review_agent_service.rs` `rp016_a_project_agent_can_be_made` (compile and failure NOT yet confirmed: other crates did not build at 03:05). Recheck 03:55: still open by code read: every `install_agents` call is in a test (`agent_groups/mcp_servers.rs:772`, `routines.rs:242`, `prefs/tests.rs`, `local-server/src/working.rs:97` test); `codebot-agent-host` is not a dependency of `crates/core` or `crates/tauri-shell`. Test run at 03:55 not possible: `codebot-core` lib does not compile (AUTH-B working tree, `channels/cloud_sync.rs:49` `on_secret`) |
-| RP-017 | high | CONN (vault, Bitwarden, password managers), CATALOG (custom agents, CRM key), SRV2 (event webhook secrets), WF-PORT (routine feed token), VOICE (voice API key), AUTH-B (cloud sync password); since 04:05 MSG3 (messaging bot tokens) | secret redaction of the flipped ports | e.g. `crates/connectors/src/vault/service.rs:531` (`load`), `crates/app-catalog/src/custom_agents` (save) | `crates/app-catalog/tests/qa_review_secrets.rs` `rp017_custom_agent_environment_values_are_redacted` (confirmed failing 03:04); `crates/connectors/tests/qa_review_vault.rs` `rp017_saved_vault_secrets_are_redacted` (compile NOT yet confirmed: connectors did not build). Recheck 03:55: the process-wide registry exists (`codebot_runtime::redaction::register_secret_value`, `redact_text` read `process_registry()`, `redaction.rs:640`-`:660`). Done in the working tree, uncommitted: WF-PORT routine feed token (`routine_feed/server.rs:278`, in `#open`, as `routine-feed-server.ts:155`); VOICE API key (`voice/src/prefs.rs` `load` and `set`, as `voice-api-key-store.ts:44`, `:66`; wired in `core/src/channels/voice.rs:92`); AUTH-B cloud sync is in progress (`channels/cloud_sync.rs:49`, does not compile yet). Still missing (no `register_secret` call): CONN vault, Bitwarden, password managers (Proton); CATALOG custom agent env values, CRM Stripe key; SRV2 event webhook secrets (`crates/host`). Also in Electron and not in this list before: `local-servers.ts:587`, `:644` (machine token, secret; WS `localServers`), `automation-server.ts:151`, `ingress-queue-key.ts:27`, `messaging-credential-store.ts:25` (messaging-app registers: check), `voice-server-service.ts:195` (covered by the VOICE sink if the server uses it) |
+| RP-016 | high | RT-WIRE3, CORE3 (no `install_agents` in the app core); rows of CATALOG, WF-PORT, PREFS | every TAURI row that uses `services.agents()` (projects, custom agents, templates, leftover, CRM events, import) | `crates/app-services/src/agents.rs` not-ready defaults; no non-test `install_agents` call in `crates/core` | `crates/core/tests/qa_review_agent_service.rs` `rp016_a_project_agent_can_be_made` (compile and failure NOT yet confirmed: other crates did not build at 03:05). Recheck 03:48: still open by code read: every `install_agents` call is in a test (`agent_groups/mcp_servers.rs:772`, `routines.rs:242`, `prefs/tests.rs`, `local-server/src/working.rs:97` test); `codebot-agent-host` is not a dependency of `crates/core` or `crates/tauri-shell`. Test run at 03:48 not possible: `codebot-core` lib does not compile (AUTH-B working tree, `channels/cloud_sync.rs:49` `on_secret`) |
+| RP-017 | high | CONN (vault, Bitwarden, password managers), CATALOG (custom agents, CRM key), SRV2 (event webhook secrets), WF-PORT (routine feed token), VOICE (voice API key), AUTH-B (cloud sync password); since 03:48 MSG3 (messaging bot tokens) | secret redaction of the flipped ports | e.g. `crates/connectors/src/vault/service.rs:531` (`load`), `crates/app-catalog/src/custom_agents` (save) | `crates/app-catalog/tests/qa_review_secrets.rs` `rp017_custom_agent_environment_values_are_redacted` (confirmed failing 03:04); `crates/connectors/tests/qa_review_vault.rs` `rp017_saved_vault_secrets_are_redacted` (compile NOT yet confirmed: connectors did not build). Recheck 03:48: the process-wide registry exists (`codebot_runtime::redaction::register_secret_value`, `redact_text` read `process_registry()`, `redaction.rs:640`-`:660`). Done in the working tree, uncommitted: WF-PORT routine feed token (`routine_feed/server.rs:278`, in `#open`, as `routine-feed-server.ts:155`); VOICE API key (`voice/src/prefs.rs` `load` and `set`, as `voice-api-key-store.ts:44`, `:66`; wired in `core/src/channels/voice.rs:92`); AUTH-B cloud sync is in progress (`channels/cloud_sync.rs:49`, does not compile yet). Still missing (no `register_secret` call): CONN vault, Bitwarden, password managers (Proton); CATALOG custom agent env values, CRM Stripe key; SRV2 event webhook secrets (`crates/host`). Also in Electron and not in this list before: `local-servers.ts:587`, `:644` (machine token, secret; WS `localServers`), `automation-server.ts:151`, `ingress-queue-key.ts:27`, `messaging-credential-store.ts:25` (messaging-app registers: check), `voice-server-service.ts:195` (covered by the VOICE sink if the server uses it) |
 
 ### RP-001: a page chooses the explorer's root folders (read, write, rename, trash of any file)
 
@@ -241,6 +241,22 @@ Some Electron queries answer a server without the capability with an empty value
 gives `[]`). Tauri gives an error for every server that is not `local`, so these views show an error on every joined
 server. Repro (test): `rp013_b_the_rows_flipped_at_0248_route_other_servers`, `routes_remote` is false for all 112.
 
+Update 2026-12-10 03:56, RP-013 (c): the coverage of 03:44 (`cc7156220`, CORE3's new "local server only" mark) lists
+66 TAURI rows as local-only that the two lists above missed. Every one has a real Electron `remote` branch (each
+`remote:` of the handler read; list in `$OBC/logs/review-port/local-only-remote-branches.txt`), none is a plain
+refusal:
+
+| Owner | Rows | Electron |
+| --- | --- | --- |
+| RT-WIRE3 | 56 `agent:*`: status, list, models, sidebar layout and pins, hidden, notification levels, avatar, conversation read and search, message links, reads, queue, waits, pins, the 21 `agent:tasks:*`, prompts, approvals, browser secret and takeover | `agent-handlers.ts` (`remoteServers.request`, `readRemoteAgentStatus`, `remoteTaskRequest`, capability fallbacks such as `{ agents: [] }`, `[]`, `null`) |
+| RT-WIRE3 | `background-processes:list`, `:stop` | `background-process-handlers.ts` (`requireRemoteSupport`, `BACKGROUND_PROCESSES_ROUTES`) |
+| WF-B | `workflows:start-run`, `run-step`, `stop-step`, `stop-run`, `retry-step`, `decide`, `github-run-last-event` | `workflow-handlers.ts` (`remote`, `remoteGitHub`) |
+| PREFS | `agent:admin:preview-template` (in progress: the working tree's `prefs/remote.rs` `AGENT_ADMIN` has publish, unpublish and the two adds, not preview) | `agent-admin-handlers.ts:369` (`remotePublish`, `error.team.agentPublishUnsupported`) |
+
+On a joined server the agent list, chats, threads, queue, prompts and approvals, and workflow runs do not open in
+Tauri. Test: `rp013_c_the_local_only_rows_of_0344_route_other_servers`. CORE3: add
+`LOCAL_ONLY_AT_0344_WITH_A_REMOTE_BRANCH` to the lists that `ipc-coverage.ts` reads for the RP-013 mark.
+
 ### RP-014: on Windows, imported files and skills go to the drive of the current folder (2026-12-10 02:57)
 
 `resolve` (`archive.rs:502`) is the port of Node's `path.resolve`. On `Component::Prefix` it sets the target to
@@ -287,7 +303,7 @@ values (`bitwarden-connector-*.ts`, `password-managers-handlers.ts`, `proton-pas
 redacts its log lines and browser text with that registry (`features/logs.rs`, `browser.rs`), so these values stay
 readable there. Fix: each port registers the same values at the same points.
 
-Update 2026-12-10 04:05 (MSG3): the messaging app registers its tokens, but only in its own `Redactor`
+Update 2026-12-10 03:48 (MSG3): the messaging app registers its tokens, but only in its own `Redactor`
 (`crates/messaging-app/src/app.rs:122`: the `SecretSink` of `CredentialStore` writes to `redactor`, which only the
 messaging ports read, `ports.rs:130`, `:135`). Electron's `messaging-credential-store.ts:25` calls the process-wide
 `registerSecretValue` for every value but the display names. So a Slack, Discord or Telegram bot token in a main.log
@@ -300,7 +316,7 @@ credential file, then `MessagingApp::with_stores`, which loads it; the process `
 
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
 
-- W-15 (for CORE3 and QA-E2E; 2026-12-10 04:05, TEST SAFETY, critical): an Electron e2e run with a Rust profile
+- W-15 (for CORE3 and QA-E2E; 2026-12-10 03:48, TEST SAFETY, critical): an Electron e2e run with a Rust profile
   opens the user's real Keychain item. The harness starts Electron with `--use-mock-keychain`
   (`e2e/harness/electron-app.ts:196`, `environment.ts:111`), which covers only Electron's own `safeStorage`. With
   `CODEBOT_RUST_CORE=1` (every Rust profile of `e2e/harness/flags.ts:36`-`:274`) the app starts the sidecar with
@@ -316,7 +332,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   profile with `CODEBOT_RUST_CORE` / `CODEBOT_RUST_RUNTIME` on this Mac. Repro by reading: `sidecarArguments
   ({systemKeyStore: true})` is `["--system-key-store"]` (`src/main/rust-bridge/app-wiring.test.ts:50`) and both
   call sites pass `true` without a condition.
-- W-14 (for CORE3, every stream that runs the shell, and the manager; 2026-12-10 03:58, TEST SAFETY): a debug shell
+- W-14 (for CORE3, every stream that runs the shell, and the manager; 2026-12-10 03:48, TEST SAFETY): a debug shell
   started without `CODEBOT_SHELL_TEST` opens the user's real key store. Outside the test mode `main` calls
   `use_system_keys()` (`tauri-shell/src/main.rs:357`-`:360`), the core gets `with_system_key_store(!test_mode)`
   (`main.rs:244`), and the start's migration keeps the system keys (`migration.rs:144`, `KeySource::Skip` only in test
@@ -331,6 +347,19 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   (1) CORE3: a debug build (`cfg(debug_assertions)`) uses test keys unless an explicit opt-in such as
   `CODEBOT_SHELL_SYSTEM_KEYS=1`; (2) manager: every manual shell run sets `CODEBOT_SHELL_TEST=1` and
   `HOME=$OBC/data/<stream>/home` (port-rules or env.sh).
+  Update 03:56: the latent part is handled in RT-WIRE3's working tree (`core/src/channels/agent.rs` `agent_home`): a
+  run that is not packaged and whose `HOME` is the account's own keeps the agent root in `<userData>/home` and starts
+  no provider by itself. Gap: `startup::is_account_home` is always false on Windows (`agent-host/src/startup.rs:32`),
+  so a Windows development run still writes `%USERPROFILE%\CodeBot`. The Keychain part (1) stays open.
+- W-16 (for SHELL-FEAT, WF-B, RT-WIRE3; 2026-12-10 03:55, redaction on send and export paths not ported yet): check
+  each when it lands. (a) Desktop notification previews: Electron shows `redactText(text)` only when previews are on,
+  else a fixed text (`renderer-forwarders.ts:253` channel replies, `:435` agent replies, `:500` workflow notices). The
+  Tauri producers are not there yet (`tauri-shell/src/features/notifications.rs` says so); WF-B already publishes
+  `("notice", [WorkflowNotice])` (`workflows/engine.rs:467`), so the consumer must redact. (b) `workflows:export-file`
+  (PORT): the export marks a file with secrets by `redactSecrets(text) !== text` (`workflow-file-export.ts:32`, `:76`);
+  the port must use the process registry (`codebot_runtime::redaction::redact_secrets`). Checked, no gap:
+  `background_processes.rs:604` redacts the command with the process registry (`service_parts.rs:20`), as
+  `background-processes.ts:204`.
 - W-13 (for AGENT-ATTN and CORE3, 03:01): `agent_groups/mcp_servers.rs` (19 `servers:mcp:*`, not wired yet) routes
   another server itself (`services.servers()`, the relay). But the shell lets a scoped call for another server reach
   the core only when `codebot_core::channels::routes_remote` is true, and that reads only `GROUPS[..].remote`. The
@@ -338,7 +367,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   call for a joined server is refused by `require_local_server` before the remote code runs. Ask: wire them as a
   `Group` with `remote`, or make `routes_remote` read a list of `agent_groups`, and add a shell test with a remote
   `serverId`.
-  Recheck 03:58: in REV-BD's working tree (uncommitted), the memory and table channels leave
+  Recheck 03:48: in REV-BD's working tree (uncommitted), the memory and table channels leave
   `domain_endpoints::RENDERER_METHODS` for the groups `agentMemories`, `channelMemories`, `sharedTables`, and
   `domain_endpoints` tests now assert `routes_remote` for every `agent_groups::METHODS` (the first option). The same
   holds for `explorer:*` (WS): it is in `RENDERER_METHODS`, so `routes_remote` is false for its 15 RP-013 rows until it
@@ -370,7 +399,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   a closed key store; a source scan lists every place that opens it and fails on a new one). The opt-in keyring tests
   (`CODEBOT_OS_KEYRING_TESTS=1`, throwaway names) turn the permission on themselves. Grep of `crates/*/tests`, tools
   and recorders: no other path reaches `keyring`, `security-framework` or `SecretStorage` without the permission.
-  REVIEW-PORT check 03:58 (code read; the two test files not run yet: `codebot-core` does not compile at 03:55):
+  REVIEW-PORT check 03:48 (code read; the two test files not run yet: `codebot-core` does not compile at 03:48):
   `secret_cipher::key_source` defaults to `KeySource::Test(None)` (`services/src/secret_cipher.rs:44`); every key store
   call in `crates/os` checks `system_key_store::check()` first (`secrets.rs:303`-`:467`, `safe_storage/keychain.rs:71`
   -`:84`, `linux.rs:45`, `windows.rs:166`); a grep of all crates for `keyring::`, `security_framework`,
@@ -392,7 +421,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   This was already asked in integration-health (item at line ~159). It becomes a bug when the `agent-folders:*` rows
   flip. Fix: `set` it to `projects(context).0.project_contexts().agent_project_context(id)` in the `projects` register,
   and `clear` it at the stop.
-  Recheck 03:58: in WF-PORT's working tree (uncommitted): `channels/projects.rs` `register` sets the shared
+  Recheck 03:48: in WF-PORT's working tree (uncommitted): `channels/projects.rs` `register` sets the shared
   `ProjectContexts` to `app.project_contexts().agent_project_context` and clears it at the projects' stop, as asked.
   Check again when committed (and a test that `agent-folders:add` of a project folder answers "covered").
 - W-1 (for CORE3 `agent_groups` and RT-WIRE3, high when turns run in Tauri): the core's `agent:*-memor*` channels
@@ -504,23 +533,23 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
-- 2026-12-10 03:58 `671bc315b` (CORE3, shim bytes, `tauri-shell/web/src/ipc-bytes.ts`): `encodeBytes` follows
+- 2026-12-10 03:48 `671bc315b` (CORE3, shim bytes, `tauri-shell/web/src/ipc-bytes.ts`): `encodeBytes` follows
   `JSON.stringify` (`toJSON`, boxed values, non-finite numbers to `null`, dropped `undefined`/functions, `BigInt` and
   cycles throw) with bytes as `{"$bytes"}`; `decodeBytes` keeps own `__proto__` keys. Same wire as before (Tauri's
   `invoke` is JSON). Known Electron difference, not new: structured clone keeps `NaN`, `Infinity`, `Date`, `Map`, cycles.
-- 03:58 `projects:*` remote branch (WF-PORT, `workflow-app/src/projects/remote.rs`, committed): the 23 routes equal
+- 03:48 `projects:*` remote branch (WF-PORT, `workflow-app/src/projects/remote.rs`, committed): the 23 routes equal
   `PROJECTS_V1_ROUTES`; `projects-v1` plus the extra capability for `setProviderUse`, `addAgent`,
   `setAgentWorkspace` (checked in the other order; same text `error.project.serverTooOld`); body `{input}` or `{}`;
   `projects:choose-folder` stays local (Electron: `payloadHandler`). Remote project events: `servers/src/events.rs:220`
   `projects_wire_event` checks only the list shapes (`is_array`), where `projectsWireEvent` runs the full guards
   (`isProjectSummaryList`, `isProjectChat`, page limits). Not a bug: the Tauri page runs the same preload decoders
   (`decodeProjectsChangedEvent`), so a bad event is still dropped before the UI.
-- 03:58 `routine-results:options|destination|set-destination` remote branch (WF-PORT, `routine_results/mod.rs:555`):
+- 03:48 `routine-results:options|destination|set-destination` remote branch (WF-PORT, `routine_results/mod.rs:555`):
   routes equal `ROUTINE_RESULTS_ROUTES`, raw `input` as body (not `{input}`), `routine-results-v1`,
   `error.team.routineResultsUnsupported`; `deliveries` and `resend` stay unscoped (`payloadHandler`).
-- 03:58 `custom-agents:list|save|delete` remote branch (CATALOG, `custom_agents/mod.rs:379`): routes, `{id}` body for
+- 03:48 `custom-agents:list|save|delete` remote branch (CATALOG, `custom_agents/mod.rs:379`): routes, `{id}` body for
   delete, `custom-agents-v1`, `error.provider.customAgentsUnavailable`.
-- 03:58 the 15 groups with a non-empty `remote` list (the shell skips `require_local_server` for them): each has
+- 03:48 the 15 groups with a non-empty `remote` list (the shell skips `require_local_server` for them): each has
   remote code (`servers()` / `RemoteServers`) in its crate: `agentImport`, `agentFolders`, `channelFolders`, `events`,
   `hostBorrow`, `hostAdmin`, `leftover`, `crm`, `githubConnector`, `customAgents`, `projects`, `routineResults`,
   `providerAdmin`, `servers`, `voice`.

@@ -177,3 +177,87 @@ fn rp013_b_the_rows_flipped_at_0248_route_other_servers() {
         FLIPPED_AT_0248_WITH_A_REMOTE_BRANCH.iter().copied().filter(|channel| !routes_remote(channel)).collect();
     assert!(refused.is_empty(), "the shell refuses another server for {} TAURI rows: {refused:?}", refused.len());
 }
+
+/// TAURI rows that the coverage of 03:44 marks "local server only" and the RP-013 lists above missed. Each Electron
+/// handler has a real `remote` branch (`remoteServers.request` or a `remoteServers` read; no plain refusal):
+/// `agent-handlers.ts` (56, the chats, threads, queue, prompts and sidebar of a joined server),
+/// `background-process-handlers.ts` (2), `workflow-handlers.ts` (7, the run engine), `agent-admin-handlers.ts` (1).
+const LOCAL_ONLY_AT_0344_WITH_A_REMOTE_BRANCH: &[&str] = &[
+    "background-processes:list",
+    "background-processes:stop",
+    "agent:get-status",
+    "agent:get-runtime-snapshot",
+    "agent:list-models",
+    "agent:list",
+    "agent:get-sidebar-layout",
+    "agent:mutate-sidebar-layout",
+    "agent:sidebar-pins:get",
+    "agent:sidebar-pins:set",
+    "agent:sidebar-pins:seed",
+    "agent:hidden:list",
+    "agent:hidden:set",
+    "agent:notification-levels:list",
+    "agent:notification-levels:set",
+    "agent:set-avatar",
+    "agent:read-conversation",
+    "agent:read-conversation-page",
+    "agent:search-conversation-messages",
+    "agent:open-message-link",
+    "agent:paste-message-link",
+    "agent:cancel-message-link",
+    "agent:search-conversation-files",
+    "agent:list-conversation-reads",
+    "agent:mark-conversation-read",
+    "agent:mark-conversation-unread",
+    "agent:list-queue",
+    "agent:list-active-queues",
+    "agent:list-waits",
+    "agent:cancel-wait",
+    "agent:list-pinned-messages",
+    "agent:set-message-pinned",
+    "agent:tasks:list",
+    "agent:tasks:list-archived",
+    "agent:tasks:read",
+    "agent:tasks:read-page",
+    "agent:tasks:read-around",
+    "agent:tasks:start",
+    "agent:tasks:run-queued-message",
+    "agent:tasks:branch",
+    "agent:tasks:stop",
+    "agent:tasks:close",
+    "agent:tasks:reopen",
+    "agent:tasks:rename",
+    "agent:tasks:delete",
+    "agent:tasks:reads",
+    "agent:tasks:mark-read",
+    "agent:cancel-queued-message",
+    "agent:edit-queued-message",
+    "agent:update-queued-message",
+    "agent:reorder-queue",
+    "agent:tasks:compact-context",
+    "agent:respond-to-prompt",
+    "agent:respond-to-approval",
+    "agent:read-pending-approval",
+    "agent:list-pending-prompts",
+    "agent:respond-to-browser-secret",
+    "agent:respond-to-browser-takeover",
+    "workflows:start-run",
+    "workflows:run-step",
+    "workflows:stop-step",
+    "workflows:stop-run",
+    "workflows:retry-step",
+    "workflows:decide",
+    "workflows:github-run-last-event",
+    "agent:admin:preview-template",
+];
+
+/// RP-013 (c): the same refusal for these 66 rows (owners RT-WIRE3 for `agent:*` and `background-processes:*`, WF-B
+/// for the workflow runs, PREFS for `agent:admin:preview-template`). On a joined server the agent list, the chats, the
+/// threads, the queue, the prompts and approvals, and the workflow runs do not open.
+#[test]
+#[ignore = "RP-013"]
+fn rp013_c_the_local_only_rows_of_0344_route_other_servers() {
+    let refused: Vec<&str> =
+        LOCAL_ONLY_AT_0344_WITH_A_REMOTE_BRANCH.iter().copied().filter(|channel| !routes_remote(channel)).collect();
+    assert!(refused.is_empty(), "the shell refuses another server for {} TAURI rows: {refused:?}", refused.len());
+}
