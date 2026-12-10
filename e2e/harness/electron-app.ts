@@ -36,6 +36,14 @@ function hideWindowsHook(childLauncher: string | null): string {
     process.execPath = launcher;
     if (process.execPath !== launcher) throw new Error("process.execPath could not be replaced.");
   }
+  const threads = require("worker_threads");
+  const BaseWorker = threads.Worker;
+  threads.Worker = class extends BaseWorker {
+    constructor(filename, options = {}) {
+      super(filename, { ...options, execArgv: options.execArgv ?? [] });
+    }
+  };
+  require("module").syncBuiltinESMExports();
   const { app, BrowserWindow, Notification } = require("electron");
   const hide = (window) => {
     try { window.setOpacity(0); } catch {}

@@ -71,8 +71,13 @@ describe("stage-rust-binaries", () => {
     expect(overlay.bundle.externalBin).toEqual(["../../build/tauri-bin/velmd"]);
   });
 
-  it("stages the Velm web bundle in a release only when CODEBOT_VELM_RELEASE is set, before the renderer build", () => {
-    const step = z.object({ name: z.string(), if: z.string().optional(), run: z.string().optional() });
+  it("stages the Velm web bundle in a release only when CODEBOT_VELM_RELEASE is set, from VELM_REF, before the renderer build", () => {
+    const step = z.object({
+      name: z.string(),
+      if: z.string().optional(),
+      run: z.string().optional(),
+      with: z.object({ ref: z.string().optional() }).optional(),
+    });
     const { jobs } = z
       .object({ jobs: z.record(z.string(), z.object({ steps: z.array(step).default([]) })) })
       .parse(parse(readFileSync(join(root, ".github/workflows/release.yml"), "utf8")));
@@ -88,15 +93,20 @@ describe("stage-rust-binaries", () => {
         expect(stage, `${id} has no Velm`).toBe(-1);
         continue;
       }
-      expect(names.slice(stage - 2, stage + 2)).toEqual([
+      expect(names.slice(stage - 3, stage + 2)).toEqual([
+        "Check the Velm commit",
         "Check out Velm",
         "Build the Velm web client",
         "Stage the Velm web bundle",
         "Build the app",
       ]);
-      for (const gated of steps.slice(stage - 2, stage + 1)) {
+      for (const gated of steps.slice(stage - 3, stage + 1)) {
         expect(gated.if, `${id}: ${gated.name}`).toContain("vars.CODEBOT_VELM_RELEASE == '1'");
       }
+      const [guard, checkout] = steps.slice(stage - 3, stage - 1);
+      expect(guard?.if).toContain("vars.VELM_REF == ''");
+      expect(guard?.run).toMatch(/exit 1\s*$/);
+      expect(checkout?.with?.ref).toMatch(/^\$\{\{\s*vars\.VELM_REF\s*\}\}$/);
       expect(steps[stage]?.run).toBe("bun scripts/stage-velm-web.ts --source velm/web/dist --require");
     }
   });

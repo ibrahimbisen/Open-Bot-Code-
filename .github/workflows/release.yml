@@ -144,16 +144,19 @@ jobs:
         if: steps.remote-desktop.outputs.bundled == 'true'
         run: bun run verify:remote-desktop-runtime
 
-      # Velm (flag CODEBOT_VELM, off by default): the board app's web bundle, which the app serves on its own origin
-      # at /velm/ (scripts/stage-velm-web.ts copies it into the renderer's public folder, so it must run before the
-      # renderer build). Only when the repository variable CODEBOT_VELM_RELEASE is 1: the app also needs the Rust core
-      # and velmd (scripts/stage-rust-binaries.ts), which this workflow does not ship yet. VELM_REF pins the Velm commit.
+      - name: Check the Velm commit
+        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' && vars.VELM_REF == '' }}
+        shell: bash
+        run: |
+          echo "::error::CODEBOT_VELM_RELEASE is 1 and VELM_REF is empty. Set VELM_REF to a Velm commit that has web/embed.js."
+          exit 1
+
       - name: Check out Velm
         if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ibrahimbisen/Velm
-          ref: ${{ vars.VELM_REF || '06ee281551c77adbf2ee63eeea9ecb39f86ef249' }}
+          ref: ${{ vars.VELM_REF }}
           path: velm
           persist-credentials: false
 
@@ -161,7 +164,6 @@ jobs:
         if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
         shell: bash
         working-directory: velm
-        # The wasm-bindgen CLI must be the version that Velm's Cargo.lock names (scripts/build-web.sh checks it).
         run: |
           rustup target add wasm32-unknown-unknown
           version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
@@ -272,16 +274,19 @@ jobs:
       - name: Build the locked-screen remote desktop service
         run: bun scripts/build-remote-desktop-service.ts
 
-      # Velm (flag CODEBOT_VELM, off by default): the board app's web bundle, which the app serves on its own origin
-      # at /velm/ (scripts/stage-velm-web.ts copies it into the renderer's public folder, so it must run before the
-      # renderer build). Only when the repository variable CODEBOT_VELM_RELEASE is 1: the app also needs the Rust core
-      # and velmd (scripts/stage-rust-binaries.ts), which this workflow does not ship yet. VELM_REF pins the Velm commit.
+      - name: Check the Velm commit
+        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' && vars.VELM_REF == '' }}
+        shell: bash
+        run: |
+          echo "::error::CODEBOT_VELM_RELEASE is 1 and VELM_REF is empty. Set VELM_REF to a Velm commit that has web/embed.js."
+          exit 1
+
       - name: Check out Velm
         if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ibrahimbisen/Velm
-          ref: ${{ vars.VELM_REF || '06ee281551c77adbf2ee63eeea9ecb39f86ef249' }}
+          ref: ${{ vars.VELM_REF }}
           path: velm
           persist-credentials: false
 
@@ -289,7 +294,6 @@ jobs:
         if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
         shell: bash
         working-directory: velm
-        # The wasm-bindgen CLI must be the version that Velm's Cargo.lock names (scripts/build-web.sh checks it).
         run: |
           rustup target add wasm32-unknown-unknown
           version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)

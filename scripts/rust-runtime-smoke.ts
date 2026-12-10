@@ -1,31 +1,13 @@
-// Smoke run of the Rust agent runtime in the real app (CODEBOT_RUST_RUNTIME, docs/rust-migration/status/rt-wire.md).
-//
-// Starts the Electron dev app on a NEW temporary profile (`--user-data-dir`, mock keychain) with the fake Codex
-// provider and the Rust sidecar, sends one chat message through the UI, waits for the answer, checks that the Rust turn
-// engine ran the turn, then stops the app and deletes the profile. No real provider and no model tokens.
-//
-//   cargo build -p codebot-core
-//   bun scripts/rust-runtime-smoke.ts [--parts=1,turns,channels] [--keep]
-//
-// `--keep` keeps the temporary folder (profile, fake provider log, app log) for a look afterwards.
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
 import type { Page } from "playwright-core";
-import {
-  chatPanels,
-  closeBlockingDialogs,
-  createProjectWithAgent,
-  dismissToasts,
-  projectButton,
-  projectColumn,
-  sendInPanel,
-  waitForChatsIdle,
-} from "./app-e2e-support";
+import { closeBlockingDialogs, dismissToasts } from "./app-e2e-support";
 import { FAKE_CODEX_MODEL, writeFakeCodex } from "./dev-automation/bench-fake-codex";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { findAvailablePort } from "./dev-services";
@@ -59,9 +41,6 @@ const fake = await writeFakeCodex(join(work, "fake-codex"), {
   reasoning: true,
   commands: true,
 });
-// The dev config watches the main and preload sources and restarts the app on every change. Other edits in the tree
-// must not restart the app in the middle of the run, so the run uses the same config without the watchers. The config
-// is bundled next to itself and its packages resolve from there, so it lives under node_modules/.cache.
 const configFolder = join(ROOT, "node_modules", ".cache", `codebot-rust-smoke-${process.pid}`);
 await mkdir(configFolder, { recursive: true });
 const config = join(configFolder, "electron.vite.smoke.config.ts");
@@ -157,8 +136,8 @@ async function until<T>(
 }
 
 const appLog = () => (existsSync(logPath) ? readFileSync(logPath, "utf8") : "");
+const fromAgent = (message: { author: string }) => message.author !== "user" && message.author !== "system";
 const app = startApp();
-// The app runs in its own process group: stop it also when the run is stopped.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     stopApp(app);
@@ -174,7 +153,6 @@ try {
   );
   const session = await until(
     "the renderer of the dev app",
-    // The app removes "Electron/" from its user agent (`browser-host.ts`), so the client checks the process instead.
     () =>
       connectToDevApp(debugPort, createCodeBotLogger("rust-runtime-smoke"), {
         expectedRendererPort: rendererPort,
@@ -189,25 +167,44 @@ try {
       (model) => window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model }),
       FAKE_CODEX_MODEL,
     );
+    const projectName = `Rust smoke ${Date.now().toString(36).slice(-4)}`;
+    const detail = await page.evaluate((input) => window.codebot.projects.create(input), {
+      name: projectName,
+      mainFolder: folder,
+      accessLevel: "open" as const,
+      agents: [{ name: "Dev", role: "Developer" }],
+    });
+    const agentId = detail.agents[0]?.id;
+    assert.ok(agentId, "the new project has its agent");
     await page.reload();
     await closeBlockingDialogs(page);
     await dismissToasts(page);
-    const projectName = `Rust smoke ${Date.now().toString(36).slice(-4)}`;
-    await createProjectWithAgent(page, projectName, folder);
-    await projectButton(page, projectName).click();
-    await projectColumn(page).waitFor({ state: "visible", timeout: 60_000 });
-    await projectColumn(page).getByRole("button", { name: "New chat", exact: true }).click();
-    const panel = chatPanels(page).first();
-    await panel.waitFor({ state: "visible", timeout: 60_000 });
-    await sendInPanel(page, panel, "Say hello from the Rust turn engine.");
-    await waitForChatsIdle(page, projectName, 1);
-    // The fake provider streamed its answer into the chat.
-    const answer = await until(
-      "the answer in the chat",
-      () => panel.innerText(),
-      (text) => /\w+ \w+ \w+/u.test(text.split("Say hello from the Rust turn engine.")[1] ?? ""),
-      60_000,
+    const prompt = "Say hello from the Rust turn engine.";
+    await page.evaluate((input) => window.codebot.agent.sendMessage(input), {
+      agentId,
+      text: prompt,
+      clientMessageId: randomUUID(),
+    });
+    const finished = await until(
+      "the finished answer",
+      () => page.evaluate((id) => window.codebot.agent.readConversation(id), agentId),
+      (snapshot) =>
+        snapshot.activeTurnId === null &&
+        snapshot.messages.some(
+          (message) => fromAgent(message) && message.status === "completed" && /\w+ \w+ \w+/u.test(message.text),
+        ),
+      120_000,
     );
+    const reply = finished.messages.filter(fromAgent).at(-1);
+    assert.ok(reply, "the agent answered");
+    assert.equal(reply.status, "completed", "the answer completed");
+    const shown = reply.text.match(/[A-Za-z']+(?: [A-Za-z']+){2}/u)?.[0];
+    assert.ok(shown, `the answer has words: ${reply.text.slice(0, 200)}`);
+    const chats = page.getByRole("navigation", { name: "Chat list" });
+    const answerShown = () => page.getByText(shown).first().isVisible();
+    if (!(await answerShown())) await chats.getByText("Dev", { exact: true }).first().click();
+    await until("the answer in the window", answerShown, Boolean, 60_000);
+    const answer = reply.text;
     const log = appLog();
     const owned = log.match(/A turn runs on the Rust turn engine\./gu)?.length ?? 0;
     const problems = log
@@ -221,6 +218,9 @@ try {
       `${JSON.stringify({ parts, owned, problems, answer: answer.slice(-300), log: logPath }, null, 2)}\n`,
     );
     assert.ok(log.includes("The Rust turn engine runs new turns."), "the Rust turn engine started");
+    if (parts.split(",").includes("data")) {
+      assert.ok(log.includes("The Rust runtime reads its data from"), "the Rust runtime opened the app database");
+    }
     assert.ok(owned >= 1, "the Rust turn engine ran the turn");
     assert.deepEqual(problems, [], "no warnings of the Rust turn route");
     passed = true;

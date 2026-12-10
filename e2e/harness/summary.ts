@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { profileByName } from "./flags";
+import { PROFILES, profileByName } from "./flags";
 import type { Outcome, ScenarioResult, ScenarioStatus } from "./scenario";
 import type { SessionResult } from "./session";
 
@@ -31,6 +31,7 @@ export interface RunSummary {
 
 const ORDER = [
   "boot",
+  "startup",
   "agent",
   "explorer",
   "skills",
@@ -87,7 +88,32 @@ function compareCell(
   return diff.length === 0 ? base : { ...base, comparison: "differs", diff };
 }
 
-export function compareRun(results: Map<string, SessionResult>): RunSummary {
+const STARTUP_LIMIT_MS = 30_000;
+
+function startupScenario(result: SessionResult): ScenarioResult {
+  const slow = result.launches.filter((launch) => launch.ok && launch.ms > STARTUP_LIMIT_MS);
+  return {
+    id: "startup",
+    phase: "first",
+    status: slow.length === 0 ? "pass" : "fail",
+    ms: Math.max(0, ...result.launches.map((launch) => launch.ms)),
+    outcome: { slowLaunches: slow.length },
+    evidence: { launches: result.launches.map((launch) => ({ label: launch.label, ms: launch.ms, ok: launch.ok })) },
+    ...(slow.length > 0
+      ? {
+          detail: `Slow start: ${slow.map((launch) => `launch ${launch.label} took ${Math.round(launch.ms / 1000)} s`).join(", ")} (limit ${STARTUP_LIMIT_MS / 1000} s; flags off starts in about 2 s).`,
+        }
+      : {}),
+  };
+}
+
+function withStartup(result: SessionResult): SessionResult {
+  if (result.launches.length === 0 || result.scenarios.some((scenario) => scenario.id === "startup")) return result;
+  return { ...result, scenarios: [...result.scenarios, startupScenario(result)] };
+}
+
+export function compareRun(input: Map<string, SessionResult>): RunSummary {
+  const results = new Map([...input].map(([name, result]) => [name, withStartup(result)]));
   const off = results.get("off");
   const seenIds = new Set<string>();
   for (const result of results.values()) for (const scenario of result.scenarios) seenIds.add(scenario.id);
@@ -194,7 +220,11 @@ export function profileNamesIn(runDir: string): string[] {
     const result: SessionResult = JSON.parse(readFileSync(path, "utf8"));
     names.push(result.profile.name);
   }
-  return [...names.filter((name) => name === "off"), ...names.filter((name) => name !== "off")];
+  const rank = (name: string) => {
+    const index = PROFILES.findIndex((profile) => profile.name === name);
+    return index === -1 ? PROFILES.length : index;
+  };
+  return names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 function missingResult(name: string): SessionResult {

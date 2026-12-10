@@ -31,30 +31,66 @@ export const APP_BINARIES: RustBinary[] = [
   { name: "workflows-probe", crate: "codebot-workflows", override: "CODEBOT_WORKFLOWS_PROBE_BIN" },
 ];
 
-export const TAURI_SHELL: RustBinary = { name: "codebot-tauri-shell", crate: "codebot-tauri-shell", override: "" };
-
 function exe(name: string): string {
   return process.platform === "win32" ? `${name}.exe` : name;
 }
 
-export function cargoBuild(binaries: RustBinary[]): { ok: boolean; ms: number; command: string; tail: string } {
+export interface CrateBuild {
+  crate: string;
+  bins: string[];
+  ok: boolean;
+  ms: number;
+  error: string | null;
+}
+
+export interface CargoBuild {
+  ok: boolean;
+  ms: number;
+  command: string;
+  tail: string;
+  crates: CrateBuild[];
+}
+
+function firstErrors(output: string): string {
+  const lines = output.split("\n");
+  const errors = lines.filter((line) => /^error(\[E\d+\])?:/u.test(line)).slice(0, 4);
+  return (errors.length > 0 ? errors : lines.slice(-6)).join(" | ").slice(0, 900);
+}
+
+export function cargoBuild(binaries: RustBinary[]): CargoBuild {
   const started = Date.now();
-  const args = ["cargo", "build", "--offline"];
-  for (const binary of binaries) args.push("-p", binary.crate, "--bin", binary.name);
   const underLock = Boolean(process.env.HEAVY_LOCK_SLOT);
-  const [program = "cargo", ...rest] = underLock ? args : [HEAVY_LOCK, ...args];
-  const result = spawnSync(program, rest, {
-    cwd: REPO,
-    encoding: "utf8",
-    env: { ...process.env, CARGO_TARGET_DIR: CARGO_TARGET },
-    maxBuffer: 64 << 20,
-  });
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  const groups = new Map<string, string[]>();
+  for (const binary of binaries) groups.set(binary.crate, [...(groups.get(binary.crate) ?? []), binary.name]);
+  const crates: CrateBuild[] = [];
+  const commands: string[] = [];
+  for (const [crate, bins] of groups) {
+    const crateStarted = Date.now();
+    const args = ["cargo", "build", "--offline", "-p", crate, ...bins.flatMap((bin) => ["--bin", bin])];
+    commands.push(args.join(" "));
+    const [program = "cargo", ...rest] = underLock ? args : [HEAVY_LOCK, ...args];
+    const result = spawnSync(program, rest, {
+      cwd: REPO,
+      encoding: "utf8",
+      env: { ...process.env, CARGO_TARGET_DIR: CARGO_TARGET },
+      maxBuffer: 64 << 20,
+    });
+    const ok = result.status === 0;
+    crates.push({
+      crate,
+      bins,
+      ok,
+      ms: Date.now() - crateStarted,
+      error: ok ? null : firstErrors(`${result.stdout ?? ""}${result.stderr ?? ""}`),
+    });
+  }
+  const failed = crates.filter((entry) => !entry.ok);
   return {
-    ok: result.status === 0,
+    ok: failed.length === 0,
     ms: Date.now() - started,
-    command: `${underLock ? "" : `${HEAVY_LOCK} `}${args.join(" ")}`,
-    tail: output.split("\n").slice(-25).join("\n"),
+    command: `${underLock ? "" : `${HEAVY_LOCK} `}${commands.join(" ; ")}`,
+    tail: failed.map((entry) => `${entry.crate}: ${entry.error}`).join("\n"),
+    crates,
   };
 }
 

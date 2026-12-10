@@ -91,6 +91,35 @@ function errorLinesSince(path: string, offset: number): string[] {
   }
 }
 
+const RUST_TROUBLE = [
+  /Rust.*TypeScript/u,
+  /A port call of the Rust/u,
+  /did not answer .+ in \d+ ms/u,
+  /not restarted any more/u,
+];
+
+function rustTroubleLines(): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const label of ["A", "B", "C"]) {
+    let text = "";
+    try {
+      text = readFileSync(join(outDir, `app-${label}.log`), "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of text.split("\n")) {
+      if (line.includes("[main] Quitting:")) break;
+      if (!/ (WARN|ERROR) /u.test(line) || !RUST_TROUBLE.some((pattern) => pattern.test(line))) continue;
+      const message = line
+        .replace(/^\S+ /u, "")
+        .replace(/ \{.*$/u, "")
+        .slice(0, 240);
+      counts.set(message, (counts.get(message) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 function logSize(path: string): number {
   try {
     return statSync(path).size;
@@ -387,18 +416,40 @@ async function finish(): Promise<void> {
   result.sidecarsSeen = [...seen].sort();
   result.sidecarsMissing = profile.sidecars.filter((name) => !seen.has(name));
   const unexpected = profile.name === "off" ? result.sidecarsSeen : [];
+  const trouble = rustTroubleLines();
+  const troubleCount = [...trouble.values()].reduce((sum, count) => sum + count, 0);
+  const problems = [
+    ...(result.sidecarsMissing.length > 0
+      ? [`Expected Rust processes never ran: ${result.sidecarsMissing.join(", ")}.`]
+      : []),
+    ...(unexpected.length > 0 ? [`Rust processes ran with every flag off: ${unexpected.join(", ")}.`] : []),
+    ...(troubleCount > 0
+      ? [
+          `The app log shows Rust calls that failed or fell back to TypeScript (${troubleCount} lines before quit): ${[
+            ...trouble,
+          ]
+            .map(([message, count]) => `${count}x ${message}`)
+            .join(" | ")}`,
+        ]
+      : []),
+  ];
   result.scenarios.push({
     id: "rust-live",
     phase: "first",
-    status: result.sidecarsMissing.length === 0 && unexpected.length === 0 ? "pass" : "fail",
+    status: problems.length === 0 ? "pass" : "fail",
     ms: 0,
-    outcome: { expectedSidecarsRan: result.sidecarsMissing.length === 0, unexpectedSidecars: unexpected.length },
-    evidence: { seen: result.sidecarsSeen, expected: profile.sidecars, missing: result.sidecarsMissing },
-    ...(result.sidecarsMissing.length > 0
-      ? { detail: `Expected Rust processes never ran: ${result.sidecarsMissing.join(", ")}` }
-      : unexpected.length > 0
-        ? { detail: `Rust processes ran with every flag off: ${unexpected.join(", ")}` }
-        : {}),
+    outcome: {
+      expectedSidecarsRan: result.sidecarsMissing.length === 0,
+      unexpectedSidecars: unexpected.length,
+      rustFallbackLines: troubleCount,
+    },
+    evidence: {
+      seen: result.sidecarsSeen,
+      expected: profile.sidecars,
+      missing: result.sidecarsMissing,
+      fallbacks: Object.fromEntries(trouble),
+    },
+    ...(problems.length > 0 ? { detail: problems.join(" ") } : {}),
   });
   result.egressBlocked = egress.blockedHosts();
   result.codexEvents = codexEvents(codexLog);

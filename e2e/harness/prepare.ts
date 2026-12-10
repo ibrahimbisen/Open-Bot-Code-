@@ -3,7 +3,14 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildMainAndPreload } from "./app-build";
 import { APP_OUT, REPO } from "./paths";
-import { APP_BINARIES, binaryOverrides, cargoBuild, type StagedBinary, stageBinaries } from "./rust-bins";
+import {
+  APP_BINARIES,
+  binaryOverrides,
+  type CargoBuild,
+  cargoBuild,
+  type StagedBinary,
+  stageBinaries,
+} from "./rust-bins";
 import type { RunManifest } from "./session";
 
 export interface RunPlan {
@@ -16,7 +23,7 @@ export interface RunPlan {
 
 export interface RunManifestFile extends RunManifest {
   binaries: StagedBinary[];
-  rustBuild: { ok: boolean; ms: number; command: string; tail: string } | null;
+  rustBuild: CargoBuild | null;
   appBuild: { builtAt: string; ms: number };
   profiles: string[];
   gitHead: string;
@@ -39,8 +46,9 @@ export async function prepareRun(plan: RunPlan, runDir: string, say: (message: s
     say(
       `cargo build ${build.ok ? "ok" : "FAILED (using the last built binaries)"} in ${Math.round(build.ms / 1000)} s`,
     );
-    if (!build.ok) say(build.tail);
-    rustBuild = { ok: build.ok, ms: build.ms, command: build.command, tail: build.ok ? "" : build.tail };
+    for (const crate of build.crates)
+      say(`  ${crate.crate}: ${crate.ok ? "ok" : `FAILED, last built binary kept (${crate.error})`}`);
+    rustBuild = build;
   }
   const earlier = manifestPath(runDir);
   const reuseStaged = !plan.buildRust && existsSync(earlier);

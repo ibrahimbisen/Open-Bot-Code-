@@ -718,12 +718,14 @@ import type {
   VelmBoardRef,
   VelmBoardSummary,
   VelmConnectInfo,
+  VelmFileSaved,
   VelmFlushAccepted,
   VelmFlushDoneInput,
   VelmFlushRequest,
   VelmNewBoardInput,
   VelmOpenedBoard,
   VelmPendingOpen,
+  VelmSaveFileInput,
   VelmStatus,
 } from "./ipc-velm";
 import type {
@@ -2262,6 +2264,7 @@ export const IPC_ENDPOINTS = {
     newBoard: request<VelmNewBoardInput | undefined, VelmOpenedBoard>()("velm:new-board"),
     takePendingOpen: request<undefined, VelmPendingOpen | null>()("velm:take-pending-open"),
     flushDone: request<VelmFlushDoneInput, VelmFlushAccepted>()("velm:flush-done"),
+    saveFile: request<VelmSaveFileInput, VelmFileSaved>()("velm:save-file"),
     changed: event<VelmStatus>()("velm:changed"),
     openRequested: event<VelmPendingOpen>()("velm:open-requested"),
     flushRequested: event<VelmFlushRequest>()("velm:flush-requested"),

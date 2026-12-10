@@ -75,7 +75,6 @@ const config: KnipConfig = {
     ".": {
       entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
       project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
-      // The Velm web bundle that scripts/stage-velm-web.ts copies in (served as-is at /velm/; not app source).
       ignore: ["src/renderer/public/velm/**"],
       "electron-vite": { entry: rendererPageModules() },
       ignoreDependencies: [

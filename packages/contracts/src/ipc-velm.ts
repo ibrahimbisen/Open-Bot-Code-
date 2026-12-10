@@ -1,26 +1,17 @@
 import { integerInRange, isBoundedString } from "./ipc-bounded-values";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
-/**
- * Velm (the board app) inside Open Bot Code: the `velm` IPC group. The Rust core runs Velm's board server `velmd` on
- * 127.0.0.1 (crate `codebot-velm-host`); the channels are its renderer method names, and the shapes are its results
- * (`docs/rust-migration/status/velm-host.md`). Off unless `CODEBOT_VELM=1` (macOS and Windows): then `status` answers
- * a `disabled` status and the other calls fail.
- */
 export const VELM_LIMITS = {
-  /** A board id (velmd's name of the board). The host refuses longer ids. */
   boardId: 1_024,
-  /** The title the renderer gives a new board. */
   newBoardTitle: 1_000,
-  /** Rows of one board list. */
   boards: 10_000,
-  /** A title, path, version or message in a reply. */
   text: 16_384,
-  /** The start page of a board, relative to the Velm web bundle (`boards.html?board=<id>`). */
   bundlePath: 8_192,
-  /** The API token of velmd (64 hex characters today). */
   tokenMin: 16,
   tokenMax: 512,
+  saveFileName: 200,
+  saveFileMime: 127,
+  saveFileBytes: 512 * 1024 * 1024,
 } as const;
 
 export const VELM_PROBLEM_CODES = [
@@ -49,7 +40,6 @@ export type VelmProblemCode = (typeof VELM_PROBLEM_CODES)[number];
 export interface VelmProblem {
   code: VelmProblemCode;
   message: string;
-  /** velmd's HTTP status, for `VELMD_HTTP`. */
   status?: number;
 }
 
@@ -60,20 +50,16 @@ export interface VelmBinary {
   source: (typeof VELM_BINARY_SOURCES)[number];
 }
 
-/** Fields of every status (diagnostics). */
 export interface VelmStatusCommon {
   enabled: boolean;
   supported: boolean;
-  /** Restarts after failures since the last start request. */
   restarts: number;
   lastProblem: VelmProblem | null;
   dataDir: string | null;
-  /** A Velm web bundle the host found outside the app (diagnostics; the app serves its own copy under `/velm/`). */
   webDir: string | null;
   binary: VelmBinary | null;
 }
 
-/** `velm:status`, `velm:restart` and the `velm:changed` event. Never holds the token. */
 export type VelmStatus = VelmStatusCommon &
   (
     | { state: "disabled"; code: "VELM_DISABLED" | "VELM_UNSUPPORTED"; message: string }
@@ -83,37 +69,28 @@ export type VelmStatus = VelmStatusCommon &
     | { state: "failed"; code: VelmProblemCode; message: string }
   );
 
-/** `velm:connect-info`: what the renderer gives the Velm iframe in `velm:init` (by postMessage, never in a URL). */
 export interface VelmConnectInfo {
-  /** `http://127.0.0.1:<port>`: the iframe's `apiBase`. */
   url: string;
-  /** The same origin as `url`. */
   origin: string;
   port: number;
   token: string;
-  /** A new number means velmd restarted with a new port and token. */
   generation: number;
   version: string | null;
 }
 
-/** One row of `velm:list-boards`. */
 export interface VelmBoardSummary {
   id: string;
   title: string;
   items: number;
-  /** Milliseconds since 1970. */
   modified: number;
 }
 
-/** `velm:open-board` and `velm:new-board`. */
 export interface VelmOpenedBoard {
   id: string;
   title: string;
-  /** The start page relative to the Velm bundle root (`boards.html?board=<id>`). */
   path: string;
 }
 
-/** `velm:take-pending-open` and the `velm:open-requested` event. */
 export interface VelmPendingOpen {
   id: string;
   title: string;
@@ -124,31 +101,39 @@ export interface VelmBoardRef {
 }
 
 export interface VelmNewBoardInput {
-  /** Without one (or blank) the host names the board "Untitled board". */
   title?: string;
 }
 
-/** The `velm:flush-requested` event: post `velm:flush` to the Velm iframe, then answer with `flushDone`. */
 export interface VelmFlushRequest {
   id: number;
 }
 
 export interface VelmFlushDoneInput {
   id: number;
-  /** True when some edits did not reach velmd. */
   unsaved: boolean;
 }
 
 export interface VelmFlushAccepted {
-  /** False when no flush with this id waits (late or unknown). */
   accepted: boolean;
+}
+
+export interface VelmSaveFileInput {
+  name: string;
+  mime: string;
+  bytes: Uint8Array;
+}
+
+export interface VelmFileSaved {
+  saved: boolean;
 }
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const TOKEN = /^[\x21-\x7e]+$/u;
 const BUNDLE_PATH = /^[a-z0-9][a-z0-9-]*\.html(?:\?[^\s#\\]*)?$/u;
+const SAVE_FILE_NAME_REFUSED = /[/\\:*?"<>|]/u;
+const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
+const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/u;
 
-/** Unicode control characters (category Cc, like Rust's `char::is_control`, which the host uses). */
 function hasControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
@@ -177,12 +162,10 @@ export function isVelmProblemCode(value: unknown): value is VelmProblemCode {
   return isOneOf(VELM_PROBLEM_CODES, value);
 }
 
-/** A board id as the host takes it: not empty, at most `VELM_LIMITS.boardId` long, no control characters. */
 export function isVelmBoardId(value: unknown): value is string {
   return isBoundedString(value, VELM_LIMITS.boardId) && value.length > 0 && !hasControlCharacter(value);
 }
 
-/** `http://<loopback host>:<port>` with nothing else (no user, path, query or fragment). */
 export function isVelmLoopbackUrl(value: unknown): value is string {
   if (!isBoundedString(value, 64)) return false;
   try {
@@ -317,11 +300,38 @@ export function isVelmNewBoardInput(value: unknown): value is VelmNewBoardInput 
   );
 }
 
+export function isVelmSaveFileName(value: unknown): value is string {
+  return (
+    isBoundedString(value, VELM_LIMITS.saveFileName) &&
+    value.trim() === value &&
+    value.length > 0 &&
+    !value.startsWith(".") &&
+    !value.endsWith(".") &&
+    !hasControlCharacter(value) &&
+    !SAVE_FILE_NAME_REFUSED.test(value) &&
+    !WINDOWS_DEVICE_NAME.test(value)
+  );
+}
+
+export function isVelmSaveFileInput(value: unknown): value is VelmSaveFileInput {
+  return (
+    isDynamicRecord(value) &&
+    isVelmSaveFileName(value.name) &&
+    isBoundedString(value.mime, VELM_LIMITS.saveFileMime) &&
+    MIME_TYPE.test(value.mime) &&
+    value.bytes instanceof Uint8Array &&
+    value.bytes.byteLength <= VELM_LIMITS.saveFileBytes
+  );
+}
+
+export function isVelmFileSaved(value: unknown): value is VelmFileSaved {
+  return isDynamicRecord(value) && isBoolean(value.saved);
+}
+
 export function isVelmFlushDoneInput(value: unknown): value is VelmFlushDoneInput {
   return isDynamicRecord(value) && isCount(value.id) && isBoolean(value.unsaved);
 }
 
-/** The status while Velm is off in this app: the flag, the platform, or a missing Rust core. */
 export function velmOffStatus(code: "VELM_DISABLED" | "VELM_UNSUPPORTED", message: string): VelmStatus {
   return {
     state: "disabled",

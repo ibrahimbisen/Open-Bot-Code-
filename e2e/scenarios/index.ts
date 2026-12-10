@@ -406,13 +406,23 @@ const browser: Scenario = {
   async run(context) {
     const before = context.mocks.web.requests.length;
     const tab = await call<BrowserTab>(context.page, "browser.open", { url: context.mocks.web.pageUrl, focus: false });
+    let last: BrowserTab | null = null;
     const tabs = await until(
       "the tab shows the page title",
       () => call<BrowserTab[]>(context.page, "browser.listTabs"),
-      (list) => list.some((entry) => entry.id === tab.id && entry.title === PAGE_TITLE && !entry.loading),
+      (list) => {
+        last = list.find((entry) => entry.id === tab.id) ?? null;
+        return last?.title === PAGE_TITLE && !last.loading;
+      },
       60_000,
       500,
-    );
+    ).catch((error: unknown) => {
+      const seen = last ? JSON.stringify(last).slice(0, 400) : "the tab is not in the list";
+      throw new Error(
+        `The tab never showed the page title "${PAGE_TITLE}" within 60 s (the page was fetched: ${context.mocks.web.requests.slice(before).some((line) => line.includes("/page"))}). The tab: ${seen}`,
+        { cause: error },
+      );
+    });
     const shown = tabs.find((entry) => entry.id === tab.id);
     await call(context.page, "browser.close", tab.id);
     const after = await until(

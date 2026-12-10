@@ -6,5 +6,5 @@
     "lib": ["ES2023", "DOM"],
     "incremental": false
   },
-  "include": ["**/*.ts"]
+  "include": ["run.ts", "harness/**/*.ts", "mocks/**/*.ts", "scenarios/**/*.ts"]
 }

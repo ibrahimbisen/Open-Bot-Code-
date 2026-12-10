@@ -126,7 +126,7 @@ export const PROFILES: FlagProfile[] = [
     name: "catalog",
     owner: "CAT (p2-catalog)",
     flags: { CODEBOT_RUST_CATALOG: "1" },
-    sidecars: [],
+    sidecars: ["catalog-probe"],
     note: "Skill catalog reads through catalog-probe.",
   },
   {
@@ -172,7 +172,14 @@ export const PROFILES: FlagProfile[] = [
       CODEBOT_RUST_SERVICES: "1",
       CODEBOT_RUST_CATALOG: "1",
     },
-    sidecars: ["codebot-core", "codebot-db-host", "codebot-main-db", "provider-host", "codebot-browser-host"],
+    sidecars: [
+      "codebot-core",
+      "codebot-db-host",
+      "codebot-main-db",
+      "provider-host",
+      "codebot-browser-host",
+      "catalog-probe",
+    ],
     note: "Every switch that has a reader in the app, at once (CODEBOT_RUST_REMOTE stays off by decision).",
   },
 ];
