@@ -832,7 +832,6 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
                 Action::RecoverOrphans { agent_id } => json!({ "kind": "recoverOrphans", "agentId": agent_id }),
             })
             .collect();
-        drop(ports);
         engine.native_thread_calls += native_thread_calls;
         let mut quiet = std::mem::take(&mut host.quiet_failures);
         if let Some(thread_host) = thread_host.as_mut() {
@@ -1683,7 +1682,6 @@ mod tests {
             let policy = ports.call("threads.approvalPolicy", &[json!({ "id": "a1", "access": "full" })]);
             let other = ports.call("mailbox.nextQueued", &[json!("a1")]);
             let unknown = ports.call("threads.notAContractMethod", &[]);
-            drop(ports);
             (vec![hold, released, handoff, policy, other, unknown], calls)
         })
         .await

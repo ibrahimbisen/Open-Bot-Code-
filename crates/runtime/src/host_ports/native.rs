@@ -71,10 +71,10 @@ impl NativePorts {
             _ => return None,
         };
         let reply = self.service.call(&format!("planContinuation.{method}"), &params).map_err(|e| PortError(e.message));
-        if method == "consider" {
-            if let Ok(result) = &reply {
-                self.last_consider = Some((params, result.clone()));
-            }
+        if method == "consider"
+            && let Ok(result) = &reply
+        {
+            self.last_consider = Some((params, result.clone()));
         }
         Some(reply)
     }
@@ -105,7 +105,7 @@ mod tests {
             "plan": { "steps": [{ "text": "one", "status": "completed" }, { "text": "two", "status": "pending" }] },
             "earlierPlan": null, "answer": "done with one", "finishCheck": "no", "nextStep": true,
         });
-        let first = native.call("planContinuation.consider", &[input.clone()]).unwrap().unwrap();
+        let first = native.call("planContinuation.consider", std::slice::from_ref(&input)).unwrap().unwrap();
         // The same chain answered directly by the service (what the TS facade does) has moved on.
         let direct = service.call("planContinuation.consider", &input).unwrap();
         // The chain is there: the same open steps again stop it (a fresh chain would answer the first step again).

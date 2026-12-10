@@ -165,10 +165,10 @@ impl TurnPorts for HostTurnPorts {
         if self.hold_checks && name == CHECK_STOPPED_POLL {
             // The first abort poll of a check that started just now names its turn (`hooks.turnStopped(agentId,
             // taskId, turnId)`); a check that does not wait never polls.
-            if let Some(check) = self.started_checks.last_mut().filter(|c| c.turn_id.is_none()) {
-                if args.first() == Some(&check.agent_id) {
-                    check.turn_id = args.get(2).and_then(Value::as_str).map(str::to_string);
-                }
+            if let Some(check) = self.started_checks.last_mut().filter(|c| c.turn_id.is_none())
+                && args.first() == Some(&check.agent_id)
+            {
+                check.turn_id = args.get(2).and_then(Value::as_str).map(str::to_string);
             }
         }
         if self.defer && DEFERRED_TURN_PORTS.contains(&name) {

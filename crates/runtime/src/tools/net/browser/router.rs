@@ -12,9 +12,11 @@
 //!
 //! Cancellation: the TS races `requestAborted` around the person's Chrome and around the browser operation; when the
 //! provider stops waiting there, nothing is answered, and an interrupted operation ends the browser control of the turn
-//! (`browser.endControl(threadId, turnId)`). The takeovers and the Vault card request are not raced: their answer is
-//! still sent. Registering `attention.cancelRequest` for an aborted request, and dropping an answer for a client that
-//! stopped running, are the caller's, as for every request.
+//! (`browser.endControl(threadId, turnId)`). An operation whose card fill approval the abort itself ended is not
+//! interrupted (see [`AbortCourse`]). The takeovers and the Vault card request are not raced: their answer is still
+//! sent. Running `attention.cancelRequest` for an aborted request (with the RT-A2 registry:
+//! [`super::attention::RegistryAttention::abort_request`], which also cancels `cancel`), and dropping an answer for a
+//! client that stopped running, are the caller's, as for every request.
 use super::client::{
     ClientAgent, ClientBrowser, append_item, is_client_browser_call, run_client_browser_tool,
     with_client_tabs,
@@ -110,19 +112,55 @@ pub trait BrowserToolsHost: Send + Sync {
     fn reload_vault<'a>(&'a self) -> BoxFuture<'a, Result<(), ToolError>>;
 }
 
+/// The answer of a card fill approval (see [`CardVault::approve_then`]).
+pub type ApproveAnswer = Box<dyn FnOnce(Result<bool, ToolError>) + Send>;
+
+/// What an abort of the request does to the running browser operation. The TS races the operation with the abort
+/// (`requestAborted`), and the abort listener that `handle` registered first (`attention.cancelRequest`) runs before
+/// the race sees the abort.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AbortCourse {
+    /// The operation is interrupted: it is dropped (its finalizers run), then `endControl` runs; nothing is answered.
+    Interrupt,
+    /// The operation runs to its end, without `endControl`: its card fill approval ended without a fill, inside the
+    /// abort (`cancelRequest` resumed the fill, which failed before the race saw the abort; `reply` is `false`) or before
+    /// it (the TS answered then; `reply` is `true`).
+    Finish { reply: bool },
+}
+
 /// `BrowserCardVault`: the Vault cards that a fill may use (from [`BrowserAttention::card_vault`]).
 pub trait CardVault: Send + Sync {
     /// `secret(cardId)`: the card number and code (`VaultCardSecret`), or `None`.
     fn secret(&self, card_id: &str) -> Option<Value>;
     /// `approved(cardId, page, frames)`.
     fn approved(&self, card_id: &str, page: &str, frames: &[String]) -> bool;
-    /// `approve(cardId, page, frames)`: asks the owner; `true` when the fill may go on.
+    /// `approve(cardId, page, frames)`: asks the owner; `true` when the fill may go on. A future that never ends is an
+    /// approval that is never decided (the TS fiber waits until it is interrupted).
     fn approve<'a>(
         &'a self,
         card_id: &'a str,
         page: &'a str,
         frames: &'a [String],
     ) -> BoxFuture<'a, Result<bool, ToolError>>;
+    /// `approve`, with the answer given to `answer` where the TS fill goes on. A refused fill (declined, cancelled, or
+    /// the Vault failed at once) fails inside the decision in the TS, before the registry ends that step (input
+    /// resolved, snapshot): `answer` runs there, inside the registry step, so it must not use the registry. An
+    /// accepted fill goes on once the Vault wrote the approval, after that step: `answer` runs from the returned
+    /// future. The future ends once `answer` ran; dropping it before (the call was interrupted) forgets the approval,
+    /// and `answer` never runs.
+    fn approve_then<'a>(
+        &'a self,
+        card_id: &'a str,
+        page: &'a str,
+        frames: &'a [String],
+        answer: ApproveAnswer,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move { answer(self.approve(card_id, page, frames).await) })
+    }
+    /// What an abort of the request does to the operation that uses this vault, when it comes.
+    fn on_abort(&self) -> AbortCourse {
+        AbortCourse::Interrupt
+    }
 }
 
 /// The `onUserControl` hook of `handleDynamicTool`: waits until the user gives the tab back, then answers with
@@ -508,17 +546,34 @@ impl BrowserRouter {
         if cancel.is_cancelled() {
             return NetOutcome::Cancelled;
         }
-        let operation = self.operation(client, request, &agent_id, &tool, &params, cancel);
-        let result = tokio::select! {
-            biased;
-            () = cancel.cancelled() => {
-                // `Effect.onInterrupt`: the raced operation was interrupted.
-                self.browser.end_control(&public_thread, &turn_id);
-                return NetOutcome::Cancelled;
-            }
-            result = operation => result,
+        // The card vault of the operation, once it made one: an abort asks it how the race ends.
+        let vault: Mutex<Option<Arc<dyn CardVault>>> = Mutex::new(None);
+        let course = || {
+            let vault = vault.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            vault.map_or(AbortCourse::Interrupt, |vault| vault.on_abort())
         };
-        if cancel.is_cancelled() {
+        let mut operation = Box::pin(self.operation(
+            client, request, &agent_id, &tool, &params, cancel, &vault,
+        ));
+        let raced = tokio::select! {
+            biased;
+            () = cancel.cancelled() => None,
+            result = &mut operation => Some(result),
+        };
+        let result = match raced {
+            Some(result) => result,
+            None => match course() {
+                AbortCourse::Interrupt => {
+                    // `Effect.onInterrupt`: the raced operation was interrupted, and its finalizers ran first.
+                    drop(operation);
+                    self.browser.end_control(&public_thread, &turn_id);
+                    return NetOutcome::Cancelled;
+                }
+                AbortCourse::Finish { .. } => operation.await,
+            },
+        };
+        // `if (signal?.aborted || ...) return`: an approval that ended before the abort was answered then.
+        if cancel.is_cancelled() && course() != (AbortCourse::Finish { reply: true }) {
             return NetOutcome::Cancelled;
         }
         match result {
@@ -527,7 +582,8 @@ impl BrowserRouter {
         }
     }
 
-    /// The raced `operation` of the TS branch.
+    /// The raced `operation` of the TS branch; `vault` gets the card vault that it gives the browser host.
+    #[allow(clippy::too_many_arguments)]
     async fn operation(
         &self,
         client: &str,
@@ -536,6 +592,7 @@ impl BrowserRouter {
         tool: &str,
         params: &Value,
         cancel: &CancellationToken,
+        vault: &Mutex<Option<Arc<dyn CardVault>>>,
     ) -> Result<Value, ToolError> {
         let user_control = UserControl {
             browser: self.browser.clone(),
@@ -562,9 +619,11 @@ impl BrowserRouter {
             }
             "delete_vault_item" => self.attention.delete_vault_item(params).await,
             _ => {
+                let card_vault = self.attention.card_vault(client, request, params, cancel);
+                *vault.lock().unwrap_or_else(|e| e.into_inner()) = card_vault.clone();
                 let hooks = DynamicToolHooks {
                     on_user_control: user_control,
-                    card_vault: self.attention.card_vault(client, request, params, cancel),
+                    card_vault,
                 };
                 let result = self.browser.handle_dynamic_tool(params, hooks).await?;
                 if tool == "list_tabs" {

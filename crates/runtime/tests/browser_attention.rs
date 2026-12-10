@@ -1,15 +1,16 @@
 //! `RegistryAttention` (the `BrowserAttention` of the `codebot_browser` router) over the real RT-A2
 //! `AttentionRegistry`: a takeover that waits for the user and is answered later, a takeover wait that is dropped (the
 //! call was interrupted), the Vault list, and a card fill approval that waits for the owner's decision. The ports are a
-//! logging fake; the browser tool parse and repair ports are the router's own (`schema::*_json`), as the wiring gives
-//! them to the registry.
+//! logging fake that keeps the held card fills (`CardFills`) as the wiring does; the browser tool parse and repair ports
+//! are the router's own (`schema::*_json`), as the wiring gives them to the registry. The races of a card fill with
+//! aborts and turn ends are `browser_card_fill.rs`.
 
 use codebot_runtime::attention_approvals::registry::{
     AttentionOptions, AttentionPorts, AttentionRegistry, PortError, PreparedSecret,
 };
 use codebot_runtime::attention_approvals::{ApprovalPorts, Decision};
 use codebot_runtime::tools::net::browser::attention::{
-    AttentionCell, RegistryAttention, VaultCards,
+    AttentionCell, CardFills, RegistryAttention, VaultCards,
 };
 use codebot_runtime::tools::net::browser::router::BrowserAttention;
 use codebot_runtime::tools::net::browser::schema::{
@@ -24,6 +25,7 @@ use tokio_util::sync::CancellationToken;
 struct Ports {
     log: Vec<Value>,
     cards: Value,
+    fills: CardFills,
 }
 
 impl Ports {
@@ -58,12 +60,15 @@ impl ApprovalPorts for Ports {
         self.note("markRunningForTurn", json!(turn_id));
     }
     fn emit(&mut self, event: &Value) {
+        self.fills.emitted(event);
         self.note("emit", event["type"].clone());
     }
     fn emit_error(&mut self, code: &str, error: &str, _agent_id: Option<&str>) {
         self.note("emitError", json!([code, error]));
     }
-    fn emit_runtime_snapshot(&mut self) {}
+    fn emit_runtime_snapshot(&mut self) {
+        self.note("emitRuntimeSnapshot", Value::Null);
+    }
     fn client_respond(
         &mut self,
         client: &str,
@@ -78,6 +83,10 @@ impl ApprovalPorts for Ports {
     }
     fn new_handle(&mut self) -> String {
         "handle-1".into()
+    }
+    fn tool_decided(&mut self, decision: &Decision) {
+        let fills = self.fills.clone();
+        fills.decided(self, decision);
     }
 }
 
@@ -295,14 +304,20 @@ fn setup(cards: Value) -> (Arc<Cell>, Arc<RegistryAttention>) {
         has_vault_items: true,
         ..AttentionOptions::default()
     });
+    let fills = CardFills::default();
     let cell = Arc::new(Cell(Mutex::new((
         registry,
         Ports {
             log: Vec::new(),
             cards,
+            fills: fills.clone(),
         },
     ))));
-    let attention = Arc::new(RegistryAttention::new(cell.clone(), Some(Arc::new(Cards))));
+    let attention = Arc::new(RegistryAttention::new(
+        cell.clone(),
+        Some(Arc::new(Cards)),
+        fills,
+    ));
     (cell, attention)
 }
 
@@ -465,23 +480,35 @@ async fn a_card_fill_waits_for_the_owner_decision() {
     })
     .await;
     assert!(!approve.is_finished(), "the fill waits for the owner");
-    let decisions: Vec<Decision> = cell.with(|registry, ports| {
+    assert_eq!(
+        cell.names(),
+        ["vaultListForAgent", "markNeedsAttention", "emit"]
+    );
+    // The owner accepts: as in the TS, the approval of the fill is recorded inside the decision, before the answer
+    // ends (input resolved, snapshot), with no other step of the wiring.
+    cell.with(|registry, ports| {
+        ports.log.clear();
         registry
             .respond_to_approval(ports, &json!(9), "accept", None)
             .expect("decided");
-        registry.take_decisions()
     });
-    assert_eq!(decisions.len(), 1);
-    attention.deliver_decisions(&decisions);
+    assert_eq!(
+        cell.with(|_, ports| ports.log.clone()),
+        [
+            json!(["markRunningForTurn", "turn-1"]),
+            json!([
+                "vaultApproveCardFill",
+                ["card-1", "https://shop.example", ["https://pay.example"]]
+            ]),
+            json!(["emit", "agent-input-resolved"]),
+            json!(["emitRuntimeSnapshot", null]),
+        ]
+    );
     let approved = tokio::time::timeout(Duration::from_secs(5), approve)
         .await
         .expect("decided")
         .unwrap();
     assert!(approved.expect("approved"));
-    assert!(cell.with(|_, ports| ports.log.contains(&json!([
-        "vaultApproveCardFill",
-        ["card-1", "https://shop.example", ["https://pay.example"]]
-    ]))));
 }
 
 #[tokio::test]
@@ -504,13 +531,11 @@ async fn a_declined_card_fill_is_not_approved() {
         cell.with(|r, _| r.pending_approval(&json!(11)).is_some())
     })
     .await;
-    let decisions = cell.with(|registry, ports| {
+    cell.with(|registry, ports| {
         registry
             .respond_to_approval(ports, &json!(11), "decline", None)
             .expect("decided");
-        registry.take_decisions()
     });
-    attention.deliver_decisions(&decisions);
     let approved = tokio::time::timeout(Duration::from_secs(5), approve)
         .await
         .expect("decided")

@@ -441,33 +441,34 @@ async fn whole_turns_run_through_the_sidecar_with_the_recorded_port_traffic() {
                     app.used[i] = true;
                 }
             }
-            let app = wire.app.lock().unwrap();
-            // Every recorded call reached the host.
-            let missing: Vec<&Value> =
-                app.expected.iter().zip(&app.used).filter(|(_, used)| !**used).map(|(c, _)| &c["k"]).collect();
-            assert!(missing.is_empty(), "{label}: calls the host never got: {missing:?}");
-            // Order: the immediate calls as recorded, then the deferred ones as recorded (per engine request; an event
-            // with finish-check requests keeps the order within each kind).
-            let recorded: Vec<&str> = app
-                .expected
-                .iter()
-                .map(|c| c["k"].as_str().unwrap())
-                .filter(|k| *k != CHECK_FINISH && *k != "$checkResolved")
-                .collect();
-            let deferred = |k: &&str| DEFERRED_TURN_PORTS.contains(k);
-            let got: Vec<&str> = app.seen.iter().map(|(k, _)| k.as_str()).collect();
-            if requests == 1 {
-                let mut want: Vec<&str> = recorded.iter().copied().filter(|k| !deferred(k)).collect();
-                want.extend(recorded.iter().copied().filter(deferred));
-                assert_eq!(got, want, "{label}: host call order");
-            } else {
-                let kind = |list: &[&str], d: bool| -> Vec<String> {
-                    list.iter().filter(|k| deferred(k) == d).map(|k| k.to_string()).collect()
-                };
-                assert_eq!(kind(&got, false), kind(&recorded, false), "{label}: order of the immediate calls");
-                assert_eq!(kind(&got, true), kind(&recorded, true), "{label}: order of the deferred calls");
+            {
+                let app = wire.app.lock().unwrap();
+                // Every recorded call reached the host.
+                let missing: Vec<&Value> =
+                    app.expected.iter().zip(&app.used).filter(|(_, used)| !**used).map(|(c, _)| &c["k"]).collect();
+                assert!(missing.is_empty(), "{label}: calls the host never got: {missing:?}");
+                // Order: the immediate calls as recorded, then the deferred ones as recorded (per engine request; an event
+                // with finish-check requests keeps the order within each kind).
+                let recorded: Vec<&str> = app
+                    .expected
+                    .iter()
+                    .map(|c| c["k"].as_str().unwrap())
+                    .filter(|k| *k != CHECK_FINISH && *k != "$checkResolved")
+                    .collect();
+                let deferred = |k: &&str| DEFERRED_TURN_PORTS.contains(k);
+                let got: Vec<&str> = app.seen.iter().map(|(k, _)| k.as_str()).collect();
+                if requests == 1 {
+                    let mut want: Vec<&str> = recorded.iter().copied().filter(|k| !deferred(k)).collect();
+                    want.extend(recorded.iter().copied().filter(deferred));
+                    assert_eq!(got, want, "{label}: host call order");
+                } else {
+                    let kind = |list: &[&str], d: bool| -> Vec<String> {
+                        list.iter().filter(|k| deferred(k) == d).map(|k| k.to_string()).collect()
+                    };
+                    assert_eq!(kind(&got, false), kind(&recorded, false), "{label}: order of the immediate calls");
+                    assert_eq!(kind(&got, true), kind(&recorded, true), "{label}: order of the deferred calls");
+                }
             }
-            drop(app);
             // What the TypeScript side reads (the probe) is what the TypeScript loop held after the event.
             let want = &event["probe"];
             let probe = wire.client.request("runtime:turns.probe", json!({})).await["probe"].clone();
@@ -480,20 +481,21 @@ async fn whole_turns_run_through_the_sidecar_with_the_recorded_port_traffic() {
             assert_eq!(probe["lastEventAt"].get(agent).cloned().unwrap_or(Value::Null), want["lastEventAt"], "{label}: lastEventAt");
             events_checked += 1;
         }
-        let app = wire.app.lock().unwrap();
-        if !app.extras.is_empty() {
-            eprintln!("{name}: announce-only calls the TypeScript loop did not make: {:?}", app.extras);
+        {
+            let app = wire.app.lock().unwrap();
+            if !app.extras.is_empty() {
+                eprintln!("{name}: announce-only calls the TypeScript loop did not make: {:?}", app.extras);
+            }
+            for (key, snap) in scenario["final"].as_object().unwrap() {
+                let (agent, thread) = key.split_once('|').unwrap();
+                let want = app.resolve(snap);
+                let got = app
+                    .snapshots
+                    .get(&(agent.to_string(), thread.to_string()))
+                    .unwrap_or_else(|| panic!("{name}: no snapshot {key}"));
+                assert_eq!(got, &want, "{name}: final snapshot {key}");
+            }
         }
-        for (key, snap) in scenario["final"].as_object().unwrap() {
-            let (agent, thread) = key.split_once('|').unwrap();
-            let want = app.resolve(snap);
-            let got = app
-                .snapshots
-                .get(&(agent.to_string(), thread.to_string()))
-                .unwrap_or_else(|| panic!("{name}: no snapshot {key}"));
-            assert_eq!(got, &want, "{name}: final snapshot {key}");
-        }
-        drop(app);
         let probe = wire.client.request("runtime:turns.probe", json!({})).await;
         assert_eq!(probe["probe"]["checks"], json!([]), "{name}: a finish check still waits");
         let turn = first_turn.unwrap_or_else(|| "t1".to_string());

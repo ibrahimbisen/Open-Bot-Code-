@@ -56,10 +56,10 @@ impl TurnTimers {
                 Ok(json!({ "$timer": id }))
             }
             "clear" => {
-                if let Some(id) = args.first().and_then(|h| h.get("$timer")).and_then(Value::as_u64) {
-                    if let Some(task) = self.armed().remove(&id) {
-                        task.abort();
-                    }
+                if let Some(id) = args.first().and_then(|h| h.get("$timer")).and_then(Value::as_u64)
+                    && let Some(task) = self.armed().remove(&id)
+                {
+                    task.abort();
                 }
                 Ok(Value::Null)
             }
@@ -92,7 +92,7 @@ mod tests {
         let first = timers.port(&handle, "set", &[json!(50)]).unwrap();
         let second = timers.port(&handle, "set", &[json!(10)]).unwrap();
         assert_eq!(timers.len(), 2);
-        timers.port(&handle, "clear", &[first.clone()]).unwrap();
+        timers.port(&handle, "clear", std::slice::from_ref(&first)).unwrap();
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(due.recv().await.unwrap(), second);
         assert!(due.try_recv().is_err());
