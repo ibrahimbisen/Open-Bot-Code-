@@ -5,7 +5,7 @@
 // A message: `CBF1`, the header length (u32, little-endian), the header (JSON), then the frame's bytes (none for the other
 // events). The header of a frame is `{type: "frame", tabId, sequence, width, height}`; any other header is the event.
 
-import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
+import { type DynamicRecord, isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 
 /** `IPC_ENDPOINTS.browser.liveViewEvent`. */
 export const LIVE_VIEW_EVENT = "browser:live-view-event";
@@ -15,8 +15,8 @@ export const START_LIVE_VIEW = "browser:start-live-view";
 const MAGIC = [0x43, 0x42, 0x46, 0x31];
 const HEADER_START = 8;
 
-/** The event of one message, or `null` for bytes that are not a live view message. */
-export function decodeLiveViewMessage(data: ArrayBuffer): Record<string, unknown> | null {
+/** The event of one message (the preload's `decodeBrowserLiveViewEvent` checks it), or `null` for other bytes. */
+export function decodeLiveViewMessage(data: ArrayBuffer): DynamicRecord | null {
   const bytes = new Uint8Array(data);
   if (bytes.length < HEADER_START || MAGIC.some((byte, index) => bytes[index] !== byte)) return null;
   const length = new DataView(data).getUint32(4, true);

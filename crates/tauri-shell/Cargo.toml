@@ -21,7 +21,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # `devtools`: the View menu's Toggle Developer Tools in every build, as in the Electron app (features/app_menu.rs).
-tauri = { version = "2", features = ["tray-icon", "image-png", "devtools"] }
+# `unstable`: child web views of the main window (`Window::add_child`), for the live pages of AUTH-B
+# (`src/live_pages/`, Electron's `LivePageHost`). browser.rs uses only stable calls.
+tauri = { version = "2", features = ["tray-icon", "image-png", "devtools", "unstable"] }
 tauri-plugin-deep-link = "2"
 # Native file and message dialogs (Electron's dialog.*) and opening links in the system browser (shell.openExternal).
 tauri-plugin-dialog = "2"
@@ -37,6 +39,9 @@ percent-encoding = "2"
 base64 = "0.22"
 codebot-bridge = { path = "../bridge" }
 codebot-core = { path = "../core" }
+# The voice host entry of `main` (`codebot_voice::host::run_if_requested`) and the window fields of live voice
+# (`windows.rs`).
+codebot-voice = { path = "../voice" }
 codebot-app-services = { path = "../app-services" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }

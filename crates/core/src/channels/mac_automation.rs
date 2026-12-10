@@ -1,9 +1,22 @@
-//! `macAutomation` (`IPC_ENDPOINTS.macAutomation`), owner WS. Electron: `src/main/ipc/mac-automation-handlers.ts`.
+//! `macAutomation` (`IPC_ENDPOINTS.macAutomation`), owner WS. Electron: `src/main/ipc/mac-automation-handlers.ts` on
+//! `requestMacAutomation` (`src/main/mac-automation.ts`). Rust: `codebot_workspace_app::mac_automation`, with the
+//! parity tests of `crates/workspace-app/tests/mac_automation.rs` (recorded from the Electron handler with a fake
+//! `osascript`).
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
 use codebot_bridge::server::Registry;
+use codebot_workspace_app::mac_automation::{self, MacAutomation};
+use std::sync::Arc;
 
-pub const GROUP: Group = Group { name: "macAutomation", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "macAutomation",
+    requests: &["mac-automation:request"],
+    remote: &[],
+    events: &[],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+fn register(registry: &mut Registry, _context: &Context) {
+    mac_automation::register(registry, &Arc::new(MacAutomation::default()));
+}

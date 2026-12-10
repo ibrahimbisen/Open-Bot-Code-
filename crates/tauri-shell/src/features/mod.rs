@@ -163,8 +163,9 @@ pub fn accept_link(app: &AppHandle, link: deep_links::DeepLink) {
         deep_links::Accepted::McpAuth { .. } => {
             tracing::warn!("an MCP sign-in link came, but the Tauri shell has no MCP sign-in service yet");
         }
-        deep_links::Accepted::MessagingInstall { platform, .. } => {
-            tracing::warn!(platform, "an install link came, but the Tauri shell has no messaging install service yet");
+        // `receiveMessagingInstall`: the grant goes to the core (`service_links`).
+        deep_links::Accepted::MessagingInstall { platform, nonce, grant } => {
+            crate::service_links::messaging_install(app, platform, nonce, grant);
         }
     }
 }

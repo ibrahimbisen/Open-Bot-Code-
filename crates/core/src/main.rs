@@ -2,12 +2,22 @@
 //! Logs go to stderr only. Stdout carries protocol messages and nothing else.
 //!
 //! Flags: `--stub-fixtures <dir>` answers unknown methods from conformance fixtures (and registers no services).
+//! `--codebot-voice-host <kind>` runs a voice host instead (`codebot_voice::host`; the voice service starts its own
+//! executable so).
 use codebot_bridge::conformance::load_dir;
 use codebot_bridge::sidecar;
 use codebot_bridge::stub::stub_registry;
 
+fn main() {
+    // A voice host started from this executable runs that host only, before any runtime or log starts.
+    if codebot_voice::host::run_if_requested() {
+        return;
+    }
+    serve();
+}
+
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
-async fn main() {
+async fn serve() {
     sidecar::init_logging();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(dir) = args.iter().position(|a| a == "--stub-fixtures").and_then(|i| args.get(i + 1)) {

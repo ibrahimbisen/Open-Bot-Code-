@@ -169,7 +169,7 @@ impl AppShell for Side {
             return Box::pin(async { None });
         }
         let mut dialog = self.0.app.dialog().file();
-        if let Some(window) = self.0.app.get_webview(owner).map(|webview| webview.window()) {
+        if let Some(window) = self.0.app.get_webview_window(owner) {
             dialog = dialog.set_parent(&window);
         }
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -209,7 +209,7 @@ impl AppShell for Side {
             ViewTarget::Main => shell::MAIN_LABEL.to_owned(),
             ViewTarget::PictureInPicture => lock(&self.0.picture_in_picture).clone()?,
         };
-        let window = self.0.app.get_webview(&label)?.window();
+        let window = self.0.app.get_webview_window(&label)?;
         let scale = window.scale_factor().ok()?;
         Some(WindowMetrics { zoom: window_zoom(&self.0.app, &label), scale })
     }
@@ -376,7 +376,7 @@ impl Browser {
                 Ok(Value::Null)
             }
             "browser:window-model-publish" => {
-                if sender != shell::MAIN_LABEL || self.app().get_webview(shell::MAIN_LABEL).is_none() {
+                if sender != shell::MAIN_LABEL || self.app().get_webview_window(shell::MAIN_LABEL).is_none() {
                     return Err(AppError::new(OWNER_MAIN));
                 }
                 let model = inputs::parse_window_model(value)?;
@@ -410,12 +410,12 @@ impl Browser {
         if !lock(&self.watched).insert(label.to_owned()) {
             return;
         }
-        let Some(webview) = self.app().get_webview(label) else {
+        let Some(window) = self.app().get_webview_window(label) else {
             lock(&self.watched).remove(label);
             return;
         };
         let (browser, label) = (Arc::downgrade(self), label.to_owned());
-        webview.window().on_window_event(move |event| {
+        window.on_window_event(move |event| {
             let Some(browser) = browser.upgrade() else { return };
             match event {
                 WindowEvent::Destroyed => {

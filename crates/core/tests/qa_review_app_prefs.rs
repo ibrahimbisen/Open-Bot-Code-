@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "RP-005"]
 async fn rp005_turning_session_reuse_off_removes_the_saved_sessions() {
+    codebot_core::channels::use_test_keys(None);
     let data = tempfile::tempdir().unwrap();
     let sessions = data.path().join("codebot-remote-sessions-v1.bin");
     std::fs::write(&sessions, "ZW5jcnlwdGVk").unwrap();

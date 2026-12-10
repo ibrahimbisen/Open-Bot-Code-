@@ -8,6 +8,9 @@
     "category": "DeveloperTool",
     "shortDescription": "A local-first multi-agent desktop workspace.",
     "icon": ["icons/icon.png"],
+    "resources": {
+      "../../.codebot-build/tauri-resources/voice/": "voice/"
+    },
     "createUpdaterArtifacts": false,
     "macOS": {
       "minimumSystemVersion": "13.0",

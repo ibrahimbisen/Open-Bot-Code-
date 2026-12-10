@@ -159,9 +159,10 @@ pub fn copy_model_choice(choice: &Map<String, Value>) -> Value {
 fn is_agent_backup_models(value: &Value) -> bool {
     record(value).is_some_and(|models| {
         boolean(models.get("automatic")).is_some()
-            && models.get("order").and_then(Value::as_array).is_some_and(|order| {
-                order.len() <= AGENT_BACKUP_MODEL_LIMIT && order.iter().all(is_agent_model_choice)
-            })
+            && models
+                .get("order")
+                .and_then(Value::as_array)
+                .is_some_and(|order| order.len() <= AGENT_BACKUP_MODEL_LIMIT && order.iter().all(is_agent_model_choice))
     })
 }
 
@@ -174,7 +175,8 @@ fn decode_backup_models(value: Option<&Value>) -> Outcome<Value> {
     if !is_agent_backup_models(value) {
         return invalid("Invalid backup models.");
     }
-    let order: Vec<Value> = value["order"].as_array().into_iter().flatten().filter_map(Value::as_object).map(copy_model_choice).collect();
+    let order: Vec<Value> =
+        value["order"].as_array().into_iter().flatten().filter_map(Value::as_object).map(copy_model_choice).collect();
     Ok(json!({ "automatic": value["automatic"], "order": order }))
 }
 
@@ -353,9 +355,10 @@ pub fn set_agent_default_choice(value: &Value) -> Outcome<Value> {
     if agent_ids.len() > AGENT_DEFAULTS_MAX_AGENTS || !agent_ids.iter().all(|id| identifier(Some(id)).is_some()) {
         return invalid(TEXT);
     }
-    let (Some(setting), Some(choice)) =
-        (one_of(&AGENT_DEFAULT_SETTING_KEYS, input.get("setting")), one_of(&AGENT_DEFAULT_CHOICES, input.get("choice")))
-    else {
+    let (Some(setting), Some(choice)) = (
+        one_of(&AGENT_DEFAULT_SETTING_KEYS, input.get("setting")),
+        one_of(&AGENT_DEFAULT_CHOICES, input.get("choice")),
+    ) else {
         return invalid(TEXT);
     };
     Ok(json!({ "agentIds": agent_ids, "setting": setting, "choice": choice }))
@@ -415,7 +418,9 @@ pub fn browser_computer_sharing(value: &Value) -> Outcome<bool> {
 
 /// `isBrowserProfileId` / `isBrowserProxyId`: 32 lower-case hex digits.
 pub fn hex_id(value: Option<&Value>) -> Option<&str> {
-    value.and_then(Value::as_str).filter(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    value
+        .and_then(Value::as_str)
+        .filter(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
 /// `isAgentBrowserProfile` then `decodeAgentBrowserProfile`.
@@ -448,8 +453,14 @@ mod tests {
         let decode = |payload: &Value| agent_id(payload);
         assert_eq!(scoped(&json!("x"), decode).unwrap_err().message, "Invalid agent request.");
         assert_eq!(scoped(&json!({ "payload": "a" }), decode).unwrap_err().message, "serverId is required.");
-        assert_eq!(scoped(&json!({ "serverId": "srv", "payload": 1 }), decode).unwrap_err().message, "agentId is required.");
-        assert_eq!(scoped(&json!({ "serverId": "srv", "payload": "a" }), decode).unwrap_err().message, REMOTE_SERVER_NOT_FOUND);
+        assert_eq!(
+            scoped(&json!({ "serverId": "srv", "payload": 1 }), decode).unwrap_err().message,
+            "agentId is required."
+        );
+        assert_eq!(
+            scoped(&json!({ "serverId": "srv", "payload": "a" }), decode).unwrap_err().message,
+            REMOTE_SERVER_NOT_FOUND
+        );
         assert_eq!(scoped(&json!({ "serverId": "local", "payload": "a" }), decode).unwrap(), "a");
         assert!(scoped(&json!({ "serverId": "local", "payload": "a" }), decode).is_ok());
         assert_eq!(scoped_query(&json!({ "serverId": "local", "payload": 5 })), Ok(()));

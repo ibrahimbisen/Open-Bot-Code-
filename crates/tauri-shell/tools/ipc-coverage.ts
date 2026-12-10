@@ -161,7 +161,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
     note: "`agent-marketplace-service.ts` (HTTP) is TS",
   },
   agentTemplates: { owner: "catalog (`agents.*`)", rust: "parts", note: "`agent-template-service.ts` publishes" },
-  auth: { owner: "core + team", rust: "none", note: "account sign-in, central auth, mobile connect" },
+  auth: { owner: "core + team", rust: "all", note: "account sign-in, central auth, mobile connect" },
   update: { owner: "shell `update.rs`", rust: "-", shellFeature: "updater" },
   appUpdate: { owner: "shell `update.rs`", rust: "-", shellFeature: "updater" },
   notifications: { owner: "shell `routes.rs` + os", rust: "-", shellFeature: "notifications" },

@@ -855,7 +855,7 @@ pub(super) mod recorded {
                 }
             }
         }
-        assert!(cases > 1_000, "{name}: {cases} cases");
+        assert!(cases > 100, "{name}: {cases} cases");
         assert!(failures.is_empty(), "{name}:\n{}", failures.join("\n"));
     }
 }

@@ -1,9 +1,97 @@
-//! `projects` (`IPC_ENDPOINTS.projects`), owner WF-PORT. Electron: `src/main/ipc/project-handlers.ts`.
+//! `projects` (`IPC_ENDPOINTS.projects`), owner WF-PORT. Electron: `src/main/ipc/project-handlers.ts`. The project
+//! service and its handlers are in `codebot_workflow_app` (`projects`); `projects:choose-folder` opens the folder
+//! dialog of the shell (`context.services.shell()`).
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
 use codebot_bridge::server::Registry;
+use codebot_workflow_app::{WorkflowApp, WorkflowAppConfig};
+use std::sync::Arc;
 
-pub const GROUP: Group = Group { name: "projects", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "projects",
+    requests: &[
+        "projects:list",
+        "projects:get",
+        "projects:create",
+        "projects:update",
+        "projects:set-provider-use",
+        "projects:archive",
+        "projects:restore",
+        "projects:delete",
+        "projects:add-folder",
+        "projects:remove-folder",
+        "projects:create-agent",
+        "projects:update-agent",
+        "projects:add-agent",
+        "projects:set-agent-workspace",
+        "projects:remove-agent",
+        "projects:list-chats",
+        "projects:get-chat",
+        "projects:search-chats",
+        "projects:start-chat",
+        "projects:set-chat-archived",
+        "projects:set-chat-pinned",
+        "projects:set-chat-runtime",
+        "projects:list-activity",
+        "projects:choose-folder",
+    ],
+    remote: &[],
+    events: &["projects:changed", "projects:chats-changed", "projects:activity-changed"],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+/// `TEARDOWN_ORDER.projects` of application-services.ts.
+const TEARDOWN_ORDER: f64 = 103.8;
+
+/// The one project app of the core (the project service and what other services read of it,
+/// [`WorkflowApp::project_contexts`]).
+pub(crate) struct Projects(pub(crate) Arc<WorkflowApp>);
+
+/// The project app, made at the first ask of any group.
+pub(crate) fn projects(context: &Context) -> Arc<Projects> {
+    context.shared(|context| {
+        let emitter = context.clone();
+        Projects(WorkflowApp::new(WorkflowAppConfig {
+            user_data: context.user_data.clone(),
+            app_version: context.app_version.clone(),
+            db: Arc::clone(&context.db),
+            services: context.services.clone(),
+            emit: Arc::new(move |event, payload| emitter.emit(event, payload)),
+        }))
+    })
+}
+
+fn register(registry: &mut Registry, context: &Context) {
+    let app = Arc::clone(&projects(context).0);
+    codebot_workflow_app::register(registry, &app);
+    // Electron starts the project service with the app (`projects.start()`), before the window asks for the list.
+    let starting = Arc::clone(&app);
+    let emitter = context.clone();
+    tokio::spawn(async move {
+        match starting.start().await {
+            Ok(events) => {
+                for (event, payload) in events {
+                    emitter.emit(event, payload);
+                }
+            }
+            Err(error) => tracing::warn!(message = %error.message, "the projects did not start"),
+        }
+    });
+    // `remoteServers.on("projectEvent", forwardRemoteProjectEvent)`.
+    let emitter = context.clone();
+    context
+        .services
+        .server_events()
+        .subscribe(move |name, args| {
+            if name != "projectEvent" {
+                return;
+            }
+            let Some(server_id) = args.get(0).and_then(serde_json::Value::as_str) else { return };
+            if let Some((event, payload)) = codebot_workflow_app::projects::remote_project_event(server_id, &args[1]) {
+                emitter.emit(event, payload);
+            }
+        })
+        .keep();
+    context.on_shutdown(TEARDOWN_ORDER, "the projects", move || async move { app.stop() });
+}

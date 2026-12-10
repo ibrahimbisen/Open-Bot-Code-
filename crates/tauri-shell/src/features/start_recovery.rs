@@ -408,11 +408,12 @@ fn settle(app: &AppHandle, choice: Action) {
             tracing::error!(%error, "the app did not start");
             handle.exit(1);
         }
-        if let Some(window) = handle.get_webview_window(LABEL) {
-            let _ = window.destroy();
-        }
+        // Quit first: its reason is recorded before the window's close can end a Windows or Linux app.
         if choice == Action::Quit {
             super::lifecycle::quit(&handle, "quit");
+        }
+        if let Some(window) = handle.get_webview_window(LABEL) {
+            let _ = window.destroy();
         }
     });
 }

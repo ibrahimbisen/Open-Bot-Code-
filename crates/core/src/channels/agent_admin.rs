@@ -23,10 +23,32 @@ pub const GROUP: Group = Group {
         "agent:admin:get-agent-defaults",
         "agent:admin:update-agent-defaults",
         "agent:admin:set-agent-default-choice",
+        "agent:admin:list-browser-profiles",
+        "agent:admin:create-browser-profile",
+        "agent:admin:edit-browser-profile",
+        "agent:admin:clear-browser-data",
+        "agent:admin:delete-browser-profile",
+        "agent:admin:get-browser-profile",
+        "agent:admin:update-browser-profile",
+        "agent:admin:list-browser-proxies",
+        "agent:admin:save-browser-proxy",
+        "agent:admin:delete-browser-proxy",
+        "agent:admin:set-browser-profile-proxy",
+        "agent:admin:list-browser-tab-profiles",
         "agent:admin:get-browser-computer-sharing",
         "agent:admin:set-browser-computer-sharing",
         "agent:admin:get-settings",
         "agent:admin:update-settings",
+        "agent:admin:list-skills",
+        "agent:admin:install-skill",
+        "agent:admin:uninstall-skill",
+        "agent:admin:set-skill-enabled",
+        "agent:admin:read-github-skills",
+        "agent:admin:add-marketplace-agent",
+        "agent:admin:add-template-agent",
+        "agent:admin:preview-template",
+        "agent:admin:publish-template",
+        "agent:admin:unpublish-template",
     ],
     remote: &[],
     // The approval listener of src/main/index.ts (`app:approval-automation`) after `update-settings` changed a grant.
@@ -35,7 +57,5 @@ pub const GROUP: Group = Group {
 };
 
 fn register(registry: &mut Registry, context: &Context) {
-    if let Some(prefs) = &context.core.prefs {
-        crate::prefs::register(registry, prefs, GROUP.requests);
-    }
+    crate::prefs::register(registry, &crate::prefs::Prefs::shared(context), GROUP.requests);
 }

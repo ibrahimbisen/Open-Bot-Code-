@@ -184,14 +184,70 @@ pub mod memory {
             Self: 'async_trait,
         {
             self.record(json!({ "readTurnStepDetails": [agent_id, turn_id] }));
-            let details = json!({ "turnId": turn_id, "steps": [{ "stepId": "s1", "input": format!("{agent_id}:{turn_id}") }] });
+            let details =
+                json!({ "turnId": turn_id, "steps": [{ "stepId": "s1", "input": format!("{agent_id}:{turn_id}") }] });
             Box::pin(async move { Ok(details) })
+        }
+
+        fn notify_browser_profiles_changed<'life0, 'async_trait>(&'life0 self) -> Boxed<'async_trait, ()>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            self.record(json!("notifyBrowserProfilesChanged"));
+            Box::pin(async {})
         }
 
         fn instructions_saving(&self, agent_id: &str, text: &str) -> Box<dyn FnOnce(bool) + Send> {
             self.record(json!({ "instructionsSaving": [agent_id, text] }));
             let calls = Arc::clone(&self.calls);
             Box::new(move |written| calls.lock().unwrap().push(json!({ "instructionsSaved": written })))
+        }
+    }
+
+    /// The skills of the parity cases (`recordingSkills` of prefs-parity.test.ts): each call joins the agent calls.
+    pub struct MemorySkills {
+        pub calls: Arc<Mutex<Vec<Value>>>,
+    }
+
+    impl MemorySkills {
+        fn record(&self, call: Value) {
+            self.calls.lock().unwrap().push(call);
+        }
+    }
+
+    fn installed(input: &Value) -> Value {
+        json!({ "skillId": input["skillId"], "enabled": input.get("enabled").cloned().unwrap_or(json!(true)) })
+    }
+
+    #[async_trait::async_trait]
+    impl codebot_app_services::SkillService for MemorySkills {
+        async fn list_installed(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+            self.record(json!({ "listInstalled": agent_id }));
+            Ok(vec![json!({ "skillId": "s1", "enabled": true })])
+        }
+
+        async fn install(&self, input: Value) -> Result<Value, ServiceError> {
+            self.record(json!({ "install": input }));
+            if input["skillId"] == "refused" {
+                return Err(ServiceError::new("This skill was changed here."));
+            }
+            Ok(installed(&input))
+        }
+
+        async fn uninstall_input(&self, input: Value) -> Result<(), ServiceError> {
+            self.record(json!({ "uninstall": input }));
+            Ok(())
+        }
+
+        async fn set_enabled(&self, input: Value) -> Result<Value, ServiceError> {
+            self.record(json!({ "setEnabled": input }));
+            Ok(installed(&input))
+        }
+
+        async fn read_github(&self, link: &str) -> Result<Value, ServiceError> {
+            self.record(json!({ "readGithub": link }));
+            Ok(json!({ "link": link, "skills": [] }))
         }
     }
 }

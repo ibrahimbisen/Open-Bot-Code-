@@ -25,7 +25,7 @@ use serde_json::Value;
 use std::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -188,6 +188,8 @@ pub struct App {
     pub packaged: bool,
     /// The app's resource folder, when the host gave it.
     pub resources: Option<PathBuf>,
+    /// The app's secret cipher uses the system key store ([`use_system_keys`]); else test keys ([`use_test_keys`]).
+    pub system_key_store: bool,
 }
 
 /// Where the app events of the groups go outside of a call (the Tauri shell sets both; `ServicesConfig::app_events`,
@@ -213,13 +215,36 @@ pub const MAC_SECURE_STORAGE_UNAVAILABLE: &str = "macOS secure storage is unavai
 /// `codebot_app_catalog` choose it).
 pub const TEST_KEYS_PASSWORD: &str = "codebot-shell-test";
 
-/// The test mode of the Tauri shell (`CODEBOT_SHELL_TEST`): the app's secret cipher ([`Context::cipher`]) takes fixed
-/// keys made from `password` (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD`; empty or `None`: [`TEST_KEYS_PASSWORD`]) and never
-/// opens the system key store, so a test run never shows a Keychain prompt and never reads the user's keys. Call it
-/// before the core starts. The key source is one for the process: false when one was chosen already.
+/// Test keys for the app's secret cipher ([`Context::cipher`]): fixed keys made from `password`
+/// (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD` in the shell's test mode; empty or `None`: [`TEST_KEYS_PASSWORD`]). The cipher
+/// then never opens the system key store, so a test never shows a Keychain prompt and never reads the user's keys. A
+/// core without [`crate::ServicesConfig::with_system_key_store`] (every test) chooses them itself; the shell's test mode
+/// calls this before the core starts, for its password. The key source is one for the process: false when one was
+/// chosen already.
 pub fn use_test_keys(password: Option<String>) -> bool {
     let password = password.filter(|password| !password.is_empty()).unwrap_or_else(|| TEST_KEYS_PASSWORD.to_owned());
     set_key_source(KeySource::Test(Some(password)))
+}
+
+/// The system key store ("OpenBot Code Safe Storage") for the app's secret cipher: only the app itself, outside its
+/// test mode ([`crate::ServicesConfig::with_system_key_store`]). False when a key source was chosen already.
+pub fn use_system_keys() -> bool {
+    set_key_source(KeySource::System)
+}
+
+/// The app's secret cipher of the data folder `user_data` ([`Context::cipher`]).
+pub fn app_cipher(user_data: &Path, unavailable_message: &str) -> AppCipher {
+    AppCipher::open(&StorageParams {
+        platform: Platform::current(),
+        app_name: APP_NAME.to_owned(),
+        user_data: user_data.to_path_buf(),
+        key_path: user_data.join(SECRET_STORAGE_KEY_FILE),
+        // Chromium's choice of the Linux key store, with Electron's `configureLinuxPasswordStore`.
+        linux_backend: None,
+        // The app itself (not hosted by Electron): ready, and a key is made when the system has none.
+        host: HostState { ready: true, available: None },
+        unavailable_message: unavailable_message.to_owned(),
+    })
 }
 
 type Stop = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
@@ -294,8 +319,11 @@ impl Context {
         core: Background,
         renderer: Renderer,
     ) -> Self {
-        // The unit tests of the core never reach a real key store (as the tests of `codebot_services`).
-        if cfg!(test) {
+        // Only the app itself (outside its test mode) opens the system key store; every other core, the unit and
+        // integration tests too, takes the test keys (review W-11). The first choice of the process stays.
+        if app.system_key_store {
+            use_system_keys();
+        } else {
             use_test_keys(None);
         }
         let services = core.services.clone();
@@ -303,7 +331,7 @@ impl Context {
         let emit = renderer
             .app_windows
             .unwrap_or_else(|| Arc::new(|event, _| tracing::debug!(event, "no renderer for this app event")));
-        let App { user_data, app_version, packaged, resources } = app;
+        let App { user_data, app_version, packaged, resources, system_key_store: _ } = app;
         Self {
             user_data,
             app_version,
@@ -350,17 +378,7 @@ impl Context {
     /// [`SECRET_STORAGE_UNAVAILABLE`] (most stores) or [`MAC_SECURE_STORAGE_UNAVAILABLE`] (the account), the text that
     /// a write throws when no secret can be kept. In the shell's test mode the keys are test keys ([`use_test_keys`]).
     pub fn cipher(&self, unavailable_message: &str) -> AppCipher {
-        AppCipher::open(&StorageParams {
-            platform: Platform::current(),
-            app_name: APP_NAME.to_owned(),
-            user_data: self.user_data.clone(),
-            key_path: self.user_data.join(SECRET_STORAGE_KEY_FILE),
-            // Chromium's choice of the Linux key store, with Electron's `configureLinuxPasswordStore`.
-            linux_backend: None,
-            // The app itself (not hosted by Electron): ready, and a key is made when the system has none.
-            host: HostState { ready: true, available: None },
-            unavailable_message: unavailable_message.to_owned(),
-        })
+        app_cipher(&self.user_data, unavailable_message)
     }
 
     /// One instance per app of a service that several groups share (one `Connectors` for the five connector groups,

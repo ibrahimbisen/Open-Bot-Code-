@@ -241,7 +241,10 @@ mod tests {
         std::fs::write(folder.path().join(V1_FILE), r#"{"version":1,"turbo":false,"autoApproveAgentIds":["a2","x"]}"#)
             .unwrap();
         let migrated = read(folder.path(), &known).unwrap();
-        assert_eq!(migrated.to_json(), json!({ "defaultAutoApprove": true, "autoApproveOverrides": { "a1": false, "a2": true } }));
+        assert_eq!(
+            migrated.to_json(),
+            json!({ "defaultAutoApprove": true, "autoApproveOverrides": { "a1": false, "a2": true } })
+        );
         assert_eq!(
             std::fs::read_to_string(folder.path().join(FILE)).unwrap(),
             "{\"version\":3,\"defaultAutoApprove\":true,\"autoApproveOverrides\":{\"a1\":false,\"a2\":true}}\n"
@@ -249,8 +252,11 @@ mod tests {
         std::fs::write(folder.path().join(FILE), "{").unwrap();
         assert_eq!(read(folder.path(), &known).unwrap(), Preference::DENY_ALL);
         std::fs::remove_file(folder.path().join(FILE)).unwrap();
-        std::fs::write(folder.path().join(V2_FILE), r#"{"version":2,"turbo":true,"defaultAutoApprove":false,"autoApproveOverrides":{}}"#)
-            .unwrap();
+        std::fs::write(
+            folder.path().join(V2_FILE),
+            r#"{"version":2,"turbo":true,"defaultAutoApprove":false,"autoApproveOverrides":{}}"#,
+        )
+        .unwrap();
         assert_eq!(read(folder.path(), &known).unwrap(), Preference::TURBO_ON);
         assert!(!folder.path().join(FILE).exists(), "a v2 file is not written again at the read");
     }

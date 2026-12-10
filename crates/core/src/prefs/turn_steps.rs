@@ -252,11 +252,14 @@ fn prune(database: &Connection, byte_limit: i64) -> Outcome<()> {
                 if total as f64 <= target {
                     break;
                 }
-                let rusqlite::types::Value::Text(turn_id) = row.get::<_, rusqlite::types::Value>(0).map_err(sqlite)? else {
+                let rusqlite::types::Value::Text(turn_id) = row.get::<_, rusqlite::types::Value>(0).map_err(sqlite)?
+                else {
                     continue;
                 };
                 stale.push(turn_id);
-                if let rusqlite::types::Value::Integer(bytes) = row.get::<_, rusqlite::types::Value>(1).map_err(sqlite)? {
+                if let rusqlite::types::Value::Integer(bytes) =
+                    row.get::<_, rusqlite::types::Value>(1).map_err(sqlite)?
+                {
                     total -= bytes;
                 }
             }
@@ -325,7 +328,10 @@ mod tests {
         step(&store, "u1", json!({ "stepId": "s1", "input": "pwd" }), 12);
         assert_eq!(
             store.read("a1", "u1").unwrap(),
-            vec![json!({ "stepId": "s1", "input": "pwd" }), json!({ "stepId": "s2", "output": "ok", "outputTruncated": true })]
+            vec![
+                json!({ "stepId": "s1", "input": "pwd" }),
+                json!({ "stepId": "s2", "output": "ok", "outputTruncated": true })
+            ]
         );
         assert_eq!(store.read("a2", "u1").unwrap(), Vec::<Value>::new(), "another agent's turn is not read");
         assert_eq!(store.stored_bytes().unwrap(), 22);
@@ -341,7 +347,8 @@ mod tests {
         step(&store, "old", json!({ "stepId": "s1" }), 60);
         step(&store, "new", json!({ "stepId": "s1", "inputTruncated": false }), 60);
         let raw = Connection::open(&path).unwrap();
-        raw.execute("UPDATE turn_step_details SET created_at = '2000-01-01T00:00:00.000Z' WHERE turn_id = 'old'", []).unwrap();
+        raw.execute("UPDATE turn_step_details SET created_at = '2000-01-01T00:00:00.000Z' WHERE turn_id = 'old'", [])
+            .unwrap();
         raw.execute(
             "INSERT INTO turn_step_details VALUES ('new', 's2', 'a1', 't1', 1, 0, '2030-01-01T00:00:00.000Z', '{bad')",
             [],

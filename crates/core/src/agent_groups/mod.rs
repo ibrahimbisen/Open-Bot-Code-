@@ -23,6 +23,8 @@ mod channel_memories;
 pub mod inputs;
 mod memories;
 pub mod reference;
+pub mod routine_inputs;
+pub mod routines;
 mod tables;
 pub mod texts;
 
@@ -234,7 +236,7 @@ pub fn codebot_root() -> PathBuf {
 }
 
 /// The local server only (see the module text). `parse` is the payload check of the channel.
-fn local<T>(params: &Value, parse: impl FnOnce(&Value) -> inputs::Checked<T>) -> Result<T, Failure> {
+pub(crate) fn local<T>(params: &Value, parse: impl FnOnce(&Value) -> inputs::Checked<T>) -> Result<T, Failure> {
     let (server, payload) = inputs::agent_request(params, parse).map_err(Failure::plain)?;
     if server != inputs::LOCAL_SERVER_ID {
         return Err(Failure::plain(REMOTE_SERVER_NOT_FOUND));
@@ -243,7 +245,7 @@ fn local<T>(params: &Value, parse: impl FnOnce(&Value) -> inputs::Checked<T>) ->
 }
 
 /// `scopedQueryHandler`: only the server is read.
-fn local_query(params: &Value) -> Result<(), Failure> {
+pub(crate) fn local_query(params: &Value) -> Result<(), Failure> {
     let server = inputs::agent_scope(params).map_err(Failure::plain)?;
     if server != inputs::LOCAL_SERVER_ID {
         return Err(Failure::plain(REMOTE_SERVER_NOT_FOUND));

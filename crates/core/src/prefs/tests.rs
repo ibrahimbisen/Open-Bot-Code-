@@ -8,17 +8,19 @@ use codebot_workspace::desktop::RecordingDesktop;
 use serde_json::{Map, Value, json};
 
 use super::Prefs;
-use super::agents::memory::MemoryAgents;
+use super::agents::memory::{MemoryAgents, MemorySkills};
 use crate::app_prefs::AppPreferences;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/prefs.json");
 
 fn snapshot(root: &Path) -> Value {
     fn walk(folder: &Path, prefix: &str, files: &mut Map<String, Value>) {
-        let mut names: Vec<String> =
-            std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
-        for name in names {
+        for name in names.into_iter().filter(|name| !name.starts_with("codebot.db")) {
             let path = folder.join(&name);
             let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
             let metadata = std::fs::metadata(&path).unwrap();
@@ -60,6 +62,33 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
+/// The random ids of the stores (32 hex digits) as `<id1>`, `<id2>`... in the order they first appear (as the
+/// recorder does).
+fn placeholders(value: Value, ids: &mut Vec<String>) -> Value {
+    let text = serde_json::to_string(&value).unwrap();
+    let pattern = regex::Regex::new(r"\b[0-9a-f]{32}\b").unwrap();
+    let text = pattern.replace_all(&text, |found: &regex::Captures| {
+        let id = found[0].to_owned();
+        let index = ids.iter().position(|known| *known == id).unwrap_or_else(|| {
+            ids.push(id);
+            ids.len() - 1
+        });
+        format!("<id{}>", index + 1)
+    });
+    serde_json::from_str(&text).unwrap()
+}
+
+/// The params of a step with its `<idN>` placeholders as the ids they stand for.
+fn with_ids(value: &Value, ids: &[String]) -> Value {
+    let text = serde_json::to_string(value).unwrap();
+    let pattern = regex::Regex::new(r"<id(\d+)>").unwrap();
+    let text = pattern.replace_all(&text, |found: &regex::Captures| {
+        let index: usize = found[1].parse().unwrap();
+        ids.get(index - 1).cloned().unwrap_or_else(|| found[0].to_owned())
+    });
+    serde_json::from_str(&text).unwrap()
+}
+
 /// `value` with the case folder written as `<root>` (as the recorder does).
 fn rooted(value: Value, root: &Path) -> Value {
     let root = serde_json::to_string(&root.to_string_lossy()).unwrap();
@@ -96,8 +125,10 @@ fn replay(name: &str, case: &Value) {
     let service = MemoryAgents::with(agents);
     let services = AppServices::not_ready();
     services.install_agents(service.clone());
+    services.install_skills(Arc::new(MemorySkills { calls: Arc::clone(&service.calls) }));
     let desktop = Arc::new(RecordingDesktop::default());
     let prefs = Prefs::with_desktop(&data, Arc::new(AppPreferences::new(data.clone())), services, desktop.clone());
+    let mut ids = Vec::new();
     for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
         let channel = step["channel"].as_str().unwrap();
         let at = format!("{name}, step {index} ({channel} {})", step["params"]);
@@ -127,7 +158,7 @@ fn replay(name: &str, case: &Value) {
         desktop.revealed.lock().unwrap().clear();
         let events = Mutex::new(Vec::new());
         let emit = |event: &'static str, payload: Value| events.lock().unwrap().push(json!([event, payload]));
-        let params = step.get("params").cloned().unwrap_or(Value::Null);
+        let params = step.get("params").map_or(Value::Null, |params| with_ids(params, &ids));
         let outcome = match prefs.answer(channel, &params, &emit).unwrap_or_else(|| panic!("{at}: no answer")) {
             Ok(value) => json!({ "ok": value }),
             Err(failure) => json!({ "error": failure.message, "reference": failure.reference }),
@@ -144,6 +175,7 @@ fn replay(name: &str, case: &Value) {
             }),
             &root,
         );
+        let seen = placeholders(seen, &mut ids);
         let expected_outcome = match step.get("error") {
             Some(error) => json!({ "error": error, "reference": step["reference"] }),
             None => json!({ "ok": step["ok"] }),
@@ -161,7 +193,7 @@ fn the_channels_do_what_the_typescript_handlers_do() {
     let text = std::fs::read_to_string(FIXTURE).expect("the fixture (RECORD_PREFS=1 vitest prefs-parity.test.ts)");
     let fixture: Value = serde_json::from_str(&text).unwrap();
     let cases = fixture.as_object().unwrap();
-    assert!(cases.len() >= 15, "the fixture has its cases");
+    assert!(cases.len() >= 21, "the fixture has its cases");
     for (name, case) in cases {
         replay(name, case);
     }
@@ -197,14 +229,17 @@ fn concurrent_writes_leave_one_whole_file() {
     for thread in threads {
         thread.join().unwrap();
     }
-    let names: Vec<String> =
-        std::fs::read_dir(&data).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> = std::fs::read_dir(&data)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     assert!(names.iter().all(|name| !name.ends_with(".tmp")), "no temporary file is left: {names:?}");
     let rule: Value = serde_json::from_str(&std::fs::read_to_string(prefs.reply_rule_path()).unwrap()).unwrap();
     let kept = prefs.answer("replies:get-rule", &json!({ "serverId": "local" }), &|_, _| {}).unwrap().unwrap();
     assert_eq!(rule["rule"], kept["rule"], "the file holds the rule the store keeps");
     let defaults: Value =
-        serde_json::from_str(&std::fs::read_to_string(data.join(crate::app_prefs::AGENT_DEFAULTS_FILE)).unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(data.join(crate::app_prefs::AGENT_DEFAULTS_FILE)).unwrap())
+            .unwrap();
     assert_eq!(defaults["version"], 1);
     let approvals: Value =
         serde_json::from_str(&std::fs::read_to_string(data.join(super::approval::FILE)).unwrap()).unwrap();

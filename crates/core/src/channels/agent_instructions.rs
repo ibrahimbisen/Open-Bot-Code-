@@ -14,7 +14,5 @@ pub const GROUP: Group = Group {
 };
 
 fn register(registry: &mut Registry, context: &Context) {
-    if let Some(prefs) = &context.core.prefs {
-        crate::prefs::register(registry, prefs, GROUP.requests);
-    }
+    crate::prefs::register(registry, &crate::prefs::Prefs::shared(context), GROUP.requests);
 }

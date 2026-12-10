@@ -69,7 +69,9 @@ fn failed(error: impl std::fmt::Display) -> ServiceError {
 }
 
 /// Runs blocking shell work (it may start a program and wait for it) off the async threads.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, ServiceError> {
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, ServiceError> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(failed)?.map_err(failed)
 }
 
@@ -128,8 +130,8 @@ mod tests {
     #[test]
     fn the_test_open_answer_takes_absolute_paths_and_cancels_without_one() {
         let root = std::env::temp_dir();
-        let joined = std::env::join_paths([root.join("a.csv"), PathBuf::from("relative.csv"), root.join("b c.csv")])
-            .unwrap();
+        let joined =
+            std::env::join_paths([root.join("a.csv"), PathBuf::from("relative.csv"), root.join("b c.csv")]).unwrap();
         assert_eq!(
             test_open_answer(Some(joined)),
             json!({

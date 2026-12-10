@@ -10,8 +10,10 @@
 use super::{Context, Group, MAC_SECURE_STORAGE_UNAVAILABLE};
 use codebot_account::cipher::AppSessionCipher;
 use codebot_account::ports::{ServicesBrowser, ServicesHost};
+use codebot_account::profile_refresh::PROFILE_REFRESH_TEARDOWN_ORDER;
 use codebot_account::rpc::AUTH_EVENT;
 use codebot_account::{Account, AccountConfig};
+use codebot_app_services::MAIN_WINDOW_FOCUS;
 use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -59,7 +61,8 @@ const TEARDOWN_ORDER: f64 = 115.0;
 
 /// Electron's `forwardCentralAuth(state)`: the account change goes to the other services first (SRV2 and SRV1 hang the
 /// host and remote server effects on `account_events()` "changed"), then `auth:event` to the app windows (the chat
-/// windows and the main window); `forwardOwnerTransfersChanged()` goes to the main window only.
+/// windows and the main window); `forwardOwnerTransfersChanged()` goes to the main window only. The profile is read
+/// again every 15 minutes while the main window has the focus (the shell's `mainWindowFocus`).
 fn register(registry: &mut Registry, context: &Context) {
     let mut config = AccountConfig::from_env(context.user_data.clone(), context.packaged);
     config.cipher = Some(Arc::new(AppSessionCipher::from_cipher(context.cipher(MAC_SECURE_STORAGE_UNAVAILABLE))));
@@ -90,8 +93,20 @@ fn register(registry: &mut Registry, context: &Context) {
             }
         })
         .keep();
+    let focus = account.profile_refresh().clone();
+    context
+        .services
+        .shell_events()
+        .subscribe(move |name, args| {
+            if name == MAIN_WINDOW_FOCUS {
+                focus.main_window_focus(args.get(0).and_then(Value::as_bool).unwrap_or(false));
+            }
+        })
+        .keep();
     context.services.install_account(Arc::new(account.central_auth().clone()));
     codebot_account::register(registry, &account);
     account.start();
-    context.on_shutdown(TEARDOWN_ORDER, "central auth", move || async move { account.stop().await });
+    let refresh = account.profile_refresh().clone();
+    context.on_shutdown(PROFILE_REFRESH_TEARDOWN_ORDER, "account profile refresh", move || async move { refresh.stop() });
+    context.on_shutdown(TEARDOWN_ORDER, "the account runtime", move || async move { account.stop().await });
 }

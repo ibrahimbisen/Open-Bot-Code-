@@ -579,14 +579,16 @@ fn dock_action_valid(value: &Value) -> bool {
     let id = |key: &str| identifier(field(key)).is_some();
     let flag = |key: &str| record.get(key).is_none_or(Value::is_boolean);
     let text = |key: &str| bounded(field(key), MESSAGE_TEXT_LIMIT).is_some_and(|text| !js_trim(text).is_empty());
-    let nullable_id = |key: &str| field(key).is_null() || id(key);
+    // `x === null`: a missing field is `undefined`, not null.
+    let present_null = |key: &str| record.get(key).is_some_and(Value::is_null);
+    let nullable_id = |key: &str| present_null(key) || id(key);
     match kind {
         "open-link" => bounded(field("url"), BROWSER_URL_LIMIT).is_some_and(|url| !url.is_empty()),
         "open-settings" | "hide" => true,
         _ if !id("serverId") => false,
-        "open-chat" => field("seat").is_null() || seat_ref(field("seat")),
+        "open-chat" => present_null("seat") || seat_ref(field("seat")),
         "add" | "remove" => seat_ref(field("seat")),
-        "move" => seat_ref(field("seat")) && (field("before").is_null() || seat_ref(field("before"))),
+        "move" => seat_ref(field("seat")) && (present_null("before") || seat_ref(field("before"))),
         "open-agent" => id("agentId") && flag("confirmModel"),
         "open-window" | "new-thread" | "usage-limit-wait" => id("agentId"),
         "open-thread" => id("agentId") && id("threadId") && flag("started"),

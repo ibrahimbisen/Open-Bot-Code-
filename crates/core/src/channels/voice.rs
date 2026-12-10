@@ -59,34 +59,33 @@ const LIVE_TEARDOWN_ORDER: f64 = 0.0;
 const VOICE_TEARDOWN_ORDER: f64 = 70.0;
 const SPEECH_TEARDOWN_ORDER: f64 = 71.0;
 
-/// The voice resource folder (`resources/voice` when packaged, `.codebot-build/voice` of the repository in
-/// development) and `app.isPackaged`, until the shell gives them to the core.
-fn folders() -> (PathBuf, bool) {
-    let packaged = !cfg!(debug_assertions);
-    let development = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.codebot-build/voice");
-    if !packaged {
-        return (development, false);
+/// The voice resource folder: `<resources>/voice` (Electron's `process.resourcesPath/voice`, or
+/// `.codebot-build/voice` in development); `.codebot-build/voice` of the repository when the host did not say (tests,
+/// the sidecar).
+fn voice_resources(context: &Context) -> PathBuf {
+    match &context.resources {
+        Some(resources) => resources.join("voice"),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.codebot-build/voice"),
     }
-    let exe = std::env::current_exe().unwrap_or_default();
-    let folder = exe.parent().map(PathBuf::from).unwrap_or_default();
-    let resources = if cfg!(target_os = "macos") { folder.join("../Resources") } else { folder };
-    (resources.join("voice"), true)
 }
 
 fn register(registry: &mut Registry, context: &Context) {
-    let (resources, packaged) = folders();
     let windows = context.clone();
+    let statuses = super::host_admin::voice_model_statuses(context);
     let config = VoiceConfig {
         user_data: context.user_data.clone(),
-        resources,
-        packaged,
+        resources: voice_resources(context),
+        packaged: context.packaged,
         cipher: Arc::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)),
         services: context.services.clone(),
         system_locale: None,
         host_command: None,
         groq_address: None,
         model_downloads: None,
-        emit: Some(Arc::new(move |event: &str, payload: Value| windows.emit(event, payload))),
+        emit: Some(Arc::new(move |event: &str, payload: Value| {
+            statuses.saw(event, &payload);
+            windows.emit(event, payload);
+        })),
         scribe: None,
         cloud_speech: None,
         secrets: None,
@@ -100,6 +99,7 @@ fn register(registry: &mut Registry, context: &Context) {
         }
     };
     codebot_voice::register(registry, &voice);
+    super::host_admin::install_voice(context, &voice);
     let live = Arc::clone(&voice);
     context.on_shutdown(LIVE_TEARDOWN_ORDER, "live voice", move || async move { live.live.stop_all().await });
     let transcription = Arc::clone(&voice);

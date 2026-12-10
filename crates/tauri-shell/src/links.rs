@@ -427,7 +427,10 @@ mod tests {
         let default = json!({ "target": { "kind": "default" } });
         assert_eq!(open_with(&recorder, &default, Platform::Mac, "https://example.com/a"), Ok(Opened::Default));
         // `codebot` and a broken file are the default here (the renderer opens `codebot` links itself).
-        assert_eq!(open_with(&recorder, &json!({ "target": { "kind": "codebot" } }), Platform::Mac, "https://x.dev"), Ok(Opened::Default));
+        assert_eq!(
+            open_with(&recorder, &json!({ "target": { "kind": "codebot" } }), Platform::Mac, "https://x.dev"),
+            Ok(Opened::Default)
+        );
         assert_eq!(open_with(&recorder, &Value::Null, Platform::Mac, "https://x.dev"), Ok(Opened::Default));
         assert_eq!(
             *recorder.calls.lock().unwrap(),
@@ -450,7 +453,8 @@ mod tests {
             open_with(&recorder, &mac, Platform::Mac, "https://example.com"),
             Ok(Opened::Fallback { name: "Arc".to_owned() })
         );
-        let windows = json!({ "target": { "kind": "app", "path": "\"C:\\Program Files\\Vivaldi\\vivaldi.exe\" --new-window" } });
+        let windows =
+            json!({ "target": { "kind": "app", "path": "\"C:\\Program Files\\Vivaldi\\vivaldi.exe\" --new-window" } });
         assert_eq!(
             open_with(&recorder, &windows, Platform::Windows, "https://example.com"),
             Ok(Opened::Fallback { name: "vivaldi".to_owned() })

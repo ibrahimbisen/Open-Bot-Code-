@@ -63,6 +63,10 @@ pub struct ServicesConfig {
     /// (`process.resourcesPath`); a development run, `<repository>/.codebot-build` (what `scripts/prepare-*.ts`
     /// make). `None`: not known.
     pub resources: Option<PathBuf>,
+    /// The app's secret cipher (`channels::Context::cipher`) uses the system key store ("OpenBot Code Safe Storage").
+    /// Only the app itself sets it, outside its test mode; every other core (every test) uses test keys and never
+    /// opens the user's key store (review W-11).
+    pub system_key_store: bool,
 }
 
 impl ServicesConfig {
@@ -77,6 +81,7 @@ impl ServicesConfig {
             main_window_events: None,
             packaged: false,
             resources: None,
+            system_key_store: false,
         }
     }
 
@@ -116,6 +121,13 @@ impl ServicesConfig {
         self
     }
 
+    /// The system key store for the app's secrets (see [`ServicesConfig::system_key_store`]): the app outside its test
+    /// mode only.
+    pub fn with_system_key_store(mut self, on: bool) -> Self {
+        self.system_key_store = on;
+        self
+    }
+
     /// Folders for each agent come from the app data folder named by `CODEBOT_USER_DATA` (read only; use a copy).
     /// Without it the workspace service only answers requests that carry their own `folders` (the TypeScript app
     /// sends them).
@@ -132,6 +144,7 @@ impl ServicesConfig {
             main_window_events: None,
             packaged: false,
             resources: None,
+            system_key_store: false,
         }
     }
 }
@@ -160,9 +173,6 @@ pub struct Background {
     /// The app's preference files (`app:*`), when the core knows the app data folder ([`ServicesConfig::user_data`]).
     /// The palette folder of the appearance preference is followed until the shutdown.
     pub app: Option<Arc<app_prefs::AppPreferences>>,
-    /// The agent settings, reply and instructions channels (`prefs`), with the app data folder. The agent host
-    /// attaches itself here (`Prefs::attach_agents`).
-    pub prefs: Option<Arc<prefs::Prefs>>,
     /// The shared services of the app (agent service, account, host, remote servers; `codebot_app_services`). Not
     /// ready until their owners install them (`channels`).
     pub services: codebot_app_services::AppServices,
@@ -180,7 +190,7 @@ impl Background {
     /// and it watches the parent process). The app normally stopped it before, with `velm:stop` (the page pushes its
     /// edits first); then this returns at once.
     pub async fn shutdown(self) {
-        let Self { workspace, routines, messaging, whatsapp, egress, velm, app, prefs: _, services: _, teardown } = self;
+        let Self { workspace, routines, messaging, whatsapp, egress, velm, app, services: _, teardown } = self;
         teardown.run().await;
         if let Some(app) = app {
             app.stop();
@@ -258,12 +268,8 @@ impl Services {
             let version = config.app_version.clone();
             tokio::task::spawn_blocking(move || groups.open(version.as_deref()));
         }
-        // The stores of the `agentAdmin`, `replies` and `agentInstructions` groups (`channels`), shared by the three.
-        let prefs = app.as_ref().zip(prefs_folder.clone()).map(|(preferences, folder)| {
-            Arc::new(prefs::Prefs::new(&folder, Arc::clone(preferences), services.clone()))
-        });
         let teardown = channels::Teardown::default();
-        let background = Background { workspace, routines, messaging, whatsapp, egress, velm, app, prefs, services, teardown };
+        let background = Background { workspace, routines, messaging, whatsapp, egress, velm, app, services, teardown };
         // The renderer's app channels of the groups (`channels`, one module per contract group), for an app without a
         // TypeScript main process.
         if let (Some(folder), Some(preferences)) = (prefs_folder, background.app.clone()) {
@@ -272,6 +278,7 @@ impl Services {
                 app_version: config.app_version.clone(),
                 packaged: config.packaged,
                 resources: config.resources.clone(),
+                system_key_store: config.system_key_store,
             };
             let context = channels::Context::new(
                 app,

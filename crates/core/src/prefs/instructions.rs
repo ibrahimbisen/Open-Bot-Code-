@@ -66,7 +66,7 @@ fn inside(root: &Path, target: &Path) -> bool {
 
 /// `findFile(workspace)`: the first of the file names that is a file, or a link to a file inside the workspace.
 fn find_file(workspace: &Path) -> Result<Option<Found>, Problem> {
-    let Ok(root) = std::fs::canonicalize(workspace) else { return Ok(None) };
+    let Ok(root) = codebot_workspace::paths::real_path(workspace) else { return Ok(None) };
     for file_name in FILE_NAMES {
         let candidate = root.join(file_name);
         let Ok(entry) = std::fs::symlink_metadata(&candidate) else { continue };
@@ -76,7 +76,7 @@ fn find_file(workspace: &Path) -> Result<Option<Found>, Problem> {
         let path = if entry.is_file() {
             candidate
         } else {
-            match std::fs::canonicalize(&candidate) {
+            match codebot_workspace::paths::real_path(&candidate) {
                 Ok(path) => path,
                 Err(_) => continue,
             }
@@ -143,7 +143,7 @@ fn save_file(workspace: &Path, text: &str, expected: &str) -> Result<Value, Prob
     let file_name = found.as_ref().map_or("AGENTS.md", |found| found.file_name);
     let path = match &found {
         Some(found) => found.path.clone(),
-        None => std::fs::canonicalize(workspace).map_err(|_| Problem::Write)?.join(file_name),
+        None => codebot_workspace::paths::real_path(workspace).map_err(|_| Problem::Write)?.join(file_name),
     };
     super::files::write_atomically(&path, text.as_bytes()).map_err(|_| Problem::Write)?;
     #[cfg(unix)]
@@ -178,7 +178,8 @@ impl PerKey {
 impl Prefs {
     /// `workspace(agentId)`: the agent's workspace folder, or `error.agent.gone`.
     fn workspace(&self, agent_id: &str) -> Outcome<PathBuf> {
-        let agent = find_agent(list_agents(&self.services)?, agent_id).ok_or_else(|| Failure::text(texts::AGENT_GONE))?;
+        let agent =
+            find_agent(list_agents(&self.services)?, agent_id).ok_or_else(|| Failure::text(texts::AGENT_GONE))?;
         Ok(PathBuf::from(agent.get("workspacePath").and_then(Value::as_str).unwrap_or_default()))
     }
 
@@ -224,7 +225,10 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(workspace.join("CLAUDE.md"), std::fs::Permissions::from_mode(0o644)).unwrap();
         }
-        assert_eq!(save_file(&workspace, "new", "hi").unwrap(), json!({ "fileName": "CLAUDE.md", "exists": true, "text": "new" }));
+        assert_eq!(
+            save_file(&workspace, "new", "hi").unwrap(),
+            json!({ "fileName": "CLAUDE.md", "exists": true, "text": "new" })
+        );
         assert_eq!(std::fs::read_to_string(workspace.join("CLAUDE.md")).unwrap(), "new");
         #[cfg(unix)]
         {
@@ -233,7 +237,10 @@ mod tests {
         }
         std::fs::write(workspace.join("CLAUDE.md"), vec![b'x'; AGENT_INSTRUCTIONS_READ_LIMIT + 1]).unwrap();
         assert!(matches!(read_file(&workspace), Err(Problem::TooLarge)));
-        assert_eq!(reveal_path(&workspace).unwrap(), std::fs::canonicalize(workspace.join("CLAUDE.md")).unwrap());
+        assert_eq!(
+            reveal_path(&workspace).unwrap(),
+            codebot_workspace::paths::real_path(&workspace.join("CLAUDE.md")).unwrap()
+        );
         assert_eq!(reveal_path(&folder.path().join("gone")).unwrap(), folder.path().join("gone"));
         assert!(matches!(save_file(&folder.path().join("gone"), "x", ""), Err(Problem::Write)));
     }

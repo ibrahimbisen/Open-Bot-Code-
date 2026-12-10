@@ -41,12 +41,17 @@ mod prefs;
 // The quit steps of Tauri's exit requests and of the system's quit on macOS (Dock, log out, shut down).
 mod quit;
 mod routes;
+// The deep links that go to a service of the core (Slack and Discord installs).
+mod service_links;
 mod shell;
+// TAURI-COMPAT's test hooks for the screen walk in the shell: test drags, the appearance and the test colour.
+mod test_compat;
 mod test_input;
 mod test_render;
 mod update;
 mod velm;
 mod velm_save;
+mod windows;
 // The web data of the windows in the test mode: a store per data folder, removed at the quit when asked.
 mod web_data;
 use core::Core;
@@ -129,12 +134,15 @@ async fn dispatch(
         return routes.call(&ShellEffects { app: &app, core: &core }, &channel, &args).await;
     }
     if core.has_method(&channel) {
-        velm::check_caller(&channel, webview.label())?;
+        // Velm, the live pages and their shares answer the main window only (`requireMainRenderer`).
+        contract::require_main_window(&channel, webview.label())?;
         // A group's handler that routes other servers itself (`codebot_core::channels::Group::remote`) gets every scope.
         if !codebot_core::channels::routes_remote(&channel) {
             contract::require_local_server(&channel, &first)?;
         }
-        return core.request(&channel, first).await.map_err(contract::rejection);
+        // The calling window, for the channels that keep state per window (`windows::stamp`); never the page's value.
+        let params = windows::stamp(&channel, webview.label(), first);
+        return core.request(&channel, params).await.map_err(contract::rejection);
     }
     Err(format!("{}{channel}", ipc_log::NOT_IMPLEMENTED))
 }
@@ -223,7 +231,8 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     // go to the main and chat windows (`velm:` events to the main window only), the preference events of
     // `shell::ALL_WINDOW_EVENTS` to every window, as in Electron.
     // The core also keeps the app's preference files of the data folder (`codebot_core::app_prefs`).
-    // In the test mode the app's secret cipher uses test keys: a test run never opens the system key store.
+    // The app's secret cipher uses the system key store only outside the test mode (`with_system_key_store`); in the
+    // test mode it uses test keys of `CODEBOT_SAFE_STORAGE_TEST_PASSWORD`: a test run never opens the system key store.
     if shell::test_mode() {
         codebot_core::channels::use_test_keys(std::env::var("CODEBOT_SAFE_STORAGE_TEST_PASSWORD").ok());
     }
@@ -235,6 +244,7 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
             // `app.isPackaged` and the resource folder (packaged: the bundle's resources; a development run: the
             // repository's `.codebot-build`, as Electron's `resolve(".codebot-build/...")`).
             .with_packaged(features::packaged())
+            .with_system_key_store(!shell::test_mode())
             .with_resources(if features::packaged() {
                 handle.path().resource_dir().ok()
             } else {
@@ -253,7 +263,11 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
             if channel == codebot_core::appearance::APPEARANCE_EVENT {
                 shell::apply_appearance(&events, &value);
             }
-            let _ = if velm::main_window_only(&channel) {
+            // An event for one window (`explorer:changed` to the watching window), without the field that names it.
+            let mut value = value;
+            let _ = if let Some(label) = windows::addressed(&channel, &mut value) {
+                shell::emit_to_window(&events, &label, &channel, value)
+            } else if velm::main_window_only(&channel) {
                 shell::emit_to_main_window(&events, &channel, value)
             } else if shell::ALL_WINDOW_EVENTS.contains(&channel.as_str()) {
                 shell::emit_to_all_windows(&events, &channel, value)
@@ -305,6 +319,8 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     // The agents' browser and the saved tabs (the browser program starts with the first tab).
     browser::start(handle, user_data_dir(handle));
     shell::open_main_window(handle)?;
+    // The account's profile refresh hears of the main window's focus (`windows`): now, when it has the focus.
+    windows::main_window_opened(handle);
     // The overlay windows (on; CODEBOT_TAURI_OVERLAYS=0 turns them off).
     overlays::setup(handle, user_data_dir(handle));
     // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
@@ -333,6 +349,11 @@ fn init_logging() {
 }
 
 fn main() {
+    // A voice host started from this executable (`<exe> --codebot-voice-host <kind>`, `codebot_voice::host`; Electron
+    // starts its own executable as the host process) runs that host only: no data folder, log file or Tauri.
+    if codebot_voice::host::run_if_requested() {
+        return;
+    }
     // First, while the process has one thread: the data folder (it can go into the environment).
     let chosen = migration::choose_user_data();
     init_logging();
@@ -363,17 +384,26 @@ fn main() {
             features::renderer_gone(webview);
             overlays::renderer_gone(webview);
             browser::renderer_gone(webview);
+            // Its watches and live voice sessions end (`render-process-gone`).
+            windows::renderer_gone(webview);
         });
     }
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = builder
-        .on_window_event(drops::on_window_event)
+        // The last drops of each window; the core's state of a window that closes, and the main window's focus
+        // (`windows`).
+        .on_window_event(|window, event| {
+            drops::on_window_event(window, event);
+            windows::on_window_event(window, event);
+        })
         // The link receiver of the main page (`features`) and the web permissions of the pages (Electron's session
         // permission handler).
         .on_page_load(|webview, payload| {
             features::on_page_load(webview, payload);
             // A new document of the main page closes the detached browser window.
             browser::on_page_load(webview, payload);
+            // A new document of any window ends the watches and live voice sessions of the old one.
+            windows::on_page_load(webview, payload);
         })
         .on_permission_request(features::permissions::on_permission_request)
         .setup(move |app| {
@@ -400,6 +430,8 @@ fn main() {
             test_input::shell_test_processes,
             test_input::shell_test_menu,
             test_input::shell_test_window,
+            test_compat::shell_test_drag,
+            test_compat::shell_test_appearance,
             drops::shell_drop_path_kinds,
             color_pick::shell_pick_color,
             migration::migration_renderer_backdrop,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { decodeBrowserLiveViewEvent } from "../../../../src/preload/browser-decoding";
-import { decodeLiveViewMessage, type TauriChannel, liveViewChannel } from "./browser-live-view";
+import { decodeLiveViewMessage, liveViewChannel, type TauriChannel } from "./browser-live-view";
 
 /** A message as `live_view_message` in crates/tauri-shell/src/browser.rs makes it. */
 function message(header: unknown, image: number[] = []): ArrayBuffer {

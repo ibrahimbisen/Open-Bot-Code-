@@ -20,12 +20,10 @@ use std::time::Duration;
 use codebot_velm_host::Configure;
 use codebot_velm_host::settings::default_app_origins;
 
-/// Refuses a Velm call from a window other than the main one (`webview` is the caller's label).
+/// Refuses a Velm call from a window other than the main one (`webview` is the caller's label), with Electron's text
+/// (`requireMainRenderer`; the rule of every main-window channel, [`crate::contract::require_main_window`]).
 pub fn check_caller(channel: &str, webview: &str) -> Result<(), String> {
-    if channel.starts_with("velm:") && webview != crate::shell::MAIN_LABEL {
-        return Err(format!("Velm answers only the main window, not {webview}."));
-    }
-    Ok(())
+    crate::contract::require_main_window(channel, webview)
 }
 
 /// True for the core events that go to the main window only (Velm's), not to every window.
@@ -102,7 +100,7 @@ mod tests {
     fn only_the_main_window_calls_velm_and_gets_its_events() {
         assert!(check_caller("velm:connect-info", crate::shell::MAIN_LABEL).is_ok());
         let refused = check_caller("velm:connect-info", "chat-1").unwrap_err();
-        assert!(refused.contains("main window"), "{refused}");
+        assert_eq!(refused, crate::contract::OUTSIDE_MAIN_WINDOW);
         assert!(check_caller("velm:status", "chat-1").is_err());
         // The saves of Velm files (`velm_save_file`) too: no other window, overlays included.
         assert!(check_caller(crate::velm_save::CHANNEL, crate::shell::MAIN_LABEL).is_ok());

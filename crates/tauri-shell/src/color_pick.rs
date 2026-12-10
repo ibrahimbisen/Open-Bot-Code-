@@ -14,7 +14,7 @@ type Answer = Result<Option<String>, String>;
 #[tauri::command]
 pub async fn shell_pick_color(app: AppHandle) -> Answer {
     if shell::test_mode() {
-        return Err("The colour sampler is off in the test mode.".to_owned());
+        return crate::test_compat::pick_answer();
     }
     pick(&app).await
 }

@@ -13,8 +13,9 @@ workspace = true
 codebot-bridge = { path = "../bridge" }
 # The shared services of the app (agent service, account, host, remote servers) for the channel groups (`channels`).
 codebot-app-services = { path = "../app-services" }
-# The CRM, skills and custom agent channels (`channels::crm`, `skills`, `custom_agents`; owner CATALOG).
-codebot-app-catalog = { path = "../app-catalog" }
+# The CRM, skills and custom agent channels (`channels::crm`, `skills`, `custom_agents`; owner CATALOG). `catalog-b`: the
+# agent marketplace and templates of `prefs::catalog` (owner CATALOG-B).
+codebot-app-catalog = { path = "../app-catalog", features = ["catalog-b"] }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
@@ -25,15 +26,28 @@ codebot-services = { path = "../services" }
 codebot-team = { path = "../team" }
 # The team host of this computer (`channels::host`, `channels::events`; owner SRV2).
 codebot-host = { path = "../host" }
+# The remote servers (`channels::servers`, `remote_desktop`, `host_borrow`; owners SRV1, SRV1-B).
+codebot-servers = { path = "../servers" }
 # The account (`channels::auth`, the shared `CentralAuth`; owner AUTH).
 codebot-account = { path = "../account" }
+codebot-cloud-sync = { path = "../cloud-sync" }
+# The host settings of every server (`channels::host_admin`; owner HOSTADMIN).
+codebot-host-admin = { path = "../host-admin" }
+# The `VoiceModels` adapter of `channels::host_admin` (a trait of `codebot-host-admin`).
+async-trait = "0.1"
+# Agent folders, channel folders, macOS Automation, local servers (`channels::agent_folders`, ...; owner WS).
+codebot-workspace-app = { path = "../workspace-app" }
 codebot-voice = { path = "../voice" }
+codebot-connectors = { path = "../connectors" }
 codebot-messaging = { path = "../messaging", features = ["db", "keyring"] }
 codebot-whatsapp = { path = "../whatsapp" }
 codebot-velm-host = { path = "../velm-host" }
 # The agents' Velm tools: `velm:tools.*` (main process and tool routers only) and the locator that finds velmd through
 # velm-host for the whole process (also for the runtime's tool router).
 codebot-velm-tools = { path = "../velm-tools", features = ["host"] }
+# Projects, workflows, routine results and the routine feed (`channels::projects`, `workflows`, `routine_results`,
+# `routine_feed`; owners WF-PORT, WF-B).
+codebot-workflow-app = { path = "../workflow-app" }
 uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 serde_json = "1"
@@ -45,6 +59,8 @@ regex = "1"
 base64 = "0.22"
 # The theme palette folder of the appearance preference is followed (`fs.watch` in the Electron app).
 notify = "8"
+# `localeCompare(..., { sensitivity: "accent" })` of the browser profile names (`prefs::browser_profiles`).
+icu_collator = "2.4"
 
 [lib]
 name = "codebot_core"
@@ -58,3 +74,5 @@ path = "src/main.rs"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tempfile = "3"
+# Test doubles of the shared services (`agent_groups::routines`).
+async-trait = "0.1"

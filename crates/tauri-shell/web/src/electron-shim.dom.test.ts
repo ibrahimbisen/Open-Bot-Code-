@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorReference, normalizeMessage } from "../../../../packages/user-errors/src/reference";
 import { ipcRenderer, remoteMethodError } from "./electron-shim";
+import { decodeBytes, encodeBytes } from "./ipc-bytes";
 
 type EventCallback = (event: { payload: unknown }) => void;
 type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>;
@@ -54,6 +55,12 @@ describe("the Electron shim of the Tauri shell", () => {
     expect(remoteMethodError("browser:open", "TypeError: Invalid URL").message).toBe(
       "Error invoking remote method 'browser:open': TypeError: Invalid URL",
     );
+    expect(remoteMethodError("auth:sign-in", "SyntaxError: Unexpected token").message).toBe(
+      "Error invoking remote method 'auth:sign-in': SyntaxError: Unexpected token",
+    );
+    expect(remoteMethodError("a:b", "Not a TypeError: x").message).toBe(
+      "Error invoking remote method 'a:b': Error: Not a TypeError: x",
+    );
     expect(remoteMethodError("a:b", { code: 1 }).message).toBe(
       "Error invoking remote method 'a:b': Error: {\"code\":1}",
     );
@@ -97,6 +104,61 @@ describe("the Electron shim of the Tauri shell", () => {
       ["velm:open-requested", { id: "plan", title: "Plan" }],
       ["velm:flush-requested", { id: 1 }],
     ]);
+  });
+
+  it("sends bytes as {$bytes: base64} and gives them back as a Uint8Array, as Electron's structured clone keeps them", async () => {
+    const audio = new Uint8Array([0, 1, 2, 253, 254, 255]);
+    const pcm = { $bytes: "AAEC/f7/" };
+    const invoke = vi.fn<Invoke>(() => Promise.resolve({ pcm, sampleRate: 24_000, list: [pcm, { $bytes: 1 }] }));
+    const { emit } = installTauri(invoke);
+    const answer = await ipcRenderer.invoke("voice:transcribe", { audio, nested: [audio.buffer] }, "text");
+    expect(invoke).toHaveBeenCalledWith("ipc_invoke", {
+      channel: "voice:transcribe",
+      args: [{ audio: pcm, nested: [pcm] }, "text"],
+    });
+    expect(answer).toEqual({ pcm: audio, sampleRate: 24_000, list: [audio, { $bytes: 1 }] });
+    expect((answer as { pcm: unknown }).pcm).toBeInstanceOf(Uint8Array);
+    // Only the `$bytes` key alone with valid base64 is bytes; anything else stays as it came.
+    for (const kept of [{ $bytes: "AQI=", name: "x" }, { $bytes: "not base64!" }, { bytes: "AQI=" }]) {
+      invoke.mockResolvedValueOnce(kept);
+      await expect(ipcRenderer.invoke("auth:update-avatar", {})).resolves.toEqual(kept);
+    }
+    // A large payload (more than one chunk) goes and comes back unchanged.
+    const large = Uint8Array.from({ length: 70_000 }, (_, index) => index % 256);
+    invoke.mockImplementationOnce((_cmd, input) => Promise.resolve((input as { args: unknown[] }).args[0]));
+    const echoed = await ipcRenderer.invoke("voice:append-stream", { pcm: large });
+    expect((echoed as { pcm: Uint8Array }).pcm).toEqual(large);
+    // Events too.
+    const seen: unknown[] = [];
+    const listener = (_event: unknown, value: unknown) => seen.push(value);
+    ipcRenderer.on("voice:stream-transcript", listener);
+    emit({ channel: "voice:stream-transcript", value: { chunk: pcm, text: "hi" } });
+    ipcRenderer.removeListener("voice:stream-transcript", listener);
+    expect(seen).toEqual([{ chunk: audio, text: "hi" }]);
+  });
+
+  it("encodes and decodes bytes without the native base64 methods (web views before Safari 18.2)", () => {
+    const native = [
+      [Uint8Array.prototype, "toBase64"],
+      [Uint8Array, "fromBase64"],
+    ] as const;
+    const saved = native.map(([owner, name]) => Object.getOwnPropertyDescriptor(owner, name));
+    for (const [owner, name] of native) Reflect.deleteProperty(owner, name);
+    try {
+      const bytes = Uint8Array.from({ length: 20_000 }, (_, index) => (index * 7) % 256);
+      const encoded = encodeBytes({ bytes });
+      expect(encoded).toEqual({ bytes: { $bytes: Buffer.from(bytes).toString("base64") } });
+      expect(decodeBytes(encoded)).toEqual({ bytes });
+      expect(decodeBytes({ $bytes: "not base64!" })).toEqual({ $bytes: "not base64!" });
+      const untouched = { list: [1, "a", null], deep: { text: "x" } };
+      expect(encodeBytes(untouched)).toBe(untouched);
+      expect(decodeBytes(untouched)).toBe(untouched);
+    } finally {
+      native.forEach(([owner, name], index) => {
+        const descriptor = saved[index];
+        if (descriptor) Object.defineProperty(owner, name, descriptor);
+      });
+    }
   });
 
   it("listens with its own webview as the target, so events sent to another window never arrive (QA-5)", async () => {

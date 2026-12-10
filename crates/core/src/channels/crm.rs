@@ -50,7 +50,7 @@ fn register(registry: &mut Registry, context: &Context) {
         db: Arc::clone(&context.db),
         cipher: Arc::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)),
         // `app.isPackaged`: a release build.
-        stripe_api_base: codebot_app_catalog::dev_stripe_api_base(!cfg!(debug_assertions)),
+        stripe_api_base: codebot_app_catalog::dev_stripe_api_base(context.packaged),
         clock: system_clock(),
         ids: random_ids(),
         changed: Arc::new(move || services.agents().notify_crm_changed()),

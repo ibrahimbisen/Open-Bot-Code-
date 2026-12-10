@@ -4,6 +4,25 @@
 use super::{Context, Group};
 use codebot_bridge::server::Registry;
 
-pub const GROUP: Group = Group { name: "bitwardenConnector", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "bitwardenConnector",
+    requests: &[
+        "bitwarden-connector:status",
+        "bitwarden-connector:connect",
+        "bitwarden-connector:disconnect",
+        "bitwarden-connector:host-status",
+        "bitwarden-connector:host-connect",
+        "bitwarden-connector:host-disconnect",
+    ],
+    remote: &[],
+    events: &["bitwarden-connector:changed"],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+const TEARDOWN_ORDER: f64 = 106.5;
+
+fn register(registry: &mut Registry, context: &Context) {
+    let connectors = super::vault::connectors(context);
+    codebot_connectors::bitwarden::register(registry, &connectors);
+    context.on_shutdown(TEARDOWN_ORDER, "the Bitwarden connection", move || async move { connectors.stop_bitwarden().await });
+}

@@ -525,6 +525,32 @@ mod tests {
     }
 
     #[test]
+    fn the_release_bundles_the_voice_runtime_where_electron_has_it() {
+        let read = |path: &str| std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let json = |path: &str| -> serde_json::Value { serde_json::from_str(&read(path)).unwrap() };
+        // The staged folder (`tools/stage-voice-runtime.ts`) becomes `<resources>/voice`; the voice host reads
+        // `<resources>/voice/runtime`, as Electron's `join(process.resourcesPath, "voice")`.
+        let resources = &json("tauri.release.conf.json")["bundle"]["resources"];
+        assert_eq!(resources, &serde_json::json!({ "../../.codebot-build/tauri-resources/voice/": "voice/" }));
+        // Development builds bundle nothing: they read `<repository>/.codebot-build/voice` (`with_resources`), and
+        // tauri-build would fail without the staged folder.
+        assert!(json("tauri.conf.json")["bundle"].get("resources").is_none());
+        let electron = read("../../electron-builder.yml");
+        let from_to = "    - from: .codebot-build/voice/runtime\n      to: voice/runtime\n";
+        assert_eq!(electron.matches(from_to).count(), 3, "macOS, Windows and Linux bundle the runtime");
+        let stage = read("tools/stage-voice-runtime.ts");
+        assert!(stage.contains("const SOURCE = resolve(\".codebot-build/voice/runtime\");"));
+        assert!(stage.contains("const TARGET = resolve(\".codebot-build/tauri-resources/voice/runtime\");"));
+        assert!(stage.contains("entry.name === VOICE_RUNTIME_ADDON) continue;"), "the Node addon stays out");
+        let workflow = read("../../.github/workflows/rust-shell-package.yml");
+        let prepare =
+            workflow.find("bun crates/tauri-shell/tools/stage-voice-runtime.ts").expect("the workflow stages");
+        assert!(workflow[..prepare].contains("bun scripts/prepare-voice.ts --runtime-only"));
+        assert!(workflow[prepare..].contains("cargo tauri build --config tauri.release.conf.json"));
+        assert!(read("../../.gitignore").lines().any(|line| line == ".codebot-build/"));
+    }
+
+    #[test]
     fn the_data_folder_argument_takes_both_forms_and_the_last_one_counts() {
         assert_eq!(user_data_argument(args(&["--user-data-dir=/a"])).as_deref(), Some("/a"));
         assert_eq!(user_data_argument(args(&["--user-data-dir", "/b"])).as_deref(), Some("/b"));

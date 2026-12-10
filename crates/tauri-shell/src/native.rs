@@ -60,11 +60,17 @@ pub fn handles(channel: &str) -> bool {
 /// The URL argument of `app:open-url`: `stringPayload("URL", INPUT_LIMITS.browserUrl)` (`requireString` of
 /// `src/main/ipc/validation.ts`): text that is not blank, at most 8,192 UTF-16 units.
 pub fn url_payload(value: Option<&Value>) -> Result<&str, String> {
-    let text = value.and_then(Value::as_str).filter(|text| !text.trim().is_empty()).ok_or("URL is required.")?;
+    let text = value.and_then(Value::as_str).filter(|text| !js_blank(text)).ok_or("URL is required.")?;
     if text.encode_utf16().count() > MAX_URL_CHARS {
         return Err("URL is too long.".into());
     }
     Ok(text)
+}
+
+/// `!value.trim()` of JavaScript: only white space and line ends. JavaScript's set is Rust's `White_Space` without
+/// U+0085 and with U+FEFF.
+fn js_blank(text: &str) -> bool {
+    text.chars().all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
 /// Port of `openHttpLink` (`src/main/message-link-relay.ts`): `new URL(url)` (a `TypeError` when it fails, which the
@@ -213,9 +219,11 @@ mod tests {
     #[test]
     fn the_url_argument_has_the_checks_and_texts_of_electron() {
         // `requireString("URL", 8192)`: text that is not blank; the length in UTF-16 units.
-        for missing in [None, Some(json!(3)), Some(json!("")), Some(json!("  \n"))] {
+        for missing in [None, Some(json!(3)), Some(json!("")), Some(json!("  \n")), Some(json!("\u{feff}\u{3000}"))] {
             assert_eq!(url_payload(missing.as_ref()).unwrap_err(), "URL is required.", "{missing:?}");
         }
+        // U+0085 is no JavaScript white space: the text goes on to `new URL`.
+        assert_eq!(url_payload(Some(&json!("\u{85}"))), Ok("\u{85}"));
         let longest = format!("https://example.com/{}", "a".repeat(MAX_URL_CHARS - 20));
         assert_eq!(url_payload(Some(&json!(longest))), Ok(longest.as_str()));
         let too_long = format!("{longest}a");

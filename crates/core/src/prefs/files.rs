@@ -78,7 +78,9 @@ pub fn write_atomically(path: &Path, content: &[u8]) -> Result<(), Failure> {
         loop {
             match std::fs::rename(&temporary, path) {
                 Ok(()) => return Ok(()),
-                Err(error) if !is_held_target_error(&error) => return Err(Failure::io_rename(&error, &temporary, path)),
+                Err(error) if !is_held_target_error(&error) => {
+                    return Err(Failure::io_rename(&error, &temporary, path));
+                }
                 Err(_) => match HELD_TARGET_WAITS_MS.get(attempt) {
                     Some(ms) => std::thread::sleep(Duration::from_millis(*ms)),
                     None => return write_in_place(path, content),

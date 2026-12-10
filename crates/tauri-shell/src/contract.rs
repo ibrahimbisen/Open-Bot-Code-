@@ -42,6 +42,21 @@ pub fn endpoint(channel: &str) -> Option<&'static Endpoint> {
     ENDPOINTS.binary_search_by(|endpoint| endpoint.channel.cmp(channel)).ok().map(|index| &ENDPOINTS[index])
 }
 
+/// The channels that only the main window's page may call: `requireMainRenderer` of
+/// `src/main/ipc/main-renderer-sender.ts`, which `src/main/index.ts` gives the live pages (`live-pages-handlers.ts`)
+/// and their shares (`live-page-shares-handlers.ts`), and Velm (`velm-handlers.ts`; with `velm:save-file`).
+pub const MAIN_WINDOW_PREFIXES: [&str; 3] = ["velm:", "live-pages:", "live-page-shares:"];
+
+/// The refusal of a call to a channel of [`MAIN_WINDOW_PREFIXES`] from another window (`requireMainRenderer`).
+pub const OUTSIDE_MAIN_WINDOW: &str = "Rejected IPC request outside the main window.";
+
+/// Refuses a call to a channel of [`MAIN_WINDOW_PREFIXES`] from a window other than the main one (`label` is the
+/// caller's web view label), before its input is read (`authorizedHandler`). Other channels pass.
+pub fn require_main_window(channel: &str, label: &str) -> Result<(), String> {
+    let main_only = MAIN_WINDOW_PREFIXES.iter().any(|prefix| channel.starts_with(prefix));
+    if main_only && label != crate::shell::MAIN_LABEL { Err(OUTSIDE_MAIN_WINDOW.to_owned()) } else { Ok(()) }
+}
+
 /// For a scoped channel: the checks of `parseAgentRequest` ([`agent_scope`]), then the local server only. Other channels
 /// pass. The refusal is the Electron text for a client that cannot do the call on a server.
 pub fn require_local_server(channel: &str, payload: &Value) -> Result<(), String> {
@@ -53,16 +68,26 @@ pub fn require_local_server(channel: &str, payload: &Value) -> Result<(), String
 
 /// The text of a failed renderer call, as Electron main makes it (`withReference` in src/main/trusted-ipc.ts): an error
 /// with a reference (`data.reference`, valid for `safeReference` of packages/user-errors) gives
-/// `Error[ref:<reference>]: <message>`, every other error its message. The shim (`remoteMethodError`) then puts
-/// `Error invoking remote method '<channel>': ` before the text, and `Error: ` before a text without a reference, as
-/// Electron's `ipcRenderer.invoke` does. The renderer reads the reference from that text (`errorReference`).
+/// `Error[ref:<reference>]: <message>`; an error whose `data.errorName` is one of Electron's runtime errors
+/// ([`RUNTIME_ERRORS`]: `withReference` sends them as they are, without a reference) gives `<name>: <message>`, for
+/// example `TypeError: fetch failed`; every other error its message. The shim (`remoteMethodError`) then puts
+/// `Error invoking remote method '<channel>': ` before the text, and `Error: ` before a text without one of these
+/// names, as Electron's `ipcRenderer.invoke` does. The renderer reads the reference from that text (`errorReference`).
 pub fn rejection(error: RpcError) -> String {
-    let reference = error.data.as_ref().and_then(|data| data.get("reference")).and_then(Value::as_str);
+    let data = error.data.as_ref();
+    let name = data.and_then(|data| data.get("errorName")).and_then(Value::as_str);
+    if let Some(name) = name.filter(|name| RUNTIME_ERRORS.contains(name)) {
+        return format!("{name}: {}", error.message);
+    }
+    let reference = data.and_then(|data| data.get("reference")).and_then(Value::as_str);
     match reference.filter(|reference| safe_reference(reference)) {
         Some(reference) => format!("Error[ref:{reference}]: {}", error.message),
         None => error.message,
     }
 }
+
+/// `RUNTIME_ERRORS` of `src/main/trusted-ipc.ts`: errors that keep their own name and get no reference.
+pub const RUNTIME_ERRORS: [&str; 4] = ["TypeError", "SyntaxError", "ReferenceError", "RangeError"];
 
 /// `safeReference` (packages/user-errors/src/reference.ts):
 /// `^(?=.{3,64}$)[a-z][a-z0-9_-]{0,15}(?:\/[A-Za-z0-9_.-]{1,40}){1,3}$`.
@@ -182,6 +207,63 @@ mod tests {
             assert!(safe_reference(good), "{good}");
         }
         assert!(!safe_reference(&format!("a/{}", "b".repeat(41))));
+    }
+
+    #[test]
+    fn only_the_main_window_calls_the_live_pages_their_shares_and_velm() {
+        let main = crate::shell::MAIN_LABEL;
+        for channel in ["live-pages:list", "live-pages:place", "live-page-shares:add", "velm:connect-info"] {
+            assert_eq!(require_main_window(channel, main), Ok(()), "{channel}");
+            for other in ["chat-1", "island", "dock", "pip"] {
+                assert_eq!(require_main_window(channel, other).unwrap_err(), OUTSIDE_MAIN_WINDOW, "{channel} {other}");
+            }
+        }
+        assert_eq!(require_main_window("explorer:list", "chat-1"), Ok(()), "other channels keep their rules");
+        // The text and the users of Electron's guard.
+        let read =
+            |path: &str| std::fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        assert!(
+            read("src/main/ipc/main-renderer-sender.ts")
+                .contains(&format!("throw new Error(\"{OUTSIDE_MAIN_WINDOW}\");"))
+        );
+        let index = read("src/main/index.ts");
+        assert!(index.contains("requireMainRenderer: requireMainRenderer(() => windowHolder.current),"));
+        assert!(index.contains("fromMainRenderer: requireMainRenderer(() => windowHolder.current),"));
+        assert!(
+            read("src/main/ipc/velm-handlers.ts")
+                .contains("const fromMainWindow = requireMainRenderer(getMainWindow);")
+        );
+        for (file, guard, count) in [
+            ("live-pages-handlers.ts", "authorizedHandler(requireMainRenderer,", 6),
+            ("live-page-shares-handlers.ts", "authorizedHandler(fromMainRenderer,", 5),
+        ] {
+            assert_eq!(read(&format!("src/main/ipc/{file}")).matches(guard).count(), count, "{file}");
+        }
+        let live = ENDPOINTS.iter().filter(|e| e.kind == Kind::Request && e.channel.starts_with("live-page"));
+        assert_eq!(live.count(), 11, "every live page request of the contract is guarded");
+    }
+
+    #[test]
+    fn a_runtime_error_keeps_its_name_and_gets_no_reference() {
+        let named = |name: &str, reference: Option<&str>| {
+            let mut error = RpcError::internal("fetch failed");
+            error.data = Some(json!({ "errorName": name, "reference": reference }));
+            rejection(error)
+        };
+        assert_eq!(named("TypeError", None), "TypeError: fetch failed");
+        assert_eq!(named("SyntaxError", Some("network/fetch")), "SyntaxError: fetch failed");
+        assert_eq!(named("RangeError", None), "RangeError: fetch failed");
+        // Other names are no runtime error: the reference (or the message alone) as before.
+        assert_eq!(
+            named("AuthApiError", Some("http/401/unauthorized")),
+            "Error[ref:http/401/unauthorized]: fetch failed"
+        );
+        assert_eq!(named("Error", None), "fetch failed");
+        let trusted =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/trusted-ipc.ts")).unwrap();
+        assert!(trusted.contains(&format!("const RUNTIME_ERRORS = [{}];", RUNTIME_ERRORS.join(", "))));
+        let shim = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/web/src/electron-shim.ts")).unwrap();
+        assert!(shim.contains(&format!("|{})", RUNTIME_ERRORS.join("|"))), "the shim keeps the same names");
         assert!(!safe_reference(&format!("{}/b", "a".repeat(17))));
     }
 

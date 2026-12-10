@@ -204,7 +204,9 @@ impl Prefs {
                 })?;
             }
             if defaults_changed {
-                self.app.agent_defaults.set_with(next, |path, text| super::files::write_atomically(path, text.as_bytes()))?;
+                self.app
+                    .agent_defaults
+                    .set_with(next, |path, text| super::files::write_atomically(path, text.as_bytes()))?;
             }
             Ok::<(), Failure>(())
         })();
