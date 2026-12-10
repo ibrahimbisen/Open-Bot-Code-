@@ -6,13 +6,12 @@ import { copyFileSync, existsSync, openSync, readFileSync, writeFileSync } from 
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Page } from "playwright-core";
 import { call, sendAndWait, waitForReply } from "../harness/codebot";
 import { ensureElectron } from "../harness/electron-dist";
 import { appEnvironment, makeFolders, writeChildLauncher, writeCodexLauncher } from "../harness/environment";
-import { PROFILES } from "../harness/flags";
 import { REPO } from "../harness/paths";
 import { freePort } from "../harness/ports";
 import { descendants, killTree, processTable } from "../harness/processes";
@@ -32,7 +31,7 @@ const { values } = parseArgs({
     "hidden-runs": { type: "string", default: "0" },
   },
 });
-const OUT = values.out ?? join(REPO, ".codebot-build", "perf", "runs", new Date().toISOString().replace(/[:.]/gu, "-"));
+const OUT = resolve(values.out ?? join(REPO, ".codebot-build", "perf", "runs", new Date().toISOString().replace(/[:.]/gu, "-")));
 const RUNS = Number(values.runs);
 const IDLE_MS = Number(values["idle-min"]) * 60_000;
 const HIDDEN_RUNS = Number(values["hidden-runs"]);
@@ -78,8 +77,27 @@ function saveSession(record: SessionRecord): void {
   writeFileSync(join(OUT, `${record.variant}-${record.rep}.json`), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-const allFlags = PROFILES.find((profile) => profile.name === "all")?.flags ?? {};
-const B_FLAGS: Record<string, string> = { ...allFlags, CODEBOT_VELM: "1" };
+// B: the switches that pass the e2e harness (run full-3, 2026-12-09) plus Velm. Left out: the 14 CODEBOT_RUST_DB_<AREA>
+// switches (start blocks about 60 s), RUNTIME turns/channels/data (turn differs), MESSAGING (writes the real keychain on
+// connect). The browser switches stay in: the page loads; only its title is not reported (e2e "browser" FAIL).
+const B_FLAGS: Record<string, string> = {
+  CODEBOT_RUST_CORE: "1",
+  CODEBOT_RUST_GROUPS: "explorer,localServers",
+  CODEBOT_RUST_WORKSPACE: "1",
+  CODEBOT_RUST_WHATSAPP: "1",
+  CODEBOT_RUST_DB: "1",
+  CODEBOT_RUST_PROVIDERS: "1",
+  CODEBOT_RUST_ACP_FACADE: "1",
+  CODEBOT_RUST_CLAUDE: "1",
+  CODEBOT_RUST_RUNTIME: "1",
+  CODEBOT_RUST_WORKFLOWS: "1",
+  CODEBOT_RUST_BROWSER: "1",
+  CODEBOT_RUST_BROWSER_PAGES: "1",
+  CODEBOT_RUST_TEAM: "1",
+  CODEBOT_RUST_SERVICES: "1",
+  CODEBOT_RUST_CATALOG: "1",
+  CODEBOT_VELM: "1",
+};
 const B_BINS: Record<string, string> = {
   CODEBOT_RUST_CORE_BIN: join(BIN, "codebot-core"),
   CODEBOT_DB_HOST_BIN: join(BIN, "codebot-db-host"),
@@ -113,6 +131,32 @@ const AGENT_SHOWN = `(async () => {
   return { at: performance.timeOrigin + performance.now(), name, dom: document.getElementsByTagName("*").length };
 })()`;
 
+// Opens the side panel (toggle button) and picks the local page's tab in its header.
+const SHOW_BROWSER_PANEL = `(async () => {
+  const steps = [];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const toggle = document.querySelector('button[aria-label="Open side panel"]');
+  if (toggle) { toggle.click(); steps.push("toggle"); }
+  await wait(1500);
+  const launch = [...document.querySelectorAll(".side-panel-launch")].find((el) => (el.textContent || "").trim() === "Open Browser");
+  if (launch) { launch.click(); steps.push("launcher"); }
+  await wait(1500);
+  const tab = [...document.querySelectorAll(".side-panel-page-tab .side-panel-tab-select")].find((el) => { const text = el.textContent || ""; return text.includes(${JSON.stringify(PAGE_TITLE)}) || text.includes("page.html"); });
+  if (tab) { tab.click(); steps.push("tab"); }
+  return { steps, tabs: document.querySelectorAll(".side-panel-page-tab").length };
+})()`;
+
+// Opens the first agent's chat the way a user does: a click on its entry in the side bar.
+const OPEN_AGENT_CHAT = `(async () => {
+  const agents = await window.codebot.agent.listAgents();
+  const name = (agents[0] && agents[0].name) || "";
+  const hits = [...document.querySelectorAll("body *")].filter((element) => element.children.length === 0 && (element.textContent || "").trim() === name);
+  const target = hits.map((element) => element.closest("button, a, [role=button], [role=link], [role=option], [role=treeitem], li")).find(Boolean);
+  if (!target) return { clicked: false, hits: hits.length };
+  target.click();
+  return { clicked: true, hits: hits.length, tag: target.tagName, role: target.getAttribute("role") };
+})()`;
+
 /** Wall-clock time when the first agent's name is in the page (MutationObserver, no polling gap). */
 async function whenAgentShown(page: Page): Promise<{ at: number; name: string; dom: number }> {
   return page.evaluate(AGENT_SHOWN);
@@ -132,6 +176,15 @@ function pointOk(point: Point, measured: { median: Sample; readings: PointResult
 
 function pointNa(point: Point, note: string, status: "n/a" | "failed" = "n/a", detail: unknown = null): PointResult {
   return { point, status, note, sample: null, readings: [], dom: null, detail };
+}
+
+function withLimit<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    sleep(ms).then(() => {
+      throw new Error(`${label}: no answer in ${ms} ms (the hidden page may be suspended)`);
+    }),
+  ]);
 }
 
 function errorText(error: unknown): string {
@@ -258,6 +311,8 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
     // 2. one chat turn through the fake provider (the message holds the local page link for step 3).
     try {
       const turnPage = await measured.page();
+      const opened = await turnPage.evaluate(OPEN_AGENT_CHAT);
+      await sleep(2_000);
       const turn = await sendAndWait(
         turnPage,
         created.id,
@@ -268,7 +323,7 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
       await measured.detach();
       await sleep(15_000);
       const point = pointOk("turn", await samplePoint(set, measured.spawnedAt));
-      point.detail = { turnMs: turn.ms };
+      point.detail = { turnMs: turn.ms, opened };
       point.dom = await domCount(await measured.page());
       await measured.detach();
       record.points.push(point);
@@ -278,39 +333,32 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
     }
     saveSession(record);
 
-    // 3. browser panel on the local page: click the link in the chat (the user path), else browser.open.
+    // 3. browser panel on the local page: browser.open (as the panel's address bar does), then the side panel is opened
+    // and the tab is picked with clicks, as a user does. No link click: a link can go to the system browser.
     try {
       const browserPage = await measured.page();
-      const clicked = await browserPage.evaluate((url) => {
-        const anchor = [...document.querySelectorAll("a")].find((element) => element.href.startsWith(url));
-        if (!anchor) return false;
-        anchor.click();
-        return true;
-      }, web.pageUrl);
-      let route = clicked ? "link click" : "none";
+      const thread = await call<{ threadId: string | null }>(browserPage, "agent.readConversation", created.id);
+      await call(browserPage, "browser.open", {
+        url: web.pageUrl,
+        ownerAgentId: created.id,
+        ...(thread.threadId ? { ownerThreadId: thread.threadId } : {}),
+        focus: false,
+      });
       let tabs = await until(
-        "a browser tab",
-        () =>
-          call<Array<{ id: string; title: string; loading: boolean; url: string }>>(browserPage, "browser.listTabs"),
-        (list) => list.length > 0,
-        clicked ? 15_000 : 1,
-        300,
-      ).catch(() => [] as Array<{ id: string; title: string; loading: boolean; url: string }>);
-      if (tabs.length === 0) {
-        route = `${route}; fallback browser.open`;
-        await call(browserPage, "browser.open", { url: web.pageUrl, focus: false });
-      }
-      tabs = await until(
         "the tab shows the local page",
         () =>
           call<Array<{ id: string; title: string; loading: boolean; url: string }>>(browserPage, "browser.listTabs"),
-        (list) => list.some((tab) => tab.title === PAGE_TITLE && !tab.loading),
+        (list) => list.some((tab) => tab.url === web.pageUrl && !tab.loading),
         60_000,
         500,
       );
-      const panel = await browserPage.evaluate(() => ({
-        browserPanelNodes: document.querySelectorAll('[class*="browser"]').length,
-      }));
+      const opened = await browserPage.evaluate(SHOW_BROWSER_PANEL);
+      await sleep(3_000);
+      const route = { opened };
+      const panel = await browserPage.evaluate(
+        `({ browserPanelNodes: document.querySelectorAll('[class*="browser"]').length, selectedTab: document.querySelector(".side-panel-page-tab [aria-selected=true], .side-panel-page-tab[aria-selected=true]") !== null })`,
+      );
+      tabs = await call(browserPage, "browser.listTabs");
       await measured.detach();
       await sleep(15_000);
       const point = pointOk("browser", await samplePoint(set, measured.spawnedAt));
@@ -339,9 +387,11 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
                 element.src.includes("/velm/boards.html"),
               );
               const doc = frame?.contentDocument;
+              const inner = doc ? [...doc.querySelectorAll("iframe")].map((f) => f.contentDocument).filter(Boolean) : [];
               return {
                 frame: Boolean(frame),
-                canvas: doc ? doc.querySelectorAll("canvas").length : 0,
+                boardFrames: inner.length,
+                canvas: inner.reduce((n, d) => n + (d ? d.querySelectorAll("canvas").length : 0), 0),
                 gpu: typeof (navigator as { gpu?: unknown }).gpu,
                 text: (doc?.body?.textContent ?? "").slice(0, 200),
               };
@@ -500,8 +550,8 @@ function watchWebkit(): void {
   }
 }
 
-async function tauriSession(rep: number): Promise<Promise<void>> {
-  const variant = "C";
+async function tauriSession(rep: number, mode: "base" | "velm"): Promise<Promise<void>> {
+  const variant = mode === "velm" ? "V" : "C";
   const key = `${variant}${rep}`;
   const record: SessionRecord = {
     variant,
@@ -524,7 +574,7 @@ async function tauriSession(rep: number): Promise<Promise<void>> {
   const control = await controlServer();
   const script = join(root, "page.js");
   const source = await readFile(join(REPO, "e2e", "perf", "tauri-page.js"), "utf8");
-  await writeFile(script, source.replace("__PERF_CONTROL__", control.origin));
+  await writeFile(script, source.replaceAll("__PERF_CONTROL__", control.origin));
   const egress = await startEgressProxy();
   const env: NodeJS.ProcessEnv = {
     PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
@@ -588,46 +638,47 @@ async function tauriSession(rep: number): Promise<Promise<void>> {
     record.startupDetail = { pageScriptMs: hello.at - spawnedAt, agentShownDom: ready.dom, agent: ready.name };
     log(`${key}: agent shown after ${record.startupMs} ms`);
 
+    // The test-mode window is hidden, and WebKit stops the hidden page's JavaScript about 8 s after the load
+    // (measured: timers and fetch stop). So every action runs at once after the first agent shows, and the later
+    // points are only read from outside. Mode "base": no action. Mode "velm": Velm board right away.
+    const suspendedNote =
+      "Not measured: the shell has no agent runtime, provider or browser channel yet, and its hidden test-mode page is suspended by WebKit about 8 s after load, so no later action can be driven.";
+    if (mode === "velm") {
+      try {
+        const started = await withLimit(control.send("velm", {}), 30_000, "velm:connect-info");
+        if (!started.ok) throw new Error(started.error ?? "velm:connect-info failed");
+        const runtime: { url: string; token: string } = JSON.parse(
+          await readFile(join(userData, "velm", "runtime.json"), "utf8"),
+        );
+        const board = await importSmallBoard(new URL(runtime.url).origin, runtime.token);
+        const opened = await withLimit(control.send("velm", { boardId: board.id }), 45_000, "velm iframe").catch(
+          (error: unknown) => ({ ok: false, error: errorText(error) }),
+        );
+        await sleep(spawnedAt + 60_000 - Date.now());
+        const point = pointOk("velm", await samplePoint(set, spawnedAt));
+        point.note =
+          "Harness-made Velm iframe (same page and handshake as the app's Velm tab), opened right after start: the shell's App runs on the preview mock, whose Velm group is off. Read at 60 s after start.";
+        point.detail = { board, opened, velmStartedMs: Date.now() - spawnedAt };
+        record.points.push(point);
+      } catch (error) {
+        record.points.push(pointNa("velm", errorText(error), "failed"));
+      }
+      saveSession(record);
+      record.quit = await stop();
+      activeTauri = null;
+      clearInterval(watcher);
+      saveSession(record);
+      log(`${key}: done`);
+      return Promise.resolve();
+    }
+
     await sleep(spawnedAt + 60_000 - Date.now());
     const idle = pointOk("idle60", await samplePoint(set, spawnedAt));
-    idle.dom = (await control.send("dom")).dom ?? null;
     record.points.push(idle);
     log(`${key}: idle60 ${(idle.sample?.totals.footprintBytes ?? 0) / 2 ** 20} MiB`);
-    saveSession(record);
-
-    const turn = await control.send("turn");
-    if (turn.ok) {
-      await sleep(15_000);
-      const point = pointOk("turn", await samplePoint(set, spawnedAt));
-      point.note = "Preview mock turn in the renderer: the shell has no agent runtime or provider yet.";
-      point.detail = turn.data;
-      point.dom = (await control.send("dom")).dom ?? null;
-      record.points.push(point);
-    } else record.points.push(pointNa("turn", turn.error ?? "turn failed", "failed"));
-    saveSession(record);
-
-    record.points.push(
-      pointNa("browser", "The Tauri shell has no browser panel channel yet (browser:* is not routed in ipc_invoke)."),
-    );
-
-    try {
-      const started = await control.send("velm", {});
-      if (!started.ok) throw new Error(started.error ?? "velm:connect-info failed");
-      const runtime: { url: string; token: string } = JSON.parse(
-        await readFile(join(userData, "velm", "runtime.json"), "utf8"),
-      );
-      const board = await importSmallBoard(new URL(runtime.url).origin, runtime.token);
-      const opened = await control.send("velm", { boardId: board.id });
-      await sleep(20_000);
-      const point = pointOk("velm", await samplePoint(set, spawnedAt));
-      point.note =
-        "Harness-made Velm iframe (same page, same handshake): in the shell the App runs on the preview mock, whose Velm group is off.";
-      point.detail = { board, opened };
-      point.dom = (await control.send("dom")).dom ?? null;
-      record.points.push(point);
-    } catch (error) {
-      record.points.push(pointNa("velm", errorText(error), "failed"));
-    }
+    record.points.push(pointNa("turn", suspendedNote));
+    record.points.push(pointNa("browser", suspendedNote));
+    record.points.push(pointNa("velm", "See variant V (Velm opened right after start)."));
     saveSession(record);
     log(`${key}: active phase done, idle tail ${IDLE_MS / 60_000} min`);
   } catch (error) {
@@ -644,7 +695,6 @@ async function tauriSession(rep: number): Promise<Promise<void>> {
     try {
       await sleep(IDLE_MS);
       const point = pointOk("idle10m", await samplePoint(set, spawnedAt));
-      point.dom = (await control.send("dom")).dom ?? null;
       record.points.push(point);
     } catch (error) {
       record.points.push(pointNa("idle10m", errorText(error), "failed"));
@@ -665,7 +715,10 @@ writeFileSync(
 const tails: Array<Promise<void>> = [];
 for (let rep = 1; rep <= RUNS; rep += 1) {
   for (const variant of PLAN) {
-    const tail = variant === "C" ? await tauriSession(rep) : await electronSession(variant, rep, "transparent");
+    const tail =
+      variant === "C" || variant === "V"
+        ? await tauriSession(rep, variant === "V" ? "velm" : "base")
+        : await electronSession(variant, rep, "transparent");
     tails.push(tail);
   }
 }

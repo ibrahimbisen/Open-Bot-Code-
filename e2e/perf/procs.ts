@@ -41,7 +41,7 @@ export function classify(command: string): string {
   const webkit = WEBKIT.exec(command)?.[1];
   if (webkit) return `webkit-${webkit.toLowerCase()}`;
   if (/chrome_crashpad_handler/u.test(command)) return "crashpad";
-  if (/Google Chrome for Testing|chrome-for-testing|Chromium/u.test(command)) {
+  if (/Google Chrome for Testing|chrome-for-testing|Chromium|Brave Browser|Google Chrome/u.test(command)) {
     return type ? `cft-${type}${utility ? `:${utility.split(".").at(-1)}` : ""}` : "cft-browser";
   }
   if (/Electron Helper|Electron\.app|\/Electron( |$)/u.test(command)) {
@@ -50,7 +50,7 @@ export function classify(command: string): string {
     return `electron-${type}`;
   }
   if (/codebot-tauri-shell/u.test(exe)) return "tauri-shell";
-  if (/^(velmd)$/u.test(exe)) return "velmd";
+  if (/^velmd\b/u.test(exe)) return "velmd";
   if (/^(codebot-|provider-host|claude-host|.*-probe$)/u.test(exe)) return `rust:${exe}`;
   if (exe === "sh" || exe === "bash") return "shell";
   if (exe === "node") return "node";

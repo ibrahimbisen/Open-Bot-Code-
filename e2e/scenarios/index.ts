@@ -14,7 +14,7 @@ import {
   waitForReply,
 } from "../harness/codebot";
 import { rustSidecars } from "../harness/processes";
-import { Blocked, type Json, type Scenario, type ScenarioContext, Skipped, toJson, until } from "../harness/scenario";
+import { type Json, type Scenario, type ScenarioContext, Skipped, toJson, until } from "../harness/scenario";
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
 import { PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
 
@@ -444,19 +444,37 @@ const browser: Scenario = {
   },
 };
 
+interface DirectConnected {
+  [key: string]: Json;
+  ok: boolean;
+  workspaceId: string;
+}
+
+interface MessagingConnectionView {
+  [key: string]: Json;
+  workspaceId: string;
+}
+
+interface MessagingOverviewView {
+  connections: MessagingConnectionView[];
+}
+
+function telegramMethods(context: ScenarioContext, from: number): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const entry of context.mocks.telegram.calls.slice(from)) counts[entry.method] = (counts[entry.method] ?? 0) + 1;
+  return counts;
+}
+
 const messaging: Scenario = {
   id: "messaging",
   phase: "first",
-  title: "Messaging direct mode (Telegram) with network contained",
+  title: "Messaging direct mode (Telegram) against the mock: probe, connect, a mention gets the agent's answer",
   async run(context) {
     const mode = await call<{ available: boolean }>(context.page, "messaging.getDirectMode");
     const expected = flagOn(context, "CODEBOT_RUST_MESSAGING") && flagOn(context, "CODEBOT_RUST_CORE");
+    const input = { platform: "telegram", botToken: TELEGRAM_TOKEN, place: String(TELEGRAM_CHAT_ID) };
     if (!mode.available) {
-      const refusal = await call<DirectResult>(context.page, "messaging.probeDirect", {
-        platform: "telegram",
-        botToken: TELEGRAM_TOKEN,
-        place: String(TELEGRAM_CHAT_ID),
-      }).catch(
+      const refusal = await call<DirectResult>(context.page, "messaging.probeDirect", input).catch(
         (error: unknown): DirectResult => ({
           ok: false,
           thrown: error instanceof Error ? error.message : String(error),
@@ -464,29 +482,60 @@ const messaging: Scenario = {
       );
       if (expected)
         throw new Error(`Direct mode is off although CODEBOT_RUST_MESSAGING is on: ${JSON.stringify(refusal)}`);
-      return {
-        outcome: { directModeMatchesFlags: true, refusedWhenOff: refusal.ok === false },
-        evidence: { available: false, refusal },
-      };
+      if (refusal.ok !== false)
+        throw new Error(`Direct mode is off, but a probe was answered: ${JSON.stringify(refusal)}`);
+      return { outcome: { directModeMatchesFlags: true }, evidence: { available: false, refusal } };
     }
     if (!expected) throw new Error("Direct mode is on although CODEBOT_RUST_MESSAGING is off.");
+    const telegram = context.mocks.telegram;
+    const callsBefore = telegram.calls.length;
     const attemptsBefore = context.mocks.egress.attempts.length;
-    const probe = await call<DirectResult>(context.page, "messaging.probeDirect", {
-      platform: "telegram",
-      botToken: TELEGRAM_TOKEN,
-      place: String(TELEGRAM_CHAT_ID),
+    const probe = await call<DirectResult>(context.page, "messaging.probeDirect", input);
+    if (!probe.ok) throw new Error(`The direct probe against the Telegram mock failed: ${JSON.stringify(probe)}`);
+    const connected = await call<DirectConnected>(context.page, "messaging.connectDirect", input);
+    if (!connected.ok) throw new Error(`Direct connect against the Telegram mock failed: ${JSON.stringify(connected)}`);
+    const orchestrator = await call<{ agentId: string }>(context.page, "messaging.addTelegramOrchestrator", {
+      provider: "codex",
+      model: "gpt-5.5",
     });
-    const attempts = context.mocks.egress.attempts.slice(attemptsBefore);
-    const telegramAttempt = attempts.find((attempt) => attempt.host === "api.telegram.org");
-    throw new Blocked(
-      "Direct mode is live and the Rust probe ran, but it cannot reach the Telegram mock: app_messaging_host() in crates/core/src/messaging_endpoints.rs uses DirectOrigins::default() (fixed https://api.telegram.org) and KeyringVault (connect writes the real OS keychain).",
-      {
-        available: true,
+    const overview = await call<MessagingOverviewView>(context.page, "messaging.getTelegramOverview");
+    const connection = overview.connections.find((entry) => entry.workspaceId === connected.workspaceId) ?? null;
+    if (!connection) throw new Error(`The connected chat is not in the Telegram overview: ${JSON.stringify(overview)}`);
+    const sentBefore = telegram.sent.length;
+    const mentionId = telegram.queueMention("Hello from the Telegram mock.");
+    const sent = await until(
+      "the orchestrator's answer reaches the Telegram mock",
+      () => Promise.resolve(telegram.sent.slice(sentBefore)),
+      (texts) => texts.some((text) => text.includes("E2E reply")),
+      120_000,
+      500,
+    ).catch((error: unknown) => {
+      throw new Error(
+        `No answer reached the Telegram mock within 120 s after a message that mentions the bot (message ${mentionId}). Mock calls since connect: ${JSON.stringify(telegramMethods(context, callsBefore))}. Sent: ${JSON.stringify(telegram.sent.slice(sentBefore)).slice(0, 300)}`,
+        { cause: error },
+      );
+    });
+    await call(context.page, "messaging.disconnectTelegramChat", { workspaceId: connected.workspaceId });
+    const after = await call<MessagingOverviewView>(context.page, "messaging.getTelegramOverview");
+    const realTelegram = context.mocks.egress.attempts
+      .slice(attemptsBefore)
+      .filter((attempt) => attempt.host === "api.telegram.org").length;
+    if (realTelegram > 0)
+      throw new Error(
+        `The app tried to reach api.telegram.org ${realTelegram} times although the mock origin was set.`,
+      );
+    return {
+      outcome: { directModeMatchesFlags: true },
+      evidence: {
         probe,
-        telegramEgressBlocked: telegramAttempt !== undefined && !telegramAttempt.allowed,
-        mockTelegramCalls: context.mocks.telegram.calls.length,
+        connected,
+        orchestratorAgentId: orchestrator.agentId,
+        connection,
+        answer: sent.find((text) => text.includes("E2E reply"))?.slice(0, 200) ?? null,
+        mockCalls: telegramMethods(context, callsBefore),
+        afterDisconnect: after.connections.find((entry) => entry.workspaceId === connected.workspaceId) ?? null,
       },
-    );
+    };
   },
 };
 

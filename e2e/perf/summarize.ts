@@ -49,7 +49,7 @@ const variants = [...new Set(sessions.map((session) => session.variant))].sort()
 function group(kind: string): string {
   if (kind.startsWith("electron-utility:")) return `electron ${kind.slice("electron-utility:".length)}`;
   if (kind.startsWith("electron-")) return kind.replace("electron-", "electron ");
-  if (kind.startsWith("cft-")) return "Chrome for Testing (browser host)";
+  if (kind.startsWith("cft-")) return "headless Chromium of the Rust browser host";
   if (kind.startsWith("rust:")) return kind.slice(5);
   return kind;
 }

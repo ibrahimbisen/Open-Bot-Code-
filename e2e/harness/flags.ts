@@ -4,6 +4,8 @@ export interface FlagProfile {
   flags: Record<string, string>;
   sidecars: string[];
   note: string;
+  keepWorkerArgv?: boolean;
+  optional?: boolean;
 }
 
 export const DB_AREAS = [
@@ -51,6 +53,15 @@ export const PROFILES: FlagProfile[] = [
     flags: { ...CORE, ...allDbAreas },
     sidecars: ["codebot-core", "codebot-main-db"],
     note: "All 14 CODEBOT_RUST_DB_<AREA> switches: Rust migrates codebot.db and serves the area statements.",
+  },
+  {
+    name: "db-areas-inspect",
+    owner: "DB-A / DB-B (p4-db)",
+    flags: { ...CORE, ...allDbAreas },
+    sidecars: ["codebot-core", "codebot-main-db"],
+    keepWorkerArgv: true,
+    optional: true,
+    note: "As db-areas, but worker threads keep the inherited --inspect-brk: checks the app's own worker fix in db-sync.ts.",
   },
   {
     name: "providers",
@@ -130,6 +141,14 @@ export const PROFILES: FlagProfile[] = [
     note: "Skill catalog reads through catalog-probe.",
   },
   {
+    name: "catalog-inspect",
+    owner: "CAT (p2-catalog)",
+    flags: { CODEBOT_RUST_CATALOG: "1" },
+    sidecars: ["catalog-probe"],
+    keepWorkerArgv: true,
+    note: "As catalog, but worker threads keep the inherited --inspect-brk: checks the app's own worker fix in catalog-sync.ts.",
+  },
+  {
     name: "workspace",
     owner: "WS (p2-workspace)",
     flags: { ...CORE, CODEBOT_RUST_WORKSPACE: "1" },
@@ -148,6 +167,7 @@ export const PROFILES: FlagProfile[] = [
     owner: "p4-remote (S10)",
     flags: { CODEBOT_RUST_REMOTE: "1" },
     sidecars: [],
+    optional: true,
     note: "Computer Use and remote desktop launching in Rust (decision: stays off).",
   },
   {

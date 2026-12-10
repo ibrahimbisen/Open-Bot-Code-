@@ -71,6 +71,7 @@ export interface EnvironmentInput {
   codexLauncher: string;
   codexLog: string;
   proxyUrl: string;
+  messagingMockOrigin?: string;
 }
 
 export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
@@ -102,6 +103,7 @@ export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
   env.NO_PROXY = "127.0.0.1,localhost,::1";
   env.no_proxy = env.NO_PROXY;
   env.NODE_USE_ENV_PROXY = "1";
+  if (input.messagingMockOrigin) env.CODEBOT_MESSAGING_TEST_ORIGIN = input.messagingMockOrigin;
   Object.assign(env, input.binaryOverrides, input.profile.flags);
   return env;
 }

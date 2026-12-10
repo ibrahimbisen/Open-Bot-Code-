@@ -5,6 +5,7 @@ export const messages = defineMessages("velm", {
   "velm.frameTitle": "Velm boards",
   "velm.openBoardFailed": "Velm could not open the board.",
   "velm.newBoardFailed": "Velm could not make the board.",
+  "velm.saveFailed": "{name} was not saved.",
   "velm.reload": "Reload Velm",
   "velm.starting": "Starting Velm",
   "velm.reconnecting": "Connecting again",

@@ -179,22 +179,72 @@ try {
     await page.reload();
     await closeBlockingDialogs(page);
     await dismissToasts(page);
-    const prompt = "Say hello from the Rust turn engine.";
-    await page.evaluate((input) => window.codebot.agent.sendMessage(input), {
-      agentId,
-      text: prompt,
-      clientMessageId: randomUUID(),
+    const conversationOf = (id: string) => page.evaluate((agent) => window.codebot.agent.readConversation(agent), id);
+    const waitForAnswer = (id: string, prompt: string) =>
+      until(
+        `the finished answer to "${prompt}"`,
+        () => conversationOf(id),
+        (snapshot) => {
+          if (snapshot.activeTurnId !== null) return false;
+          const asked = snapshot.messages.findLastIndex(
+            (message) => message.author === "user" && message.text === prompt,
+          );
+          return (
+            asked >= 0 &&
+            snapshot.messages
+              .slice(asked + 1)
+              .some(
+                (message) => fromAgent(message) && message.status === "completed" && /\w+ \w+ \w+/u.test(message.text),
+              )
+          );
+        },
+        120_000,
+      );
+    const sendAndWait = async (id: string, prompt: string) => {
+      await page.evaluate((input) => window.codebot.agent.sendMessage(input), {
+        agentId: id,
+        text: prompt,
+        clientMessageId: randomUUID(),
+      });
+      return waitForAnswer(id, prompt);
+    };
+    const checkTurns = (snapshot: Awaited<ReturnType<typeof conversationOf>>, prompts: string[]) => {
+      const users = snapshot.messages.filter((message) => message.author === "user");
+      assert.deepEqual(
+        users.map((message) => message.text),
+        prompts,
+        "the conversation keeps every user message",
+      );
+      for (const message of users) {
+        assert.ok(message.turnId, `the user message "${message.text}" has its turn`);
+        assert.equal(
+          message.delivery?.status ?? "completed",
+          "completed",
+          `the delivery of "${message.text}" completed`,
+        );
+        assert.ok(
+          snapshot.messages.some((other) => fromAgent(other) && other.turnId === message.turnId),
+          `an answer has the turn of "${message.text}"`,
+        );
+      }
+    };
+    const firstPrompt = "Hello from the Rust runtime smoke run.";
+    const created = await page.evaluate((input) => window.codebot.agent.createAgent(input), {
+      name: "Smoke agent",
+      description: "Made by the Rust runtime smoke run.",
+      avatarSeed: "rust-smoke",
+      avatarHue: null,
+      initialMessage: firstPrompt,
+      provider: "codex" as const,
+      model: FAKE_CODEX_MODEL,
     });
-    const finished = await until(
-      "the finished answer",
-      () => page.evaluate((id) => window.codebot.agent.readConversation(id), agentId),
-      (snapshot) =>
-        snapshot.activeTurnId === null &&
-        snapshot.messages.some(
-          (message) => fromAgent(message) && message.status === "completed" && /\w+ \w+ \w+/u.test(message.text),
-        ),
-      120_000,
-    );
+    await waitForAnswer(created.id, firstPrompt);
+    const followUp = "Tell me one more thing.";
+    checkTurns(await sendAndWait(created.id, followUp), [firstPrompt, followUp]);
+    const prompts = ["Say hello from the Rust turn engine.", "Say it once more, please."];
+    await sendAndWait(agentId, prompts[0] ?? "");
+    const finished = await sendAndWait(agentId, prompts[1] ?? "");
+    checkTurns(finished, prompts);
     const reply = finished.messages.filter(fromAgent).at(-1);
     assert.ok(reply, "the agent answered");
     assert.equal(reply.status, "completed", "the answer completed");

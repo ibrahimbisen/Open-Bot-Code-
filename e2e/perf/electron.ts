@@ -164,7 +164,7 @@ export class PerfElectron {
     try {
       const inspector = await Inspector.connect(this.options.inspectorPort, 10_000, () => this.running);
       await inspector
-        .evaluate(`(() => { setTimeout(() => require("electron").app.quit(), 0); return true; })()`)
+        .evaluate(`(() => { const electron = require("electron"); setTimeout(() => electron.app.quit(), 0); return true; })()`)
         .catch(() => undefined);
       inspector.close();
     } catch {}

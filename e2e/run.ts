@@ -6,9 +6,9 @@ import { ensureElectron } from "./harness/electron-dist";
 import { PROFILES, profileByName } from "./harness/flags";
 import { HEAVY_LOCK, NODE_BIN, REPO, runFolder, TSX_CLI } from "./harness/paths";
 import { manifestPath, planPath, type RunPlan } from "./harness/prepare";
-import { profileNamesIn, writeSummary } from "./harness/summary";
+import { profileNamesIn, runPassed, writeSummary } from "./harness/summary";
 
-const DEFAULT_PROFILES = PROFILES.filter((profile) => profile.name !== "remote").map((profile) => profile.name);
+const DEFAULT_PROFILES = PROFILES.filter((profile) => !profile.optional).map((profile) => profile.name);
 
 const { values } = parseArgs({
   options: {
@@ -38,7 +38,7 @@ if (values.summarize) {
   const dir = runFolder(id);
   const summary = writeSummary(dir, id, profileNamesIn(dir), builtAtOf(dir));
   process.stdout.write(`[e2e] summary: ${join(dir, "summary.md")}\n`);
-  process.exit(summary.profiles.every((profile) => profile.verdict !== "fails") ? 0 : 1);
+  process.exit(runPassed(summary) ? 0 : 1);
 }
 
 const names = values.profiles ? values.profiles.split(",").map((name) => name.trim()) : DEFAULT_PROFILES;
@@ -67,6 +67,7 @@ const plan: RunPlan = {
 };
 writeFileSync(planPath(runDir), `${JSON.stringify(plan, null, 2)}\n`);
 
+let incomplete = false;
 const batchSize = Number(values.batch) > 0 ? Number(values.batch) : names.length;
 const batches: string[][] = [];
 for (let index = 0; index < names.length; index += batchSize) batches.push(names.slice(index, index + batchSize));
@@ -90,11 +91,18 @@ for (const [index, batch] of batches.entries()) {
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
   if (first && call.status === 3) {
     say("the run could not be prepared; no session ran");
+    incomplete = true;
     break;
+  }
+  if (call.status !== 0) {
+    say(
+      `the heavy-lock call ended with ${call.signal ?? `exit code ${call.status}`}; the summary marks what is missing`,
+    );
+    incomplete = true;
   }
 }
 
 const summaryNames = [...new Set(["off", ...names, ...profileNamesIn(runDir)])];
 const summary = writeSummary(runDir, runId, summaryNames, builtAtOf(runDir));
 say(`summary: ${join(runDir, "summary.md")}`);
-process.exit(summary.profiles.every((profile) => profile.verdict !== "fails") ? 0 : 1);
+process.exit(incomplete ? 2 : runPassed(summary) ? 0 : 1);

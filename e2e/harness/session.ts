@@ -205,6 +205,7 @@ const env = appEnvironment({
   codexLauncher,
   codexLog,
   proxyUrl: egress.origin,
+  messagingMockOrigin: telegram.origin,
 });
 const seen = new Set<string>();
 const state = new Map<string, string>();
@@ -235,6 +236,7 @@ async function launch(label: string): Promise<RunningApp | null> {
       logPath,
       hideWindows: true,
       childLauncher,
+      resetWorkerArgv: !profile.keepWorkerArgv,
       extraArgs: [`--proxy-server=${egress.origin}`],
     });
     record.ok = true;

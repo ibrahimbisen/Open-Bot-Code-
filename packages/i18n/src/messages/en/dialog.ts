@@ -24,4 +24,9 @@ export const messages = defineMessages("dialog", {
   "dialog.filter.workflow": "OpenBot Code workflow files",
   "dialog.chooseExternalLinkApp": "Choose a browser",
   "dialog.filter.applications": "Applications",
+  "dialog.saveVelmExport": "Save the Velm export",
+  "dialog.filter.pngImage": "PNG image",
+  "dialog.filter.pdfDocument": "PDF document",
+  "dialog.filter.svgImage": "SVG image",
+  "dialog.filter.velmBackup": "Velm board backup",
 });

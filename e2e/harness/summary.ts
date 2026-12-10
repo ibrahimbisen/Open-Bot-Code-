@@ -17,7 +17,7 @@ export interface ProfileSummary {
   name: string;
   owner: string;
   flags: Record<string, string>;
-  verdict: "baseline" | "safe" | "partial" | "fails";
+  verdict: "baseline" | "safe" | "partial" | "unproven" | "fails";
   cells: Record<string, Cell>;
   failures: Array<{ scenario: string; comparison: Comparison; detail: string }>;
   sidecarsSeen: string[];
@@ -131,7 +131,7 @@ export function compareRun(input: Map<string, SessionResult>): RunSummary {
       const failing = isBaseline
         ? cell.status === "fail"
         : cell.comparison === "regression" || cell.comparison === "differs";
-      if (failing || (!isBaseline && cell.comparison === "blocked"))
+      if (failing || (!isBaseline && (cell.comparison === "blocked" || cell.comparison === "both-fail")))
         failures.push({
           scenario: id,
           comparison: cell.comparison,
@@ -140,11 +140,12 @@ export function compareRun(input: Map<string, SessionResult>): RunSummary {
     }
     const failed = failures.some((failure) => failure.comparison === "regression" || failure.comparison === "differs");
     const blocked = failures.some((failure) => failure.comparison === "blocked");
+    const unproven = failures.some((failure) => failure.comparison === "both-fail");
     profiles.push({
       name,
       owner: result.profile.owner,
       flags: result.profile.flags,
-      verdict: isBaseline ? "baseline" : failed ? "fails" : blocked ? "partial" : "safe",
+      verdict: isBaseline ? "baseline" : failed ? "fails" : unproven ? "unproven" : blocked ? "partial" : "safe",
       cells,
       failures,
       sidecarsSeen: result.sidecarsSeen,
@@ -187,7 +188,7 @@ export function summaryMarkdown(runId: string, builtAt: string | null, summary: 
   }
   lines.push(
     "",
-    "ok = passes and matches the flags-off outcome; DIFF = passes with a different outcome; FAIL = fails while flags-off passes; blocked = cannot be tested without a product change. Verdict: safe = no FAIL or DIFF; partial = safe where tested, some scenario blocked; fails = at least one FAIL or DIFF.",
+    "ok = passes and matches the flags-off outcome; DIFF = passes with a different outcome; FAIL = fails while flags-off passes; blocked = cannot be tested without a product change. Verdict: safe = no FAIL or DIFF; partial = safe where tested, some scenario blocked; unproven = a scenario fails with the flags off too, so it says nothing about the flags; fails = at least one FAIL or DIFF.",
     "",
   );
   lines.push("## Failures and blocks", "");
@@ -204,6 +205,14 @@ export function summaryMarkdown(runId: string, builtAt: string | null, summary: 
   }
   lines.push("");
   return lines.join("\n");
+}
+
+export function runPassed(summary: RunSummary): boolean {
+  return summary.profiles.every((profile) =>
+    profile.verdict === "baseline"
+      ? profile.failures.length === 0
+      : profile.verdict === "safe" || profile.verdict === "partial",
+  );
 }
 
 export function profileFolder(runDir: string, name: string): string {

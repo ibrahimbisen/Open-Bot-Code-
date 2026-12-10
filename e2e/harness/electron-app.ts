@@ -15,6 +15,7 @@ export interface LaunchOptions {
   logPath: string;
   hideWindows: boolean;
   childLauncher: string | null;
+  resetWorkerArgv: boolean;
   extraArgs: string[];
 }
 
@@ -29,21 +30,23 @@ export interface QuitResult {
 
 const START_TIMEOUT_MS = 180_000;
 
-function hideWindowsHook(childLauncher: string | null): string {
+function hideWindowsHook(childLauncher: string | null, resetWorkerArgv: boolean): string {
   return `(() => {
   const launcher = ${JSON.stringify(childLauncher)};
   if (launcher) {
     process.execPath = launcher;
     if (process.execPath !== launcher) throw new Error("process.execPath could not be replaced.");
   }
-  const threads = require("worker_threads");
-  const BaseWorker = threads.Worker;
-  threads.Worker = class extends BaseWorker {
-    constructor(filename, options = {}) {
-      super(filename, { ...options, execArgv: options.execArgv ?? [] });
-    }
-  };
-  require("module").syncBuiltinESMExports();
+  if (${JSON.stringify(resetWorkerArgv)}) {
+    const threads = require("worker_threads");
+    const BaseWorker = threads.Worker;
+    threads.Worker = class extends BaseWorker {
+      constructor(filename, options = {}) {
+        super(filename, { ...options, execArgv: options.execArgv ?? [] });
+      }
+    };
+    require("module").syncBuiltinESMExports();
+  }
   const { app, BrowserWindow, Notification } = require("electron");
   const hide = (window) => {
     try { window.setOpacity(0); } catch {}
@@ -157,7 +160,8 @@ export class RunningApp {
     this.inspector = inspector;
     await inspector.send("Runtime.enable");
     await inspector.runWithStartHook(START_TIMEOUT_MS, async () => {
-      if (this.options.hideWindows) await inspector.evaluate(hideWindowsHook(this.options.childLauncher), false);
+      if (this.options.hideWindows)
+        await inspector.evaluate(hideWindowsHook(this.options.childLauncher, this.options.resetWorkerArgv), false);
     });
     const deadline = Date.now() + START_TIMEOUT_MS;
     await this.waitForMainTarget(deadline);

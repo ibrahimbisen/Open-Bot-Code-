@@ -97,7 +97,15 @@
       document.body.append(frame);
     });
     velmFrame = frame;
-    return { ...result, gpu: typeof navigator.gpu, frameUrl: url.pathname };
+    let inner = { boardFrames: 0, canvas: 0 };
+    for (let i = 0; i < 25 && result.ready; i++) {
+      const doc = frame.contentDocument;
+      const frames = doc ? [...doc.querySelectorAll("iframe")].map((f) => f.contentDocument).filter(Boolean) : [];
+      inner = { boardFrames: frames.length, canvas: frames.reduce((n, d) => n + d.querySelectorAll("canvas").length, 0) };
+      if (inner.canvas > 0) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return { ...result, ...inner, gpu: typeof navigator.gpu, frameUrl: url.pathname };
   }
 
   async function loop() {
