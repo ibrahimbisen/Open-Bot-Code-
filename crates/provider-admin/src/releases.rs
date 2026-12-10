@@ -49,6 +49,8 @@ impl Lookup<'_> {
                 timeout: Some(REQUEST_TIMEOUT),
                 cancel: Some(self.cancel.clone()),
                 manual_redirect: false,
+            method: None,
+            body: None,
             })
             .await
             .map_err(|error| error.into_failure())
@@ -545,6 +547,8 @@ async fn read_remote_list(http: &HttpClient, cancel: &CancellationToken, url: &s
             timeout: Some(REQUEST_TIMEOUT),
             cancel: Some(cancel.clone()),
             manual_redirect: false,
+        method: None,
+        body: None,
         })
         .await
         .map_err(|error| error.into_failure())?;

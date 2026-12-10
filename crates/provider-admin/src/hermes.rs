@@ -256,6 +256,8 @@ impl HermesInstaller {
             timeout: Some(DOWNLOAD_TIMEOUT),
             cancel: Some(token.clone()),
             manual_redirect: false,
+        method: None,
+        body: None,
         };
         let mut response = self.options.http.fetch(request).await.map_err(|_| {
             tracing::warn!(target: "hermes-installer", "The Hermes installer did not download.");

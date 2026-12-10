@@ -64,6 +64,10 @@ pub struct Request {
     pub cancel: Option<CancellationToken>,
     /// `redirect: "manual"` (the sign-in replay reads the `Location` itself).
     pub manual_redirect: bool,
+    /// `method` (`GET` when `None`).
+    pub method: Option<String>,
+    /// `body`.
+    pub body: Option<Vec<u8>>,
 }
 
 pub struct Response {
@@ -116,7 +120,11 @@ impl HttpClient {
     pub async fn fetch(&self, request: Request) -> Result<Response, FetchError> {
         let target = self.rewrite.as_ref().map_or_else(|| request.url.clone(), |rewrite| rewrite(&request.url));
         let client = if request.manual_redirect { MANUAL.clone() } else { self.client.clone() };
-        let mut builder = client.get(&target);
+        let method = request.method.as_deref().and_then(|method| reqwest::Method::from_bytes(method.as_bytes()).ok()).unwrap_or(reqwest::Method::GET);
+        let mut builder = client.request(method, &target);
+        if let Some(body) = &request.body {
+            builder = builder.body(body.clone());
+        }
         for (name, value) in &request.headers {
             builder = builder.header(name.as_str(), value.as_str());
         }
@@ -290,8 +298,10 @@ pub mod mock {
 
     #[derive(Clone, Debug)]
     pub struct Seen {
+        pub method: String,
         pub path: String,
         pub headers: Vec<(String, String)>,
+        pub body: String,
     }
 
     impl Seen {
@@ -347,14 +357,30 @@ pub mod mock {
                                 Ok(n) => buffer.extend_from_slice(&chunk[..n]),
                             }
                         }
-                        let text = String::from_utf8_lossy(&buffer).into_owned();
+                        let end = buffer.windows(4).position(|w| w == b"\r\n\r\n").unwrap_or(0) + 4;
+                        let text = String::from_utf8_lossy(&buffer[..end]).into_owned();
                         let mut lines = text.split("\r\n");
-                        let path = lines.next().unwrap_or_default().split(' ').nth(1).unwrap_or_default().to_owned();
-                        let headers = lines
+                        let first = lines.next().unwrap_or_default().to_owned();
+                        let method = first.split(' ').next().unwrap_or_default().to_owned();
+                        let path = first.split(' ').nth(1).unwrap_or_default().to_owned();
+                        let headers: Vec<(String, String)> = lines
                             .take_while(|line| !line.is_empty())
                             .filter_map(|line| line.split_once(':').map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned())))
                             .collect();
-                        let request = Seen { path, headers };
+                        let length = headers
+                            .iter()
+                            .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+                            .and_then(|(_, v)| v.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        let mut body = buffer[end..].to_vec();
+                        while body.len() < length {
+                            match socket.read(&mut chunk).await {
+                                Ok(0) | Err(_) => break,
+                                Ok(n) => body.extend_from_slice(&chunk[..n]),
+                            }
+                        }
+                        let body = String::from_utf8_lossy(&body).into_owned();
+                        let request = Seen { method, path, headers, body };
                         log.lock().unwrap().push(request.clone());
                         let answer = handler(&request);
                         let length: usize = answer.chunks.iter().map(Vec::len).sum();

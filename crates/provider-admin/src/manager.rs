@@ -247,7 +247,7 @@ pub struct ToolRuntimes {
     pub bunx: Option<PathBuf>,
 }
 
-fn static_runtime(runtime: &str) -> Option<&'static str> {
+pub fn static_runtime(runtime: &str) -> Option<&'static str> {
     RUNTIMES.iter().copied().find(|known| *known == runtime)
 }
 
@@ -1626,6 +1626,8 @@ impl ProviderRuntimeManager {
             timeout: Some(SMALL_FILE_TIMEOUT),
             cancel: Some(self.0.scope.clone()),
             manual_redirect: false,
+        method: None,
+        body: None,
         };
         let mut response = self.0.http.fetch(request).await.map_err(|error| error.request_failure(url))?;
         if !response.ok() {
@@ -1651,7 +1653,7 @@ impl ProviderRuntimeManager {
                 headers.push(("If-Range".into(), etag.to_owned()));
             }
         }
-        let request = Request { url: spec.url.clone(), headers, timeout: None, cancel: Some(signal.clone()), manual_redirect: false };
+        let request = Request { url: spec.url.clone(), headers, timeout: None, cancel: Some(signal.clone()), manual_redirect: false, method: None, body: None };
         match tokio::time::timeout(DOWNLOAD_STALL, self.0.http.fetch(request)).await {
             Ok(response) => response.map_err(|error| error.request_failure(&spec.url)),
             Err(_) => Err(Failure::text("error.provider.downloadStalled")),

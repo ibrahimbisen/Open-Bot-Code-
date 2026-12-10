@@ -76,7 +76,7 @@ fn account_key_name(provider: &str, account_id: &str) -> String {
 }
 
 /// `Buffer.from(text, "base64")`: white space is skipped, the URL alphabet is accepted and the padding is optional.
-fn decode_base64(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn decode_base64(text: &str) -> Option<Vec<u8>> {
     use base64::Engine;
     let mut clean: String = text
         .chars()

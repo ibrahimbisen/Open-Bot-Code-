@@ -561,7 +561,7 @@ mod tests {
         std::fs::write(root.join("bin/tool"), b"y").unwrap();
         assert_eq!(verify_install_record(&root, &spec).await.unwrap_err().message, crate::texts::text("error.provider.runtimeChecksum"));
         assert_eq!(record_path(&root), folder.path().join(".1.0.0.verified.json"));
-        assert_eq!(measure_tree(&root), 1 + 1 + root.join(INSTALL_RECORD).metadata().unwrap().len());
+        assert_eq!(measure_tree(&root), 1 + root.join(INSTALL_RECORD).metadata().unwrap().len());
     }
 
     #[tokio::test]

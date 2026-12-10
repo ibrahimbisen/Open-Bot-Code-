@@ -50,6 +50,11 @@ impl Failure {
         Self { reference: Some(format!("error/{name}")), ..Self::message(message) }
     }
 
+    /// The error's `name`: the class of a named error, else `Error`.
+    pub fn name(&self) -> &str {
+        self.reference.as_deref().and_then(|reference| reference.strip_prefix("error/")).unwrap_or("Error")
+    }
+
     /// `new DOMException("The operation was aborted.", "AbortError")`.
     pub fn aborted() -> Self {
         Self { aborted: true, ..Self::named("AbortError", "The operation was aborted.") }
@@ -102,6 +107,24 @@ impl std::fmt::Display for Failure {
 }
 
 impl std::error::Error for Failure {}
+
+impl From<codebot_app_services::ServiceError> for Failure {
+    fn from(error: codebot_app_services::ServiceError) -> Self {
+        Failure { reference: error.reference, ..Failure::message(error.message) }
+    }
+}
+
+impl From<Failure> for codebot_app_services::ServiceError {
+    fn from(failure: Failure) -> Self {
+        codebot_app_services::ServiceError { message: failure.message, reference: failure.reference }
+    }
+}
+
+impl From<Failure> for codebot_bridge::protocol::RpcError {
+    fn from(failure: Failure) -> Self {
+        codebot_app_services::ServiceError::from(failure).into()
+    }
+}
 
 /// The Node (libuv) code of an I/O error.
 pub fn node_code(error: &std::io::Error) -> String {

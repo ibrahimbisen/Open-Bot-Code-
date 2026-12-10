@@ -13,7 +13,8 @@ workspace = true
 codebot-bridge = { path = "../bridge" }
 codebot-services = { path = "../services" }
 codebot-runtime = { path = "../runtime" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util"] }
+codebot-app-services = { path = "../app-services" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util", "net"] }
 tokio-util = "0.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -37,6 +38,7 @@ tracing = "0.1"
 nix = { version = "0.30", features = ["signal", "process", "fs"] }
 
 [dev-dependencies]
+async-trait = "0.1"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util", "net", "test-util"] }
 
