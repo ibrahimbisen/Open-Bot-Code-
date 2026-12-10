@@ -253,13 +253,13 @@ export type BrowserViewInput =
  * composed (an empty one ends the composition); `commit` true: `text` is the final string and replaces the composition.
  * Only the local app understands it today: `browserViewInputForHost` does not send it to a remote server.
  */
-export interface BrowserViewComposition {
+export type BrowserViewComposition = {
   type: "ime";
   text: string;
   selectionStart?: number;
   selectionEnd?: number;
   commit?: boolean;
-}
+};
 
 export const BROWSER_VIEW_MAX_COMPOSITION_TEXT = 1_000;
 
