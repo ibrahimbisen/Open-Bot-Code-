@@ -88,6 +88,27 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   `codebot-tool-router.ts` (the refusals are in `velm-tool-guard.ts`), and `useRustVelmTools` in
   `application-services.ts`.
 
+### QA findings in this stream, fixed (`qa-runtime.md`, `e2e.md`)
+- Bug #1: the closing `codebot/background-work` event of a thread goes to the engine while the engine keeps that
+  thread as waiting, also after its turn ended. Before, it went to the TypeScript loop, and the work stayed listed.
+- Bug #2: a `codebot/background-process` event goes to the engine while the engine lists that process of the agent.
+  Before, an exit after the turn went to the TypeScript loop, and the engine's old `running` entry hid it.
+- Bug #5: when an engine request fails (for example the 30 s request time limit), the port server refuses every late
+  port call of that request (`HostPortServer` keeps the ended contexts), and the route gives its running turns to the
+  TypeScript loop with their last state (`adoptTurn`, counted as `engineFailed`). Before, the late calls of the engine
+  still wrote (for example a second `mailbox.markTerminal`), and the TypeScript loop completed a turn that it did not
+  know.
+- The QA tests of these bugs are now plain tests (`qa-runtime-turn-route.test.ts`); their "as it is today" twins are
+  gone. The other QA bugs are in other streams' code (see "Requests").
+- QA-E2E run `full-3` (`.codebot-build/e2e/runs/full-3`): the flag sets `runtime-turns` and `runtime-data` pass all
+  17 scenarios (turn, tools, routines, restart, crash recovery and more), and the Rust engine ran the turns (5 in
+  launch A, 2 in B, 1 in C). Their app logs showed a failed port call on each item event:
+  `conversation.emitConversation` with a null event type (`NOT NULL constraint failed: orchestration_events.event_type`).
+  Cause: the recordings write an argument that the TypeScript left out as null, so the engines send null, and a
+  default parameter applies only to undefined. Fix: the port server gives undefined for a null argument at or after
+  the first default parameter of the called method (`withDefaults`, from `Function.length`), and
+  `conversation.publishConversation` gets no signature for null (its `signature?: string` has no default).
+
 ### App side (TypeScript)
 - `src/main/rust-bridge/runtime.ts`: the parts (`RUNTIME_PARTS`, `uses(part)`), the host-call server, the typed
   `turns`, `boot`, `threads`, `drain` and `data` wrappers, `onTurnsChanged` and `onDrainChanged`.
@@ -97,6 +118,10 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   Events run in order through one queue. Synchronous reads come from the probe. An `unsupported` event hands the turn
   to the TypeScript loop (`TurnLifecycle.adoptTurn`). If the engine fails, the route uses the TypeScript loop for the
   rest of the session.
+- The TypeScript files of this stream have no code comments (the rule in `AGENTS.md`), and `biome check` is clean
+  for them. `rust-turn-route.ts` and `rust-host-ports.ts` have file-level exceptions (`lint/plugin`,
+  `noUnsafeTypeAssertion`) with the reason: they join the engine's JSON to the app objects. `runtime.ts` checks each
+  event: a port call without a scope, name or args gets an error reply, and an unknown turn change is dropped.
 
 ## Smoke run of the real app (`scripts/rust-runtime-smoke.ts`)
 - Commands (one heavy-lock call each; Node 24 and bun first on `PATH`):
@@ -105,9 +130,15 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   3. Optional: `--parts=1,turns,channels,data`, and `--keep` to keep the temporary folder.
 - The script starts the Electron dev app on a new temporary profile (`--user-data-dir`, mock keychain), with the
   fake Codex provider (no model tokens), the Rust sidecar and its own build folder. File watchers are off, so edits
-  of other workers do not restart the app. It sends one chat message through the UI and waits for the answer. Then it
-  checks the app log: the Rust turn engine started, it ran the turn, and the route wrote no warning. At the end it
-  stops the app and deletes the profile.
+  of other workers do not restart the app. The window stays in the background.
+- In the window, it saves the setup (fake Codex model), makes a project with one agent, and sends one chat message
+  through the app API that the composer uses (`agent.sendMessage`). It waits until the conversation has a completed
+  answer and no active turn, then until the window shows the answer. Then it checks the app log: the Rust turn engine
+  started, it ran the turn, the route wrote no warning, and with `data` the runtime opened the app database. At the
+  end it stops the app (also on Ctrl+C) and deletes the build folder and, after a pass without `--keep`, the profile.
+- The UI helpers of `scripts/app-e2e-support.ts` look for a "Project list" that the current window does not have, so
+  the script does not use them for these steps. The app removes `Electron/` from its user agent
+  (`browser-host.ts`), so the script gives the app's process to the CDP client (`ownerPid`).
 - Last result: SMOKE_RESULT
 
 ## Tests (how to run)
@@ -124,7 +155,8 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 - Vitest (Node 24 first on `PATH`): `node_modules/.bin/vitest run src/backend/agent/rust-turn-route.test.ts
   src/backend/agent/rust-host-ports.test.ts src/main/rust-bridge/runtime.test.ts
   src/backend/agent/velm-tool-guard.test.ts src/backend/agent/velm-catalog.test.ts
-  src/main/rust-bridge/runtime-catalog-data.test.ts`.
+  src/main/rust-bridge/runtime-catalog-data.test.ts src/main/rust-bridge/qa-runtime-turn-route.test.ts`.
+- Lint: `node_modules/.bin/biome check --max-diagnostics=300 <the files above and their sources>`.
 - tsc: `node_modules/.bin/tsc --noEmit -p tsconfig.node.json` and `-p tsconfig.rust-bridge.json`.
 
 ## Last run (2026-12-09, macOS)
@@ -147,6 +179,11 @@ is not safe:
 - **What a hand-over does not carry:** the quiet-end and compaction-deadline timers, the trace, and agent-level
   counters (`sessionFailures`, `lastResults`).
 - **Stale synchronous reads:** a probe read can be one engine request behind.
+- **Null for a left-out argument:** the recordings cannot tell null from a left-out argument, so the engines send
+  null for both. Default parameters get undefined (`withDefaults`), and `publishConversation` has its own handler.
+  An optional parameter without a default that its method compares with `=== undefined` still gets null. The ports
+  that the fixtures call with null are listed by `crates/runtime/tests/fixtures/*.json`; the ones checked are safe
+  (`string | null` parameters). Better: the recorders write a left-out argument as its own marker.
 - **Data part:** only reads move. A database error or an area that is off sends the read back to the app port.
 
 ## Next (not done)
@@ -167,5 +204,14 @@ is not safe:
    `VelmTools::new(guard)` into the handlers, with a `VelmGuard` over the conversation runtime.
 
 ## Requests to other streams
-- CORE2: add `-p codebot-velm-tools` to the CI test step (`.github/workflows/rust.yml`), as VE asked.
 - RT-NET: when `runtime:tools.call` exists, add `VelmTools` to the `NetRouter` handlers (item 3 above).
+- RT-NET: two tests in your files fail in the shared tree (2026-12-09 17:33, while you edit them):
+  `tools::net::browser::client::tests::member_keys_are_the_first_eight_hex_digits` and
+  `tests/browser_tools.rs` `router_scenarios_match_the_typescript` (36 of 164 scenarios: `suggest_marketplace_app`
+  answers "the feature is off").
+- QA bugs of `qa-runtime.md` that are not in this stream's code: #3, #4 and #9 (time and ISO date parsing, RT-A2 and
+  RT-C2), #6 (a request line with a lone surrogate gets no answer with its id: the bridge line reader, p4-core), #7
+  (the busy-session wait overflows after 50 refusals: drain scheduler, RT-C2), #8 (`Retry-After` dates: RT-NET).
+  QA-RT: `qa-runtime-turn-route.test.ts:120` does not type-check (TS2339 `id`), as `integration-health.md` says.
+- Served: the CI test step runs `-p codebot-velm-tools` (`integration-health.md`, VE and CORE2).
+- Fixed: the `turn_lifecycle` test target compiles and passes again (`integration-health.md`, 15:38 entry).

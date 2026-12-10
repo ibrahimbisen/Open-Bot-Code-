@@ -137,3 +137,43 @@ Nothing is committed (commits are blocked). New files are `git add`ed; the rest 
 
 ### How to test
 `~/Developer/heavy-lock.sh cargo test -p codebot-workflows --offline`, `cargo clippy -p codebot-workflows --offline --all-targets`. TS: put node first on PATH, then run `CODEBOT_WORKFLOWS_PROBE_BIN=<target>/debug/workflows-probe vitest run src/backend/workflows src/backend/projects/project-service-rust.test.ts src/main/rust-bridge/workflows.test.ts`. Build the probe first: `cargo build -p codebot-workflows --bin workflows-probe --offline`. Without the probe, the probe tests are skipped.
+
+## Review and polish (worker REV-WT, 2026-12-09)
+
+Fixes for the QA-WT bugs (`qa-workflows-team-services.md`, section "Fixes") and for what the review against the TS code
+found. Nothing is committed; new files are `git add`ed. Flag-off paths are unchanged (TS does not call Rust then).
+
+### Time zones and `Date.parse` (QA #1, #2, #3, #5)
+- New `src/zone.rs`: one V8 time zone resolver for the schedule, `routineLocalTime`, `Date.parse` local time and the
+  team crate. Names: the list V8 accepts (`data/v8-time-zones.txt`, 638 names and their canonical form, recorded from
+  Electron 45 with `tests/ts/record-zone-names.cjs`; any letter case), ICU-only legacy names, the 13 SystemV zones
+  (POSIX rules; the `*DT` ones change on the last Sundays of April and October), and ECMA-402 offset zones (`+01`,
+  `+0100`, `+01:00`, U+2212). Rules: jiff (the system tz database; jiff's bundled copy on Windows), not chrono-tz,
+  whose compiled-in rules were tzdata 2025b (Casablanca, Vancouver, Edmonton, Inuvik, Winnipeg and Chisinau ran an
+  hour off). Instants past jiff's ±9999 years are shifted by 400-year cycles. `Factory` is refused (node 24 refuses it,
+  Electron 45 takes it).
+- New `src/jsdate.rs` (moved from the team crate and extended): V8 `Date.parse` (ISO, then the legacy parser), local
+  time through the system zone with ICU's rule (gap: the offset before the change; repeat: the first instant), the
+  +10-day check and TimeClip. `schedule::parse_js_date` is `jsdate::parse_local` now.
+- `schedule.rs`: `to_iso` writes years outside 0..9999 as ±6 digits; `zoned_parts` answers "Invalid time value" past
+  8.64e15 like `toISOString`.
+- Tests: `tests/zone.rs` (offsets of all zones 2025-2031 against QA's V8 table, every listed name, SystemV rules,
+  schedules with the 2026 rules), jsdate unit tests with values from Electron. `chrono`/`chrono-tz` are dev-dependencies
+  only (for QA's test of the chrono-tz crate itself).
+
+### Other fixes
+- QA #10: `answers.rs` `unquote` no longer slices inside a multi-byte character (a check such as `title = café`
+  panicked). The probe answers a panic with -32603 instead of exiting.
+- QA #4 (workflows part): the probe writes U+2028/U+2029 escaped; `RustWorkflowsClient` splits lines at "\n" only.
+- QA #6 (workflows part): `project.rs` and `nodes.rs` trim like JS (`graph::js_trim`).
+- Timer (`routines.rs` `earliest_due`, `timer.rs`): an empty due text counts as none (TS `dueAt &&`). A due text that
+  does not parse no longer stops the timer for good (it waited forever and starved the other sources): it fires like TS
+  (NaN delay), but with the 2 s re-fire gap (TS spins every millisecond). Two due texts that both parse are compared by
+  time (TS compares text, which puts `+010000-…` first and starves an earlier source).
+- Scheduler: `state_changed` goes out in the order the agents changed (a JS `Set`), not sorted.
+- Tests: timer tests for the empty, unparsable and far-year due texts; `earliest_due` unit checks; scheduler order.
+
+### Reviewed, no change needed
+Missed runs after sleep (the 60 s cap on a monotonic sleep, like Node's timers; `collapse_missed` handles the gap),
+the scheduler pass against `RoutineScheduler.processDue` (order, skip reasons, errors, once routines), regexes (all
+compiled once except the per-bot GitHub mention), answers/templates (QA's 1,600-case fuzz is equal after #10).

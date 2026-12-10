@@ -1,11 +1,15 @@
-# whatsapp status: WA, the WhatsApp connector in Rust (crate `whatsapp`)
+# whatsapp status: WA and WA2, the WhatsApp connector in Rust (crate `whatsapp`)
 
-Crate `crates/whatsapp` (lib `codebot_whatsapp`), flag reader `src/main/rust-bridge/whatsapp.ts` (`CODEBOT_RUST_WHATSAPP`, off by default, needs `CODEBOT_RUST_CORE`). Decision D4: the user chose to rewrite (not a Node sidecar, not drop).
+Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHATSAPP` (off by default, needs `CODEBOT_RUST_CORE`), read by `src/main/rust-bridge/whatsapp.ts`; the proxies are `src/main/rust-bridge/whatsapp-runtime.ts` and `whatsapp-driver.ts`. Decision D4: the user chose to rewrite (not a Node sidecar, not drop).
 
 ## Short state
-- Done and tested against recorded TypeScript output and a local mock server: the wire protocol (Noise, binary nodes, payloads), Signal (1:1 and groups), pairing (QR and phone code), the encrypted device store (reads files the TS store wrote), the client (login, prekeys, receive, send 1:1 and groups, receipts, acks, retry receipts, close codes), media (encrypt, upload, download, re-upload request), and the session layer (reconnect, backoff, close decisions, watchdog, send queue with server ack, LID addressing).
-- NOT done: the app layer (the `MessagingAdapter`, `MessagingTransport` and `MessagingDriver` of `codebot_messaging` for WhatsApp; the port of `whatsapp-events.ts`, `-transport.ts`, `-adapter.ts`, `-chats.ts`, `-archive.ts`, `-connect.ts`). Nothing in the app uses the Rust connector yet. The flag is read by nothing; when it is on, the app still runs the TypeScript connector.
-- NOT verified: anything against the real WhatsApp servers. All tests are local. The first real link (QR scan with a phone) is the open risk (see Open problems).
+- Done and tested against recorded TypeScript output and a local mock server:
+  - The protocol and session layers (WA): wire protocol (Noise, binary nodes, payloads), Signal (1:1 and groups), pairing (QR and phone code), the encrypted device store (reads files the TS store wrote), the client (login, prekeys, receive, send 1:1 and groups, receipts, acks, retry receipts, close codes), media, the session (reconnect, backoff, close decisions, watchdog, send queue with server ack, LID addressing).
+  - The app layer (WA2): events, chats, archive, transport, adapter (with the lazy open), driver, runtime and connect, against the `codebot_messaging` traits. The inbound conversion is checked against 48 cases recorded from the real `whatsAppInbound`.
+  - The tasks follow D7 (owned, cancelled, joined): socket, client, session, runtime, transport, archive, connect, host.
+  - The app switch: with the flag on, the TypeScript `MessagingService` and `WhatsAppConnect` keep their logic and the pairing UI, but the WhatsApp runtime and driver they get are proxies: stores, sessions, adapters and transports run in the Rust core (`whatsapp:*` methods, `crates/whatsapp/src/host.rs`). Flag off: the TypeScript connector runs as before; nothing of this is created.
+- BLOCKED (not mine): the core does not register the `whatsapp:*` methods yet (owner of `crates/core`, see Requests). Until it does, the flag must stay off: with it on, every WhatsApp call fails (`METHOD_NOT_FOUND`) and linking ends as `unavailable`.
+- NOT verified: anything against the real WhatsApp servers. All tests are local. The checklist below is the first real check.
 
 ## Phase 1: the TS connector and the Rust options
 - The TS connector is two layers:
@@ -15,61 +19,91 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`), flag reader `src/main/rust-bri
 - Rust options checked:
   - `whatsapp-rust` / `wacore`: not used. Young, and its README says some files carry AGPL notes. A clean-room port of the MIT Baileys fork the app already runs keeps the behaviour equal and the license simple.
   - libsignal (Signal's Rust crate): AGPL-3.0, not usable. The Signal protocol here is CodeBot's own clean-room code, checked against vectors recorded from the TS Signal code.
-- New dependencies and licenses: prost and prost-build (Apache-2.0), protox (MIT OR Apache-2.0), curve25519-dalek (BSD-3-Clause), RustCrypto crates incl. md-5, aes-gcm, cbc, hkdf, hmac, pbkdf2 (MIT OR Apache-2.0), rusqlite with bundled SQLite (MIT, SQLite public domain), indexmap (MIT OR Apache-2.0), flate2 (MIT OR Apache-2.0), tokio-tungstenite, tokio-rustls, webpki-roots, ureq (the same as `codebot-messaging`). `proto/WAProto.proto` is from Baileys (MIT).
+- Dependencies and licenses: prost and prost-build (Apache-2.0), protox (MIT OR Apache-2.0), curve25519-dalek (BSD-3-Clause), RustCrypto crates incl. md-5, aes-gcm, cbc, hkdf, hmac, pbkdf2 (MIT OR Apache-2.0), rusqlite with bundled SQLite (MIT, SQLite public domain), indexmap (MIT OR Apache-2.0), flate2 (MIT OR Apache-2.0), tokio-tungstenite, tokio-rustls, webpki-roots, ureq (the same as `codebot-messaging`), regex (MIT OR Apache-2.0), icu_collator 2.4 (Unicode-3.0, already used by `codebot-catalog`), `codebot-bridge` (ours). `proto/WAProto.proto` is from Baileys (MIT). No AGPL code or dependency.
 
-## Done (crate `codebot_whatsapp`)
+## Done: protocol and session (worker WA)
 - `binary/`: node encoder and decoder, token tables, JIDs (`WABinary`).
 - `noise.rs`: Noise XX handshake with the certificate chain check (the root key is configurable; the app uses `WA_CERT_PUBLIC_KEY`), transport frames.
 - `payload.rs`: login and registration payloads, web version.
 - `signal/`, `repository.rs`: sessions (X3DH, double ratchet), prekeys, sender keys, the LID mapping and session migration from phone number to LID (`SignalRepository`).
-- `creds.rs`, `store.rs`: credentials in the TS JSON form (BufferJSON), the encrypted SQLite store, same file format and schema as `auth-store.ts` (keys, outbound messages, inbox journal, posts, meta). The store key is the `whatsappStoreKey` credential, which the app keeps in the OS secret store; the file is opened with mode 0600 and an exclusive lock.
-- `pairing.rs`: QR text, phone pairing code (`companion_hello`, `companion_finish`), `pair-success` checks (HMAC, account signature) and the signed reply.
-- `socket.rs`, `ws.rs`: the connection (handshake, reader and writer tasks, queries by id, keep-alive ping every 25 s, 408 when nothing came for keep-alive + 5 s), the `Dialer` trait, the websocket dialer with the `Origin` header and rustls.
-- `client.rs` (`Socket/socket.ts`, `messages-recv.ts`, `messages-send.ts`, `groups.ts`, `chats.ts`):
-  - QR rotation (60 s, then 20 s, then 408), the `companion_reg_refresh` patch, pair-success, the phone pairing code.
-  - `success`: server time, prekey count and upload (812 at first, 5 when low), passive iq, digest check, own LID, own LID session, props (privacy token switch), presence `unavailable`, `unified_session`.
-  - `stream:error`, `failure`, `ib` (offline preview and batch, edge routing, offline count, dirty bits, downgrade), `call` ack.
-  - Receiving: decrypt `pkmsg`, `msg`, `skmsg` and `plaintext`, unpad, device-sent wrapper, sender key distribution, LID mappings from the envelope, receipts (`inactive`, `sender`, `peer_msg`, `hist_sync`), acks and nacks (487, 495, 500), retry requests (with fresh keys from the second try).
-  - Receipts for own messages, and retry receipts: the bundle from the receipt or a new key fetch, sender key memory cleared, the message sent again to that device (at most 5 times).
-  - Notifications: prekeys low, identity change, device list change, `link_code_companion_reg`, `companion_reg_refresh`, `privacy_token`, `mediaretry`.
-  - Sending (`relayMessage`): device lists by usync with a 5 minute cache, session fetch (`encrypt` iq by LID), device-sent copies for own devices, `phash`, device identity, reporting token, privacy token (`tctoken`) and the token issue after a 1:1 post, groups with sender keys and sender key memory, `edit` attributes, retry resends to one device.
-  - Queries: `on_whatsapp`, `lid_for_pn` (store, then usync), `group_metadata`, `groups`, `logout`, `send_receipt`, `read_messages`, `send_presence`, `send_chat_state`, `media_conn`.
-- `message.rs`, `compose.rs`: message keys, journal format, padding, message ids (`3EB0` v2), participant hash, reporting tokens; texts, mentions, quotes, edits, deletes, reactions, the message secret.
-- `media.rs`: media keys (HKDF), AES-CBC with HMAC, upload to the media hosts, download with the MAC check, image and document messages, the media re-upload request and its answer.
-- `session.rs` (`whatsapp-session.ts`): states, `close_decision`, backoff (2 s x 1.8^n, at most 30 s, +-25 %), failing after 12 tries, restart on 515, watchdog (90 s silence, stalled handler 5 min, 3 stalls an hour), per-chat send queue with pacing, server ack wait (10 s), resend after a closed connection (3 tries), refusals, read-only chats, LID address of contacts (5 s wait, 10 min memory of misses), edits and deletes to the chat of the post, echoes, group cache, unread buffer (200), cached web version (meta `wa-version`, fetched from `web.whatsapp.com/sw.js`).
-- `app/` (start of the app layer, pure functions): `number.rs` (`whatsapp-number.ts`), `render.rs` (`whatsapp-render.ts`: `whatsapp_text`, `whatsapp_chunks`), `senders.rs` (`whatsapp-senders.ts`: sender rules, number forms, pairing requests), `loop_guard.rs` (`whatsapp-loop-guard.ts`: other-CodeBot posts, self-chat limit). The i18n texts and `chatFailureReason` are passed in by the caller. Unit tests only; the doubtful render and number-form cases were checked by hand against the TS with bun, not recorded as goldens.
-- `src/main/rust-bridge/whatsapp.ts`: `rustWhatsAppEnabled(env)`; `whatsapp.test.ts`.
+- `creds.rs`, `store.rs`: credentials in the TS JSON form (BufferJSON), the encrypted SQLite store, same file format and schema as `auth-store.ts`. The store key is the `whatsappStoreKey` credential (OS secret store); the file is opened with mode 0600 and an exclusive lock.
+- `pairing.rs`: QR text (`https://wa.me/settings/linked_devices#...`), phone pairing code (`companion_hello`, `companion_finish`), `pair-success` checks and the signed reply.
+- `socket.rs`, `ws.rs`, `client.rs`: the connection (handshake, reader and writer, queries, keep-alive), login, receiving and sending (1:1, groups, device-sent copies, privacy tokens, retry receipts), notifications, queries (`on_whatsapp`, `lid_for_pn`, group metadata, logout, receipts, presence, media connections).
+- `message.rs`, `compose.rs`, `media.rs`: message keys, the journal form of the TS transport, padding, ids; texts, mentions, quotes, edits, deletes, reactions; media keys, encryption, upload, download with the MAC check, re-upload request.
+- `session.rs` (`whatsapp-session.ts`): states, `close_decision`, backoff (2 s x 1.8^n, at most 30 s, +-25 %), failing after 12 tries, restart on 515, watchdog, per-chat send queue with pacing, server ack wait (10 s), resend after a closed connection (3 tries), refusals, read-only chats, LID address of contacts, group cache, unread buffer (200), cached web version.
+
+## Done: the app layer (`app/`, worker WA2)
+- Ports of `src/backend/messaging/whatsapp/`: `events.rs` (`whatsapp-events.ts`), `chats.rs` (`whatsapp-chats.ts`), `archive.rs` (`whatsapp-archive.ts`), `transport.rs` (`whatsapp-transport.ts`: debounce 1.5 s, journal, `markHandled` after 60 s, self-chat limit, hourly prune), `adapter.rs` (`whatsapp-adapter.ts` with `LazyWhatsAppAdapter`: post, edit within 14 min, remove, react, private posts, answers in chunks, files up to 64 MiB, history, places, account check), `driver.rs` (`whatsAppDriver`, `createWhatsAppTransport`), `runtime.rs` (`whatsapp-runtime.ts`, plus an observer for the app bridge), `connect.rs` (`whatsapp-connect.ts`: link flow, senders, pairing requests, settings; it is the runtime policy and the `ConnectionHooks` when the Rust service runs WhatsApp), `texts.rs` (the source texts, recorded from `@codebot/i18n` by `tools/record-texts.ts`), `image_size.rs` (`image-size.ts`). From WA: `number.rs`, `render.rs`, `senders.rs`, `loop_guard.rs`.
+- Errors: `SendError` maps to `AdapterError` as the TS errors map to its classes: `not_connected`, `place_read_only`, `not_confirmed`, `WhatsAppRefused { code }` (TS `WhatsAppRefusedError`, code `whatsapp_<code>`), `WhatsAppPartlySent` (TS `WhatsAppAnswerPartlySent`).
+- D7: `socket::run`, the client driver, `WhatsAppSession::run`, the runtime's `JoinSet` (one task per open connection), the transport's reading task (`start` spawns into the transport's own set, `stop` cancels and joins), the archive worker (`run(cancel)` with the connection's token), `WhatsAppConnect` (link watcher and sends, `shutdown`), the host (event forwarder and state mirrors, `shutdown`). Exit never hangs: every join has a grace time and then aborts. Bounded: the host's event queue (1024; when full an event is dropped with a warning, as `messaging:conn`). Left as is: `spawn_blocking` for file reads and writes and the media HTTP download; they are awaited where they start and end on their own (the HTTP client has timeouts).
+
+## The app switch
+- `src/main/application-services.ts`: `rustWhatsAppForApp(getRustBridge, <userData>/whatsapp)` gives `{runtime, driver, dispose}` when `rustWhatsAppEnabled()`; the messaging service gets that runtime (`whatsapp` option, also used by `WhatsAppConnect`) and driver. Otherwise `null`, and the old `new WhatsAppRuntime(...)` and `whatsAppDriver(...)`. `dispose` runs at teardown.
+- `whatsapp-runtime.ts`, `RustWhatsAppRuntime extends WhatsAppRuntime`: `open` (sync, as in TS) gives a proxy handle at once and opens the store with `whatsapp:store.open`; the proxy's state, link and identity come from `whatsapp:host` events, its session calls go to `whatsapp:session.*` (`start`, `stop`, `logout`, `pairingCode`, `registered`, `groups`, `send` text). A store that does not open reads as `unreachable`, so a link fails as `unavailable` as in TS. `promote`, `close`, `closeAll`, `delete` go to `whatsapp:store.*`. The files folder helpers stay the TS ones (same folder). The policy that `WhatsAppConnect` sets answers the Rust asks (`rules`, `pairing`) with `whatsapp:reply`. `load()` needs no Baileys (only `newStoreKey`).
+- `whatsapp-driver.ts`, `rustWhatsAppDriver`: the adapter is a proxy of `whatsapp:conn.*`, opened on first use and only while `isCurrent()` (as `LazyWhatsAppAdapter`), with the operations and error data of `messaging:conn.call`, turned back into the TS error classes by `adapterCause`. `placeId`, `directChat` and `mention` stay in TS (sync). The transport starts with `whatsapp:conn.start {identity, historyConnectionId}` and gets its states and messages from `whatsapp:conn` events.
+- Core restarts: every `ready` of the bridge is a new core process. Store handles answered by an earlier process read as `unreachable` (a running link fails as `unavailable`; a store whose open waited for the new process is kept). Connection handles of earlier processes are dropped; running connections report `reconnecting`, then open and start again (one `conn.start` per handle, also when a start waited for the same process). The first store call sends `whatsapp:init` again; a call that still reaches a core without its folder (`not_ready`) sends it and runs once more. Handle and ask ids start at a random base in each process, so an id from before a restart names nothing instead of another connection.
+- `crates/whatsapp/src/host.rs` (`WhatsAppHost`): one `WhatsAppRuntime` per folder; its policy asks TS (5 s, then the last known rules); its observer mirrors every open store (`opened`, `session` with the state of each change or a QR code, `closed`; in the order of the opens and closes). `conn.start`, `conn.stop`, `conn.close` and the shutdown take turns per connection (calls run side by side; no transport starts after another call stopped or replaced it). Errors: `-32020` with `data.code` (`not_ready`, `other_root`, `unreadable`, `locked`, `not_open`, `not_connected`, `refused`, `failed`); `ADAPTER_FAILED` and `UNKNOWN_HANDLE` as `messaging:*`.
+
+## Requests to other owners
+- Core (`crates/core`): register the host, else the switch cannot work. In `crates/core/Cargo.toml`: `codebot-whatsapp = { path = "../whatsapp" }`. In `register_with`, after the messaging host:
+  ```rust
+  let history = std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()).map(|dir| {
+      Arc::new(messaging_endpoints::LazyHistory::new(PathBuf::from(dir))) as Arc<dyn MessagingHistoryStore>
+  });
+  let (whatsapp, whatsapp_events) = codebot_whatsapp::host::app_host(history);
+  codebot_whatsapp::host::register(&mut registry, Arc::clone(&whatsapp), whatsapp_events);
+  ```
+  and keep `whatsapp` in `Background`, whose `shutdown` awaits `whatsapp.shutdown()`. With `history`, the archive writes WhatsApp messages to the messaging history of `codebot.db` through `DbHistoryStore`, as the direct-mode host does.
+- MSG3 (`crates/messaging`): `DriverOptions` has no `is_current` (TS `isCurrent`). The TS proxy checks it; the Rust `WhatsAppAdapter` cannot until it exists. Needed only when the Rust service runs WhatsApp connections itself (`MessagingHost::register_driver(WhatsAppDriver, WhatsAppConnect)`), which also needs the WhatsApp connect flow in the Rust service.
+- Done by MSG3: `AdapterError::WhatsAppRefused { code }` and `WhatsAppPartlySent`.
+
+## Spec vectors (checks that do not come from Baileys)
+- `tests/spec_vectors.rs` with `tests/fixtures/spec-vectors.json`, taken from the public texts by `tools/spec-vectors.py` and checked with Node's OpenSSL by `tools/check-spec-vectors.mjs` and `tools/check-aes-vectors.mjs`: HKDF-SHA256 (RFC 5869 A.1 to A.3, also without salt), HMAC-SHA256 and -SHA512 (RFC 4231), SHA-256 (FIPS 180), X25519 (RFC 7748 5.2 incl. the iterated 1 and 1000 rounds, 6.1 Diffie-Hellman), XEdDSA verification with the RFC 8032 Ed25519 vectors (key turned to Montgomery form, sign bit moved), AES-GCM (the GCM spec test cases 13 to 16 and a tampered tag), AES-CBC and AES-CTR (SP 800-38A), and the Noise XX handshake against the cacophony vector `Noise_XX_25519_AESGCM_SHA256` (BSD-3), step by step.
+- Not covered by any public vector (only by recordings of the TS, so a misreading shared with Baileys would not show; the real phone test checks them): WhatsApp's change to Noise (the client's first message has no payload and does not hash one; `noise_state_matches_typescript`), the binary node format and token tables, the Signal message framing and MAC truncation, XEdDSA signing (random nonce), the info strings of the media keys, the pairing HMAC and signature prefixes, and the shapes of the server's iq answers.
+
+## Real phone test (for the user, later)
+Before: a test phone with WhatsApp, a second phone (contact), a test group with both. The core must register the host (Requests). Start the app with `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WHATSAPP=1`.
+1. Link with the QR code (Settings, WhatsApp): the code shows, the phone accepts, the state becomes linked with the masked number, the welcome arrives in the own chat. Unlink on the phone and link again: works, the old store is replaced.
+2. Link with the phone code: enter the number, type the 8-character code on the phone: linked as above.
+3. Own number: write to yourself; the agent answers in the own chat.
+4. Dedicated number: write from the second phone without being allowed: a pairing code arrives there; approve it in the app: the approval text arrives, the next message reaches the agent.
+5. 1:1 both ways: text, a reply that quotes, an edit within 14 minutes, a delete, a reaction, an approval menu answered with "1" and with "2".
+6. Group: allow the test group; a message that names the number is answered in a thread; one that does not is kept as history only; read-only stops the answers.
+7. Media in: an image with a caption, a voice note, a PDF: the agent gets the files; the saved copies are in `whatsapp/files/<connection>`.
+8. Media out: let the agent send an image and a document: both arrive and open on the phone.
+9. Reconnect: network off for a minute, then on: reconnecting, then connected; messages sent meanwhile arrive once. Quit and start the app: the connection comes back without a new link.
+10. Log out on the phone: the connection shows an invalid login; linking again works.
+Report any step that fails, with the time, so the logs can be matched.
 
 ## Differences from the TypeScript (on purpose or not yet ported)
-- Incoming nodes are handled one at a time in arrival order (Baileys runs node types side by side). Queries from a handler do not block the reader.
-- A media download checks the 10-byte MAC (Baileys does not).
-- Not ported: placeholder resend requests to the phone (messages that arrive without content are acked and dropped), app-state sync, history sync processing (the session asks for no full history, as the TS; the `INITIAL_BOOTSTRAP`/`PUSH_NAME`/`NON_BLOCKING_DATA` history the TS keeps is not processed), blocklist and privacy settings queries at login, thumbnails of sent images, audio and video sending.
-- Several `enc` parts of one message are merged with a protobuf merge (Baileys uses `Object.assign`).
-
-## Next
-1. The app layer, as Rust objects that implement `codebot_messaging` traits (`WhatsAppDriver`, adapter, transport): port `whatsapp-events.ts` (inbound reading, sender rules, pairing requests, approval texts, quotes, files), `-chats.ts`, `-archive.ts`, `-transport.ts` (debounce 1.5 s, journal and `markHandled` after 60 s, self-chat limit), `-adapter.ts` (post, edit within 14 min, remove, react, upload up to 64 MB, history, places, account check) and the linking flow of `-connect.ts`. `src/app/` has the ported helper modules for this (see Done).
-2. Register the driver in the Rust messaging service and route the WhatsApp IPC through it when `rustWhatsAppEnabled()`.
-3. Refactor the spawned tasks to the D7 pattern (one `run(cancel)` future owned by the caller): `socket.rs` (reader, writer, keep-alive), `client.rs` (node handler, QR timer) and `session.rs` (connect, watchdog) use `tokio::spawn`; every task ends when its socket closes or the session stops, but they are not owned by a `JoinSet`.
-4. A first link and a day of use with a real phone, with the flag on, before the TS connector is removed.
+- Protocol layer (WA): incoming nodes are handled one at a time in arrival order (Baileys runs node types side by side); a media download checks the 10-byte MAC; several `enc` parts of one message are merged with a protobuf merge. Not ported: placeholder resend requests, app-state sync, history sync processing, blocklist and privacy queries at login, thumbnails of sent images, audio and video sending.
+- App layer (WA2):
+  - A failed `putPost` after a send is logged (TS: the effect fails as a defect after the message went out).
+  - `runtime.close` also stops the session (TS leaves that to the transport).
+  - The texts of file errors (stat, download) differ; they are not shown to users.
+  - The pairing code is cleaned to ASCII letters and digits (the codes are Crockford base32, so the result is the same).
+  - `groups` sorts with the root collation of ICU; Node's `localeCompare` uses the machine's default locale.
+- With the app switch: `WhatsAppConnect` reads the session state, link and identity of the mirror, a few ms behind the Rust session; `session.socket()` is a marker (only its truthiness is read); `session.send` sends text only (all that `WhatsAppConnect` sends); a restart of the core ends a running link as `unavailable`.
 
 ## Open problems
-- Live interop is unverified. The byte formats are checked against the TS (recorded fixtures), and the flows against a mock server that I wrote from the same Baileys code; a wrong guess shared by both would not show. The risky parts are the parts the mock cannot judge: the server's answers to usync, key fetch and group queries, and the media hosts.
-- `codebot_messaging::AdapterError` has no WhatsApp refusal variant. The service's `RefusalCause::WhatsAppRefused` needs one (owner of `crates/messaging`), for example `AdapterError::WhatsAppRefused { code }`.
-- `crates/messaging/src/lib.rs` still says WhatsApp is not ported (owner of `crates/messaging`).
+- Live interop is unverified (see Spec vectors and the checklist). The risky parts are what the mock cannot judge: the server's answers to usync, key fetch and group queries, and the media hosts.
 - Baileys sends nothing to a phone-number contact that has no LID (the key fetch only asks by LID). The port does the same.
+- `spawn_blocking` work (file IO, media HTTP) cannot be cancelled; it ends on its own.
 
 ## Last run
-- `cargo test -p codebot-whatsapp`: 64 unit (51 in `app/`), client_flow 4, protocol_fixtures 6, session_flow 2, signal_vectors 6, store_compat 1: all pass. `cargo clippy -p codebot-whatsapp --all-targets`: clean after `clippy --fix` on this crate only. vitest `whatsapp.test.ts`: 3 pass.
+- PENDING
 
 ## How to test
-- From the clone, through `~/Developer/heavy-lock.sh`, one command per call:
-  - `cargo test -p codebot-whatsapp`
-  - `cargo clippy -p codebot-whatsapp --all-targets`
-- Fixtures are recorded from the real TS with bun (no network): `~/.bun/bin/bun crates/whatsapp/tools/record-protocol.ts` (codec, noise, payloads, pairing, creds) and `~/.bun/bin/bun crates/whatsapp/tools/record-store.ts` (a store file written by `auth-store.ts`). The Signal vectors in `tests/fixtures/{session-*,sender-keys,signatures,x25519}.json` come from the TS Signal code.
+- From the clone, through `~/Developer/heavy-lock.sh`, one command per call (`. ~/.cargo/env` first; node 24 first on `PATH` for vitest):
+  - `cargo test -p codebot-whatsapp --offline`
+  - `cargo clippy -p codebot-whatsapp --all-targets --offline`
+  - `node_modules/.bin/vitest run --project node src/main/rust-bridge/whatsapp-driver.test.ts src/main/rust-bridge/whatsapp.test.ts`
+- Fixtures recorded from the real TS with bun (no network): `tools/record-protocol.ts` (codec, noise, payloads, pairing, creds), `tools/record-store.ts` (a store file written by `auth-store.ts`), `tools/record-texts.ts` (`app/source_texts.json`), `tools/record-events.ts` (`tests/fixtures/app_events.json`: 48 received messages with the event and the chat state changes of `whatsAppInbound` and `WhatsAppChatState`). The Signal vectors come from the TS Signal code; the spec vectors from the RFC texts (`tools/spec-vectors.py`).
 - Tests:
-  - `tests/protocol_fixtures.rs`, `tests/signal_vectors.rs`: byte-equal to the TS.
-  - `tests/store_compat.rs`: the Rust store opens the TS store file and reads creds, keys, outbound, journal, posts and meta.
-  - `tests/client_flow.rs` (mock server in `tests/support`, a websocket on 127.0.0.1 with a test certificate root and fake contact devices): QR pairing with the refresh, pair-success and the signed reply, restart, login with 812 prekeys, receiving `pkmsg` and a second message, receipts, sending 1:1 with device-sent copies and the device identity, the privacy token, server ack, delivery receipt, 401; groups (sender key in, sender key out, sender key memory); 440; a certificate from the wrong root is refused.
-  - `tests/session_flow.rs`: posts by LID with the ack, an edit to the same chat with a refusal, a reconnect after a drop, the 515 restart, 401 to `logged_out`, the unread buffer, read-only chats.
-  - Unit tests in `media.rs`, `compose.rs`, `session.rs`, `message.rs` and the signal modules.
-- `src/main/rust-bridge/whatsapp.test.ts`: `node_modules/.bin/vitest run src/main/rust-bridge/whatsapp.test.ts` (node 24 first on `PATH`).
+  - `protocol_fixtures.rs`, `signal_vectors.rs`, `store_compat.rs`: byte-equal to the TS.
+  - `spec_vectors.rs`: public vectors (above).
+  - `app_events.rs`: the 48 recorded cases in order; the event and the whole chat state after each.
+  - `client_flow.rs`, `session_flow.rs` (mock server in `tests/support`): pairing, login, receive, send 1:1 and groups, receipts, reconnects, close codes, LID addressing, read-only chats.
+  - `host_flow.rs`: the `whatsapp:*` host as the TS proxies use it: a linked number (identify, transport states, an inbound message as a `whatsapp:conn` event, a post decrypted on both devices, a refused place, groups and their names, close, the error codes, shutdown) and a link through the host (QR event, scan, `open` with the link and identity, promote, delete).
+  - `connect_flow.rs`: the Rust `WhatsAppConnect`: a QR link that replaces an old store (credentials, kept settings, the welcome decrypted on the phone), the phone code asked once and a refusal, failures as `unavailable`, senders, pairing requests, settings and hooks.
+  - `src/main/rust-bridge/whatsapp-driver.test.ts` (vitest, fake bridge): the switch on and off, the link flow with `WhatsAppConnect` (QR, phone code, open failure, refusal), the asks, the driver (isCurrent, calls, errors, reopen, transport events, `placeId`) and core restarts.

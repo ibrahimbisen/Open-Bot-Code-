@@ -167,6 +167,28 @@ export CB_BROWSER_ROOT=$HOME/Developer/browser-test-root   # Chrome for Testing 
   `tr-TR` to `toLocaleLowerCase` and checks that a real Node process under `LANG=tr_TR.UTF-8` gives the same result.
   Fix idea: let TS pass its lowercased title form, or register the Rust function with the locale TS uses (ICU).
 
+## Fixes (REV-BD, 2026-12-09)
+
+All 11 bugs are fixed. Each tracked test now runs as a plain test named "QA bug #n (fixed): ..."; every "(today)" twin
+was deleted and the `it.fails` / `#[ignore]` dropped.
+
+| # | Fix | Where |
+| --- | --- | --- |
+| 1, 6 | A request line with a lone surrogate escape (`\ud83d`) is read again with U+FFFD in its place (what `node:sqlite` stores); a line that still cannot be parsed is answered with an error carrying its `id` (db `INVALID_PARAMS`, browser `BAD_REQUEST`); bytes that are not UTF-8 no longer end the reader | `crates/db/src/line_json.rs` (also used by the agent db host, `protocol.rs`), `crates/browser/src/line_json.rs`, both `main` loops |
+| 2 | Requests carry ids; the worker hands each caller only the reply with its own id and drops late replies | `src/main/rust-bridge/db-sync.ts` |
+| 3 | Replies cross from the worker through a `MessageChannel` (`receiveMessageOnPort`), not the 16 MiB shared buffer: no size limit | `db-sync.ts` |
+| 4 | Supervised restart: a helper that dies is started again on the next call and gets the last `db:init` again; at most 5 restarts a minute, then `HELPER_GONE` and a warning in the log | `db-sync.ts`, `db-startup.ts` |
+| 5 | Error replies carry the SQLite extended code (`errcode`); TS throws `RustSqliteError` (`code` `ERR_SQLITE_ERROR`, `errcode`), so `DeltaBuffer` keeps the delta for retry as on the TS path | `crates/db/src/endpoints.rs` (`sqlite_code`), `main_db.rs`, `db-sync.ts` |
+| 7 | Calls after the host died are rejected at once (`EXITED`); with `restart: true` (the app's host) a dead host is replaced (3 a minute), its browser process group is ended, the last `launch` runs again, and listeners get `exited` (`reason: "host"`) | `src/main/rust-bridge/browser.ts`, `browser-signals.ts` |
+| 8 | Hosted snapshot and page status scrub title and URL (and every other snapshot string) with the tab's card scrub, as the TS engine does | `src/backend/browser-rust-pages.ts` (`scrubbedSnapshot`) |
+| 9 | The whole hosted snapshot goes through `boundSerializedSnapshot` (128 KiB) before and after scrubbing | `browser-rust-pages.ts` |
+| 10 | The scrub word boundary uses the general categories `\p{L}\p{N}` (JS regex parity), not `char::is_alphanumeric` | `crates/browser/src/scrub.rs` |
+| 11 | `codebot_lowercase` and the query lowercasing follow the ICU special casing rules of the caller's locale (Turkish/Azeri dotted and dotless i, Lithuanian dot above, final sigma); TS probes its default locale and sends `caseLocale` with each request | `crates/db/src/case.rs`, `store.rs`, `conversation_queries.rs`, `main_db.rs`, `db-sync.ts` |
+
+Test change (bug 2): the test sent both calls with a 3 s delay and a 2 s timeout, so the second call could never get
+its own reply in time. The second call now answers after 1.5 s (inside its budget), after the late reply of the first
+arrives; it asserts that the first call times out and the second gets `{ echo: "fast" }`.
+
 ## Checked and judged solid
 
 - `crates/db/src/browser.rs` vs `browser-profile-store.ts` / `browser-proxy-store.ts` (limits, names, hues, links).
@@ -189,4 +211,5 @@ export CB_BROWSER_ROOT=$HOME/Developer/browser-test-root   # Chrome for Testing 
 - `crates/browser/src/main.rs` answers a 17th concurrent request with `BUSY` ("too many running requests"); this is the
   documented backpressure rule (`docs/rust-migration/runtime-pattern.md`), but the TS bridge does not retry on `BUSY`,
   so many agents waiting at once (each `waitFor`/`navigate` can run 30 s) would see that error where the TS engine has
-  no limit. Not tested.
+  no limit. Not tested. REV-BD: `RustBrowserHost.call` now sends a `BUSY` call again (it was not run) after 20 ms,
+  doubling up to 500 ms, for about 60 s (`browser.test.ts`, stand-in host).

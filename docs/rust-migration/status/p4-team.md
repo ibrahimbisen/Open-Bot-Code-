@@ -204,3 +204,46 @@ The Rust browser host (crates/browser `computer.rs`, `BridgeLink`) emits `egress
 
 ### How to test
 `~/Developer/heavy-lock.sh cargo test -p codebot-team --offline --test egress_link`. TS: `vitest run src/main/team-api/browser-egress-bridge.test.ts`.
+
+## Review and polish (worker REV-WT, 2026-12-09)
+
+Fixes for the QA-WT bugs (`qa-workflows-team-services.md`, section "Fixes") and for what the review against the TS code
+found. Nothing is committed. Flag-off paths are unchanged.
+
+### QA bugs
+- #6 (sign-in limit bypass with U+FEFF, and other JS/Rust white-space gaps): one `js_trim` (`src/js.rs`, the JS
+  white-space set of `wire::js_space`) for the limit key (`auth.rs`), `string_field` and header values (`host.rs`),
+  capability lists (`support.rs`) and the store. #7: `is_empty_stored_file` uses it. #8: the "cannot read" message
+  names the file (`StoreIo::describe`). `DiskIo::read` decodes bad UTF-8 as U+FFFD like `readFile(path, "utf8")`.
+- #2: `tz.rs` is `codebot_workflows::zone::is_valid` (the V8 list, any letter case, SystemV, offset zones);
+  `jsdate` moved to the workflows crate (`pub use codebot_workflows::jsdate`). `tests/fixtures/tz-names.json` was
+  re-recorded with Electron 45 (1874 names). `chrono` and `chrono-tz` left the crate.
+
+### Found in the review
+- WebRTC sessions in the stateless front (security): the TS store keeps WebRTC sessions in memory, so Rust did not see
+  them. An administrator could end the owner's WebRTC session (TS refuses: "The owner account cannot be changed."),
+  a revoked WebRTC session kept working (TS `revokeSession` closes it), and the member and session lists left them
+  out. Now `runRustFront` sends `remoteSessions` (`TeamStore.remoteSessionSnapshot()`: no tokens, open order) with the
+  state; Rust lists and checks them like TS (`TeamStore::seed_remote_session`; a copy is keyed so that no token can
+  match it), and a revoke answers the effect `closeRemoteSession` first, which `applyRustEffects` runs on the TS store.
+- Sign-in limit source: TS counts WebRTC peers by `webrtc:<session>`; Rust could not authenticate their tokens and
+  counted all peers behind one address together. `runRustFront` now passes `rateLimitSource` (`#rateLimitSource`).
+- Remote sessions are listed in the order they were opened (a JS `Map`), not by time and id (`list_members` was in
+  hash order).
+- `egress_link.rs`: an open that the peer answers with `close` (not `refused`) left its stream in the mux and the link,
+  holding one of the 256 places for the life of the channel. It is ended now.
+- The team file's folder is created with mode 0700 (TS `mkdir(..., { mode: 0o700 })`).
+- `auth.rs` dates go through `jsdate` (`Date.parse`) instead of chrono's RFC 3339 parser.
+- Tests: `tests/service.rs` (remote sessions in the lists, owner protection, `closeRemoteSession`, bad input; sign-in
+  source), `tests/store.rs` (seeds: order, never a way in, revoke), `tests/egress_link.rs` (close answer frees the
+  stream), `tests/host.rs` (revoke effects). TS: `rust-front.test.ts` (remote sessions sent with the state and read
+  again after a conflict, `rateLimitSource`, the new effect), `team-store-file.test.ts` (`remoteSessionSnapshot`),
+  `rust-front.integration.test.ts` (a real WebRTC session listed, revoked and closed through the real core).
+
+### Known limits (unchanged by design)
+- A TS flow that hashes a password (a WebRTC peer's password change, ~100 ms) fails with
+  `error.team.accountChangedDuringRequest` if a Rust change is adopted meanwhile (`adoptFileText` replaces the state
+  object). Safe (nothing is lost); rare.
+- Reviewed with no change: egress mux limits (window, credit, 256 streams, role checks), the public-address connector
+  in core, atomic file writes (temp file, fsync, rename, 0600), codec fixtures (no TS codec change since they were
+  recorded, except the browser-view `ime` input, which the team crate does not port).

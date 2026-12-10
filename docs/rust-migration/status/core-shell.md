@@ -1,8 +1,113 @@
 # core-shell status: core, Tauri shell, OS cross-platform, packaging
 
-Owner stream CORE-SHELL (wave 2: CORE2). Paths: `crates/core`, `crates/tauri-shell`, `crates/os`, `scripts/stage-rust-binaries.ts`,
-`electron-builder.yml`, `.github/workflows/rust*.yml` (never `release.yml`), `src/main/rust-bridge/services.ts`, `Cargo.lock`.
-Everything here is off by default. Nothing changes the shipped Electron app.
+Owner stream CORE-SHELL (wave 2: CORE2; wave 3: CORE3). Paths: `crates/core`, `crates/tauri-shell`, `crates/os`,
+`crates/velm-host` (start race), `scripts/stage-rust-binaries.ts`, `electron-builder.yml`, `.github/workflows/rust*.yml`
+(`release.yml` only on rust-rewrite, never pushed), `src/main/rust-bridge/index.ts`, `application-services.ts` and the app
+wiring files, `Cargo.lock`. Everything here is off by default. Nothing changes the shipped Electron app.
+
+## Wave 3 (CORE3, 2026-12-09)
+
+CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, each with its test) and keeps that file.
+
+### WF2 wiring and the egress link
+- `application-services.ts`: `useRustWorkflows(readyRustBridge)` (workflow plans, answers, templates and project rules
+  ask the core while it is ready; else TypeScript runs), and `attachRustBrowserEgress((memberId) =>
+  browserEgress.exit(memberId))` where the Rust browser host starts (`attachBrowserEgressBridge` in
+  `rust-bridge/index.ts`): each `egress.open` of the host gets a stream on the member's computer.
+- The core owns the Rust egress links: `crates/core/src/egress_endpoints.rs` (`team:egress.attach|receive|open|close|
+  status`, event `team:egress.frame`, main process only) over `codebot_team::egress_link`. Tests:
+  `crates/core/tests/egress_wire.rs` (4).
+
+### Core
+- `Background { workspace, routines, messaging, whatsapp, egress, velm }`; `Background::shutdown` stops all of them
+  side by side (velmd too; the messaging and WhatsApp hosts together).
+- WhatsApp (WA2's `codebot_whatsapp::host`): core registers every `whatsapp:*` name and forwards `whatsapp:host` and
+  `whatsapp:conn` to the main process (`whatsapp:` is in `MAIN_ONLY_PREFIXES`; never a renderer name). The WhatsApp
+  host and the direct-mode messaging host share one history store (`messaging_endpoints::app_history`, `codebot.db`
+  of `CODEBOT_USER_DATA`, opened on first use). Nothing dials WhatsApp until `whatsapp:session.start`. Tests:
+  `crates/core/tests/whatsapp_wire.rs` (2: registered and hidden; init, `not_ready`, `other_root`, a store opens in
+  the app's folder, `opened` and `closed` events, unknown handle, shutdown within 3 s).
+- Catalog: `codebot_catalog::endpoints::register` (every name of `dispatch::METHODS`, 40 today, plus the two async
+  password runners with cancel and events). The old 21-name list is gone. Test: `registry.rs`
+  `every_catalog_method_is_registered_and_hidden`.
+- Velm: `codebot_velm_host::rpc::register` and `codebot_velm_tools::rpc::register(&mut registry, &velm)`. The renderer
+  may call only the eight `velm:` renderer methods (`RENDERER_METHODS`) and gets only the three events
+  (`RENDERER_EVENTS`); never `velm:configure|start|stop` or `velm:tools.*`.
+- `app_config::load_agent_folders`: working folder, project or own folders, then the channel folders (port of
+  `effectiveAgentFolders`; `codebot_workspace::channel_folders`).
+- Messaging test switch for the end-to-end harness: `CODEBOT_MESSAGING_TEST_ORIGIN=http://127.0.0.1:<port>` (or
+  `[::1]`), debug builds only. All direct-mode platforms then use that mock and tokens stay in memory.
+
+### velm-host (owned by CORE3 for the start race)
+- A start waits until the app gives its folders (first `velm:configure`), unless `CODEBOT_USER_DATA` or
+  `CODEBOT_VELM_DATA_DIR` names the folder. While it waits, the state is `starting` with the problem
+  `VELM_UNAVAILABLE` "Velm is waiting for the app to give its data folder."; callers wait within their own limits;
+  `velm:stop` ends the wait. Before, a tool call could start velmd in a guessed folder.
+- `runtime.json` is removed only by the process that holds the folder lock (before, a second host could remove the
+  file of the host that runs).
+- Files: `settings.rs` (`awaits_app`, `waits_for_app`), `supervisor.rs` (`held_start`, `WAITING_FOR_APP`). Tests:
+  `supervisor_fake.rs` `a_start_waits_for_the_apps_folders`, `a_held_start_says_why_it_waits_and_stop_ends_it`;
+  `settings::tests::starts_wait_for_the_app_unless_the_environment_names_the_folder`. A mutation check showed that
+  the tests catch both bugs.
+
+### Tauri shell
+- Velm: `velm.rs` (`configure` at start, `ExitGate` exit hold, `check_caller`: only the main window calls `velm:*`,
+  `main_window_only`: the Velm events go only to the main window; `connect-info` holds velmd's token).
+- `/velm/` comes from the renderer's public folder (`web/vite.config.ts` `publicDir`). The shell CSP stays `null`: the
+  Velm pages bring their own CSP. If a shell CSP is added, it must keep `'wasm-unsafe-eval'`, `http://127.0.0.1:*`
+  and `frame-src 'self'` (test `the_velm_pages_load_in_the_shell`). Tauri's asset server gives `.wasm`
+  `application/wasm` (content check) and `.json` `application/json` (tauri-utils `mime_type.rs`).
+- Test mode for the end-to-end harness: `CODEBOT_SHELL_TEST=1`. Hidden and unfocused windows, no `show`/`set_focus`,
+  no tray, `ActivationPolicy::Accessory` on macOS, and `SPIKE_EVAL_FILE` runs one time when the main page has loaded.
+  Note: a hidden WKWebView can stop `requestAnimationFrame`, so in mock mode the `first-paint` report can stay away;
+  the eval script must not wait for it.
+- The shim test covers the `velm:*` calls and events (`electron-shim.dom.test.ts`).
+
+### Electron app (Velm)
+- IPC group `velm` (contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`,
+  handlers `src/main/ipc/velm-handlers.ts` and `velm-inputs.ts`: main frame of the main window only), `rustVelmForApp`
+  and `velmRendererSender` (each event is checked before it is sent), quit order `TEARDOWN_ORDER.velm` (first, limit
+  9.5 s, below the 10 s step limit).
+- CSP: the main frame keeps the app policy (no plain HTTP to 127.0.0.1). A trusted `/velm/` subframe gets the Velm
+  policy (`connect-src` with `http://127.0.0.1:*`, `'wasm-unsafe-eval'`, `frame-ancestors 'self'`). The app protocol
+  sends the same policy with a Velm HTML page. Content types: `.wasm`, `.json`, `.mjs`, `.map`, `.txt`, `.ico`,
+  `.woff`, `.ttf`.
+- Precaution for Chromium Local Network Access (not seen in the real app yet): only the trusted `/velm/` subframe gets
+  `local-network-access` and `loopback-network`; no page gets `local-network` (`renderer-permissions.ts`).
+- The repository rule (AGENTS.md "Comments") forbids new comments in code and configuration files. CORE3 removed the
+  comments it had added to the app's TypeScript, contracts and YAML files; the reasons are in this file. The Rust
+  crates and the rust-bridge adapters keep the doc comments of the migration (as all Rust streams do); the manager
+  can decide if they must go too.
+
+### IPC routing (security)
+- `routedHandler` (`src/main/ipc/define-ipc-group.ts`) replaces the `ipcMain` patch of the Rust routing: each binder
+  records its call, so the routed handler registers through the trusted wrapper (sender check first), then runs the
+  handler's own `authorize` and decoder before Rust, and runs the original handler as the fallback. The channel
+  coverage test passes (no `ipcMain` outside `trusted-ipc.ts`).
+- `SERVICE_ROUTED_GROUPS` = `explorer`, `velm`, `localServers` (they reach Rust inside their service).
+
+### Packaging and CI
+- `scripts/stage-rust-binaries.ts`: stages `catalog-probe` too; velmd from a named source (`--velmd <file>` or
+  `VELMD_BIN`, `--velm-dir <clone>` or `VELM_DIR` with `--velm-target-dir`, `--build` builds it there), macOS and
+  Windows only; `--tauri` also writes `build/tauri-bin/velmd-<triple>` for the optional overlay
+  `crates/tauri-shell/tauri.velm.conf.json` (`bundle.externalBin`; pass it with `--config` only when velmd is
+  staged, because a missing externalBin file stops the bundle).
+- `release.yml` (only on rust-rewrite, never pushed): macOS and Windows check out Velm at the repository variable
+  `VELM_REF`, build its web client (wasm-bindgen CLI of the version in Velm's Cargo.lock) and run
+  `bun scripts/stage-velm-web.ts --source velm/web/dist --require` before `bun run build`, only when the repository
+  variable `CODEBOT_VELM_RELEASE` is `1`. `VELM_REF` has no default: a step stops the job when it is empty, because
+  `origin/main` of Velm (06ee2815) has no `web/embed.js` (the stage needs it) and no velmd `--sidecar` mode. The embed
+  commits are only on the local branch `velm-embed` of `/Users/omerbisen/Developer/velm`. The release does not ship
+  the Rust core or velmd yet, so leave `CODEBOT_VELM_RELEASE` unset until it does.
+- `rust.yml` test step: also `-p codebot-velm-host -p codebot-velm-tools`. No CI job has a Velm checkout for velmd yet
+  (`stage` and `rust-shell-package.yml` skip velmd).
+- `knip.config.ts` ignores `src/renderer/public/velm/**`.
+
+### OS
+- Electron 45 keeps the macOS Safe Storage password under account "OpenBot Code Key"; the legacy account "OpenBot
+  Code" is read when the first is missing (read only). The Linux lookup by `application` skips the app's own Secret
+  Service items and no longer searches by label. The full Electron `safeStorage` port is SVC2's `safe_storage`
+  module (used by `services:secretStorage.*`).
 
 ## Wave 2 (CORE2, 2026-12-09)
 
@@ -143,8 +248,11 @@ App channels answered by composing internal core methods, ported from the Electr
   (`cargo tauri signer generate`) and a feed; none exists.
 
 ## Open problems
-- `cargo clippy -p codebot-core ... -D warnings` fails on `codebot-db` (another stream's crate, 17 errors), so rust.yml has no
-  clippy step yet. Add it once db is clean.
+- Not seen in the real app (no builds on this computer): the Velm iframe in Electron (Local Network Access, the CSP of
+  the `/velm/` subframe) and in Tauri (`location.origin` under `tauri://localhost`, `<a download>` in WKWebView).
+- `cargo clippy ... -D warnings` fails on other streams' crates (`codebot-db` 17, `codebot-runtime` 166,
+  `codebot-workflows` 1 warnings), so rust.yml has no clippy step yet. core, tauri-shell, os (also with
+  `linux-secrets`) and velm-host are clean.
 - D6: the Tauri app cannot update existing Electron installs (different updater format, separate signing key). A one-time
   migration release is the plan; not built. The bundle identifier is deliberately unchanged until that decision.
 - Idle and scheduled restart channels (`update:restart-when-idle`, `update:cancel-idle-restart`,
@@ -153,54 +261,40 @@ App channels answered by composing internal core methods, ported from the Electr
 - Linux Secret Service: a locked collection or item is unlocked through the desktop prompt (`ensure_unlocked`); no session bus or
   no service gives `Unavailable`. The real-store round trip test runs only with `CODEBOT_OS_KEYRING_TESTS=1` (rust.yml starts a
   session bus and an unlocked gnome-keyring for it); never run on real Linux hardware by this work.
-- Clipboard plugin and strict CSP are still open (p3-tauri list). `shell:dialog.*` is new and has no renderer caller yet; the
-  shim maps nothing to it until the Electron handlers that call `dialog.show*` are ported.
+- Clipboard plugin and strict CSP are still open (p3-tauri list). `shell:dialog.*` has no renderer caller yet.
+- `secrets.osCrypt.*` of the os host has no app caller; the app's secret cipher goes through `services:secretStorage.*`
+  (SVC2). Remove the os host methods or move them onto `safe_storage` when a caller needs them.
 
 ## Next steps
-1. Run `rust.yml` and `rust-shell-package.yml` on GitHub once; fix the first-run problems.
-2. Generate the updater key pair and a test feed; run `cargo test -p codebot-tauri-shell --features updater` and a real update.
-3. Decide D6 (identifier, migration release).
-4. Map renderer-facing dialog calls onto `shell:dialog.*` in `web/src/electron-shim.ts`.
-5. Route more app channels in `routes.rs` as their Electron services get Rust owners; the direct allow-list is
-   `RENDERER_METHODS` (explorer only), never a prefix rule.
+1. Run `rust.yml` and `rust-shell-package.yml` on GitHub once; fix the first-run problems. Add a Velm checkout to the
+   `stage` job and to `rust-shell-package.yml` (velmd with `--velm-dir`, then `--config tauri.velm.conf.json`).
+2. Push the Velm embed commits (branch `velm-embed`), ship the Rust core and velmd in `release.yml`, then set
+   `VELM_REF` and `CODEBOT_VELM_RELEASE=1` for a Velm release.
+3. Try Velm once in the real Electron and Tauri apps (dev run) and close the "not seen" items above.
+4. Generate the updater key pair and a test feed; run `cargo test -p codebot-tauri-shell --features updater` and a real update.
+5. Decide D6 (identifier, migration release).
+6. Route more app channels in `routes.rs` as their Electron services get Rust owners; the direct allow-list is
+   `RENDERER_METHODS` (explorer and Velm only), never a prefix rule.
 
 ## How to test
 ```
 cd ~/Developer/open-bot-code-rust && . ~/.cargo/env
-~/Developer/heavy-lock.sh cargo test -p codebot-core -p codebot-tauri-shell --offline
-~/Developer/heavy-lock.sh cargo test -p codebot-os --offline
-~/Developer/heavy-lock.sh cargo test -p codebot-os --features linux-secrets --offline
+~/Developer/heavy-lock.sh cargo test -p codebot-core -p codebot-tauri-shell -p codebot-os --offline
+~/Developer/heavy-lock.sh cargo test -p codebot-velm-host --offline
+~/Developer/heavy-lock.sh cargo clippy -p codebot-core -p codebot-tauri-shell -p codebot-velm-host --all-targets --offline
+~/Developer/heavy-lock.sh cargo clippy -p codebot-os --features linux-secrets --all-targets --offline
 ~/Developer/heavy-lock.sh cargo check -p codebot-tauri-shell --features updater --offline
 ~/Developer/heavy-lock.sh cargo check --target x86_64-pc-windows-msvc -p codebot-os --all-targets --offline
-# bridge, stage and sign scripts under Node 24
-PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH \
-  ~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge scripts/stage-rust-binaries.test.ts scripts/sign-rust-binaries.test.ts
+# bridge, wiring, stage and sign scripts under Node 24
+export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH
+~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge scripts/stage-rust-binaries.test.ts \
+  scripts/sign-rust-binaries.test.ts src/main/ipc-channel-coverage.test.ts src/main/ipc/define-ipc-group.test.ts \
+  src/main/ipc/velm-handlers.test.ts src/preload/velm-decoding.test.ts src/main/content-security-policy.test.ts \
+  src/main/application-content-type.test.ts src/main/renderer-permissions.test.ts
 # shell renderer pieces (shim, window drag, drop paths)
-PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH \
-  ~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run crates/tauri-shell/web/src
+~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run crates/tauri-shell/web/src
 ```
 
-## Commits (the permission system denied `git commit --no-verify` to this worker, so nothing of this stream is committed)
-Run from the clone, in this order. No co-author trailer (the stream rule). Each group is independent except the core group,
-which needs TEAM+WF's `crates/team/src/service.rs` (and the rest of its crate changes) committed first, or `codebot-core` does
-not compile at that commit.
-```
-git add scripts/stage-rust-binaries.test.ts scripts/sign-rust-binaries.ts scripts/sign-rust-binaries.test.ts \
-  .github/workflows/rust.yml .github/workflows/rust-shell-package.yml \
-  crates/os/src/linux.rs crates/os/src/windows.rs \
-  crates/tauri-shell/Info.plist crates/tauri-shell/entitlements.plist crates/tauri-shell/tauri.release.conf.json \
-  crates/tauri-shell/src/dialogs.rs crates/tauri-shell/src/native.rs crates/tauri-shell/src/update.rs \
-  crates/tauri-shell/web/src/drop-paths.dom.test.ts crates/tauri-shell/web/src/window-drag.dom.test.ts \
-  crates/core/src/routine_scheduler.rs crates/core/tests/team_wire.rs crates/core/tests/routine_scheduler_wire.rs \
-  docs/rust-migration/status/core-shell.md
-git commit --no-verify -m "rust: services: adapter on the shared core connection" -- src/main/rust-bridge/services.ts src/main/rust-bridge/services-client.test.ts
-git commit --no-verify -m "rust: packaging: stage every host, sign script, tests" -- scripts/stage-rust-binaries.ts scripts/stage-rust-binaries.test.ts scripts/sign-rust-binaries.ts scripts/sign-rust-binaries.test.ts
-git commit --no-verify -m "rust: ci: Rust test matrix, Windows cross-check, Linux Secret Service, shell package workflow" -- .github/workflows/rust.yml .github/workflows/rust-shell-package.yml
-git commit --no-verify -m "rust: os: Windows DPAPI/CredRead/Local State, Linux Secret Service, macOS keychain scheme" -- crates/os
-git commit --no-verify -m "rust: shell: native dialogs, open-url, updater state machine, release bundle config" -- crates/tauri-shell
-git commit --no-verify -m "rust: core: team service, routine scheduler (workflows:scheduler.*), shared MainDb" -- crates/core
-git commit --no-verify -m "rust: core-shell status, overview rows" -- docs/rust-migration/status/core-shell.md docs/rust-migration/status/overview.md
-git commit --no-verify -m "rust: Cargo.lock" -- Cargo.lock
-```
-(`git commit -- <dir>` takes the tracked changes plus the files added with `git add` above; check `git status` first so no
-other stream's file rides along.)
+## Commits
+The manager committed the tree at 17:44 (WIP checkpoint commits). CORE3's later changes are not committed (the
+permission layer denies `git commit`). New files are staged with explicit paths. No co-author trailer.

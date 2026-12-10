@@ -20,13 +20,15 @@ e2e/run.sh --run-id R --summarize            # rebuild R's summary from every re
 
 `e2e/run.sh` uses Node 24 (`~/Developer/tools/node-v24.24.0-darwin-arm64`, or `CODEBOT_E2E_NODE`) and `tsx`.
 All heavy work runs inside one `~/Developer/heavy-lock.sh` call (`e2e/harness/batch.ts`): the cargo build (cargo is
-called directly there, since the lock is already held), the electron-vite build of main and preload, and one session
-per flag set. One call means one wait in the lock queue; `--batch N` splits the sessions into calls of N flag sets so
+called directly there, since the lock is already held; one `cargo build` per crate, so a crate that does not compile
+at that moment keeps its last built binary and the others are still rebuilt; `manifest.json` records each crate's
+result and each binary's build time), the electron-vite build of main and preload, and one session per flag set. One call means one wait in the lock queue; `--batch N` splits the sessions into calls of N flag sets so
 other workers get the lock in between. A session stops itself after 20 minutes and still writes its result.
 Output: `.codebot-build/e2e/runs/<run id>/` with `summary.md`, `summary.json`, `manifest.json` (Electron, binary
 hashes and build times, git head, dirty file count) and per flag set `profiles/<name>/result.json`,
 `app-A.log` / `app-B.log` / `app-C.log` (first launch, restart, after the crash) and `codex.jsonl` (fake Codex log).
-The exit code is 0 when no flag set has a FAIL or DIFF.
+The exit code is 0 when no flag set has a FAIL or DIFF. Verdicts: `safe` = every scenario as flags off; `partial` =
+only blocked scenarios differ; `fails` = at least one FAIL or DIFF.
 
 ## How it works
 
@@ -43,7 +45,10 @@ The exit code is 0 when no flag set has a FAIL or DIFF.
   local server child waits on a macOS keychain prompt and never comes online.
 - Hidden windows: Electron starts with `--inspect-brk`; at the first line of the main process the harness installs a
   hook (opacity 0, no mouse, not focusable, `show()` acts as `showInactive()`, no `focus()`, no notifications, Dock
-  icon hidden) and then lets the app run. Windows never take focus. Playwright drives the renderer over CDP
+  icon hidden) and then lets the app run. Windows never take focus. The same hook gives worker threads an empty
+  `execArgv` (as in the packaged app): a worker would otherwise inherit `--inspect-brk` and stop at its first line,
+  and the synchronous Rust helpers (`codebot-main-db` for `DB_<AREA>`, `catalog-probe`) wait for their worker with
+  `Atomics.wait`, so every call ran into its 60 s time-out (seen in run full-3, harness bug, fixed). Playwright drives the renderer over CDP
   (`window.codebot`), the inspector drives the main process (quit). Everything is closed after each phase.
 - Fake provider: `e2e/fixtures/fake-codex.cjs` speaks the Codex app-server protocol (no model tokens). `[tools ...]`
   in a prompt makes it call the app's dynamic tools (`codebot.remember`, `codebot.tool_call` with
@@ -68,6 +73,7 @@ The exit code is 0 when no flag set has a FAIL or DIFF.
 | id | phase | what it proves |
 |---|---|---|
 | boot | launch A | app starts on a temp profile, setup saved with the fake Codex, this computer's server online |
+| startup | every launch | the main window is ready within 30 s (flags off: about 2 s); computed from the launch times |
 | agent | launch A | `agent.createAgent` on Codex `gpt-5.5` with a first message, listed, first reply completed |
 | explorer | launch A | agent folder: `explorer.roots`, `create` a file, `list`, `read` (the group that `CODEBOT_RUST_GROUPS=explorer` sends to Rust) |
 | skills | launch A | a skill folder in the agent folder: `skills.localCreate` (archive check: `catalog:skills.inspectArchive` with `CATALOG`), `localList`, `localGet`; `customAgents.list` (both stores run in Rust with `SERVICES`) |
@@ -83,7 +89,7 @@ The exit code is 0 when no flag set has a FAIL or DIFF.
 | crash-orphans | kill B | SIGKILL of the main process during a streaming turn: no Rust sidecar keeps running |
 | crash | launch C | after the crash the killed turn is settled (not stuck) and a new turn works |
 | shutdown-after-crash | quit C | graceful quit after recovery |
-| rust-live | whole session | the Rust sidecars the flag set needs really ran (flags off: none ran) |
+| rust-live | whole session | the Rust sidecars the flag set needs really ran (flags off: none ran), and the app logs (A, B, C, up to the quit) show no Rust fallback or failed Rust call: the warnings that name Rust and TypeScript (catalog, Team host, database helper, messaging loop, local model server, project rule, workflow plan, turn engine, runtime gone), failed turn-loop port calls, helper time-outs |
 
 ## Flag sets
 
@@ -106,10 +112,10 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | messaging | `CORE`, `MESSAGING` | MSG2 | codebot-core |
 | team | `CORE`, `TEAM` | p4-team (S8) | codebot-core |
 | services | `CORE`, `SERVICES` | SVC (p5-services) | codebot-core |
-| catalog | `CATALOG` | CAT (p2-catalog) | none |
+| catalog | `CATALOG` | CAT (p2-catalog) | catalog-probe (started by the skills scenario) |
 | workspace | `CORE`, `WORKSPACE` | WS (p2-workspace) | codebot-core |
 | whatsapp | `CORE`, `WHATSAPP` | WA (whatsapp) | codebot-core |
-| all | every switch above, `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host |
+| all | every switch above, `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
 | remote (not in the default run) | `REMOTE` | p4-remote (S10) | decision: stays off |
 
 `CODEBOT_RUST_MAIN_DB` and `CODEBOT_RUST_OS` have no reader in the app today (checked 2026-12-09), so they are not

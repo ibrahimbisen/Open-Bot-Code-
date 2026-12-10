@@ -6,6 +6,23 @@ Phase 7 (this file was rewritten for it): part 1 DONE (the rest of the routine s
 Phase 6 is DONE: (1) memory, roster and usage have the same outside-save-step guard as threads (`area-route.ts`: `outsideTsTransaction`, `routedBackend`; `memoryGoToRust`, `rosterGoToRust`, `usageGoToRust`; composite calls fall back to the whole TS path inside a transaction), tests in `db-areas-routing.test.ts` (a) outside tx goes to Rust and equals TS, (b) inside tx falls back, no hang, rollback works, (c) off stays TS; (2) routine webhooks `saveRecord` and `receiveWebhook` in Rust (commit before 5ffcc55752); (3) `importRuns` and `skipMissed` in Rust (5ffcc55752), routing tests in `db-routines-routing.test.ts`.
 Reused from p4-workflows: `receipts::receipt_cutoff`, `events::webhook_mismatch`, `events::webhook_run_instruction`, `routines::missed_occurrences`, `schedule::*`. Its twin `routes.rs` is a memory-only fake, so `crates/db/src/routines.rs` is the single SQL source.
 
+## REV-BD polish round (2026-12-09): sync bridge and QA fixes
+- **Sync bridge (`src/main/rust-bridge/db-sync.ts`, rewritten):** request ids (a late reply is dropped, QA 2); replies
+  through a `MessageChannel` + `receiveMessageOnPort` while the caller waits on an `Atomics` counter (no 16 MiB buffer,
+  QA 3); supervised restart of a dead helper on the next call, replaying the last `db:init` (5 a minute, then
+  `HELPER_GONE`, logged by `db-startup.ts`, QA 4); error replies with the SQLite extended code become `RustSqliteError`
+  (`code` `ERR_SQLITE_ERROR`, `errcode`), so `DeltaBuffer` retries a busy save as on the TS path (QA 5).
+- **Line reading (`crates/db/src/line_json.rs`, used by `codebot-main-db` and the agent db host `protocol.rs`):** a
+  lone surrogate escape becomes U+FFFD (node:sqlite parity); an unparseable line with an id gets an `INVALID_PARAMS`
+  reply; invalid UTF-8 is read lossily (QA 1).
+- **Locale lowercasing (`crates/db/src/case.rs`):** `codebot_lowercase` and the query normaliser follow ICU special
+  casing for tr/az (dotted/dotless i), lt (dot above) and final sigma. TS sends `caseLocale` ("tr", "lt" or none, from
+  probing its own `toLocaleLowerCase`) with each request; `CODEBOT_CASE_LOCALE` sets the helper's default (QA 11).
+  Not covered: the Rust core's own MainDb (no `caseLocale` there yet; it does no title search today).
+- **`EndpointError.sqlite_code`** (`endpoints.rs`, `sqlite_code(&DbError)` walks the error sources); core only reads
+  the existing fields.
+- New dependency edge: `codebot-db` -> `unicode-normalization` (already in Cargo.lock).
+
 ## POLICY: TS fallbacks stay (decided by the user, Phase 7 batch 3)
 No TS path is deleted until the release AFTER all areas are on. Every ported area keeps its unchanged TS code behind the switch and behind the outside-save-step guard (`*GoToRust`). Deleting the TS fallbacks, the guards and `THREADS_AREA_PORTED`-style flags is the last step of the lift list (see "Remaining and decisions"), done one release after every `CODEBOT_RUST_DB_<AREA>` is on by default.
 

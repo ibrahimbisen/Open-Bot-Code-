@@ -131,24 +131,38 @@ Velm clone (`/Users/omerbisen/Developer/velm`).
   - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-host --all-targets --offline` (and `--target x86_64-pc-windows-msvc`)
   - `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/velm.test.ts`
 
-## Requests to CORE2 (also in integration-health.md)
-1. `crates/core/Cargo.toml`: `codebot-velm-host = { path = "../velm-host" }`.
-2. `Services::register_with`: `let velm = codebot_velm_host::rpc::register(&mut registry);` (keep the `Arc<VelmHost>`
-   in `Services`); in `Services::shutdown`: `velm.shutdown().await`, run beside the other cleanups (not after them):
-   the core's cleanup has 3 s, and velmd finishes its own drain if the core ends first.
-3. `crates/tauri-shell`: the same registration in the in-process core; at startup `velm.configure(Configure {
-   user_data: Some(<app data dir>), resources_dir: Some(<resource dir>), app_origins: None })` (the defaults already
-   hold `tauri://localhost` and `http://tauri.localhost`; add `http://localhost:5199` in development); renderer
-   allow-list = `codebot_velm_host::RENDERER_METHODS`; forward the three events; serve `VelmHost::web_dir()` at
-   `/velm/` on the app's own origin; call `velm:stop` before exit.
-4. Electron main (owner of `src/main/index.ts` / IPC handlers): `attachVelm(lazyBridge(getRustBridge), { userData:
-   app.getPath("userData"), resourcesPath: process.resourcesPath (packaged only), send })` when
-   `velmAvailable()`; `await velm.stopForQuit()` in the quit path before the core stops; IPC handlers for the eight
-   renderer methods; serve the bundle at `codebot-app://app/velm/` (`webDir` from `velm:status`).
-5. Electron CSP (`src/main/content-security-policy.ts`): `connect-src` needs `http://127.0.0.1:*` (today only
-   `ws://127.0.0.1:*`); `frame-src 'self'`.
-6. Contracts and preload (owner to be named by the manager): the `velm` IPC group with VD's keys; channels are the
-   method names above, events `velm:changed`, `velm:open-requested`, `velm:flush-requested`.
+## Requests to CORE2 (all served on 2026-12-09 by CORE2 and CORE3; details in integration-health.md "Served")
+1. Done: `crates/core/Cargo.toml` depends on `codebot-velm-host`.
+2. Done: `Services::register_with` registers `codebot_velm_host::rpc::register` (and `codebot_velm_tools::rpc::register`
+   right after it) and keeps the host in `Background::velm`; `Background::shutdown` runs `velm.shutdown()` beside the
+   other cleanups (`tokio::join!`), not after them.
+3. Done: Tauri shell (`crates/tauri-shell/src/velm.rs`): `configure` at start (app data folder, resource folder,
+   `http://localhost:5199` added in development), `ExitGate` holds the exit until velmd stopped, `check_caller` lets
+   only the main window call `velm:*`, and the three events go only to the main window. The renderer allow-list is
+   `codebot_velm_host::RENDERER_METHODS` (a core test compares them). `/velm/` is served from the renderer's public
+   folder (`web/vite.config.ts` `publicDir`), not from `VelmHost::web_dir()`.
+4. Done: Electron main: `rustVelmForApp` (`src/main/rust-bridge/index.ts`) in `application-services.ts`, first in the
+   quit order (`TEARDOWN_ORDER.velm`, limit 9.5 s); IPC handlers for the eight renderer methods
+   (`src/main/ipc/velm-handlers.ts`, main frame of the main window only); the bundle at `codebot-app://app/velm/` from
+   the renderer's public folder (`scripts/stage-velm-web.ts`).
+5. Done: the main frame keeps the app CSP; a trusted `/velm/` subframe gets the Velm policy (`connect-src` with
+   `http://127.0.0.1:*`, `'wasm-unsafe-eval'`, `frame-ancestors 'self'`), and the app protocol sends it with Velm HTML
+   (`src/main/content-security-policy.ts`, `session-configuration.ts`).
+6. Done: contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`, group `velm`
+   in `src/preload/index.ts`.
+
+## Start race (fixed by CORE3, 2026-12-09)
+- Before: an agent tool call (`velm:tools.call`) could start velmd before the app sent its folders, so velmd ran in a
+  folder that the host guessed. Now a start waits until the first `velm:configure`, unless `CODEBOT_USER_DATA` or
+  `CODEBOT_VELM_DATA_DIR` names the folder (`settings.rs` `awaits_app`, `waits_for_app`). While it waits, the state is
+  `starting` with the problem `VELM_UNAVAILABLE` "Velm is waiting for the app to give its data folder."
+  (`supervisor.rs` `held_start`, `WAITING_FOR_APP`); callers wait within their own time limits, and `velm:stop` ends
+  the wait.
+- Before: a second host on the same folder could remove `runtime.json` of the host that runs. Now only the process that
+  holds the folder lock removes it (`release()`).
+- Tests: `tests/supervisor_fake.rs` `a_start_waits_for_the_apps_folders`, `a_held_start_says_why_it_waits_and_stop_ends_it`;
+  `settings::tests::starts_wait_for_the_app_unless_the_environment_names_the_folder`. A mutation check showed that the
+  tests catch both bugs.
 
 ## Packaging (for CORE2's `scripts/stage-rust-binaries.ts`)
 - velmd is built in the Velm repo, not in this workspace: `cargo build -p velmd --release` there (locally
@@ -165,7 +179,10 @@ Velm clone (`/Users/omerbisen/Developer/velm`).
   `CODEBOT_VELM` packaging is wanted; `--require` should then insist on both. Linux packages skip both.
 
 ## Open problems / next steps
-- Wiring is not done (requests above): no core registration, no IPC handlers, no `/velm/` route, no quit hook yet.
+- Wiring is done (above), but Velm was never tried in the real Electron or Tauri app (no builds on this computer).
+- The Velm web client and velmd need the embed commits of the Velm repository (web `embed.js`, velmd sidecar mode).
+  They are only on the local branch `velm-embed` of `/Users/omerbisen/Developer/velm`; `origin/main` (06ee2815) does not
+  have them. Push them before a release sets `CODEBOT_VELM_RELEASE=1` and `VELM_REF`.
 - `tauri://localhost`: Velm refuses to embed when `location.origin` is `"null"` (protocol.md "Unverified"); to be
   checked in the Tauri shell.
 - VB (velmd): after the app dies, velmd's stdout/stderr pipes are closed; `say()` uses `eprintln!`, which panics on a

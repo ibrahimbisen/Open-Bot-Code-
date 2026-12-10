@@ -143,6 +143,36 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   (`toISOString` of an invalid Date), Rust "The schedule has no occurrence within the next five years.".
 - Test: `qa-workflows-schedule.test.ts` "the error text at the end of the date range" (`it.fails`).
 
+## Fixes (REV-WT, 2026-12-09)
+
+The marks are gone from the tests of every fixed bug (Rust `#[ignore]`, vitest `it.fails`); the tests pass.
+
+- #1: the schedule no longer uses chrono-tz. `crates/workflows/src/zone.rs` resolves a name the V8 way and takes the
+  rules from jiff (the system tz database on macOS and Linux, jiff's bundled 2026f copy on Windows). schedule.rs,
+  local_time.rs and `jsdate` use it. `chrono_tz_offsets_match_v8_2025_to_2031` stays ignored: it checks the chrono-tz
+  crate, which no product code uses now. Its replacement, `crates/workflows/tests/zone.rs`
+  `offsets_match_v8_2025_to_2031`, replays the same `tests/qa/tz-offsets.json` through `Zone` and passes. This Mac has
+  tzdata 2026f, one release newer than the recording: Cuba stays on daylight time (-04) through the winter of 2026-27
+  there, so America/Havana differs from V8 (2026e) from 2026-11-01 to 2027-03-14 and Rust follows the newer rule. The
+  test accepts either offset in that window.
+- #2: `zone.rs` holds the V8 name list (`crates/workflows/data/v8-time-zones.txt`, 638 names with their canonical
+  form, recorded from Electron 45 by `tests/ts/record-zone-names.cjs`), the ICU-only names (ACT, AET, US/Pacific-New,
+  ...), the 13 SystemV zones with their POSIX rules, and the ECMA-402 offset zones (also with U+2212). Team `tz.rs`
+  uses the same code (`codebot-team` depends on `codebot-workflows` now). `tz-names.json` was re-recorded with
+  Electron (1874 names). One difference to note: Electron 45 accepts `Factory` and node 24 refuses it; both sides here
+  refuse it (`zone::REFUSED`), as `time_zone_names_both_refuse` expects.
+- #3: `parse_js_date` is `jsdate::parse_local`: the full V8 `Date.parse` (ISO first, then the legacy parser), local
+  time through the computer's zone with ICU's rule for gaps and repeats, the +10 day check, TimeClip.
+- #4: `workflows-probe` writes U+2028 and U+2029 as `\u2028` and `\u2029`, and `RustWorkflowsClient` ends lines at
+  "\n" only. The `db-sync.ts` part belongs to the DB stream.
+- #5: `zoned_parts` throws "Invalid time value" past 8.64e15, like `toISOString`.
+- #6: one `js_trim` (`codebot_team::js`) in `auth.rs` (the limit key), `host.rs` (`string_field`, headers),
+  `support.rs`, `store.rs`; `project.rs` and `nodes.rs` use `graph::js_trim`.
+- #7: `is_empty_stored_file` uses `js_trim`. #8: the message names the file (`StoreIo::describe`).
+- #10: `unquote` slices only after both ends are known one-byte quotes. The probe also answers a panic with -32603
+  "The endpoint panicked." instead of exiting.
+- #9 (services, TypeScript) is routed to SVC2 in `integration-health.md`.
+
 ## Judged solid (tests pass)
 
 - DST logic of the schedule: daily, hourly, every-n, custom cron, once and collapse across spring/fall changes in 14

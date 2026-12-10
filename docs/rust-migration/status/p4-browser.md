@@ -1,5 +1,55 @@
 # p4-browser status (S3 browser port), updated 2026-12-09 (worker BR: evaluate options, Windows/Linux launch, DbStores over the main db, default Chrome root and discovery in the app launch, HTTP sign-in and sign-in import for hosted tabs; the WIP round-13 pieces verified)
 
+## REV-BD polish round (2026-12-09): browser choice, browser life cycle, QA fixes
+Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off); with the flags off nothing below runs.
+- **Which browser (manager decision, pending the user's confirmation; settings below):** `download.rs` has
+  `BrowserKind {Brave, Chrome, Edge, Chromium}`, `DEFAULT_ORDER` (Brave, Chrome, Edge, Chromium), `parse_order(text)`,
+  `browser_candidates(os, kind, env)` for macOS (`/Applications`, `~/Applications`), Windows (`PROGRAMFILES`,
+  `PROGRAMFILES(X86)`, `LOCALAPPDATA`) and Linux (`PATH` names, then `/opt/...`; Snap/Flatpak launchers are skipped by
+  `confined_launcher`), `find_installed(order)`. New `choose_browser` order: explicit `chromePath` > installed browser
+  (`systemChrome:true`, order `browserOrder`) > the browser downloaded before under `chromeRoot` (Chrome Headless Shell,
+  or an older pinned Chrome for Testing) > a download only with `download:true` > `NO_BROWSER`. The app never sends
+  `download:true`: when no browser is found at start, that session keeps the Electron browser (start is not held up)
+  and the person is asked in the background (Electron message box, "Download" / "Not now"; a "Not now" is kept 30 days
+  in `<userData>/browser-download-offer.json`); only a "Download" calls the new host method `downloadBrowser` (Chrome Headless Shell of the pinned release, `browser.download` progress events). The Headless Shell
+  zips have no recorded SHA-256 yet (no external sites in this round): the first download over HTTPS records its hash
+  next to the install and later downloads must match it; record the real pins with `fetch --record` on each platform.
+  Host error code `NO_BROWSER` (main.rs); `RustBrowserHost.openTab` asks the `onNoBrowser` hook once and retries.
+  Settings: `CODEBOT_BROWSER_ORDER` (e.g. `chrome,edge`), `CODEBOT_CHROME_PATH`, `CODEBOT_CHROME_ROOT`,
+  `CODEBOT_CHROME_DOWNLOAD=0` (never offer the download).
+- **Own profile only:** `download::is_personal_profile` refuses (at `launch`) any profile folder that is, or is inside, a
+  default profile of the person's Chrome (also Beta/Dev/Canary), Brave, Edge or Chromium on macOS, Windows or Linux
+  (case-insensitive on macOS/Windows; links resolved). The app's profile stays `<userData>/codebot-rust-browser`.
+- **Life cycle in the host (`host.rs`):** `launch` stores its parameters; with `lazy:true` (the app sends it) no browser
+  starts until the first `openTab` (`ensure_browser`, one start at a time under a start lock). `browserIdleCloseMs`
+  (app: `CODEBOT_BROWSER_IDLE_MINUTES`, default 5, 0 = never) closes the whole browser when it has had no tab, no tab
+  being opened and no running download for that long; the next tab starts it again. A browser that ends on its own
+  (crash, killed) is seen through its DevTools connection (`Browser::gone`) and cleaned up (tabs, screencasts,
+  recorder, relay, watchers). Events: `browser.started {pid, product}`, `exited {reason: idle|crashed|closed}`.
+  `tabs`/`downloads` answer `[]` while launched but not running. A start that fails half way leaves nothing running
+  (before, a failed identity/location step left the browser running). A tab that closes on its own leaves the host's tab
+  list (it kept the idle close from ever happening).
+- **TS side:** the app's host is `new RustBrowserHost(binary, {restart: true})` (a dead host is replaced, its browser's
+  process group is killed, the last `launch` runs again; listeners get `exited {reason: "host"}`). Signals-only mode
+  detaches all tabs on `exited`; pages mode (`BrowserHost.rustHostEvent`) gives each hosted agent tab a new host tab and
+  reloads it on next use (Electron crash parity: not for tabs with a card, a secret, a take-over or user control; not
+  after 3 browser ends in a minute). `RustTabSignals.detachAll/forgetPushed`. A `BUSY` reply is sent again (20 ms
+  doubling to 500 ms, about 60 s): the host runs 16 requests at once and the TS engine has no limit.
+- **Privacy fixes:** hosted dialog texts are scrubbed like the Electron engine (`BrowserHost.dialogText`: card scrub +
+  `redactText`, 2,000 chars) for the agent state and the live pane; hosted snapshot/page status title and URL (QA 8, 9).
+- **QA-BD bugs fixed here:** 6 (lone surrogate: `line_json.rs`, reply `BAD_REQUEST` with the id), 7 (host death), 8, 9,
+  10 (scrub boundary = `\p{L}\p{N}`). Details: `qa-browser-db.md` "Fixes (REV-BD)".
+- **Tests:** `download.rs` unit tests (order and candidates per OS, choice rules, Headless Shell pins, personal profile
+  roots, Snap launcher), new `tests/lifecycle.rs` (lazy start, idle close and restart, crash detection and restart,
+  `NO_BROWSER`, own-profile refusal; real test Chrome), `browser-signals.test.ts` (parameters, idle minutes, download
+  offer: once at a time, "Not now" kept 30 days, off switch, failure; no browser and no "yes" keeps the Electron
+  browser; `detachAll`), `browser.test.ts` (`BUSY` retry), the un-ignored QA tests. Test defaults: the stale
+  `/Users/ibrahimbisen/CodeBot/browser-spike` root in `tests/common.rs` and the `*-chrome.test.ts` files is now
+  `CB_BROWSER_ROOT`, else `~/Developer/browser-test-root`.
+- **Left / for the user:** confirm the browser order and the download prompt; record Headless Shell SHA-256 pins;
+  `--remote-debugging-port=0` lets any local process reach the agents' browser on 127.0.0.1 (a pipe transport would
+  close that; not changed); host error texts are not card-scrubbed before they reach TS (TS adds `redactText`).
+
 ## BR round (2026-12-09, worker BR): what was done, how to test
 Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off; the pages flag stays off). The two WIP commits (`rust: WIP (paused, untested)`) were verified, not rewritten:
 - **Round-13 pieces verified against a real Chrome (test Chrome 158.0.8127.107):** secure typing / password fill, download limits (4 active, size limit, `cancelDownload`), history clear after a card page or secret document, remote-viewer extras (cursor shape, page copy, dialogs, viewport restore). `browser-secret-chrome`, `browser-downloads-chrome`, `browser-viewer-chrome`, `browser-wait-chrome` (13 tests) pass; two fake-host tests were stale and are fixed (`browser-card.test.ts`: hosted secure typing is no longer refused; `browser-views.test.ts`: the fake host needed `viewportGet`/`viewportClear`). Biome: the two lint errors left by the WIP in `browser-rust-pages.ts` (floating promise, type assertion) are fixed; one clippy `collapsible_if` in `tab.rs` fixed.

@@ -52,7 +52,10 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - Handshake (`velm-frame.ts`, `velm-embed-protocol.ts`): a message is read only when `event.source` is the
   iframe's window, `event.origin === location.origin`, the origin is not `"null"`, and `protocol === 1`. Every
   field is checked; unknown types are dropped. Posts use the exact own origin, never `"*"`.
-  - `velm:hello` -> `velm:init {token, apiBase, theme, colors, font}` (every hello is answered).
+  - `velm:hello` -> `velm:init {token, apiBase, theme, colors, font, clock}` (every hello is answered). `clock` is
+    `"12"` or `"24"`: the app's own clock (`useText().format.hour12`: on macOS the system's 12/24-hour switch through
+    the app's hour cycle, elsewhere the default of the app's locale). Left out when unknown, so Velm follows its
+    language. Velm shows it in History (`<html data-velm-clock>`, VG).
   - `velm:ready` -> the page is live: the cover goes away and the iframe shows (fade).
   - velmd restarted (new `generation` in `velm:changed`) -> `velm:init` again with the new port and token.
   - OBC theme change (attributes `data-codebot-color-scheme`, `data-codebot-palette`, `style`, `class` on
@@ -65,7 +68,7 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     (a palette writes `raised` as `color-mix()`, a native token is `rgba()`) are resolved by the web view and sent
     as `#rrggbb` or `#rrggbbaa`. A token that is missing or not a color is left out (Velm keeps its own value),
     and a font value that is not a valid `font-family` list, or holds `url(`, `;`, braces or angle brackets, is
-    not sent.
+    not sent. Every `velm:set-theme` carries `clock` too, and a change of the app's clock alone sends one.
   - `velm:open-board {id}` for boards that other features ask for while the page runs.
   - `velm:flush {id}` -> `velm:flushed {id, unsaved}` (6 s limit) for velmd stops and before a reload.
   - `velm:open-link {url}` (http and https only) -> the system browser (`openUrl`).
@@ -82,8 +85,13 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     makes Velm connect again, as `shell.js` does on a repeated init), `init-timeout`, `internal`, or the iframe left
     `/velm/`. "Reload Velm". A later `velm:ready` (Velm sends it again when it recovers) removes the cover.
   - While velmd restarts under a live board: the board stays usable and the header shows "Connecting again".
-- "Reload Velm" (header, or the covers above): pushes edits first (`velm:flush`, 3 s), then makes a new iframe.
-  A board that was asked for but had not opened yet is kept for the new iframe.
+- "Reload Velm" (header, or the covers above): a page that was ready pushes its edits first (`velm:flush`, 3 s),
+  also while it shows an error (before, a page with an error was reloaded without a flush), and the button shows
+  busy meanwhile. Then a new iframe. A board that was asked for but had not opened yet is kept for the new iframe.
+  Before velmd stops (restart, quit), the same: a page that was ready is asked to flush, also with an error showing.
+- Deep link from chat: the agent tool `velm_open_board` (velm-tools.md) calls the core's `velm:open-board`, whose
+  `velm:open-requested` event opens this tab with the board (`useVelmHostEvents`), also from another page of the
+  app.
 
 ## How `/velm/` is served
 - Stage the Velm web client: `bun scripts/stage-velm-web.ts` (options: `--source <dir>`, else
@@ -126,7 +134,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
    the renderer output holds `/velm/`, and the separate `<resources>/velm-web` copy in VC's packaging note is not
    needed. A `package.json` script would help: `"velm:stage": "bun scripts/stage-velm-web.ts"`.
 5. Owners of chat and project UI: to open a board from there, call `useVelmActions().openBoard(id, button)` or
-   `.newBoard(title, button)`.
+   `.newBoard(title, button)`. Agents can already show a board (`velm_open_board`); a clickable board link inside a
+   chat message would need the chat's link handler to call `openBoard(id, anchor)` for a Velm board address.
 6. Owner of `knip.config.ts`: add `ignore: ["src/renderer/public/velm/**"]` to the root workspace (or the line
    `src/renderer/public/velm/` to the root `.gitignore`). knip 6.42 does not read the stage's own `.gitignore`
    (it walks only into workspace folders and their parents), so a local `knip:check` after a stage reports
@@ -170,5 +179,7 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   tokens, an unsafe font, live changes of mode and `raised`), `VelmPageView.test.tsx` (states and actions),
   `velm-actions.dom.test.ts` (open and new board, failure, hidden cases), `scripts/stage-velm-web.test.ts` (what
   is copied, manifest, refusals, clean).
+- REV-VOBC added: the clock in `velm:init` and `velm:set-theme` (also when only the clock changes, and left out when
+  unknown), flush before a reload and before a velmd stop while the page shows an error, the busy reload button.
 - Run: `bun run test:desktop -- src/renderer/src/features/velm scripts/stage-velm-web.test.ts` (Node 24 first on
-  PATH): 8 files, 64 tests pass. `bun run typecheck:renderer` passes; biome is clean on these files.
+  PATH). Last run: see the end of this file.
