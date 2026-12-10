@@ -38,12 +38,13 @@ messaging lanes, waits, message pins, their renderer channels, engine host ports
   the receipt of `db:channels.markRead` keeps the stored channel; TS keeps the decoded one.
 - `cargo test -p codebot-agent-host --offline --test agent_tasks`: replays `tests/fixtures/agent-tasks.json`
   (`tools/record-agent-tasks.ts`; 8 scenarios; out of `tests/pending` in commit `997755756`). It reports the first
-  difference of each scenario. Passes 3 of 3 runs (2026-12-10 04:45). One known difference is listed in the test (`KNOWN_DIFFERENCES`: "races" step 2, the close that yields at the drain round trip;
-  filed for AGENT-ENGINES, `integration-health.md` 2026-12-10 04:25 item 11); the rest of that scenario is not checked
-  until it is fixed.
-- `cargo test -p codebot-agent-host --offline --lib`: 186 pass; 2 fail in other parts' tests (item 10). `--test
-  engine_ports` passes.
-- Clippy: `cargo clippy -p codebot-agent-host --offline --all-targets --no-deps -- -D warnings` passes.
+  difference of each scenario. All 8 scenarios equal since `671e947e6` (the "races" close no longer yields at the
+  drain queue); `KNOWN_DIFFERENCES` is empty.
+- Run 13 (2026-12-10 05:25, after `671e947e6`): `channel_store` and `engine_ports` pass; `agent_tasks` passes in runs
+  1 and 3 (run 2 did not compile: another stream's unfinished `lifecycle/removal.rs`); `--lib` 192 pass, 2 fail in
+  other parts' tests (`ports::tests::an_answer_that_waits_...`, `service::tests::the_installed_host_answers_...`).
+- Clippy (`--all-targets --no-deps -- -D warnings`): no finding in AGENT-TASKS files; it fails on
+  `providers/acp_client.rs:56` (`type_complexity`, AGENT-PROV).
 - Re-record: `$OBC/tools/heavy.sh bun crates/agent-host/tools/record-<name>.ts` from the repo root; never edit a
   fixture by hand. The agent-tasks recorder keeps the harness steps (`HARNESS_OPS`: ensureThread, seed,
   setActiveTurn, restart) off the fake id counter, so the task ids (t1, t2, ...) count the same as on Rust.
@@ -54,22 +55,35 @@ messaging lanes, waits, message pins, their renderer channels, engine host ports
 
 ## Next steps, in order
 
-1. Fix the "races" known difference when AGENT-ENGINES gives a non-waiting `endPlanContinuation`, then remove it from
-   `KNOWN_DIFFERENCES` (the test cannot tell when it is gone: run it with `-- --nocapture` and look for "known
-   difference").
-2. Channel dispatch: `ChannelService.message` and `publish` (hooks `changed`, `queueHoldChanged`), then
-   `note_model_switch`, `removeDeletedMembers`, wake/prepare/accepted/event/tool/steer, the other `agent:channels:*`
-   channels, the `channels.*` ports, `requeueChannelDelivery`, `keepChannelDelivery`, `channels.contextCompacted`.
-3. Lanes: the `useMessagingLane` probe (not an own-chat link and a provider with `concurrentTurns`),
-   `MessagingThreads` (`src/backend/messaging/messaging-threads.ts`, 1077 lines), the `messaging.*` ports,
-   `deliverySettled`, `deleteForAgent`.
-4. Switch the `threads/deps.rs` stubs (identity, reader, reads, routines) to the real parts and re-record the
-   agent-tasks fixture (AGENT-STORE's request in `agent-host.md`).
-5. `deps::forget_execution_thread` parts (owners from RT-WIRE3).
+The manager's order (2026-12-10 05:10): (1) races, (2) channel dispatch and `agent:channels:list`, (3) messaging lanes
+with MSG3's engine handle, (4) the `threads/deps.rs` stand-ins to the real parts as they land, (5) replay tests of the
+mailbox and folder hooks, (6) a Rust `markdownPreviewText`. One line per slice; each slice is one commit.
 
+1. Done (`671e947e6`): races. `deps::end_plan_continuation` runs at once (see `deps.rs`); `KNOWN_DIFFERENCES` is empty.
+2. Channel dispatch, slices:
+   a. State (`#deletedChannels`, `#activeAssignments`, the per-channel command queue `#serialize`), `publish` with the
+      hooks `changed` and `queueHoldChanged`, the message builder, `committed`, `handoffTargets`, `postNote`,
+      `setFolders`, `noteModelSwitch`, `removeDeletedMembers`, `restoreDeliveryLinks`. Parity: the channel-store
+      recorder with the real TS `MailboxStore` and a log of every hook call per step.
+   b. `apply`: `read`, `archive`/`restore`, `save`, `send`, ... with `interruptTasks`; `setImage`, `deleteMessage`,
+      `deleteHistory`, `clearContext`, `deleteChannel`; the channels `agent:channels:command`, `delete`,
+      `delete-message`, `set-image`, `clear-context`, `delete-history` (added to `METHODS` only when every command
+      type works or fails with not-ready).
+   c. `wake` and the assignment pump, the `channels.*` drain ports (`prepare`, `accepted`, `delta`, `sendsDelta`,
+      `deliveryFailed`, `deliveryUncertain`, `resumesAfterSubtasks`), `event`, `tool`, `steer`,
+      `requeueChannelDelivery`, `keepChannelDelivery`, `contextCompacted`.
+   d. `agent:channels:list` with item 6.
+3. Lanes: the `useMessagingLane` probe (not an own-chat link and a provider with `concurrentTurns`),
+   `MessagingThreads` (`src/backend/messaging/messaging-threads.ts`), the `messaging.*` ports, `deliverySettled`,
+   `deleteForAgent`; read and post through MSG3's `channels::messaging::app(context).engine()` (a host port: the
+   agent host does not link the core).
+4. The `threads/deps.rs` stand-ins: the mailbox (`crate::mailbox` has landed), identity, reader, reads, routines;
+   re-record the agent-tasks fixture after.
+5. Replays of the mailbox hooks (`set_task_open`, `set_channel_assignment`, `set_thread_requests_changed`) and of the
+   folder hook of `channels::register`.
+6. `markdownPreviewText` (`packages/contracts/src/markdown-preview-text.ts`, `marked` 18 with GFM, breaks, chat math
+   and chat tags) in `channels/`, with a recorded corpus; `fancy-regex` asked for (integration-health 05:20 item 2).
 ## Open problems
 
-- `agent:channels:list` needs a Rust `markdownPreviewText` (the `marked` lexer with the chat extensions); no
-  markdown crate offline. Request: `integration-health.md` 2026-12-10 04:25 item 6.
 - `agent:channels:compact-availability` needs `fixedContextCompaction(provider)` in Rust (AGENT-PROV).
 - `use_task_runs_in_provider` of the mailbox is set by the turns part in TS (`turn-lifecycle.ts:539`), not here.

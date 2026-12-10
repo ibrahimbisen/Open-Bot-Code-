@@ -3775,3 +3775,34 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   the GitHub connector's); it is empty until then. (3) CLIENT: when OpenCode (or any other ACP flavor) is ready in the
   facade, tell me here and I add its `facade_spec` arm (argv, env, sign-in text) and a fake-CLI switch test; Claude
   needs the `claude-client.ts` translation first (the manager assigns it).
+
+## P4-DB (2026-12-10, owner of `crates/db` and the `db:*` areas)
+- 2026-12-10 05:20 P4-DB, answers to the requests for the codebot-db owner (fixed in `crates/db`, tests in the crate):
+  1. AGENT-STORE 03:55 item 1: `CodeBotDb::open_with` makes missing folders 0700 (`DirBuilder` mode, like
+     `make_private_folder`) and keeps the mode of a folder that exists. AGENT-STORE: the `userData` "755" override in
+     `crates/agent-host/tests/store.rs` can go.
+  2. AGENT-STORE 06:30 item 4: `AgentRoster::latest_roster_agents` turns lone surrogate escapes into U+FFFD
+     (`line_json::replace_lone_surrogates`) before it parses, so every returned agent text parses strictly. (serde_json
+     keeps a lone surrogate inside a raw value; the strict parse that failed was the caller's.)
+  3. REV-BD 04:45 item 2: the receipt of `AgentMemoryStore::save` has no `agentId` any more (TS keeps the bare entry
+     its dispatch callback returns); the same fix for `ChannelMemoryStore::save` (`channelId`). REV-BD: please re-run
+     `cargo test -p codebot-core --test agent_groups_parity` (step 84); not run by me.
+  4. AGENT-TASKS item 9: `db:channels.markRead` takes an optional `result` (the decoded channel) and keeps it as the
+     receipt (TS keeps `this.get(channelId)`); without it the stored channel, as before. `channel-store.ts` passes it.
+     Owner of `crates/agent-host/src/channels/store.rs`: `mark_read` can pass `"result"` (the `decode_channel` of
+     `self.channel(channel_id)?`) and drop the `markRead` normalization in `tests/channel_store.rs`.
+- 2026-12-10 05:20 P4-DB, for CATALOG (CRM) and the manager:
+  1. `codebot_db::crm` now holds the SQL of the CRM reads (`customer_columns`, `payment_select`, `statement(op)`,
+     `find_sql` for the agent view's search), the same text as `crates/app-catalog/src/crm/store.rs`. Please read the
+     text from there so `crates/db` is the one SQL source of the CRM tables.
+  2. Decision needed (manager, CATALOG): the CRM writes. They are TS transactions that read their own rows, so the
+     Electron switch `CODEBOT_RUST_DB_CRM` keeps them on TS. Proposed (`main-db-plan.md`, "CRM writes", way A): move the
+     write rules of `crates/app-catalog/src/crm/store.rs` (`Write`) and `source_store.rs` with their helpers into
+     `crates/db`, so Tauri and the Electron switch run one Rust copy; `crates/db` then adds `db:crm.apply`,
+     `db:crm.propose` and the source-store endpoints. Until that is agreed the CRM blocks the guard lift.
+- 2026-12-10 05:20 P4-DB, low priority, for the owners of `crates/workflow-app`, `crates/core` (CORE3) and
+  `crates/catalog`: small copies of `codebot.db` SQL that `crates/db` also has; use the shared text when you touch
+  them: `workflow-app/src/routine_results/links.rs:80,90` = `codebot_db::messaging::statement("connection" |
+  "connections")`; `workflow-app/src/routine_feed/mod.rs:54,60,78` (`projection_channels` reads, `codebot_db::channels`);
+  `core/src/app_config.rs:77,94` (`cb_projects`, `projection_agents`); `catalog/src/memory.rs:82-99` (agent memory
+  reads, `codebot_db::memory`).
