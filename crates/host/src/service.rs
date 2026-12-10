@@ -1,0 +1,1584 @@
+//! `HostService` of `src/main/host-service.ts`: the Team host of this computer, its status and the owner's actions on
+//! it (configure, identity, key rotation, start, stop, members, invites, sessions, remote control policy, locked
+//! screen access). The parts of the TS class that other streams own are ports (`crate::ports`); the account and its
+//! host calls are the shared account of `codebot_app_services` (AUTH), read at each call.
+//!
+//! Errors are the TS failures: every `RemoteWorkflowError` reaches the renderer as its `cause` (`runCauseEffect`), so
+//! a [`HostError`] here is that cause (an `AuthApiError` of the account, a `TeamStoreError`, a plain `Error` with an
+//! app text, ...).
+//!
+//! Events: every status change publishes `changed` (`[HostStatus]`) on `AppServices::host_events()` and calls the
+//! `on_status` listener (the app sends `host:event` with it), in the order of the TS `emit` calls.
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use codebot_app_services::{AppServices, ServiceError};
+use codebot_servers::invite;
+use codebot_team::auth::TeamRole;
+use codebot_team::js::js_trim;
+use codebot_team::store::{
+    AvatarImage, CentralUser, MemberSummary, RemoteDirectoryMember, SharedTeamStore, TeamIdentity, iso_from_ms,
+};
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, Shared};
+use serde_json::{Map, Value, json};
+
+use crate::error::HostError;
+use crate::ports::{
+    BrowserControl, ControlHolder, LockedScreenAccess, MemberStores, RemoteScreen, TeamApi, WebRtcGateway,
+};
+use crate::preference::PreferenceStore;
+use crate::remote_control::default_policy;
+use crate::status::{HostPhase, HostStatus, StatusPatch, identity_logo_url, initial_host_status};
+use crate::texts::text;
+
+pub type HostResult<T> = Result<T, HostError>;
+
+/// The options of `HostServiceOptions` that are plain values.
+#[derive(Debug, Clone, Default)]
+pub struct HostOptions {
+    /// `unattended` (false in the app).
+    pub unattended: bool,
+    /// `localDevelopmentHost` (`developmentRemoteRole === "host"`; false in the app).
+    pub local_development_host: bool,
+    /// `passwordOwner` (`localServerChild !== null`; false in the app).
+    pub password_owner: bool,
+}
+
+/// The ports of the host.
+pub struct HostPorts {
+    pub screen: Arc<dyn RemoteScreen>,
+    pub api: Arc<dyn TeamApi>,
+    pub webrtc: Option<Arc<dyn WebRtcGateway>>,
+    pub browser: Arc<dyn BrowserControl>,
+    pub locked: Option<Arc<dyn LockedScreenAccess>>,
+    pub members: Arc<dyn MemberStores>,
+}
+
+/// Called with every new status (the app sends it as `host:event`).
+pub type StatusListener = Arc<dyn Fn(&Value) + Send + Sync>;
+
+pub struct HostConfig {
+    pub store: SharedTeamStore,
+    pub services: AppServices,
+    pub policy: Option<PreferenceStore>,
+    pub ports: HostPorts,
+    pub options: HostOptions,
+    pub on_status: Option<StatusListener>,
+}
+
+type StartFuture = Shared<BoxFuture<'static, HostResult<Value>>>;
+
+struct State {
+    status: HostStatus,
+    runtime_generation: u64,
+    web_rtc_online: bool,
+    unreached_signal_url: Option<String>,
+    /// `#boundAccountId`: `None` is `undefined`, `Some(None)` is `null`.
+    bound_account_id: Option<Option<String>>,
+    /// `#startOperation`, with its number (a finished operation clears only itself).
+    start_operation: Option<(u64, StartFuture)>,
+    shutdown: Option<Shared<BoxFuture<'static, HostResult<()>>>>,
+}
+
+pub struct HostService {
+    store: SharedTeamStore,
+    services: AppServices,
+    policy: Option<PreferenceStore>,
+    ports: HostPorts,
+    options: HostOptions,
+    on_status: Option<StatusListener>,
+    state: Mutex<State>,
+    host_key_lock: tokio::sync::Mutex<()>,
+    member_writes: tokio::sync::Mutex<()>,
+    start_numbers: AtomicU64,
+    operations: AtomicUsize,
+    operations_done: tokio::sync::Notify,
+    control_plane_url: tokio::sync::OnceCell<Option<String>>,
+}
+
+/// An operation of `#provide`: counted until it ends, so `shutdown` waits for it.
+struct Operation<'a>(&'a HostService);
+
+impl Drop for Operation<'_> {
+    fn drop(&mut self) {
+        if self.0.operations.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.0.operations_done.notify_waiters();
+        }
+    }
+}
+
+/// A failure of the shared account (`CentralAuthOperationError.cause`): its text, its reference, and the code of an
+/// `AuthApiError` (`http/<status>/<code>`), which `isOwnerChangedRefusal` and `isHostRemovedRefusal` read.
+pub fn from_service(error: ServiceError) -> HostError {
+    let mut failure = HostError::plain(error.message);
+    if let Some(reference) = error.reference {
+        let mut parts = reference.split('/');
+        if parts.next() == Some("http") {
+            failure.status = parts.next().and_then(|status| status.parse().ok());
+            failure.code = parts.next().map(str::to_string);
+        }
+        failure.reference = Some(reference);
+    }
+    failure
+}
+
+/// `CentralAuthUser` of the account's JSON.
+pub fn central_user(value: &Value) -> Option<CentralUser> {
+    let text = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
+    Some(CentralUser {
+        id: text("id")?,
+        email: text("email")?,
+        name: text("name"),
+        avatar_url: text("avatarUrl"),
+        chat_color: value.get("chatColor").map(|color| color.as_str().map(str::to_string)),
+    })
+}
+
+/// `RemoteMemberRecord` (`decodeRemoteMember`) as the store's directory member.
+fn directory_member(value: &Value) -> Option<RemoteDirectoryMember> {
+    let text = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
+    Some(RemoteDirectoryMember {
+        membership_id: text("membershipId")?,
+        email: text("email")?,
+        name: text("name"),
+        avatar_url: text("avatarUrl"),
+        chat_color: value.get("chatColor").map(|color| color.as_str().map(str::to_string)),
+        role: role_of(value.get("role")?.as_str()?)?,
+        active: value.get("status").and_then(Value::as_str) == Some("active"),
+        created_at: value.get("createdAt").and_then(Value::as_f64)?,
+    })
+}
+
+fn role_of(role: &str) -> Option<TeamRole> {
+    serde_json::from_value(Value::String(role.to_string())).ok()
+}
+
+fn role_text(role: TeamRole) -> String {
+    serde_json::to_value(role).ok().and_then(|value| value.as_str().map(str::to_string)).unwrap_or_default()
+}
+
+/// `new Date(ms).toISOString()`.
+pub fn iso_of(ms: f64) -> HostResult<String> {
+    if !ms.is_finite() || ms.abs() > 8.64e15 {
+        return Err(HostError { name: "RangeError".into(), ..HostError::plain("Invalid time value") });
+    }
+    Ok(iso_from_ms(ms.trunc() as i64))
+}
+
+/// `isAvatarColor(value)`.
+fn is_avatar_color(value: Option<&str>) -> bool {
+    value.is_some_and(codebot_team::store::is_avatar_color)
+}
+
+fn member_name(member: &MemberSummary) -> String {
+    let trimmed = member.name.as_deref().map(js_trim).unwrap_or_default();
+    if trimmed.is_empty() { member.username.clone() } else { trimmed.to_string() }
+}
+
+/// `serverAuditName(id, name)` (the name cut to 200 UTF-16 units).
+fn audit_name(member: &MemberSummary) -> Value {
+    let name = member_name(member);
+    let mut cut = String::new();
+    let mut units = 0;
+    for character in name.chars() {
+        if units + character.len_utf16() > 200 {
+            break;
+        }
+        units += character.len_utf16();
+        cut.push(character);
+    }
+    json!({ "id": member.id, "name": cut })
+}
+
+/// `memberAuditChanges(before, after)`: `[{ change, at? }]` (`at` as an ISO text).
+pub fn member_audit_changes(before: &[MemberSummary], after: &[MemberSummary]) -> Vec<Value> {
+    fn present(members: &[MemberSummary]) -> Vec<&MemberSummary> {
+        let mut list: Vec<&MemberSummary> = Vec::new();
+        for member in members.iter().filter(|member| !member.disabled) {
+            match list.iter().position(|kept| kept.id == member.id) {
+                Some(index) => list[index] = member,
+                None => list.push(member),
+            }
+        }
+        list
+    }
+    let known = |id: &str| before.iter().any(|member| member.id == id);
+    let old = present(before);
+    let next = present(after);
+    let mut changes = Vec::new();
+    for member in &next {
+        if member.role == TeamRole::Owner {
+            continue;
+        }
+        match old.iter().find(|previous| previous.id == member.id) {
+            None => {
+                let mut entry = Map::new();
+                entry.insert(
+                    "change".into(),
+                    json!({ "kind": "member-joined", "member": audit_name(member), "role": role_text(member.role) }),
+                );
+                if !known(&member.id)
+                    && let Some(at) = codebot_team::jsdate::parse(&member.created_at)
+                {
+                    entry.insert("at".into(), Value::String(iso_from_ms(at as i64)));
+                }
+                changes.push(Value::Object(entry));
+            }
+            Some(previous) if previous.role != TeamRole::Owner && previous.role != member.role => {
+                changes.push(json!({ "change": {
+                    "kind": "member-role",
+                    "member": audit_name(member),
+                    "from": role_text(previous.role),
+                    "to": role_text(member.role),
+                } }));
+            }
+            Some(_) => {}
+        }
+    }
+    for member in &old {
+        if member.role != TeamRole::Owner && !next.iter().any(|candidate| candidate.id == member.id) {
+            changes.push(json!({ "change": { "kind": "member-removed", "member": audit_name(member) } }));
+        }
+    }
+    changes
+}
+
+/// `memberChatColorsChanged(before, after)`.
+fn member_chat_colors_changed(before: &[MemberSummary], after: &[MemberSummary]) -> bool {
+    after.iter().any(|member| {
+        let previous = before.iter().find(|candidate| candidate.id == member.id).and_then(|m| m.chat_color.clone());
+        previous != member.chat_color
+    })
+}
+
+/// The actor of an audit (`MemberAuditActor`).
+struct AuditActor {
+    actor: Option<Value>,
+    member_id: String,
+}
+
+impl HostService {
+    pub fn new(config: HostConfig) -> Arc<Self> {
+        let identity = config.store.lock().identity();
+        let status = initial_host_status(identity.as_ref(), config.options.unattended);
+        Arc::new(Self {
+            store: config.store,
+            services: config.services,
+            policy: config.policy,
+            ports: config.ports,
+            options: config.options,
+            on_status: config.on_status,
+            state: Mutex::new(State {
+                status,
+                runtime_generation: 0,
+                web_rtc_online: false,
+                unreached_signal_url: None,
+                bound_account_id: None,
+                start_operation: None,
+                shutdown: None,
+            }),
+            host_key_lock: tokio::sync::Mutex::new(()),
+            member_writes: tokio::sync::Mutex::new(()),
+            start_numbers: AtomicU64::new(0),
+            operations: AtomicUsize::new(0),
+            operations_done: tokio::sync::Notify::new(),
+            control_plane_url: tokio::sync::OnceCell::new(),
+        })
+    }
+
+    pub fn store(&self) -> &SharedTeamStore {
+        &self.store
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn operation(&self) -> Operation<'_> {
+        self.operations.fetch_add(1, Ordering::SeqCst);
+        Operation(self)
+    }
+
+    fn identity(&self) -> Option<TeamIdentity> {
+        self.store.lock().identity()
+    }
+
+    fn configured(&self) -> bool {
+        self.store.lock().configured()
+    }
+
+    fn is_active_host(&self, server_id: &str) -> bool {
+        self.identity().is_some_and(|identity| identity.server_id == server_id)
+    }
+
+    fn assert_still_active_host(&self, server_id: &str) -> HostResult<()> {
+        if self.is_active_host(server_id) { Ok(()) } else { Err(HostError::text("error.host.accountChangedDuringUpdate")) }
+    }
+
+    fn required_owner_member_id(&self) -> HostResult<String> {
+        self.store.lock().owner_member_id().ok_or_else(|| HostError::text("error.host.ownerIdentityUnavailable"))
+    }
+
+    /// `#usesAccountDirectory()`.
+    fn uses_account_directory(&self) -> bool {
+        !self.options.local_development_host
+    }
+
+    /// `remoteControlPlaneUrl` (`centralAuth.resolveApiUrl("/")`, read once as Electron does at its start).
+    async fn control_plane_url(&self) -> Option<String> {
+        self.control_plane_url
+            .get_or_init(|| async { self.services.account().resolve_api_url("/").await.ok() })
+            .await
+            .clone()
+    }
+
+    /// `#remoteInviteApiUrl()`.
+    async fn remote_invite_api_url(&self) -> Option<String> {
+        if !self.uses_account_directory() {
+            return None;
+        }
+        self.control_plane_url().await.filter(|url| !url.is_empty())
+    }
+
+    /// `getSignedInUser()`.
+    pub async fn signed_in_user(&self) -> HostResult<CentralUser> {
+        let value = self.services.account().get_signed_in_user().await.map_err(from_service)?;
+        central_user(&value).ok_or_else(|| HostError::auth(401, "unauthorized", text("error.auth.signInFirst")))
+    }
+
+    /// `#signedInAccountId()`.
+    async fn signed_in_account_id(&self) -> Option<String> {
+        self.signed_in_user().await.ok().map(|user| user.id)
+    }
+
+    // ------------------------------------------------------------------------------------------------- status
+
+    /// `getStatus()`.
+    pub fn get_status(&self) -> HostStatus {
+        let mut status = self.state().status.clone();
+        let capabilities = self.ports.screen.capabilities();
+        status.remote_desktop_ready = capabilities.ready;
+        status.remote_desktop_screen_recording_denied = self.ports.screen.screen_recording_denied();
+        status.remote_desktop_needs_x11_session = self.ports.screen.needs_x11_session();
+        status.remote_desktop_unattended = capabilities.unattended;
+        status.remote_desktop_active_sessions = capabilities.active_sessions;
+        status.remote_desktop_max_sessions = capabilities.max_sessions;
+        status
+    }
+
+    fn status_value(&self) -> Value {
+        self.get_status().to_value()
+    }
+
+    /// `this.emit("changed", this.getStatus())`.
+    fn emit_changed(&self) {
+        let status = self.status_value();
+        // Electron's `forwardHostStatus` sends `host:event` before the `servers:event` that a listener of the hub sends.
+        if let Some(listener) = &self.on_status {
+            listener(&status);
+        }
+        self.services.host_events().publish("changed", &json!([status]));
+    }
+
+    /// `#setStatus(patch)`.
+    fn set_status(&self, patch: StatusPatch) {
+        self.state().status.apply(patch);
+        self.emit_changed();
+    }
+
+    fn reset_status(&self, identity: Option<&TeamIdentity>) {
+        self.state().status = initial_host_status(identity, self.options.unattended);
+        self.emit_changed();
+    }
+
+    // -------------------------------------------------------------------------------------- remote control
+
+    /// `getRemoteControlPolicy()`.
+    pub fn get_remote_control_policy(&self) -> HostResult<Value> {
+        match &self.policy {
+            Some(store) => store.get().map(Value::Object),
+            None => Ok(Value::Object(default_policy())),
+        }
+    }
+
+    /// `setRemoteControlPolicy(policy)`.
+    pub async fn set_remote_control_policy(&self, policy: Map<String, Value>) -> HostResult<Value> {
+        let _operation = self.operation();
+        let Some(store) = &self.policy else { return Err(HostError::text("error.remote.controlUnavailable")) };
+        store.set(policy).map(Value::Object)
+    }
+
+    /// `getLockedScreenAccess()`.
+    pub async fn get_locked_screen_access(&self) -> HostResult<Value> {
+        let Some(access) = &self.ports.locked else {
+            return Ok(json!({ "state": "unsupported", "platform": self.ports.screen.capabilities().platform }));
+        };
+        let status = access.status().await?;
+        self.emit_changed();
+        Ok(status)
+    }
+
+    /// `setLockedScreenAccess({ enabled })`.
+    pub async fn set_locked_screen_access(&self, enabled: bool) -> HostResult<Value> {
+        let Some(access) = &self.ports.locked else {
+            return Err(HostError::text("error.remote.lockedAccessUnsupported"));
+        };
+        if !enabled {
+            self.ports.screen.close_all_sessions().await?;
+        }
+        let status = access.set(enabled).await?;
+        self.emit_changed();
+        Ok(status)
+    }
+
+    /// `stopRemoteControl()`.
+    pub async fn stop_remote_control(&self) -> HostResult<Value> {
+        let _operation = self.operation();
+        self.ports.screen.close_all_sessions().await?;
+        Ok(self.status_value())
+    }
+
+    /// `recheckScreenRecording()`.
+    pub async fn recheck_screen_recording(&self) -> HostResult<Value> {
+        let _operation = self.operation();
+        self.ports.screen.recheck_screen_recording().await?;
+        Ok(self.status_value())
+    }
+
+    // ------------------------------------------------------------------------------------------------ account
+
+    /// `unbindChangedAccount(user)`.
+    pub fn unbind_changed_account(&self, user_id: Option<&str>) {
+        {
+            let mut state = self.state();
+            match &state.bound_account_id {
+                None => return,
+                Some(bound) if bound.as_deref() == user_id => return,
+                Some(_) => {}
+            }
+            if !self.store.lock().configured() {
+                return;
+            }
+            state.runtime_generation += 1;
+            self.store.lock().unbind_active_host();
+            state.status = initial_host_status(None, self.options.unattended);
+        }
+        self.emit_changed();
+    }
+
+    /// `applySignedInAccount(user)`.
+    pub async fn apply_signed_in_account(self: &Arc<Self>, user: Option<CentralUser>) -> HostResult<()> {
+        let _operation = self.operation();
+        let next = user.as_ref().map(|user| user.id.clone());
+        let configured = self.configured();
+        let bound = self.state().bound_account_id.clone();
+        if bound.as_ref() == Some(&next) && (configured || next.is_none()) {
+            if let Some(user) = &user
+                && configured
+            {
+                let changed = self.store.lock().sync_account(user)?;
+                if changed {
+                    self.ports.api.refresh_presence();
+                }
+            }
+            return Ok(());
+        }
+        let previous_server_id = self.state().status.server_id.clone();
+        if bound.is_some() {
+            self.state().runtime_generation += 1;
+            self.attempt_teardown(self.stop_runtime().await);
+            let pending = self.state().start_operation.as_ref().map(|(_, operation)| operation.clone());
+            if let Some(pending) = pending {
+                self.attempt_teardown(pending.await.map(|_| ()));
+            }
+            self.attempt_teardown(self.stop_runtime().await);
+        }
+        let mut activated = false;
+        let outcome = async {
+            if let Some(user) = &user
+                && self.signed_in_account_id().await.as_deref() != Some(user.id.as_str())
+            {
+                return Ok(());
+            }
+            match &user {
+                Some(user) => self.store.lock().activate_account(user)?,
+                None => self.store.lock().deactivate()?,
+            }
+            activated = true;
+            Ok(())
+        }
+        .await;
+        self.state().bound_account_id = if activated { Some(next) } else { None };
+        self.publish_active_host(previous_server_id.as_deref());
+        outcome
+    }
+
+    fn attempt_teardown(&self, outcome: HostResult<()>) {
+        if let Err(error) = outcome {
+            tracing::error!(error = %error.message, "Unable to stop the host runtime while switching accounts");
+        }
+    }
+
+    /// `#publishActiveHost(previousServerId)`.
+    fn publish_active_host(&self, previous_server_id: Option<&str>) {
+        let identity = self.identity();
+        match &identity {
+            Some(identity) if Some(identity.server_id.as_str()) == previous_server_id => {
+                self.set_status(StatusPatch {
+                    configured: Some(true),
+                    server_name: Some(Some(identity.server_name.clone())),
+                    logo_url: Some(identity_logo_url(identity)),
+                    appearance: Some(identity.appearance.clone()),
+                    enabled_on_launch: Some(identity.enabled_on_launch),
+                    ..StatusPatch::default()
+                });
+            }
+            _ => self.reset_status(identity.as_ref()),
+        }
+        if identity.is_some() {
+            self.ports.api.refresh_presence();
+            self.ports.api.refresh_identity();
+            self.ports.api.refresh_appearance();
+        }
+    }
+
+    /// `getMobileConnectHost()`.
+    pub fn get_mobile_connect_host(&self) -> Option<Value> {
+        self.identity().map(|identity| json!({ "hostId": identity.server_id, "fingerprint": identity.fingerprint }))
+    }
+
+    // ------------------------------------------------------------------------------------ configure, identity
+
+    /// `configure(input, background)`.
+    pub async fn configure(
+        self: &Arc<Self>,
+        server_name: &str,
+        logo: Option<Option<AvatarImage>>,
+        background: bool,
+    ) -> HostResult<Value> {
+        let _operation = self.operation();
+        let account = self.signed_in_user().await?;
+        let identity =
+            self.store.lock().configure_with_account(server_name, &account, logo.as_ref().and_then(Option::as_ref))?;
+        if self.signed_in_account_id().await.as_deref() != Some(account.id.as_str()) {
+            self.store.lock().unbind_active_host();
+            self.reset_status(None);
+            return Err(HostError::text("error.team.accountChangedDuringCreate"));
+        }
+        if !self.is_active_host(&identity.server_id) {
+            return Ok(self.status_value());
+        }
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Idle),
+            configured: Some(true),
+            server_id: Some(Some(identity.server_id.clone())),
+            server_name: Some(Some(identity.server_name.clone())),
+            logo_url: Some(identity_logo_url(&identity)),
+            appearance: Some(identity.appearance.clone()),
+            enabled_on_launch: Some(false),
+            message: Some(None),
+            ..StatusPatch::default()
+        });
+        self.ports.api.refresh_presence();
+        self.ports.api.refresh_identity();
+        let owner_membership_id = self.required_owner_member_id()?;
+        let attempt: HostResult<Option<Value>> = async {
+            if !self.is_active_host(&identity.server_id) {
+                return Ok(Some(self.status_value()));
+            }
+            self.register_remote_host(&owner_membership_id, background).await?;
+            if let Some(logo) = &logo
+                && self.is_active_host(&identity.server_id)
+            {
+                self.update_remote_host_logo(&identity.server_id, logo.clone(), identity.logo_version.clone()).await?;
+            }
+            if !self.is_active_host(&identity.server_id) {
+                return Ok(Some(self.status_value()));
+            }
+            self.set_status(StatusPatch {
+                api_url: Some(None),
+                message: Some(Some(text("status.host.registered"))),
+                ..StatusPatch::default()
+            });
+            Ok(None)
+        }
+        .await;
+        match attempt {
+            Err(error) if background => Err(error),
+            Err(error) => {
+                if self.is_active_host(&identity.server_id) {
+                    self.set_status(StatusPatch {
+                        phase: Some(HostPhase::Error),
+                        message: Some(Some(error.message)),
+                        ..StatusPatch::default()
+                    });
+                }
+                Ok(self.status_value())
+            }
+            Ok(Some(status)) => Ok(status),
+            Ok(None) => Ok(self.status_value()),
+        }
+    }
+
+    async fn update_remote_host_logo(
+        &self,
+        server_id: &str,
+        logo: Option<AvatarImage>,
+        version: Option<String>,
+    ) -> HostResult<()> {
+        let image = logo.map(|logo| (logo.mime_type, logo.bytes));
+        self.services.account().update_remote_host_logo(server_id, image, version).await.map_err(from_service)?;
+        Ok(())
+    }
+
+    /// `updateIdentity(input)`: `server_name`, `logo` (`Some(None)` removes it), `appearance` (`Some(None)` removes
+    /// it).
+    pub async fn update_identity(
+        self: &Arc<Self>,
+        server_name: Option<String>,
+        logo: Option<Option<AvatarImage>>,
+        appearance: Option<Option<Value>>,
+    ) -> HostResult<Value> {
+        let _operation = self.operation();
+        let password_owner = self.options.password_owner;
+        if !password_owner {
+            let user = self.signed_in_user().await?;
+            self.store.lock().assert_owner_account(&user)?;
+        }
+        let appearance_changed = appearance.is_some();
+        let identity = self.store.lock().update_identity_with_logo(
+            server_name.as_deref(),
+            logo.as_ref().map(Option::as_ref),
+            appearance,
+        )?;
+        if !self.is_active_host(&identity.server_id) {
+            return Ok(self.status_value());
+        }
+        self.set_status(StatusPatch {
+            server_name: Some(Some(identity.server_name.clone())),
+            logo_url: Some(identity_logo_url(&identity)),
+            appearance: Some(identity.appearance.clone()),
+            message: Some(Some(text("status.host.identityUpdated"))),
+            ..StatusPatch::default()
+        });
+        self.ports.api.refresh_identity();
+        if appearance_changed {
+            self.ports.api.refresh_appearance();
+        }
+        if password_owner {
+            return Ok(self.status_value());
+        }
+        let owner_membership_id = self.required_owner_member_id()?;
+        self.register_remote_host(&owner_membership_id, false).await?;
+        if let Some(logo) = logo
+            && self.is_active_host(&identity.server_id)
+        {
+            self.update_remote_host_logo(&identity.server_id, logo, identity.logo_version.clone()).await?;
+        }
+        if appearance_changed && self.is_active_host(&identity.server_id) {
+            let appearance = identity.appearance.clone().unwrap_or(Value::Null);
+            self.services
+                .account()
+                .update_remote_host_appearance(&identity.server_id, appearance)
+                .await
+                .map_err(from_service)?;
+        }
+        Ok(self.status_value())
+    }
+
+    /// `rotateIdentityKey()`.
+    pub async fn rotate_identity_key(self: &Arc<Self>) -> HostResult<Value> {
+        let _operation = self.operation();
+        self.rotate_key().await?;
+        Ok(self.status_value())
+    }
+
+    /// `#rotateKey()`: the new public key.
+    async fn rotate_key(&self) -> HostResult<String> {
+        let user = self.signed_in_user().await?;
+        self.store.lock().assert_owner_account(&user)?;
+        let (handover, result) = {
+            let _lock = self.host_key_lock.lock().await;
+            let handover = self.store.lock().begin_key_rotation()?;
+            let result = self.resolve_pending_key_rotation().await?;
+            (handover, result)
+        };
+        let public_key = handover.get("publicKey").and_then(Value::as_str).unwrap_or_default().to_string();
+        let host_id = handover.get("hostId").and_then(Value::as_str).unwrap_or_default().to_string();
+        if result != "accepted" || self.identity().map(|identity| identity.public_key) != Some(public_key.clone()) {
+            return Err(HostError::text("error.host.keyRotationRefused"));
+        }
+        if self.is_active_host(&host_id) {
+            self.set_status(StatusPatch {
+                message: Some(Some(text("status.host.keyRotated"))),
+                ..StatusPatch::default()
+            });
+            self.ports.api.refresh_identity();
+        }
+        Ok(public_key)
+    }
+
+    /// `#resolvePendingKeyRotation()`: `accepted`, `refused` or `none`.
+    async fn resolve_pending_key_rotation(&self) -> HostResult<&'static str> {
+        let Some(handover) = self.store.lock().pending_key_handover() else { return Ok("none") };
+        let host_id = handover.get("hostId").and_then(Value::as_str).unwrap_or_default().to_string();
+        let public_key = handover.get("publicKey").and_then(Value::as_str).unwrap_or_default().to_string();
+        let result =
+            self.services.account().hand_over_remote_host_key(&host_id, handover).await.map_err(from_service)?;
+        if result == "accepted" {
+            self.store.lock().complete_key_rotation(&public_key)?;
+            Ok("accepted")
+        } else {
+            self.store.lock().discard_key_rotation(&public_key)?;
+            Ok("refused")
+        }
+    }
+
+    /// `#registerRemoteHost(register, ownerMembershipId, automatic)` (under the host key lock).
+    async fn register_remote_host(&self, owner_membership_id: &str, automatic: bool) -> HostResult<()> {
+        let _lock = self.host_key_lock.lock().await;
+        self.resolve_pending_key_rotation().await?;
+        let Some(identity) = self.identity() else { return Ok(()) };
+        let mut input = Map::new();
+        input.insert("hostId".into(), Value::String(identity.server_id));
+        input.insert("name".into(), Value::String(identity.server_name));
+        input.insert("ownerMembershipId".into(), Value::String(owner_membership_id.to_string()));
+        input.insert("devicePublicKey".into(), Value::String(identity.public_key));
+        if automatic {
+            input.insert("automatic".into(), Value::Bool(true));
+        }
+        self.services.account().register_remote_host(Value::Object(input)).await.map_err(from_service)?;
+        Ok(())
+    }
+
+    /// `register()`.
+    pub async fn register(self: &Arc<Self>) -> HostResult<()> {
+        let bound = self.state().bound_account_id.clone();
+        if bound != Some(self.signed_in_account_id().await) {
+            return Ok(());
+        }
+        if !self.configured() {
+            self.configure("OpenBot Code", None, true).await?;
+            return Ok(());
+        }
+        let user = self.signed_in_user().await?;
+        self.store.lock().assert_owner_account(&user)?;
+        let owner = self.required_owner_member_id()?;
+        self.register_remote_host(&owner, true).await
+    }
+
+    /// `refreshRegistration()`.
+    pub async fn refresh_registration(&self) -> HostResult<()> {
+        let user = self.signed_in_user().await?;
+        self.store.lock().assert_owner_account(&user)?;
+        let public_key = self.identity().map(|identity| identity.public_key);
+        let owner = self.required_owner_member_id()?;
+        self.register_remote_host(&owner, false).await?;
+        if let Some(identity) = self.identity()
+            && Some(&identity.public_key) != public_key.as_ref()
+            && self.is_active_host(&identity.server_id)
+        {
+            self.ports.api.refresh_identity();
+        }
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------------------------------- start, stop
+
+    /// `start(automatic)`.
+    pub async fn start(self: &Arc<Self>, automatic: bool) -> HostResult<Value> {
+        let pending = self.state().start_operation.as_ref().map(|(_, operation)| operation.clone());
+        if let Some(pending) = pending {
+            let joined = pending.await?;
+            let removed = joined.get("message").and_then(Value::as_str) == Some(text("status.host.removed").as_str());
+            if automatic || !removed {
+                return Ok(joined);
+            }
+            let again = self.state().start_operation.as_ref().map(|(_, operation)| operation.clone());
+            if let Some(again) = again {
+                return again.await;
+            }
+        }
+        let number = self.start_numbers.fetch_add(1, Ordering::SeqCst);
+        let this = Arc::clone(self);
+        let operation: StartFuture = async move {
+            let outcome = {
+                let _operation = this.operation();
+                this.start_runtime_operation(automatic).await
+            };
+            let mut state = this.state();
+            if state.start_operation.as_ref().is_some_and(|(current, _)| *current == number) {
+                state.start_operation = None;
+            }
+            outcome
+        }
+        .boxed()
+        .shared();
+        self.state().start_operation = Some((number, operation.clone()));
+        // `Effect.forkIn(..., runtime.scope)`: the start goes on when the caller stops waiting.
+        tokio::spawn(operation.clone());
+        operation.await
+    }
+
+    /// `#cancelSupersededStartEffect(generation)`.
+    async fn cancel_superseded_start(&self, generation: u64) -> HostResult<bool> {
+        if generation == self.state().runtime_generation {
+            return Ok(false);
+        }
+        self.stop_runtime().await?;
+        Ok(true)
+    }
+
+    /// `#startRuntimeOperation(automatic)`.
+    async fn start_runtime_operation(&self, automatic: bool) -> HostResult<Value> {
+        if !self.configured() {
+            return Err(HostError::text("error.host.nameBeforePublish"));
+        }
+        {
+            let state = self.state();
+            let phase = state.status.phase;
+            if (phase == HostPhase::Online && state.web_rtc_online)
+                || phase == HostPhase::Starting
+                || phase == HostPhase::Stopping
+            {
+                drop(state);
+                return Ok(self.status_value());
+            }
+        }
+        let generation = {
+            let mut state = self.state();
+            state.runtime_generation += 1;
+            state.runtime_generation
+        };
+        let user = self.signed_in_user().await?;
+        self.store.lock().assert_owner_account(&user)?;
+        if self.store.lock().sync_account(&user)? {
+            self.ports.api.refresh_presence();
+        }
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Starting),
+            message: Some(Some(text("status.host.starting"))),
+            ..StatusPatch::default()
+        });
+        let attempt = self.start_attempt(generation, automatic).await;
+        let error = match attempt {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) => return Ok(self.status_value()),
+            Err(error) => error,
+        };
+        if generation != self.state().runtime_generation {
+            self.stop_runtime().await?;
+            return Ok(self.status_value());
+        }
+        self.stop_runtime().await?;
+        // `isOwnerChangedRefusal(error) && #adoptTransferredOwnership(null)`: the app has no transferred owner session
+        // (`requestTransferredOwnerSession` is a server mode option), so the adoption is false.
+        if automatic && error.code.as_deref() == Some("host_removed") {
+            if generation != self.state().runtime_generation {
+                return Ok(self.status_value());
+            }
+            if let Some(server_id) = self.identity().map(|identity| identity.server_id) {
+                self.store.lock().set_enabled_on_launch(&server_id, false)?;
+            }
+            if generation != self.state().runtime_generation {
+                return Ok(self.status_value());
+            }
+            self.set_status(StatusPatch {
+                phase: Some(HostPhase::Idle),
+                enabled_on_launch: Some(false),
+                api_online: Some(false),
+                api_url: Some(None),
+                message: Some(Some(text("status.host.removed"))),
+                ..StatusPatch::default()
+            });
+            return Ok(self.status_value());
+        }
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Error),
+            api_online: Some(false),
+            api_url: Some(None),
+            message: Some(Some(error.message)),
+            ..StatusPatch::default()
+        });
+        Ok(self.status_value())
+    }
+
+    /// The `attempt1` block of `#startRuntimeOperation`: `Some(status)` when it returned early.
+    async fn start_attempt(&self, generation: u64, automatic: bool) -> HostResult<Option<Value>> {
+        let api_port = self.ports.api.start().await?;
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        let Some(identity) = self.identity() else { return Err(HostError::text("error.host.nameBeforePublish")) };
+        let Some(gateway) = self.ports.webrtc.clone() else {
+            return Err(HostError::text("error.host.webRtcNotConfigured"));
+        };
+        let prepare = Arc::clone(&gateway);
+        tokio::spawn(async move {
+            let _ = prepare.prepare().await;
+        });
+        let owner = self.required_owner_member_id()?;
+        self.register_remote_host(&owner, automatic).await?;
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        let server_id = identity.server_id.clone();
+        let sync_members = async {
+            if !self.uses_account_directory() {
+                return Ok(());
+            }
+            let _writes = self.member_writes.lock().await;
+            let members = self.list_remote_members(&server_id).await?;
+            self.sync_remote_directory(&server_id, &members, None).await
+        };
+        let failed_signal_url = self.state().unreached_signal_url.clone();
+        let home = Some(match &failed_signal_url {
+            Some(url) => json!({ "failedSignalUrl": url }),
+            None => json!({}),
+        });
+        let account = self.services.account();
+        let ticket = async { account.issue_remote_host_ticket(&server_id, home).await.map_err(from_service) };
+        let ((), bootstrap) = futures_util::try_join!(sync_members, ticket)?;
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        let signal_url = bootstrap.get("signalUrl").and_then(Value::as_str).unwrap_or_default().to_string();
+        let ticket = bootstrap.get("ticket").and_then(Value::as_str).unwrap_or_default().to_string();
+        if let Err(error) = gateway.start(server_id.clone(), signal_url.clone(), ticket, api_port).await {
+            self.state().unreached_signal_url = Some(signal_url);
+            return Err(error);
+        }
+        {
+            let mut state = self.state();
+            state.unreached_signal_url = None;
+            state.web_rtc_online = true;
+        }
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        self.set_status(StatusPatch {
+            api_url: Some(Some(signal_url)),
+            api_online: Some(true),
+            message: Some(Some(text("status.host.ready"))),
+            ..StatusPatch::default()
+        });
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        self.store.lock().set_enabled_on_launch(&server_id, true)?;
+        if self.cancel_superseded_start(generation).await? {
+            return Ok(Some(self.status_value()));
+        }
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Online),
+            enabled_on_launch: Some(true),
+            ..StatusPatch::default()
+        });
+        Ok(None)
+    }
+
+    /// `#stopRuntime()`: the WebRTC gateway, then the Team API.
+    async fn stop_runtime(&self) -> HostResult<()> {
+        self.state().web_rtc_online = false;
+        let gateway = match &self.ports.webrtc {
+            Some(gateway) => gateway.stop().await,
+            None => Ok(()),
+        };
+        let api = self.ports.api.stop().await;
+        gateway.and(api)
+    }
+
+    /// `stop(persistPreference)`.
+    pub async fn stop(self: &Arc<Self>, persist_preference: bool) -> HostResult<Value> {
+        let _operation = self.operation();
+        if self.state().status.phase == HostPhase::Unconfigured {
+            return Ok(self.status_value());
+        }
+        let server_id = self.identity().map(|identity| identity.server_id);
+        self.state().runtime_generation += 1;
+        if persist_preference {
+            let user = self.signed_in_user().await?;
+            self.store.lock().assert_owner_account(&user)?;
+        }
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Stopping),
+            message: Some(Some(text("status.host.stopping"))),
+            ..StatusPatch::default()
+        });
+        self.stop_runtime().await?;
+        let pending = self.state().start_operation.as_ref().map(|(_, operation)| operation.clone());
+        if let Some(pending) = pending {
+            pending.await?;
+        }
+        self.stop_runtime().await?;
+        if self.identity().map(|identity| identity.server_id) != server_id {
+            return Ok(self.status_value());
+        }
+        if persist_preference && let Some(server_id) = &server_id {
+            self.store.lock().set_enabled_on_launch(server_id, false)?;
+        }
+        let enabled = if persist_preference { false } else { self.state().status.enabled_on_launch };
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Idle),
+            enabled_on_launch: Some(enabled),
+            api_url: Some(None),
+            api_online: Some(false),
+            message: Some(Some(text("status.host.private"))),
+            ..StatusPatch::default()
+        });
+        Ok(self.status_value())
+    }
+
+    /// `shutdown()`: `stop(false)`, then the wait for the running operations. Later calls wait for the first.
+    pub async fn shutdown(self: &Arc<Self>) -> HostResult<()> {
+        let existing = self.state().shutdown.clone();
+        if let Some(existing) = existing {
+            return existing.await;
+        }
+        let this = Arc::clone(self);
+        let shutdown = async move {
+            let stopped = this.stop(false).await.map(|_| ());
+            loop {
+                let done = this.operations_done.notified();
+                if this.operations.load(Ordering::SeqCst) == 0 {
+                    break;
+                }
+                done.await;
+            }
+            stopped
+        }
+        .boxed()
+        .shared();
+        self.state().shutdown = Some(shutdown.clone());
+        shutdown.await
+    }
+
+    // ------------------------------------------------------------------------------------------------ members
+
+    async fn list_remote_members(&self, host_id: &str) -> HostResult<Vec<RemoteDirectoryMember>> {
+        let members = self.services.account().list_remote_members(host_id).await.map_err(from_service)?;
+        members
+            .iter()
+            .map(|member| directory_member(member).ok_or_else(|| HostError::plain("Invalid remote member.")))
+            .collect()
+    }
+
+    /// The remote members as `TeamMemberSummary` (`listMembers`; `chatColor` only when it is a known color).
+    fn remote_member_value(member: &RemoteDirectoryMember, with_color: bool) -> HostResult<Value> {
+        let mut entry = Map::new();
+        entry.insert("id".into(), json!(member.membership_id));
+        entry.insert("username".into(), json!(member.email));
+        entry.insert("email".into(), json!(member.email));
+        entry.insert("name".into(), json!(member.name));
+        entry.insert("avatarUrl".into(), json!(member.avatar_url));
+        if with_color && let Some(Some(color)) = &member.chat_color && is_avatar_color(Some(color)) {
+            entry.insert("chatColor".into(), json!(color));
+        }
+        entry.insert("role".into(), json!(role_text(member.role)));
+        entry.insert("createdAt".into(), json!(iso_of(member.created_at)?));
+        entry.insert("disabled".into(), json!(!member.active));
+        Ok(Value::Object(entry))
+    }
+
+    fn stored_members(&self) -> Vec<MemberSummary> {
+        self.store.lock().list_stored_members()
+    }
+
+    fn local_members(&self) -> HostResult<Value> {
+        let members = self.store.lock().list_members()?;
+        Ok(serde_json::to_value(members).unwrap_or(Value::Null))
+    }
+
+    /// `listMembers()`.
+    pub async fn list_members(&self) -> HostResult<Value> {
+        let _writes = self.member_writes.lock().await;
+        let _operation = self.operation();
+        let host_id = self.identity().map(|identity| identity.server_id);
+        if let Some(host_id) = host_id.filter(|_| self.uses_account_directory()) {
+            let members = self.list_remote_members(&host_id).await?;
+            if !self.is_active_host(&host_id) {
+                return self.local_members();
+            }
+            self.sync_remote_directory(&host_id, &members, None).await?;
+            if !self.is_active_host(&host_id) {
+                return self.local_members();
+            }
+            return members.iter().map(|member| Self::remote_member_value(member, true)).collect::<HostResult<_>>().map(Value::Array);
+        }
+        self.local_members()
+    }
+
+    /// `#auditMembers(hostId, before, by)`.
+    fn audit_members(&self, host_id: &str, before: &[MemberSummary], by: Option<&AuditActor>) {
+        let changes = member_audit_changes(before, &self.stored_members());
+        let is_theirs = |change: &Value| {
+            change.pointer("/change/member/id").and_then(Value::as_str).is_some()
+                && change.pointer("/change/member/id").and_then(Value::as_str) == by.map(|by| by.member_id.as_str())
+        };
+        let (theirs, others): (Vec<Value>, Vec<Value>) = changes.into_iter().partition(is_theirs);
+        for (actor, list) in [(None, others), (by.and_then(|by| by.actor.clone()), theirs)] {
+            if list.is_empty() {
+                continue;
+            }
+            if let Err(error) = self.ports.members.record_audit(host_id, actor, list) {
+                tracing::warn!(error = %error.message, "The server audit log did not save.");
+            }
+        }
+    }
+
+    /// `#syncRemoteDirectory(hostId, members, by)`.
+    async fn sync_remote_directory(
+        &self,
+        host_id: &str,
+        members: &[RemoteDirectoryMember],
+        by: Option<&AuditActor>,
+    ) -> HostResult<()> {
+        let before = self.stored_members();
+        let closed = self.store.lock().sync_remote_directory(host_id, members, self.options.password_owner)?;
+        self.audit_members(host_id, &before, by);
+        for session_id in &closed {
+            self.close_local_session(session_id).await?;
+        }
+        if !closed.is_empty() || member_chat_colors_changed(&before, &self.stored_members()) {
+            self.ports.api.refresh_presence();
+        }
+        Ok(())
+    }
+
+    /// `applyAccountDirectory(members)`.
+    pub async fn apply_account_directory(&self, members: &[Value]) -> HostResult<()> {
+        let _writes = self.member_writes.lock().await;
+        let Some(host_id) = self.identity().map(|identity| identity.server_id) else { return Ok(()) };
+        let members = members
+            .iter()
+            .map(|member| directory_member(member).ok_or_else(|| HostError::plain("Invalid remote member.")))
+            .collect::<HostResult<Vec<_>>>()?;
+        self.sync_remote_directory(&host_id, &members, None).await?;
+        self.ports.api.refresh_presence();
+        Ok(())
+    }
+
+    /// `#ownerActor()`.
+    fn owner_actor(&self) -> Option<Value> {
+        self.stored_members().iter().find(|member| member.role == TeamRole::Owner).map(audit_name)
+    }
+
+    /// `updateMember(input, requestedBy)`.
+    pub async fn update_member(
+        &self,
+        member_id: &str,
+        role: Option<TeamRole>,
+        disabled: Option<bool>,
+        requested_by: Option<Value>,
+    ) -> HostResult<Value> {
+        let _writes = self.member_writes.lock().await;
+        let _operation = self.operation();
+        let actor = requested_by.or_else(|| self.owner_actor());
+        let by = AuditActor { actor, member_id: member_id.to_string() };
+        let host_id = self.identity().map(|identity| identity.server_id);
+        if let Some(host_id) = host_id.clone().filter(|_| self.uses_account_directory()) {
+            let current = self.list_remote_members(&host_id).await?.into_iter().find(|m| m.membership_id == member_id);
+            let Some(current) = current.filter(|member| member.role != TeamRole::Owner) else {
+                return Err(HostError::text("error.host.memberNotFound"));
+            };
+            self.assert_still_active_host(&host_id)?;
+            let next_role = role.unwrap_or(current.role);
+            let account = self.services.account();
+            if disabled == Some(true) {
+                account.remove_remote_member(&host_id, member_id).await.map_err(from_service)?;
+            } else {
+                account
+                    .update_remote_member(&host_id, member_id, &role_text(next_role), disabled == Some(false))
+                    .await
+                    .map_err(from_service)?;
+            }
+            self.assert_still_active_host(&host_id)?;
+            let members = self.list_remote_members(&host_id).await?;
+            let Some(updated) = members.iter().find(|member| member.membership_id == member_id).cloned() else {
+                return Err(HostError::text("error.host.memberNotFound"));
+            };
+            self.sync_remote_directory(&host_id, &members, Some(&by)).await?;
+            self.assert_still_active_host(&host_id)?;
+            if updated.role != current.role || updated.active != current.active {
+                self.revoke_member_sessions(member_id).await?;
+            }
+            return Self::remote_member_value(&updated, false);
+        }
+        let before = self.stored_members();
+        let member = self.store.lock().update_member(member_id, role, disabled)?;
+        if let Some(host_id) = &host_id {
+            self.audit_members(host_id, &before, Some(&by));
+        }
+        if member.disabled {
+            self.ports.screen.revoke_member(member.id.clone()).await?;
+            self.ports.browser.release_user_control_held_by(ControlHolder::Member(member.id.clone()));
+        }
+        if role.is_some() {
+            self.ports.api.agent_access_changed();
+        }
+        self.ports.api.refresh_presence();
+        Ok(serde_json::to_value(member).unwrap_or(Value::Null))
+    }
+
+    /// `removeMember(memberId, requestedBy)`.
+    pub async fn remove_member(&self, member_id: &str, requested_by: Option<Value>) -> HostResult<()> {
+        let _writes = self.member_writes.lock().await;
+        let _operation = self.operation();
+        let actor = requested_by.or_else(|| self.owner_actor());
+        let by = AuditActor { actor, member_id: member_id.to_string() };
+        let host_id = self.identity().map(|identity| identity.server_id);
+        if let Some(host_id) = host_id.clone().filter(|_| self.uses_account_directory()) {
+            self.services.account().remove_remote_member(&host_id, member_id).await.map_err(from_service)?;
+            let members = self.list_remote_members(&host_id).await?;
+            self.sync_remote_directory(&host_id, &members, Some(&by)).await?;
+            self.revoke_member_sessions(member_id).await?;
+            self.forget_member(Some(&host_id), member_id);
+            return Ok(());
+        }
+        let before = self.stored_members();
+        self.store.lock().remove_member(member_id)?;
+        if let Some(host_id) = &host_id {
+            self.audit_members(host_id, &before, Some(&by));
+        }
+        self.forget_member(host_id.as_deref(), member_id);
+        self.ports.screen.revoke_member(member_id.to_string()).await?;
+        self.ports.browser.release_user_control_held_by(ControlHolder::Member(member_id.to_string()));
+        self.ports.api.refresh_presence();
+        Ok(())
+    }
+
+    /// `#forgetMemberRoles`, `#forgetNotificationLevels`, `#forgetSidebarPins` (failures are logged).
+    fn forget_member(&self, host_id: Option<&str>, member_id: &str) {
+        let stores = &self.ports.members;
+        if let Some(host_id) = host_id
+            && let Err(error) = stores.forget_member_roles(host_id, member_id)
+        {
+            tracing::warn!(error = %error.message, "The removed member's roles did not save.");
+        }
+        let owner = self.store.lock().owner_member_id();
+        if owner.as_deref() == Some(member_id) {
+            return;
+        }
+        if let Err(error) = stores.forget_notification_levels(member_id) {
+            tracing::warn!(error = %error.message, "The removed member's notification levels did not save.");
+        }
+        if let Err(error) = stores.forget_sidebar_pins(member_id) {
+            tracing::warn!(error = %error.message, "The removed member's pinned chats did not save.");
+        }
+    }
+
+    /// `#revokeMemberSessions(memberId)`.
+    async fn revoke_member_sessions(&self, member_id: &str) -> HostResult<()> {
+        let sessions = self.store.lock().list_sessions()?;
+        for session in sessions.iter().filter(|session| session.member_id == member_id) {
+            self.close_local_session(&session.id).await?;
+            self.store.lock().revoke_session(&session.id)?;
+        }
+        self.ports.screen.revoke_member(member_id.to_string()).await?;
+        self.ports.browser.release_user_control_held_by(ControlHolder::Member(member_id.to_string()));
+        self.ports.api.refresh_presence();
+        Ok(())
+    }
+
+    /// `#closeLocalSession(sessionId)`.
+    async fn close_local_session(&self, session_id: &str) -> HostResult<()> {
+        if let Some(gateway) = &self.ports.webrtc {
+            gateway.revoke_session(session_id.to_string()).await?;
+        }
+        self.ports.screen.revoke_team_session(session_id.to_string()).await?;
+        self.ports.browser.revoke_view_session(session_id.to_string()).await?;
+        self.ports.browser.release_user_control_held_by(ControlHolder::Session(session_id.to_string()));
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------------------------- sessions, invites
+
+    /// `listSessions()`.
+    pub fn list_sessions(&self) -> HostResult<Value> {
+        let sessions = self.store.lock().list_sessions()?;
+        Ok(serde_json::to_value(sessions).unwrap_or(Value::Null))
+    }
+
+    /// `revokeSession(sessionId)`.
+    pub async fn revoke_session(&self, session_id: &str) -> HostResult<()> {
+        let _operation = self.operation();
+        // `#revokeWebRtcSession`: the account's end of the session and the gateway's, together.
+        let account = self.services.account();
+        let end = async { account.end_remote_session(session_id).await.map_err(from_service) };
+        let gateway = async {
+            match &self.ports.webrtc {
+                Some(gateway) => gateway.revoke_session(session_id.to_string()).await,
+                None => Ok(()),
+            }
+        };
+        let (ended, revoked) = futures_util::join!(end, gateway);
+        ended?;
+        revoked?;
+        self.store.lock().revoke_session(session_id)?;
+        self.ports.screen.revoke_team_session(session_id.to_string()).await?;
+        self.ports.browser.revoke_view_session(session_id.to_string()).await?;
+        self.ports.browser.release_user_control_held_by(ControlHolder::Session(session_id.to_string()));
+        self.ports.api.refresh_presence();
+        Ok(())
+    }
+
+    fn local_invites(&self) -> HostResult<Value> {
+        let invites = self.store.lock().list_invites()?;
+        Ok(serde_json::to_value(invites).unwrap_or(Value::Null))
+    }
+
+    /// `listInvites()`.
+    pub async fn list_invites(&self) -> HostResult<Value> {
+        let _operation = self.operation();
+        let host_id = self.identity().map(|identity| identity.server_id);
+        if let Some(host_id) = host_id
+            && self.remote_invite_api_url().await.is_some()
+        {
+            let invites = self.services.account().list_remote_invites(&host_id).await.map_err(from_service)?;
+            if !self.is_active_host(&host_id) {
+                return self.local_invites();
+            }
+            let mut list = Vec::new();
+            for invite in invites.iter().filter(|invite| invite.get("revokedAt").is_none_or(Value::is_null)) {
+                let used_at = match invite.get("usedAt").and_then(Value::as_f64) {
+                    Some(used) => Value::String(iso_of(used)?),
+                    None => Value::Null,
+                };
+                let mut entry = Map::new();
+                entry.insert("id".into(), invite.get("inviteId").cloned().unwrap_or(Value::Null));
+                entry.insert("role".into(), invite.get("role").cloned().unwrap_or(Value::Null));
+                entry.insert("email".into(), invite.get("email").cloned().unwrap_or(Value::Null));
+                let expires = invite.get("expiresAt").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                entry.insert("expiresAt".into(), Value::String(iso_of(expires)?));
+                entry.insert("usedAt".into(), used_at);
+                entry.insert("permanent".into(), invite.get("permanent").cloned().unwrap_or(Value::Bool(false)));
+                entry.insert("useCount".into(), invite.get("useCount").cloned().unwrap_or(json!(0)));
+                list.push(Value::Object(entry));
+            }
+            return Ok(Value::Array(list));
+        }
+        self.local_invites()
+    }
+
+    /// `revokeInvite(inviteId)`.
+    pub async fn revoke_invite(&self, invite_id: &str) -> HostResult<()> {
+        if self.remote_invite_api_url().await.is_some() {
+            return self.services.account().revoke_remote_invite(invite_id).await.map_err(from_service);
+        }
+        self.store.lock().revoke_invite(invite_id)?;
+        Ok(())
+    }
+
+    /// `createInvite({ role, email?, permanent? })`.
+    pub async fn create_invite(
+        &self,
+        role: TeamRole,
+        email: Option<String>,
+        permanent: Option<bool>,
+    ) -> HostResult<Value> {
+        let _operation = self.operation();
+        let Some(identity) = self.identity() else { return Err(HostError::text("error.host.nameBeforePublish")) };
+        let role_name = role_text(role);
+        if let Some(api_url) = self.remote_invite_api_url().await {
+            let self_hosted = invite::self_hosted_api_origin(Some(&api_url));
+            if email.is_some() && self_hosted.is_some() {
+                return Err(HostError::text("error.remote.selfHostedInviteNoEmail"));
+            }
+            let mut input = Map::new();
+            input.insert("role".into(), Value::String(role_name.clone()));
+            if let Some(email) = &email {
+                input.insert("email".into(), Value::String(email.clone()));
+            }
+            if let Some(permanent) = permanent {
+                input.insert("permanent".into(), Value::Bool(permanent));
+            }
+            let account = self.services.account();
+            let invite = account.create_remote_invite(&identity.server_id, Value::Object(input)).await.map_err(from_service)?;
+            self.assert_still_active_host(&identity.server_id)?;
+            let token = invite.get("token").and_then(Value::as_str).unwrap_or_default();
+            let payload = invite::InvitePayload {
+                api_url: api_url.clone(),
+                server_id: identity.server_id.clone(),
+                fingerprint: identity.fingerprint.clone(),
+                token: token.to_string(),
+            };
+            let options = invite::InviteOptions { self_hosted_api_origin: self_hosted, ..Default::default() };
+            let invite_url = invite::create_invite_url(&payload, &options).map_err(HostError::plain)?;
+            let expires = invite.get("expiresAt").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let mut result = Map::new();
+            result.insert("id".into(), invite.get("inviteId").cloned().unwrap_or(Value::Null));
+            result.insert("role".into(), Value::String(role_name.clone()));
+            result.insert("expiresAt".into(), Value::String(iso_of(expires)?));
+            result.insert("usedAt".into(), Value::Null);
+            result.insert("inviteUrl".into(), Value::String(invite_url.clone()));
+            result.insert("email".into(), email.clone().map_or(Value::Null, Value::String));
+            result.insert("permanent".into(), invite.get("permanent").cloned().unwrap_or(Value::Bool(false)));
+            result.insert("useCount".into(), invite.get("useCount").cloned().unwrap_or(json!(0)));
+            if let Some(email) = &email {
+                let sent = account
+                    .send_team_invite_email(json!({
+                        "email": email,
+                        "serverName": identity.server_name,
+                        "inviteUrl": invite_url,
+                        "role": role_name,
+                    }))
+                    .await
+                    .map_err(from_service);
+                if let Err(error) = sent {
+                    if self.is_active_host(&identity.server_id) {
+                        let invite_id = invite.get("inviteId").and_then(Value::as_str).unwrap_or_default();
+                        account.revoke_remote_invite(invite_id).await.map_err(from_service)?;
+                    }
+                    return Err(error);
+                }
+            }
+            self.assert_still_active_host(&identity.server_id)?;
+            return Ok(Value::Object(result));
+        }
+        let Some(port) = self.ports.api.port() else { return Err(HostError::text("error.host.publishBeforeInvite")) };
+        let local_api_url = format!("http://localhost:{port}");
+        let invite = self.store.lock().create_invite(role, email.as_deref(), permanent.unwrap_or(false))?;
+        let payload = invite::InvitePayload {
+            api_url: local_api_url,
+            server_id: identity.server_id.clone(),
+            fingerprint: identity.fingerprint.clone(),
+            token: invite.token.clone(),
+        };
+        let options = invite::InviteOptions {
+            allow_local_development_api_url: self.options.local_development_host,
+            ..Default::default()
+        };
+        let invite_url = invite::create_invite_url(&payload, &options).map_err(HostError::plain)?;
+        let mut result = Map::new();
+        result.insert("id".into(), Value::String(invite.id.clone()));
+        result.insert("role".into(), Value::String(role_name.clone()));
+        result.insert("expiresAt".into(), Value::String(invite.expires_at.clone()));
+        result.insert("usedAt".into(), Value::Null);
+        result.insert("inviteUrl".into(), Value::String(invite_url.clone()));
+        result.insert("email".into(), invite.email.clone().map_or(Value::Null, Value::String));
+        result.insert("permanent".into(), Value::Bool(invite.permanent));
+        result.insert("useCount".into(), json!(invite.use_count));
+        if let Some(email) = &invite.email {
+            let sent = self
+                .services
+                .account()
+                .send_team_invite_email(json!({
+                    "email": email,
+                    "serverName": identity.server_name,
+                    "inviteUrl": invite_url,
+                    "role": role_name,
+                }))
+                .await
+                .map_err(from_service);
+            if let Err(error) = sent {
+                self.store.lock().revoke_invite(&invite.id)?;
+                return Err(error);
+            }
+        }
+        Ok(Value::Object(result))
+    }
+
+    // ------------------------------------------------------------------------------------------- presence
+
+    /// `getPresence()`.
+    pub fn get_presence(&self) -> Value {
+        let store = self.store.lock();
+        let identity = store.identity();
+        let members = if store.configured() { store.list_members().unwrap_or_default() } else { Vec::new() };
+        drop(store);
+        let now = iso_from_ms(codebot_team::store::system_clock());
+        self.ports.api.presence(identity.as_ref().map(|identity| identity.server_id.as_str()), &members, now)
+    }
+
+    /// `setTyping({ agentId, typing })`.
+    pub fn set_typing(&self, agent_id: Option<String>, typing: bool) {
+        if self.ports.api.set_local_typing(agent_id, typing) {
+            self.ports.api.refresh_presence();
+        }
+    }
+
+    /// `#findCurrentMemberId()`.
+    async fn find_current_member_id(&self) -> Option<String> {
+        let user = self.signed_in_user().await.ok()?;
+        let email = js_trim(&user.email).to_lowercase();
+        let members = self.store.lock().list_members().ok()?;
+        let member = members.into_iter().find(|candidate| {
+            candidate.email.as_deref().map(|value| js_trim(value).to_lowercase()) == Some(email.clone())
+                || js_trim(&candidate.username).to_lowercase() == email
+        })?;
+        (!member.disabled).then_some(member.id)
+    }
+
+    /// `conversationSender()`: `{ id, name }` of the person at this app (`conversationMessageSender(readerId, name)`).
+    pub async fn conversation_sender(&self) -> Option<Value> {
+        let user = self.signed_in_user().await.ok()?;
+        let reader = match self.find_current_member_id().await {
+            Some(member_id) => member_id,
+            None => format!("local-user:{}", user.id),
+        };
+        let name = user.name.as_deref().map(js_trim).filter(|name| !name.is_empty()).map(str::to_string);
+        Some(json!({ "id": reader, "name": name.unwrap_or(user.email) }))
+    }
+
+    /// `getStatus().apiOnline`.
+    pub fn api_online(&self) -> bool {
+        self.state().status.api_online
+    }
+
+    /// `teamStore.configured ? teamStore.listMembers() : []`.
+    pub fn team_members(&self) -> Vec<Value> {
+        let store = self.store.lock();
+        if !store.configured() {
+            return Vec::new();
+        }
+        store.list_members().unwrap_or_default().iter().filter_map(|member| serde_json::to_value(member).ok()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn member(id: &str, role: TeamRole, disabled: bool) -> MemberSummary {
+        MemberSummary {
+            id: id.into(),
+            username: format!("{id}@example.com"),
+            email: Some(format!("{id}@example.com")),
+            name: Some(format!(" {id} name ")),
+            avatar_url: None,
+            chat_color: None,
+            role,
+            created_at: "2026-01-02T03:04:05.000Z".into(),
+            disabled,
+        }
+    }
+
+    #[test]
+    fn the_audit_changes_are_those_of_typescript() {
+        let before = vec![member("o", TeamRole::Owner, false), member("a", TeamRole::Member, false), member("b", TeamRole::Admin, false)];
+        let after = vec![
+            member("o", TeamRole::Owner, false),
+            member("a", TeamRole::Admin, false),
+            member("b", TeamRole::Admin, true),
+            member("c", TeamRole::Member, false),
+        ];
+        let changes = member_audit_changes(&before, &after);
+        assert_eq!(
+            Value::Array(changes),
+            json!([
+                { "change": { "kind": "member-role", "member": { "id": "a", "name": "a name" }, "from": "member", "to": "admin" } },
+                { "change": { "kind": "member-joined", "member": { "id": "c", "name": "c name" }, "role": "member" }, "at": "2026-01-02T03:04:05.000Z" },
+                { "change": { "kind": "member-removed", "member": { "id": "b", "name": "b name" } } },
+            ])
+        );
+    }
+
+    #[test]
+    fn an_account_error_keeps_its_reference_and_code() {
+        let error = from_service(ServiceError::with_reference("Gone.", "http/409/host_removed"));
+        assert_eq!((error.status, error.code.as_deref(), error.reference().as_deref()), (Some(409), Some("host_removed"), Some("http/409/host_removed")));
+        assert_eq!(iso_of(1.9).unwrap(), "1970-01-01T00:00:00.001Z");
+        assert!(iso_of(f64::NAN).is_err());
+    }
+}

@@ -1,231 +1,33 @@
 //! What `HostService` uses from other parts of the app (the options of `HostServiceOptions` in `host-service.ts`),
-//! as traits, with the default each one has in the Tauri app until its owner gives a real one:
-//! - [`HostAccount`]: the signed-in account (`getSignedInUser`; AUTH: `codebot_account::CentralAuth`). Default: no
-//!   account (`error.auth.signInFirst`, `http/401/unauthorized`), with the state "unknown" (no activation at start).
-//! - [`ControlPlane`]: the central account service calls of the host (`registerRemoteHost`, invites, members, ...;
-//!   AUTH). Default: every call is refused as a signed-out `requestAuthorized` (`error.auth.signInRequired`).
-//! - [`RemoteScreen`]: the remote screen gateway (`remote-screen-gateway.ts`; S10 / SRV1). Default: the gateway with no
-//!   runtime installed (no sessions; ready only with runtime paths).
-//! - [`TeamApi`]: the Team API server of the host (`team-api-server.ts`; p4-team). Default: [`LocalTeamApi`], the
-//!   state of a server that is not reachable from outside (presence from the store, no clients, no port).
+//! as traits, with the default each one has in the Tauri app until its owner gives a real one. The account and its
+//! host calls (`getSignedInUser`, `registerRemoteHost`, invites, members, ...) are the shared account of
+//! `codebot_app_services` (AUTH), read at each call.
+//! - [`RemoteScreen`]: the remote screen gateway (`remote-screen-gateway.ts`; S10). Default: [`IdleRemoteScreen`], the
+//!   gateway with no runtime that runs (no sessions).
+//! - [`TeamApi`]: the Team API server of the host (`team-api-server.ts`; p4-team). Default: [`LocalTeamApi`] (presence
+//!   from the store, no clients, no port).
 //! - [`WebRtcGateway`]: the WebRTC host gateway (`team-webrtc-host-gateway.ts`; S10). Default: none (Electron's
 //!   `error.host.webRtcNotConfigured` path).
 //! - [`BrowserControl`]: `browser.releaseUserControlHeldBy` and the browser view gateway (browser owner). Default:
-//!   nothing held, nothing to release.
-//! - [`LockedScreenAccess`]: `RemoteDesktopLockedAccess` (`remote-desktop-locked-access.ts`).
-//! - [`MemberStores`]: the per member stores that forget a removed member (server audit, agent access, notification
-//!   levels, sidebar pins; HOSTADMIN).
+//!   nothing held.
+//! - [`LockedScreenAccess`]: `RemoteDesktopLockedAccess` (`remote-desktop-locked-access.ts`). Default:
+//!   [`NoRuntimeLockedAccess`] (no runtime paths: `unsupported`).
+//! - [`MemberStores`]: the per member stores that forget a removed member and the server audit log (HOSTADMIN).
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use codebot_team::store::{AvatarImage, CentralUser, MemberSummary, RemoteDirectoryMember, TeamRole};
-use serde_json::{Map, Value};
+use codebot_team::auth::TeamRole;
+use codebot_team::store::MemberSummary;
+use serde_json::{Map, Value, json};
 
 use crate::error::HostError;
-use crate::texts::text;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type HostResult<T> = Result<T, HostError>;
 
 fn ready<'a, T: Send + 'a>(value: T) -> BoxFuture<'a, T> {
     Box::pin(std::future::ready(value))
-}
-
-// ------------------------------------------------------------------------------------------------------ account
-
-/// The state of the account service (`centralAuth.getState().status`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AccountState {
-    /// Not known yet (the account service is loading, or not in this app yet): the host is not activated.
-    Unknown,
-    SignedOut,
-    SignedIn(CentralUser),
-}
-
-pub trait HostAccount: Send + Sync {
-    /// `getSignedInUser()`: the account, or `AuthApiError(401, "unauthorized", sourceText("error.auth.signInFirst"))`.
-    fn signed_in_user(&self) -> HostResult<CentralUser>;
-    /// The state at the app start (`application-services.ts` activates the host with it).
-    fn state(&self) -> AccountState;
-}
-
-/// No account service: every call answers as Electron with no one signed in.
-#[derive(Debug, Default)]
-pub struct NoAccount;
-
-impl HostAccount for NoAccount {
-    fn signed_in_user(&self) -> HostResult<CentralUser> {
-        Err(HostError::auth(401, "unauthorized", text("error.auth.signInFirst")))
-    }
-
-    fn state(&self) -> AccountState {
-        AccountState::Unknown
-    }
-}
-
-// ------------------------------------------------------------------------------------------------ control plane
-
-/// The input of `registerRemoteHost`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RegisterHost {
-    pub host_id: String,
-    pub name: String,
-    pub owner_membership_id: String,
-    pub device_public_key: Option<String>,
-    pub automatic: bool,
-}
-
-/// The answer of `issueRemoteHostTicket`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct HostTicket {
-    pub ticket: String,
-    pub signal_url: String,
-    pub expires_at: f64,
-}
-
-/// The input of `createRemoteInvite`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteInviteInput {
-    pub role: TeamRole,
-    pub email: Option<String>,
-    pub permanent: Option<bool>,
-}
-
-/// The answer of `createRemoteInvite`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CreatedRemoteInvite {
-    pub invite_id: String,
-    pub token: String,
-    pub expires_at: f64,
-    pub permanent: bool,
-    pub use_count: u64,
-}
-
-/// An entry of `listRemoteInvites`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RemoteInvite {
-    pub invite_id: String,
-    pub role: TeamRole,
-    pub email: Option<String>,
-    pub expires_at: f64,
-    pub used_at: Option<f64>,
-    pub revoked_at: Option<f64>,
-    pub permanent: bool,
-    pub use_count: u64,
-}
-
-/// The input of `sendTeamInviteEmail`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InviteEmail {
-    pub email: String,
-    pub server_name: String,
-    pub invite_url: String,
-    pub role: TeamRole,
-}
-
-/// The central account service calls of the host. Every call can fail as `CentralAuthManager` does (the cause of
-/// its `CentralAuthOperationError`: an `AuthApiError`, a network error, ...).
-pub trait ControlPlane: Send + Sync {
-    /// `centralAuth.resolveApiUrl("/")` (`remoteControlPlaneUrl`).
-    fn control_plane_url(&self) -> Option<String>;
-    fn register_remote_host(&self, input: RegisterHost) -> BoxFuture<'_, HostResult<()>>;
-    /// `handOverRemoteHostKey(hostId, handover)`: true when accepted.
-    fn hand_over_remote_host_key(&self, host_id: String, handover: Value) -> BoxFuture<'_, HostResult<bool>>;
-    fn issue_remote_host_ticket(
-        &self,
-        host_id: String,
-        failed_signal_url: Option<String>,
-    ) -> BoxFuture<'_, HostResult<HostTicket>>;
-    fn list_remote_members(&self, host_id: String) -> BoxFuture<'_, HostResult<Vec<RemoteDirectoryMember>>>;
-    fn update_remote_member(
-        &self,
-        host_id: String,
-        membership_id: String,
-        role: TeamRole,
-        reactivate: bool,
-    ) -> BoxFuture<'_, HostResult<()>>;
-    fn remove_remote_member(&self, host_id: String, membership_id: String) -> BoxFuture<'_, HostResult<()>>;
-    fn create_remote_invite(
-        &self,
-        host_id: String,
-        input: RemoteInviteInput,
-    ) -> BoxFuture<'_, HostResult<CreatedRemoteInvite>>;
-    fn list_remote_invites(&self, host_id: String) -> BoxFuture<'_, HostResult<Vec<RemoteInvite>>>;
-    fn revoke_remote_invite(&self, invite_id: String) -> BoxFuture<'_, HostResult<()>>;
-    fn send_team_invite_email(&self, input: InviteEmail) -> BoxFuture<'_, HostResult<()>>;
-    fn update_remote_host_logo(
-        &self,
-        host_id: String,
-        image: Option<AvatarImage>,
-        version: Option<String>,
-    ) -> BoxFuture<'_, HostResult<()>>;
-    fn update_remote_host_appearance(&self, host_id: String, appearance: Option<Value>) -> BoxFuture<'_, HostResult<()>>;
-    fn end_remote_session(&self, session_id: String) -> BoxFuture<'_, HostResult<()>>;
-}
-
-/// `UNCONFIGURED_API_URL` of `central-auth-manager.ts`, resolved against `/`.
-pub const UNCONFIGURED_CONTROL_PLANE_URL: &str = "http://account-service.invalid/";
-
-/// No session with the account service: every call fails before any request, as `#authorizedRequestEffect` does.
-#[derive(Debug, Clone)]
-pub struct SignedOutControlPlane {
-    pub url: String,
-}
-
-impl Default for SignedOutControlPlane {
-    fn default() -> Self {
-        Self { url: UNCONFIGURED_CONTROL_PLANE_URL.to_string() }
-    }
-}
-
-fn sign_in_required<T: Send + 'static>() -> BoxFuture<'static, HostResult<T>> {
-    ready(Err(HostError::auth(401, "unauthorized", text("error.auth.signInRequired"))))
-}
-
-impl ControlPlane for SignedOutControlPlane {
-    fn control_plane_url(&self) -> Option<String> {
-        Some(self.url.clone())
-    }
-    fn register_remote_host(&self, _input: RegisterHost) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn hand_over_remote_host_key(&self, _host_id: String, _handover: Value) -> BoxFuture<'_, HostResult<bool>> {
-        sign_in_required()
-    }
-    fn issue_remote_host_ticket(&self, _: String, _: Option<String>) -> BoxFuture<'_, HostResult<HostTicket>> {
-        sign_in_required()
-    }
-    fn list_remote_members(&self, _host_id: String) -> BoxFuture<'_, HostResult<Vec<RemoteDirectoryMember>>> {
-        sign_in_required()
-    }
-    fn update_remote_member(&self, _: String, _: String, _: TeamRole, _: bool) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn remove_remote_member(&self, _: String, _: String) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn create_remote_invite(&self, _: String, _: RemoteInviteInput) -> BoxFuture<'_, HostResult<CreatedRemoteInvite>> {
-        sign_in_required()
-    }
-    fn list_remote_invites(&self, _host_id: String) -> BoxFuture<'_, HostResult<Vec<RemoteInvite>>> {
-        sign_in_required()
-    }
-    fn revoke_remote_invite(&self, _invite_id: String) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn send_team_invite_email(&self, _input: InviteEmail) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn update_remote_host_logo(&self, _: String, _: Option<AvatarImage>, _: Option<String>) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn update_remote_host_appearance(&self, _: String, _: Option<Value>) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
-    fn end_remote_session(&self, _session_id: String) -> BoxFuture<'_, HostResult<()>> {
-        sign_in_required()
-    }
 }
 
 // ------------------------------------------------------------------------------------------------- remote screen
@@ -481,6 +283,24 @@ pub trait LockedScreenAccess: Send + Sync {
     fn status(&self) -> BoxFuture<'_, HostResult<Value>>;
     /// `set(enabled)`.
     fn set(&self, enabled: bool) -> BoxFuture<'_, HostResult<Value>>;
+}
+
+/// `RemoteDesktopLockedAccess` without runtime paths (`#supported()` is false): the state is `unsupported` and a change
+/// fails with `error.remote.lockedAccessUnsupported`.
+pub struct NoRuntimeLockedAccess {
+    pub platform: String,
+}
+
+impl LockedScreenAccess for NoRuntimeLockedAccess {
+    fn active(&self) -> bool {
+        false
+    }
+    fn status(&self) -> BoxFuture<'_, HostResult<Value>> {
+        ready(Ok(json!({ "state": "unsupported", "platform": self.platform })))
+    }
+    fn set(&self, _enabled: bool) -> BoxFuture<'_, HostResult<Value>> {
+        ready(Err(HostError::text("error.remote.lockedAccessUnsupported")))
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ member stores

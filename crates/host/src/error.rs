@@ -130,7 +130,12 @@ impl std::error::Error for HostError {}
 /// A store failure of `codebot_team::store`: its texts are `TeamStoreError` texts, except a failed file write.
 impl From<codebot_team::store::StoreError> for HostError {
     fn from(error: codebot_team::store::StoreError) -> Self {
-        HostError::team_store(error.0)
+        use codebot_team::store::StoreErrorKind;
+        match error.kind() {
+            StoreErrorKind::Team => HostError::team_store(error.0),
+            StoreErrorKind::Io(code) => HostError::system(code, error.0),
+            StoreErrorKind::Type => HostError::type_error(error.0),
+        }
     }
 }
 
