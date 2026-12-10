@@ -142,6 +142,24 @@ fn clean(path: PathBuf) -> PathBuf {
     PathBuf::from(crate::project_service::strip_verbatim(&path.to_string_lossy()))
 }
 
+/// The path with the links of its longest existing part resolved (the rest may not exist yet), cleaned.
+fn resolve_through_links(path: &Path) -> PathBuf {
+    let mut rest = Vec::new();
+    let mut base = path;
+    loop {
+        if let Ok(real) = fs::canonicalize(base) {
+            return clean(rest.iter().rev().fold(real, |joined, part| joined.join(part)));
+        }
+        match (base.parent(), base.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name);
+                base = parent;
+            }
+            _ => return clean(path.to_path_buf()),
+        }
+    }
+}
+
 /// `usableTemplateFolder`: an absolute folder that is not the home folder, a parent of it or a disk root, and that has
 /// a `CLAUDE.md` or a `.claude` folder.
 fn usable_template_folder_in(folder: &str, home: Option<&Path>) -> bool {
@@ -153,7 +171,8 @@ fn usable_template_folder_in(folder: &str, home: Option<&Path>) -> bool {
     if real.parent().is_none() {
         return false;
     }
-    if home.is_some_and(|home| clean(home.to_path_buf()).starts_with(&real)) {
+    // `real` is the resolved path, so resolve home too (macOS temp and home folders sit behind symbolic links).
+    if home.is_some_and(|home| resolve_through_links(home).starts_with(&real)) {
         return false;
     }
     fs::metadata(real.join(TEMPLATE_INSTRUCTIONS_FILE)).is_ok_and(|m| m.is_file()) || is_real_folder(&real.join(TEMPLATE_FOLDER))
