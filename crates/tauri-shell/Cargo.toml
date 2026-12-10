@@ -39,6 +39,8 @@ percent-encoding = "2"
 base64 = "0.22"
 codebot-bridge = { path = "../bridge" }
 codebot-core = { path = "../core" }
+# The Computer Use highlight's pure geometry (`ws_groups/computer_use/highlight.rs`; owner WS-B); already a dependency of the core.
+codebot-remote = { path = "../remote" }
 # The voice host entry of `main` (`codebot_voice::host::run_if_requested`) and the window fields of live voice
 # (`windows.rs`).
 codebot-voice = { path = "../voice" }
@@ -59,10 +61,10 @@ codebot-velm-host = { path = "../velm-host" }
 codebot-browser = { path = "../browser" }
 # The first-run migration from the Electron app (src/migration.rs; off unless CODEBOT_TAURI_MIGRATE=1).
 codebot-migrate = { path = "../migrate" }
-# The start loop's recovery: the app's database schema version and a read-only look at `codebot.db`
-# (features/start_attempts.rs); the rusqlite of codebot-db.
 # The hidden page of the team WebRTC transport (src/team_webrtc.rs; off unless CODEBOT_RUST_TEAM_WEBRTC=1).
 codebot-team-webrtc = { path = "../team-webrtc" }
+# The start loop's recovery: the app's database schema version and a read-only look at `codebot.db`
+# (features/start_attempts.rs); the rusqlite of codebot-db.
 codebot-db = { path = "../db" }
 rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
@@ -80,8 +82,8 @@ serde_json = "1"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSString", "NSValue", "NSDictionary", "NSArray", "NSGeometry", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSNotification", "NSOperation", "block2", "NSData", "NSRange"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSWindow", "NSPanel", "NSResponder", "NSScreen", "NSEvent", "NSView", "NSHapticFeedback", "NSGraphicsContext", "NSGraphics", "NSApplication", "NSWorkspace", "NSPasteboard", "NSImage", "NSMenu", "NSMenuItem", "NSSpellChecker", "NSAlert", "NSButton", "NSControl"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSString", "NSValue", "NSDictionary", "NSArray", "NSGeometry", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSNotification", "NSOperation", "block2", "NSData", "NSRange", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSWindow", "NSPanel", "NSResponder", "NSScreen", "NSEvent", "NSView", "NSHapticFeedback", "NSGraphicsContext", "NSGraphics", "NSApplication", "NSWorkspace", "NSPasteboard", "NSImage", "NSMenu", "NSMenuItem", "NSSpellChecker", "NSAlert", "NSButton", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession"] }
 # The menu bar icon at 18 points from its @2x image (features/tray.rs); the version Tauri uses, without features.
 tray-icon = { version = "0.27", default-features = false }
 # The reply to the system's quit on the main queue (quit.rs); the version tao uses.

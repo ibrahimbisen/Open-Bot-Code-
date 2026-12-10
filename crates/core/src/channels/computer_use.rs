@@ -2,8 +2,9 @@
 //!
 //! The core answers `computer-use:get-state` (`runCauseEffect(cuaDriver.state())`). The five other requests need the
 //! calling window or a window of their own (the permission help window, the app drag, the Finder reveal): the shell
-//! answers them (`crates/tauri-shell/src/ws_groups/computer_use.rs`) and reads the state from here. The event
-//! `computer-use:highlight-placement` is sent by Electron's highlight controller, which has no Rust owner yet.
+//! answers them (`crates/tauri-shell/src/ws_groups/computer_use/`) and reads the state from here. The event
+//! `computer-use:highlight-placement` is sent by the shell's highlight controller, which reads its target here
+//! ([`HIGHLIGHT_READ`], a shell-only method: the `readTarget` / `readPointer` / `idle` of `application-services.ts`).
 //!
 //! The Computer Use driver: one [`Supervisor`] of `codebot_remote` per process ([`ComputerUse::shared`]), made with
 //! the options of `application-services.ts` (`resolveCuaDriver`, `resolveCuaDriverEndpoint`, `cuaDriverCommandAlias`,
@@ -21,22 +22,36 @@ use super::{Context, Group};
 use codebot_bridge::protocol::RpcError;
 use codebot_bridge::server::{Call, Registry};
 use codebot_remote::cua;
+use codebot_remote::daemon::DaemonClient;
+use codebot_remote::highlight::{self, Target, TargetChoice};
 use codebot_remote::mcp::{McpPermissionReader, PermissionReader};
 use codebot_remote::permissions::ComputerUseState;
 use codebot_remote::process::{RealSpawner, Spawner};
 use codebot_remote::supervisor::{Event, Options, Supervisor};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::{OnceCell, mpsc};
 
 /// `computerUse.getState`.
 pub const GET_STATE: &str = "computer-use:get-state";
 
-pub const GROUP: Group =
-    Group { name: "computerUse", requests: &["computer-use:get-state"], remote: &[], events: &[], register };
+/// The highlight's read of one tick (the shell's highlight controller only; not a renderer channel). Params:
+/// `{ previous: Target | null, ownCoveringWindowIds: number[] }`. Answer: `{ active, idle, target, pointer }`.
+pub const HIGHLIGHT_READ: &str = "computer-use:highlight-read";
+
+/// `events`: `computer-use:highlight-placement` is sent by the shell's highlight controller
+/// (`crates/tauri-shell/src/ws_groups/computer_use/highlight.rs`) to its overlay windows, from [`HIGHLIGHT_READ`].
+pub const GROUP: Group = Group {
+    name: "computerUse",
+    requests: &["computer-use:get-state"],
+    remote: &[],
+    events: &["computer-use:highlight-placement"],
+    register,
+};
 
 /// `TEARDOWN_ORDER.cuaDriver`.
 const TEARDOWN_ORDER: f64 = 110.5;
@@ -51,9 +66,23 @@ fn register(registry: &mut Registry, context: &Context) {
     let computer_use = ComputerUse::shared(context);
     let stop = Arc::clone(&computer_use);
     context.on_shutdown(TEARDOWN_ORDER, "the Computer Use driver", move || async move { stop.stop().await });
+    let state = Arc::clone(&computer_use);
     registry.register(GET_STATE, move |_call: Call| {
-        let computer_use = Arc::clone(&computer_use);
+        let computer_use = Arc::clone(&state);
         async move { Ok::<_, RpcError>(computer_use.state().await) }
+    });
+    let agents = context.clone();
+    registry.register(HIGHLIGHT_READ, move |call: Call| {
+        let computer_use = Arc::clone(&computer_use);
+        let turn_started_at = super::agent::host(&agents).turns().earliest_running_turn_started_at();
+        async move {
+            let previous = call.params.get("previous").and_then(read_target);
+            let covering: HashSet<u64> = call.params["ownCoveringWindowIds"]
+                .as_array()
+                .map(|ids| ids.iter().filter_map(Value::as_u64).collect())
+                .unwrap_or_default();
+            computer_use.highlight_read(turn_started_at, previous, &covering).await.map_err(RpcError::internal)
+        }
     });
 }
 
@@ -64,6 +93,10 @@ pub struct ComputerUse {
     reader: Arc<dyn PermissionReader>,
     log_directory: PathBuf,
     supervisor: OnceCell<Supervisor>,
+    /// `computerUseReads` (`CuaDriverDaemonClient`): the highlight's reads of the driver.
+    reads: DaemonClient,
+    /// `computerUseWindows`: the last `list_windows` answer (for the pointer).
+    windows: Mutex<Value>,
 }
 
 impl ComputerUse {
@@ -81,12 +114,15 @@ impl ComputerUse {
         reader: Arc<dyn PermissionReader>,
         user_data: &Path,
     ) -> Self {
+        let socket = options.endpoint.socket_path();
         Self {
             options,
             spawner,
             reader,
             log_directory: user_data.join("logs").join("remote"),
             supervisor: OnceCell::new(),
+            reads: DaemonClient::new(move || Some(socket.clone())),
+            windows: Mutex::new(Value::Null),
         }
     }
 
@@ -123,12 +159,80 @@ impl ComputerUse {
         render_state(&self.supervisor().await.state().await)
     }
 
-    /// `cuaDriver.stop()` at the quit (only when the driver was made).
+    /// `cuaDriver.stop()` at the quit (only when the driver was made), and `computerUseReads.close()`.
     pub async fn stop(&self) {
+        self.reads.close().await;
         if let Some(supervisor) = self.supervisor.get() {
             supervisor.stop().await;
         }
     }
+
+    /// One tick of the highlight (`application-services.ts`): `active` is `cuaDriver.mcpServerForProviders()` (the
+    /// highlight runs only then; when it goes, the reads are closed as `computerUseReads.close()`), `idle` is "no
+    /// turn runs", `target` is `readTarget(previous)` and `pointer` is `readPointer()` on the desktop. Never starts the
+    /// driver. A failed read of the driver fails the tick (the controller hides).
+    pub async fn highlight_read(
+        &self,
+        turn_started_at: Option<f64>,
+        previous: Option<Target>,
+        own_covering_window_ids: &HashSet<u64>,
+    ) -> Result<Value, String> {
+        let idle = turn_started_at.is_none();
+        let supervisor = self.supervisor.get().filter(|supervisor| supervisor.mcp_server_for_providers().is_some());
+        let Some(supervisor) = supervisor else {
+            self.reads.close().await;
+            return Ok(json!({ "active": false, "idle": idle, "target": null, "pointer": null }));
+        };
+        let target = match turn_started_at {
+            Some(started_at) => {
+                self.read_target(supervisor, started_at, previous.as_ref(), own_covering_window_ids).await?
+            }
+            None => None,
+        };
+        let pointer = supervisor.last_pointer(highlight::CURSOR_MAX_AGE_MS).and_then(|pointer| {
+            highlight::pointer_on_desktop(&pointer, &self.windows.lock().unwrap_or_else(PoisonError::into_inner))
+        });
+        Ok(json!({ "active": true, "idle": idle, "target": target, "pointer": pointer }))
+    }
+
+    /// `readTarget(previous)`: the live session of the running turn, then the window to frame.
+    async fn read_target(
+        &self,
+        supervisor: &Supervisor,
+        turn_started_at: f64,
+        previous: Option<&Target>,
+        own_covering_window_ids: &HashSet<u64>,
+    ) -> Result<Option<Target>, String> {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let age_seconds = (now.as_millis() as f64 - turn_started_at) / 1000.0;
+        let sessions = self.reads.sessions().await.map_err(|e| e.to_string())?;
+        let Some(session) = highlight::live_session(&sessions, age_seconds) else { return Ok(None) };
+        let windows = self.reads.list_windows().await.map_err(|e| e.to_string())?;
+        *self.windows.lock().unwrap_or_else(PoisonError::into_inner) = windows.clone();
+        let action = supervisor.last_action(highlight::ACTION_MAX_AGE_MS);
+        Ok(highlight::choose_target(&TargetChoice {
+            windows: &windows,
+            session: Some(session),
+            action: action.as_ref(),
+            own_pid: f64::from(std::process::id()),
+            own_covering_window_ids,
+            previous,
+            // `computerUseDesktopRect`: the driver's bounds are desktop points on macOS and Linux (Windows: DIP
+            // conversion, not ported).
+            to_desktop: None,
+        }))
+    }
+}
+
+/// A `Target` the shell sends back as `previous` (only its window id is read).
+fn read_target(value: &Value) -> Option<Target> {
+    let window_id = value.get("windowId")?.as_f64()?;
+    Some(Target {
+        window_id,
+        title: String::new(),
+        bounds: highlight::Rect::new(0.0, 0.0, 0.0, 0.0),
+        covered: Vec::new(),
+    })
 }
 
 /// Node's `process.platform`.
@@ -422,5 +526,26 @@ mod tests {
         );
         missing.stop().await;
         computer_use("darwin", true, folder.path()).stop().await;
+    }
+
+    #[tokio::test]
+    async fn the_highlight_reads_nothing_while_the_driver_serves_no_tools() {
+        let folder = tempfile::tempdir().unwrap();
+        let driver = computer_use("darwin", true, folder.path());
+        let none = HashSet::new();
+        // Never made: the highlight does not start the driver.
+        assert_eq!(
+            driver.highlight_read(Some(1.0), None, &none).await,
+            Ok(json!({ "active": false, "idle": false, "target": null, "pointer": null }))
+        );
+        assert!(driver.supervisor.get().is_none());
+        // Made, but with no driver to run: no MCP server for the providers.
+        driver.state().await;
+        assert_eq!(
+            driver.highlight_read(None, None, &none).await,
+            Ok(json!({ "active": false, "idle": true, "target": null, "pointer": null }))
+        );
+        assert_eq!(read_target(&json!({ "windowId": 7, "title": "x" })).map(|target| target.window_id), Some(7.0));
+        assert_eq!(read_target(&json!(null)), None);
     }
 }

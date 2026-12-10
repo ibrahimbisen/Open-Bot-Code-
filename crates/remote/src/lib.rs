@@ -15,6 +15,7 @@ pub mod api;
 pub mod compact;
 pub mod cua;
 pub mod daemon;
+pub mod highlight;
 pub mod host;
 pub mod http;
 pub mod jsjson;
