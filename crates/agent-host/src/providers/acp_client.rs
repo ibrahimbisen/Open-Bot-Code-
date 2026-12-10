@@ -1,0 +1,552 @@
+//! [`RuntimeClient`] on the Rust ACP facade (`codebot_providers::acp_facade::AcpFacade`): the Rust side of TS
+//! `RustAcpFacadeClient` (`src/main/rust-bridge/providers.ts`), with the facade in this process instead of in
+//! `provider-host`. The facade serves the app's Codex-shaped protocol (`initialize`, `account/read`,
+//! `account/rateLimits/read`, `model/list`, `thread/start|resume|read`, `turn/start|steer|interrupt`, the session
+//! settings, `codebot/*`); this adapter starts and stops it, forwards requests and answers, maps its events and
+//! errors, and keeps what the TS adapter keeps (open threads, the active turn of each thread, image input, reopening).
+//!
+//! [`facade_spec`] is the gate of `createRustAcpFacadeClient` plus the `acpClient` switch of `provider-drivers.ts`:
+//! TS sends only the built-in Kimi provider and the custom agents (`acp`) to the facade; the custom agents need the
+//! multi-agent client (`CustomAcpAgentsClient`), which is not in Rust, so only Kimi is served here.
+//!
+//! Not here (no Rust part yet; see `docs/rust-migration/status/agent-prov.md`): the app's own MCP bridge
+//! (`LocalMcpBridge`, `#prepare`: a facade agent gets no CodeBot tools), the per-thread MCP servers
+//! (`codebotMcpServers`), the history store (`history.append`/`read`/`complete`), `servesModel`, the image fitter,
+//! confinement and the private temp folder, `redactValues`.
+//!
+//! Owner: AGENT-PROV.
+use super::client::{ClientFailure, RuntimeClient, RuntimeEvent};
+use super::{ProviderContext, cli};
+use crate::texts::{Param, text, text_with};
+use async_trait::async_trait;
+use codebot_providers::acp::{AcpClient, AcpConfig};
+use codebot_providers::acp_facade::{AcpFacade, FacadeEvent, FacadeOptions};
+use codebot_providers::acp_flavor::{Flavor, flavor_flag, flavor_from_key, flavor_value};
+use codebot_providers::codex::ClientError;
+use codebot_providers::rpc::RpcError;
+use codebot_runtime::agent_client::{Capabilities, ClientMembers, ContextCompaction};
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+/// `KIMI_ENV` of `provider-drivers.ts`.
+const KIMI_ENV: [(&str, &str); 1] = [("KIMI_CLI_NO_AUTO_UPDATE", "1")];
+
+/// What the facade of one provider is made from (`RustAcpFacadeOptions` of TS).
+#[derive(Debug, Clone)]
+pub struct FacadeSpec {
+    pub provider: String,
+    pub label: String,
+    /// The facade's flavor key (`facadeFlavorKey`).
+    pub flavor: String,
+    pub executable: String,
+    pub args: Vec<String>,
+    /// `{ ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() }`.
+    pub env: Vec<(String, String)>,
+    pub discovery_cwd: String,
+    pub request_timeout: Duration,
+    pub turn_stall: Option<Duration>,
+    pub allow_no_models: bool,
+    pub no_models_when_signed_out: bool,
+    pub sign_in_message: String,
+    /// The built-in Kimi account readers (`extras.kimi`): `(python, signInCheck, agentEnvironment)`.
+    pub kimi: Option<(bool, bool, Vec<(String, String)>)>,
+    pub profile_generation: bool,
+}
+
+/// The facade spec of `provider`, or `None` when TS would not send the provider to the facade (the `acpClient`
+/// switch and the refusals of `createRustAcpFacadeClient`).
+pub fn facade_spec(
+    provider: &str,
+    cli: &cli::CliInfo,
+    request_timeout: Duration,
+    context: &dyn ProviderContext,
+) -> Option<FacadeSpec> {
+    match provider {
+        // The `kimi` driver: `acpClient(cli, timeout, { provider: "kimi", flavor: KIMI_ACP_FLAVOR, argv: ["acp"],
+        // env: KIMI_ENV, extraEnv: kimiProcessEnv(cli, agentEnvironment), signInMessage, ... }, { kimi })`. The flavor
+        // passes the gate (its background watch is the Kimi one; `readRateLimits` and `savedSignInCheck` come with
+        // the Kimi extras).
+        "kimi" => {
+            let python = codebot_providers::kimi::is_python_kimi_cli(&cli.version);
+            let agent_environment = context.agent_environment();
+            let mut env = cli::cli_path_environment(cli);
+            env.extend(KIMI_ENV.iter().map(|(name, value)| (name.to_string(), value.to_string())));
+            // `kimiProcessEnv(cli, agentEnvironment)`: the saved region of the Python CLI, then the agent environment.
+            if python {
+                let seen: codebot_providers::kimi::Env = agent_environment.iter().cloned().collect();
+                let region = codebot_providers::kimi::kimi_python_saved_region_env(
+                    &codebot_providers::kimi::process_env_with(&seen),
+                    &codebot_providers::kimi::home_directory(),
+                );
+                let mut region: Vec<(String, String)> = region.into_iter().collect();
+                region.sort();
+                env.extend(region);
+            }
+            env.extend(agent_environment.iter().cloned());
+            Some(FacadeSpec {
+                provider: "kimi".into(),
+                label: "kimi".into(),
+                flavor: "kimi".into(),
+                executable: cli.executable.clone(),
+                args: vec!["acp".into()],
+                env,
+                discovery_cwd: std::env::current_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
+                request_timeout,
+                turn_stall: None,
+                allow_no_models: false,
+                no_models_when_signed_out: false,
+                sign_in_message: text("error.provider.kimiSignIn"),
+                kimi: Some((python, python, agent_environment)),
+                profile_generation: false,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn id_text(id: &Value) -> String {
+    match id {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// `hostFailure(error, method, label)`: a timeout, a busy session, a turn the agent started and an ended agent keep
+/// their kind; anything else is a plain error with the facade's text.
+fn facade_failure(error: ClientError, method: &str, label: &str) -> ClientFailure {
+    match error {
+        ClientError::Rpc(RpcError::Timeout { .. }) => {
+            ClientFailure::Timeout { provider_name: label.to_string(), method: method.to_string() }
+        }
+        ClientError::SessionBusy | ClientError::AcpSessionBusy(_) => {
+            ClientFailure::TurnActive(text_with("error.provider.acpSessionBusy", &[("provider", Param::Text(label))]))
+        }
+        ClientError::TurnActive(_) => ClientFailure::TurnActive(format!("{label} is in a turn that it started itself.")),
+        ClientError::Rpc(RpcError::ProcessExit { message, detail }) => ClientFailure::ProcessExit { message, detail },
+        other => ClientFailure::Other(other.to_string()),
+    }
+}
+
+/// The turn bookkeeping of the TS adapter (`#activeTurns`, `#finishedTurns`).
+#[derive(Default)]
+struct Turns {
+    active: HashMap<String, String>,
+    finished: VecDeque<String>,
+}
+
+impl Turns {
+    const FINISHED_LIMIT: usize = 64;
+
+    /// `#noteStartedTurn`: the `turn/start` answer can come before `turn/started`; a turn that already completed is not
+    /// set again.
+    fn note_started(&mut self, thread_id: &str, turn_id: &str) {
+        let key = format!("{thread_id}:{turn_id}");
+        if let Some(at) = self.finished.iter().position(|finished| *finished == key) {
+            self.finished.remove(at);
+            return;
+        }
+        self.active.entry(thread_id.to_string()).or_insert_with(|| turn_id.to_string());
+    }
+
+    /// The `turn/started` and `turn/completed` notifications.
+    fn note(&mut self, method: &str, params: &Value) {
+        let thread = params.get("threadId").and_then(Value::as_str);
+        let turn = params.get("turn").and_then(|turn| turn.get("id")).map(id_text);
+        let (Some(thread), Some(turn)) = (thread, turn) else { return };
+        match method {
+            "turn/started" => {
+                self.active.insert(thread.to_string(), turn);
+            }
+            "turn/completed" => {
+                self.finished.push_back(format!("{thread}:{turn}"));
+                if self.finished.len() > Self::FINISHED_LIMIT {
+                    self.finished.pop_front();
+                }
+                self.active.remove(thread);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A provider client whose ACP facade runs in this process.
+pub struct AcpFacadeRuntimeClient {
+    spec: FacadeSpec,
+    flavor: Flavor,
+    facade: Mutex<Option<AcpFacade>>,
+    sender: Mutex<Option<mpsc::UnboundedSender<RuntimeEvent>>>,
+    events: Mutex<Option<mpsc::UnboundedReceiver<RuntimeEvent>>>,
+    running: Arc<AtomicBool>,
+    stopping: Arc<AtomicBool>,
+    image_input: AtomicBool,
+    reopens: AtomicBool,
+    open_threads: Mutex<HashSet<String>>,
+    turns: Arc<Mutex<Turns>>,
+}
+
+impl AcpFacadeRuntimeClient {
+    pub fn new(spec: FacadeSpec) -> Self {
+        let (sender, events) = mpsc::unbounded_channel();
+        Self {
+            flavor: flavor_from_key(&spec.flavor),
+            spec,
+            facade: Mutex::new(None),
+            sender: Mutex::new(Some(sender)),
+            events: Mutex::new(Some(events)),
+            running: Arc::default(),
+            stopping: Arc::default(),
+            image_input: AtomicBool::new(false),
+            reopens: AtomicBool::new(false),
+            open_threads: Mutex::default(),
+            turns: Arc::default(),
+        }
+    }
+
+    fn facade(&self) -> Option<AcpFacade> {
+        lock(&self.facade).clone()
+    }
+
+    fn options(&self) -> FacadeOptions {
+        let spec = &self.spec;
+        FacadeOptions {
+            discovery_cwd: spec.discovery_cwd.clone(),
+            turn_stall: spec.turn_stall,
+            mcp_servers: Vec::new(),
+            steer_extension: true,
+            discovery_timeout: spec.request_timeout,
+            provider: spec.provider.clone(),
+            allow_no_models: spec.allow_no_models,
+            no_models_when_signed_out: spec.no_models_when_signed_out,
+            sign_in_message: spec.sign_in_message.clone(),
+            account: None,
+            authenticate: None,
+            record_history: false,
+            request_timeout: spec.request_timeout,
+            kimi: spec.kimi.as_ref().map(|(python, sign_in_check, environment)| {
+                codebot_providers::kimi::KimiAccount::new(*python, *sign_in_check, environment.iter().cloned().collect())
+            }),
+            profile_generation: spec.profile_generation,
+            label: spec.label.clone(),
+            ..FacadeOptions::default()
+        }
+    }
+
+    /// `#withAgentEnvironment`: the Kimi readers read the agent environment of now.
+    fn with_agent_environment(&self, params: Value) -> Value {
+        let Some((_, _, environment)) = &self.spec.kimi else { return params };
+        let environment: serde_json::Map<String, Value> =
+            environment.iter().map(|(name, value)| (name.clone(), json!(value))).collect();
+        match params {
+            Value::Object(mut record) => {
+                record.insert("codebotAgentEnvironment".into(), Value::Object(environment));
+                Value::Object(record)
+            }
+            Value::Null => json!({ "codebotAgentEnvironment": environment }),
+            other => other,
+        }
+    }
+
+    /// `#readCapabilities`: image input and reopening are known after `initialize`.
+    async fn read_capabilities(&self, facade: &AcpFacade) {
+        if let Ok(capabilities) = facade.request("codebot/capabilities", &json!({})).await {
+            self.image_input.store(capabilities.get("imageInput") == Some(&Value::Bool(true)), Ordering::SeqCst);
+            self.reopens.store(capabilities.get("reopensSessions") == Some(&Value::Bool(true)), Ordering::SeqCst);
+        }
+    }
+
+    /// The thread ids of the open threads (`#openThreads`).
+    pub fn open_threads(&self) -> Vec<String> {
+        let mut threads: Vec<String> = lock(&self.open_threads).iter().cloned().collect();
+        threads.sort();
+        threads
+    }
+
+    /// `runsTurn(threadId, turnId)` without the opening count: the thread's active turn is `turn_id`.
+    pub fn runs_turn(&self, thread_id: &str, turn_id: &str) -> bool {
+        lock(&self.turns).active.get(thread_id).is_some_and(|active| active == turn_id)
+    }
+}
+
+/// The facade's events in the app's form: `exit` of an agent that the facade ended itself is a plain error
+/// (`byClient`), any other an `AgentProcessExitError`.
+fn forward(
+    mut events: mpsc::UnboundedReceiver<FacadeEvent>,
+    out: mpsc::UnboundedSender<RuntimeEvent>,
+    turns: Arc<Mutex<Turns>>,
+    running: Arc<AtomicBool>,
+    stopping: Arc<AtomicBool>,
+) {
+    tokio::spawn(async move {
+        while let Some(event) = events.recv().await {
+            let mapped = match event {
+                FacadeEvent::Notification(note) => {
+                    // `codebot/historyTurn` feeds the history store, which the Rust app does not have yet.
+                    if note.method == "codebot/historyTurn" {
+                        continue;
+                    }
+                    lock(&turns).note(&note.method, &note.params);
+                    RuntimeEvent::Notification { method: note.method, params: note.params }
+                }
+                FacadeEvent::Request { id, method, params } => RuntimeEvent::Request { id: Value::from(id), method, params },
+                FacadeEvent::Diagnostic(message) => RuntimeEvent::Diagnostic {
+                    message: codebot_runtime::redaction::redact_text(&message),
+                    during_stop: stopping.load(Ordering::SeqCst),
+                    stderr: true,
+                },
+                FacadeEvent::Exit { message, detail, by_client } => {
+                    running.store(false, Ordering::SeqCst);
+                    RuntimeEvent::Exit { message, detail: if by_client { None } else { detail }, process_exit: !by_client }
+                }
+            };
+            if out.send(mapped).is_err() {
+                break;
+            }
+        }
+    });
+}
+
+#[async_trait]
+impl RuntimeClient for AcpFacadeRuntimeClient {
+    fn provider(&self) -> &str {
+        &self.spec.provider
+    }
+
+    /// `contextCompaction`, `compactsItself`, `provisionalAnswers` and `turnContext` of the TS adapter.
+    fn capabilities(&self) -> Capabilities {
+        let flag = |name: &str| flavor_flag(self.flavor, name) == Value::Bool(true);
+        let compaction = match flavor_value(self.flavor, "contextCompaction").as_str() {
+            Some("handoff") => ContextCompaction::Handoff,
+            _ => ContextCompaction::Unsupported,
+        };
+        Capabilities {
+            provider: self.spec.provider.clone(),
+            context_compaction: Some(compaction),
+            compacts_itself: flag("compactsItself"),
+            provisional_answers: flag("streamAnswerBeforePromptReturns") && !flag("promptOpenForBackgroundTasks"),
+            turn_context: true,
+            ..Capabilities::default()
+        }
+    }
+
+    fn running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+
+    /// `start()`: the agent process and its facade (on the caller's runtime: the client's I/O runtime).
+    fn start(&self) -> Result<(), String> {
+        if self.running() {
+            return Ok(());
+        }
+        // The runtime makes a new client for each start (`#startClient`); a client starts once.
+        let Some(out) = lock(&self.sender).take() else {
+            return Err(format!("{} cannot start again.", self.spec.label));
+        };
+        let spec = &self.spec;
+        let config = AcpConfig {
+            executable: spec.executable.clone(),
+            args: spec.args.clone(),
+            extra_env: spec.env.clone(),
+            label: spec.label.clone(),
+            request_timeout: spec.request_timeout,
+            prepared: None,
+        };
+        let (client, client_events) = AcpClient::new(config);
+        let (facade, facade_events) = AcpFacade::with_options(client.clone(), client_events, self.flavor, self.options());
+        self.stopping.store(false, Ordering::SeqCst);
+        self.running.store(true, Ordering::SeqCst);
+        forward(facade_events, out, Arc::clone(&self.turns), Arc::clone(&self.running), Arc::clone(&self.stopping));
+        if let Err(error) = client.start() {
+            self.running.store(false, Ordering::SeqCst);
+            let facade = facade.clone();
+            tokio::spawn(async move { facade.close().await });
+            return Err(error.to_string());
+        }
+        *lock(&self.facade) = Some(facade);
+        Ok(())
+    }
+
+    async fn request(&self, method: &str, params: Value, timeout: Option<Duration>) -> Result<Value, ClientFailure> {
+        let Some(facade) = self.facade() else {
+            return Err(ClientFailure::Other("No such provider client.".into()));
+        };
+        let turn_thread =
+            if method == "turn/start" { params.get("threadId").and_then(Value::as_str).map(str::to_string) } else { None };
+        let params = self.with_agent_environment(params);
+        let result = facade
+            .request_with_timeout(method, &params, timeout)
+            .await
+            .map_err(|error| facade_failure(error, method, &self.spec.label))?;
+        if let Some(thread) = turn_thread
+            && let Some(turn) = result.get("turn").and_then(|turn| turn.get("id")).map(id_text)
+        {
+            lock(&self.turns).note_started(&thread, &turn);
+        }
+        if matches!(method, "thread/start" | "thread/resume")
+            && let Some(thread) = result.get("thread").and_then(|thread| thread.get("id")).and_then(Value::as_str)
+        {
+            lock(&self.open_threads).insert(thread.to_string());
+        }
+        if matches!(method, "initialize" | "model/list") {
+            self.read_capabilities(&facade).await;
+        }
+        Ok(result)
+    }
+
+    /// ACP agents get their notifications from the facade (the cancel of `turn/interrupt`).
+    fn notify(&self, _method: &str, _params: Option<Value>) {}
+
+    fn respond(&self, id: &Value, result: Value) {
+        if let Some(facade) = self.facade() {
+            let _ = facade.respond(&id_text(id), &result);
+        }
+    }
+
+    /// A question that the app cannot answer is declined.
+    fn respond_error(&self, id: &Value, _code: i64, _message: &str, _data: Option<Value>) {
+        self.respond(id, json!({}));
+    }
+
+    /// `stop()`: the open threads are forgotten, then the facade closes (its agent stops and its event stream ends).
+    async fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        self.running.store(false, Ordering::SeqCst);
+        lock(&self.open_threads).clear();
+        let facade = lock(&self.facade).take();
+        if let Some(facade) = facade {
+            facade.close().await;
+        }
+    }
+
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
+        lock(&self.events).take()
+    }
+
+    fn members(&self) -> ClientMembers {
+        ClientMembers {
+            read_history: true,
+            release_thread: true,
+            wakes_after_background_work: true,
+            mcp_tools_fixed_at_start: flavor_flag(self.flavor, "mcpToolsFixedAtStart") == Value::Bool(true),
+            catalog_as_mcp_tools: true,
+            ..ClientMembers::default()
+        }
+    }
+
+    /// `canReleaseProcess`: no thread is open, or the agent can open the sessions again.
+    fn can_release_process(&self) -> Option<bool> {
+        Some(lock(&self.open_threads).is_empty() || self.reopens.load(Ordering::SeqCst))
+    }
+
+    fn image_input(&self, _external_thread_id: &str) -> bool {
+        self.image_input.load(Ordering::SeqCst)
+    }
+
+    /// `releaseThread`: the facade ends the thread's turn context and its ACP session.
+    async fn release_thread(&self, thread_id: &str, _resumes: bool) -> Result<(), ClientFailure> {
+        lock(&self.open_threads).remove(thread_id);
+        if !self.running() {
+            return Ok(());
+        }
+        self.request("codebot/releaseThread", json!({ "threadId": thread_id }), None).await.map(|_| ())
+    }
+
+    /// `readHistory` without the app's history store: the agent's replay of the session (`session/load`), newest turn
+    /// first; a session that the agent no longer has gives no fragment.
+    async fn read_history(&self, request: Value) -> Result<Value, ClientFailure> {
+        let Some(cwd) = request.get("cwd").and_then(Value::as_str).filter(|cwd| !cwd.is_empty()) else {
+            return Ok(json!([]));
+        };
+        self.request("initialize", json!({ "clientInfo": { "name": "codebot", "title": "CodeBot", "version": "0.1.0" } }), None)
+            .await?;
+        let replay = self
+            .request(
+                "codebot/historyFragments",
+                json!({
+                    "threadId": request.get("threadId").cloned().unwrap_or(Value::Null),
+                    "cwd": cwd,
+                    "items": request.get("items").cloned().unwrap_or(Value::Null),
+                    "dynamicTools": [],
+                }),
+                None,
+            )
+            .await;
+        match replay {
+            Ok(replay) => Ok(replay.get("fragments").filter(|fragments| fragments.is_array()).cloned().unwrap_or(json!([]))),
+            Err(failure) if failure.message().contains("ACP session not found") => Ok(json!([])),
+            Err(failure) => Err(failure),
+        }
+    }
+}
+
+/// The client of a provider served by the facade (see [`facade_spec`]).
+pub fn create(
+    provider: &str,
+    cli: &cli::CliInfo,
+    request_timeout: Duration,
+    context: &dyn ProviderContext,
+) -> Option<Arc<dyn RuntimeClient>> {
+    facade_spec(provider, cli, request_timeout, context)
+        .map(|spec| Arc::new(AcpFacadeRuntimeClient::new(spec)) as Arc<dyn RuntimeClient>)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_started_turn_that_already_completed_is_not_active_again() {
+        let mut turns = Turns::default();
+        turns.note("turn/started", &json!({ "threadId": "t", "turn": { "id": "1" } }));
+        assert_eq!(turns.active.get("t").map(String::as_str), Some("1"));
+        turns.note("turn/completed", &json!({ "threadId": "t", "turn": { "id": "1" } }));
+        turns.note_started("t", "1");
+        assert!(turns.active.is_empty());
+        turns.note_started("t", "2");
+        assert_eq!(turns.active.get("t").map(String::as_str), Some("2"));
+    }
+
+    #[test]
+    fn host_failures_keep_their_kind() {
+        let timeout = facade_failure(
+            ClientError::Rpc(RpcError::Timeout { provider: "x".into(), method: "model/list".into() }),
+            "model/list",
+            "kimi",
+        );
+        assert_eq!(timeout.message(), "kimi request timed out: model/list");
+        let busy = facade_failure(ClientError::SessionBusy, "turn/start", "kimi");
+        assert_eq!(busy.message(), "kimi still finishes a stopped turn. Try again in a moment.");
+        let active = facade_failure(ClientError::TurnActive("x".into()), "turn/start", "kimi");
+        assert_eq!(active.message(), "kimi is in a turn that it started itself.");
+    }
+
+    #[test]
+    fn only_kimi_goes_to_the_facade() {
+        struct Context;
+        impl ProviderContext for Context {}
+        let cli = cli::CliInfo {
+            executable: "/bin/kimi".into(),
+            version: "2.1.0".into(),
+            source: cli::CliSource::System,
+            launch_path: Some("/opt/bin".into()),
+            incomplete: false,
+        };
+        let spec = facade_spec("kimi", &cli, Duration::from_secs(30), &Context).expect("kimi has a facade");
+        assert_eq!(spec.args, vec!["acp".to_string()]);
+        assert_eq!(
+            spec.env,
+            vec![("PATH".to_string(), "/opt/bin".to_string()), ("KIMI_CLI_NO_AUTO_UPDATE".to_string(), "1".to_string())]
+        );
+        assert_eq!(spec.kimi, Some((false, false, Vec::new())));
+        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "grok", "antigravity"] {
+            assert!(facade_spec(other, &cli, Duration::from_secs(30), &Context).is_none(), "{other}");
+        }
+    }
+}

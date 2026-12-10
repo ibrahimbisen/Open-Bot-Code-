@@ -15,6 +15,7 @@
 //! settings and credentials (`ProviderClientContext` of TS) are [`ProviderContext`]; both have idle defaults.
 //!
 //! Owner: AGENT-PROV.
+pub mod acp_client;
 pub mod catalog;
 pub mod cli;
 pub mod client;
@@ -125,6 +126,11 @@ pub trait ProviderContext: Send + Sync {
     fn api_key(&self, _provider: &str) -> Option<String> {
         None
     }
+    /// `agentEnvironment()`: the variables of every agent process (the display variables and the GitHub connector's;
+    /// `application-services.ts`). The shell sets them (CORE3, CONN); none until then.
+    fn agent_environment(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// `providerEnvironment(provider)`: the variables the user set for the provider.
     fn provider_environment(&self, _provider: &str) -> Vec<(String, String)> {
         Vec::new()
@@ -232,7 +238,9 @@ pub trait ClientFactory: Send + Sync {
     ) -> Result<Arc<dyn RuntimeClient>, String>;
 }
 
-/// The clients of the Rust provider crates. A provider with no Rust client yet fails to start with a text that says so.
+/// The clients of the Rust provider crates: Codex (`codebot_providers::codex`) and the providers that TS sends to the
+/// Rust ACP facade ([`acp_client::facade_spec`]: Kimi). A provider with no Rust client yet (Claude, Pi, Muse, the
+/// custom agents, the other ACP flavors) fails to start with a text that says so.
 pub struct DriverFactory;
 
 impl ClientFactory for DriverFactory {
@@ -254,10 +262,12 @@ impl ClientFactory for DriverFactory {
                 config.config_overrides = overrides;
                 Ok(Arc::new(client::CodexRuntimeClient::new(config)))
             }
-            other => Err(crate::texts::text_with(
-                "error.provider.nativeNotStarted",
-                &[("provider", crate::texts::Param::Text(drivers::provider_name(other)))],
-            )),
+            other => acp_client::create(other, cli, request_timeout, context).ok_or_else(|| {
+                crate::texts::text_with(
+                    "error.provider.nativeNotStarted",
+                    &[("provider", crate::texts::Param::Text(drivers::provider_name(other)))],
+                )
+            }),
         }
     }
 }
