@@ -28,6 +28,8 @@ struct World {
     children: Mutex<Vec<Arc<FakeChild>>>,
     uuids: AtomicUsize,
     secrets: AtomicU8,
+    /// The values given to `registerSecretValue` (not part of the recorded trace).
+    registered: Mutex<Vec<String>>,
     start_ms: i64,
     started: tokio::time::Instant,
 }
@@ -130,6 +132,25 @@ impl LogPort for Port {
     }
     fn warn(&self, message: &str, detail: Option<Value>) {
         self.0.push(json!({ "warn": [message, detail] }));
+    }
+    fn register_secret(&self, value: &str) {
+        self.0.registered.lock().unwrap().push(value.to_owned());
+    }
+}
+
+/// The values under `key` anywhere in `value`.
+fn values_of(value: &Value, key: &str, out: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            for (name, entry) in map {
+                match entry.as_str() {
+                    Some(text) if name == key => out.push(text.to_owned()),
+                    _ => values_of(entry, key, out),
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| values_of(item, key, out)),
+        _ => {}
     }
 }
 
@@ -291,6 +312,7 @@ async fn run_scenario(scenario: &Value, start_ms: i64) -> Vec<String> {
         children: Mutex::default(),
         uuids: AtomicUsize::new(0),
         secrets: AtomicU8::new(0),
+        registered: Mutex::default(),
         start_ms,
         started: tokio::time::Instant::now(),
     });
@@ -468,6 +490,18 @@ async fn run_scenario(scenario: &Value, start_ms: i64) -> Vec<String> {
         let expected_corrupt = recorded.get("corrupt").and_then(Value::as_u64).unwrap_or(0) as usize;
         if corrupt != expected_corrupt {
             differences.push(format!("{label}: corrupt files {corrupt}, ts {expected_corrupt}"));
+        }
+    }
+    // RP-017: the server password (the attach) and each published machine token were registered for redaction first.
+    let mut sent = Vec::new();
+    for entry in world.log.lock().unwrap().iter() {
+        values_of(entry, "machineToken", &mut sent);
+        values_of(entry, "password", &mut sent);
+    }
+    let registered = world.registered.lock().unwrap().clone();
+    for value in sent {
+        if !registered.contains(&value) {
+            differences.push(format!("{name}: {value:?} was sent but not registered for redaction"));
         }
     }
     servers.stop().await;

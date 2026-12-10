@@ -118,6 +118,10 @@ pub trait SpawnPort: Send + Sync {
 pub trait LogPort: Send + Sync {
     fn info(&self, message: &str);
     fn warn(&self, message: &str, detail: Option<Value>);
+    /// `registerSecretValue(value)` of `@codebot/logging`: the app's process-wide redaction (the shell:
+    /// `codebot_runtime::redaction::register_secret_value(value, false)`). Called with the server secret at each start
+    /// and the machine token before it is published (`local-servers.ts:644`, `:587`).
+    fn register_secret(&self, _value: &str) {}
 }
 
 /// The trash, the ids, the secret and the clock of the dates.
@@ -610,6 +614,7 @@ impl LocalServers {
         {
             return;
         }
+        self.options.log.register_secret(&machine_token);
         self.send(&entry.id, &json!({ "type": "publish", "machineToken": machine_token }));
         {
             let mut state = self.state();
@@ -669,6 +674,7 @@ impl LocalServers {
                 .decode(&entry.encrypted_secret)
                 .map_err(|error| error.to_string())?;
             let secret = self.options.cipher.decrypt(&encrypted)?;
+            self.options.log.register_secret(&secret);
             let (user_data, agent_root) = self.paths(entry);
             // `await mkdir(...)` and `ownProviderHomes(...)`: on the blocking threads, as Node does them off the turn.
             let folders = (user_data.clone(), agent_root.clone());
