@@ -18,6 +18,8 @@ use std::pin::Pin;
 pub mod client;
 pub mod fetch;
 #[cfg(feature = "mcp-wip")]
+pub mod gateway;
+#[cfg(feature = "mcp-wip")]
 pub mod http;
 pub mod js;
 #[cfg(feature = "mcp-wip")]

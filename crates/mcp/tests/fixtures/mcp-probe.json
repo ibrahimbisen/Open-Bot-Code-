@@ -1,0 +1,1118 @@
+{
+  "steps": [
+    {
+      "name": "stdio-ok",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "ok"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-ok",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-pages",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "pages"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-pages",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 3,
+        "error": null,
+        "tools": [
+          "a1",
+          "a2",
+          "c1"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-many",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "many"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-many",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 60,
+        "error": null,
+        "tools": [
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-bad-line",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "bad-line"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-bad-line",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-list-error",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "list-error"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-list-error",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "MCP error -32603: listing failed",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-exit",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "exit"
+        ],
+        "env": [
+          {
+            "key": "API_TOKEN",
+            "value": "secret-token-123"
+          }
+        ],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-exit",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server stopped before it answered. It wrote: starting mock\nfatal: the token ••• was refused",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-npm-fail",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "npm-fail"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-npm-fail",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server did not start, because its download failed. Check the internet connection, then try again.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-long-exit",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "long-exit"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-long-exit",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server stopped before it answered. It wrote: …éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\nlast line",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-quiet-exit",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "quiet-exit"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-quiet-exit",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server stopped before it answered. Run the command in a terminal to see its error.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-exit-after-init",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "exit-after-init"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-exit-after-init",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server stopped before it answered. It wrote: crashed while listing",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-silent",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "silent"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-silent",
+        "transport": "stdio"
+      },
+      "timeoutMs": 1500,
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server did not answer in 2 seconds.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-missing",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "codebot-no-such-command-4711",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-ok",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "Command not found: codebot-no-such-command-4711",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "stdio-bridge-exit",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "quiet-exit",
+          "mcp-remote",
+          "https://mcp.example.com/x?y=1"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-quiet-exit",
+        "transport": "stdio"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server stopped before it answered. Run the command in a terminal to see its error. This command runs the mcp-remote bridge. Choose Streamable HTTP with the URL https://mcp.example.com/x instead, and OpenBot Code signs you in.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-json",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/json",
+        "headers": [],
+        "name": "site-json",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-sse",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/sse",
+        "headers": [],
+        "name": "site-sse",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-sse-split",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/sse-split",
+        "headers": [],
+        "name": "site-sse-split",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-session",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/session",
+        "headers": [],
+        "name": "site-session",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-404",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/404",
+        "headers": [],
+        "name": "site-404",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 404. Check the URL. The link may be wrong, expired, or deleted.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-500",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/500",
+        "headers": [],
+        "name": "site-500",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 500.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-html",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/html",
+        "headers": [],
+        "name": "site-html",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "Something answered at this address, but not as an MCP server over Streamable HTTP. Check the URL, and update the app that runs the server.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-401-bearer",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/401-bearer",
+        "headers": [],
+        "name": "site-401-bearer",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 401. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "sign_in"
+      }
+    },
+    {
+      "name": "http-401-bearer-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/401-bearer",
+        "headers": [],
+        "name": "site-401-bearer",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-401-bearer-host",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/401-bearer",
+        "headers": [],
+        "name": "site-401-bearer",
+        "transport": "http"
+      },
+      "place": "host",
+      "outcome": {
+        "toolCount": 0,
+        "error": "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-401-basic",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/401-basic",
+        "headers": [],
+        "name": "site-401-basic",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 401. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-401-basic-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/401-basic",
+        "headers": [],
+        "name": "site-401-basic",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 401. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-403",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403",
+        "headers": [],
+        "name": "site-403",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 403. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-403-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403",
+        "headers": [],
+        "name": "site-403",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 403. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-key-wrong",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/key",
+        "headers": [
+          {
+            "key": "Authorization",
+            "value": "wrong-key"
+          }
+        ],
+        "name": "site-key",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-key-right",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/key",
+        "headers": [
+          {
+            "key": "Authorization",
+            "value": "Bearer right-key"
+          }
+        ],
+        "name": "site-key",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-key-header-secret",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/key",
+        "headers": [
+          {
+            "key": "Authorization",
+            "value": "Bearer wrong-but-secret"
+          }
+        ],
+        "name": "site-key",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 401. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-slow",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/slow",
+        "headers": [],
+        "name": "site-slow",
+        "transport": "http"
+      },
+      "timeoutMs": 1500,
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server did not answer in 2 seconds.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-refused",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:1/mcp",
+        "headers": [],
+        "name": "site-x",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "OpenBot Code could not reach the server. Check the URL and your network.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-closed",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:CLOSED/mcp",
+        "headers": [],
+        "name": "site-x",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "No server answers at http://127.0.0.1:CLOSED on this computer. Start the server, or turn it on in the app that runs it, then try again.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-bad-scheme",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "ftp://127.0.0.1/mcp",
+        "headers": [],
+        "name": "site-x",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "OpenBot Code could not reach the server. Check the URL and your network.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "call-stdio",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "ok"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-ok",
+        "transport": "stdio"
+      },
+      "tool": "alpha",
+      "args": {
+        "a": 1,
+        "b": "é"
+      },
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "called alpha with {\"a\":1,\"b\":\"é\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "call-stdio-fail",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "node",
+        "args": [
+          "MOCK",
+          "stdio",
+          "ok"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-ok",
+        "transport": "stdio"
+      },
+      "tool": "fail",
+      "args": {},
+      "outcome": {
+        "error": "MCP error -32602: bad arguments"
+      }
+    },
+    {
+      "name": "call-stdio-missing",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "codebot-no-such-command-4711",
+        "args": [
+          "MOCK",
+          "stdio",
+          "ok"
+        ],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "",
+        "headers": [],
+        "name": "program-ok",
+        "transport": "stdio"
+      },
+      "tool": "x",
+      "outcome": {
+        "error": "Command not found: codebot-no-such-command-4711"
+      }
+    },
+    {
+      "name": "call-http",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/json",
+        "headers": [],
+        "name": "site-json",
+        "transport": "http"
+      },
+      "tool": "beta",
+      "args": {
+        "q": [
+          1,
+          2
+        ]
+      },
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "called beta with {\"q\":[1,2]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "call-http-scope",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403-scope",
+        "headers": [],
+        "name": "site-403-scope",
+        "transport": "http"
+      },
+      "tool": "beta",
+      "args": {},
+      "outcome": {
+        "error": "The server answered 403. Check the API key or other credentials.",
+        "refusedScope": "files:write"
+      }
+    },
+    {
+      "name": "call-http-404",
+      "op": "call",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/404",
+        "headers": [],
+        "name": "site-404",
+        "transport": "http"
+      },
+      "tool": "beta",
+      "args": {},
+      "outcome": {
+        "error": "The server answered 404. Check the URL. The link may be wrong, expired, or deleted."
+      }
+    }
+  ]
+}
