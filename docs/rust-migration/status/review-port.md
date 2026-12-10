@@ -798,7 +798,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   the agent in the known list (`prefs/approval.rs:179`-`:181`), and with the host installed but not started
   `list_agents` fails (`agent-host/src/service.rs:274`, `lifecycle.rs:215` `host.store()?`), so an empty list cannot
   turn on auto-approval or drop a denial in the v1 migration. Without a host the default service answers `[]`
-  (`app-services/src/agents.rs:48`-`:50`): that only denies.
+  (`app-services/src/agents.rs:48`-`:50`); a v1 file read then would be migrated to `defaultAutoApprove: true` with
+  no denials (`approval.rs:112`-`:133`, same code as TS, which always has the agent list). Correction 05:40: not
+  "only denies". Not reachable in the app as far as I can see: the core installs the host while it registers the
+  groups (`channels/agent.rs:122`) and the approval file is read lazily on the first call (`approval.rs:162`-`:170`).
 - 2026-12-10 05:38 SRV2 `4a3eab384` account routes through `HostApp` (`host/tests/app_account.rs`: a mock
   `CentralAuth`, loopback only). SHELL-FEAT `83916283d` clippy fixes leave RP-023 (`update.rs` key) and W-19
   (`protocols.rs` debug origin) as they were. Keychain guards still hold: `core/tests/test_keys_by_default.rs` lists
