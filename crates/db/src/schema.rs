@@ -87,9 +87,27 @@ pub fn latest_schema_version() -> i64 {
     migrations::registry().last().map_or(BASELINE_SCHEMA_VERSION, |m| m.version)
 }
 
+/// A fixed "now" for parity replays (`set_test_now_millis`); `i64::MIN` means the system clock.
+static TEST_NOW_MILLIS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+
+/// Pins the clock of [`now_millis`] (and so [`now_iso`]) for the whole process, or gives it back to the system clock
+/// with `None`. Only for tests that replay TypeScript recordings made with a fake clock; the app never sets it.
+#[doc(hidden)]
+pub fn set_test_now_millis(millis: Option<i64>) {
+    TEST_NOW_MILLIS.store(millis.unwrap_or(i64::MIN), std::sync::atomic::Ordering::SeqCst);
+}
+
+/// `Date.now()`.
+pub fn now_millis() -> i64 {
+    match TEST_NOW_MILLIS.load(std::sync::atomic::Ordering::SeqCst) {
+        i64::MIN => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64,
+        pinned => pinned,
+    }
+}
+
+/// `new Date().toISOString()`.
 pub fn now_iso() -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-    iso_from_millis(now.as_millis() as i64)
+    iso_from_millis(now_millis())
 }
 
 /// `new Date(ms).toISOString()`: UTC, milliseconds, `Z`.

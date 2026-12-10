@@ -7,6 +7,7 @@
 //! past its deadline, which is why requests are handled strictly one at a time.
 
 pub mod agent_state;
+pub mod agent_tables;
 pub mod agent_threads;
 pub mod agent_waits;
 pub mod area_sql;
@@ -23,6 +24,7 @@ pub mod line_json;
 pub mod routines;
 pub mod host;
 pub mod mailbox_projection;
+pub mod channel_memory;
 pub mod channel_writes;
 pub mod channels;
 pub mod mcp;
