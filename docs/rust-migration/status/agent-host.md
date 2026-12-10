@@ -182,7 +182,7 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 | Tasks, channels, lanes, waits, pins | `threads*`, `channels*`, `waits.rs`, `pins.rs`, `lanes.rs` | AGENT-TASKS | in progress |
 | Memories, routines, tables, attachments | `memories.rs` and others | REV-BD | `host.memories()` and `memories.finishTurn` in |
 | Live voice | `live_voice.rs`, `live_voice/` | RT-WIRE3-B (was VOICE-B) | in progress; see "RT-WIRE3-B owns" |
-| `AgentService` trait impl, the 24 non-turn `agent` PORT rows | `service.rs`, new modules | RT-WIRE3-B | see "RT-WIRE3-B owns" |
+| `AgentService` trait impl, the 23 non-turn `agent` PORT rows | `service.rs`, new modules | RT-WIRE3-B | see "RT-WIRE3-B owns" |
 
 ### In progress (exact places)
 1. Nothing half-written. `delivery.rs` has send-message, acknowledge-failed-turn and interrupt; `delivery_ports.rs`
@@ -251,9 +251,9 @@ Files RT-WIRE3-B owns:
   (`ensureDeletable`, `sidebarChatIds`, `respondToApproval`, `approvalExecutionThreadId`). Other streams' uncommitted
   edits in `service.rs` (AGENT-MAILBOX `resolve_attachment`) stay theirs: commit around them.
 - `crates/agent-host/src/live_voice.rs`, `live_voice/`: the live voice host slot and its forwarding.
-- New modules for these 24 PORT rows of the `agent` group (TS `src/main/ipc/agent-handlers.ts` and the
+- New modules for these 23 PORT rows of the `agent` group (TS `src/main/ipc/agent-handlers.ts` and the
   `AgentService` methods they call): `agent:get-analytics`, `agent:get-usage`, `agent:session-settings:read`,
-  `agent:session-settings:set`, `agent:session-settings:reset`, `agent:list-installed-skills`, `agent:channels:list`,
+  `agent:session-settings:set`, `agent:session-settings:reset`, `agent:channels:list`,
   `agent:channels:read`, `agent:channels:command`, `agent:channels:delete`, `agent:channels:delete-message`,
   `agent:channels:set-image`, `agent:channels:clear-context`, `agent:channels:delete-history`,
   `agent:channels:compact-context`, `agent:channels:compact-availability`, `agent:generate-profile`,
@@ -261,6 +261,9 @@ Files RT-WIRE3-B owns:
   `agent:set-message-reaction`, `agent:withdraw-feedback`. The `agent:channels:*` rows use AGENT-TASKS' `channels*`
   state and `create` / `duplicate` / `*-profile` use AGENT-STORE's lifecycle and profile: put the handler in your own
   module and call their `pub` functions; ask them before you edit their files.
+  (`agent:list-installed-skills` is AGENT-STORE's, `lifecycle.rs`, listed in the core.)
+  AGENT-STORE lists `create`, `duplicate`, the profile rows, `set-message-reaction` and `withdraw-feedback` as its own
+  TO DO (ownership map): agree with AGENT-STORE who writes each of them before you start.
 - `skill-suggestion.ts` (`pendingSkillSuggestionNote`): when you port it for `agent:save-skill-suggestion`, make it
   `pub` and tell RT-WIRE3, who calls it in `delivery_ports.rs` (`skillSuggestion`, now `null`).
 

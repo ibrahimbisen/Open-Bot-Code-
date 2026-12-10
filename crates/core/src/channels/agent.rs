@@ -34,6 +34,9 @@ pub const GROUP: Group = Group {
         "agent:clear-context",
         "agent:delete-history",
         "agent:compact-context",
+        "agent:list-installed-skills", // RT-WIRE3-B
+        // channels (AGENT-TASKS)
+        "agent:channels:read", // RT-WIRE3-B
         // conversation and delivery (RT-WIRE3)
         "agent:read-conversation",
         "agent:send-message",
