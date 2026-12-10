@@ -32,7 +32,15 @@ import {
 } from "./scenario";
 import { BUILT_SHELL, KEPT_SHELL, SHELL_BINARY, SHELL_PAGE_DIST } from "./shell";
 import { StepServer, TauriPage } from "./step-server";
-import { ipcFromLog, TAURI_OWNER, TAURI_SCENARIOS, type TauriResult, tauriFolder, webDataFromLog } from "./tauri";
+import {
+  effectsFromLog,
+  ipcFromLog,
+  TAURI_OWNER,
+  TAURI_SCENARIOS,
+  type TauriResult,
+  tauriFolder,
+  webDataFromLog,
+} from "./tauri";
 
 const run = promisify(execFile);
 const HELLO_LIMIT_MS = 90_000;
@@ -406,9 +414,16 @@ const log = readFileSync(shellLog, "utf8");
 result.ipc = ipcFromLog(log);
 result.webData = { ...webDataFromLog(log), storeSeen };
 result.webData.storeLeft = storeThere(result.webData.profile);
+result.effects = effectsFromLog(log);
 if (result.webData.storeLeft && result.status === "pass") {
   result.status = "fail";
   result.error = "The WebKit store of the run was still there after the quit (CODEBOT_SHELL_TEST_DROP_WEB_DATA=1).";
+}
+const leftProfile = result.webData.profile;
+if (result.webData.storeLeft && leftProfile && left.length === 0) {
+  for (const name of new Set([leftProfile.toUpperCase(), leftProfile.toLowerCase()]))
+    await rm(join(webStores, name), { recursive: true, force: true }).catch(() => undefined);
+  result.webData.cleaned = storeThere(leftProfile) === false;
 }
 result.egressBlocked = egress.blockedHosts();
 for (const server of [web, telegram, egress]) await server.close().catch(() => undefined);

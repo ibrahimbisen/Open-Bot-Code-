@@ -6,7 +6,7 @@ import type { Outcome, ScenarioResult } from "./scenario";
 import type { PageHello } from "./step-server";
 
 export const TAURI_OWNER = "CORE3 (Tauri shell)";
-export const TAURI_SCENARIOS = ["explorer", ...PORT_SCENARIO_IDS];
+export const TAURI_SCENARIOS = ["explorer", "browser", ...PORT_SCENARIO_IDS];
 
 export interface TauriIpcChannel {
   channel: string;
@@ -23,6 +23,7 @@ export interface TauriWebData {
   removed: boolean;
   problem: string | null;
   storeLeft: boolean | null;
+  cleaned?: boolean;
 }
 
 export interface TauriQuit {
@@ -56,6 +57,7 @@ export interface TauriResult {
   quit: TauriQuit | null;
   ipc: TauriIpcChannel[] | null;
   webData: TauriWebData | null;
+  effects?: Record<string, number> | null;
   egressBlocked: string[];
   error: string | null;
 }
@@ -151,6 +153,32 @@ export function ipcFromLog(text: string): TauriIpcChannel[] {
   return [...channels.values()].sort((left, right) => left.channel.localeCompare(right.channel));
 }
 
+const EFFECT_MARK = "[shell-effect] ";
+
+export function effectsFromLog(text: string): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const line of text.split("\n")) {
+    const at = line.indexOf(EFFECT_MARK);
+    if (at < 0) continue;
+    let entry: { effect?: string };
+    try {
+      entry = JSON.parse(line.slice(at + EFFECT_MARK.length));
+    } catch {
+      continue;
+    }
+    const name = entry.effect ?? "?";
+    counts[name] = (counts[name] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function effectsMarkdown(effects: Record<string, number>): string {
+  const listed = Object.entries(effects)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, count]) => `${name} ${count}`);
+  return `Shell effects (\`[shell-effect]\` lines; in test mode nothing opens and the clipboard stays in the app): ${listed.length > 0 ? listed.join(", ") : "none"}.`;
+}
+
 export function webDataFromLog(text: string): TauriWebData {
   const profile = /web data profile of the data folder.*?\bprofile=([0-9a-fA-F-]{36})/u.exec(text)?.[1] ?? null;
   const problem = /test mode: the web data was not removed.*$/mu.exec(text)?.[0] ?? null;
@@ -179,7 +207,9 @@ function ipcMarkdown(channels: TauriIpcChannel[]): string[] {
 function webDataMarkdown(data: TauriWebData): string {
   const left = data.storeLeft === null ? "not checked" : data.storeLeft ? "**yes**" : "no";
   const seen = data.storeSeen === null ? "not checked" : data.storeSeen ? "yes" : "no";
-  return `Web data: profile ${data.profile ?? "not logged"}; store seen during the run: ${seen}; removed at the quit: ${data.removed ? "yes" : "no"}; store left afterwards: ${left}${data.problem ? `; ${data.problem}` : ""}.`;
+  const cleaned =
+    data.cleaned === undefined ? "" : data.cleaned ? "; the harness removed it" : "; the harness could not remove it";
+  return `Web data: profile ${data.profile ?? "not logged"}; store seen during the run: ${seen}; removed at the quit: ${data.removed ? "yes" : "no"}; store left afterwards: ${left}${cleaned}${data.problem ? `; ${data.problem}` : ""}.`;
 }
 
 function notReadyOf(entry: ScenarioResult): string[] {
@@ -256,6 +286,7 @@ export function tauriMarkdown(result: TauriResult, baseline: TauriBaseline | nul
       ? `Quit: ${result.quit.exitedOnTerm ? `SIGTERM ended it in ${result.quit.ms} ms` : `did not end on SIGTERM (${result.quit.exit ?? "?"})`}; leftovers ${result.quit.leftovers.length}.`
       : "Quit: not reached.",
     ...(result.webData ? [webDataMarkdown(result.webData)] : []),
+    ...(result.effects ? [effectsMarkdown(result.effects)] : []),
     ...(result.ipc ? ipcMarkdown(result.ipc) : []),
     "",
     baseline
