@@ -190,6 +190,8 @@ pub struct App {
     pub resources: Option<PathBuf>,
     /// The app's secret cipher uses the system key store ([`use_system_keys`]); else test keys ([`use_test_keys`]).
     pub system_key_store: bool,
+    /// The settings of a local server child ([`Context::local_server_child`]).
+    pub local_server_child: Option<codebot_app_services::LocalServerChild>,
 }
 
 /// Where the app events of the groups go outside of a call (the Tauri shell sets both; `ServicesConfig::app_events`,
@@ -226,10 +228,17 @@ pub fn use_test_keys(password: Option<String>) -> bool {
     set_key_source(KeySource::Test(Some(password)))
 }
 
-/// The system key store ("OpenBot Code Safe Storage") for the app's secret cipher: only the app itself, outside its
-/// test mode ([`crate::ServicesConfig::with_system_key_store`]). False when a key source was chosen already.
+/// The system key store ("OpenBot Code Safe Storage") for the app's secret cipher, and the permission of the process
+/// for the other key store calls (`codebot_os::system_key_store`: the OS secrets, the direct messaging tokens). Only
+/// the entry points of the app call it: the Tauri shell's `main` outside its test mode, and the `codebot-core`
+/// sidecar that the Electron app starts with `--system-key-store` (review W-11). False when a key source was chosen
+/// already; the permission then opens only when that source is the system key store.
 pub fn use_system_keys() -> bool {
-    set_key_source(KeySource::System)
+    let chosen = set_key_source(KeySource::System);
+    if matches!(codebot_services::secret_cipher::chosen_key_source(), Some(KeySource::System)) {
+        codebot_os::system_key_store::allow_system_key_store();
+    }
+    chosen
 }
 
 /// The app's secret cipher of the data folder `user_data` ([`Context::cipher`]).
@@ -296,6 +305,9 @@ pub struct Context {
     /// run, `<repository>/.codebot-build` (what `scripts/prepare-*.ts` make, as Electron's `resolve(".codebot-build/...")`).
     /// For example the voice runtime is `resources.join("voice")`. `None`: the host did not say.
     pub resources: Option<PathBuf>,
+    /// The settings of this process when it is a local server child (Electron's `localServerChild`: the agent root,
+    /// the server name, the runtimes folder; owner HEADLESS), for the groups' child branches. `None` in the app itself.
+    pub local_server_child: Option<codebot_app_services::LocalServerChild>,
     /// The shared services: agent service, account, host, remote servers (`codebot_app_services`; not ready until
     /// their owners install them, so read them at each call).
     pub services: AppServices,
@@ -331,12 +343,13 @@ impl Context {
         let emit = renderer
             .app_windows
             .unwrap_or_else(|| Arc::new(|event, _| tracing::debug!(event, "no renderer for this app event")));
-        let App { user_data, app_version, packaged, resources, system_key_store: _ } = app;
+        let App { user_data, app_version, packaged, resources, system_key_store: _, local_server_child } = app;
         Self {
             user_data,
             app_version,
             packaged,
             resources,
+            local_server_child,
             services,
             db,
             preferences,

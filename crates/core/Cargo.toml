@@ -13,9 +13,9 @@ workspace = true
 codebot-bridge = { path = "../bridge" }
 # The shared services of the app (agent service, account, host, remote servers) for the channel groups (`channels`).
 codebot-app-services = { path = "../app-services" }
-# The CRM, skills and custom agent channels (`channels::crm`, `skills`, `custom_agents`; owner CATALOG). `catalog-b`: the
-# agent marketplace and templates of `prefs::catalog` (owner CATALOG-B).
-codebot-app-catalog = { path = "../app-catalog", features = ["catalog-b"] }
+# The CRM, skills and custom agent channels (`channels::crm`, `skills`, `custom_agents`; owner CATALOG), and the agent
+# marketplace, templates and import (owner CATALOG-B).
+codebot-app-catalog = { path = "../app-catalog" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
@@ -33,6 +33,7 @@ codebot-account = { path = "../account" }
 codebot-cloud-sync = { path = "../cloud-sync" }
 # The host settings of every server (`channels::host_admin`; owner HOSTADMIN).
 codebot-host-admin = { path = "../host-admin" }
+codebot-provider-admin = { path = "../provider-admin" }
 # The `VoiceModels` adapter of `channels::host_admin` (a trait of `codebot-host-admin`).
 async-trait = "0.1"
 # Agent folders, channel folders, macOS Automation, local servers (`channels::agent_folders`, ...; owner WS).

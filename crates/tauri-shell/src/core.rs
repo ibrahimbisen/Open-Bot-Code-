@@ -133,6 +133,12 @@ impl Core {
         })
     }
 
+    /// The core's tokio runtime, for the work of the local server child (HEADLESS: `codebot_local_server`), which
+    /// serves on it.
+    pub fn runtime_handle(&self) -> tokio::runtime::Handle {
+        self.runtime.handle().clone()
+    }
+
     /// Core methods the renderer may name directly; `ipc_invoke` uses this as its allow-list. The shell itself may
     /// `request` any registered method.
     pub fn has_method(&self, method: &str) -> bool {
@@ -338,8 +344,9 @@ mod tests {
                 assert!(scope.is_some(), "{channel} of `remote` is not a scoped channel");
             }
         }
-        // The services are shared: what an owner installs on the core's handle, every group sees.
-        assert_eq!(core.app_services().account_events().listener_count(), 0);
+        // The services are shared: the groups listen on the core's own hubs (the host group follows the account, as
+        // Electron's `index.ts` does), so what an owner installs on the core's handle, every group sees.
+        assert!(core.app_services().account_events().listener_count() > 0);
     }
 
     #[test]

@@ -67,6 +67,10 @@ pub struct ServicesConfig {
     /// Only the app itself sets it, outside its test mode; every other core (every test) uses test keys and never
     /// opens the user's key store (review W-11).
     pub system_key_store: bool,
+    /// The settings of a local server child (`localServerChild` of `src/main/index.ts`: the agent root, the server
+    /// name, the runtimes folder; owner HEADLESS), given to the groups as `channels::Context::local_server_child`.
+    /// `None` in the app itself.
+    pub local_server_child: Option<codebot_app_services::LocalServerChild>,
 }
 
 impl ServicesConfig {
@@ -82,6 +86,7 @@ impl ServicesConfig {
             packaged: false,
             resources: None,
             system_key_store: false,
+            local_server_child: None,
         }
     }
 
@@ -121,6 +126,12 @@ impl ServicesConfig {
         self
     }
 
+    /// This process is a local server child with these settings (see [`ServicesConfig::local_server_child`]).
+    pub fn with_local_server_child(mut self, child: Option<codebot_app_services::LocalServerChild>) -> Self {
+        self.local_server_child = child;
+        self
+    }
+
     /// The system key store for the app's secrets (see [`ServicesConfig::system_key_store`]): the app outside its test
     /// mode only.
     pub fn with_system_key_store(mut self, on: bool) -> Self {
@@ -145,6 +156,7 @@ impl ServicesConfig {
             packaged: false,
             resources: None,
             system_key_store: false,
+            local_server_child: None,
         }
     }
 }
@@ -279,6 +291,7 @@ impl Services {
                 packaged: config.packaged,
                 resources: config.resources.clone(),
                 system_key_store: config.system_key_store,
+                local_server_child: config.local_server_child.clone(),
             };
             let context = channels::Context::new(
                 app,

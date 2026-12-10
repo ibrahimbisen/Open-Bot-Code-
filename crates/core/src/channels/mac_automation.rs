@@ -9,13 +9,8 @@ use codebot_bridge::server::Registry;
 use codebot_workspace_app::mac_automation::{self, MacAutomation};
 use std::sync::Arc;
 
-pub const GROUP: Group = Group {
-    name: "macAutomation",
-    requests: &["mac-automation:request"],
-    remote: &[],
-    events: &[],
-    register,
-};
+pub const GROUP: Group =
+    Group { name: "macAutomation", requests: &["mac-automation:request"], remote: &[], events: &[], register };
 
 fn register(registry: &mut Registry, _context: &Context) {
     mac_automation::register(registry, &Arc::new(MacAutomation::default()));

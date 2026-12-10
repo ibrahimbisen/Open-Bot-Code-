@@ -368,7 +368,8 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
     .sort()
     .map((file) => {
       const text = read(`${folder}/${file}`).replace(/\/\/.*$/gm, "");
-      const start = text.indexOf("pub const GROUP: Group = Group {");
+      // rustfmt may break the line after `=` (`pub const GROUP: Group =\n    Group { ... };`).
+      const start = text.search(/\bpub const GROUP: Group\s*=\s*Group\s*\{/);
       if (start < 0) throw new Error(`${folder}/${file} has no \`pub const GROUP: Group\``);
       const block = text.slice(start, text.indexOf("};", start));
       const name = /\bname:\s*"([a-zA-Z]+)"/.exec(block)?.[1];

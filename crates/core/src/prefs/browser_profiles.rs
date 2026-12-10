@@ -887,7 +887,8 @@ mod tests {
     #[test]
     fn proxy_addresses_parse_as_in_the_contracts() {
         let parsed = |text: &str| address::parse(text).map(|a| (a.scheme, a.host, a.port, a.username, a.password));
-        assert_eq!(parsed("Example.com"), Some(("http", "example.com".into(), 80, None, None)));
+        assert_eq!(parsed("HTTP://Example.com/"), Some(("http", "example.com".into(), 80, None, None)));
+        assert_eq!(parsed("Example.com:3128"), Some(("http", "example.com".into(), 3128, None, None)));
         assert_eq!(
             parsed("socks5://u%20s:p@h:1"),
             Some(("socks5", "h".into(), 1, Some("u s".into()), Some("p".into())))

@@ -1,0 +1,5885 @@
+{
+ "note": "Recorded by crates/workspace-app/tools/record-hidden-reload.test.ts from the Electron code; times in ms.",
+ "packaged": {
+  "hiddenMs": 600000,
+  "limitMb": 900,
+  "gapMs": 1800000,
+  "checkMs": 60000,
+  "askAgainMs": 300000,
+  "answerMs": 10000
+ },
+ "policies": [
+  {
+   "env": {},
+   "packaged": true,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {},
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_HIDDEN_RELOAD": "0"
+   },
+   "packaged": true,
+   "policy": null
+  },
+  {
+   "env": {
+    "CODEBOT_HIDDEN_RELOAD": "0"
+   },
+   "packaged": false,
+   "policy": null
+  },
+  {
+   "env": {
+    "CODEBOT_HIDDEN_RELOAD": "0 "
+   },
+   "packaged": true,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_HIDDEN_RELOAD": "1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_HIDDEN_RELOAD": "00"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "5"
+   },
+   "packaged": true,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "2",
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "10",
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 2000,
+    "limitMb": 10,
+    "gapMs": 3000,
+    "checkMs": 1000,
+    "askAgainMs": 2000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "2",
+    "CODEBOT_HIDDEN_RELOAD": "0"
+   },
+   "packaged": false,
+   "policy": null
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "2000"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 2000000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0.001"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 1,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 1000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "1e400",
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "1e300"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1e+303,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": ""
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": " "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "-5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "abc"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "7"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 7000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1750,
+    "askAgainMs": 7000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": " 7 "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 7000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1750,
+    "askAgainMs": 7000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "\t9\n"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 9000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 2250,
+    "askAgainMs": 9000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": " 9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 9000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 2250,
+    "askAgainMs": 9000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "﻿9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 9000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 2250,
+    "askAgainMs": 9000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "1e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 10000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 2500,
+    "askAgainMs": 10000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "1E-3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 1,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 1000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 16000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 4000,
+    "askAgainMs": 16000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0X1f"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 31000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 7750,
+    "askAgainMs": 31000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0o17"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 15000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 3750,
+    "askAgainMs": 15000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0b101"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 5000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1250,
+    "askAgainMs": 5000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "-0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "-Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "+Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "NaN"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "1_0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "+3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 3000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 3000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": ".5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 500,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 1000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "5."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 5000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1250,
+    "askAgainMs": 5000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "+.5e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 5000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1250,
+    "askAgainMs": 5000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0.0001"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 0.1,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 1000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "١٢"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "9px"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "1e400"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "4e-324"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 4.94e-321,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 1000,
+    "askAgainMs": 1000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "00012"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 12000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 3000,
+    "askAgainMs": 12000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "2.5e+2"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 250000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 250000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "0x"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "e5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_SECONDS": "--1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": ""
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": " "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "-5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "abc"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "7"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 7,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": " 7 "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 7,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "\t9\n"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 9,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": " 9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 9,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "﻿9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 9,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "1e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 10,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "1E-3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 0.001,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 16,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0X1f"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 31,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0o17"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 15,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0b101"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 5,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "-0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "-Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "+Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "NaN"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "1_0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "+3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 3,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": ".5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 0.5,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "5."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 5,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "+.5e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 5,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0.0001"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 0.0001,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "١٢"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "9px"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "1e400"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "4e-324"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 5e-324,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "00012"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 12,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "2.5e+2"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 250,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "0x"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "e5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB": "--1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": ""
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": " "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "-5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "abc"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "7"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 7000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": " 7 "
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 7000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "\t9\n"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 9000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": " 9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 9000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "﻿9"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 9000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "1e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 10000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "1E-3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 16000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0X1f"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 31000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0o17"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 15000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0b101"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 5000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "-0x10"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "-Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "+Infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "infinity"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "NaN"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "1_0"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "+3"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 3000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": ".5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 500,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "5."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 5000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "."
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "+.5e1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 5000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0.0001"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 0.1,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "١٢"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "9px"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "1e400"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "4e-324"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 4.94e-321,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "00012"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 12000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "2.5e+2"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 250000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "0x"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "e5"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  },
+  {
+   "env": {
+    "CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS": "--1"
+   },
+   "packaged": false,
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   }
+  }
+ ],
+ "answers": [
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "request-1",
+    "blockers": [
+     "draft"
+    ],
+    "memoryMb": 12.5
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "request-1",
+     "blockers": [
+      "draft"
+     ],
+     "memoryMb": 12.5
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": 0
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [],
+     "memoryMb": 0
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": 0,
+    "extra": true
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [],
+     "memoryMb": 0,
+     "extra": true
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "blockers": [],
+     "memoryMb": 1
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+     "blockers": [],
+     "memoryMb": 1
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "",
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": 5,
+    "blockers": [],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [
+     "draft",
+     "draft"
+    ],
+    "memoryMb": 1
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [
+      "draft",
+      "draft"
+     ],
+     "memoryMb": 1
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [
+     "workspace",
+     "page",
+     "dialog",
+     "input",
+     "draft",
+     "edit",
+     "upload",
+     "sending",
+     "working",
+     "voice",
+     "scroll",
+     "side-panel",
+     "remote-desktop",
+     "dock",
+     "island"
+    ],
+    "memoryMb": 1
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [
+      "workspace",
+      "page",
+      "dialog",
+      "input",
+      "draft",
+      "edit",
+      "upload",
+      "sending",
+      "working",
+      "voice",
+      "scroll",
+      "side-panel",
+      "remote-desktop",
+      "dock",
+      "island"
+     ],
+     "memoryMb": 1
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [
+     "workspace",
+     "page",
+     "dialog",
+     "input",
+     "draft",
+     "edit",
+     "upload",
+     "sending",
+     "working",
+     "voice",
+     "scroll",
+     "side-panel",
+     "remote-desktop",
+     "dock",
+     "island",
+     "page"
+    ],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [
+     "agents-working"
+    ],
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": "draft",
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "memoryMb": 1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": -1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": 0
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [],
+     "memoryMb": 0
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": "5"
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": null
+   },
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": {
+    "requestId": "r",
+    "blockers": [],
+    "memoryMb": 1e+308
+   },
+   "answer": null,
+   "replies": [
+    {
+     "requestId": "r",
+     "blockers": [],
+     "memoryMb": 1e+308
+    }
+   ]
+  },
+  {
+   "mainWindow": true,
+   "payload": [
+    {
+     "requestId": "request-1",
+     "blockers": [
+      "draft"
+     ],
+     "memoryMb": 12.5
+    }
+   ],
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": null,
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": "request-1",
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": true,
+   "payload": "<undefined>",
+   "error": {
+    "name": "Error",
+    "message": "Hidden reload answer is invalid."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": false,
+   "payload": {
+    "requestId": "request-1",
+    "blockers": [
+     "draft"
+    ],
+    "memoryMb": 12.5
+   },
+   "error": {
+    "name": "Error",
+    "message": "Rejected hidden reload IPC request outside the main window."
+   },
+   "replies": []
+  },
+  {
+   "mainWindow": false,
+   "payload": null,
+   "error": {
+    "name": "Error",
+    "message": "Rejected hidden reload IPC request outside the main window."
+   },
+   "replies": []
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "asks after the hidden time and the gap, then reloads",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1740000,
+     "now": 1740000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      }
+     ]
+    },
+    {
+     "advance": 60000,
+     "now": 1800000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "advance": 5000,
+     "now": 1805000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 950,
+      "blockers": []
+     },
+     "now": 1805000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 950
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "advance": 1000,
+     "now": 1806000,
+     "effects": []
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": true,
+     "now": 1806000,
+     "effects": []
+    },
+    {
+     "emit": "did-navigate",
+     "now": 1806000,
+     "effects": []
+    },
+    {
+     "advance": 1860000,
+     "now": 3666000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1860000
+      },
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      },
+      {
+       "timer": "check",
+       "at": 2040000
+      },
+      {
+       "timer": "check",
+       "at": 2100000
+      },
+      {
+       "timer": "check",
+       "at": 2160000
+      },
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      },
+      {
+       "timer": "check",
+       "at": 2700000
+      },
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "timer": "check",
+       "at": 3060000
+      },
+      {
+       "timer": "check",
+       "at": 3120000
+      },
+      {
+       "timer": "check",
+       "at": 3180000
+      },
+      {
+       "timer": "check",
+       "at": 3240000
+      },
+      {
+       "timer": "check",
+       "at": 3300000
+      },
+      {
+       "timer": "check",
+       "at": 3360000
+      },
+      {
+       "timer": "check",
+       "at": 3420000
+      },
+      {
+       "timer": "check",
+       "at": 3480000
+      },
+      {
+       "timer": "check",
+       "at": 3540000
+      },
+      {
+       "timer": "check",
+       "at": 3600000
+      },
+      {
+       "timer": "check",
+       "at": 3660000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 900,
+      "blockers": []
+     },
+     "now": 3666000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 900
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "reloadDone": "reject",
+     "pending": true,
+     "now": 3666000,
+     "effects": [
+      {
+       "log": "warn",
+       "message": "Could not reload the hidden main window.",
+       "fields": {
+        "name": "Error",
+        "message": "The page did not load."
+       }
+      }
+     ]
+    },
+    {
+     "advance": 360000,
+     "now": 4026000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 3720000
+      },
+      {
+       "timer": "check",
+       "at": 3780000
+      },
+      {
+       "timer": "check",
+       "at": 3840000
+      },
+      {
+       "timer": "check",
+       "at": 3900000
+      },
+      {
+       "timer": "check",
+       "at": 3960000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 3,
+       "at": 3970000
+      },
+      {
+       "timer": "check",
+       "at": 4020000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memory under the limit, rounding, late and wrong answers",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 1800000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      },
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 899.4,
+      "blockers": []
+     },
+     "now": 1800000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2100000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1860000
+      },
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      },
+      {
+       "timer": "check",
+       "at": 2040000
+      },
+      {
+       "timer": "check",
+       "at": 2100000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 899.5,
+      "blockers": []
+     },
+     "now": 2100000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 900
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": true,
+     "now": 2100000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2400000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2160000
+      },
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 5000,
+      "blockers": []
+     },
+     "now": 2400000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 5000,
+      "blockers": [
+       "draft",
+       "voice"
+      ]
+     },
+     "now": 2400000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "memoryMb": 5000,
+        "blockers": [
+         "draft",
+         "voice"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 5000,
+      "blockers": []
+     },
+     "now": 2400000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2700000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      },
+      {
+       "timer": "check",
+       "at": 2700000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "advance": 11000,
+     "now": 2711000,
+     "effects": [
+      {
+       "timer": "answer-timeout",
+       "index": 4,
+       "at": 2710000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-4",
+      "memoryMb": 5000,
+      "blockers": []
+     },
+     "now": 2711000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 3011000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-5"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 5,
+       "at": 3010000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-6",
+      "memoryMb": 5000,
+      "blockers": []
+     },
+     "now": 3011000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-5",
+      "memoryMb": 0,
+      "blockers": []
+     },
+     "now": 3011000,
+     "effects": []
+    }
+   ]
+  },
+  {
+   "name": "app blockers, audio and developer tools keep the page",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false,
+      "appBlockers": [
+       "agents-working",
+       "browser"
+      ]
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 1800000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      },
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "blockers": [
+         "agents-working",
+         "browser"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "advance": 240000,
+     "now": 2040000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1860000
+      },
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      },
+      {
+       "timer": "check",
+       "at": 2040000
+      }
+     ]
+    },
+    {
+     "set": {
+      "appBlockers": [],
+      "audible": true
+     },
+     "now": 2040000,
+     "effects": []
+    },
+    {
+     "advance": 60000,
+     "now": 2100000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2100000
+      },
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "blockers": [
+         "audio"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "set": {
+      "audible": false,
+      "devtools": true
+     },
+     "now": 2100000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2400000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2160000
+      },
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "blockers": [
+         "devtools"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "set": {
+      "devtools": false
+     },
+     "now": 2400000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2700000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      },
+      {
+       "timer": "check",
+       "at": 2700000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "appBlockers": [
+       "computer-use"
+      ]
+     },
+     "now": 2700000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 2000,
+      "blockers": [
+       "upload"
+      ]
+     },
+     "now": 2700000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "memoryMb": 2000,
+        "blockers": [
+         "upload",
+         "computer-use"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "advance": 300000,
+     "now": 3000000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "log": "info",
+       "message": "The hidden main window keeps its page for now.",
+       "fields": {
+        "blockers": [
+         "computer-use"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "set": {
+      "appBlockers": [],
+      "audible": true,
+      "devtools": true
+     },
+     "now": 3000000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 3000000,
+     "effects": []
+    },
+    {
+     "set": {
+      "audible": false,
+      "devtools": false
+     },
+     "now": 3000000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 3300000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 3060000
+      },
+      {
+       "timer": "check",
+       "at": 3120000
+      },
+      {
+       "timer": "check",
+       "at": 3180000
+      },
+      {
+       "timer": "check",
+       "at": 3240000
+      },
+      {
+       "timer": "check",
+       "at": 3300000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 3300000,
+     "effects": []
+    }
+   ]
+  },
+  {
+   "name": "no policy, no reload, a busy page",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false,
+      "policy": null
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1860000,
+     "now": 1860000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      },
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "timer": "check",
+       "at": 1860000
+      }
+     ]
+    },
+    {
+     "set": {
+      "policy": {
+       "hiddenMs": 600000,
+       "limitMb": 900,
+       "gapMs": 1800000,
+       "checkMs": 60000,
+       "askAgainMs": 300000,
+       "answerMs": 10000
+      },
+      "canReload": false
+     },
+     "now": 1860000,
+     "effects": []
+    },
+    {
+     "advance": 120000,
+     "now": 1980000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      }
+     ]
+    },
+    {
+     "set": {
+      "canReload": true,
+      "loading": true
+     },
+     "now": 1980000,
+     "effects": []
+    },
+    {
+     "advance": 60000,
+     "now": 2040000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2040000
+      }
+     ]
+    },
+    {
+     "set": {
+      "loading": false,
+      "crashed": true
+     },
+     "now": 2040000,
+     "effects": []
+    },
+    {
+     "advance": 60000,
+     "now": 2100000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2100000
+      }
+     ]
+    },
+    {
+     "set": {
+      "crashed": false,
+      "contentsDestroyed": true
+     },
+     "now": 2100000,
+     "effects": []
+    },
+    {
+     "advance": 60000,
+     "now": 2160000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2160000
+      }
+     ]
+    },
+    {
+     "set": {
+      "contentsDestroyed": false
+     },
+     "now": 2160000,
+     "effects": []
+    },
+    {
+     "advance": 60000,
+     "now": 2220000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "canReload": false
+     },
+     "now": 2220000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 2220000,
+     "effects": []
+    },
+    {
+     "set": {
+      "canReload": true
+     },
+     "now": 2220000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2520000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "loading": true
+     },
+     "now": 2520000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 2520000,
+     "effects": []
+    },
+    {
+     "set": {
+      "loading": false
+     },
+     "now": 2520000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2820000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      },
+      {
+       "timer": "check",
+       "at": 2700000
+      },
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "crashed": true
+     },
+     "now": 2820000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 2820000,
+     "effects": []
+    },
+    {
+     "set": {
+      "crashed": false
+     },
+     "now": 2820000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 3120000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "timer": "check",
+       "at": 3060000
+      },
+      {
+       "timer": "check",
+       "at": 3120000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "policy": null
+     },
+     "now": 3120000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-4",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 3120000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 2000
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": true,
+     "now": 3120000,
+     "effects": []
+    }
+   ]
+  },
+  {
+   "name": "a send that fails, shown and minimized windows",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false,
+      "deliver": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 1800000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      },
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": false
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 1800000,
+     "effects": []
+    },
+    {
+     "set": {
+      "deliver": true
+     },
+     "now": 1800000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 2100000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1860000
+      },
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      },
+      {
+       "timer": "check",
+       "at": 2040000
+      },
+      {
+       "timer": "check",
+       "at": 2100000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "emit": "focus",
+     "now": 2100000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 2100000,
+     "effects": []
+    },
+    {
+     "advance": 540000,
+     "now": 2640000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2160000
+      },
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      }
+     ]
+    },
+    {
+     "advance": 60000,
+     "now": 2700000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2700000
+      }
+     ]
+    },
+    {
+     "advance": 60000,
+     "now": 2760000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "emit": "show",
+     "now": 2760000,
+     "effects": []
+    },
+    {
+     "set": {
+      "visible": true
+     },
+     "now": 2760000,
+     "effects": []
+    },
+    {
+     "advance": 1200000,
+     "now": 3960000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "timer": "check",
+       "at": 3060000
+      },
+      {
+       "timer": "check",
+       "at": 3120000
+      },
+      {
+       "timer": "check",
+       "at": 3180000
+      },
+      {
+       "timer": "check",
+       "at": 3240000
+      },
+      {
+       "timer": "check",
+       "at": 3300000
+      },
+      {
+       "timer": "check",
+       "at": 3360000
+      },
+      {
+       "timer": "check",
+       "at": 3420000
+      },
+      {
+       "timer": "check",
+       "at": 3480000
+      },
+      {
+       "timer": "check",
+       "at": 3540000
+      },
+      {
+       "timer": "check",
+       "at": 3600000
+      },
+      {
+       "timer": "check",
+       "at": 3660000
+      },
+      {
+       "timer": "check",
+       "at": 3720000
+      },
+      {
+       "timer": "check",
+       "at": 3780000
+      },
+      {
+       "timer": "check",
+       "at": 3840000
+      },
+      {
+       "timer": "check",
+       "at": 3900000
+      },
+      {
+       "timer": "check",
+       "at": 3960000
+      }
+     ]
+    },
+    {
+     "set": {
+      "minimized": true
+     },
+     "now": 3960000,
+     "effects": []
+    },
+    {
+     "advance": 600000,
+     "now": 4560000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 4020000
+      },
+      {
+       "timer": "check",
+       "at": 4080000
+      },
+      {
+       "timer": "check",
+       "at": 4140000
+      },
+      {
+       "timer": "check",
+       "at": 4200000
+      },
+      {
+       "timer": "check",
+       "at": 4260000
+      },
+      {
+       "timer": "check",
+       "at": 4320000
+      },
+      {
+       "timer": "check",
+       "at": 4380000
+      },
+      {
+       "timer": "check",
+       "at": 4440000
+      },
+      {
+       "timer": "check",
+       "at": 4500000
+      },
+      {
+       "timer": "check",
+       "at": 4560000
+      }
+     ]
+    },
+    {
+     "advance": 60000,
+     "now": 4620000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 4620000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "emit": "restore",
+     "now": 4620000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 4620000,
+     "effects": []
+    },
+    {
+     "advance": 660000,
+     "now": 5280000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 4680000
+      },
+      {
+       "timer": "check",
+       "at": 4740000
+      },
+      {
+       "timer": "check",
+       "at": 4800000
+      },
+      {
+       "timer": "check",
+       "at": 4860000
+      },
+      {
+       "timer": "check",
+       "at": 4920000
+      },
+      {
+       "timer": "check",
+       "at": 4980000
+      },
+      {
+       "timer": "check",
+       "at": 5040000
+      },
+      {
+       "timer": "check",
+       "at": 5100000
+      },
+      {
+       "timer": "check",
+       "at": 5160000
+      },
+      {
+       "timer": "check",
+       "at": 5220000
+      },
+      {
+       "timer": "check",
+       "at": 5280000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-5"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "set": {
+      "minimized": false
+     },
+     "now": 5280000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-4",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 5280000,
+     "effects": []
+    },
+    {
+     "set": {
+      "minimized": true
+     },
+     "now": 5280000,
+     "effects": []
+    },
+    {
+     "advance": 900000,
+     "now": 6180000,
+     "effects": [
+      {
+       "timer": "answer-timeout",
+       "index": 5,
+       "at": 5290000
+      },
+      {
+       "timer": "check",
+       "at": 5340000
+      },
+      {
+       "timer": "check",
+       "at": 5400000
+      },
+      {
+       "timer": "check",
+       "at": 5460000
+      },
+      {
+       "timer": "check",
+       "at": 5520000
+      },
+      {
+       "timer": "check",
+       "at": 5580000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-6"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 6,
+       "at": 5590000
+      },
+      {
+       "timer": "check",
+       "at": 5640000
+      },
+      {
+       "timer": "check",
+       "at": 5700000
+      },
+      {
+       "timer": "check",
+       "at": 5760000
+      },
+      {
+       "timer": "check",
+       "at": 5820000
+      },
+      {
+       "timer": "check",
+       "at": 5880000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-7"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 7,
+       "at": 5890000
+      },
+      {
+       "timer": "check",
+       "at": 5940000
+      },
+      {
+       "timer": "check",
+       "at": 6000000
+      },
+      {
+       "timer": "check",
+       "at": 6060000
+      },
+      {
+       "timer": "check",
+       "at": 6120000
+      },
+      {
+       "timer": "check",
+       "at": 6180000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-8"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-5",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 6180000,
+     "effects": []
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": false,
+     "now": 6180000,
+     "effects": []
+    }
+   ]
+  },
+  {
+   "name": "a navigation, a reload in progress, a closed window",
+   "policy": {
+    "hiddenMs": 600000,
+    "limitMb": 900,
+    "gapMs": 1800000,
+    "checkMs": 60000,
+    "askAgainMs": 300000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 1800000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 60000
+      },
+      {
+       "timer": "check",
+       "at": 120000
+      },
+      {
+       "timer": "check",
+       "at": 180000
+      },
+      {
+       "timer": "check",
+       "at": 240000
+      },
+      {
+       "timer": "check",
+       "at": 300000
+      },
+      {
+       "timer": "check",
+       "at": 360000
+      },
+      {
+       "timer": "check",
+       "at": 420000
+      },
+      {
+       "timer": "check",
+       "at": 480000
+      },
+      {
+       "timer": "check",
+       "at": 540000
+      },
+      {
+       "timer": "check",
+       "at": 600000
+      },
+      {
+       "timer": "check",
+       "at": 660000
+      },
+      {
+       "timer": "check",
+       "at": 720000
+      },
+      {
+       "timer": "check",
+       "at": 780000
+      },
+      {
+       "timer": "check",
+       "at": 840000
+      },
+      {
+       "timer": "check",
+       "at": 900000
+      },
+      {
+       "timer": "check",
+       "at": 960000
+      },
+      {
+       "timer": "check",
+       "at": 1020000
+      },
+      {
+       "timer": "check",
+       "at": 1080000
+      },
+      {
+       "timer": "check",
+       "at": 1140000
+      },
+      {
+       "timer": "check",
+       "at": 1200000
+      },
+      {
+       "timer": "check",
+       "at": 1260000
+      },
+      {
+       "timer": "check",
+       "at": 1320000
+      },
+      {
+       "timer": "check",
+       "at": 1380000
+      },
+      {
+       "timer": "check",
+       "at": 1440000
+      },
+      {
+       "timer": "check",
+       "at": 1500000
+      },
+      {
+       "timer": "check",
+       "at": 1560000
+      },
+      {
+       "timer": "check",
+       "at": 1620000
+      },
+      {
+       "timer": "check",
+       "at": 1680000
+      },
+      {
+       "timer": "check",
+       "at": 1740000
+      },
+      {
+       "timer": "check",
+       "at": 1800000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "emit": "did-navigate",
+     "now": 1800000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 1800000,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 3600000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1860000
+      },
+      {
+       "timer": "check",
+       "at": 1920000
+      },
+      {
+       "timer": "check",
+       "at": 1980000
+      },
+      {
+       "timer": "check",
+       "at": 2040000
+      },
+      {
+       "timer": "check",
+       "at": 2100000
+      },
+      {
+       "timer": "check",
+       "at": 2160000
+      },
+      {
+       "timer": "check",
+       "at": 2220000
+      },
+      {
+       "timer": "check",
+       "at": 2280000
+      },
+      {
+       "timer": "check",
+       "at": 2340000
+      },
+      {
+       "timer": "check",
+       "at": 2400000
+      },
+      {
+       "timer": "check",
+       "at": 2460000
+      },
+      {
+       "timer": "check",
+       "at": 2520000
+      },
+      {
+       "timer": "check",
+       "at": 2580000
+      },
+      {
+       "timer": "check",
+       "at": 2640000
+      },
+      {
+       "timer": "check",
+       "at": 2700000
+      },
+      {
+       "timer": "check",
+       "at": 2760000
+      },
+      {
+       "timer": "check",
+       "at": 2820000
+      },
+      {
+       "timer": "check",
+       "at": 2880000
+      },
+      {
+       "timer": "check",
+       "at": 2940000
+      },
+      {
+       "timer": "check",
+       "at": 3000000
+      },
+      {
+       "timer": "check",
+       "at": 3060000
+      },
+      {
+       "timer": "check",
+       "at": 3120000
+      },
+      {
+       "timer": "check",
+       "at": 3180000
+      },
+      {
+       "timer": "check",
+       "at": 3240000
+      },
+      {
+       "timer": "check",
+       "at": 3300000
+      },
+      {
+       "timer": "check",
+       "at": 3360000
+      },
+      {
+       "timer": "check",
+       "at": 3420000
+      },
+      {
+       "timer": "check",
+       "at": 3480000
+      },
+      {
+       "timer": "check",
+       "at": 3540000
+      },
+      {
+       "timer": "check",
+       "at": 3600000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 3600000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 2000
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "advance": 300000,
+     "now": 3900000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 3660000
+      },
+      {
+       "timer": "check",
+       "at": 3720000
+      },
+      {
+       "timer": "check",
+       "at": 3780000
+      },
+      {
+       "timer": "check",
+       "at": 3840000
+      },
+      {
+       "timer": "check",
+       "at": 3900000
+      }
+     ]
+    },
+    {
+     "advance": 1800000,
+     "now": 5700000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 3960000
+      },
+      {
+       "timer": "check",
+       "at": 4020000
+      },
+      {
+       "timer": "check",
+       "at": 4080000
+      },
+      {
+       "timer": "check",
+       "at": 4140000
+      },
+      {
+       "timer": "check",
+       "at": 4200000
+      },
+      {
+       "timer": "check",
+       "at": 4260000
+      },
+      {
+       "timer": "check",
+       "at": 4320000
+      },
+      {
+       "timer": "check",
+       "at": 4380000
+      },
+      {
+       "timer": "check",
+       "at": 4440000
+      },
+      {
+       "timer": "check",
+       "at": 4500000
+      },
+      {
+       "timer": "check",
+       "at": 4560000
+      },
+      {
+       "timer": "check",
+       "at": 4620000
+      },
+      {
+       "timer": "check",
+       "at": 4680000
+      },
+      {
+       "timer": "check",
+       "at": 4740000
+      },
+      {
+       "timer": "check",
+       "at": 4800000
+      },
+      {
+       "timer": "check",
+       "at": 4860000
+      },
+      {
+       "timer": "check",
+       "at": 4920000
+      },
+      {
+       "timer": "check",
+       "at": 4980000
+      },
+      {
+       "timer": "check",
+       "at": 5040000
+      },
+      {
+       "timer": "check",
+       "at": 5100000
+      },
+      {
+       "timer": "check",
+       "at": 5160000
+      },
+      {
+       "timer": "check",
+       "at": 5220000
+      },
+      {
+       "timer": "check",
+       "at": 5280000
+      },
+      {
+       "timer": "check",
+       "at": 5340000
+      },
+      {
+       "timer": "check",
+       "at": 5400000
+      },
+      {
+       "timer": "check",
+       "at": 5460000
+      },
+      {
+       "timer": "check",
+       "at": 5520000
+      },
+      {
+       "timer": "check",
+       "at": 5580000
+      },
+      {
+       "timer": "check",
+       "at": 5640000
+      },
+      {
+       "timer": "check",
+       "at": 5700000
+      }
+     ]
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": true,
+     "now": 5700000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 6000000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 5760000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 3,
+       "at": 5770000
+      },
+      {
+       "timer": "check",
+       "at": 5820000
+      },
+      {
+       "timer": "check",
+       "at": 5880000
+      },
+      {
+       "timer": "check",
+       "at": 5940000
+      },
+      {
+       "timer": "check",
+       "at": 6000000
+      }
+     ]
+    },
+    {
+     "set": {
+      "destroyed": true
+     },
+     "now": 6000000,
+     "effects": []
+    },
+    {
+     "advance": 600000,
+     "now": 6600000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 6060000
+      },
+      {
+       "timer": "check",
+       "at": 6120000
+      },
+      {
+       "timer": "check",
+       "at": 6180000
+      },
+      {
+       "timer": "check",
+       "at": 6240000
+      },
+      {
+       "timer": "check",
+       "at": 6300000
+      },
+      {
+       "timer": "check",
+       "at": 6360000
+      },
+      {
+       "timer": "check",
+       "at": 6420000
+      },
+      {
+       "timer": "check",
+       "at": 6480000
+      },
+      {
+       "timer": "check",
+       "at": 6540000
+      },
+      {
+       "timer": "check",
+       "at": 6600000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-3",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 6600000,
+     "effects": []
+    },
+    {
+     "set": {
+      "destroyed": false
+     },
+     "now": 6600000,
+     "effects": []
+    },
+    {
+     "advance": 300000,
+     "now": 6900000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 6660000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 4,
+       "at": 6670000
+      },
+      {
+       "timer": "check",
+       "at": 6720000
+      },
+      {
+       "timer": "check",
+       "at": 6780000
+      },
+      {
+       "timer": "check",
+       "at": 6840000
+      },
+      {
+       "timer": "check",
+       "at": 6900000
+      }
+     ]
+    },
+    {
+     "emit": "closed",
+     "now": 6900000,
+     "effects": []
+    },
+    {
+     "answer": {
+      "requestId": "request-4",
+      "memoryMb": 2000,
+      "blockers": []
+     },
+     "now": 6900000,
+     "effects": []
+    },
+    {
+     "advance": 1800000,
+     "now": 8700000,
+     "effects": []
+    }
+   ]
+  },
+  {
+   "name": "a short development policy with timers at the same time",
+   "policy": {
+    "hiddenMs": 2000,
+    "limitMb": 900,
+    "gapMs": 5000,
+    "checkMs": 1000,
+    "askAgainMs": 2000,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 4000,
+     "now": 4000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1000
+      },
+      {
+       "timer": "check",
+       "at": 2000
+      },
+      {
+       "timer": "check",
+       "at": 3000
+      },
+      {
+       "timer": "check",
+       "at": 4000
+      }
+     ]
+    },
+    {
+     "advance": 1000,
+     "now": 5000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 5000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "advance": 1000,
+     "now": 6000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 6000
+      }
+     ]
+    },
+    {
+     "advance": 1500,
+     "now": 7500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 7000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 100,
+      "blockers": []
+     },
+     "now": 7500,
+     "effects": []
+    },
+    {
+     "advance": 7000,
+     "now": 14500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 8000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 9000
+      },
+      {
+       "timer": "check",
+       "at": 10000
+      },
+      {
+       "timer": "check",
+       "at": 11000
+      },
+      {
+       "timer": "check",
+       "at": 12000
+      },
+      {
+       "timer": "check",
+       "at": 13000
+      },
+      {
+       "timer": "check",
+       "at": 14000
+      }
+     ]
+    },
+    {
+     "advance": 3000,
+     "now": 17500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 15000
+      },
+      {
+       "timer": "check",
+       "at": 16000
+      },
+      {
+       "timer": "check",
+       "at": 17000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 600,
+      "blockers": []
+     },
+     "now": 17500,
+     "effects": []
+    },
+    {
+     "advance": 2000,
+     "now": 19500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 18000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 19000
+      }
+     ]
+    },
+    {
+     "advance": 20000,
+     "now": 39500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 20000
+      },
+      {
+       "timer": "check",
+       "at": 21000
+      },
+      {
+       "timer": "check",
+       "at": 22000
+      },
+      {
+       "timer": "check",
+       "at": 23000
+      },
+      {
+       "timer": "check",
+       "at": 24000
+      },
+      {
+       "timer": "check",
+       "at": 25000
+      },
+      {
+       "timer": "check",
+       "at": 26000
+      },
+      {
+       "timer": "check",
+       "at": 27000
+      },
+      {
+       "timer": "check",
+       "at": 28000
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 3,
+       "at": 28000
+      },
+      {
+       "timer": "check",
+       "at": 29000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 30000
+      },
+      {
+       "timer": "check",
+       "at": 31000
+      },
+      {
+       "timer": "check",
+       "at": 32000
+      },
+      {
+       "timer": "check",
+       "at": 33000
+      },
+      {
+       "timer": "check",
+       "at": 34000
+      },
+      {
+       "timer": "check",
+       "at": 35000
+      },
+      {
+       "timer": "check",
+       "at": 36000
+      },
+      {
+       "timer": "check",
+       "at": 37000
+      },
+      {
+       "timer": "check",
+       "at": 38000
+      },
+      {
+       "timer": "check",
+       "at": 39000
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 4,
+       "at": 39000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-6",
+      "memoryMb": 3000,
+      "blockers": []
+     },
+     "now": 39500,
+     "effects": []
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": false,
+     "now": 39500,
+     "effects": []
+    },
+    {
+     "advance": 4000,
+     "now": 43500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 40000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-5"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 41000
+      },
+      {
+       "timer": "check",
+       "at": 42000
+      },
+      {
+       "timer": "check",
+       "at": 43000
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-5",
+      "memoryMb": 3000,
+      "blockers": []
+     },
+     "now": 43500,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 3000
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "advance": 3000,
+     "now": 46500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 44000
+      },
+      {
+       "timer": "check",
+       "at": 45000
+      },
+      {
+       "timer": "check",
+       "at": 46000
+      }
+     ]
+    },
+    {
+     "reloadDone": "resolve",
+     "pending": true,
+     "now": 46500,
+     "effects": []
+    },
+    {
+     "advance": 3000,
+     "now": 49500,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 47000
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-6"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 48000
+      },
+      {
+       "timer": "check",
+       "at": 49000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "an odd development policy",
+   "policy": {
+    "hiddenMs": 7300,
+    "limitMb": 300.5,
+    "gapMs": 11500,
+    "checkMs": 1825,
+    "askAgainMs": 7300,
+    "answerMs": 10000
+   },
+   "steps": [
+    {
+     "set": {
+      "visible": false
+     },
+     "now": 0,
+     "effects": []
+    },
+    {
+     "advance": 13000,
+     "now": 13000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 1825
+      },
+      {
+       "timer": "check",
+       "at": 3650
+      },
+      {
+       "timer": "check",
+       "at": 5475
+      },
+      {
+       "timer": "check",
+       "at": 7300
+      },
+      {
+       "timer": "check",
+       "at": 9125
+      },
+      {
+       "timer": "check",
+       "at": 10950
+      },
+      {
+       "timer": "check",
+       "at": 12775
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-1"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-1",
+      "memoryMb": 300.4,
+      "blockers": []
+     },
+     "now": 13000,
+     "effects": []
+    },
+    {
+     "advance": 8000,
+     "now": 21000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 14600
+      },
+      {
+       "timer": "check",
+       "at": 16425
+      },
+      {
+       "timer": "check",
+       "at": 18250
+      },
+      {
+       "timer": "check",
+       "at": 20075
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-2"
+       },
+       "delivered": true
+      }
+     ]
+    },
+    {
+     "answer": {
+      "requestId": "request-2",
+      "memoryMb": 300.5,
+      "blockers": []
+     },
+     "now": 21000,
+     "effects": [
+      {
+       "log": "info",
+       "message": "Reloading the hidden main window to free its memory.",
+       "fields": {
+        "memoryMb": 301
+       }
+      },
+      {
+       "reload": true
+      }
+     ]
+    },
+    {
+     "advance": 5000,
+     "now": 26000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 21900
+      },
+      {
+       "timer": "check",
+       "at": 23725
+      },
+      {
+       "timer": "check",
+       "at": 25550
+      }
+     ]
+    },
+    {
+     "reloadDone": "reject",
+     "pending": true,
+     "now": 26000,
+     "effects": [
+      {
+       "log": "warn",
+       "message": "Could not reload the hidden main window.",
+       "fields": {
+        "name": "Error",
+        "message": "The page did not load."
+       }
+      }
+     ]
+    },
+    {
+     "advance": 40000,
+     "now": 66000,
+     "effects": [
+      {
+       "timer": "check",
+       "at": 27375
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-3"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 29200
+      },
+      {
+       "timer": "check",
+       "at": 31025
+      },
+      {
+       "timer": "check",
+       "at": 32850
+      },
+      {
+       "timer": "check",
+       "at": 34675
+      },
+      {
+       "timer": "check",
+       "at": 36500
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 3,
+       "at": 37375
+      },
+      {
+       "timer": "check",
+       "at": 38325
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-4"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 40150
+      },
+      {
+       "timer": "check",
+       "at": 41975
+      },
+      {
+       "timer": "check",
+       "at": 43800
+      },
+      {
+       "timer": "check",
+       "at": 45625
+      },
+      {
+       "timer": "check",
+       "at": 47450
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 4,
+       "at": 48325
+      },
+      {
+       "timer": "check",
+       "at": 49275
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-5"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 51100
+      },
+      {
+       "timer": "check",
+       "at": 52925
+      },
+      {
+       "timer": "check",
+       "at": 54750
+      },
+      {
+       "timer": "check",
+       "at": 56575
+      },
+      {
+       "timer": "check",
+       "at": 58400
+      },
+      {
+       "timer": "answer-timeout",
+       "index": 5,
+       "at": 59275
+      },
+      {
+       "timer": "check",
+       "at": 60225
+      },
+      {
+       "send": "hidden-reload:request",
+       "payload": {
+        "requestId": "request-6"
+       },
+       "delivered": true
+      },
+      {
+       "timer": "check",
+       "at": 62050
+      },
+      {
+       "timer": "check",
+       "at": 63875
+      },
+      {
+       "timer": "check",
+       "at": 65700
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

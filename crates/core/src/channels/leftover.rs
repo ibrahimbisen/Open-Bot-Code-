@@ -25,8 +25,9 @@ pub const GROUP: Group = Group {
         "leftover:remove-job",
         "leftover:start-job",
     ],
-    // `leftover-changed` and the reminders go out as events of the agent service (`agent:event`).
-    events: &[],
+    // `leftover-changed` and the reminders go out as events of the agent service; without an agent host the group
+    // sends them as `agent:event` itself.
+    events: &["agent:event"],
     register,
 };
 
@@ -36,6 +37,8 @@ pub struct SharedLeftover(pub Arc<LeftoverHost>);
 fn register(registry: &mut Registry, context: &Context) {
     let shared = context.shared(|context| SharedLeftover(LeftoverHost::new(&context.user_data, context.services.clone())));
     let host = Arc::clone(&shared.0);
+    let emitter = context.clone();
+    host.set_emitter(Arc::new(move |event, payload| emitter.emit(event, payload)));
     codebot_app_catalog::leftover::register(registry, &host, &context.services);
     // Electron starts the checks when the host service is ready (`leftover.start()`), and stops them at teardown.
     host.start();

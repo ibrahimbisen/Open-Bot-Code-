@@ -21,6 +21,8 @@ use std::sync::Arc;
 
 mod channel_memories;
 pub mod inputs;
+// Not compiled yet (REV-BD handoff, docs/rust-migration/status/p4-db.md): `mcp_access.rs`, `mcp_inputs.rs`,
+// `mcp_servers.rs` are written but unchecked; add `pub mod` lines for them with the `mcpServers` channel wiring.
 mod memories;
 pub mod reference;
 pub mod routine_inputs;

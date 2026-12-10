@@ -11,6 +11,25 @@ pub const SOURCE_TEXTS: &[(&str, &str)] = &[
     ("error.backend.memoryTextTooLong", "Memory text is too long."),
     ("error.backend.channelMemoryLimit", "A channel can have up to {limit} memories."),
     ("error.backend.agentMemoryLimit", "An agent can have up to {limit} memories."),
+    // `mcpServers` (`mcp_servers`).
+    ("error.team.mcpAccessStale", "Someone changed the access to this MCP server. Make your change again."),
+    ("error.mcp.unsupported", "MCP servers are not supported by this server."),
+    ("error.mcp.signInOnHost", "Sign-in to an MCP server works only in OpenBot Code on the host computer."),
+    (
+        "error.mcp.signInPageOnServer",
+        "This sign-in page opens only on the server. Ask an owner or admin of the server to sign in.",
+    ),
+    (
+        "error.mcp.signInPageOnServerSwitch",
+        "This sign-in page opens only on the server. Switch to this server, then choose Sign in again.",
+    ),
+    ("error.mcp.signInAppUnsupported", "This server does not support sign-in apps. Update OpenBot Code on the host."),
+    ("error.mcp.relayEnded", "This sign-in ended. Start it again."),
+    ("error.mcp.signInLinkNotReady", "The sign-in page is not open yet. Try again in a moment."),
+    (
+        "error.mcp.relayAddressInvalid",
+        "This is not the address at the end of this sign-in. Copy the full address from the browser.",
+    ),
 ];
 
 fn template(key: &str) -> &'static str {

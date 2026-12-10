@@ -83,6 +83,7 @@ pub(super) fn app_events(context: &Context) -> Arc<EventsApp> {
             principal: account_principal(&context.services),
         });
         events.bind();
+        host.attach_events(Arc::clone(&events));
         let stopping = Arc::clone(&events);
         context.on_shutdown(TEARDOWN_ORDER, "the event service", move || async move { stopping.shutdown() });
         AppEvents(events)

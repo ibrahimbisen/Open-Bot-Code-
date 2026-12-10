@@ -505,20 +505,27 @@ mod macos {
         }
     }
 
+    /// The system appearance of that name. AppKit answers an appearance for any name, so its own name is compared.
     fn named_appearance(name: &str) -> Result<Retained<AnyObject>, String> {
         let class = AnyClass::get(c"NSAppearance").ok_or("This macOS has no NSAppearance.")?;
-        let name = NSString::from_str(name);
+        let wanted = NSString::from_str(name);
         // SAFETY: `+[NSAppearance appearanceNamed:]` takes an NSString and returns an NSAppearance or nil.
-        let appearance: Option<Retained<AnyObject>> = unsafe { msg_send![class, appearanceNamed: &*name] };
-        appearance.ok_or_else(|| format!("This macOS has no appearance {name}."))
+        let appearance: Option<Retained<AnyObject>> = unsafe { msg_send![class, appearanceNamed: &*wanted] };
+        appearance
+            .filter(|appearance| appearance_name(appearance) == name)
+            .ok_or_else(|| format!("This macOS has no appearance {name}."))
+    }
+
+    fn appearance_name(appearance: &AnyObject) -> String {
+        // SAFETY: `name` of NSAppearance returns an NSString.
+        let name: Option<Retained<NSString>> = unsafe { msg_send![appearance, name] };
+        name.map(|name| name.to_string()).unwrap_or_default()
     }
 
     fn effective_name(object: &AnyObject) -> String {
-        // SAFETY: `effectiveAppearance` of NSApplication and NSWindow, and `name` of NSAppearance.
+        // SAFETY: `effectiveAppearance` of NSApplication and NSWindow returns an NSAppearance.
         let appearance: Option<Retained<AnyObject>> = unsafe { msg_send![object, effectiveAppearance] };
-        let name: Option<Retained<NSString>> =
-            appearance.as_deref().and_then(|appearance| unsafe { msg_send![appearance, name] });
-        name.map(|name| name.to_string()).unwrap_or_default()
+        appearance.as_deref().map(appearance_name).unwrap_or_default()
     }
 
     /// Sets `NSApp.appearance` on the main thread and answers the effective appearances.
@@ -574,8 +581,10 @@ mod macos {
         }
 
         #[test]
-        fn a_missing_appearance_is_an_error() {
-            assert!(named_appearance("NSAppearanceNameDarkAqua").is_ok());
+        fn the_light_and_dark_appearances_are_found_by_name() {
+            for name in ["NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"] {
+                assert_eq!(appearance_name(&named_appearance(name).unwrap()), name);
+            }
             assert!(named_appearance("CodebotNoSuchAppearance").is_err());
         }
     }

@@ -47,7 +47,23 @@ async fn registry_has_every_group() {
     for event in [codebot_workspace::children::LINE_EVENT, codebot_workspace::children::EXIT_EVENT] {
         assert!(!codebot_core::domain_endpoints::renderer_may_receive(event), "{event} must stay in the main process");
     }
-    // Every allowed name is really registered.
+    // Every allowed name is really registered; the app's preference channels need a data folder (the next test).
+    for name in codebot_core::domain_endpoints::RENDERER_METHODS {
+        if codebot_core::app_prefs::METHODS.contains(name) {
+            assert!(!methods.iter().any(|m| m == name), "{name} is registered without a data folder");
+            continue;
+        }
+        assert!(methods.iter().any(|m| m == name), "{name} is allowed but not registered");
+    }
+}
+
+/// With a data folder (the Tauri app), the app's preference channels are registered too: every allowed name is.
+#[tokio::test]
+async fn with_a_data_folder_every_allowed_name_is_registered() {
+    let data = tempfile::tempdir().unwrap();
+    let services =
+        Services::register_with(ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf()));
+    let methods = services.registry.methods();
     for name in codebot_core::domain_endpoints::RENDERER_METHODS {
         assert!(methods.iter().any(|m| m == name), "{name} is allowed but not registered");
     }

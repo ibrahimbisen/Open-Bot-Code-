@@ -13,7 +13,6 @@ use tokio_util::sync::CancellationToken;
 /// (`set_voice` is not called), so the default `VoiceModels` answers "not ready", and the server settings page shows
 /// an error in place of the voice model.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-012"]
 async fn rp012_the_local_voice_model_answers() {
     codebot_core::channels::use_test_keys(None);
     let data = tempfile::tempdir().unwrap();

@@ -505,18 +505,7 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    }
   ],
   "files": {},
@@ -618,27 +607,16 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    },
    {
     "id": "a2",
     "name": "Bo",
     "computerUse": false,
-    "allowAutomation": null,
+    "allowAutomation": true,
     "allowNewChat": true,
-    "quickAcknowledgement": true,
-    "busyMessageMode": "steer",
+    "quickAcknowledgement": false,
+    "busyMessageMode": "queue",
     "backupModels": {
      "automatic": true,
      "order": [
@@ -653,9 +631,9 @@
      "model": "opus",
      "reasoningEffort": "high"
     },
-    "memory": true,
+    "memory": false,
     "fastMode": true,
-    "access": "full"
+    "access": "workspace"
    }
   ],
   "files": {},
@@ -1356,18 +1334,7 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    }
   ],
   "files": {
@@ -1383,9 +1350,9 @@
      "payload": "a1"
     },
     "ok": {
-     "computerUse": false,
+     "computerUse": true,
      "allowAutomation": true,
-     "busyMessageMode": "queue",
+     "busyMessageMode": null,
      "defaultBusyMessageMode": "queue"
     },
     "calls": [],
@@ -1454,27 +1421,16 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    },
    {
     "id": "a2",
     "name": "Bo",
     "computerUse": false,
-    "allowAutomation": null,
+    "allowAutomation": true,
     "allowNewChat": true,
-    "quickAcknowledgement": true,
-    "busyMessageMode": "steer",
+    "quickAcknowledgement": false,
+    "busyMessageMode": "queue",
     "backupModels": {
      "automatic": true,
      "order": [
@@ -1489,9 +1445,9 @@
      "model": "opus",
      "reasoningEffort": "high"
     },
-    "memory": true,
+    "memory": false,
     "fastMode": true,
-    "access": "full"
+    "access": "workspace"
    }
   ],
   "files": {},
@@ -1818,27 +1774,16 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    },
    {
     "id": "a2",
     "name": "Bo",
     "computerUse": false,
-    "allowAutomation": null,
+    "allowAutomation": true,
     "allowNewChat": true,
-    "quickAcknowledgement": true,
-    "busyMessageMode": "steer",
+    "quickAcknowledgement": false,
+    "busyMessageMode": "queue",
     "backupModels": {
      "automatic": true,
      "order": [
@@ -1853,9 +1798,9 @@
      "model": "opus",
      "reasoningEffort": "high"
     },
-    "memory": true,
+    "memory": false,
     "fastMode": true,
-    "access": "full"
+    "access": "workspace"
    },
    {
     "id": "a3",
@@ -1874,7 +1819,7 @@
      "payload": "a1"
     },
     "ok": {
-     "access": "workspace",
+     "access": "full",
      "autoApprove": false,
      "autoApproveLocked": false
     },
@@ -1899,7 +1844,7 @@
      "payload": "a2"
     },
     "ok": {
-     "access": "full",
+     "access": "workspace",
      "autoApprove": true,
      "autoApproveLocked": false
     },
@@ -1965,18 +1910,7 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    }
   ],
   "files": {
@@ -1991,7 +1925,7 @@
      "payload": "a1"
     },
     "ok": {
-     "access": "workspace",
+     "access": "full",
      "autoApprove": true,
      "autoApproveLocked": false
     },
@@ -2011,18 +1945,7 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    }
   ],
   "files": {
@@ -2037,7 +1960,7 @@
      "payload": "a1"
     },
     "ok": {
-     "access": "workspace",
+     "access": "full",
      "autoApprove": false,
      "autoApproveLocked": false
     },
@@ -2061,7 +1984,7 @@
      }
     },
     "ok": {
-     "access": "workspace",
+     "access": "full",
      "autoApprove": true,
      "autoApproveLocked": false
     },
@@ -2093,27 +2016,16 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    },
    {
     "id": "a2",
     "name": "Bo",
     "computerUse": false,
-    "allowAutomation": null,
+    "allowAutomation": true,
     "allowNewChat": true,
-    "quickAcknowledgement": true,
-    "busyMessageMode": "steer",
+    "quickAcknowledgement": false,
+    "busyMessageMode": "queue",
     "backupModels": {
      "automatic": true,
      "order": [
@@ -2128,9 +2040,9 @@
      "model": "opus",
      "reasoningEffort": "high"
     },
-    "memory": true,
+    "memory": false,
     "fastMode": true,
-    "access": "full"
+    "access": "workspace"
    }
   ],
   "files": {},
@@ -2154,16 +2066,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2192,16 +2104,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2233,16 +2145,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2274,16 +2186,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2330,16 +2242,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2392,16 +2304,16 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
-       "busyMessageMode": "queue"
+       "busyMessageMode": null
       },
       {
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       }
      ]
@@ -2575,8 +2487,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
        "busyMessageMode": "steer"
       },
@@ -2584,7 +2496,7 @@
        "agentId": "a2",
        "allowAutomation": true,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2641,8 +2553,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": null,
        "busyMessageMode": "steer"
       },
@@ -2650,7 +2562,7 @@
        "agentId": "a2",
        "allowAutomation": null,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2701,8 +2613,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       },
@@ -2710,7 +2622,7 @@
        "agentId": "a2",
        "allowAutomation": null,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2761,8 +2673,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       },
@@ -2770,7 +2682,7 @@
        "agentId": "a2",
        "allowAutomation": null,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2848,8 +2760,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       },
@@ -2857,7 +2769,7 @@
        "agentId": "a2",
        "allowAutomation": null,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2948,8 +2860,8 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
+       "allowAutomation": null,
+       "allowNewChat": null,
        "quickAcknowledgement": false,
        "busyMessageMode": "queue"
       },
@@ -2957,7 +2869,7 @@
        "agentId": "a2",
        "allowAutomation": null,
        "allowNewChat": true,
-       "quickAcknowledgement": true,
+       "quickAcknowledgement": false,
        "busyMessageMode": "steer"
       }
      ]
@@ -2982,18 +2894,7 @@
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    }
   ],
   "files": {
@@ -3020,10 +2921,10 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
-       "quickAcknowledgement": false,
-       "busyMessageMode": "queue"
+       "allowAutomation": null,
+       "allowNewChat": null,
+       "quickAcknowledgement": null,
+       "busyMessageMode": null
       }
      ]
     },
@@ -3063,10 +2964,10 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
-       "quickAcknowledgement": false,
-       "busyMessageMode": "queue"
+       "allowAutomation": null,
+       "allowNewChat": null,
+       "quickAcknowledgement": null,
+       "busyMessageMode": null
       }
      ]
     },
@@ -3105,10 +3006,10 @@
      "agents": [
       {
        "agentId": "a1",
-       "allowAutomation": true,
-       "allowNewChat": true,
-       "quickAcknowledgement": false,
-       "busyMessageMode": "queue"
+       "allowAutomation": null,
+       "allowNewChat": null,
+       "quickAcknowledgement": null,
+       "busyMessageMode": null
       }
      ]
     },
@@ -3738,27 +3639,726 @@
    }
   ]
  },
+ "skills": {
+  "agents": [
+   {
+    "id": "a1",
+    "name": "Ada"
+   }
+  ],
+  "files": {},
+  "workspaces": {},
+  "steps": [
+   {
+    "channel": "agent:admin:list-skills",
+    "params": {
+     "serverId": "local",
+     "payload": "a1"
+    },
+    "ok": [
+     {
+      "skillId": "s1",
+      "enabled": true
+     }
+    ],
+    "calls": [
+     {
+      "listInstalled": "a1"
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:list-skills",
+    "params": {
+     "serverId": "local",
+     "payload": " "
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:list-skills",
+    "params": {
+     "serverId": "local",
+     "payload": 7
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1"
+     }
+    },
+    "ok": {
+     "skillId": "s1",
+     "enabled": true
+    },
+    "calls": [
+     {
+      "install": {
+       "agentId": "a1",
+       "skillId": "s1"
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s2",
+      "versionId": "v3",
+      "replaceModified": true,
+      "extra": 1
+     }
+    },
+    "ok": {
+     "skillId": "s2",
+     "enabled": true
+    },
+    "calls": [
+     {
+      "install": {
+       "agentId": "a1",
+       "skillId": "s2",
+       "versionId": "v3",
+       "replaceModified": true
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1",
+      "replaceModified": "yes"
+     }
+    },
+    "ok": {
+     "skillId": "s1",
+     "enabled": true
+    },
+    "calls": [
+     {
+      "install": {
+       "agentId": "a1",
+       "skillId": "s1"
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "refused"
+     }
+    },
+    "error": "This skill was changed here.",
+    "reference": null,
+    "calls": [
+     {
+      "install": {
+       "agentId": "a1",
+       "skillId": "refused"
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s",
+      "versionId": null
+     }
+    },
+    "error": "versionId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    "error": "skillId is too long.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    "ok": {
+     "skillId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "enabled": true
+    },
+    "calls": [
+     {
+      "install": {
+       "agentId": "a1",
+       "skillId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "skillId": "s"
+     }
+    },
+    "error": "agentId is too long.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:install-skill",
+    "params": {
+     "serverId": "local",
+     "payload": [
+      "a1"
+     ]
+    },
+    "error": "Invalid skill installation.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:uninstall-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1"
+     }
+    },
+    "ok": null,
+    "calls": [
+     {
+      "uninstall": {
+       "agentId": "a1",
+       "skillId": "s1"
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:uninstall-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1",
+      "removeModified": true
+     }
+    },
+    "ok": null,
+    "calls": [
+     {
+      "uninstall": {
+       "agentId": "a1",
+       "skillId": "s1",
+       "removeModified": true
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:uninstall-skill",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1"
+     }
+    },
+    "error": "skillId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:uninstall-skill",
+    "params": {
+     "serverId": "local",
+     "payload": null
+    },
+    "error": "Invalid skill removal.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:set-skill-enabled",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1",
+      "enabled": false
+     }
+    },
+    "ok": {
+     "skillId": "s1",
+     "enabled": false
+    },
+    "calls": [
+     {
+      "setEnabled": {
+       "agentId": "a1",
+       "skillId": "s1",
+       "enabled": false
+      }
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:set-skill-enabled",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1"
+     }
+    },
+    "error": "Invalid skill enablement.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:set-skill-enabled",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "skillId": "s1",
+      "enabled": 0
+     }
+    },
+    "error": "enabled must be a boolean.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:set-skill-enabled",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "skillId": "s1",
+      "enabled": true
+     }
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:set-skill-enabled",
+    "params": {
+     "serverId": "local",
+     "payload": "a1"
+    },
+    "error": "Invalid skill enablement.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:read-github-skills",
+    "params": {
+     "serverId": "local",
+     "payload": "https://github.com/o/r"
+    },
+    "ok": {
+     "link": "https://github.com/o/r",
+     "skills": []
+    },
+    "calls": [
+     {
+      "readGithub": "https://github.com/o/r"
+     }
+    ],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:read-github-skills",
+    "params": {
+     "serverId": "local",
+     "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "error": "link is too long.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:read-github-skills",
+    "params": {
+     "serverId": "local",
+     "payload": ""
+    },
+    "error": "link is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   }
+  ]
+ },
+ "marketplace and template inputs": {
+  "agents": [
+   {
+    "id": "a1",
+    "name": "Ada"
+   }
+  ],
+  "files": {},
+  "workspaces": {},
+  "steps": [
+   {
+    "channel": "agent:admin:add-marketplace-agent",
+    "params": {
+     "serverId": "local",
+     "payload": null
+    },
+    "error": "Invalid agent installation.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-marketplace-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "timezone": "UTC",
+      "receiptId": "r"
+     }
+    },
+    "error": "listingId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-marketplace-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "listingId": "l",
+      "agentId": null,
+      "timezone": "UTC",
+      "receiptId": "r"
+     }
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-marketplace-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "listingId": "l",
+      "timezone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    "error": "timezone is too long.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-marketplace-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "listingId": "l",
+      "timezone": "UTC"
+     }
+    },
+    "error": "receiptId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-template-agent",
+    "params": {
+     "serverId": "local",
+     "payload": []
+    },
+    "error": "Invalid agent installation.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-template-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "templateId": "t",
+      "timezone": "UTC"
+     }
+    },
+    "error": "expectedUpdatedAt is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:add-template-agent",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "templateId": "t",
+      "timezone": "UTC",
+      "expectedUpdatedAt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    "error": "expectedUpdatedAt is too long.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:preview-template",
+    "params": {
+     "serverId": "local",
+     "payload": ""
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:preview-template",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1"
+     }
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:publish-template",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1"
+     }
+    },
+    "error": "The share card is invalid.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:publish-template",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "a1",
+      "card": "png"
+     }
+    },
+    "error": "The share card is invalid.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:publish-template",
+    "params": {
+     "serverId": "local",
+     "payload": {
+      "agentId": "",
+      "card": null
+     }
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:publish-template",
+    "params": {
+     "serverId": "local",
+     "payload": "a1"
+    },
+    "error": "Invalid agent publication.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:unpublish-template",
+    "params": {
+     "serverId": "local",
+     "payload": " "
+    },
+    "error": "agentId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   },
+   {
+    "channel": "agent:admin:unpublish-template",
+    "params": {
+     "payload": "a1"
+    },
+    "error": "serverId is required.",
+    "reference": null,
+    "calls": [],
+    "events": [],
+    "revealed": [],
+    "files": {}
+   }
+  ]
+ },
  "browser profiles": {
   "agents": [
    {
     "id": "a1",
-    "name": "Ada",
-    "computerUse": false,
-    "busyMessageMode": "queue",
-    "allowAutomation": true,
-    "backupModels": null,
-    "allowNewChat": true,
-    "fastMode": true,
-    "ultrafast": true,
-    "access": "workspace",
-    "quickAcknowledgement": false,
-    "browserProfileId": "ac5f1a172240c0a41386e381e2e41323",
-    "ownBrowserSession": false
+    "name": "Ada"
    },
    {
     "id": "a2",
     "name": "Bo",
-    "ownBrowserSession": false
+    "ownBrowserSession": true
    }
   ],
   "files": {},

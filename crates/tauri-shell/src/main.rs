@@ -231,11 +231,8 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     // go to the main and chat windows (`velm:` events to the main window only), the preference events of
     // `shell::ALL_WINDOW_EVENTS` to every window, as in Electron.
     // The core also keeps the app's preference files of the data folder (`codebot_core::app_prefs`).
-    // The app's secret cipher uses the system key store only outside the test mode (`with_system_key_store`); in the
-    // test mode it uses test keys of `CODEBOT_SAFE_STORAGE_TEST_PASSWORD`: a test run never opens the system key store.
-    if shell::test_mode() {
-        codebot_core::channels::use_test_keys(std::env::var("CODEBOT_SAFE_STORAGE_TEST_PASSWORD").ok());
-    }
+    // `main` chose the key source of the process (the system key store only outside the test mode); the config says
+    // the same (`with_system_key_store`).
     let main_window_events = handle.clone();
     let core = Core::start(
         core::services_config()
@@ -353,6 +350,14 @@ fn main() {
     // starts its own executable as the host process) runs that host only: no data folder, log file or Tauri.
     if codebot_voice::host::run_if_requested() {
         return;
+    }
+    // The key source of the process, before anything can read a key (review W-11). Only the app itself uses the
+    // system key store (the Keychain item "OpenBot Code Safe Storage"); the test mode uses the test keys of
+    // `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` and never opens a key store.
+    if shell::test_mode() {
+        codebot_core::channels::use_test_keys(std::env::var("CODEBOT_SAFE_STORAGE_TEST_PASSWORD").ok());
+    } else {
+        codebot_core::channels::use_system_keys();
     }
     // First, while the process has one thread: the data folder (it can go into the environment).
     let chosen = migration::choose_user_data();

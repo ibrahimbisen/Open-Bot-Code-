@@ -96,7 +96,7 @@ fn rooted(value: Value, root: &Path) -> Value {
     serde_json::from_str(&serde_json::to_string(&value).unwrap().replace(root, "<root>")).unwrap()
 }
 
-fn replay(name: &str, case: &Value) {
+fn replay(name: &str, case: &Value) -> Vec<String> {
     let folder = tempfile::tempdir().unwrap();
     let root = folder.path().canonicalize().unwrap();
     let data = root.join("data");
@@ -129,6 +129,7 @@ fn replay(name: &str, case: &Value) {
     let desktop = Arc::new(RecordingDesktop::default());
     let prefs = Prefs::with_desktop(&data, Arc::new(AppPreferences::new(data.clone())), services, desktop.clone());
     let mut ids = Vec::new();
+    let mut differences = Vec::new();
     for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
         let channel = step["channel"].as_str().unwrap();
         let at = format!("{name}, step {index} ({channel} {})", step["params"]);
@@ -180,12 +181,19 @@ fn replay(name: &str, case: &Value) {
             Some(error) => json!({ "error": error, "reference": step["reference"] }),
             None => json!({ "ok": step["ok"] }),
         };
-        assert_eq!(seen["outcome"], expected_outcome, "{at}: result");
-        assert_eq!(seen["calls"], step["calls"], "{at}: agent service calls");
-        assert_eq!(seen["events"], step["events"], "{at}: events");
-        assert_eq!(seen["revealed"], step["revealed"], "{at}: revealed paths");
-        assert_eq!(seen["files"], step["files"], "{at}: files");
+        for (part, wanted) in [
+            ("outcome", &expected_outcome),
+            ("calls", &step["calls"]),
+            ("events", &step["events"]),
+            ("revealed", &step["revealed"]),
+            ("files", &step["files"]),
+        ] {
+            if &seen[part] != wanted {
+                differences.push(format!("{at}: {part}\n  rust:       {}\n  typescript: {wanted}", seen[part]));
+            }
+        }
     }
+    differences
 }
 
 #[test]
@@ -194,9 +202,8 @@ fn the_channels_do_what_the_typescript_handlers_do() {
     let fixture: Value = serde_json::from_str(&text).unwrap();
     let cases = fixture.as_object().unwrap();
     assert!(cases.len() >= 21, "the fixture has its cases");
-    for (name, case) in cases {
-        replay(name, case);
-    }
+    let differences: Vec<String> = cases.iter().flat_map(|(name, case)| replay(name, case)).collect();
+    assert!(differences.is_empty(), "{} differences:\n{}", differences.len(), differences.join("\n"));
 }
 
 #[test]
