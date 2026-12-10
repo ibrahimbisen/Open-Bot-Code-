@@ -1,0 +1,99 @@
+[
+  {
+    "sequence": 0,
+    "fields": {
+      "type": "bridge-ready"
+    },
+    "binary": null,
+    "frame": "Q0JXMSAAAAB7InR5cGUiOiJicmlkZ2UtcmVhZHkiLCIkc2VxIjowfQ=="
+  },
+  {
+    "sequence": 1,
+    "fields": {
+      "type": "command-complete",
+      "commandId": "c-1"
+    },
+    "binary": null,
+    "frame": "Q0JXMTYAAAB7InR5cGUiOiJjb21tYW5kLWNvbXBsZXRlIiwiY29tbWFuZElkIjoiYy0xIiwiJHNlcSI6MX0="
+  },
+  {
+    "sequence": 2,
+    "fields": {
+      "type": "data",
+      "peerId": "p",
+      "channel": "rpc",
+      "data": "{\"version\":2,\"type\":\"auth-init\"}"
+    },
+    "binary": null,
+    "frame": "Q0JXMWUAAAB7InR5cGUiOiJkYXRhIiwicGVlcklkIjoicCIsImNoYW5uZWwiOiJycGMiLCJkYXRhIjoie1widmVyc2lvblwiOjIsXCJ0eXBlXCI6XCJhdXRoLWluaXRcIn0iLCIkc2VxIjoyfQ=="
+  },
+  {
+    "sequence": 3,
+    "fields": {
+      "type": "data",
+      "peerId": "p",
+      "channel": "files"
+    },
+    "binary": "AAEC/w==",
+    "frame": "Q0JXMUYAAAB7InR5cGUiOiJkYXRhIiwicGVlcklkIjoicCIsImNoYW5uZWwiOiJmaWxlcyIsIiRiaW5hcnkiOnRydWUsIiRzZXEiOjN9AAEC/w=="
+  },
+  {
+    "sequence": 4,
+    "fields": {
+      "type": "data",
+      "peerId": "p",
+      "channel": "desktop"
+    },
+    "binary": "",
+    "frame": "Q0JXMUgAAAB7InR5cGUiOiJkYXRhIiwicGVlcklkIjoicCIsImNoYW5uZWwiOiJkZXNrdG9wIiwiJGJpbmFyeSI6dHJ1ZSwiJHNlcSI6NH0="
+  },
+  {
+    "sequence": 5,
+    "fields": {
+      "type": "signal-closed",
+      "peerId": "p",
+      "code": "4000",
+      "terminal": true
+    },
+    "binary": null,
+    "frame": "Q0JXMUwAAAB7InR5cGUiOiJzaWduYWwtY2xvc2VkIiwicGVlcklkIjoicCIsImNvZGUiOiI0MDAwIiwidGVybWluYWwiOnRydWUsIiRzZXEiOjV9"
+  },
+  {
+    "sequence": 6,
+    "fields": {
+      "type": "ice-path",
+      "peerId": "p",
+      "side": "host",
+      "local": "relay",
+      "remote": "host",
+      "nested": {
+        "a": [1, "é"]
+      }
+    },
+    "binary": null,
+    "frame": "Q0JXMW8AAAB7InR5cGUiOiJpY2UtcGF0aCIsInBlZXJJZCI6InAiLCJzaWRlIjoiaG9zdCIsImxvY2FsIjoicmVsYXkiLCJyZW1vdGUiOiJob3N0IiwibmVzdGVkIjp7ImEiOlsxLCLDqSJdfSwiJHNlcSI6Nn0="
+  },
+  {
+    "sequence": null,
+    "fields": {
+      "type": "send",
+      "commandId": "x",
+      "peerId": "p",
+      "channel": "rpc",
+      "data": "text ünïcödé ☃"
+    },
+    "binary": null,
+    "frame": "Q0JXMVoAAAB7InR5cGUiOiJzZW5kIiwiY29tbWFuZElkIjoieCIsInBlZXJJZCI6InAiLCJjaGFubmVsIjoicnBjIiwiZGF0YSI6InRleHQgw7xuw69jw7Zkw6kg4piDIn0="
+  },
+  {
+    "sequence": null,
+    "fields": {
+      "type": "send",
+      "commandId": "y",
+      "peerId": "p",
+      "channel": "files"
+    },
+    "binary": "CQgH",
+    "frame": "Q0JXMU0AAAB7InR5cGUiOiJzZW5kIiwiY29tbWFuZElkIjoieSIsInBlZXJJZCI6InAiLCJjaGFubmVsIjoiZmlsZXMiLCIkYmluYXJ5Ijp0cnVlfQkIBw=="
+  }
+]

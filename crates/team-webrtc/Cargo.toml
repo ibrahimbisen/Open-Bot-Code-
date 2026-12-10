@@ -1,0 +1,38 @@
+[package]
+name = "codebot-team-webrtc"
+description = "Team WebRTC transport (team-webrtc-*.ts): bridge to the page that owns the peer connections, host gateway, host peer, file transfer, client transport"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "codebot_team_webrtc"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-contracts = { path = "../contracts" }
+codebot-team = { path = "../team" }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: JS objects keep insertion order; float_roundtrip: JSON.parse rounds numbers exactly.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time", "fs", "io-util", "net"] }
+uuid = { version = "1", features = ["v4"] }
+tracing = "0.1"
+futures-util = "0.3"
+indexmap = "2"
+ring = "0.17"
+base64 = "0.22"
+url = "2"
+# The local Team API of the host (loopback HTTP/1 only) and its WebSockets (`/v1/events`, desktop streams).
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+tokio-tungstenite = "0.30"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "test-util", "net", "io-util"] }

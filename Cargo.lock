@@ -1632,6 +1632,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "codebot-team-webrtc"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "codebot-contracts",
+ "codebot-team",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "indexmap 2.14.2",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "codebot-velm-host"
 version = "0.1.0"
 dependencies = [

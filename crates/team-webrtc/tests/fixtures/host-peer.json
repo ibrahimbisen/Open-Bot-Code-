@@ -1,0 +1,840 @@
+{
+  "appVersion": "9.9.9",
+  "peerId": "peer-1",
+  "ticket": "ticket-1",
+  "sessionId": "session-1",
+  "clientNonce": "client-nonce-0000000001",
+  "fingerprints": {
+    "localFingerprint": "host-fp",
+    "remoteFingerprint": "client-fp"
+  },
+  "expires": 4102444800,
+  "client": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAjJ/ty865uM8zAMjWNZBV7SIC4DeBX736YejpYdVYMz4=\n-----END PUBLIC KEY-----\n",
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIL/MftElC7hhiFk6EqpsE/LlZj+ZGIn/MQCswzEc0cDf\n-----END PRIVATE KEY-----\n"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/compatibility",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "appVersion": "0.55.0",
+        "protocol": {
+          "minimum": 1,
+          "maximum": 9
+        },
+        "capabilities": [
+          "browser-secret-handoff",
+          "agent-runtime-snapshots",
+          "browser-control",
+          "conversation-pagination",
+          "direct-messages",
+          "hosted-site-event-markers",
+          "remote-desktop",
+          "routine-event-markers",
+          "routine-run-event-markers",
+          "sidebar-layout",
+          "agent-duplication",
+          "opencode",
+          "local-providers",
+          "local-providers-v2",
+          "local-providers-v3",
+          "open-providers-v1",
+          "long-capability-lists-v1",
+          "remote-desktop-setup",
+          "queue-edit-v1",
+          "browser-navigation",
+          "browser-view",
+          "browser-view-frame-point",
+          "browser-view-cursor",
+          "browser-view-clipboard",
+          "browser-view-viewport",
+          "browser-view-context-menu",
+          "agent-profile-generation",
+          "agent-analytics",
+          "host-analytics",
+          "installed-skills",
+          "agent-activity",
+          "conversation-unread",
+          "model-scoped-usage",
+          "agent-create-model",
+          "eml-attachments",
+          "media-attachments",
+          "zip-attachments",
+          "mp4-attachments",
+          "channel-chats-v1",
+          "channel-delete-v1",
+          "mcp-servers-v1",
+          "storage-v1",
+          "agent-admin-v1",
+          "agent-memories-v1",
+          "agent-session-settings-v1",
+          "acp-registry-v1",
+          "skills-admin-v1",
+          "skills-events-v1",
+          "shared-tables-v1",
+          "agent-install-v1",
+          "providers-v1",
+          "providers-v2",
+          "providers-v3",
+          "providers-v4",
+          "providers-v5",
+          "providers-v8",
+          "host-admin-v1",
+          "agent-update-v1",
+          "member-leave-v1",
+          "context-reset-v1",
+          "events-v1",
+          "host-update-v1",
+          "host-release-v1",
+          "quiet-turn-v1",
+          "host-member-update-v1",
+          "agent-import-v1",
+          "instance-transfer-v1",
+          "agent-publish-v1",
+          "live-activity-push-v1",
+          "hosted-sites-v1",
+          "message-client-id-v1",
+          "workspace-directory-v1",
+          "agent-host-settings-v1",
+          "mcp-sign-in-v1",
+          "provider-host-sign-in-v1",
+          "mcp-sign-in-app-v1",
+          "sign-in-relay-v1",
+          "connectors-v1",
+          "conversation-file-search-v1",
+          "routine-flows-v1",
+          "history-extent-v1",
+          "push-notifications-v1",
+          "push-notifications-android-v1",
+          "provider-accounts-v1",
+          "onepassword-connector-v1",
+          "host-timezone-v1",
+          "routine-recovery-v1",
+          "focus-use-v1",
+          "agent-hidden-v1",
+          "queue-window-v1",
+          "ui-blocks-v1",
+          "agent-tasks-v1",
+          "browser-user-control",
+          "browser-page-state",
+          "browser-sign-in",
+          "agent-memory-limit-v1",
+          "discord-access-v1",
+          "side-question-v1",
+          "subagents-v1",
+          "agent-access-v1",
+          "prompt-multi-select-v1",
+          "channel-attention-v1",
+          "agent-backup-models-v1",
+          "routine-results-v1",
+          "webhook-tests-v1",
+          "provider-usage-reset-v1",
+          "bitwarden-connector-v1",
+          "agent-task-limit-v1",
+          "browser-profiles-v1",
+          "provider-account-relay-v1",
+          "provider-account-relay-v2",
+          "storage-disk-v1",
+          "machine-resources-v1",
+          "prompt-cache-ttl-v1",
+          "provider-default-v1",
+          "claude-api-key-v1",
+          "workflows-v1",
+          "agent-threads-v1",
+          "agent-thread-reads-v1",
+          "agent-thread-files-v1",
+          "vault-v1",
+          "browser-secret-vault-v1",
+          "vault-import-v1",
+          "vault-v2",
+          "agent-task-ui-blocks-v1",
+          "context-usage-v1",
+          "memory-review-v1",
+          "agent-notification-levels-v1",
+          "provider-sign-out-v1",
+          "custom-provider-harness-v1"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/empty",
+      "status": 204,
+      "contentType": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/v1/broken",
+      "status": 500,
+      "contentType": "text/plain",
+      "body": "boom"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/created",
+      "status": 409,
+      "contentType": "application/json",
+      "body": {
+        "error": "Taken.",
+        "code": "conflict"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/remote-screen/sessions/s-1/authorize",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "authorized": true,
+        "viewerUrl": "http://127.0.0.1:1/viewer",
+        "note": "ünï ☃"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/remote-screen/sessions/s-1/viewer-state",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "state": "open",
+        "count": 2
+      }
+    }
+  ],
+  "fallback": {
+    "method": "*",
+    "path": "*",
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "error": "Nope",
+      "code": "not_found"
+    }
+  },
+  "events": [
+    {
+      "type": "vault-changed"
+    },
+    {
+      "type": "vault-changed"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "signs in, forwards requests and streams events",
+      "steps": [
+        {
+          "input": {
+            "kind": "incoming"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null]]
+        },
+        {
+          "input": {
+            "kind": "connected"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "auth-init",
+            "signature": "valid"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"auth-ready\",\"clientNonce\":\"client-nonce-0000000001\",\"hostNonce\":\"<hostNonce>\",\"signature\":\"<hostSignature>\"}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "auth-complete"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"auth-confirmed\",\"clientNonce\":\"client-nonce-0000000001\",\"hostNonce\":\"<hostNonce>\"}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": [["memberConnected", "<owner>", "owner"], ["peerMemberChanged", "peer-1", "<owner>"]]
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r1\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/compatibility\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r1\",\"error\":{\"code\":\"host_error\",\"message\":\"Invalid Team protocol v1 HTTP response.\",\"retryable\":true,\"status\":500}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/compatibility",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r2\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/missing?x=1\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r2\",\"error\":{\"code\":\"not_found\",\"message\":\"Nope\",\"retryable\":false,\"status\":404}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/missing?x=1",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r3\",\"operation\":\"http.request\",\"payload\":{\"method\":\"POST\",\"path\":\"/v1/created\",\"body\":{\"a\":1},\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r3\",\"error\":{\"code\":\"host_error\",\"message\":\"Invalid Team protocol v1 HTTP request.\",\"retryable\":true,\"status\":500}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r3\",\"operation\":\"http.request\",\"payload\":{\"method\":\"POST\",\"path\":\"/v1/created\",\"body\":{\"a\":1},\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r3\",\"error\":{\"code\":\"host_error\",\"message\":\"Invalid Team protocol v1 HTTP request.\",\"retryable\":true,\"status\":500}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r4\",\"operation\":\"other.operation\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/compatibility\",\"body\":null}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r4\",\"error\":{\"code\":\"unsupported_operation\",\"message\":\"The Team API operation is not supported.\",\"retryable\":false,\"status\":400}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r5\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v2/compatibility\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r5\",\"error\":{\"code\":\"invalid_operation_path\",\"message\":\"The Team API path is invalid.\",\"retryable\":false,\"status\":400}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r6\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/empty\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r6\",\"result\":{\"status\":204,\"body\":{}}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/empty",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r7\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/broken\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r7\",\"error\":{\"code\":\"team_api_error\",\"message\":\"The host returned 500.\",\"retryable\":true,\"status\":500}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/broken",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r8\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/compatibility\",\"body\":null,\"capabilities\":[]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r8\",\"error\":{\"code\":\"client_update_required\",\"message\":\"Update this OpenBot Code client before connecting to this host.\",\"retryable\":false,\"status\":426}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r9\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/compatibility\",\"body\":null,\"capabilities\":[\"opencode\",\"local-providers-v3\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r9\",\"error\":{\"code\":\"host_error\",\"message\":\"Invalid Team protocol v1 HTTP response.\",\"retryable\":true,\"status\":500}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/compatibility",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "7",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode,local-providers-v3",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r10\",\"operation\":\"http.request\",\"payload\":{\"method\":\"POST\",\"path\":\"/v1/remote-screen/sessions/s-1/authorize\",\"body\":{\"code\":\"123\"},\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r10\",\"result\":{\"status\":200,\"body\":{\"authorized\":true,\"viewerUrl\":\"http://127.0.0.1:1/viewer\",\"note\":\"ünï ☃\"}}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "POST",
+              "path": "/v1/remote-screen/sessions/s-1/authorize",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate",
+                "content-length": "14"
+              },
+              "body": "{\"code\":\"123\"}"
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r10\",\"operation\":\"http.request\",\"payload\":{\"method\":\"POST\",\"path\":\"/v1/remote-screen/sessions/s-1/authorize\",\"body\":{\"code\":\"123\"},\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r10\",\"result\":{\"status\":200,\"body\":{\"authorized\":true,\"viewerUrl\":\"http://127.0.0.1:1/viewer\",\"note\":\"ünï ☃\"}}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r11\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/remote-screen/sessions/s-1/viewer-state\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r11\",\"result\":{\"status\":200,\"body\":{\"state\":\"open\",\"count\":2}}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/remote-screen/sessions/s-1/viewer-state",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r11\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/remote-screen/sessions/s-1/viewer-state\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "rpc",
+              "data": "{\"version\":2,\"type\":\"response\",\"requestId\":\"r11\",\"result\":{\"status\":200,\"body\":{\"state\":\"open\",\"count\":2}}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "GET",
+              "path": "/v1/remote-screen/sessions/s-1/viewer-state",
+              "headers": {
+                "host": "127.0.0.1:<port>",
+                "connection": "keep-alive",
+                "authorization": "Bearer <token>",
+                "content-type": "application/json",
+                "codebot-protocol-version": "4",
+                "codebot-app-version": "9.9.9",
+                "codebot-capabilities": "opencode",
+                "x-codebot-webrtc-session": "session-1",
+                "accept": "*/*",
+                "accept-language": "*",
+                "sec-fetch-mode": "cors",
+                "user-agent": "node",
+                "accept-encoding": "gzip, deflate"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "events",
+            "data": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":0}"
+          },
+          "sends": [
+            {
+              "peerId": "peer-1",
+              "channel": "events",
+              "data": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"type\":\"vault-changed\"}}"
+            },
+            {
+              "peerId": "peer-1",
+              "channel": "events",
+              "data": "{\"version\":2,\"type\":\"event\",\"sequence\":2,\"payload\":{\"type\":\"vault-changed\"}}"
+            }
+          ],
+          "disconnects": [],
+          "http": [
+            {
+              "method": "WS",
+              "path": "/v1/events",
+              "headers": {
+                "sec-websocket-protocol": "codebot-team-v1,codebot-token.<token>"
+              },
+              "body": null
+            }
+          ],
+          "scopes": [
+            {
+              "type": "agent-event-scope",
+              "includeConversations": true,
+              "capabilities": ["opencode"]
+            }
+          ],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "not json"
+          },
+          "sends": [],
+          "disconnects": ["peer-1"],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null], ["peerMemberChanged", "peer-1", null]]
+        },
+        {
+          "input": {
+            "kind": "disconnected"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null], ["peerMemberChanged", "peer-1", null]]
+        }
+      ]
+    },
+    {
+      "name": "a bad signature is refused",
+      "steps": [
+        {
+          "input": {
+            "kind": "incoming"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null]]
+        },
+        {
+          "input": {
+            "kind": "connected"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "auth-init",
+            "signature": "bad"
+          },
+          "sends": [],
+          "disconnects": ["peer-1"],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null], ["peerMemberChanged", "peer-1", null]]
+        }
+      ]
+    },
+    {
+      "name": "a request before the sign-in ends the connection",
+      "steps": [
+        {
+          "input": {
+            "kind": "incoming"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null]]
+        },
+        {
+          "input": {
+            "kind": "connected"
+          },
+          "sends": [],
+          "disconnects": [],
+          "http": [],
+          "scopes": [],
+          "hooks": []
+        },
+        {
+          "input": {
+            "kind": "data",
+            "channel": "rpc",
+            "data": "{\"version\":2,\"type\":\"request\",\"requestId\":\"r1\",\"operation\":\"http.request\",\"payload\":{\"method\":\"GET\",\"path\":\"/v1/compatibility\",\"body\":null,\"capabilities\":[\"opencode\"]}}"
+          },
+          "sends": [],
+          "disconnects": ["peer-1"],
+          "http": [],
+          "scopes": [],
+          "hooks": [["peerMemberChanged", "peer-1", null], ["peerMemberChanged", "peer-1", null]]
+        }
+      ]
+    }
+  ]
+}
