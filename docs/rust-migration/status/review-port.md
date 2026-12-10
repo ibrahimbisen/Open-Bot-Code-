@@ -668,6 +668,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:32 `46fd5f770` (CLIENT): `acpRegistry` (2 of the 6 TS rows: `installed`, `status`),
+  `providerDetection` 2, `slashCommands` 3 are all in `GROUP.remote`, and each has a TS remote branch
+  (`acp-registry-handlers.ts:37`-`:43`, `provider-detection-handlers.ts`, `slash-command-handlers.ts`); the 27
+  `providers` rows have none in TS (`provider-handlers.ts`, 0 `remote:`), and Rust lists none. The OpenCode server
+  password stays in the provider credential store (`codebot:opencode-server-password`, process registry since
+  `09000a918`); its tests use a scripted `ServerHttp`, no network.
 - 2026-12-10 04:25 provider sign-in links (working tree, `core/src/channels/providers.rs:96`-`:130`): `connect`
   and `connectProviderAccount` open only an `https:` link (`error.provider.httpsSignInLinkOnly`, `Invalid URL`
   before), `signInPages.opened` only for `connect`, after `ensureKeyProviderCli` and `forget`, as
