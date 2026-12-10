@@ -842,6 +842,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:33 client `a9e1e04a3` OpenCode gate (Electron path): the stdio MCP relays reuse TS
+  `startStdioMcpRelay` as `acp-client.ts` does (`src/main/rust-bridge/stdio-relays.ts`); the OpenCode key goes to the
+  provider host only inside `open` (`providers.ts`, `opencode.apiKey`); no new log line carries it (grep of the diff).
 - 2026-12-10 06:32 TEAM-RTC `b744c1481` hidden WebRTC page (not wired): its own window `team-webrtc`
   (`tauri-shell/src/team_webrtc.rs:27`), which no capability file names, so no plugin command; the `guard`
   (`:208`-`:220`) lets that page call only its two commands and no other web view call them; each command checks the
