@@ -11,7 +11,7 @@ ID=${1:?usage: e2e/loop.sh <run id>}
 LOGS="$OBC/logs/qa-e2e"
 mkdir -p "$LOGS"
 echo "== $(date +%H:%M:%S) build the shell"
-e2e/build-shell.sh "${TRIES:-4}" || echo "shell build failed: the runs use the last kept copy"
+e2e/build-shell.sh --web "${TRIES:-4}" || echo "shell build failed: the runs use the last kept copy"
 if pgrep -x codebot-tauri-shell > /dev/null; then echo "another codebot-tauri-shell runs (its single-instance socket would take the start): the runs may be blocked"; fi
 echo "== $(date +%H:%M:%S) run $ID (port scenarios)"
 e2e/run.sh --tauri-only --tauri-mode app --run-id "$ID" \
