@@ -39,6 +39,7 @@ jobs:
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
         with:
+          cache-prefix: release
           install: ignore-scripts
 
       - name: Compute the version
@@ -89,6 +90,8 @@ jobs:
 
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
+        with:
+          cache-prefix: release
 
       - name: Set the release version
         env:
@@ -274,28 +277,24 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
 
-      # Only the compiled tool is cached (no secrets). It goes before rust-cache, which removes binaries installed after it starts.
-      - name: Restore the Tauri command line tool
-        id: tauri-cli
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/cargo-tauri*
-          key: tauri-cli-${{ runner.os }}-${{ runner.arch }}-2
-
+      # Built from the pinned crate version and Cargo.lock of tauri-cli on every run: no executable comes from a cache.
+      # Keep this version equal to the tauri version in Cargo.lock.
       - name: Install the Tauri command line tool
-        if: steps.tauri-cli.outputs.cache-hit != 'true'
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.0" --locked
 
       # Caches the cargo registry, git checkouts and target, keyed on Cargo.lock and the toolchain. The signing keychain
       # lives in RUNNER_TEMP and is not under any cached path. Only main saves the cache.
       - name: Cache the Rust build
         uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
+          prefix-key: release-tauri-v1
+          shared-key: release-tauri
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
         with:
+          cache-prefix: release
           install: ignore-scripts
 
       - name: Set the release version
@@ -358,19 +357,19 @@ jobs:
           path: velm
           persist-credentials: false
 
-      # velmd and the web client depend only on the pinned Velm commit, so one build per commit is reused.
-      - name: Restore the Velm build
-        id: velm-build
+      # Velm is built from source on every run: no executable or bundle comes from a cache. Only the cargo dependency
+      # cache is reused, under a release-only key.
+      - name: Cache the Velm Rust build
         if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          path: |
-            velm/web/dist
-            velm/target/release/velmd
-          key: velm-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.velm.outputs.ref }}
+          workspaces: velm
+          prefix-key: release-velm-v1
+          shared-key: release-velm
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' && steps.velm-build.outputs.cache-hit != 'true' }}
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
         working-directory: velm
         run: |
           rustup target add wasm32-unknown-unknown
@@ -472,6 +471,8 @@ jobs:
 
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
+        with:
+          cache-prefix: release
 
       - name: Set the release version
         env:
@@ -586,6 +587,8 @@ jobs:
 
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
+        with:
+          cache-prefix: release
 
       - name: Set the release version
         env:

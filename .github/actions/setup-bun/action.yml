@@ -20,6 +20,11 @@ inputs:
       restore, or a platform toolchain.
     default: frozen
 
+  cache-prefix:
+    description: >-
+      Prefix of the Bun download cache key. Release jobs pass `release`, so no other workflow can write an entry they read.
+    default: ci
+
 runs:
   using: composite
   steps:
@@ -53,9 +58,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
-        restore-keys: |
-          bun-${{ runner.os }}-${{ runner.arch }}-
+        key: bun-${{ inputs.cache-prefix }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
 
     - name: Install dependencies
       if: inputs.install != 'none'
