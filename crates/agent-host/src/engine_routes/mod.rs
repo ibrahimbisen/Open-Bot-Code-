@@ -13,10 +13,13 @@
 //! engine state at once ([`codebot_runtime::host_ports::engines::Engines::drain_read`]).
 //!
 //! Owner: AGENT-ENGINES.
+pub mod backfill;
 pub mod boot;
 pub mod drain;
 pub mod fs;
 pub mod gates;
+pub mod history_import;
+pub mod history_messages;
 pub mod limits;
 pub mod thread_calls;
 pub mod thread_ports;
@@ -43,6 +46,8 @@ pub struct EngineRoutes {
     folders: workspace::Folders,
     /// The app values behind the thread lifecycle's options.
     options: thread_ports::OptionSources,
+    /// The provider history backfill and the compactions (`#historyCompacted`, `#threadEventsCompacted`).
+    history: backfill::HistoryState,
     /// The engines got their construction values (`runtime:threads.init`, `runtime:drain.init`).
     started: tokio::sync::OnceCell<()>,
     /// The thread lifecycle values that the app gives (`serverHost`, `agentCursorDrawn`, `computerUseOnWayland`,
@@ -55,6 +60,11 @@ impl EngineRoutes {
     /// The drain route (`#drain`).
     pub fn drain(&self) -> &drain::DrainRoute {
         &self.drain
+    }
+
+    /// The state of the provider history backfill.
+    pub fn history(&self) -> &backfill::HistoryState {
+        &self.history
     }
 
     /// The state of the usage-limit and runtime follow-ups.
@@ -243,7 +253,8 @@ mod tests {
         "threads toolRuntimes.catalogCommand",
     ];
 
-    fn host() -> Arc<AgentHost> {
+    /// A host with an empty data folder of its own in the temp folder (no user data).
+    pub(super) fn host() -> Arc<AgentHost> {
         let folder = std::env::temp_dir().join(format!("codebot-engine-routes-{}", uuid::Uuid::new_v4()));
         AgentHost::with_hooks(
             AgentHostConfig {

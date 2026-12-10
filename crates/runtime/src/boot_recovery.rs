@@ -172,6 +172,12 @@ impl BootRecovery {
         Ok(gs(delivery, "recipientAgentId") == Some(agent_id) && call(ports, "mailbox.laneIdForDelivery", &[json!(gs(delivery, "id").unwrap_or(""))])?.is_null())
     }
 
+    /// `#unreadableHistory.has(historyKey)` (`provider:externalSessionId`): the history of that session failed in a
+    /// way that the next read fails too; the history backfill of the host skips it as well.
+    pub fn history_unreadable(&self, history_key: &str) -> bool {
+        self.unreadable.contains(history_key)
+    }
+
     /// `hasOrphanedOwnChatDelivery(agentId)`.
     pub fn has_orphaned_own_chat_delivery(&self, ports: &mut dyn TurnPorts, agent_id: &str) -> Res<bool> {
         for id in &self.orphaned {

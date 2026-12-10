@@ -187,6 +187,31 @@ pub async fn dispose(host: &Arc<AgentHost>) -> AgentResult<()> {
     unit(request(host, "dispose", json!({})).await)
 }
 
+/// `#threads.ensureThread(agent, client, executionThreadId?)`: the external thread id of the agent's (or the
+/// execution thread's) provider session, started or resumed when it has none.
+pub async fn ensure_thread(
+    host: &Arc<AgentHost>,
+    agent: &Value,
+    client: &SharedClient,
+    execution_thread_id: Option<&str>,
+) -> AgentResult<String> {
+    let client = describe_client(host, client);
+    let params = json!({ "agent": agent, "client": client, "executionThreadId": execution_thread_id });
+    let thread = request(host, "ensureThread", params).await?;
+    Ok(thread.as_str().unwrap_or_default().to_string())
+}
+
+/// `#threads.applyPendingRuntimeRefresh(agent)`: a runtime refresh that waited for the agent is done now.
+pub async fn apply_pending_runtime_refresh(host: &Arc<AgentHost>, agent: &Value) -> AgentResult<()> {
+    unit(request(host, "applyPendingRuntimeRefresh", json!({ "agent": agent })).await)
+}
+
+/// `#threads.threadParams(agent, client, externalThreadId)`: the parameters of `thread/resume` (`cwd`, model, ...).
+pub async fn thread_params(host: &Arc<AgentHost>, agent: &Value, client: &SharedClient, thread_id: &str) -> AgentResult<Value> {
+    let client = describe_client(host, client);
+    request(host, "threadParams", json!({ "agent": agent, "client": client, "externalThreadId": thread_id })).await
+}
+
 /// The capabilities and the optional members of a client, without its lock: from the provider runtime, else (a client
 /// that the runtime did not make) only when its lock is free.
 fn client_parts(host: &AgentHost, client: &SharedClient) -> Option<(Capabilities, ClientMembers)> {

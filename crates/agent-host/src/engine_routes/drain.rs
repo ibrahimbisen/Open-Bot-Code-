@@ -669,3 +669,29 @@ fn register_turn_ports(host: &Arc<AgentHost>) {
         model_for_turn(host, text(0), text(1)).map(|model| model.map_or(Value::Null, Value::String)).map_err(|error| error.message)
     }));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The re-entry guard of [`ask`]: inside a drain answer a request is sent after the running one and not waited
+    /// for, a request whose result is read fails at once; a running request alone (no port answer) does not count.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_drain_request_from_a_drain_answer_does_not_wait_for_itself() {
+        let host = super::super::tests::host();
+        assert!(!waits_for_itself(&host));
+        let busy = agent_engine_busy(&host);
+        assert!(!waits_for_itself(&host), "a running request without a port answer is no re-entry");
+        drop(busy);
+        assert_eq!(host.engine_routes().drain().running.load(Ordering::SeqCst), 0);
+        in_drain_answer(async {
+            assert!(waits_for_itself(&host));
+            let sent = tokio::time::timeout(std::time::Duration::from_secs(5), ask(&host, "scheduleDrain", json!({ "agentId": "a1" })));
+            assert_eq!(sent.await.expect("no wait").expect("sent"), Value::Null);
+            let error = ask_result(&host, "holdSessionSettings", json!({ "agentId": "a1" })).await.expect_err("fails at once");
+            assert_eq!(error.message, "The drain request holdSessionSettings cannot run inside a running drain request.");
+        })
+        .await;
+        assert!(!waits_for_itself(&host));
+    }
+}

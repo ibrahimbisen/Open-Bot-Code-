@@ -168,7 +168,7 @@ The TS microtask queue is a FIFO in Rust: a lane that passed its holds goes to t
 
 ## Not done (stays in TS or needs a host)
 Turn loop: nothing (no `Unsupported` branch is left; see Wave 2).
-Not ported at all: `backfillProviderHistory` and the six-hourly event compaction (boot recovery).
+`backfillProviderHistory` and the six-hourly event compaction run in the host, not in `BootRecovery`: `codebot-agent-host` `engine_routes/backfill.rs` (AGENT-ENGINES, 2026-12-10), so a history read does not hold the agent engine. It reads `BootRecovery::history_unreadable(key)`.
 Thread lifecycle: nothing. Its log lines (`logger.info`, `logger.warn`) are not ported; the `hooks.*` ports are.
 
 ## Needs from other owners (not done here)
