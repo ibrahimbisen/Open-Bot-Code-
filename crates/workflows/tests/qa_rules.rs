@@ -1,7 +1,8 @@
 //! QA (QA-WT): project rules on text where JS and Rust white space differ. TS `project-service.ts` checks a name with
 //! `input.name.trim()` (JS trim: removes U+FEFF, keeps U+0085 NEXT LINE). The project service port
-//! (`project_service.rs`, `graph::js_trim`) matches; `project::validate_name` (probe method `workflows:project.name`,
-//! not called by the app today) trims with `char::is_whitespace`, which also removes U+0085.
+//! (`project_service.rs`, `graph::js_trim`) matches. `project::validate_name` (probe method `workflows:project.name`,
+//! not called by the app today) trimmed with `char::is_whitespace`, which also removes U+0085 (part of QA bug #6, fixed
+//! during the QA run; regression test).
 use codebot_workflows::project::{folder_inside, validate_name};
 
 #[test]

@@ -67,12 +67,9 @@ fn names() -> &'static HashMap<String, (&'static str, &'static str)> {
 
 /// An ECMA-402 offset time zone (`±HH`, `±HHMM`, `±HH:MM`; `-`, `+` or U+2212), in seconds.
 pub fn offset_zone(zone: &str) -> Option<i32> {
-    let (sign, rest) = if let Some(rest) = zone.strip_prefix('+') {
-        (1, rest)
-    } else if let Some(rest) = zone.strip_prefix('-').or_else(|| zone.strip_prefix('\u{2212}')) {
-        (-1, rest)
-    } else {
-        return None;
+    let (sign, rest) = match zone.strip_prefix('+') {
+        Some(rest) => (1, rest),
+        None => (-1, zone.strip_prefix('-').or_else(|| zone.strip_prefix('\u{2212}'))?),
     };
     let b = rest.as_bytes();
     if !b.iter().enumerate().all(|(i, c)| c.is_ascii_digit() || (i == 2 && *c == b':' && b.len() == 5)) {

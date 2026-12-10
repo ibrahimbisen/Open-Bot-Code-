@@ -1,7 +1,8 @@
 //! QA (QA-WT): check texts of workflow nodes (`parseWorkflowCheck` of `packages/contracts/src/ipc-workflow-answers.ts`).
-//! `answers::unquote` slices `&value[1..value.len() - 1]` before it checks for quotes, so a compared value that starts or
-//! ends with a character of more than one UTF-8 byte panics. In codebot-core a panic becomes "The endpoint panicked."
-//! and the workflow run plan (`plan.rs` reads node checks with `parse_check`) falls back to TypeScript; the probe exits.
+//! QA bug #10 (fixed during the QA run; regression test): `answers::unquote` sliced `&value[1..value.len() - 1]` before
+//! it checked for quotes, so a compared value that starts or ends with a character of more than one UTF-8 byte
+//! panicked. In codebot-core a panic becomes "The endpoint panicked." and the workflow run plan (`plan.rs` reads node
+//! checks with `parse_check`) fell back to TypeScript; the probe exited.
 use codebot_workflows::answers::parse_check;
 use codebot_workflows::dispatch::call;
 use serde_json::json;

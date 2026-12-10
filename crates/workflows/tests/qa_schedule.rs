@@ -4,12 +4,12 @@
 //! Expected values come from the TypeScript code run under node 24.24 (V8 13.6, ICU 78.3, tzdata 2026e); see
 //! `src/main/rust-bridge/qa-workflows-schedule.test.ts`, which runs both sides on the same inputs through the real
 //! `workflows-probe`. `qa/tz-offsets.json` is recorded by `qa/record-tz-offsets.cjs`.
-//! Tests marked `#[ignore = "QA bug #n"]` fail today; see docs/rust-migration/status/qa-workflows-team-services.md.
-use chrono::{Offset, TimeZone};
-use chrono_tz::Tz;
+//! QA bugs #1-#3 were fixed during the QA run (the schedule now uses `zone.rs`, jiff on the system time zone database);
+//! the tests stay as regression tests. See docs/rust-migration/status/qa-workflows-team-services.md.
 use codebot_workflows::schedule::{
     collapse_missed, next_occurrence, once_instant, parse_js_date, to_iso, validate_schedule, validate_stored_schedule,
 };
+use codebot_workflows::zone::Zone;
 use serde_json::{Value, json};
 
 fn ms(text: &str) -> i64 {
@@ -20,28 +20,31 @@ fn next(schedule: &Value, zone: &str, after: &str) -> Result<String, String> {
     next_occurrence(schedule, zone, ms(after)).map(to_iso).map_err(|e| e.message())
 }
 
-fn offset_minutes(tz: Tz, at_ms: i64) -> i64 {
-    let instant = tz.timestamp_millis_opt(at_ms).single().expect("instant");
-    i64::from(instant.offset().fix().local_minus_utc()) / 60
-}
-
-/// Every UTC offset change between 2025 and 2031 that V8/ICU (tzdata 2026e) reports, replayed through chrono-tz, plus
-/// a weekly sample of V8's offset (rebuilt from the recorded changes) so changes only chrono-tz has show up too.
-/// Differences (chrono-tz 0.10.4 bundles tzdata 2025b): Africa/Casablanca and Africa/El_Aaiun (+00 all year from
-/// 2026-09-20), America/Vancouver, America/Edmonton, America/Inuvik and America/Winnipeg (no fall-back on 2026-11-01:
-/// they stay on daylight time), Europe/Chisinau (V8 changes at 01:00 UTC, chrono-tz at 00:00 UTC).
+/// Every UTC offset change between 2025 and 2031 that V8/ICU (tzdata 2026e) reports, replayed through the zone rules
+/// of the schedule (`zone.rs`), plus a weekly sample of V8's offset (rebuilt from the recorded changes) so changes only
+/// the Rust side has show up too. QA bug #1 was this check on chrono-tz 0.10.4 (tzdata 2025b): Africa/Casablanca and
+/// Africa/El_Aaiun (+00 all year from 2026-09-20), America/Vancouver, Edmonton, Inuvik and Winnipeg (no fall-back on
+/// 2026-11-01), Europe/Chisinau (V8 changes at 01:00 UTC, chrono-tz at 00:00 UTC).
+///
+/// The schedule reads the system database (macOS here: tzdata 2026f) or jiff-tzdb 1.0.0 (2026f, Windows); the table and
+/// the app's Electron 45.3 have 2026e. `NEWER_THAN_THE_TABLE` lists the zones 2026f changed (QA finding #11): they are
+/// pinned by `havana_daily_routine_like_electron_45` instead. On Linux the result follows the distribution's tzdata.
 #[test]
-#[ignore = "QA bug #1"]
-fn chrono_tz_offsets_match_v8_2025_to_2031() {
+fn schedule_zone_offsets_match_v8_2025_to_2031() {
+    const NEWER_THAN_THE_TABLE: &[&str] = &["America/Havana"];
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qa/tz-offsets.json")).unwrap();
     let table: Value = serde_json::from_str(&text).unwrap();
     let (start, end) = (ms("2025-01-01T00:00:00Z"), ms("2031-01-01T00:00:00Z"));
     let mut wrong = Vec::new();
     for (zone, entry) in table["zones"].as_object().unwrap() {
-        let Ok(tz) = zone.parse::<Tz>() else {
-            wrong.push(format!("{zone}: unknown to chrono-tz"));
+        if NEWER_THAN_THE_TABLE.contains(&zone.as_str()) {
+            continue;
+        }
+        let Some(tz) = Zone::resolve(zone) else {
+            wrong.push(format!("{zone}: unknown to the schedule"));
             continue;
         };
+        let offset_minutes = |at: i64| i64::from(tz.offset_seconds(at)) / 60;
         let changes: Vec<(i64, i64, i64)> = entry["changes"]
             .as_array()
             .unwrap()
@@ -58,8 +61,8 @@ fn chrono_tz_offsets_match_v8_2025_to_2031() {
         probes.sort_unstable();
         let mismatches: Vec<String> = probes
             .iter()
-            .filter(|at| offset_minutes(tz, **at) != v8_offset(**at))
-            .map(|at| format!("{} v8 {} chrono-tz {}", to_iso(*at), v8_offset(*at), offset_minutes(tz, *at)))
+            .filter(|at| offset_minutes(**at) != v8_offset(**at))
+            .map(|at| format!("{} v8 {} rust {}", to_iso(*at), v8_offset(*at), offset_minutes(*at)))
             .collect();
         if let Some(first) = mismatches.first() {
             wrong.push(format!("{zone}: {} instants differ, first {first}", mismatches.len()));
@@ -68,9 +71,20 @@ fn chrono_tz_offsets_match_v8_2025_to_2031() {
     assert!(wrong.is_empty(), "{} zones differ:\n{}", wrong.len(), wrong.join("\n"));
 }
 
-/// The visible effect today (2026-12-09): a daily 09:00 routine in Casablanca. TS: 09:00Z (Morocco is +00 since
-/// 2026-09-20 in tzdata 2026e). Rust: 08:00Z, one hour early. Vancouver (stays on -07 in tzdata 2026e): TS 16:00Z,
-/// Rust 17:00Z.
+/// QA finding #11: tzdata 2026f (macOS, jiff-tzdb 1.0.0) keeps Cuba on daylight time (-04) from 2026-03-08 to
+/// 2027-11-07; Electron 45.3 (ICU 78.2, tzdata 2026e) and Node 24.24 fall back to -05 on 2026-11-01. A daily 09:00
+/// routine in Havana: TS 14:00Z, Rust 13:00Z, so CODEBOT_RUST_WORKFLOWS on and off run it an hour apart until the app
+/// ships tzdata 2026f (or the Rust side reads the same data as the app).
+#[test]
+#[ignore = "QA finding #11"]
+fn havana_daily_routine_like_electron_45() {
+    let daily = json!({"kind": "daily", "time": "09:00"});
+    assert_eq!(next(&daily, "America/Havana", "2026-12-09T10:07:00.000Z"), Ok("2026-12-09T14:00:00.000Z".into()));
+}
+
+/// QA bug #1 as the user saw it (2026-12-09): a daily 09:00 routine in Casablanca. TS: 09:00Z (Morocco is +00 since
+/// 2026-09-20 in tzdata 2026e); Rust on chrono-tz gave 08:00Z, one hour early. Vancouver (stays on -07 in tzdata
+/// 2026e): TS 16:00Z, chrono-tz 17:00Z.
 #[test]
 fn casablanca_daily_routine_runs_at_the_local_time_of_current_tz_data() {
     let daily = json!({"kind": "daily", "time": "09:00"});
@@ -93,9 +107,8 @@ fn casablanca_before_the_2026_change_matches() {
 }
 
 /// `new Intl.DateTimeFormat("en-US", { timeZone })` (the TS `validateTimezone`) accepts any letter case, UTC offsets
-/// (V8 >= 12) and the `SystemV/` names ICU still knows. `schedule.rs` `parse_timezone` uses the case-sensitive
-/// `str::parse::<Tz>` (the crate enables chrono-tz `case-insensitive` but does not call `from_str_insensitive`) and
-/// has no offset zones, so these routines are refused with "The routine timezone is invalid."
+/// (V8 >= 12) and the `SystemV/` names ICU still knows. QA bug #2: the chrono-tz `parse_timezone` refused all of them
+/// with "The routine timezone is invalid."
 #[test]
 fn time_zone_names_that_v8_accepts() {
     let daily = json!({"kind": "daily", "time": "09:00"});
@@ -135,8 +148,8 @@ fn time_zone_names_both_refuse() {
 }
 
 /// `isRoutineSchedule` reads `anchorAt` with `Date.parse`, which (V8) accepts day 30 of February (it rolls over),
-/// RFC 2822 dates, `MM/DD/YYYY`, expanded years, and refuses leading white space. `parse_js_date` accepts only ISO
-/// shapes, checks the calendar day and trims. The schedule is valid in one and "invalid" in the other.
+/// RFC 2822 dates, `MM/DD/YYYY`, expanded years, and refuses leading white space. QA bug #3: `parse_js_date` read only
+/// ISO shapes, checked the calendar day and trimmed, so the schedule was valid in one and "invalid" in the other.
 #[test]
 fn interval_anchors_read_like_date_parse() {
     let after = "2026-12-09T10:07:00.000Z";
