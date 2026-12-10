@@ -667,6 +667,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:41 CONN password managers remote (staged, `connectors/src/password_managers/remote.rs`): the
+  `password-managers-v1` check before each POST (`error.team.connectorsUnsupported`), `hostOpenSignIn` opens only a
+  page that passes `allowed_sign_in_page` with Proton's hosts (`mod.rs:199`-`:204`), so a joined server cannot make
+  the app open another address, as `password-managers-service.ts:77`-`:81` (only Proton has `signInHosts`).
 - 2026-12-10 04:37 CONN vault IPC (staged, `connectors/src/vault/ipc.rs`): `import-csv` takes no path from the
   renderer (dialog only), refuses a folder (`csvInvalid`) and a file over the limit (`csvTooLarge`) before reading;
   the remote import checks `vault-import` first, the UTF-16 length, registers the passwords (short ok) and two-step
