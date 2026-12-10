@@ -793,6 +793,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:38 SRV2 `4a3eab384` account routes through `HostApp` (`host/tests/app_account.rs`: a mock
+  `CentralAuth`, loopback only). SHELL-FEAT `83916283d` clippy fixes leave RP-023 (`update.rs` key) and W-19
+  (`protocols.rs` debug origin) as they were. Keychain guards still hold: `core/tests/test_keys_by_default.rs` lists
+  the only places that open the system key store, `os/tests/system_key_store_guard.rs` checks the refusal.
 - 2026-12-10 05:33 WS-B `f63042446` Computer Use diagnostics log (`channels/computer_use.rs:248`-`:282`): process
   registry `redact_text`, then the token rule, the same as `remote-diagnostics.ts:40`-`:42`
   (`/token[=: ]+[A-Za-z0-9._-]{8,}/giu`); hand-checked the backtracking cases (fewer separators never match). Only
