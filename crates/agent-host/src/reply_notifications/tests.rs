@@ -455,8 +455,7 @@ impl Local for NoChannel {
 async fn run(world: &World, event: &Value, desktop: bool, preview: bool, focused: bool) -> Vec<Reply> {
     let (pipeline, shown) = pipeline(desktop, preview, focused);
     pipeline.handle(&services(world), Some(&NoChannel(None)), world.server_id, event).await;
-    let replies = shown.replies.lock().unwrap().clone();
-    replies
+    shown.replies.lock().unwrap().clone()
 }
 
 #[tokio::test]

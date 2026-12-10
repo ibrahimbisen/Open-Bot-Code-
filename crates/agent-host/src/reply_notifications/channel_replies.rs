@@ -32,7 +32,10 @@ fn settled(channel: &Value) -> Option<Settled<'_>> {
 }
 
 /// `newChannelReplies(previous, next)`: the indexes in `next` of the channels with a new reply, and the reply.
-pub fn new_replies<'a>(previous: Option<&'a [Value]>, next: &'a [Value]) -> Vec<(&'a Value, &'a str, &'a str, &'a str)> {
+/// A channel with its new reply: the author, the status and the text.
+pub type NewReply<'a> = (&'a Value, &'a str, &'a str, &'a str);
+
+pub fn new_replies<'a>(previous: Option<&'a [Value]>, next: &'a [Value]) -> Vec<NewReply<'a>> {
     let Some(previous) = previous else { return Vec::new() };
     let mut replies = Vec::new();
     for channel in next {

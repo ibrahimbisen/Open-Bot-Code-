@@ -289,11 +289,11 @@ impl Pipeline {
         if kind == Some("leftover-reminder") {
             return self.leftover(services, server_id, received).await;
         }
-        if matches!(kind, Some("agent-input-resolved" | "browser-takeover-resolved")) {
-            if let Some(key) = content::request_key(server_id, received) {
-                let id = lock(&self.state).withdraw_request(&key);
-                self.close_all(id);
-            }
+        if matches!(kind, Some("agent-input-resolved" | "browser-takeover-resolved"))
+            && let Some(key) = content::request_key(server_id, received)
+        {
+            let id = lock(&self.state).withdraw_request(&key);
+            self.close_all(id);
         }
         let (event, routine_task) = if kind == Some("thread-turn-completed") {
             if received.get("routine").and_then(Value::as_bool) != Some(true) {
@@ -688,9 +688,9 @@ mod summary {
         re(&format!(r"{NOT_TOOL_BEFORE}mcp__[a-z0-9_-]*__([a-z0-9-]+(?:_[a-z0-9-]+)*){NOT_TOOL_AFTER}"))
     });
     pub static TOOL_ONLY: LazyLock<Regex> = LazyLock::new(|| {
-        re(&format!(
+        re(
             r"^(?:(?:[a-z][a-z0-9]*\.)+([a-z0-9]+(?:_[a-z0-9]+)+)|mcp__[a-z0-9_-]*__([a-z0-9-]+(?:_[a-z0-9-]+)*))$"
-        ))
+        )
     });
     pub static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{0,3}(`{3,}(?!.*`)|~{3,})"));
     pub static HEADING: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$"));
