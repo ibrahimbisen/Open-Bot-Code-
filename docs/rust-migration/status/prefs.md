@@ -60,6 +60,13 @@ Done:
   `the_groups_route_other_servers_for_their_remote_branches`: `GROUP.remote`, `routes_remote`, refusals without a
   server client.
 
+Results (04:31 to 05:15): `cargo test --lib prefs` 35/35 (run at 04:31 on the final code; later reruns were blocked
+by other streams' compile errors: `local_model_servers/inputs.rs`, test-only `computer_use.rs:361`); vitest
+`prefs-parity` passes (check mode); QA `qa_review_remote_routing`: (a) and (b) pass, (c) fails only on RT-WIRE3's
+66 `agent:*`/`background-processes:*` rows, no PREFS row. NOT verified: clippy (`--lib` stops in
+`workflow-app/src/projects/service.rs:353`, `--all-targets` at `computer_use.rs:361`, both other streams). Coverage
+tool run: PREFS rows unchanged (0 local-only); its leftover `tauri-ipc.md` diff is provider-detection, not mine.
+
 Commit hook: `--no-verify` for the RP-013 commit; the hook's tsc fails only in other streams' files
 (`agent-groups-parity`, `app-catalog-crm`, `projects-parity`, `routine-results-parity`), none in `prefs-parity`.
 
