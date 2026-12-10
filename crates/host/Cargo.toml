@@ -1,0 +1,33 @@
+[package]
+name = "codebot-host"
+description = "The Team host of the app (host-service.ts) and the host events (host-events-service.ts), with their app channels"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "codebot_host"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+# TeamStore (`codebot-team-server-v2.json`), the atomic file write and `Date.parse`.
+codebot-team = { path = "../team" }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: JS objects keep insertion order; float_roundtrip: JSON.parse rounds numbers exactly.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+sha2 = "0.10"
+ring = "0.17"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
