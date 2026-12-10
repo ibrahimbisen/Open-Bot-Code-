@@ -1,7 +1,7 @@
-//! The shell's effects for the core's channel groups (`codebot_app_services::ShellEffects`): links, the clipboard and
-//! the open and save dialogs, as Electron's main process gives them to its services. [`install`] puts them into the
-//! core's shared services right after the core starts; the groups read them at each call
-//! (`context.services.shell()`).
+//! The shell's effects for the core's channel groups (`codebot_app_services::ShellEffects`): links, the clipboard, the
+//! open and save dialogs, files (open, show in folder) and the Downloads folder, as Electron's main process gives them
+//! to its services. [`install`] puts them into the core's shared services right after the core starts; the groups read
+//! them at each call (`context.services.shell()`).
 //!
 //! In the shell's test mode (`CODEBOT_SHELL_TEST=1`) no browser, dialog or user clipboard is touched:
 //! - links: one `[shell-effect]` line on stderr with the kind of link (never the address; `links.rs`);
@@ -9,14 +9,18 @@
 //!   is written;
 //! - open dialog: the answer is `CODEBOT_SHELL_TEST_OPEN_PATHS` (absolute paths, split as the system's `PATH`), else
 //!   canceled;
-//! - save dialog: the answer of `test_input::save_answer` (`CODEBOT_SHELL_TEST_SAVE_DIR/<name>`), else canceled.
-use std::path::PathBuf;
+//! - save dialog: the answer of `test_input::save_answer` (`CODEBOT_SHELL_TEST_SAVE_DIR/<name>`), else canceled;
+//! - open a file, show it in its folder: one `[shell-effect]` line (`open-path`, `show-item-in-folder`; never the
+//!   path), nothing opens;
+//! - the Downloads folder is `CODEBOT_SHELL_TEST_SAVE_DIR` (none without it), never the user's.
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use codebot_app_services::{ServiceError, ShellEffects};
 use serde_json::{Value, json};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::links::Links;
 use crate::{dialogs, shell, test_input};
@@ -115,6 +119,41 @@ impl ShellEffects for Effects {
         }
         let path = dialogs::save(&self.app, &request).await.map_err(failed)?;
         Ok(dialogs::save_result(path))
+    }
+
+    async fn open_path(&self, path: &Path) -> Result<String, ServiceError> {
+        if self.test_mode {
+            eprintln!("[shell-effect] {}", json!({ "effect": "open-path" }));
+            return Ok(String::new());
+        }
+        // Electron's `shell.openPath` answers the error text instead of failing.
+        let app = self.app.clone();
+        let path = path.to_string_lossy().into_owned();
+        blocking(move || {
+            Ok(match app.opener().open_path(path, None::<&str>) {
+                Ok(()) => String::new(),
+                Err(error) => error.to_string(),
+            })
+        })
+        .await
+    }
+
+    async fn show_item_in_folder(&self, path: &Path) -> Result<(), ServiceError> {
+        if self.test_mode {
+            eprintln!("[shell-effect] {}", json!({ "effect": "show-item-in-folder" }));
+            return Ok(());
+        }
+        let app = self.app.clone();
+        let path = path.to_path_buf();
+        blocking(move || app.opener().reveal_item_in_dir(path).map_err(|error| error.to_string())).await
+    }
+
+    fn downloads_folder(&self) -> Option<PathBuf> {
+        // The test mode never writes into the user's Downloads: the save folder of the test run, else none.
+        if self.test_mode {
+            return std::env::var_os(test_input::SAVE_DIR_ENV).filter(|dir| !dir.is_empty()).map(PathBuf::from);
+        }
+        self.app.path().download_dir().ok()
     }
 }
 

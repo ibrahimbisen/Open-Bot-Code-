@@ -6,6 +6,8 @@
 //!
 //! In the shell's test mode (`CODEBOT_SHELL_TEST=1`) the shell's effects never open a browser, a dialog or the user's
 //! clipboard: see `crates/tauri-shell/src/effects.rs`.
+use std::path::{Path, PathBuf};
+
 use async_trait::async_trait;
 use serde_json::Value;
 
@@ -63,6 +65,24 @@ pub trait ShellEffects: Send + Sync {
         let _ = options;
         Err(ServiceError::not_ready())
     }
+
+    /// `shell.openPath(path): Promise<string>`: opens a file or folder with the system's default app (Linux:
+    /// `xdg-open`). The answer is Electron's: `""` when it opened, else the system's error text.
+    async fn open_path(&self, path: &Path) -> Result<String, ServiceError> {
+        let _ = path;
+        Err(ServiceError::not_ready())
+    }
+
+    /// `shell.showItemInFolder(path)`: shows the file selected in the system's file manager.
+    async fn show_item_in_folder(&self, path: &Path) -> Result<(), ServiceError> {
+        let _ = path;
+        Err(ServiceError::not_ready())
+    }
+
+    /// `app.getPath("downloads")`: the user's Downloads folder. Not ready: `None`.
+    fn downloads_folder(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// The effects of a core without a shell (and before the shell installs its own): not ready.
@@ -82,5 +102,8 @@ mod tests {
         assert_eq!(NoShell.write_clipboard_text("x").await, Err(ServiceError::not_ready()));
         assert_eq!(NoShell.show_open_dialog(json!({})).await, Err(ServiceError::not_ready()));
         assert_eq!(NoShell.show_save_dialog(json!({})).await, Err(ServiceError::not_ready()));
+        assert_eq!(NoShell.open_path(Path::new("/tmp/a.txt")).await, Err(ServiceError::not_ready()));
+        assert_eq!(NoShell.show_item_in_folder(Path::new("/tmp/a.txt")).await, Err(ServiceError::not_ready()));
+        assert_eq!(NoShell.downloads_folder(), None);
     }
 }
