@@ -780,6 +780,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:21 PREFS `580b69465` `browser_profile_proxy` (`prefs/browser_profiles.rs`): same shape as TS
+  `browserProxyConnection` (`browser-profile-service.ts:90`-`:105`), the password goes only to the browser. Neither app
+  registers the opened proxy password for redaction (TS registers only the MCP/GitHub proxy secrets); equal, not filed.
+  p4-db `cc5ef82de` folder mode: new folders 0700, existing kept, as TS `mkdir(..., { mode: 0o700 })`.
 - 2026-12-10 05:06 CORE3 `7a6a241ed` local server child in the shell binary (`main.rs` `run_local_server_child`):
   one child per data folder (folder lock, exit 0 when held, as Electron), keys follow `!shell::test_mode()` like the
   app (so W-14 applies to it too). SHELL-FEAT `2d8af5d50` updater tests use a local mock feed on 127.0.0.1 with a
