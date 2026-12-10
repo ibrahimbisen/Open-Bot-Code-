@@ -93,6 +93,12 @@ texts.push(
   "2026-12-09T10:00:00Z🎉", "🎉2026-12-09T10:00:00Z", "2026‐12‐09T10:00:00Z", "", " ", "Z", "T", "-", "+",
   "nope", "Infinity", "NaN", "0", "1796810400000", "null",
 );
+// A NUL ends the text for V8 (its input reader uses 0 as the end mark).
+texts.push(
+  "\u0000", "\u0000Dec 9 2026", "2026-12-09T10:00:00Z\u0000\u0000", "2026-12-09\u0000xyz", "2026\u0000-12-09",
+  "2026-12-09T10:00:00\u0000Z", "2026-12-09T10:00:00.5\u0000Z", "2026-12-09T10:00:00+01:00\u0000",
+  "Dec 9 2026\u0000 garbage ((", "Dec 9 2026 10:00\u0000+0500", "Tue, 09 Dec 2026 10:00:00 GMT\u0000x",
+);
 // Legacy forms V8 reads.
 texts.push(
   "Wed, 09 Dec 2026 10:00:00 GMT", "Wed, 9 Dec 2026 10:00:00 GMT", "wed, 09 dec 2026 10:00:00 gmt", "Wed, 09 Dec 2026 10:00:00 UTC",
@@ -157,11 +163,13 @@ const scheduled = [
   "9999-12-31T23:59:59.999Z", "+012345-06-15T08:00:00Z", "+100000-07-01T12:00:00Z", "+275760-09-13T00:00:00Z",
   "+275760-09-12T23:59:00Z", "+275760-09-13T00:00:00.001Z", "1970-01-01T00:00:00Z", "1883-11-18T17:00:00Z",
   "1900-01-01T00:00:00Z", "2038-01-19T03:14:08Z", "2100-07-01T12:00:00Z", "2400-07-01T12:00:00Z", "", "nope",
+  // ICU's SystemV history: standard time before 1902-04-27, and the 1974 and 1975 dates.
+  "1901-07-01T12:00:00Z", "1902-04-27T06:59:59Z", "1902-04-27T07:00:00Z", "1974-03-01T12:00:00Z", "1975-03-10T12:00:00Z",
 ];
 const localZones = [
   "UTC", "utc", "Etc/UTC", "GMT", "Etc/GMT+5", "Etc/GMT-14", "America/New_York", "america/new_york", "AMERICA/NEW_YORK",
   "Asia/Kolkata", "Asia/Calcutta", "Asia/Kathmandu", "Australia/Lord_Howe", "Pacific/Chatham", "Pacific/Kiritimati",
-  "Europe/Kyiv", "Europe/Kiev", "US/Pacific", "US/Pacific-New", "EST5EDT", "SystemV/EST5EDT", "ACT",
+  "Europe/Kyiv", "Europe/Kiev", "US/Pacific", "US/Pacific-New", "EST5EDT", "SystemV/EST5EDT", "systemv/pst8pdt", "SystemV/HST10", "ACT",
   "+05:30", "-05:30", "+0530", "+05", "−05:00", "−0500", "−05", "−00:00", "-00:00", "+00", "+23:59",
   "+24:00", "+05:3", "+5", "−", "Z", "z", "posixrules", "Factory", "localtime", "Etc/Unknown", "Local", "America/New_York ",
   " UTC", "Mars/Base", "",
