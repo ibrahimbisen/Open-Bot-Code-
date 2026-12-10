@@ -3,12 +3,32 @@ const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.env.AGENT_CONFIG, "utf8"));
 const write = (value) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...value })}\n`);
 const sessions = [];
+const hung = [];
+const counts = {};
 let loads = 0;
+let asked = 0;
 const prompted = {};
 const firstText = (params) => ((params.prompt || []).find((block) => block.type === "text") || {}).text || "";
 const pick = (list, index) => (list.length === 0 ? undefined : list[Math.min(index, list.length - 1)]);
+const next = (name) => {
+  counts[name] = (counts[name] ?? 0) + 1;
+  return counts[name] - 1;
+};
+const answerHung = (stopReason) => {
+  for (const id of hung.splice(0)) write({ id, result: { stopReason } });
+};
+const send = (sessionId, scenario) => {
+  for (const update of scenario.updates ?? []) write({ method: "session/update", params: { sessionId, update } });
+  for (const request of scenario.requests ?? []) {
+    asked += 1;
+    write({ id: `agent-${asked}`, method: request.method, params: { sessionId, ...request.params } });
+  }
+};
 function handle(message) {
   const { id, method, params = {} } = message;
+  if (method === undefined) return;
+  const hungAnswer = (config.answerHungOn ?? {})[method];
+  if (hungAnswer) answerHung(hungAnswer);
   switch (method) {
     case "initialize":
       return write({ id, result: { protocolVersion: 1, agentInfo: { name: "scripted", version: "0.0.0" }, agentCapabilities: config.capabilities ?? { loadSession: true }, authMethods: [] } });
@@ -17,17 +37,26 @@ function handle(message) {
       sessions.push({ sessionId, cwd: params.cwd ?? "" });
       return write({ id, result: { sessionId, ...(config.newResult ?? {}) } });
     }
+    case "session/cancel": {
+      const reaction = pick(config.onCancel ?? [], next("cancel"));
+      if (reaction) send(params.sessionId, reaction);
+      if (reaction?.answer) answerHung(reaction.answer);
+      return;
+    }
     case "session/prompt": {
       const text = firstText(params);
       const entry = (config.prompts ?? {})[text] ?? (config.prompts ?? {})["*"] ?? {};
       const steps = Array.isArray(entry) ? entry : [entry];
       const scenario = pick(steps, prompted[text] ?? 0) ?? {};
       prompted[text] = (prompted[text] ?? 0) + 1;
-      for (const update of scenario.updates ?? []) write({ method: "session/update", params: { sessionId: params.sessionId, update } });
+      send(params.sessionId, scenario);
+      if (scenario.hang) return hung.push(id);
       return setTimeout(() => write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result ?? { stopReason: "end_turn" } }), 20);
     }
-    case "session/resume":
-      return write(config.resumeError ? { id, error: config.resumeError } : { id, result: config.resumeResult ?? {} });
+    case "session/resume": {
+      const error = pick(config.resumeErrors ?? [], next("resume")) ?? config.resumeError;
+      return write(error ? { id, error } : { id, result: config.resumeResult ?? {} });
+    }
     case "session/list": {
       const updatedAt = pick(config.updatedAt ?? [], loads) ?? null;
       return write({ id, result: { sessions: sessions.map((session) => ({ ...session, title: null, updatedAt })) } });
@@ -50,8 +79,7 @@ process.stdin.on("data", (chunk) => {
     const line = buffer.slice(0, at).trim();
     buffer = buffer.slice(at + 1);
     if (!line) continue;
-    const message = JSON.parse(line);
-    if (message.method !== "session/cancel") handle(message);
+    handle(JSON.parse(line));
   }
 });
 setInterval(() => {}, 1000);
