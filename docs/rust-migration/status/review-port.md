@@ -486,6 +486,9 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   05:28: verified. The 05:12 run's data folder has a full Bun download from npm:
   `$OBC/data/headless/run-41457/user-data/provider-runtimes/.downloads/bun-darwin-arm64-1.4.5.partial` (41036588 bytes,
   the `expectedBytes` of its `.partial.json`, URL `https://registry.npmjs.org/@oven/bun-darwin-aarch64/...`).
+  05:48: the HEADLESS part is fixed: `2e70417cd` runs the real child under `sandbox-exec` with the loopback-only
+  profile and refuses to run without it (not macOS: exit 2). Still open: the app itself has no test-mode gate on the
+  Bun download (PROV-ADMIN, CORE3), so any other unsandboxed test-mode shell run still reaches npm.
 
 - W-17 (for the manager and the user; 2026-12-10 04:45, SECURITY, trust boundary, high; not a parity bug: TS and
   Rust do the same): channels take file paths from the renderer, and the main side reads, uploads, grants or runs them.
