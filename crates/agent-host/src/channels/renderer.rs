@@ -17,7 +17,9 @@ pub const SET_IMAGE: &str = "agent:channels:set-image";
 pub const CLEAR_CONTEXT: &str = "agent:channels:clear-context";
 pub const DELETE_HISTORY: &str = "agent:channels:delete-history";
 
-pub const METHODS: &[&str] = &[READ, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
+pub const DELETE: &str = "agent:channels:delete";
+
+pub const METHODS: &[&str] = &[READ, DELETE, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
 
 /// `INPUT_LIMITS.identifier`.
 const IDENTIFIER_LIMIT: usize = 128;
@@ -90,6 +92,17 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
                 history::clear_channel_context(&host, &channel_id, person).await
             })
             .await??;
+            Ok(Value::Null)
+        }
+    });
+    // `service.deleteChannel(channelId)`.
+    let channel_delete_host = Arc::clone(host);
+    registry.register(DELETE, move |call| {
+        let host = Arc::clone(&channel_delete_host);
+        async move {
+            host.remember(&call);
+            let channel_id = parse_channel_id(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move { super::delete::delete_channel(&host, &channel_id).await }).await??;
             Ok(Value::Null)
         }
     });

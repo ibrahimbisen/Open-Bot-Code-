@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 pub mod commands;
 pub mod contract;
+pub mod delete;
 pub mod history;
 pub mod hooks;
 pub mod images;

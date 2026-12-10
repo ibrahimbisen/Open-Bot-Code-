@@ -625,6 +625,28 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     ],
   },
   {
+    // `deleteChannel` (GAPS2): a channel with a picture and contexts (c3), the open one with idle assignments that
+    // have no turn (c1), the archived one (c2), a second delete of c3 and a channel that is not stored.
+    name: "service-delete-channel",
+    steps: [
+      { op: "sql", args: [seed] },
+      { op: "context", args: ["c3", "a1"] },
+      { op: "context", args: ["c3", "a2"] },
+      { op: "setImage", args: ["c3", { mimeType: "image/png", bytes: [137, 80, 78, 71, 13, 10, 26, 10, 1, 2] }] },
+      { op: "hookCalls" },
+      { op: "deleteChannel", args: ["c3"] },
+      { op: "imageFiles" },
+      { op: "ids" },
+      { op: "hookCalls" },
+      { op: "deleteChannel", args: ["c3"] },
+      { op: "deleteChannel", args: ["gone"] },
+      { op: "deleteChannel", args: ["c1"] },
+      { op: "deleteChannel", args: ["c2"] },
+      { op: "ids" },
+      { op: "hookCalls" },
+    ],
+  },
+  {
     // `list(memberId, signedOutMessagesAreTheirs)`: the unread counts (the person's own messages and the signed-out
     // ones), the task counts, the latest shown message (not a plan, not deleted) as `markdownPreviewText`, cut at 160
     // UTF-16 units, or "Sent a message", and the contexts of members only.
@@ -884,6 +906,9 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         return memberLog.splice(0);
       case "clearContext":
         return await runCauseEffect(service.clearContext(args[0], args[1], members));
+      case "deleteChannel":
+        await runCauseEffect(service.deleteChannel(args[0]));
+        return null;
       case "serviceDeleteHistory":
         return await runCauseEffect(service.deleteHistory(args[0], members));
       case "compactTargets":

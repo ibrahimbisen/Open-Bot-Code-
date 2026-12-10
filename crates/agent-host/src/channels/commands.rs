@@ -27,6 +27,16 @@ impl CommandState {
     pub fn is_deleted(&self, channel_id: &str) -> bool {
         self.deleted.lock().unwrap_or_else(PoisonError::into_inner).contains(channel_id)
     }
+
+    /// `#deletedChannels.add(channelId)`.
+    pub fn mark_deleted(&self, channel_id: &str) {
+        self.deleted.lock().unwrap_or_else(PoisonError::into_inner).insert(channel_id.to_string());
+    }
+
+    /// `#deletedChannels.delete(channelId)`.
+    pub fn unmark_deleted(&self, channel_id: &str) {
+        self.deleted.lock().unwrap_or_else(PoisonError::into_inner).remove(channel_id);
+    }
 }
 
 fn state(host: &AgentHost) -> &CommandState {

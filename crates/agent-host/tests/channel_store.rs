@@ -156,6 +156,7 @@ async fn run_service_op(host: &Arc<AgentHost>, hooks: &Arc<Mutex<Hooks>>, op: &s
         "clearContext" => {
             history::clear_context(host, text(args, 0), arg(args, 1).clone(), members()).await.map(|()| Value::Null)
         }
+        "deleteChannel" => codebot_agent_host::channels::delete::delete_channel(host, text(args, 0)).await.map(|()| Value::Null),
         "serviceDeleteHistory" => history::delete_history(host, text(args, 0), members()).await.map(|()| Value::Null),
         "compactTargets" => history::compact_targets(host, text(args, 0)).map(|contexts| context_pairs(&contexts)),
         "compactionBlocked" => history::compaction_blocked(host, text(args, 0)).map(Value::Bool),
