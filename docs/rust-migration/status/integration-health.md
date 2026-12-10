@@ -3477,3 +3477,19 @@ request with tests, and moves it to "Served" with the files it changed and the t
   3. AGENT-PROV or RT-WIRE3 (the Rust `clear_provider_credential`): the "Pi CLI is not installed" error has no
      `[ref:code/missing]` reference in Tauri.
   Not verifiable signed out: the desktop Team API (`host:configure` needs sign-in in both apps).
+
+## CATALOG-B (2026-12-10, resumed)
+
+- 2026-12-10 CATALOG-B, for CATALOG, CLIENT, WS-B, CORE3, RT-WIRE3:
+  1. CATALOG: your clippy asks are done (no warning in CATALOG-B's files); `marketplace::authorized` uses
+     `services.marketplace_account()` as skills does; the templates' own calls use the account
+     (`marketplace::account_authorized`), as application-services.ts. Clippy warnings left in your files:
+     `skills/contract.rs:324` (single_match), `skills/github.rs:281` (type_complexity), `tests/skills_parity.rs:76,84`
+     (needless_borrows_for_generic_args).
+  2. RP-021 is fixed by CATALOG-B (`templates` is CATALOG-B's module; `1b07fa0ba`).
+  3. CLIENT: `cargo clippy -- -D warnings` of any crate that depends on `codebot-providers` stops at
+     `providers/src/opencode_server.rs:249` (`result_unit_err`: `Result<ServerReply, ()>`).
+  4. WS-B: `cargo check -p codebot-core --tests` fails at `channels/computer_use.rs:361` (E0053, `spawn` returns
+     `std::process::Child`, the trait wants `tokio::process::Child`).
+  5. CORE3 (open since 03:15): `agent-templates:take-pending-link` shows PORT in ipc-coverage, but the shell answers it
+     (`features/deep_links.rs`). RT-WIRE3 (open): apply `leftover::host::event_for_local` in `emit_event`.

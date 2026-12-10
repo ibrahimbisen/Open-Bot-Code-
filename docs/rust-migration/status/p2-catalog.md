@@ -178,47 +178,53 @@ node node_modules/@biomejs/biome/bin/biome format --write crates/catalog/tests/d
 ## Coordination note from p4-db (memory area)
 - DONE by p4-db (user decision: the catalog uses the db crate directly): the `AgentMemoryReader` copy is deleted from `crates/catalog/src/memory.rs`; `crates/catalog/Cargo.toml` gains `codebot-db = { path = "../db" }`; `tests/behavior.rs` `memory_reads_and_search` now runs `codebot_db::memory::AgentMemoryStore` on a migrated temp database. `cargo test -p codebot-catalog`: behavior 13, conformance 2, all pass. `memory.rs` keeps only the text, site, prompt line and `plan_save` helpers. Cargo.lock: the `codebot-catalog` entry needs a `codebot-db` line; cargo adds it locally, I did NOT commit it. p4-core must commit the lock after this commit.
 
-## CATALOG-B handoff (2026-12-10 03:15, work paused by the manager)
+## CATALOG-B handoff (2026-12-10, new Mac session)
 
-Scope: `marketplaceAgents` (7), `agentTemplates` (5; the shell answers `take-pending-link`), `agentImport` (9, zip and
-Hermes import), `leftover` (5) in `crates/app-catalog` and the core group modules
-`crates/core/src/channels/{marketplace_agents,agent_templates,agent_import,leftover}.rs`. No commits made.
+Scope: `marketplaceAgents` (7), `agentTemplates` (5; `take-pending-link` is answered by the shell), `agentImport` (9,
+zip and Hermes import), `leftover` (5) in `crates/app-catalog/src/{marketplace,templates,import,leftover}/` and the
+core group modules `crates/core/src/channels/{marketplace_agents,agent_templates,agent_import,leftover}.rs`. All 26
+rows are TAURI in `tauri-ipc.md`.
 
-Done:
-- Modules `src/{marketplace,templates,import,leftover}/`, `agent_text.rs` (+ `data/agent-text.json` from
-  `tools/gen-agent-text.ts`), `bytes.rs`, `node_file.rs`; no feature gates (the `catalog-b` features are deleted;
-  core depends on app-catalog with no features).
-- Parity tests that replay TS recordings, all passing at the last full run: `tests/leftover_parity.rs`,
-  `import_parity.rs`, `hermes_parity.rs`, `marketplace_parity.rs` (recorders `tools/record-*.ts`; run with
-  `heavy-lock.sh bun crates/app-catalog/tools/record-<x>.ts`, then `biome check --write` the fixture).
-- RP-014 and RP-015 (`import/archive.rs` `resolve`, `extname`) fixed, `#[ignore]` removed in
-  `tests/qa_review_import.rs`, rows in review-port.md updated. Leftover part of RP-009: `LeftoverHost::set_emitter`
-  (core passes `Context::emit`) sends `agent:event` when `emit_event` gives false.
+Done (commits: `227a375ea` WIP checkpoint of the paused work, `1b07fa0ba` this session):
+- The paused edits compile: the clippy fixes, account routing as application-services.ts (`marketplace::authorized`,
+  `with_absolute_avatar` and the install downloads use `services.marketplace_account()`, the child relay or the
+  account; `marketplace::account_authorized` (always the account) for `templates::owned/publish/unpublish` and the
+  avatar URL of `templates::get`, as `AgentTemplateService(centralAuth, ..., marketplaceAuth)`), the `child` relay pass
+  of `tests/marketplace_parity.rs`, the `leftover::host` tests.
+- RP-021 (filed to CATALOG, but `templates` is CATALOG-B's): `templates::contract::assert_no_secrets` uses
+  `codebot_runtime::redaction::contains_secret` (the process registry, as `containsSecret` of `@codebot/logging`);
+  `tests/qa_review_templates.rs` is no longer ignored and passes.
+- RP-014, RP-015 (Windows paths of the import): fixed earlier; `tests/qa_review_import.rs` 2 pass here (a Windows run is
+  still needed for the Windows case).
+- `tests/hermes_parity.rs`: the replay also maps the `~/...` form of the temp root (`displayPath`), because TMPDIR is
+  under the home folder on this Mac. No code change: TS `displayPath` does the same.
+- Clippy (`--all-targets`) has no warning in CATALOG-B's files. `-D warnings` stops earlier in `codebot-providers`
+  (`opencode_server.rs:249`, `result_unit_err`, CLIENT's untracked work), so run clippy without `-D` and filter.
 
-In progress (edited, NOT yet compiled or tested):
-1. Clippy fixes: `import/archive.rs` (`SkillFiles` type), `import/hermes_reader.rs`, `leftover/model.rs`,
-   `marketplace/contract.rs`.
-2. Account routing as application-services.ts: `marketplace::authorized` and `with_absolute_avatar` and the install
-   download now use `services.marketplace_account()` (child relay or account); new `marketplace::account_authorized`
-   (always the account) for `templates::owned/publish/unpublish`; `templates::get` keeps `authorized` (catalog) and
-   the install download uses `marketplace_account()`.
-3. `tests/marketplace_parity.rs`: a `child` pass with a `ParentApp` relay fake (`Relay`), against the re-recorded
-   `tests/fixtures/marketplace.json` (66 steps).
-4. `leftover/host.rs` tests (`event_for_local`, the window fallback).
+Test results (`cargo test -p codebot-app-catalog --offline`): lib 45, crm 1, custom agents 1, hermes 1, import 1,
+leftover 1, marketplace 1, qa_review_import 2, qa_review_secrets 1, qa_review_templates 1, skills 1: all pass.
+
+Not verified: `cargo check -p codebot-core --tests` fails only in `channels/computer_use.rs:361` (WS-B, mid-edit), so
+`cargo test -p codebot-core --lib -- channels` was not run this session. My four core modules compile.
 
 Next steps, in order:
-1. `heavy-lock.sh cargo clippy -p codebot-app-catalog --offline --all-targets -- -D warnings`, fix.
-2. `heavy-lock.sh cargo test -p codebot-app-catalog --offline`, fix.
-3. When the core builds again (it failed in other owners' files: `agent_groups/mcp_servers.rs`,
-   `LocalServerChild` in `channels/mod.rs`), `cargo check -p codebot-core --tests` and
-   `cargo test -p codebot-core --lib -- channels` (lib only: see W-11).
-4. `bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
-5. `git add` my untracked files: `tests/{hermes,leftover,marketplace}_parity.rs`,
-   `tests/fixtures/{hermes-import,leftover,marketplace}.json`, `tools/record-{hermes,marketplace}.ts`.
+1. When `codebot-core` builds: `cargo test -p codebot-core --lib -- channels` (lib only, W-11).
+2. A Windows run of `qa_review_import` (RP-014, RP-015).
+3. Optional: translated dialog titles for the import (Electron uses `language.translate`; Rust sends the English
+   source texts).
 
 Known gaps: the skill rename keeps the frontmatter lines (the `yaml` library re-renders flow collections, folded
-scalars and indentation); dialog titles in English; host-side upload functions of the remote import not ported;
-`resources/agent-import` must be in the Tauri bundle.
+scalars and indentation); host-side upload functions of the remote import not ported; `resources/agent-import` must
+be in the Tauri bundle (packaging, CORE3).
 
-Open requests: CORE3: the `agent-templates:take-pending-link` row of ipc-coverage shows PORT, but the shell answers
-it (`features/deep_links.rs`). RT-WIRE3: with an agent host, `emit_event` should apply `leftoverEventForLocal`.
+Open requests: CORE3: `agent-templates:take-pending-link` shows PORT in ipc-coverage, but the shell answers it
+(`features/deep_links.rs` `TAKE_PENDING_AGENT_TEMPLATE`); please map it to the shell. RT-WIRE3: with an agent host,
+`emit_event` should apply `leftoverEventForLocal` (`codebot_app_catalog::leftover::host::event_for_local`).
+
+How to run:
+```
+. /Users/ibrahimbisen/OBC-Finish/tools/env.sh; cd $OBC/repo
+$OBC/tools/heavy.sh cargo test -p codebot-app-catalog --offline --no-fail-fast
+$OBC/tools/heavy.sh cargo clippy -p codebot-app-catalog --offline --all-targets --message-format=short   # filter crates/app-catalog
+$OBC/tools/heavy.sh bun crates/app-catalog/tools/record-<leftover|import|hermes|marketplace>.ts   # record again, then biome check --write the fixture
+```
