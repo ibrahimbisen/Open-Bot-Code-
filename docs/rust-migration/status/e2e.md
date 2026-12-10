@@ -638,12 +638,15 @@ Next, in order:
 1. Every 60 to 90 minutes: `e2e/loop.sh tpN` (about 2 min of runs after the shell build; the build waits 10 to 40
    minutes for a cargo lane). Add a row to "Tauri pass count over time", update "Open diffs", and file each new diff
    with the evidence lines (`tauri/result.json`, `tauri/shell.log`, `tauri/electron-base/`).
-2. When PROV-ADMIN/CONN/VOICE/AGENT-ATTN honor `NODE_USE_ENV_PROXY`: check with `CODEBOT_E2E_NO_SANDBOX=1` that the
+2. With the next shell that builds (after CLIENT's `codebot-providers` fix): check RT-WIRE3's RP-016 (commit
+   173c49d49, agent service installed): `port-projects` should match, the `planContinuation.init` error should go.
+   Also confirm `hermes` `ready` (PROV-ADMIN) and the post-`browser` quit time.
+3. When PROV-ADMIN/CONN/VOICE/AGENT-ATTN honor `NODE_USE_ENV_PROXY`: check with `CODEBOT_E2E_NO_SANDBOX=1` that the
    egress proxy refuses the bun download (`egressBlocked` lists `registry.npmjs.org`), then drop the sandbox and the
    `.downloads` file.
-3. When `agent:*` answer on Tauri (RT-WIRE3): `explorer`, `agent`, `turn`, `tools` and the provider scenarios can move
+4. When `agent:*` answer on Tauri (RT-WIRE3): `explorer`, `agent`, `turn`, `tools` and the provider scenarios can move
    to the Tauri list (`TAURI_SCENARIOS`; read `tauri-coverage.md` of the last run).
-4. When CORE3 fixes W-15: lift the guard and run the full flag-set matrix (`e2e/run.sh`) again.
+5. When CORE3 fixes W-15: lift the guard and run the full flag-set matrix (`e2e/run.sh`) again.
 
 How to run: see "OBC-Finish Mac loop" at the top. Every run's output is in `.codebot-build/e2e/runs/<id>/`, logs in
 `$OBC/logs/qa-e2e/`.
