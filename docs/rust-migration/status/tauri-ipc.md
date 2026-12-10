@@ -377,10 +377,10 @@ Local server only: 98 of the TAURI rows are scoped requests of the core that no 
 | Channel | Kind | Electron | Status | Note |
 | --- | --- | --- | --- | --- |
 | `shell:process-memory` | invoke | none: the preload calls `process.getProcessMemoryInfo()` | TAURI | `memoryMb` of the calling page for the shim (WS, `ws_groups/`) |
-| `codebot-live-page:seed` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload (`src/preload/live-page.ts`) |
-| `codebot-live-page:link` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload |
-| `codebot-live-page:message` | send | `main/live-pages/live-page-host.ts` | PORT | live page preload |
-| `codebot-team-webrtc-port` | MessagePort | `main/team-webrtc-bridge.ts` | PORT | hidden WebRTC window of the team connections (`src/preload/team-webrtc.ts`) |
+| `codebot-live-page:seed` | sendSync | `main/live-pages/live-page-host.ts` | TAURI | live page preload (`src/preload/live-page.ts`) |
+| `codebot-live-page:link` | sendSync | `main/live-pages/live-page-host.ts` | TAURI | live page preload |
+| `codebot-live-page:message` | send | `main/live-pages/live-page-host.ts` | TAURI | live page preload |
+| `codebot-team-webrtc-port` | MessagePort | `main/team-webrtc-bridge.ts` | TAURI | hidden WebRTC window of the team connections (`src/preload/team-webrtc.ts`) |
 
 Shell-only channels (the shell page calls them; Electron has no such channel):
 

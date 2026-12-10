@@ -598,6 +598,65 @@ for (const group of groupModules) {
 }
 tauriRequests.set("velm:save-file", "shell command `velm_save_file`");
 for (const channel of overlayChannels) if (!tauriRequests.has(channel)) tauriRequests.set(channel, "shell `overlays/`");
+
+/**
+ * Channels that the shell answers without a Tauri command of the same name: a bridge script or a served page carries
+ * them (live pages), or a port message that the page opens through two commands (team WebRTC). A channel counts as
+ * answered when every source text listed here is in its file, so a removed shim turns the row back to PORT.
+ */
+const SHIMS: readonly {
+  channel: string;
+  owner: string;
+  needs: readonly { path: string; text: string }[];
+}[] = [
+  {
+    channel: "codebot-live-page:seed",
+    owner: "shell `live_pages/` (the seed script of the served page)",
+    needs: [
+      { path: "crates/tauri-shell/src/live_pages/mod.rs", text: "fn with_seed(" },
+      { path: "crates/tauri-shell/src/live_pages/make-bridge.ts", text: "__codebotLivePageSeed" },
+    ],
+  },
+  {
+    channel: "codebot-live-page:link",
+    owner: "shell `live_pages/` (bridge call)",
+    needs: [
+      {
+        path: "crates/tauri-shell/src/live_pages/mod.rs",
+        text: 'const LINK_CHANNEL: &str = "codebot-live-page:link";',
+      },
+    ],
+  },
+  {
+    channel: "codebot-live-page:message",
+    owner: "shell `live_pages/` (bridge call)",
+    needs: [
+      {
+        path: "crates/tauri-shell/src/live_pages/mod.rs",
+        text: 'const MESSAGE_CHANNEL: &str = "codebot-live-page:message";',
+      },
+    ],
+  },
+  {
+    channel: "codebot-team-webrtc-port",
+    owner: "shell `team_webrtc.rs` (`team_webrtc_port` and `team_webrtc_post`)",
+    needs: [
+      { path: "crates/tauri-shell/src/team_webrtc.rs", text: "pub fn team_webrtc_port" },
+      { path: "crates/tauri-shell/src/team_webrtc.rs", text: "pub fn team_webrtc_post" },
+      { path: "crates/tauri-shell/src/main.rs", text: "team_webrtc::team_webrtc_port" },
+      {
+        path: "crates/tauri-shell/web/src/team-webrtc-page.ts",
+        text: 'const PORT_MESSAGE = "codebot-team-webrtc-port"',
+      },
+    ],
+  },
+];
+for (const shim of SHIMS) {
+  const missing = shim.needs.filter(
+    (need) => !existsSync(join(ROOT, need.path)) || !read(need.path).includes(need.text),
+  );
+  if (missing.length === 0) tauriRequests.set(shim.channel, shim.owner);
+}
 const rendererEvents = new Set([
   ...stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_EVENTS"),
   ...groupModules.flatMap((group) => group.events),
