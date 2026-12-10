@@ -849,6 +849,7 @@ name = "codebot-bridge"
 version = "0.1.0"
 dependencies = [
  "codebot-contracts",
+ "codebot-line-json",
  "serde",
  "serde_json",
  "tokio",
@@ -995,6 +996,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "codebot-line-json"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "codebot-messaging"
 version = "0.1.0"
 dependencies = [
@@ -1028,6 +1036,7 @@ dependencies = [
  "aes-gcm",
  "base64 0.22.1",
  "cbc 0.1.2",
+ "codebot-line-json",
  "keyring",
  "nix 0.30.1",
  "notify-rust",
@@ -1050,6 +1059,7 @@ name = "codebot-providers"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "codebot-line-json",
  "codebot-runtime",
  "fancy-regex",
  "regex",
@@ -1068,6 +1078,7 @@ name = "codebot-remote"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "codebot-line-json",
  "image",
  "jpeg-encoder",
  "rand 0.9.5",
@@ -1278,8 +1289,6 @@ name = "codebot-workflows"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
- "chrono",
- "chrono-tz",
  "hmac 0.12.1",
  "jiff 1.1.0",
  "regex",
