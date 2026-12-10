@@ -4,9 +4,11 @@
 
 /// `(key, English text)`.
 pub const TEXTS: &[(&str, &str)] = &[
+    ("error.attachment.previewTooLarge", "The file exceeds the 100 MB limit."),
     ("error.host.borrowAccountNotYours", "This account is not yours, so you cannot remove it."),
     ("error.host.borrowUnsupported", "This server cannot share its computer yet. Update the server."),
     ("error.host.memberNotFound", "The remote member does not exist."),
+    ("error.import.exportChanged", "The export changed after it was checked. Choose it again."),
     ("error.remote.appInBackground", "The app is in the background."),
     ("error.remote.appUpdateRequired", "Update this OpenBot Code app before connecting to the host."),
     ("error.remote.binaryEvent", "The host sent a binary event."),

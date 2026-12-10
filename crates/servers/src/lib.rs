@@ -14,11 +14,13 @@
 //! The parts that other streams own come in through `codebot_app_services` (the local host, the account) and
 //! [`ports`] (the local servers of this computer, the token cipher).
 
+pub mod attachments;
 pub mod client;
 pub mod connections;
 pub mod decode;
 pub mod error;
 pub mod events;
+pub mod files;
 pub mod host_borrow;
 pub mod http;
 pub mod inputs;

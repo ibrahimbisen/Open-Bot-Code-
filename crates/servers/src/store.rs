@@ -590,6 +590,21 @@ pub fn io_failure(error: &std::io::Error) -> Failure {
     }
 }
 
+/// The error of a failed file call as Node words it: `ENOENT: no such file or directory, open '<path>'`, or
+/// `EIO: i/o error, read` without a path.
+pub fn io_failure_at(error: &std::io::Error, syscall: &str, path: Option<&str>) -> Failure {
+    match js::errno_code(error) {
+        Some(code) => Failure::Referenced {
+            message: match path {
+                Some(path) => format!("{code}: {}, {syscall} '{path}'", errno_description(code)),
+                None => format!("{code}: {}, {syscall}", errno_description(code)),
+            },
+            reference: reference_from(&["errno", code]),
+        },
+        None => Failure::plain(error.to_string()),
+    }
+}
+
 /// The libuv description of an error code (`uv_strerror`).
 fn errno_description(code: &str) -> &'static str {
     match code {

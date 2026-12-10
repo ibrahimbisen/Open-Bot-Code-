@@ -122,6 +122,8 @@ pub(crate) struct Inner {
     stopped: AtomicBool,
     pub(crate) stream: Mutex<crate::events::StreamState>,
     pub(crate) refresh: Mutex<crate::refresh::RefreshState>,
+    /// The attachment caches and the stops of the running downloads.
+    pub(crate) files: crate::files::FileState,
     /// The owned operations that run (`#operations`): `stop` waits for them.
     operations: AtomicUsize,
     operations_done: tokio::sync::Notify,
@@ -180,6 +182,7 @@ impl RemoteServerManager {
             stopped: AtomicBool::new(false),
             stream: Mutex::new(crate::events::StreamState::default()),
             refresh: Mutex::new(crate::refresh::RefreshState::default()),
+            files: crate::files::FileState::default(),
             operations: AtomicUsize::new(0),
             operations_done: tokio::sync::Notify::new(),
             hub,
@@ -812,6 +815,32 @@ impl RemoteServerManager {
         Ok(snapshot)
     }
 
+    /// `setAgentNotificationLevel(serverId, { agentId, level })`: for this computer, the owner's entry of the local
+    /// level store (its listener sends `agent-notification-levels-changed`); for a joined server, the host's answer,
+    /// remembered.
+    pub async fn set_agent_notification_level(&self, server_id: &str, agent_id: &str, level: Option<&str>) -> Outcome<Value> {
+        let inner = &self.0;
+        if server_id == LOCAL_SERVER_ID {
+            let Some(local) = &inner.config.local_levels else {
+                return Err(Failure::text("error.team.agentNotificationLevelsUnsupported"));
+            };
+            return local.set(OWNER_NOTIFICATION_KEY, agent_id, level).await;
+        }
+        if !inner.supports_capability(server_id, AGENT_NOTIFICATION_LEVELS_CAPABILITY) {
+            return Err(Failure::text("error.team.agentNotificationLevelsUnsupported"));
+        }
+        let snapshot = self
+            .request(
+                server_id,
+                "/v1/agent-notification-levels/set",
+                &decode::decoder(decode::notification_levels),
+                RequestInit::post(json!({ "agentId": agent_id, "level": level })),
+            )
+            .await?;
+        inner.remember_levels(server_id, snapshot.clone());
+        Ok(snapshot)
+    }
+
     /// `checkRemoteDesktopSetup(serverId)`.
     pub async fn check_remote_desktop_setup(&self, server_id: &str) -> Outcome<Value> {
         if !self.supports_capability(server_id, REMOTE_DESKTOP_SETUP_CAPABILITY) {
@@ -896,6 +925,7 @@ impl RemoteServerManager {
         inner.stop_stream();
         inner.clear_refresh();
         lock(&inner.compatibility_requests).clear();
+        inner.files.clear();
         loop {
             let done = inner.operations_done.notified();
             if inner.operations.load(Ordering::SeqCst) == 0 {
@@ -1214,6 +1244,7 @@ impl Inner {
         lock(&self.connections).forget(server_id);
         lock(&self.compatibility_requests).remove(server_id);
         lock(&self.presence).remove(server_id);
+        self.files.forget(server_id);
     }
 
     /// `#forgetPictures(serverId)`: the saved pictures of the server in every account folder of

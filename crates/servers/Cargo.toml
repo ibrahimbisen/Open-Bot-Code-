@@ -23,6 +23,8 @@ async-trait = "0.1"
 codebot-team = { path = "../team" }
 # Atomic JSON files (`writeJsonFileAtomically`) and the app's secret cipher (`secret-storage-cipher.ts`).
 codebot-services = { path = "../services" }
+# `JSON.parse` error texts (`json_errors::v8_json_error`) for host answers that are not JSON.
+codebot-account = { path = "../account" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }

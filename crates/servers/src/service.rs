@@ -1,6 +1,8 @@
 //! The manager as the shared `codebot_app_services::RemoteServers` of the other channel groups.
 //!
-//! The attachment and transfer helpers keep the trait's defaults for now (see `docs/rust-migration/status/srv1.md`).
+//! The attachment and transfer helpers are those of [`crate::files`]. A downloaded attachment is the value
+//! `{ bytes: <base64>, name, mimeType }`; a stopped download fails with [`crate::files::ATTACHMENT_DOWNLOAD_STOPPED`]
+//! and no reference.
 use crate::decode;
 use crate::error::Failure;
 use crate::http::{self, Decoder};
@@ -96,6 +98,102 @@ impl RemoteServers for RemoteServerManager {
         RemoteServerManager::request(self, server_id, &path, &http::keep(), RequestInit::default())
             .await
             .map_err(service_error)
+    }
+
+    async fn set_agent_notification_level(
+        &self,
+        server_id: &str,
+        agent_id: &str,
+        level: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        RemoteServerManager::set_agent_notification_level(self, server_id, agent_id, level).await.map_err(service_error)
+    }
+
+    async fn forget_cached_attachments(&self, server_id: &str) {
+        RemoteServerManager::forget_cached_attachments(self, server_id);
+    }
+
+    async fn download_attachment(&self, attachment_id: &str, server_id: &str, options: Value) -> Result<Value, ServiceError> {
+        let preview = options.get("preview").and_then(Value::as_bool).unwrap_or(false);
+        let size = options.get("size").and_then(Value::as_f64).filter(|size| *size >= 0.0).map(|size| size as u64);
+        let queued = options.get("queued").and_then(Value::as_bool).unwrap_or(preview);
+        RemoteServerManager::download_attachment(self, attachment_id, server_id, preview, size, queued)
+            .await
+            .map(|attachment| crate::files::attachment_value(&attachment))
+            .map_err(service_error)
+    }
+
+    async fn stop_attachment_download(&self, attachment_id: &str, server_id: &str) {
+        RemoteServerManager::stop_attachment_download(self, attachment_id, server_id);
+    }
+
+    async fn upload_attachment(
+        &self,
+        name: &str,
+        mime_type: &str,
+        bytes: Vec<u8>,
+        server_id: &str,
+        _request_id: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        RemoteServerManager::upload_attachment(self, name, mime_type, bytes, server_id).await.map_err(service_error)
+    }
+
+    async fn download_shared_file(
+        &self,
+        shared_path: &str,
+        server_id: &str,
+        max_bytes: Option<u64>,
+    ) -> Result<(Vec<u8>, String), ServiceError> {
+        RemoteServerManager::download_shared_file(self, shared_path, server_id, max_bytes).await.map_err(service_error)
+    }
+
+    async fn download_workspace_file(
+        &self,
+        agent_id: &str,
+        workspace_path: &str,
+        server_id: &str,
+        max_bytes: Option<u64>,
+        exact_path: bool,
+    ) -> Result<(Vec<u8>, String), ServiceError> {
+        RemoteServerManager::download_workspace_file(self, agent_id, workspace_path, server_id, max_bytes, exact_path)
+            .await
+            .map_err(service_error)
+    }
+
+    async fn stage_agent_import(&self, server_id: &str, bytes: Vec<u8>) -> Result<Value, ServiceError> {
+        RemoteServerManager::stage_agent_import(self, server_id, bytes).await.map_err(service_error)
+    }
+
+    async fn stage_agent_import_in_parts(&self, server_id: &str, path: &str, size: u64) -> Result<Value, ServiceError> {
+        RemoteServerManager::stage_agent_import_in_parts(self, server_id, path, size).await.map_err(service_error)
+    }
+
+    async fn stage_instance_transfer(&self, server_id: &str, bytes: Vec<u8>) -> Result<Value, ServiceError> {
+        RemoteServerManager::stage_instance_transfer(self, server_id, bytes).await.map_err(service_error)
+    }
+
+    async fn download_instance_transfer(&self, server_id: &str, input: Value) -> Result<Vec<u8>, ServiceError> {
+        RemoteServerManager::download_instance_transfer(self, server_id, &input).await.map_err(service_error)
+    }
+
+    async fn read_instance_transfer_part(
+        &self,
+        server_id: &str,
+        export_id: &str,
+        index: u32,
+    ) -> Result<Vec<u8>, ServiceError> {
+        RemoteServerManager::read_instance_transfer_part(self, server_id, export_id, index).await.map_err(service_error)
+    }
+
+    /// The progress callback is not called: over HTTP Electron has no upload progress either.
+    async fn send_instance_transfer_part(
+        &self,
+        server_id: &str,
+        part: Value,
+        bytes: Vec<u8>,
+        _on_progress: Option<Box<dyn Fn(u64) + Send + Sync>>,
+    ) -> Result<(), ServiceError> {
+        RemoteServerManager::send_instance_transfer_part(self, server_id, &part, bytes).await.map_err(service_error)
     }
 
     async fn create_remote_desktop_session(&self, server_id: &str) -> Result<Value, RemoteDesktopFailure> {

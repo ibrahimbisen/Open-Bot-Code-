@@ -113,6 +113,121 @@ pub async fn fetch(request: RawRequest) -> Outcome<RawResponse> {
         .map_err(|_| Failure::Type("fetch failed".into()))?
 }
 
+/// How [`fetch_file`] reads the body of a successful answer (2xx). The body of any other answer is read whole.
+pub enum BodyRead {
+    /// `response.arrayBuffer()`.
+    All,
+    /// `fileResponseBytes(response, maxBytes)`: a `content-length` above `max`, or more bytes than `max`, fails with
+    /// `error.attachment.previewTooLarge`.
+    AtMost(u64),
+    /// `countedResponseBytes(response, progress, signal)`: `on_progress(received, total)` first with 0, then after
+    /// each part. The total is the `content-length` when it is a positive integer, else `size`. The read ends with a
+    /// failure when `stopped` is set.
+    Counted { size: u64, on_progress: Box<dyn FnMut(u64, u64) + Send>, stopped: Arc<std::sync::atomic::AtomicBool> },
+}
+
+/// An answer of [`fetch_file`]. `body` is the failure of the body read when it failed (outside `fetch`, as the TS
+/// reads the body after `RemoteServerClient.fetch`).
+#[derive(Debug, Clone)]
+pub struct FileResponse {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub content_disposition: Option<String>,
+    pub body: Outcome<Vec<u8>>,
+}
+
+impl FileResponse {
+    pub fn ok(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+}
+
+/// `Number(text)` of a header (`Number(null)` is 0, a text that is not a number is `NaN`).
+fn header_number(value: Option<&str>) -> f64 {
+    match value.map(str::trim) {
+        None | Some("") => 0.0,
+        Some(text) => text.parse::<f64>().unwrap_or(f64::NAN),
+    }
+}
+
+fn read_body(reader: &mut dyn std::io::Read, read: BodyRead, content_length: f64) -> Outcome<Vec<u8>> {
+    use std::sync::atomic::Ordering;
+    let terminated = |_| Failure::Type("terminated".into());
+    match read {
+        BodyRead::All => {
+            let mut bytes = Vec::new();
+            reader.read_to_end(&mut bytes).map_err(terminated)?;
+            Ok(bytes)
+        }
+        BodyRead::AtMost(max) => {
+            if content_length > max as f64 {
+                return Err(Failure::text("error.attachment.previewTooLarge"));
+            }
+            let mut bytes = Vec::new();
+            reader.read_to_end(&mut bytes).map_err(terminated)?;
+            if bytes.len() as u64 > max {
+                return Err(Failure::text("error.attachment.previewTooLarge"));
+            }
+            Ok(bytes)
+        }
+        BodyRead::Counted { size, mut on_progress, stopped } => {
+            const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+            let total = if content_length.fract() == 0.0 && content_length > 0.0 && content_length <= MAX_SAFE_INTEGER {
+                content_length as u64
+            } else {
+                size
+            };
+            let mut bytes = Vec::new();
+            let mut part = vec![0_u8; 64 * 1024];
+            on_progress(0, total);
+            loop {
+                if stopped.load(Ordering::SeqCst) {
+                    return Err(Failure::Type("terminated".into()));
+                }
+                let read = match reader.read(&mut part) {
+                    Ok(0) => break,
+                    Ok(read) => read,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(error) => return Err(terminated(error)),
+                };
+                bytes.extend_from_slice(&part[..read]);
+                on_progress((bytes.len() as u64).min(total), total);
+            }
+            Ok(bytes)
+        }
+    }
+}
+
+fn send_file_blocking(request: RawRequest, read: BodyRead) -> Outcome<FileResponse> {
+    let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(request.url.as_str());
+    for (name, value) in &request.headers {
+        builder = builder.header(name.as_str(), value.as_str());
+    }
+    let invalid = |_| Failure::Type("fetch failed".into());
+    let result = match request.body {
+        Some(body) => run(builder.body(body).map_err(invalid)?, request.timeout),
+        None => run(builder.body(()).map_err(invalid)?, request.timeout),
+    };
+    let mut response = result.map_err(transport_failure)?;
+    let status = response.status().as_u16();
+    let header = |name: &str| response.headers().get(name).and_then(|value| value.to_str().ok()).map(str::to_string);
+    let content_type = header("content-type");
+    let content_disposition = header("content-disposition");
+    let content_length = header_number(header("content-length").as_deref());
+    let mut reader = response.body_mut().as_reader();
+    let read = if (200..300).contains(&status) { read } else { BodyRead::All };
+    let body = read_body(&mut reader, read, content_length);
+    Ok(FileResponse { status, content_type, content_disposition, body })
+}
+
+/// `fetch(url, init)` of a file or an upload (`RemoteServerClient.fetch` over HTTP), with the body read as `read`
+/// says. A failed read of a 2xx body is the `TypeError` `terminated` of Node's `fetch`.
+pub async fn fetch_file(request: RawRequest, read: BodyRead) -> Outcome<FileResponse> {
+    tokio::task::spawn_blocking(move || send_file_blocking(request, read))
+        .await
+        .map_err(|_| Failure::Type("fetch failed".into()))?
+}
+
 /// `isJsonContentType(contentType)`.
 pub fn is_json_content_type(content_type: Option<&str>) -> bool {
     let mime = content_type.map(|value| value.split(';').next().unwrap_or_default().trim().to_ascii_lowercase());

@@ -1,14 +1,4 @@
 // biome-ignore-all lint: fixture recorder, run by hand with bun.
-// Records the answers of the real Electron code of the group `servers` (`ipc/team-handlers.ts` over
-// `RemoteServerManager`) against a fake host on 127.0.0.1, for the Rust replay in
-// `crates/servers/tests/servers_parity.rs`. Run from the repository root:
-//
-//   TZ=UTC ~/Developer/heavy-lock.sh ~/.bun/bin/bun --preload ./crates/servers/tests/ts/srv1b-electron-stub.ts \
-//     crates/servers/tests/ts/record-srv1.ts
-//
-// Writes `crates/servers/tests/fixtures/servers.json`. Uses only a temporary folder. Each step records the IPC
-// outcome, the requests that reached the fake host (method, path, body, the CodeBot and authorization headers), the
-// `changed` events of the manager and the calls of the fake local host. The fake host's address is written `{api}`.
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,7 +25,7 @@ const PRIVATE_KEY = createPrivateKey({
 const PUBLIC_KEY_PEM = createPublicKey(PRIVATE_KEY).export({ type: "spki", format: "pem" }).toString();
 const FINGERPRINT = fingerprint(PUBLIC_KEY_PEM);
 const SERVER_ID = "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
-const INVITE_TOKEN = "invite-token-0123456789abcdef";
+const INVITE_TOKEN = "invite-token-0123456789abcdef0123456789";
 const SESSION_TOKEN = "session-token-0123456789";
 
 const MEMBER = {
@@ -69,11 +59,10 @@ const MESSAGE = {
 };
 const PRESENCE = {
   serverId: SERVER_ID,
-  members: [{ memberId: "m-1", username: "olive", name: "Olive", online: true, typingAgentId: null }],
+  members: [{ ...OWNER, online: true, typingBotId: null }],
   updatedAt: "2026-01-03T00:00:00.000Z",
 };
 
-// The answers of the fake host: "METHOD path" (with the query) -> { status, body }. `/v1/identity` signs the challenge.
 const ROUTES: Record<string, { status: number; body: unknown }> = {
   "GET /v1/compatibility": {
     status: 200,
@@ -87,8 +76,18 @@ const ROUTES: Record<string, { status: number; body: unknown }> = {
     status: 200,
     body: { role: "member", expiresAt: "2026-02-01T00:00:00.000Z", emailBound: false },
   },
-  "POST /v1/join/account": { status: 200, body: { member: { role: "member" }, sessionToken: SESSION_TOKEN } },
-  "POST /v1/auth/account": { status: 200, body: { member: { role: "admin" }, sessionToken: `${SESSION_TOKEN}-2` } },
+  "POST /v1/join/account": {
+    status: 200,
+    body: { member: MEMBER, sessionToken: SESSION_TOKEN, sessionExpiresAt: "2026-03-01T00:00:00.000Z" },
+  },
+  "POST /v1/auth/account": {
+    status: 200,
+    body: {
+      member: { ...MEMBER, role: "admin" },
+      sessionToken: `${SESSION_TOKEN}-2`,
+      sessionExpiresAt: "2026-03-01T00:00:00.000Z",
+    },
+  },
   "GET /v1/team/members": { status: 200, body: [OWNER, MEMBER] },
   "PATCH /v1/team/members/m-2": { status: 200, body: { ...MEMBER, role: "admin" } },
   "DELETE /v1/team/members/m-2": { status: 204, body: null },
@@ -127,7 +126,7 @@ const ROUTES: Record<string, { status: number; body: unknown }> = {
     status: 200,
     body: { threadId: "t-1", otherMemberId: "m-1", messages: [MESSAGE], revision: 3 },
   },
-  "GET /v1/direct/conversations/m-1/page?anchor=latest&limit=20": {
+  "GET /v1/direct/conversations/m-1/page?limit=20": {
     status: 200,
     body: {
       threadId: "t-1",
@@ -145,6 +144,9 @@ const ROUTES: Record<string, { status: number; body: unknown }> = {
   "POST /v1/agent-notification-levels/server": { status: 200, body: { server: "needs-me", agents: [] } },
   "POST /v1/team/leave": { status: 204, body: null },
 };
+
+const EVENTS_DELAY_MS = 100;
+const SETTLE_MS = 160;
 
 const requests: unknown[] = [];
 let overrides: Record<string, { status: number; body: unknown }> = {};
@@ -174,19 +176,21 @@ const host = Bun.serve({
         publicKey: PUBLIC_KEY_PEM,
         serverName: "Fake Host",
         fingerprint: FINGERPRINT,
+        enabledOnLaunch: true,
         challenge,
         signature: sign(null, Buffer.from(challenge), PRIVATE_KEY).toString("base64url"),
         logoVersion: null,
       });
     }
+    if (url.pathname === "/v1/events") await Bun.sleep(EVENTS_DELAY_MS);
     const key = `${request.method} ${url.pathname}${url.search}`;
     const route = overrides[key] ?? ROUTES[key];
-    if (!route) return Response.json({ error: "Not found.", code: "not_found" }, { status: 404 });
+    if (!route) return Response.json({ error: "Not found." }, { status: 404 });
     if (route.status === 204) return new Response(null, { status: 204 });
     return Response.json(route.body, { status: route.status });
   },
 });
-const API = `http://127.0.0.1:${host.port}`;
+const API = `http://localhost:${host.port}`;
 
 function sorted(record: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(record).sort(([left], [right]) => (left < right ? -1 : 1)));
@@ -213,7 +217,7 @@ async function invoke(channel: string, payload: unknown) {
   }
 }
 
-const settle = () => new Promise((done) => setTimeout(done, 30));
+const settle = () => new Promise((done) => setTimeout(done, SETTLE_MS));
 
 const HOST_STATUS = {
   configured: true,
@@ -371,6 +375,7 @@ const scenarios = [
     s("read-direct-conversation", "m-1"),
     s("read-direct-conversation-page", { memberId: "m-1", limit: 20 }),
     s("send-direct-message", { memberId: "m-1", text: "hello" }),
+    s("send-direct-message", { memberId: "m-1", text: "hello", clientMessageId: "c-1" }),
     s("mark-direct-read", { memberId: "m-1", throughSequence: 2 }),
     s("set-direct-typing", { memberId: "m-1", typing: false }),
     s("set-muted", { serverId: "local", muted: false }),
@@ -393,23 +398,31 @@ const scenarios = [
     s("list-direct-threads"),
     s("read-direct-conversation", "m-1"),
     s("read-direct-conversation-page", { memberId: "m-1", limit: 20 }),
-    s("send-direct-message", { memberId: "m-1", text: "hello" }),
+    s("send-direct-message", { memberId: "m-1", text: "hello", clientMessageId: "c-1" }),
     s("mark-direct-read", { memberId: "m-1", throughSequence: 2 }),
     s("set-typing", { agentId: "a-1", typing: true }),
+    s("set-direct-typing", { memberId: "m-1", typing: true }),
     s("refresh-identity", SERVER_ID),
     s("retry-connection", SERVER_ID),
     s("select", "local"),
     s("reorder", { serverIds: [SERVER_ID] }),
     s("login", { serverId: SERVER_ID }),
     s("list-members", SERVER_ID, {
-      "GET /v1/team/members": { status: 401, body: { error: "Sign in again.", code: "unauthorized" } },
+      "GET /v1/team/members": { status: 401, body: { error: "Sign in again.", code: "session_expired" } },
     }),
     s("list"),
     s(
       "login",
       { serverId: SERVER_ID },
-      { "POST /v1/auth/account": { status: 403, body: { error: "No access.", code: "forbidden" } } },
+      { "POST /v1/auth/account": { status: 403, body: { error: "No access." } } },
     ),
+    s("login", { serverId: SERVER_ID }),
+    s("list-invites", SERVER_ID, {
+      "GET /v1/team/invites": { status: 500, body: { error: "Broken.", code: "unauthorized" } },
+    }),
+    s("list-invites", SERVER_ID),
+    s("refresh-identity", SERVER_ID),
+    s("list-invites", SERVER_ID),
     s("remove", SERVER_ID),
     s("list"),
   ]),

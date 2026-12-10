@@ -3,6 +3,9 @@
 //! against [`codebot_servers::rpc`] and the Rust manager over the same fake host: each result or error (text and
 //! reference), the requests that reached the host (method, path, body, CodeBot and authorization headers), the
 //! `changed` events of the manager, the calls of the local host and the server list file after each step.
+//!
+//! To record again, from the repository root: `TZ=UTC ~/Developer/heavy-lock.sh ~/.bun/bin/bun --preload
+//! ./crates/servers/tests/ts/srv1b-electron-stub.ts crates/servers/tests/ts/record-srv1.ts` (a temporary folder only).
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::extract::State;
@@ -17,6 +20,11 @@ use codebot_servers::store::TokenCipher;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex};
+
+/// As in the recorder: the event socket's request waits, so that a step's own answer comes before the socket's
+/// failure; each step then waits for the background work.
+const EVENTS_DELAY_MS: u64 = 100;
+const SETTLE_MS: u64 = 160;
 
 fn fixture() -> Value {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/servers.json")).unwrap();
@@ -78,16 +86,20 @@ async fn serve(State(host): State<Arc<FakeHost>>, method: Method, uri: Uri, head
             "publicKey": host.public_key_pem,
             "serverName": "Fake Host",
             "fingerprint": host.fingerprint,
+            "enabledOnLaunch": true,
             "challenge": challenge,
             "signature": base64url(signature.as_ref()),
             "logoVersion": null,
         }))
         .into_response();
     }
+    if path == "/v1/events" {
+        tokio::time::sleep(std::time::Duration::from_millis(EVENTS_DELAY_MS)).await;
+    }
     let key = format!("{} {path}{search}", method.as_str());
     let route = host.overrides.lock().unwrap().get(&key).cloned().or_else(|| host.routes.get(&key).cloned());
     let Some(route) = route else {
-        return (StatusCode::NOT_FOUND, axum::Json(json!({ "error": "Not found.", "code": "not_found" })))
+        return (StatusCode::NOT_FOUND, axum::Json(json!({ "error": "Not found." })))
             .into_response();
     };
     let status = StatusCode::from_u16(route["status"].as_u64().unwrap() as u16).unwrap();
@@ -231,7 +243,7 @@ async fn the_servers_channels_answer_as_electron() {
         fingerprint: fingerprint.clone(),
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let api = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    let api = format!("http://localhost:{}", listener.local_addr().unwrap().port());
     let app = axum::Router::new().fallback(serve).with_state(Arc::clone(&host));
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let invite_options = InviteOptions { allow_local_development_api_url: true, self_hosted_api_origin: None };
@@ -283,7 +295,7 @@ async fn the_servers_channels_answer_as_electron() {
                     .unwrap();
             let channel = step["channel"].as_str().unwrap();
             let got = outcome(rpc::handle(&manager, channel, &payload).await, &api);
-            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(SETTLE_MS)).await;
             let requests = replace_api(&Value::Array(host.requests.lock().unwrap().clone()), &api);
             let changed = replace_api(&Value::Array(events.lock().unwrap().clone()), &api);
             let calls = Value::Array(host_calls.lock().unwrap().clone());
