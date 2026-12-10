@@ -33,6 +33,9 @@ use tokio_util::sync::CancellationToken;
 pub const PROVIDER_BLOCKLIST_FILE: &str = "provider-runtime-blocklist.json";
 /// The provider use file of `ProviderUseSettingsStore` (`application-services.ts`).
 pub const PROVIDER_USE_FILE: &str = "codebot-provider-use-v1.json";
+/// The first agent status at the start: read again every 250 ms, for up to 60 s, until the agent service answers.
+const START_STATUS_TRIES: u32 = 240;
+const START_STATUS_RETRY: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// `resolvePiCli` / `resolveOpencodeCli({ bundledExecutable })` / `resolveHermesCli()`: true when a working CLI of
 /// the provider is found (`bundled`: the copy of the app, if any).
@@ -388,9 +391,25 @@ impl ProviderAdmin {
                 let runtimes = admin.runtimes.clone();
                 tokio::spawn(async move { runtimes.ensure_tool_runtimes().await });
             }
-            if let Ok(status) = admin.services.agents().get_status().await {
-                admin.track(&status);
-            }
+            // `trackSystemCliVersions(service.getStatus())`. In Electron the agent service exists before this line; here
+            // its owner may install it after the provider admin starts (the not-ready default fails), so the first
+            // status is read again until the service answers (QA-E2E-B `qb3`: no `hermes` row until a later event).
+            let first = Arc::downgrade(&admin);
+            let stop = admin.background.clone();
+            tokio::spawn(async move {
+                for _ in 0..START_STATUS_TRIES {
+                    let Some(admin) = first.upgrade() else { return };
+                    if let Ok(status) = admin.services.agents().get_status().await {
+                        admin.track(&status);
+                        return;
+                    }
+                    drop(admin);
+                    tokio::select! {
+                        () = stop.cancelled() => return,
+                        () = tokio::time::sleep(START_STATUS_RETRY) => {}
+                    }
+                }
+            });
             let handle = tokio::runtime::Handle::current();
             let listener = Arc::downgrade(&admin);
             let subscription = admin.services.agent_events().subscribe(move |name, args| {
@@ -654,6 +673,50 @@ mod tests {
         assert!(!phases.lock().unwrap().is_empty(), "the update check sends the status");
         assert!(phases.lock().unwrap().iter().all(|phase| phase == "not-downloaded"));
         assert!(!server.requests().iter().any(|seen| seen.path.contains("bun-")));
+        admin.stop().await;
+    }
+
+    /// An agent service whose status has Hermes as not installed.
+    struct HermesNotInstalled;
+
+    #[async_trait::async_trait]
+    impl AgentService for HermesNotInstalled {
+        async fn get_status(&self) -> std::result::Result<Value, ServiceError> {
+            Ok(serde_json::json!({ "providers": [{ "id": "hermes", "state": "not-installed", "version": null }] }))
+        }
+    }
+
+    /// QA-E2E-B `qb3`: the agent service is installed after the start; the first status still reaches the Hermes row
+    /// (Electron: `trackSystemCliVersions(service.getStatus())` at the start gives `not-downloaded`).
+    #[tokio::test]
+    async fn an_agent_service_installed_after_the_start_gives_the_hermes_row() {
+        let folder = tempfile::tempdir().unwrap();
+        let server = Server::start(Arc::new(|_: &Seen| Answer::new(503, "busy"))).await;
+        let services = AppServices::not_ready();
+        let options = ProviderAdminOptions {
+            user_data: folder.path().to_path_buf(),
+            resources: None,
+            packaged: false,
+            services: services.clone(),
+            server: false,
+            runtime_root: None,
+            http: HttpClient::new(Some(server.rewrite())),
+        };
+        let admin = Arc::new(ProviderAdmin::new(options, NoCipher));
+        admin.start(|| true, |_| {});
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(admin.runtimes().get_status()["providers"].get("hermes").is_none());
+        services.install_agents(Arc::new(HermesNotInstalled));
+        let expected = if cfg!(any(target_os = "macos", target_os = "linux")) { Some("not-downloaded") } else { None };
+        let mut phase = None;
+        for _ in 0..200 {
+            phase = admin.runtimes().get_status()["providers"].get("hermes").map(|row| row["phase"].clone());
+            if phase.is_some() || expected.is_none() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(phase.as_ref().and_then(Value::as_str), expected);
         admin.stop().await;
     }
 
