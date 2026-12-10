@@ -5,7 +5,7 @@
 //! renderer calls `window.codebot.velm.saveFile({name, mime, bytes})` (`IPC_ENDPOINTS.velm.saveFile`), and the shim
 //! (`web/src/electron-shim.ts`) sends the bytes as the raw body of the command `velm_save_file` (`main.rs`), with the
 //! name (percent-encoded) and the MIME type in the headers [`NAME_HEADER`] and [`MIME_HEADER`]. The answer is
-//! `{saved}`; a failed write is an error with the system's words.
+//! `{saved}`; a failed write is an error in Node's words, as in the Electron app ([`node_error`]).
 //!
 //! Where the bytes go: only to the path the user picks in the save panel. The page's name is only the panel's
 //! suggestion (in the Downloads folder) and can hold no folder; a cancel writes nothing (`{saved: false}`). The file
@@ -196,9 +196,90 @@ where
     Ok(true)
 }
 
+/// Node's name and text of a system error (libuv's `uv_err_name` and `uv_strerror`): from the error number where it
+/// means the same on every Unix, else from the error's kind. None for an error that did not come from the system.
+fn errno(error: &io::Error) -> Option<(&'static str, &'static str)> {
+    let number = error.raw_os_error()?;
+    unix_errno(number).or_else(|| kind_errno(error.kind()))
+}
+
+/// The error numbers 1 to 34 are the same on Linux and macOS (except 11). EPERM and EACCES are both
+/// `PermissionDenied`, so the number tells them apart (macOS gives EPERM for a folder that its privacy rules protect).
+#[cfg(unix)]
+fn unix_errno(number: i32) -> Option<(&'static str, &'static str)> {
+    Some(match number {
+        1 => ("EPERM", "operation not permitted"),
+        2 => ("ENOENT", "no such file or directory"),
+        4 => ("EINTR", "interrupted system call"),
+        5 => ("EIO", "i/o error"),
+        12 => ("ENOMEM", "not enough memory"),
+        13 => ("EACCES", "permission denied"),
+        16 => ("EBUSY", "resource busy or locked"),
+        17 => ("EEXIST", "file already exists"),
+        18 => ("EXDEV", "cross-device link not permitted"),
+        20 => ("ENOTDIR", "not a directory"),
+        21 => ("EISDIR", "illegal operation on a directory"),
+        22 => ("EINVAL", "invalid argument"),
+        23 => ("ENFILE", "file table overflow"),
+        24 => ("EMFILE", "too many open files"),
+        26 => ("ETXTBSY", "text file is busy"),
+        27 => ("EFBIG", "file too large"),
+        28 => ("ENOSPC", "no space left on device"),
+        30 => ("EROFS", "read-only file system"),
+        31 => ("EMLINK", "too many links"),
+        _ => return None,
+    })
+}
+
+#[cfg(not(unix))]
+fn unix_errno(_number: i32) -> Option<(&'static str, &'static str)> {
+    None
+}
+
+/// The kinds that the file calls of a save can give (Windows errors, and Unix numbers that differ between systems).
+fn kind_errno(kind: io::ErrorKind) -> Option<(&'static str, &'static str)> {
+    use io::ErrorKind as Kind;
+    Some(match kind {
+        Kind::PermissionDenied => ("EACCES", "permission denied"),
+        Kind::NotFound => ("ENOENT", "no such file or directory"),
+        Kind::AlreadyExists => ("EEXIST", "file already exists"),
+        Kind::StorageFull => ("ENOSPC", "no space left on device"),
+        Kind::ReadOnlyFilesystem => ("EROFS", "read-only file system"),
+        Kind::IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        Kind::NotADirectory => ("ENOTDIR", "not a directory"),
+        Kind::DirectoryNotEmpty => ("ENOTEMPTY", "directory not empty"),
+        Kind::ResourceBusy => ("EBUSY", "resource busy or locked"),
+        Kind::QuotaExceeded => ("EDQUOT", "disk quota exceeded"),
+        Kind::FileTooLarge => ("EFBIG", "file too large"),
+        Kind::InvalidFilename => ("ENAMETOOLONG", "name too long"),
+        Kind::CrossesDevices => ("EXDEV", "cross-device link not permitted"),
+        Kind::ExecutableFileBusy => ("ETXTBSY", "text file is busy"),
+        Kind::TooManyLinks => ("EMLINK", "too many links"),
+        Kind::Interrupted => ("EINTR", "interrupted system call"),
+        Kind::OutOfMemory => ("ENOMEM", "not enough memory"),
+        _ => return None,
+    })
+}
+
+/// A failed file call in Node's words (`uvException`, what `writeFile` and `rename` of the Electron app reject with):
+/// the errno name and its text, the call, then the path and the target, for example `EACCES: permission denied, open
+/// '/Users/a/Downloads/.velm-export-1-0.part'`. The renderer reads the name (`errnoCode` of `@codebot/user-errors`)
+/// and shows the app's own sentence for it. An error that did not come from the system keeps its text. The kind stays.
+pub fn node_error(error: io::Error, call: &str, path: Option<&Path>, target: Option<&Path>) -> io::Error {
+    let Some((name, text)) = errno(&error) else { return error };
+    let mut message = format!("{name}: {text}, {call}");
+    if let Some(path) = path {
+        message.push_str(&format!(" '{}'", path.display()));
+    }
+    if let Some(target) = target {
+        message.push_str(&format!(" -> '{}'", target.display()));
+    }
+    io::Error::new(error.kind(), message)
+}
+
 /// Writes `bytes` to `path` as a whole: first into a new hidden file in the same folder, then renamed over `path`. So
 /// `path` never holds half a file: after a failure it is as before, and the hidden file is gone. The hidden file has a
-/// short name of its own, whatever the length of the chosen one.
+/// short name of its own, whatever the length of the chosen one. Errors are in Node's words ([`node_error`]).
 pub fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     write_whole_with(path, |file| file.write_all(bytes))
 }
@@ -220,14 +301,18 @@ fn write_whole_with(path: &Path, fill: impl FnOnce(&mut std::fs::File) -> io::Re
                 break;
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
+            Err(error) => return Err(node_error(error, "open", Some(&partial), None)),
         }
     }
     let (partial, mut file) =
         created.ok_or_else(|| io::Error::new(io::ErrorKind::AlreadyExists, "no free name for the partial file"))?;
-    let written = fill(&mut file).and_then(|()| file.sync_all());
+    let written = fill(&mut file)
+        .map_err(|error| node_error(error, "write", None, None))
+        .and_then(|()| file.sync_all().map_err(|error| node_error(error, "fsync", None, None)));
     drop(file);
-    let result = written.and_then(|()| std::fs::rename(&partial, path));
+    let result = written.and_then(|()| {
+        std::fs::rename(&partial, path).map_err(|error| node_error(error, "rename", Some(&partial), Some(path)))
+    });
     if result.is_err() {
         let _ = std::fs::remove_file(&partial);
     }
@@ -568,7 +653,14 @@ mod tests {
         let taken = folder.path().join("Taken.svg");
         std::fs::create_dir(&taken).unwrap();
         std::fs::write(taken.join("inside.txt"), b"keep").unwrap();
-        assert!(write_whole(&taken, b"<svg/>").is_err());
+        let in_the_way = write_whole(&taken, b"<svg/>").unwrap_err().to_string();
+        #[cfg(unix)]
+        {
+            // POSIX `rename`: EISDIR when the target is a folder and the file is not.
+            assert!(in_the_way.starts_with("EISDIR: illegal operation on a directory, rename '"), "{in_the_way}");
+            assert!(in_the_way.ends_with(&format!("' -> '{}'", taken.display())), "{in_the_way}");
+        }
+        assert!(!in_the_way.is_empty());
         assert_eq!(std::fs::read(taken.join("inside.txt")).unwrap(), b"keep");
         assert_eq!(entries(folder.path()), ["Plan.svg", "Taken.svg"]);
 
@@ -582,16 +674,27 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("Plan.png");
         std::fs::write(&path, b"old export").unwrap();
-        // The disk fills up half way.
+        // The disk fills up half way: Node's words, and the old file stays.
+        #[cfg(unix)]
+        const DISK_FULL: i32 = 28; // ENOSPC
+        #[cfg(windows)]
+        const DISK_FULL: i32 = 112; // ERROR_DISK_FULL
         let failed = write_whole_with(&path, |file| {
             file.write_all(b"half")?;
-            Err(io::Error::other("No space left on device"))
+            Err(io::Error::from_raw_os_error(DISK_FULL))
         });
-        assert_eq!(failed.unwrap_err().to_string(), "No space left on device");
+        let failed = failed.unwrap_err();
+        assert_eq!(failed.to_string(), "ENOSPC: no space left on device, write");
+        assert_eq!(failed.kind(), io::ErrorKind::StorageFull);
         assert_eq!(std::fs::read(&path).unwrap(), b"old export");
         assert_eq!(entries(folder.path()), ["Plan.png"]);
+        // An error that did not come from the system keeps its text.
+        let other = write_whole_with(&path, |_| Err(io::Error::other("The disk went away.")));
+        assert_eq!(other.unwrap_err().to_string(), "The disk went away.");
+        assert_eq!(entries(folder.path()), ["Plan.png"]);
 
-        // The folder takes no new file: the error reaches the caller with the system's words, the old file stays.
+        // The folder takes no new file: the save rejects with "EACCES: ..." (the renderer's file-permission sentence),
+        // makes no file, and the old file stays.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -600,10 +703,59 @@ mod tests {
             std::fs::set_permissions(folder.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
             // Root may write anyway; everyone else gets the refusal.
             if let Err(error) = refused {
-                assert!(error.contains("ermission denied"), "{error}");
+                let open = format!("EACCES: permission denied, open '{}/.velm-export-", folder.path().display());
+                assert!(error.starts_with(&open), "{error}");
+                assert!(error.ends_with(".part'"), "{error}");
                 assert_eq!(std::fs::read(&path).unwrap(), b"old export");
             }
             assert_eq!(entries(folder.path()), ["Plan.png"]);
+        }
+    }
+
+    #[test]
+    fn system_errors_read_like_node() {
+        let path = Path::new("/Users/a/Downloads/.velm-export-1-0.part");
+        let target = Path::new("/Users/a/Downloads/Plan.png");
+        let node = |error: io::Error, call: &str, target: Option<&Path>| node_error(error, call, Some(path), target);
+        // Errors the renderer turns into its own sentences, and the rename form with its target.
+        #[cfg(unix)]
+        let (denied, missing, full) = (13, 2, 28);
+        // ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_DISK_FULL.
+        #[cfg(windows)]
+        let (denied, missing, full) = (5, 2, 112);
+        let denied = node(io::Error::from_raw_os_error(denied), "open", None);
+        assert_eq!(denied.to_string(), format!("EACCES: permission denied, open '{}'", path.display()));
+        assert_eq!(denied.kind(), io::ErrorKind::PermissionDenied);
+        let missing = node(io::Error::from_raw_os_error(missing), "rename", Some(target));
+        assert_eq!(
+            missing.to_string(),
+            format!("ENOENT: no such file or directory, rename '{}' -> '{}'", path.display(), target.display())
+        );
+        let full = node(io::Error::from_raw_os_error(full), "open", None).to_string();
+        assert!(full.starts_with("ENOSPC: no space left on device, open '"), "{full}");
+        #[cfg(unix)]
+        {
+            let read_only = node(io::Error::from_raw_os_error(30), "open", None).to_string();
+            assert!(read_only.starts_with("EROFS: read-only file system, open '"), "{read_only}");
+            // EPERM and EACCES are the same kind; the number tells them apart, as in Node.
+            let not_permitted = node(io::Error::from_raw_os_error(1), "open", None).to_string();
+            assert!(not_permitted.starts_with("EPERM: operation not permitted, open '"), "{not_permitted}");
+        }
+        // Errors that did not come from the system keep their text and kind.
+        let own = node(io::Error::new(io::ErrorKind::InvalidInput, "the path has no folder"), "open", None);
+        assert_eq!(own.to_string(), "the path has no folder");
+        assert_eq!(own.kind(), io::ErrorKind::InvalidInput);
+        // Every name starts the text the way the renderer's `errnoCode` reads it: `E` and capitals, then a colon.
+        for number in 1..=34 {
+            let text = node(io::Error::from_raw_os_error(number), "open", None).to_string();
+            if let Some((name, _)) = text.split_once(": ")
+                && name.len() > 1
+                && name.starts_with('E')
+                && name.bytes().all(|b| b.is_ascii_uppercase())
+            {
+                continue;
+            }
+            assert!(errno(&io::Error::from_raw_os_error(number)).is_none(), "{number}: {text}");
         }
     }
 
