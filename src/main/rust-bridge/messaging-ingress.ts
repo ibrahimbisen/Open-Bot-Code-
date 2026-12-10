@@ -76,7 +76,8 @@ function base64(bytes: Uint8Array): string {
 export function deliveryFromCore(value: unknown): IngressDelivery {
   const fields = record(value);
   const queued = fields.queued === true;
-  const body = () => new Uint8Array(Buffer.from(typeof fields.bodyBase64 === "string" ? fields.bodyBase64 : "", "base64"));
+  const body = () =>
+    new Uint8Array(Buffer.from(typeof fields.bodyBase64 === "string" ? fields.bodyBase64 : "", "base64"));
   switch (fields.platform) {
     case "slack":
       return {
@@ -162,6 +163,12 @@ interface Hold {
  * deliveries; the TypeScript service still uses an ingress for its own flows (linking a Telegram chat, the reconnects
  * after a Slack or Discord install, the deliveries it routes). Its state comes with the numbered `ingress` events of
  * the core (`{change, version, snapshot}`); holds, Telegram and Discord calls are `messaging:service.ingress*` requests.
+ *
+ * The TypeScript ingress takes a hold at once (a new platform closes the socket and opens it again, so the state
+ * leaves `online` before `acquire` returns), and its calls go to the socket that hold opens. Here a hold is a request:
+ * until the core answers it (with the state after the hold), an `online` state shows as `connecting` and Telegram is
+ * not available, and the calls, the Discord ones and the reconnects wait for the answers of the holds sent before
+ * them (the core runs requests in parallel).
  */
 export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   let snapshot = CLOSED;
@@ -178,12 +185,25 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     telegram: new Set(),
   };
   const holds = new Set<Hold>();
+  /** Holds sent to the core and not answered yet. */
+  let pending = 0;
+  /** Settles once the core answered every hold sent so far (each answer settles, a failed one too). */
+  let acquired: Promise<void> = Promise.resolve();
+  /** The state the listeners heard last. */
+  let reported: IngressState = CLOSED.state;
 
   const ids = (value: readonly string[] | null) => (value ? new Set(value) : null);
 
+  /** Tells the state listeners when the state they see changed. */
+  const report = () => {
+    const next = pending > 0 && snapshot.state === "online" ? "connecting" : snapshot.state;
+    if (next === reported) return;
+    reported = next;
+    for (const listener of [...stateListeners]) listener(next);
+  };
+
   /** Keeps a snapshot and tells the listeners what changed, in the order the TypeScript ingress did. */
   const take = (next: Snapshot, change: string) => {
-    const before = snapshot.state;
     snapshot = next;
     if (change === "ready") {
       for (const listener of [...linkedListeners.slack]) listener(ids(next.slackRoutes));
@@ -193,7 +213,15 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       const guilds = new Set(next.discordRoutes);
       for (const listener of [...discordListeners]) listener(guilds);
     }
-    if (next.state !== before) for (const listener of [...stateListeners]) listener(next.state);
+    report();
+  };
+
+  /** A numbered state in an answer of the core (`{version, snapshot}`), kept unless an event brought a newer one. */
+  const takeCurrent = (fields: Json, at: number): boolean => {
+    if (at !== generation || !open || typeof fields.version !== "number" || fields.version < version) return false;
+    version = fields.version;
+    take(snapshotOf(fields.snapshot), "snapshot");
+    return true;
   };
 
   const release = (id: number) => {
@@ -205,21 +233,39 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   const takeHold = (hold: Hold) => {
     const at = generation;
     hold.id = null;
-    void request<unknown>("messaging:service.ingressAcquire", { platform: hold.platform }).then(
+    pending += 1;
+    report();
+    const answered = request<unknown>("messaging:service.ingressAcquire", { platform: hold.platform }).then(
       (answer) => {
-        const id = record(answer).holdId;
-        if (typeof id !== "number" || at !== generation) return;
-        if (hold.released) release(id);
-        else hold.id = id;
+        if (at !== generation) return;
+        pending -= 1;
+        const fields = record(answer);
+        if (typeof fields.holdId === "number") {
+          if (hold.released) release(fields.holdId);
+          else hold.id = fields.holdId;
+        }
+        if (!takeCurrent(fields, at)) report();
       },
-      (error: unknown) =>
-        logger.warn("The relay ingress of the Rust core did not take a hold.", { error: errorText(error) }),
+      (error: unknown) => {
+        if (at === generation) {
+          pending -= 1;
+          report();
+        }
+        logger.warn("The relay ingress of the Rust core did not take a hold.", { error: errorText(error) });
+      },
     );
+    acquired = Promise.all([acquired, answered]).then(() => undefined);
+  };
+
+  /** A request after the holds sent before it, so it reaches the socket they open. */
+  const afterHolds = async <T>(method: string, params: Json = {}): Promise<T> => {
+    await acquired;
+    return request<T>(method, params);
   };
 
   const op = <T>(method: string, params: Json): Effect.Effect<T, MessagingAdapterError> =>
     Effect.tryPromise({
-      try: () => request<T>(method, params),
+      try: () => afterHolds<T>(method, params),
       catch: (error) => new MessagingAdapterError({ cause: adapterCause(error) }),
     });
 
@@ -231,7 +277,7 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     Effect.suspend(() => (open ? op<T>(method, params) : Effect.fail(telegramUnavailable())));
 
   const telegram: TelegramGateway = {
-    available: () => open && snapshot.state === "online" && snapshot.telegram,
+    available: () => open && pending === 0 && snapshot.state === "online" && snapshot.telegram,
     call: <M extends TelegramCallMethod>(botId: string, method: M, params: TelegramCallParams[M]) =>
       telegramOp<TelegramCallResult>("messaging:service.ingressTelegram", { botId, method, params }),
     download: (fileToken, destination, maxBytes) =>
@@ -253,7 +299,7 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
         if (hold.id !== null) release(hold.id);
       };
     },
-    state: () => snapshot.state,
+    state: () => reported,
     onState(listener) {
       stateListeners.add(listener);
       return () => stateListeners.delete(listener);
@@ -264,13 +310,14 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     telegram,
     reconnect() {
       if (!open) return;
-      void request("messaging:service.ingressReconnect").catch((error: unknown) =>
+      void afterHolds("messaging:service.ingressReconnect").catch((error: unknown) =>
         logger.warn("The relay ingress of the Rust core did not reconnect.", { error: errorText(error) }),
       );
     },
     discord: <A>(apiRequest: DiscordApiRequest, decode: (value: unknown) => A, file?: DiscordUploadFile) =>
       Effect.gen(function* () {
-        if (!open) return yield* new MessagingAdapterError({ cause: new DiscordApiError(apiRequest.op, "unavailable") });
+        if (!open)
+          return yield* new MessagingAdapterError({ cause: new DiscordApiError(apiRequest.op, "unavailable") });
         const value = yield* op<unknown>("messaging:service.ingressDiscord", {
           request: apiRequest,
           ...(file ? { file: { bytesBase64: base64(file.bytes), mimeType: file.mimeType } } : {}),
@@ -301,12 +348,11 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       const at = generation;
       open = true;
       version = -1;
+      pending = 0;
+      acquired = Promise.resolve();
       for (const hold of holds) takeHold(hold);
       try {
-        const current = record(await request<unknown>("messaging:service.ingress"));
-        if (at !== generation || !open || typeof current.version !== "number" || current.version < version) return;
-        version = current.version;
-        take(snapshotOf(current.snapshot), "snapshot");
+        takeCurrent(record(await request<unknown>("messaging:service.ingress")), at);
       } catch (error) {
         logger.warn("The state of the relay ingress of the Rust core could not be read.", { error: errorText(error) });
       }
@@ -315,6 +361,8 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       generation += 1;
       open = false;
       version = -1;
+      pending = 0;
+      acquired = Promise.resolve();
       for (const hold of holds) hold.id = null;
       take(CLOSED, "state");
     },

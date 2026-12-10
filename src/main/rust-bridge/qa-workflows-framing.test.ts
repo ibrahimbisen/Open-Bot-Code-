@@ -32,7 +32,7 @@ describe.skipIf(!existsSync(probe))("QA framing: RustWorkflowsClient (workflows-
   });
 
   // QA bug #4 (see docs/rust-migration/status/qa-workflows-team-services.md).
-  it.fails("answers a template that holds U+2028 or U+2029", async () => {
+  it("answers a template that holds U+2028 or U+2029", async () => {
     await expect(within(fill("a\u2028{{title}}\u2029b"), 3000)).resolves.toBe("a\u2028x\u2029b");
   });
 });
@@ -63,9 +63,8 @@ describe.skipIf(!existsSync(mainDb))("QA framing: synchronous Rust database help
     expect(store.createManual("agent-1", "first line second line").text).toBe("first line second line");
   });
 
-  // QA bug #4: the reply line is cut at U+2028; the caller is blocked for the whole time-out (60 s in the app), then
-  // throws "The database helper did not answer ...", although the row was written.
-  it.fails("saves and returns a memory that holds U+2028 (pasted text)", () => {
+  // QA bug #4 (fixed by REV-BD: db-sync.ts ends reply lines at "\n" only): the reply line was cut at U+2028.
+  it("saves and returns a memory that holds U+2028 (pasted text)", () => {
     expect(store.createManual("agent-1", "first line\u2028second line").text).toBe("first line\u2028second line");
   });
 
@@ -73,8 +72,8 @@ describe.skipIf(!existsSync(mainDb))("QA framing: synchronous Rust database help
     expect(store.list("agent-2")).toEqual([]);
   });
 
-  // The row was written: from now on every list of this agent's memories holds U+2028 and times out the same way.
-  it.fails("lists the memories of the agent once such a memory is saved", () => {
+  // Every list of this agent's memories holds U+2028 from now on.
+  it("lists the memories of the agent once such a memory is saved", () => {
     expect(store.list("agent-1").map((memory) => memory.text)).toEqual(
       expect.arrayContaining(["first line second line", "first line\u2028second line"]),
     );

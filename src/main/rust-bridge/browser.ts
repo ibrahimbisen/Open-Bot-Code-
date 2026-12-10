@@ -1,7 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import type { BrowserSignInCookie } from "@codebot/contracts/team-protocol/browser-sign-in-v1";
 
 /** Off by default. Set CODEBOT_RUST_BROWSER=1 to route browser automation to `codebot-browser-host` (downloaded Chrome + CDP). */
@@ -354,6 +353,25 @@ export interface TargetCandidateText {
  */
 export type ActionTimeout = { timeoutMs?: number };
 
+/**
+ * Calls `onLine` with each line of `stream`. Lines end at "\n" only: node:readline would also end one at U+2028 and
+ * U+2029, which serde_json writes raw (a page title or text that holds one would cut the reply in two).
+ */
+export function onJsonLines(stream: NodeJS.ReadableStream, onLine: (line: string) => void): void {
+  let pending: Buffer[] = [];
+  stream.on("data", (chunk: Buffer) => {
+    let start = 0;
+    for (let at = chunk.indexOf(10); at !== -1; at = chunk.indexOf(10, start)) {
+      pending.push(chunk.subarray(start, at));
+      const line = Buffer.concat(pending).toString("utf8");
+      pending = [];
+      start = at + 1;
+      onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
+    }
+    if (start < chunk.length) pending.push(chunk.subarray(start));
+  });
+}
+
 export class BrowserHostError extends Error {
   constructor(
     readonly code: string,
@@ -424,7 +442,7 @@ export class RustBrowserHost {
     child.stderr.on("data", (chunk: Buffer) => {
       for (const listener of this.#stderrListeners) listener(chunk.toString("utf8"));
     });
-    createInterface({ input: child.stdout, crlfDelay: Number.POSITIVE_INFINITY }).on("line", (line) => {
+    onJsonLines(child.stdout, (line) => {
       if (child === this.#child) this.#line(line);
     });
     // "close" comes after the last line of the child was read; "error" alone when it could not start at all.

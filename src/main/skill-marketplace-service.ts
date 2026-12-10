@@ -571,6 +571,7 @@ export class SkillMarketplaceService {
       const lock = yield* readLock(agent.workspacePath);
       const replacedId = githubPredecessor(lock, detail.id);
       const existing = lock.skills[detail.id] ?? (replacedId ? lock.skills[replacedId] : undefined);
+      if (existing && !hasPlainFolders(existing)) return yield* invalidLockEntry();
       if (
         Object.values(lock.skills).some(
           (entry) =>
@@ -666,6 +667,7 @@ export class SkillMarketplaceService {
       const lock = yield* readLock(agent.workspacePath);
       const entry = lock.skills[input.skillId];
       if (!entry) return;
+      if (!hasPlainFolders(entry)) return yield* invalidLockEntry();
       for (const folder of entryFolders(entry)) yield* assertSkillPaths(agent.workspacePath, folder);
       if ((yield* installedState(agent.workspacePath, entry)) === "modified" && !input.removeModified) {
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.removeModified")) });
@@ -692,6 +694,7 @@ export class SkillMarketplaceService {
       const lock = yield* readLock(agent.workspacePath);
       const entry = lock.skills[input.skillId];
       if (!entry) return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.notFound")) });
+      if (!hasPlainFolders(entry)) return yield* invalidLockEntry();
       const folders = entryFolders(entry);
       for (const folder of folders) yield* assertSkillPaths(agent.workspacePath, folder);
       const currentlyEnabled = entry.enabled !== false;
@@ -856,6 +859,29 @@ function skillFolders<T>(slug: string, files: Record<string, T>, children: reado
 
 function entryFolders(entry: LockEntry): string[] {
   return [entry.slug, ...(entry.folders ?? [])];
+}
+
+/**
+ * One plain folder name: not empty, not `.` or `..`, no separator or NUL, no Windows drive (`is_plain_folder_name` of
+ * the Rust port). The lock is a file in the agent workspace, so a slug such as `../../x` must not reach a path.
+ */
+function isPlainFolderName(name: string): boolean {
+  return (
+    name !== "" &&
+    name !== "." &&
+    name !== ".." &&
+    !/[/\\\0]/u.test(name) &&
+    !(process.platform === "win32" && /^[a-z]:/iu.test(name))
+  );
+}
+
+function hasPlainFolders(entry: LockEntry): boolean {
+  return entryFolders(entry).every(isPlainFolderName);
+}
+
+/** An entry whose folders are not plain names: refused before anything changes, like the Rust port. */
+function invalidLockEntry(): SkillMarketplaceFailure {
+  return new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.lockInvalid")) });
 }
 
 const removeFolder = Effect.fn("SkillMarketplace.removeFolder")(function* (

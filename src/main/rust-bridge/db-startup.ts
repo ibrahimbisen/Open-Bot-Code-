@@ -1,7 +1,8 @@
 // Starts the Rust database helper when at least one CODEBOT_RUST_DB_<AREA> switch is on, BEFORE the TypeScript
 // `CodeBotDatabase` opens the file. Rust runs the pre-upgrade backup and the migrations first (one migrator); TS then
 // opens the same file and finds nothing to migrate. Returns null when every switch is off or the helper cannot start
-// (then TS owns everything, as without the switches).
+// (then TS owns everything, as without the switches). The start does not block the thread: `db:init` (backup and
+// migrations) is awaited, so a helper that does not start costs a warning, not a frozen app.
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
 import { useRustAgentStateBackend } from "./db-agentstate";
 import { useRustBrowserBackend } from "./db-browser";
@@ -30,12 +31,15 @@ export interface RustMainDbLogger {
   warn(message: string): void;
 }
 
-export function startRustMainDb(options: {
+/** `db:init` runs the pre-upgrade backup and the migrations of a database of any size. */
+const INIT_TIMEOUT_MS = 300_000;
+
+export async function startRustMainDb(options: {
   userData: string;
   appVersion: string;
   logger?: RustMainDbLogger;
   env?: NodeJS.ProcessEnv;
-}): RustMainDbHandle | null {
+}): Promise<RustMainDbHandle | null> {
   const env = options.env ?? process.env;
   if (!anyRustDbArea(env)) return null;
   let db: SyncRustDb | null = null;
@@ -43,13 +47,13 @@ export function startRustMainDb(options: {
     db = createSyncRustDb({
       binary: resolveMainDbBinary(env),
       env: { CODEBOT_USER_DATA: options.userData, ...rustDbAreaEnv(env) },
-      // A helper that dies is restarted (db-sync.ts); this runs only when it died too often to go on.
+      // A helper that dies is restarted (db-sync.ts); this runs only when it died or timed out too often to go on.
       onGone: () =>
         options.logger?.warn(
-          "The Rust database helper stopped too often and is not restarted any more: calls of the Rust database areas fail until the app restarts.",
+          "The Rust database helper stopped too often (or did not answer) and is not used any more: calls of the Rust database areas fail until the app restarts.",
         ),
     });
-    db.call("db:init", { userData: options.userData, appVersion: options.appVersion });
+    await db.callAsync("db:init", { userData: options.userData, appVersion: options.appVersion }, INIT_TIMEOUT_MS);
   } catch (error) {
     options.logger?.warn(
       `A CODEBOT_RUST_DB_* switch is on, but the Rust database helper did not start (${error instanceof Error ? error.message : String(error)}). The database stays on TypeScript.`,

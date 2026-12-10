@@ -197,6 +197,8 @@ export class SignalIngress implements MessagingIngress {
   #githubMissing = false;
   #githubBackoffMs = BACKOFF_START_MS;
   #githubLostAt: number | null = null;
+  /** The relay ingress of the Rust core (`relayAccount().onReconnect`): told when this ingress opens again. */
+  readonly #reconnectListeners = new Set<() => void>();
   #telegramMissing = false;
   #telegramBackoffMs = BACKOFF_START_MS;
   #directNext = false;
@@ -253,7 +255,14 @@ export class SignalIngress implements MessagingIngress {
         const key = await queueKey();
         return key ? openQueuedDelivery(key.privateKey, hostId, sealed).catch(() => null) : null;
       },
-      resolveProxy: (url) => (options.resolveProxy ? Effect.runPromise(options.resolveProxy(url)) : Promise.resolve("DIRECT")),
+      resolveProxy: (url) =>
+        options.resolveProxy ? Effect.runPromise(options.resolveProxy(url)) : Promise.resolve("DIRECT"),
+      onReconnect: (listener) => {
+        this.#reconnectListeners.add(listener);
+        return () => {
+          this.#reconnectListeners.delete(listener);
+        };
+      },
     };
   }
 
@@ -360,6 +369,7 @@ export class SignalIngress implements MessagingIngress {
   }
 
   reconnect(): void {
+    for (const listener of [...this.#reconnectListeners]) listener();
     if (this.#unheld()) return;
     this.#close();
     this.#run(this.#open());

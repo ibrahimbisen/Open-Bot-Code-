@@ -2,9 +2,11 @@ import {
   isVelmBoardRef,
   isVelmFlushDoneInput,
   isVelmNewBoardInput,
+  isVelmSaveFileInput,
   type VelmBoardRef,
   type VelmFlushDoneInput,
   type VelmNewBoardInput,
+  type VelmSaveFileInput,
 } from "@codebot/contracts/ipc";
 
 export function parseVelmBoardRef(input: unknown): VelmBoardRef {
@@ -21,4 +23,9 @@ export function parseVelmNewBoardInput(input: unknown): VelmNewBoardInput | unde
 export function parseVelmFlushDone(input: unknown): VelmFlushDoneInput {
   if (isVelmFlushDoneInput(input)) return { id: input.id, unsaved: input.unsaved };
   throw new Error("Velm flush answer is invalid.");
+}
+
+export function parseVelmSaveFile(input: unknown): VelmSaveFileInput {
+  if (isVelmSaveFileInput(input)) return { name: input.name, mime: input.mime, bytes: input.bytes };
+  throw new Error("Velm file to save is invalid.");
 }

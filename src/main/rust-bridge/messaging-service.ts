@@ -16,7 +16,11 @@ import type {
   MessagingSlackMention,
   MessagingTelegramMention,
 } from "../../backend/messaging/messaging-threads";
-import { type ConnectionIdentity, MessagingAdapterError } from "../../backend/messaging/messaging-types";
+import {
+  type ConnectionIdentity,
+  MessagingAdapterError,
+  type MessagingRelayAccount,
+} from "../../backend/messaging/messaging-types";
 import type { RustBridgeStatus } from "./client";
 import {
   answerFromCore,
@@ -70,8 +74,21 @@ function relayAccount(host: MessagingLoopHost) {
   return host.relay;
 }
 
+type RelayHost = ReturnType<MessagingRelayAccount["host"]>;
+
+/** What a port call needs besides the app: the core's relay ingress, and where the sign-in it read is kept. */
+interface Serving {
+  relay: RustRelayIngress;
+  readHost: (read: RelayHost) => void;
+}
+
 /** The answer of one port call, from the app's side. */
-async function answer(host: MessagingLoopHost, port: string, args: Json, relay: RustRelayIngress): Promise<unknown> {
+async function answer(
+  host: MessagingLoopHost,
+  port: string,
+  args: Json,
+  { relay, readHost }: Serving,
+): Promise<unknown> {
   const { threads } = host;
   const { store } = threads;
   switch (port) {
@@ -138,8 +155,11 @@ async function answer(host: MessagingLoopHost, port: string, args: Json, relay: 
     case "savePings":
       store.savePings(args.input as Parameters<typeof store.savePings>[0]);
       return null;
-    case "relayHost":
-      return relayAccount(host).host();
+    case "relayHost": {
+      const read = relayAccount(host).host();
+      readHost(read);
+      return read;
+    }
     case "relayTicket":
       return relayAccount(host).ticket(text(args, "hostId"));
     case "relaySlackRoute":
@@ -182,6 +202,15 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
   const relay = rustRelayIngress((method, params) => bridge.request(method, params ?? {}));
   /** The loop opened with the relay: its ingress is the relay connections' ingress. */
   let relayOn = false;
+  /** The sign-in the core's relay ingress read when it last opened its socket. */
+  let relayRead: RelayHost | null = null;
+  let dropReconnects: (() => void) | null = null;
+  const serving: Serving = {
+    relay,
+    readHost: (read) => {
+      relayRead = read;
+    },
+  };
   let lastStatus: RustBridgeStatus | null = null;
   // The core runs its requests at the same time: the notes of the agents' work go one after another, so the loop
   // sees them in their order (a turn's start before its end, an approval before its answer).
@@ -203,7 +232,7 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
     const port = text(payload, "port");
     const current = host;
     const answered = current
-      ? answer(current, port, json(payload.args), relay)
+      ? answer(current, port, json(payload.args), serving)
       : Promise.reject(new Error("The messaging service is not open."));
     void answered
       .then(
@@ -259,6 +288,22 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
     ];
   };
 
+  /**
+   * The app's ingress opened again (at start, and when the host's sign-in changes). The core's relay ingress opens
+   * again too when it waits (signed out, no host, unavailable) or read another sign-in than the app has now; a socket
+   * that is up or opening for the same sign-in stays (the app's ingress also opens again when its webhook and GitHub
+   * routes change, which the core's socket does not carry).
+   */
+  const appReconnected = () => {
+    const account = host?.relay;
+    if (!relayOn || !account) return;
+    const now = account.host();
+    const same = relayRead !== null && relayRead.hostId === now.hostId && relayRead.signedIn === now.signedIn;
+    const state = relay.state();
+    if (same && (state === "online" || state === "connecting")) return;
+    relay.reconnect();
+  };
+
   const openLoop = async (opening: MessagingLoopFiles): Promise<boolean> => {
     try {
       const opened = json(await request("messaging:service.open", { ...opening, relay: Boolean(host?.relay) }));
@@ -270,6 +315,9 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
       direct = list(opened.directPlatforms);
       lastStatus = "ready";
       relayOn = opened.relay === true;
+      relayRead = null;
+      dropReconnects?.();
+      dropReconnects = relayOn ? (host?.relay?.onReconnect?.(appReconnected) ?? null) : null;
       if (relayOn) await relay.opened();
       else relay.closed();
       return true;
@@ -313,6 +361,9 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
         files = null;
         lives.clear();
         relayOn = false;
+        relayRead = null;
+        dropReconnects?.();
+        dropReconnects = null;
         relay.closed();
         for (const drop of unsubscribe.splice(0)) drop();
       }

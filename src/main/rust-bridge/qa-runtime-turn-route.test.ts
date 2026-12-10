@@ -6,8 +6,8 @@
 // (the behavior with the flag off) and fails today.
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import type { AgentClient } from "../../backend/agent-client";
 import { RustTurnRoute } from "../../backend/agent/rust-turn-route";
+import type { AgentClient } from "../../backend/agent-client";
 import type { EngineReply, HostScopeHandler, TurnProbe, TurnsChanged } from "./runtime";
 
 type Reply = EngineReply & { probe?: TurnProbe | null };
@@ -74,7 +74,9 @@ function fakeTs(values: Record<string, unknown> = {}) {
           calls.push({ method: key, args });
           if (effects.has(key)) return Effect.void;
           const value = answers[key];
-          return typeof value === "function" ? (value as (...a: unknown[]) => unknown)(...args) : value;
+          if (typeof value === "function") return (value as (...a: unknown[]) => unknown)(...args);
+          // A fresh array per call, as the real loop returns (the route appends its own entries to it).
+          return Array.isArray(value) ? [...value] : value;
         };
       },
     },
@@ -109,7 +111,8 @@ function engineModel() {
   return (notification: Notification, clientId: string): Reply => {
     const p = notification.params;
     const turnId = (p.turn as { id?: string } | undefined)?.id ?? (p.turnId as string | undefined);
-    if (notification.method === "turn/started" && turnId) running[turnId] = { agentId: "a", threadId: "thr-a", clientId, startedAt: 100 };
+    if (notification.method === "turn/started" && turnId)
+      running[turnId] = { agentId: "a", threadId: "thr-a", clientId, startedAt: 100 };
     if (notification.method === "turn/completed" && turnId) delete running[turnId];
     if (notification.method === "codebot/background-work") {
       if (p.running === true) waiting[p.threadId as string] = { agentId: "a", clientId, since: 100 };
@@ -159,9 +162,15 @@ async function timedOutRoute() {
         const notification = params.notification as Notification;
         requests.push(notification.method);
         if (notification.method === "turn/completed")
-          throw Object.assign(new Error("runtime:turns.handleNotification took longer than 30000 ms."), { name: "RustBridgeTimeoutError" });
+          throw Object.assign(new Error("runtime:turns.handleNotification took longer than 30000 ms."), {
+            name: "RustBridgeTimeoutError",
+          });
         const source = params.source as { id: string };
-        return { status: "ok", result: null, probe: { running: { t1: { agentId: "a", threadId: "thr-a", clientId: source.id, startedAt: 100 } } } };
+        return {
+          status: "ok",
+          result: null,
+          probe: { running: { t1: { agentId: "a", threadId: "thr-a", clientId: source.id, startedAt: 100 } } },
+        };
       },
     },
   );
@@ -207,7 +216,6 @@ describe("QA-RT RustTurnRoute: an engine request that times out", () => {
     await expect(hostCall("mailbox.markTerminal", ["a", ["d1"], "completed", null])).rejects.toThrow();
     expect(marked).toEqual([]);
   });
-
 });
 
 describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
@@ -233,10 +241,23 @@ describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
   // the engine's entry replaces the TypeScript loop's entry of the same id. The process exits after the turn ended: the
   // exit event goes to the TypeScript loop, which records `exited`, but the route keeps answering `running`.
   it("QA bug #2: a background process that exits after its Rust turn ended is not shown as running", async () => {
-    const exited = { id: "p1", agentId: "a", threadId: "thr-a", command: "npm run dev", status: "exited", startedAt: "2026-12-09T10:00:00.000Z" };
+    const exited = {
+      id: "p1",
+      agentId: "a",
+      threadId: "thr-a",
+      command: "npm run dev",
+      status: "exited",
+      startedAt: "2026-12-09T10:00:00.000Z",
+    };
     const { turns } = await route({ backgroundProcesses: [exited] });
     const source = client();
-    const process = (status: string) => ({ id: "p1", threadId: "thr-a", command: "npm run dev", status, startedAt: "2026-12-09T10:00:00.000Z" });
+    const process = (status: string) => ({
+      id: "p1",
+      threadId: "thr-a",
+      command: "npm run dev",
+      status,
+      startedAt: "2026-12-09T10:00:00.000Z",
+    });
     await run(turns, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
     await run(turns, N("codebot/background-process", { threadId: "thr-a", process: process("running") }), source);
     await run(turns, N("turn/completed", { threadId: "thr-a", turn: { id: "t1", status: "completed" } }), source);
@@ -260,5 +281,39 @@ describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
     await run(turns, N("turn/started", { threadId: "thr-unknown", turn: { id: "t1" } }), client());
     expect(engineMethods(requests)).toEqual([]);
     expect(calls.filter((c) => c.method === "handleNotification")).toHaveLength(1);
+  });
+});
+
+describe("QA-RT RustTurnRoute: the size of backgroundWork", () => {
+  /** A route whose engine reports `count` task threads of agent `a` waiting on background work. */
+  async function manyWaiting(count: number) {
+    const waiting = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`task-${i}`, { agentId: "a", clientId: "c1", since: i }]),
+    );
+    const r = fakeRust(() => ({ status: "ok", result: null, probe: { running: {}, waiting } as TurnProbe }));
+    const base = deps() as unknown as { conversation: Record<string, unknown>; hooks: Record<string, unknown> };
+    const d = {
+      ...base,
+      conversation: { ...base.conversation, agentForThread: () => "a", isTaskThread: () => true },
+      hooks: { ...base.hooks, taskForThread: (threadId: string) => threadId },
+    };
+    const turns = new RustTurnRoute({ rust: r.rust, ts: fakeTs().ts, deps: d as never, home: "/home/u" });
+    await turns.ready;
+    await run(turns, N("turn/started", { threadId: "task-0", turn: { id: "t1" } }), client());
+    return turns;
+  }
+
+  // QA bug #11: `TurnLifecycle.backgroundWork` keeps the last `INPUT_LIMITS.agents` (100) entries
+  // (turn-lifecycle.ts:568, `work.slice(-INPUT_LIMITS.agents)`); the route appends every entry of the engine's
+  // `waiting` probe without that limit (rust-turn-route.ts `backgroundWork`).
+  it("QA bug #11: at most 100 entries, the last ones, as the TypeScript loop gives", async () => {
+    const turns = await manyWaiting(101);
+    const work = turns.backgroundWork(new Set(["a"]));
+    expect(work.map((entry) => entry.since)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+  });
+
+  it("100 entries or fewer are all listed", async () => {
+    const turns = await manyWaiting(100);
+    expect(turns.backgroundWork(new Set(["a"]))).toHaveLength(100);
   });
 });

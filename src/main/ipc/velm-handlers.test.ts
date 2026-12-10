@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { IPC_ENDPOINTS, velmOffStatus } from "@codebot/contracts/ipc";
+import { IPC_ENDPOINTS, type VelmSaveFileInput, velmOffStatus } from "@codebot/contracts/ipc";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RustVelmCalls } from "../rust-bridge";
 import { velmIpcHandlers } from "./velm-handlers";
@@ -57,8 +57,20 @@ function fakeApi() {
   return { api, calls };
 }
 
-function register(velm: RustVelmCalls) {
-  const { velm: group } = velmIpcHandlers({ velm, getMainWindow: () => MAIN_WINDOW });
+const EXPORTS = [
+  { name: "Plan.png", mime: "image/png", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
+  { name: "Plan.pdf", mime: "application/pdf", bytes: new TextEncoder().encode("%PDF-1.7\n") },
+  {
+    name: "Plan.svg",
+    mime: "image/svg+xml",
+    bytes: new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>"),
+  },
+  { name: "Plan.csv", mime: "text/csv", bytes: new TextEncoder().encode("Type,Text\nsticky,Çalışma\n") },
+  { name: "Plan.velm", mime: "application/octet-stream", bytes: new Uint8Array([0, 1, 2, 255]) },
+] as const;
+
+function register(velm: RustVelmCalls, saveFile = vi.fn(async (_input: VelmSaveFileInput) => ({ saved: true }))) {
+  const { velm: group } = velmIpcHandlers({ velm, getMainWindow: () => MAIN_WINDOW, saveFile });
   const channels = new Map(Object.entries(IPC_ENDPOINTS.velm).map(([name, endpoint]) => [name, endpoint.channel]));
   for (const [name, bind] of Object.entries(group)) bind(channels.get(name) ?? name);
   const call = (channel: string, payload?: unknown, frame: SenderFrame = MAIN_FRAME, senderId = 1) => {
@@ -66,7 +78,7 @@ function register(velm: RustVelmCalls) {
     if (!listener) throw new Error(`No listener on ${channel}.`);
     return listener({ senderFrame: frame, sender: { id: senderId } }, payload);
   };
-  return { call };
+  return { call, saveFile };
 }
 
 beforeEach(() => registrations.clear());
@@ -82,6 +94,7 @@ describe("velm IPC handlers", () => {
         "velm:new-board",
         "velm:open-board",
         "velm:restart",
+        "velm:save-file",
         "velm:status",
         "velm:take-pending-open",
       ].sort(),
@@ -145,5 +158,50 @@ describe("velm IPC handlers", () => {
     expect(calls).toEqual([]);
     await call("velm:connect-info");
     expect(calls).toEqual([["connectInfo"]]);
+  });
+
+  it("hand each of Velm's five export formats to the save dialog, also while velmd is off", async () => {
+    const { call, saveFile } = register({ api: null, offStatus: OFF });
+    for (const file of EXPORTS) {
+      expect(await call("velm:save-file", { ...file, extra: "dropped" })).toEqual({ saved: true });
+    }
+    expect(saveFile.mock.calls.map(([input]) => input)).toEqual(EXPORTS.map((file) => ({ ...file })));
+    saveFile.mockResolvedValueOnce({ saved: false });
+    expect(await call("velm:save-file", EXPORTS[0])).toEqual({ saved: false });
+  });
+
+  it("refuse a file to save that names a folder, has no usable name or type, or is too large", () => {
+    const { call, saveFile } = register({ api: null, offStatus: OFF });
+    const png = EXPORTS[0];
+    const tooLarge = { byteLength: 512 * 1024 * 1024 + 1 };
+    Object.setPrototypeOf(tooLarge, Uint8Array.prototype);
+    for (const payload of [
+      { ...png, name: "../Plan.png" },
+      { ...png, name: "folder/Plan.png" },
+      { ...png, name: "C:\\Plan.png" },
+      { ...png, name: ".hidden.png" },
+      { ...png, name: "" },
+      { ...png, name: " Plan.png" },
+      { ...png, name: "Plan\u0000.png" },
+      { ...png, name: "CON.png" },
+      { ...png, name: `${"x".repeat(197)}.png` },
+      { ...png, mime: "image/png; charset=x" },
+      { ...png, mime: "" },
+      { ...png, bytes: [1, 2, 3] },
+      { ...png, bytes: new ArrayBuffer(4) },
+      { ...png, bytes: tooLarge },
+      { name: "Plan.png", mime: "image/png" },
+      null,
+    ]) {
+      expect(() => call("velm:save-file", payload)).toThrow("invalid");
+    }
+    expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it("save files only for the main frame of the main window", () => {
+    const { call, saveFile } = register({ api: null, offStatus: OFF });
+    expect(() => call("velm:save-file", EXPORTS[0], VELM_FRAME)).toThrow("outside the main window");
+    expect(() => call("velm:save-file", EXPORTS[0], MAIN_FRAME, 2)).toThrow("outside the main window");
+    expect(saveFile).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@ import { access, realpath, rm } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
-import { createCodeBotLogger, registerSecretValue, toLogValue } from "@codebot/logging";
+import { createCodeBotLogger, type LogValue, registerSecretValue, toLogValue } from "@codebot/logging";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { cliPathEnvironment, cliSpawnTarget, loginSearchPath, windowsRegistryPathFolders } from "../backend/cli";
 import { causeHelpers } from "../backend/effect-boundary";
@@ -17,8 +17,25 @@ import {
 } from "../backend/password-vault";
 import { stopWindowsProcessTree } from "../backend/windows-process-tree";
 import type { BitwardenConnectorRecord, BitwardenConnectorStore } from "./bitwarden-connector-store";
+import {
+  type BitwardenHostApi,
+  type BitwardenHostEvent,
+  type BitwardenHostParams,
+  type BitwardenHostReply,
+  bitwardenHostApi,
+  hasServiceEvents,
+  type MaybeRustCipher,
+  type RustSecretStorage,
+  RustServicesNotRun,
+  type ServicesEventRpc,
+  type ServicesSource,
+  secretStoresFor,
+  wellFormedText,
+} from "./rust-bridge/services";
 
 const logger = createCodeBotLogger("bitwarden-connector");
+/** The logger of `stopWindowsProcessTree`, for its warning from the Rust host. */
+const processTreeLogger = createCodeBotLogger("windows-process-tree");
 const { io: vaultCall } = causeHelpers(PasswordVaultError);
 
 const IDLE_MS = 8 * 60 * 60 * 1000;
@@ -80,7 +97,34 @@ export interface BitwardenHostOptions {
   store: BitwardenConnectorStore;
   dataDirectory: string;
   installCli: ((signal: AbortSignal) => Effect.Effect<string, PasswordVaultError>) | null;
+  /** CODEBOT_RUST_SERVICES: run this host in Rust when Rust can (see `load`). */
+  rust?: BitwardenRustHost | undefined;
 }
+
+/** The same host in Rust (`services:bw.host.*`): the same files, the same CLI. */
+export interface BitwardenRustHost {
+  /** The services connection (`rustServicesClient`); it must give events. */
+  source: ServicesSource;
+  /** The cipher of `store`: its Rust twin reads and writes the record file. */
+  cipher: MaybeRustCipher;
+  host: BitwardenHostParams;
+}
+
+/** The service runs in Rust: the last status Rust sent, with the host that sent it and its number. */
+interface RustHost {
+  api: BitwardenHostApi;
+  storage: RustSecretStorage;
+  instance: string | null;
+  seq: number;
+  status: BitwardenConnectorStatus;
+  /** Stops the events and the watch of the core connection. */
+  stop: () => void;
+}
+
+const sameStatus = (a: BitwardenConnectorStatus, b: BitwardenConnectorStatus) =>
+  a.connected === b.connected && a.connecting === b.connecting && a.serverUrl === b.serverUrl && a.error === b.error;
+
+const ITEM_ID = /^[a-f0-9-]{36}$/iu;
 
 function failure(): PasswordVaultError {
   return new PasswordVaultError({ cause: new Error(sourceText("error.connector.bitwardenFailed")) });
@@ -231,6 +275,7 @@ export class BitwardenConnectorService implements PasswordVault {
   #error: string | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #attempt = 0;
+  #rust: RustHost | null = null;
 
   constructor(
     options: { runCli?: BitwardenCliRunner; findCli?: BitwardenCliFinder; host?: BitwardenHostOptions } = {},
@@ -240,7 +285,34 @@ export class BitwardenConnectorService implements PasswordVault {
     this.#host = options.host ?? null;
   }
 
+  /**
+   * Reads the stored connection. With `host.rust`, the whole service runs in Rust from here on when Rust has the key
+   * of the store's cipher and runs `services:bw.host.load`; otherwise it runs in TypeScript, as without the option.
+   */
   readonly load = Effect.fn("BitwardenConnector.load")(function* (this: BitwardenConnectorService) {
+    const running = this.#rust;
+    if (running) {
+      yield* this.#inRust(running, (api) => api.load()).pipe(
+        Effect.catch(({ cause }) =>
+          Effect.sync(() =>
+            logger.warn("The Bitwarden connection file could not be read.", { cause: toLogValue(cause) }),
+          ),
+        ),
+      );
+      return;
+    }
+    const options = this.#host?.rust;
+    const started = options ? yield* Effect.promise(() => this.#startRust(options)) : null;
+    if (started) {
+      this.#rust = started;
+      return;
+    }
+    yield* this.#loadTypeScript();
+  }).bind(this);
+
+  readonly #loadTypeScript = Effect.fn("BitwardenConnector.loadTypeScript")(function* (
+    this: BitwardenConnectorService,
+  ) {
     const error = yield* this.#host ? this.#host.store.load() : Effect.succeed(null);
     if (error) logger.warn("The Bitwarden connection file could not be read.", { cause: toLogValue(error) });
     const record = this.#host?.store.read();
@@ -248,9 +320,11 @@ export class BitwardenConnectorService implements PasswordVault {
   }).bind(this);
 
   connected(): boolean {
+    if (this.#rust) return this.#rust.status.connected;
     return !this.#connecting && (Boolean(this.#session?.folderId) || Boolean(this.#host?.store.read()));
   }
   status(): BitwardenConnectorStatus {
+    if (this.#rust) return { ...this.#rust.status };
     return {
       connected: this.connected(),
       connecting: this.#connecting !== null,
@@ -264,6 +338,11 @@ export class BitwardenConnectorService implements PasswordVault {
   }
 
   readonly connect = Effect.fn("BitwardenConnector.connect")(function* (this: BitwardenConnectorService, key: string) {
+    const rust = this.#rust;
+    if (rust) {
+      registerSecretValue(key);
+      return { ...(yield* this.#inRust(rust, (api) => api.connect(wellFormedText(key)))).status };
+    }
     yield* this.disconnect();
     const attempt = this.#attempt;
     registerSecretValue(key);
@@ -296,6 +375,16 @@ export class BitwardenConnectorService implements PasswordVault {
       connectedAt: Date.now(),
     };
     registerRecord(record);
+    const rust = this.#rust;
+    if (rust) {
+      const text = {
+        serverUrl: wellFormedText(input.serverUrl),
+        clientId: wellFormedText(input.clientId),
+        clientSecret: wellFormedText(input.clientSecret),
+        masterPassword: wellFormedText(input.masterPassword),
+      };
+      return { ...(yield* this.#inRust(rust, (api) => api.connectWithApiKey(text))).status };
+    }
     const serverUrl = serverAddress(input.serverUrl);
     if (!serverUrl || !record.clientId || !record.clientSecret || !record.masterPassword) {
       this.#error = sourceText("error.connector.bitwardenHostInput");
@@ -340,6 +429,8 @@ export class BitwardenConnectorService implements PasswordVault {
   }).bind(this);
 
   readonly disconnect = Effect.fn("BitwardenConnector.disconnect")(function* (this: BitwardenConnectorService) {
+    const rust = this.#rust;
+    if (rust) return { ...(yield* this.#inRust(rust, (api) => api.disconnect())).status };
     yield* this.#stop();
     this.#error = null;
     yield* Effect.promise(() => Promise.allSettled([...this.#running]));
@@ -353,6 +444,12 @@ export class BitwardenConnectorService implements PasswordVault {
   }).bind(this);
 
   readonly dispose = Effect.fn("BitwardenConnector.dispose")(function* (this: BitwardenConnectorService) {
+    const rust = this.#rust;
+    if (rust) {
+      yield* this.#inRust(rust, (api) => api.dispose()).pipe(Effect.ignore);
+      rust.stop();
+      return;
+    }
     yield* this.#stop();
     yield* Scope.close(this.#scope, Exit.void);
     yield* Effect.tryPromise({ try: () => Promise.allSettled([...this.#running]), catch: failure });
@@ -362,6 +459,8 @@ export class BitwardenConnectorService implements PasswordVault {
     this: BitwardenConnectorService,
     origin: string,
   ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
+    const rust = this.#rust;
+    if (rust) return (yield* this.#inRust(rust, (api) => api.loginsFor<VaultLogin>(wellFormedText(origin)))).value;
     const session = yield* this.#ready();
     if (!session) return null;
     const items = yield* this.#reported(
@@ -391,7 +490,14 @@ export class BitwardenConnectorService implements PasswordVault {
     origin: string,
     kind: "password" | "totp",
   ) {
-    if (!/^[a-f0-9-]{36}$/iu.test(id)) return null;
+    if (!ITEM_ID.test(id)) return null;
+    const rust = this.#rust;
+    if (rust) {
+      const secret = (yield* this.#inRust(rust, (api) => api.secretFor(id, wellFormedText(origin), kind))).value;
+      if (!secret) return null;
+      registerSecretValue(secret, { allowShort: true });
+      return secret;
+    }
     const session = yield* this.#ready();
     if (!session) return null;
     const value = yield* this.#reported(
@@ -598,6 +704,121 @@ export class BitwardenConnectorService implements PasswordVault {
   }
   #emit(): void {
     for (const listener of this.#listeners) listener(this.status());
+  }
+
+  /**
+   * Starts the host in Rust: Rust must have the key of the store's cipher (`secretStoresFor`), the connection must
+   * give events, and `services:bw.host.load` must run. Null: the service runs in TypeScript.
+   */
+  async #startRust(options: BitwardenRustHost): Promise<RustHost | null> {
+    const client = await options.source().catch(() => undefined);
+    const storage = options.cipher.rust;
+    if (!client || !storage || !hasServiceEvents(client)) return null;
+    if (!(await secretStoresFor(async () => client, options.cipher))) return null;
+    const api = bitwardenHostApi(client, storage, options.host);
+    const rust: RustHost = {
+      api,
+      storage,
+      instance: null,
+      seq: -1,
+      status: { connected: false, connecting: false, serverUrl: null, error: null },
+      stop: () => undefined,
+    };
+    const stopEvents = api.onEvent((event) => this.#onRustEvent(rust, event));
+    const stopWatch = this.#watchCore(rust, client);
+    rust.stop = () => {
+      stopEvents();
+      stopWatch();
+    };
+    try {
+      this.#took(rust, await api.load());
+      return rust;
+    } catch (error) {
+      rust.stop();
+      if (!(error instanceof RustServicesNotRun))
+        logger.warn("The Bitwarden connection could not start in Rust, so it runs in TypeScript.", {
+          cause: toLogValue(error),
+        });
+      return null;
+    }
+  }
+
+  /**
+   * Watches the core connection, when it gives its state. After a restart the Rust process has no host: the status
+   * call makes it again from the record file (a session from a key is gone), and the app sees the new status. When
+   * the core fails for good, the service goes on in TypeScript with the same record file.
+   */
+  #watchCore(rust: RustHost, client: ServicesEventRpc): () => void {
+    if (!client.onStatus) return () => undefined;
+    let restarted = false;
+    return client.onStatus((state) => {
+      if (state === "restarting") restarted = true;
+      else if (state === "ready" && restarted) {
+        restarted = false;
+        void Effect.runPromise(Effect.ignore(this.#inRust(rust, (api) => api.status())));
+      } else if (state === "failed" && this.#rust === rust) {
+        rust.stop();
+        this.#rust = null;
+        logger.warn("The Rust core stopped, so the Bitwarden connection runs in TypeScript.");
+        void Effect.runPromise(Effect.ignore(this.#loadTypeScript())).then(() => this.#emit());
+      }
+    });
+  }
+
+  /** A Rust call. A call that did not run (the core is gone or busy) fails like a failed CLI run, with a warning. */
+  #inRust<A>(
+    rust: RustHost,
+    run: (api: BitwardenHostApi) => Promise<BitwardenHostReply<A>>,
+  ): Effect.Effect<BitwardenHostReply<A>, PasswordVaultError> {
+    return Effect.tryPromise({
+      try: () => run(rust.api),
+      catch: (error) => {
+        if (!(error instanceof RustServicesNotRun)) return new PasswordVaultError({ cause: error });
+        logger.warn("The Rust services did not run a Bitwarden call.", { cause: toLogValue(error) });
+        return failure();
+      },
+    }).pipe(
+      Effect.tap((reply) =>
+        Effect.sync(() => {
+          if (this.#took(rust, reply) && this.#rust === rust) this.#emit();
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Keeps a status unless a newer one of the same host came first (`seq`). The status of a new host (the core
+   * restarted) always counts: gives true when it changed the status that the app saw.
+   */
+  #took(rust: RustHost, next: { instance: string; seq: number; status: BitwardenConnectorStatus }): boolean {
+    const renewed = next.instance !== rust.instance;
+    if (!renewed && next.seq < rust.seq) return false;
+    const changed = renewed && rust.instance !== null && !sameStatus(rust.status, next.status);
+    rust.instance = next.instance;
+    rust.seq = next.seq;
+    rust.status = next.status;
+    return changed;
+  }
+
+  #onRustEvent(rust: RustHost, event: BitwardenHostEvent): void {
+    if (this.#rust !== null && this.#rust !== rust) return;
+    if (event.kind === "changed") {
+      if (event.instance === rust.instance && event.seq < rust.seq) return;
+      this.#took(rust, event);
+      for (const listener of this.#listeners) listener({ ...event.status });
+      return;
+    }
+    if (event.kind === "keyFileMade") {
+      rust.storage.keyFileMade(event.reason);
+      return;
+    }
+    const log = event.scope === "windows-process-tree" ? processTreeLogger : logger;
+    const context: Record<string, LogValue> = {};
+    for (const [name, value] of Object.entries(event.fields ?? {})) context[name] = toLogValue(value);
+    if (event.cause !== null) context.cause = toLogValue(new Error(event.cause));
+    const write = event.level === "info" ? log.info.bind(log) : log.warn.bind(log);
+    if (Object.keys(context).length > 0) write(event.message, context);
+    else write(event.message);
   }
 }
 

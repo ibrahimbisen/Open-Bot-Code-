@@ -93,11 +93,21 @@ describe("rustRelayIngress", () => {
     ingress.apply({ type: "ingress", change: "state", version: 1, snapshot: snapshot("no_host") });
     expect(ingress.state()).toBe("online");
     stopGuilds();
-    ingress.apply({ type: "ingress", change: "discordRoutes", version: 3, snapshot: snapshot("online", { discordRoutes: ["G3"] }) });
+    ingress.apply({
+      type: "ingress",
+      change: "discordRoutes",
+      version: 3,
+      snapshot: snapshot("online", { discordRoutes: ["G3"] }),
+    });
     expect(order.filter((entry) => entry.startsWith("guilds"))).toEqual(["guilds G1,G2"]);
     // A listener that comes later hears the linked routes at once.
     const late = vi.fn();
-    ingress.apply({ type: "ingress", change: "ready", version: 4, snapshot: snapshot("online", { slackRoutes: ["T2"] }) });
+    ingress.apply({
+      type: "ingress",
+      change: "ready",
+      version: 4,
+      snapshot: snapshot("online", { slackRoutes: ["T2"] }),
+    });
     ingress.onLinkedRoutes("slack", late);
     expect(late).toHaveBeenCalledWith(new Set(["T2"]));
     ingress.closed();
@@ -127,7 +137,9 @@ describe("rustRelayIngress", () => {
     await settle();
     expect(core.methods()).toEqual([]);
     await ingress.opened();
-    await vi.waitFor(() => expect(core.calls).toContainEqual(["messaging:service.ingressAcquire", { platform: "telegram" }]));
+    await vi.waitFor(() =>
+      expect(core.calls).toContainEqual(["messaging:service.ingressAcquire", { platform: "telegram" }]),
+    );
     core.hold();
     const quick = ingress.acquire("slack");
     quick();
@@ -170,7 +182,10 @@ describe("rustRelayIngress", () => {
       botId: "12",
       username: "codebot_bot",
     });
-    expect(core.calls.at(-1)).toEqual(["messaging:service.ingressTelegram", { botId: "12", method: "getMe", params: {} }]);
+    expect(core.calls.at(-1)).toEqual([
+      "messaging:service.ingressTelegram",
+      { botId: "12", method: "getMe", params: {} },
+    ]);
     const refused = await Effect.runPromise(
       Effect.flip(ingress.telegram.call("12", "sendMessage", { chat_id: -100, text: "hi" } as never)),
     );
@@ -212,7 +227,7 @@ describe("rustRelayIngress", () => {
     const unknownGuild = await Effect.runPromise(Effect.flip(ingress.discord(member, (value) => value)));
     expect((unknownGuild.cause as DiscordApiError).code).toBe("unknown_guild");
     ingress.reconnect();
-    expect(core.methods().at(-1)).toBe("messaging:service.ingressReconnect");
+    await vi.waitFor(() => expect(core.methods().at(-1)).toBe("messaging:service.ingressReconnect"));
     // Closed: the calls fail as the relay's do, and the core is not asked.
     ingress.closed();
     const asked = core.calls.length;
@@ -222,7 +237,73 @@ describe("rustRelayIngress", () => {
     const discordClosed = await Effect.runPromise(Effect.flip(ingress.discord(roles, (value) => value)));
     expect((discordClosed.cause as DiscordApiError).code).toBe("unavailable");
     ingress.reconnect();
+    await settle();
     expect(core.calls).toHaveLength(asked);
+  });
+
+  it("shows no stale online state while a hold is on its way, and sends later calls after it", async () => {
+    const answers = [
+      // A new platform: the core closed the socket to open it again with the new ticket.
+      { holdId: 1, version: 4, snapshot: snapshot("unavailable") },
+      // A platform the socket has: nothing changed.
+      { holdId: 2, version: 5, snapshot: snapshot("online", { telegram: true }) },
+    ];
+    const core = fakeCore({
+      "messaging:service.ingress": () => ({ version: 3, snapshot: snapshot("online", { telegram: true }) }),
+      "messaging:service.ingressAcquire": () => {
+        const answer = answers.shift();
+        if (!answer) throw new Error("The relay ingress is not open.");
+        return answer;
+      },
+      "messaging:service.ingressTelegram": () => ({ messageId: 9 }),
+    });
+    const ingress = rustRelayIngress(core.request);
+    await ingress.opened();
+    const states: IngressState[] = [];
+    ingress.onState((state) => states.push(state));
+    expect(ingress.state()).toBe("online");
+    expect(ingress.telegram.available()).toBe(true);
+
+    core.hold();
+    const first = ingress.acquire("telegram");
+    // As the TypeScript ingress after `acquire`: not online, and Telegram waits.
+    expect(ingress.state()).toBe("connecting");
+    expect(ingress.telegram.available()).toBe(false);
+    const call = Effect.runPromise(ingress.telegram.call("12", "getMe", {}));
+    ingress.reconnect();
+    await settle();
+    // The call and the reconnect wait for the hold's answer: they reach the socket it opens.
+    expect(core.methods()).toEqual(["messaging:service.ingress", "messaging:service.ingressAcquire"]);
+    core.answer();
+    expect(await call).toEqual({ messageId: 9 });
+    await vi.waitFor(() =>
+      expect(core.methods().slice(2).sort()).toEqual([
+        "messaging:service.ingressReconnect",
+        "messaging:service.ingressTelegram",
+      ]),
+    );
+    expect(ingress.state()).toBe("unavailable");
+    ingress.apply({ type: "ingress", change: "state", version: 5, snapshot: snapshot("online", { telegram: true }) });
+    expect(ingress.telegram.available()).toBe(true);
+
+    // A hold the socket has already: online again once the core answered.
+    core.hold();
+    const second = ingress.acquire("telegram");
+    expect(ingress.state()).toBe("connecting");
+    core.answer();
+    await vi.waitFor(() => expect(ingress.state()).toBe("online"));
+    // A failed hold does not leave the state hidden.
+    const third = ingress.acquire("slack");
+    expect(ingress.state()).toBe("connecting");
+    await vi.waitFor(() => expect(ingress.state()).toBe("online"));
+    expect(states).toEqual(["connecting", "unavailable", "online", "connecting", "online", "connecting", "online"]);
+    for (const release of [first, second, third]) release();
+    await vi.waitFor(() =>
+      expect(core.calls.filter(([method]) => method === "messaging:service.ingressRelease")).toEqual([
+        ["messaging:service.ingressRelease", { holdId: 1 }],
+        ["messaging:service.ingressRelease", { holdId: 2 }],
+      ]),
+    );
   });
 
   it("hands deliveries to the handler and answers 503 without one", async () => {
@@ -255,9 +336,13 @@ describe("relay deliveries between the app and the core", () => {
     for (const delivery of deliveries) expect(deliveryFromCore(deliveryForCore(delivery))).toEqual(delivery);
     // A body that is a view into a larger buffer keeps only its own bytes.
     const shared = Buffer.from("xx{}yy");
-    expect(
-      deliveryForCore({ platform: "telegram", botId: "1", body: shared.subarray(2, 4), linked: false }),
-    ).toEqual({ platform: "telegram", botId: "1", bodyBase64: "e30=", linked: false, queued: false });
+    expect(deliveryForCore({ platform: "telegram", botId: "1", body: shared.subarray(2, 4), linked: false })).toEqual({
+      platform: "telegram",
+      botId: "1",
+      bodyBase64: "e30=",
+      linked: false,
+      queued: false,
+    });
     expect(() => deliveryFromCore({ platform: "whatsapp" })).toThrow();
   });
 

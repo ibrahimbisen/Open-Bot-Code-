@@ -386,7 +386,10 @@ describe("rustMessagingLoop", () => {
 function fakeAccount() {
   const account: MessagingRelayAccount = {
     host: vi.fn(() => ({ hostId: "h1", signedIn: true })),
-    ticket: vi.fn(async (hostId: string) => ({ ticket: `ticket-${hostId}`, signalUrl: "wss://signal.example/v1/signal" })),
+    ticket: vi.fn(async (hostId: string) => ({
+      ticket: `ticket-${hostId}`,
+      signalUrl: "wss://signal.example/v1/signal",
+    })),
     slackRoute: vi.fn(async () => ({ ticket: "slack-ticket", ids: ["T1"] })),
     discordRoute: vi.fn(async () => "discord-ticket"),
     telegramRoute: vi.fn(async () => null),
@@ -395,6 +398,7 @@ function fakeAccount() {
       sealed === "good" ? { type: "slack-delivery", version: 1 } : null,
     ),
     resolveProxy: vi.fn(async () => "PROXY proxy.example:8080; DIRECT"),
+    onReconnect: vi.fn(() => vi.fn()),
   };
   return account;
 }
@@ -475,6 +479,41 @@ describe("rustMessagingLoop with the relay ingress", () => {
     await loop.stop();
   });
 
+  it("opens the core's relay again when the app's ingress does and the core's waits or read another sign-in", async () => {
+    const { fake, account, loop } = await openedWithRelay();
+    if (!account.onReconnect) throw new Error("The fake account takes reconnect listeners.");
+    const subscribe = vi.mocked(account.onReconnect);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    const appReconnected = subscribe.mock.calls[0]?.[0] as () => void;
+    const reconnects = () => fake.methods().filter((method) => method === "messaging:service.ingressReconnect");
+    // The core's socket opens: it reads the sign-in.
+    fake.emit({ type: "call", callId: 1, port: "relayHost", args: {} });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(1));
+    // Up for the same sign-in (the app's socket opened again for its webhook routes): it stays.
+    appReconnected();
+    await settle();
+    expect(reconnects()).toHaveLength(0);
+    // Waiting for a host: it opens again at once.
+    fake.emit({ type: "ingress", change: "state", version: 3, snapshot: { ...ONLINE, state: "no_host" } });
+    appReconnected();
+    await vi.waitFor(() => expect(reconnects()).toHaveLength(1));
+    // Up again, then the sign-in changes: it opens again with the new one.
+    fake.emit({ type: "ingress", change: "state", version: 4, snapshot: ONLINE });
+    appReconnected();
+    await settle();
+    expect(reconnects()).toHaveLength(1);
+    vi.mocked(account.host).mockReturnValue({ hostId: "h1", signedIn: false });
+    appReconnected();
+    await vi.waitFor(() => expect(reconnects()).toHaveLength(2));
+    // Stopped: the app's ingress no longer tells it.
+    const drop = subscribe.mock.results[0]?.value as ReturnType<typeof vi.fn>;
+    await loop.stop();
+    expect(drop).toHaveBeenCalledTimes(1);
+    appReconnected();
+    await settle();
+    expect(reconnects()).toHaveLength(2);
+  });
+
   it("refuses the relay ports without a relay account", async () => {
     const { fake, loop } = await opened();
     fake.emit({ type: "call", callId: 1, port: "relayTicket", args: { hostId: "h1" } });
@@ -512,7 +551,13 @@ describe("rustMessagingLoop with the relay ingress", () => {
       port: "ingressDeliver",
       args: {
         workspaceId: "-100",
-        delivery: { platform: "telegram", botId: "12", bodyBase64: update.toString("base64"), linked: true, queued: true },
+        delivery: {
+          platform: "telegram",
+          botId: "12",
+          bodyBase64: update.toString("base64"),
+          linked: true,
+          queued: true,
+        },
       },
     });
     fake.emit({
@@ -528,7 +573,10 @@ describe("rustMessagingLoop with the relay ingress", () => {
     // A failed delivery is 503, as the TypeScript ingress answers.
     expect(answers.get(4)).toEqual({ status: 503 });
     expect(seen).toEqual([
-      ["T1", { platform: "slack", kind: "events", retryNum: null, body: new Uint8Array(Buffer.from("{}")), queued: false }],
+      [
+        "T1",
+        { platform: "slack", kind: "events", retryNum: null, body: new Uint8Array(Buffer.from("{}")), queued: false },
+      ],
       ["-100", { platform: "telegram", botId: "12", body: new Uint8Array(update), linked: true, queued: true }],
       ["G1", { platform: "discord", delivery: { kind: "removed" }, queued: false }],
     ]);

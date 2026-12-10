@@ -305,8 +305,6 @@ export function withClaudeHostListings<Factory extends object>(createQuery: Fact
 }
 
 export interface RustClaudeFactoryOptions {
-  readonly fallback?: (params: RustClaudeQueryParams) => RustClaudeQuery;
-  readonly shouldFallback?: (params: RustClaudeQueryParams) => boolean;
   readonly onDiagnostic?: (message: string, queryId: string) => void;
 }
 
@@ -601,8 +599,6 @@ export function createRustClaudeQueryFactory(
   });
 
   const factory = (params: RustClaudeQueryParams): RustClaudeQuery => {
-    if (factoryOptions.fallback && (factoryOptions.shouldFallback?.(params) ?? false))
-      return factoryOptions.fallback(params);
     const queryId = randomUUID();
     const messages = new AsyncQueue<Dict>();
     let entry: Live | undefined;

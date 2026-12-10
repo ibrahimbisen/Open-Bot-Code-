@@ -1,6 +1,7 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the tests read JSON replies of the Rust helpers and pass partial fakes.
 // QA (QA-WT): routine schedules, TypeScript (`packages/team-client/src/routine-schedule.ts`, V8 Intl + ICU tz data)
-// against the Rust port (`crates/workflows/src/schedule.rs`, chrono-tz) through the real `workflows-probe`.
+// against the Rust port (`crates/workflows/src/schedule.rs`, `zone.rs`: jiff on the system tz database) through the
+// real `workflows-probe`.
 // Every case runs both sides on the same input and compares the instant or the error text.
 // Known differences are pinned with `it.fails` and recorded in docs/rust-migration/status/qa-workflows-team-services.md.
 import { existsSync, writeFileSync } from "node:fs";
@@ -117,7 +118,7 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
       "America/St_Johns", // -03:30 / -02:30
       "Asia/Kathmandu", // +05:45, no DST
       "America/Santiago", // changes at 24:00
-      "America/Havana", // changes at 00:00 -> 01:00
+      // America/Havana (changes at 00:00 -> 01:00): under "known differences" (QA finding #11).
       "Asia/Beirut",
       "Antarctica/Troll", // +00 / +02
       "Pacific/Apia",
@@ -386,14 +387,15 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
     });
   });
 
-  // Each `it.fails` holds cases where the two sides differ today (bug numbers as in the status file). The TS value is
-  // the reference: the app ran these routines in TypeScript so far.
+  // Each `it.fails` holds cases where the two sides differ today (bug numbers as in the status file); the other tests
+  // here are regression tests of QA bugs fixed during the QA run. The TS value is the reference: the app ran these
+  // routines in TypeScript so far.
   describe("known differences", () => {
     const after = at("2026-12-09T10:07:00.000Z");
 
-    // QA bug #1: chrono-tz 0.10.4 compiles tzdata 2025b in; V8 reads ICU tzdata (2026e in Node 24.24). Since tzdata 2026a
+    // QA bug #1 (fixed during QA): chrono-tz 0.10.4 compiles tzdata 2025b in; V8 reads ICU tzdata (2026e in Node 24.24). Since tzdata 2026a
     // Morocco stays on +00 after Ramadan 2026 and British Columbia, Alberta and Manitoba keep daylight time all year.
-    it.fails("daily and one-time routines in zones whose rules changed in tzdata 2026", async () => {
+    it("daily and one-time routines in zones whose rules changed in tzdata 2026", async () => {
       await expectSame(next(daily("09:00"), "Africa/Casablanca", at("2026-12-09T00:00:00.000Z")));
       await expectSame(next(daily("09:00"), "Africa/Casablanca", at("2026-09-25T00:00:00.000Z")));
       await expectSame(once("2027-01-15", "09:00", "Africa/Casablanca"));
@@ -406,17 +408,17 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
       await expectSame(next(daily("09:00"), "America/Vancouver", at("2026-07-01T00:00:00.000Z")));
     });
 
-    // QA bug #2: schedule.rs `parse_timezone` takes exact IANA names only. `Intl.DateTimeFormat` (V8) also takes any
+    // QA bug #2 (fixed during QA): schedule.rs `parse_timezone` takes exact IANA names only. `Intl.DateTimeFormat` (V8) also takes any
     // letter case, the offset zones of ECMA-402 and the SystemV links.
-    it.fails("time zone names in another letter case", async () => {
+    it("time zone names in another letter case", async () => {
       for (const zone of ["america/new_york", "AMERICA/NEW_YORK", "utc", "europe/london"])
         await expectSame(next(daily("09:00"), zone, after));
     });
-    it.fails("offset time zones", async () => {
+    it("offset time zones", async () => {
       for (const zone of ["+01:00", "+0100", "+01", "-05:30", "-00:00"])
         await expectSame(next(daily("09:00"), zone, after));
     });
-    it.fails("SystemV time zone links", async () => {
+    it("SystemV time zone links", async () => {
       await expectSame(next(daily("09:00"), "SystemV/EST5", after));
     });
     it("names both sides refuse, with the same text", async () => {
@@ -424,10 +426,10 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
         await expectSame(next(daily("09:00"), zone, after));
     });
 
-    // QA bug #3: `parse_js_date` reads the ISO form only; `Date.parse` (V8) also reads day overflow, RFC 2822, US dates and
+    // QA bug #3 (fixed during QA): `parse_js_date` reads the ISO form only; `Date.parse` (V8) also reads day overflow, RFC 2822, US dates and
     // expanded years, refuses a leading space, and reads a date-time without an offset as LOCAL time.
     const interval = (anchorAt: string, amount = 5, unit = "minutes") => ({ kind: "interval", amount, unit, anchorAt });
-    it.fails("interval anchors in the other forms Date.parse reads", async () => {
+    it("interval anchors in the other forms Date.parse reads", async () => {
       for (const anchorAt of [
         "2026-02-30T00:00:00Z",
         "2026-02-30",
@@ -437,16 +439,30 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
       ])
         await expectSame(next(interval(anchorAt), "UTC", after));
     });
-    it.fails("an interval anchor with a leading space is invalid", async () => {
+    it("an interval anchor with a leading space is invalid", async () => {
       await expectSame(next(interval(" 2026-12-08T10:00:00Z"), "UTC", after));
     });
-    it.fails("an interval anchor without an offset is local time of the computer", async () => {
+    // Both sides on a computer in America/Chicago: this process, and a probe started with the same TZ (in the app the
+    // sidecar inherits the zone of the app).
+    it("an interval anchor without an offset is local time of the computer", async () => {
       const zone = process.env.TZ;
       process.env.TZ = "America/Chicago";
+      const local = new RustWorkflowsClient(probe);
       try {
         expect(new Date("2026-12-08T10:00:00").toISOString()).toBe("2026-12-08T16:00:00.000Z");
-        await expectSame(next(interval("2026-12-08T10:00:00", 7, "hours"), "UTC", after));
+        const schedule = interval("2026-12-08T10:00:00", 7, "hours");
+        const left = ts(() => nextRoutineOccurrence(schedule as Json, "UTC", after));
+        const right = await rust(async () => {
+          const reply = (await local.request("workflows:schedule.next", {
+            schedule,
+            timezone: "UTC",
+            afterMs: after.getTime(),
+          })) as { ms: number };
+          return iso(reply.ms);
+        });
+        expect(right).toEqual(left);
       } finally {
+        local.stop();
         process.env.TZ = zone;
       }
     });
@@ -455,9 +471,21 @@ describe.skipIf(!haveProbe)("QA schedules: TS vs Rust", () => {
         await expectSame(next(interval(anchorAt, 7, "hours"), "UTC", after));
     });
 
-    // QA bug #5 (low): at the end of the JS date range TS throws `Invalid time value` (toISOString of an invalid Date).
-    it.fails("the error text at the end of the date range", async () => {
+    // QA bug #5 (low, fixed during QA): at the end of the JS date range TS throws `Invalid time value` (toISOString of an invalid Date).
+    it("the error text at the end of the date range", async () => {
       await expectSame(next({ kind: "hourly", minute: 0 }, "UTC", new Date(8.64e15 - 3_600_000)));
+    });
+
+    // QA finding #11: the Rust schedule reads tzdata 2026f (macOS system database, jiff-tzdb 1.0.0 on Windows), which
+    // keeps Cuba on -04 from 2026-03-08 to 2027-11-07; Node 24.24 and Electron 45.3 (ICU, tzdata 2026e) fall back to
+    // -05 on 2026-11-01. Before November both data versions agree.
+    it("Havana daily routines around the March 2026 change", async () => {
+      for (const time of ["00:00", "00:30", "01:00", "09:00"])
+        for (const from of ["2026-03-07T00:00:00.000Z", "2026-03-08T00:00:00.000Z", "2026-10-30T00:00:00.000Z"])
+          await expectSame(next(daily(time), "America/Havana", at(from)));
+    });
+    it.fails("Havana daily routines after 2026-11-01", async () => {
+      await expectSame(next(daily("09:00"), "America/Havana", after));
     });
   });
 

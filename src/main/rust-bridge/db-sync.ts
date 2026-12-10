@@ -7,12 +7,20 @@
 // blocks with `Atomics.wait` on a small SharedArrayBuffer counter until the worker has posted a reply, and takes it
 // with `receiveMessageOnPort` (the `synckit` technique). A reply has no size limit. Every request carries an id, and
 // the caller takes only the reply with its own id: the late reply of a call that timed out is dropped. The caller waits
-// at most `timeoutMs`.
+// at most `timeoutMs`. Reply lines end at "\n" only (node:readline would also end one at U+2028 and U+2029, which
+// serde_json writes raw).
+//
+// Start: the worker runs without the app's `execArgv` (a debugger flag such as `--inspect-brk` would keep it waiting
+// for a debugger forever). A call waits at most `WORKER_START_MS` for the worker; one that never starts makes every
+// call fail at once instead of holding up the thread. `callAsync` (used for `db:init` at start-up) waits without
+// blocking the thread.
 //
 // The worker restarts a helper that died (crash, killed): the requests it had are answered "The database helper
 // stopped." (their writes may or may not have happened), and the next request starts a new helper, which first gets
 // the last `db:init` again. At most `RESTART_LIMIT` restarts in `RESTART_WINDOW_MS`; after that every call fails with
-// `HELPER_GONE`, and `onGone` (db-startup.ts) moves the areas back to TypeScript (same database file).
+// `HELPER_GONE` and `onGone` runs (db-startup.ts logs it). A call that times out stops the helper it went to (it is
+// not used again); the next call gets a new one. A second time-out stops the database helper for good, so a stuck
+// helper costs the thread at most two time-outs.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { MessageChannel, receiveMessageOnPort, Worker } from "node:worker_threads";
@@ -20,19 +28,30 @@ import { RustBridgeRpcError } from "./client";
 
 const RESTART_LIMIT = 5;
 const RESTART_WINDOW_MS = 60_000;
+/** How long a call waits for the worker thread to run at all. */
+const WORKER_START_MS = 5_000;
 /** The text of a call that failed because the helper is gone for good (no more restarts). */
 export const HELPER_GONE = "The database helper stopped and is not restarted any more.";
+/** The text of a call made after the worker thread did not start. */
+export const WORKER_NOT_STARTED = "The database helper did not start (its worker thread is not running).";
+/** The text of a call made after the second time-out. */
+export const HELPER_TIMED_OUT = "The database helper did not answer twice and is not used any more.";
+
+/** Slots of the shared Int32Array: the reply counter, and the worker state (0 starting, 1 running). */
+const REPLIES = 0;
+const WORKER = 1;
 
 const WORKER_SOURCE = `
 const { workerData } = require("node:worker_threads");
 const { spawn } = require("node:child_process");
-const { createInterface } = require("node:readline");
 const signal = new Int32Array(workerData.shared);
 const port = workerData.port;
+Atomics.store(signal, ${WORKER}, 1);
+Atomics.notify(signal, ${WORKER});
 function deliver(id, line) {
   port.postMessage({ id, line });
-  Atomics.add(signal, 0, 1);
-  Atomics.notify(signal, 0);
+  Atomics.add(signal, ${REPLIES}, 1);
+  Atomics.notify(signal, ${REPLIES});
 }
 function failure(id, message) {
   deliver(id, JSON.stringify({ id, error: { code: -32603, message } }));
@@ -48,6 +67,21 @@ function idOf(line) {
     return undefined;
   }
 }
+// Lines end at "\\n" only (bytes; "\\n" is never inside a UTF-8 sequence).
+function onLines(stream, onLine) {
+  let pending = [];
+  stream.on("data", (chunk) => {
+    let start = 0;
+    for (let at = chunk.indexOf(10); at !== -1; at = chunk.indexOf(10, start)) {
+      pending.push(chunk.subarray(start, at));
+      const line = Buffer.concat(pending).toString("utf8");
+      pending = [];
+      start = at + 1;
+      onLine(line.endsWith("\\r") ? line.slice(0, -1) : line);
+    }
+    if (start < chunk.length) pending.push(chunk.subarray(start));
+  });
+}
 let current = null;
 let started = 0;
 let restarts = [];
@@ -61,7 +95,7 @@ function start() {
   });
   const state = { helper, waiting: new Set(), alive: true };
   helper.stdin.on("error", () => {});
-  createInterface({ input: helper.stdout, crlfDelay: Infinity }).on("line", (line) => {
+  onLines(helper.stdout, (line) => {
     const id = idOf(line);
     if (id === undefined || id === null) return;
     if (typeof id === "string" && id.startsWith("restart:")) return;
@@ -89,6 +123,17 @@ port.on("message", (message) => {
   if (message.stop) {
     if (current) current.helper.kill();
     process.exit(0);
+  }
+  // A call timed out: that helper is not used again (its late replies are dropped); the next call starts a new one.
+  if (message.replace) {
+    if (current) {
+      const old = current;
+      current = null;
+      old.alive = false;
+      old.waiting.clear();
+      old.helper.kill();
+    }
+    return;
   }
   if (message.method === "db:init") init = message;
   if (gone) return failure(message.id, gone);
@@ -138,6 +183,8 @@ export function caseLocale(): "tr" | "lt" | "" {
 
 export interface SyncRustDb {
   call<T = unknown>(method: string, params?: unknown): T;
+  /** The same call without blocking the thread (start-up: `db:init` can run migrations and a backup). */
+  callAsync<T = unknown>(method: string, params?: unknown, timeoutMs?: number): Promise<T>;
   close(): void;
 }
 
@@ -146,7 +193,7 @@ export interface SyncRustDbOptions {
   /** Extra environment for the helper (`CODEBOT_USER_DATA`, `CODEBOT_RUST_DB_*`). */
   env?: Record<string, string>;
   timeoutMs?: number;
-  /** Called once, before the failing call throws, when the helper is gone for good (it died more often than allowed). */
+  /** Called once, before the failing call throws, when the helper is gone for good (died or timed out too often). */
   onGone?: () => void;
 }
 
@@ -187,11 +234,13 @@ function decode<T>(line: string, onGone: () => void): T {
 }
 
 export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
-  const shared = new SharedArrayBuffer(4);
+  const shared = new SharedArrayBuffer(8);
   const signal = new Int32Array(shared);
   const { port1: port, port2: workerPort } = new MessageChannel();
   const worker = new Worker(WORKER_SOURCE, {
     eval: true,
+    // Not the app's flags: under `--inspect-brk` a worker would wait for a debugger and never answer.
+    execArgv: [],
     workerData: { shared, port: workerPort, binary: options.binary, env: options.env ?? {} },
     transferList: [workerPort],
   });
@@ -199,33 +248,93 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
   // Nothing listens on this end (replies are taken with `receiveMessageOnPort`): it must not keep the process alive.
   port.unref();
   const timeoutMs = options.timeoutMs ?? 60_000;
+  let gone: string | null = null;
   let goneReported = false;
   const onGone = () => {
     if (goneReported) return;
     goneReported = true;
     options.onGone?.();
   };
+  const stopFor = (why: string) => {
+    gone ??= why;
+    port.postMessage({ stop: true });
+    onGone();
+  };
+  worker.once("exit", () => {
+    gone ??= "The database helper stopped (its worker thread ended).";
+  });
   let nextId = 1;
   let closed = false;
+  let timeouts = 0;
+  const check = () => {
+    if (closed) throw new Error("The database helper is closed.");
+    if (gone !== null) {
+      onGone();
+      throw new RustBridgeRpcError(-32603, gone);
+    }
+  };
+  const post = (method: string, params: unknown): number => {
+    const id = nextId++;
+    const locale = caseLocale();
+    // Serialized here, as before the worker existed: JSON rules for every value (`toJSON`, dropped functions).
+    const line = JSON.stringify({ id, method, params: params ?? null, ...(locale ? { caseLocale: locale } : {}) });
+    port.postMessage({ id, method, line });
+    return id;
+  };
+  /** The reply of `id` if it has arrived (other replies are late ones nobody waits for). */
+  const take = (id: number): { line: string } | undefined => {
+    for (let received = receiveMessageOnPort(port); received; received = receiveMessageOnPort(port)) {
+      const reply = received.message as { id: unknown; line: string };
+      if (reply.id === id) return reply;
+    }
+    return undefined;
+  };
+  const timedOut = (method: string, ms: number): Error => {
+    timeouts += 1;
+    if (timeouts >= 2) stopFor(HELPER_TIMED_OUT);
+    else port.postMessage({ replace: true });
+    return new Error(`The database helper did not answer ${method} in ${ms} ms.`);
+  };
+  const workerRunning = () => Atomics.load(signal, WORKER) === 1;
   return {
     call<T>(method: string, params?: unknown): T {
-      if (closed) throw new Error("The database helper is closed.");
-      const id = nextId++;
-      const locale = caseLocale();
-      // Serialized here, as before the worker existed: JSON rules for every value (`toJSON`, dropped functions).
-      const line = JSON.stringify({ id, method, params: params ?? null, ...(locale ? { caseLocale: locale } : {}) });
-      port.postMessage({ id, method, line });
+      check();
+      if (!workerRunning()) {
+        Atomics.wait(signal, WORKER, 0, WORKER_START_MS);
+        if (!workerRunning()) {
+          stopFor(WORKER_NOT_STARTED);
+          throw new RustBridgeRpcError(-32603, WORKER_NOT_STARTED);
+        }
+      }
+      const id = post(method, params);
       const deadline = Date.now() + timeoutMs;
       for (;;) {
-        const seen = Atomics.load(signal, 0);
-        for (let received = receiveMessageOnPort(port); received; received = receiveMessageOnPort(port)) {
-          const reply = received.message as { id: unknown; line: string };
-          // Any other id is the late reply of a call that timed out: nobody waits for it any more.
-          if (reply.id === id) return decode<T>(reply.line, onGone);
-        }
+        const seen = Atomics.load(signal, REPLIES);
+        const reply = take(id);
+        if (reply) return decode<T>(reply.line, onGone);
         const left = deadline - Date.now();
-        if (left <= 0) throw new Error(`The database helper did not answer ${method} in ${timeoutMs} ms.`);
-        Atomics.wait(signal, 0, seen, left);
+        if (left <= 0) throw timedOut(method, timeoutMs);
+        Atomics.wait(signal, REPLIES, seen, left);
+      }
+    },
+    async callAsync<T>(method: string, params?: unknown, ms = timeoutMs): Promise<T> {
+      check();
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+      const startBy = Date.now() + WORKER_START_MS;
+      while (!workerRunning()) {
+        if (Date.now() >= startBy) {
+          stopFor(WORKER_NOT_STARTED);
+          throw new RustBridgeRpcError(-32603, WORKER_NOT_STARTED);
+        }
+        await pause();
+      }
+      const id = post(method, params);
+      const deadline = Date.now() + ms;
+      for (;;) {
+        const reply = take(id);
+        if (reply) return decode<T>(reply.line, onGone);
+        if (Date.now() >= deadline) throw timedOut(method, ms);
+        await pause();
       }
     },
     close() {

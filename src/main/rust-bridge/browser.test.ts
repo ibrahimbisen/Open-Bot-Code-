@@ -37,7 +37,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   tries.set(method, seen);
   const reply = seen <= 2
     ? { id, ok: false, error: { code: "BUSY", message: "too many running requests" } }
-    : { id, ok: true, result: { method, tries: seen } };
+    : { id, ok: true, result: { method, tries: seen, title: "a\\u2028b\\u2029c" } };
   process.stdout.write(JSON.stringify(reply) + "\\n");
 });
 `,
@@ -45,7 +45,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       chmodSync(script, 0o755);
       const host = new RustBrowserHost(script);
       try {
-        expect(await host.call("tabs")).toEqual({ method: "tabs", tries: 3 });
+        // The title holds U+2028 and U+2029 written raw (as serde_json does): still one reply line.
+        expect(await host.call("tabs")).toEqual({ method: "tabs", tries: 3, title: "a\u2028b\u2029c" });
       } finally {
         host.close();
         rmSync(dir, { recursive: true, force: true });

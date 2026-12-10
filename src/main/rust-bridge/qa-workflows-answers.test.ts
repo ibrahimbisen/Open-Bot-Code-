@@ -313,11 +313,9 @@ describe.skipIf(!existsSync(probe))("QA answers: TS on V8 vs Rust", () => {
       }
     }
     if (process.env.QA_ANSWERS_OUT) writeFileSync(process.env.QA_ANSWERS_OUT, JSON.stringify(rows, null, 1));
-    // QA bug #10: the probe panics on a check whose compared value starts or ends with a non-ASCII character (8 random
-    // checks, 42 check and answer pairs of this seed). Those comparisons are counted here; every other one must match.
-    const stopped = rows.filter((row) => JSON.stringify(row).includes("The workflows helper stopped."));
-    expect(rows.filter((row) => !stopped.includes(row))).toEqual([]);
-    expect(stopped.length).toBe(50); // 0 once QA bug #10 is fixed
+    // Before the fix of QA bug #10, 50 of these comparisons (8 random checks, 42 check and answer pairs) stopped the
+    // probe with a panic; all the others matched.
+    expect(rows).toEqual([]);
   }, 600_000);
 
   it("checks whose values are ASCII (control)", async () => {
@@ -327,10 +325,10 @@ describe.skipIf(!existsSync(probe))("QA answers: TS on V8 vs Rust", () => {
     expect(rows).toEqual([]);
   });
 
-  // QA bug #10: `unquote` (crates/workflows/src/answers.rs) slices `&value[1..value.len() - 1]` before it looks at the
-  // quotes, so a value that starts or ends with a character of more than one UTF-8 byte panics ("byte index is not a
-  // char boundary"). The engine plan reads node checks with it (`plan.rs`), so such a check fails the Rust plan.
-  it.fails("checks whose values start or end with a non-ASCII character", async () => {
+  // QA bug #10 (fixed during QA): `unquote` (crates/workflows/src/answers.rs) sliced `&value[1..value.len() - 1]`
+  // before it looked at the quotes, so a value that starts or ends with a character of more than one UTF-8 byte
+  // panicked ("byte index is not a char boundary"), and the engine plan (`plan.rs`) failed for such a check.
+  it("checks whose values start or end with a non-ASCII character", async () => {
     const rows: unknown[] = [];
     for (const text of ["title = café", "title is ſtraße", "title contains 😀", "title = é", "title = 'x' or pick = ü"])
       await compare("parseCheck", { text }, () => parseWorkflowCheck(text), rows);

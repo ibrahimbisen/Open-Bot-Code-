@@ -6,7 +6,12 @@ import {
   agentProviderCliName,
   agentProviderDescriptor,
 } from "@codebot/contracts/agent-providers";
-import type { InstalledSkill, MarketplaceSkillDetail } from "@codebot/contracts/ipc";
+import type {
+  BitwardenConnectorStatus,
+  BitwardenHostConnectInput,
+  InstalledSkill,
+  MarketplaceSkillDetail,
+} from "@codebot/contracts/ipc";
 import { Effect } from "effect";
 import type { LocalSkillListing } from "../../backend/agent/skill-tools";
 import type { Measurement, MeasureOptions, MeasureTarget } from "../local-model-servers/server-measure";
@@ -38,6 +43,12 @@ const NOT_RUN = -32010;
  */
 export class RustServicesNotRun extends Error {
   override name = "RustServicesNotRun";
+  /** True when the sidecar was not ready or was busy: a later call can run. */
+  readonly transient: boolean;
+  constructor(message: string, transient = false) {
+    super(message);
+    this.transient = transient;
+  }
 }
 
 /**
@@ -47,7 +58,7 @@ export class RustServicesNotRun extends Error {
  */
 export function servicesFailure(error: unknown): unknown {
   if (error instanceof RustBridgeUnavailableError || error instanceof RustBridgeBusyError)
-    return new RustServicesNotRun(error.message);
+    return new RustServicesNotRun(error.message, true);
   if (error instanceof RustBridgeRpcError)
     return error.code === METHOD_NOT_FOUND || error.code === NOT_RUN
       ? new RustServicesNotRun(error.message)
@@ -364,7 +375,7 @@ type KeyFileResult = { keyFileMade?: KeyFileReason | null };
 /** A cipher call: its value, or the error the TypeScript cipher throws (a value, so that it can carry `keyFileMade`). */
 type CipherResult<T> = KeyFileResult & ({ value: T } | { error: string });
 
-function valueOf<T>(result: CipherResult<T>): T {
+function cipherValue<T>(result: CipherResult<T>): T {
   if ("error" in result) throw new Error(result.error);
   return result.value;
 }
@@ -389,14 +400,19 @@ export function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage)
   return {
     /** Gets Electron's key in Rust now (the Keychain prompt shows here); false: Rust cannot, stay on TypeScript. */
     prepare: async () =>
-      (await call<{ value: boolean; reason: string | null }>("services:secretStorage.prepare", {}, SECRET_PREPARE_TIMEOUT_MS))
-        .value,
-    canPersist: async () => valueOf(await call<CipherResult<boolean>>("services:secretStorage.canPersist", {})),
+      (
+        await call<{ value: boolean; reason: string | null }>(
+          "services:secretStorage.prepare",
+          {},
+          SECRET_PREPARE_TIMEOUT_MS,
+        )
+      ).value,
+    canPersist: async () => cipherValue(await call<CipherResult<boolean>>("services:secretStorage.canPersist", {})),
     /** Rejects with the TypeScript cipher's error text when nothing can keep the value. */
     encrypt: async (value: string) =>
-      Buffer.from(valueOf(await call<CipherResult<string>>("services:secretStorage.encrypt", { value })), "base64"),
+      Buffer.from(cipherValue(await call<CipherResult<string>>("services:secretStorage.encrypt", { value })), "base64"),
     decrypt: async (value: Buffer) =>
-      valueOf(
+      cipherValue(
         await call<CipherResult<string>>("services:secretStorage.decrypt", { value: value.toString("base64") }),
       ),
     /** `state` is what the store holds now (a change works on it, not on the file, like the TypeScript store). */
@@ -413,9 +429,10 @@ export function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage)
       write: (kind: ConnectorKind, path: string, record: unknown) =>
         call<KeyFileResult>("services:connectors.write", { kind, path, record }).then(() => undefined),
       clear: (kind: ConnectorKind, path: string) =>
-        client
-          .request("services:connectors.clear", { kind, path }, { timeoutMs: SECRET_TIMEOUT_MS })
-          .then(() => undefined, (error: unknown) => Promise.reject(servicesFailure(error))),
+        client.request("services:connectors.clear", { kind, path }, { timeoutMs: SECRET_TIMEOUT_MS }).then(
+          () => undefined,
+          (error: unknown) => Promise.reject(servicesFailure(error)),
+        ),
     },
   };
 }
@@ -424,8 +441,16 @@ export type SecretStoresApi = ReturnType<typeof secretStoresApi>;
 
 const prepared = new WeakMap<object, Promise<boolean>>();
 
-// biome-ignore lint/suspicious/noMisleadingCharacterClass: the class is meant to find lone surrogate code units.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const LONE_SURROGATES = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * `value.toWellFormed()`: each lone surrogate becomes U+FFFD. Node and Electron do the same when they give a string to
+ * a child process or to `safeStorage`, so the bytes stay the same; Rust strings cannot hold a lone surrogate.
+ */
+export function wellFormedText(value: string): string {
+  return value.replace(LONE_SURROGATES, "\uFFFD");
+}
 
 /** True when every string in `value` (deeply) is well formed: Rust strings cannot hold a lone surrogate. */
 export function wellFormed(value: unknown): boolean {
@@ -450,7 +475,11 @@ export async function secretStoresFor(
   const api = secretStoresApi(client, storage);
   let ready = prepared.get(storage.link);
   if (!ready) {
-    ready = api.prepare().catch(() => false);
+    ready = api.prepare().catch((error: unknown) => {
+      // The sidecar was not ready or was busy: ask again at the next call. Other answers are kept.
+      if (error instanceof RustServicesNotRun && error.transient) prepared.delete(storage.link);
+      return false;
+    });
     prepared.set(storage.link, ready);
   }
   return (await ready) ? api : undefined;
@@ -540,3 +569,101 @@ export function loadConnectorInRust<R>(
     (error) => ({ record: null, error: error instanceof Error ? error : new Error(String(error)) }),
   ).pipe(Effect.catch((loaded) => Effect.succeed(loaded)));
 }
+
+/**
+ * A services connection that also gives the events of the Rust side (the core connection and the test probe do), and
+ * maybe its state (the core connection: a restart starts the Rust services again with nothing in memory).
+ */
+export type ServicesEventRpc = ServicesRpc &
+  Pick<RustBridgeClient, "onEvent"> &
+  Partial<Pick<RustBridgeClient, "onStatus">>;
+
+export function hasServiceEvents(client: ServicesRpc): client is ServicesEventRpc {
+  return typeof (client as Partial<ServicesEventRpc>).onEvent === "function";
+}
+
+/** The files of the Bitwarden host in Rust (`codebot_services::bw_host`). */
+export interface BitwardenHostParams {
+  storePath: string;
+  dataDirectory: string;
+  /** The folder and runtime target of `managedBitwardenCli`, or null when there is no managed CLI. */
+  cliInstall: { directory: string; target: string } | null;
+}
+
+/**
+ * A result of the host: the value, and the status with the number of the last status event before it. `instance`
+ * names the host: a host made after a restart of the Rust process counts from 0 again.
+ */
+export interface BitwardenHostReply<T> {
+  instance: string;
+  seq: number;
+  status: BitwardenConnectorStatus;
+  value: T;
+  keyFileMade: KeyFileReason | null;
+}
+
+/** The events of one host (`services:bw.changed`, `services:bw.log`, `services:bw.keyFileMade`). */
+export type BitwardenHostEvent =
+  | { kind: "changed"; instance: string; seq: number; status: BitwardenConnectorStatus }
+  | {
+      kind: "log";
+      scope: string;
+      level: "info" | "warn";
+      message: string;
+      cause: string | null;
+      fields: Record<string, unknown> | null;
+    }
+  | { kind: "keyFileMade"; reason: KeyFileReason };
+
+/** One CLI run takes up to 30 seconds; an unlock is several runs, and maybe a download of the CLI (5 minutes). */
+const BITWARDEN_HOST_TIMEOUT_MS = 15 * 60_000;
+const BITWARDEN_EVENT = "services:bw.";
+
+/**
+ * The Bitwarden connector in Rust (`services:bw.host.*`): the session, the CLI runs, the idle timer and the record file
+ * stay in the Rust process. Calls reject with the error of `servicesFailure`.
+ */
+export function bitwardenHostApi(client: ServicesEventRpc, storage: RustSecretStorage, host: BitwardenHostParams) {
+  const call = async <T>(method: string, params: Record<string, unknown> = {}) => {
+    let reply: BitwardenHostReply<T>;
+    try {
+      reply = await client.request<BitwardenHostReply<T>>(
+        `services:bw.host.${method}`,
+        { ...params, host, storage: storage.params() },
+        { timeoutMs: BITWARDEN_HOST_TIMEOUT_MS },
+      );
+    } catch (error) {
+      throw servicesFailure(error);
+    }
+    if (reply.keyFileMade) storage.keyFileMade(reply.keyFileMade);
+    return reply;
+  };
+  return {
+    load: () => call<null>("load"),
+    /** The status; a new Rust process makes the host first and reads the record file. */
+    status: () => call<null>("status"),
+    connect: (key: string) => call<null>("connect", { key }),
+    connectWithApiKey: (input: BitwardenHostConnectInput) => call<null>("connectWithApiKey", { input }),
+    disconnect: () => call<null>("disconnect"),
+    dispose: () => call<null>("dispose"),
+    loginsFor: <L>(origin: string) => call<L[] | null>("loginsFor", { origin }),
+    secretFor: (id: string, origin: string, kind: "password" | "totp") =>
+      call<string | null>("secretFor", { id, origin, kind }),
+    /** The events of this host; gives the function that stops them. */
+    onEvent: (listener: (event: BitwardenHostEvent) => void): (() => void) => {
+      const stop = client.onEvent((name, payload) => {
+        if (!name.startsWith(BITWARDEN_EVENT) || typeof payload !== "object" || payload === null) return;
+        const data = payload as Record<string, unknown>;
+        if (data.storePath !== host.storePath) return;
+        const kind = name.slice(BITWARDEN_EVENT.length);
+        if (kind === "changed" || kind === "log" || kind === "keyFileMade")
+          listener({ ...data, kind } as BitwardenHostEvent);
+      });
+      return () => {
+        stop();
+      };
+    },
+  };
+}
+
+export type BitwardenHostApi = ReturnType<typeof bitwardenHostApi>;

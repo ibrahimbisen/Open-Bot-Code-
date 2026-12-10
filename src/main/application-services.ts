@@ -498,6 +498,7 @@ import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-
 import { stopRustCatalog, useRustCatalog } from "./rust-bridge/catalog";
 import { startRustMainDb } from "./rust-bridge/db-startup";
 import { rustMessagingDirectForApp } from "./rust-bridge/messaging-direct";
+import { rustServicesClient } from "./rust-bridge/services";
 import { useRustVelmTools } from "./rust-bridge/velm-tools";
 import { rustWhatsAppForApp } from "./rust-bridge/whatsapp-driver";
 import { useRustWorkflows } from "./rust-bridge/workflows";
@@ -1372,7 +1373,11 @@ export async function createApplicationServices({
   );
   await runCauseEffect(agentDefaults.load());
   // CODEBOT_RUST_DB_<AREA> switches (all off by default): Rust migrates codebot.db first, then TS opens it.
-  const rustMainDb = startRustMainDb({ userData: app.getPath("userData"), appVersion: app.getVersion() });
+  const rustMainDb = await startRustMainDb({
+    userData: app.getPath("userData"),
+    appVersion: app.getVersion(),
+    logger: { info: (message) => logger.info(message), warn: (message) => logger.warn(message) },
+  });
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
@@ -2117,18 +2122,26 @@ export async function createApplicationServices({
     runCauseEffect(githubConnector.dispose()),
   );
   const bitwardenCliTarget = runtimeTarget(process.platform, process.arch);
+  const bitwardenStorePath = join(app.getPath("userData"), BITWARDEN_CONNECTOR_FILE);
+  const bitwardenDataDirectory = join(app.getPath("userData"), "provider-state", "bitwarden-host");
+  const bitwardenCliDirectory = join(app.getPath("userData"), "provider-state", "bitwarden-cli");
   const bitwardenConnector = new BitwardenConnectorService({
     host: {
-      store: new BitwardenConnectorStore(join(app.getPath("userData"), BITWARDEN_CONNECTOR_FILE), secretCipher),
-      dataDirectory: join(app.getPath("userData"), "provider-state", "bitwarden-host"),
+      store: new BitwardenConnectorStore(bitwardenStorePath, secretCipher),
+      dataDirectory: bitwardenDataDirectory,
       installCli: bitwardenCliTarget
-        ? (signal) =>
-            managedBitwardenCli({
-              directory: join(app.getPath("userData"), "provider-state", "bitwarden-cli"),
-              target: bitwardenCliTarget,
-              signal,
-            })
+        ? (signal) => managedBitwardenCli({ directory: bitwardenCliDirectory, target: bitwardenCliTarget, signal })
         : null,
+      // CODEBOT_RUST_SERVICES: the same host in Rust when the core can run it (else this TypeScript service).
+      rust: {
+        source: rustServicesClient,
+        cipher: secretCipher,
+        host: {
+          storePath: bitwardenStorePath,
+          dataDirectory: bitwardenDataDirectory,
+          cliInstall: bitwardenCliTarget ? { directory: bitwardenCliDirectory, target: bitwardenCliTarget } : null,
+        },
+      },
     },
   });
   await runCauseEffect(bitwardenConnector.load());

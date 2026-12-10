@@ -5,7 +5,8 @@
 // The lock is a file in the agent workspace (`.codebot/skills-lock.json`), which the agent can write. `isLockEntry`
 // takes any `slug` and `assertSkillPaths` refuses links only, so `uninstall` removes `<workspace>/.agents/skills/<slug>`
 // with `rm -rf` wherever that points. The Rust port refuses the entry ("The installed skill record is invalid. It was
-// left unchanged.", crates/services/tests/qa_skill_paths.rs), so flag on and flag off differ. QA bug #9.
+// left unchanged.", crates/services/tests/qa_skill_paths.rs). QA bug #9, fixed: the TypeScript path refuses the entry
+// the same way now (`hasPlainFolders` in skill-marketplace-service.ts).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,28 +57,41 @@ describe("QA skill lock slug outside the workspace (TypeScript path)", () => {
     }
   });
 
-  it.fails("refuses to remove an entry whose slug is ../../../victim, like the Rust port", async () => {
+  it("refuses to remove an entry whose slug is ../../../victim, like the Rust port", async () => {
     const { root, workspace, victim } = setup("../../../victim");
+    const lockFile = join(workspace, ".codebot", "skills-lock.json");
+    const before = readFileSync(lockFile, "utf8");
     try {
-      const result = await Effect.runPromise(
-        Effect.result(service(workspace).uninstall({ agentId: "agent-1", skillId: "evil", removeModified: true })),
-      );
-      expect(existsSync(join(victim, "keep.txt"))).toBe(true);
-      expect(Result.isFailure(result)).toBe(true);
+      const skills = service(workspace);
+      for (const run of [
+        () => skills.uninstall({ agentId: "agent-1", skillId: "evil", removeModified: true }),
+        () => skills.setEnabled({ agentId: "agent-1", skillId: "evil", enabled: false }),
+      ]) {
+        const result = await Effect.runPromise(Effect.result(run()));
+        expect(existsSync(join(victim, "keep.txt"))).toBe(true);
+        expect(Result.isFailure(result)).toBe(true);
+        if (Result.isFailure(result))
+          expect((result.failure.cause as Error).message).toBe(
+            "The installed skill record is invalid. It was left unchanged.",
+          );
+        expect(readFileSync(lockFile, "utf8")).toBe(before);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it("QA bug #9 today: the folder outside the workspace is removed (delete this test with the fix)", async () => {
-    const { root, workspace, victim } = setup("../../../victim");
-    try {
-      await Effect.runPromise(
-        Effect.result(service(workspace).uninstall({ agentId: "agent-1", skillId: "evil", removeModified: true })),
-      );
-      expect(existsSync(victim)).toBe(false);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
+  it("refuses the other folder names that are not one plain name", async () => {
+    for (const slug of ["..", ".", "a/b", "a\\b", ""]) {
+      const { root, workspace } = setup(slug);
+      try {
+        const result = await Effect.runPromise(
+          Effect.result(service(workspace).uninstall({ agentId: "agent-1", skillId: "evil", removeModified: true })),
+        );
+        expect(Result.isFailure(result), slug).toBe(true);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     }
   });
 });

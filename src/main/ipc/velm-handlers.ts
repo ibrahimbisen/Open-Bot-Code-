@@ -1,15 +1,21 @@
+import type { VelmFileSaved, VelmSaveFileInput } from "@codebot/contracts/ipc";
 import type { IpcMainInvokeEvent } from "electron";
 import type { RustVelmCalls } from "../rust-bridge";
 import { authorizedHandler, eventHandler, type IpcGroupHandlers } from "./define-ipc-group";
 import { requireMainRenderer } from "./main-renderer-sender";
-import { parseVelmBoardRef, parseVelmFlushDone, parseVelmNewBoardInput } from "./velm-inputs";
+import { parseVelmBoardRef, parseVelmFlushDone, parseVelmNewBoardInput, parseVelmSaveFile } from "./velm-inputs";
 
 export interface VelmIpcDependencies {
   readonly velm: RustVelmCalls;
   readonly getMainWindow: Parameters<typeof requireMainRenderer>[0];
+  readonly saveFile: (input: VelmSaveFileInput) => Promise<VelmFileSaved>;
 }
 
-export function velmIpcHandlers({ velm, getMainWindow }: VelmIpcDependencies): Pick<IpcGroupHandlers, "velm"> {
+export function velmIpcHandlers({
+  velm,
+  getMainWindow,
+  saveFile,
+}: VelmIpcDependencies): Pick<IpcGroupHandlers, "velm"> {
   const fromMainWindow = requireMainRenderer(getMainWindow);
   const running = () => {
     if (velm.api) return velm.api;
@@ -35,6 +41,7 @@ export function velmIpcHandlers({ velm, getMainWindow }: VelmIpcDependencies): P
       flushDone: authorizedHandler(fromMainWindow, parseVelmFlushDone, (_event, { id, unsaved }) =>
         velm.api ? velm.api.flushDone(id, unsaved) : { accepted: false },
       ),
+      saveFile: authorizedHandler(fromMainWindow, parseVelmSaveFile, (_event, input) => saveFile(input)),
     },
   };
 }

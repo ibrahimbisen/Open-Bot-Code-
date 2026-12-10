@@ -199,6 +199,7 @@ import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
+import { electronVelmFileSaver } from "./velm-save-file";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
 import { clearEarlierWindowsNotifications } from "./windows-notification-history";
@@ -1048,7 +1049,11 @@ function registerIpcHandlers({
       }),
       ...memoryIpcHandlers({ service, remoteServers }),
       ...replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }),
-      ...velmIpcHandlers({ velm, getMainWindow: () => windowHolder.current }),
+      ...velmIpcHandlers({
+        velm,
+        getMainWindow: () => windowHolder.current,
+        saveFile: electronVelmFileSaver(() => windowHolder.current, language.translate),
+      }),
       ...hostBorrowIpcHandlers({
         hostBorrow,
         ownerId: () => (teamStore.configured ? teamStore.getOwnerMemberId() : null) ?? "owner",

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { RustBridgeRpcError } from "../client";
+import { RustBridgeRpcError, type RustEventListener } from "../client";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const probeName = process.platform === "win32" ? "services-probe.exe" : "services-probe";
@@ -21,11 +21,12 @@ export const servicesProbeBinary = [
 
 /**
  * Runs `services:*` methods in the probe, one JSON line per request and reply, like the core connection does. A
- * failed call rejects with `RustBridgeRpcError`, as from the core connection.
+ * failed call rejects with `RustBridgeRpcError`, as from the core connection. Event lines go to `onEvent` listeners.
  */
 export class ServicesProbe {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  readonly #listeners = new Set<RustEventListener>();
   #nextId = 1;
 
   /** `env` changes this process's environment for the probe (undefined removes a variable). */
@@ -36,6 +37,10 @@ export class ServicesProbe {
     this.#child.stderr.resume();
     createInterface({ input: this.#child.stdout }).on("line", (line) => {
       const reply = JSON.parse(line);
+      if (typeof reply.event === "string") {
+        for (const listener of this.#listeners) listener(reply.event, reply.payload);
+        return;
+      }
       const pending = this.#pending.get(reply.id);
       if (!pending) return;
       this.#pending.delete(reply.id);
@@ -50,6 +55,12 @@ export class ServicesProbe {
       this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       this.#child.stdin.write(`${JSON.stringify({ id, method, params: params ?? null })}\n`);
     });
+  }
+
+  /** Like `RustBridgeClient.onEvent`: gives the function that removes the listener. */
+  onEvent(listener: RustEventListener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
   stop(): void {
