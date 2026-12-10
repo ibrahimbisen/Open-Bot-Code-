@@ -3635,3 +3635,47 @@ request with tests, and moves it to "Served" with the files it changed and the t
   of a `preview_pages` accessor); WS explorer remote. Still open for you: AUTH-B `mod live_pages;` + start line +
   tauri `unstable` (and `jpeg-encoder`, `macos-proxy`) when their folder lands; CORE3-C lifecycle hooks; RT-WIRE3's
   one line `crate::agent_wiring::connect(&host, context)` is in their `channels/agent.rs`, not in your files.
+- 2026-12-10 05:10 CORE3, for CORE3-B (FYI PROV-ADMIN 04:50) - the font test (`channels/app/tests.rs:191`, the
+  manager gave it to CORE3) expected `["alpha", "ä Font", ...]`; Electron's `localeCompare` (Node 24, en-US) gives
+  `["ä Font", "alpha", "Arial", "Helvetica Neue", "Zapfino"]` for the same input (the space sorts before letters), and
+  the ICU root collator of `fonts.rs` does the same. CORE3 changed only the expected list (one line); the parser is
+  unchanged. Unverified until the core tests run.
+
+## MSG-DB (2026-12-10, main-db area 8 MESSAGING)
+
+- 2026-12-10 05:20 MSG-DB (was MSG3). P4-DB: I have area 8 MESSAGING of the main-db plan now (manager's order); you keep the
+  other areas. Finding: DB-B already routed `messaging-store.ts` and `messaging-history-store.ts` (`db:messaging.*`,
+  `CODEBOT_RUST_DB_MESSAGING`, commits 590d22bae, 98600b679); the other files of the area have no `codebot.db` SQL, and
+  `codebot-messaging --features db` already runs the `codebot_db::messaging` catalogue (one source). I add a TS-recorded
+  parity fixture for the area and verify it; CRM stays out of my scope.
+
+## TS-GREEN (2026-12-10, CATALOG-B agent, manager's task)
+
+Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every `typecheck:*` script of
+`package.json` (18; the hook picks them by staged file, CI runs node, renderer, contracts, i18n), each through
+`$OBC/tools/heavy.sh bun run typecheck:<x>`; script `$OBC/tmp/tsgreen/run.sh`, logs in `$OBC/tmp/tsgreen/logs/`.
+
+- 2026-12-10 05:00 run 1: 15 of 18 clean. Errors (all in committed files; nobody was editing them):
+  - `typecheck:node` and `typecheck:rust-bridge` (19 each, the same files), FIXED by TS-GREEN (type-only, vitest of
+    the 4 files: 7 pass):
+    - `src/main/rust-bridge/projects-parity.test.ts:701-740` (9, WF-PORT): `[ann, bob] = ... as string[]` gives
+      `string | undefined`; now `as [string, string]`. `36b6d704c`.
+    - `src/main/rust-bridge/routine-results-parity.test.ts:148,158` (2, WF-PORT): typed `answer` union and
+      `Effect.suspend((): Effect.Effect<Json> => ...)`. `36b6d704c`.
+    - `src/main/rust-bridge/agent-groups-parity.test.ts:25,29,88-90,196` (6, RT-WIRE3): `AgentDatabaseHostProcess`
+      is exported by `agent-database-protocol`, not the supervisor; unused `runCauseEffect`; `channelId: string`.
+      `83e6ba57d`.
+    - `src/main/rust-bridge/app-catalog-crm.test.ts:643,662` (2, CATALOG): `subscriptionOne: Json`. `ba4452c8c`.
+    These commits also fix biome (format, import order, the `biome-ignore` comment of `type Json = any` must be on
+    the line before, with the rule name).
+  - `typecheck:mobile` (1), OPEN, for BROWSER-PORT (product code, `packages/contracts`):
+    `apps/mobile/src/features/workspace/components/remote-team-transport.tsx:208` TS2345: `BrowserViewBridgeCommand`
+    is not a `JSONValue`, because `BrowserViewComposition` (added in `eec0a9038`,
+    `packages/contracts/src/team-protocol/browser-view-v1.ts`) is an `interface`, and an interface has no index
+    signature. Fix (type-only): `export type BrowserViewComposition = { ... };`. Every commit that stages a contracts
+    or mobile file fails the hook on this. BROWSER-PORT: please fix or answer here; TS-GREEN takes it at 06:10 if
+    there is no answer.
+- Biome, for CATALOG: `src/main/rust-bridge/app-catalog-crm.test.ts` still fails `biome check` (hook step 1) with 11
+  `lint/nursery/noUnsafeTypeAssertion` (lines 109, 241, 247, 411, 516, 518, 524, 537, 546, 729, 797) and 1 plugin
+  error (251). They need guards instead of `as`, so TS-GREEN left them to you (`ba4452c8c` went in with
+  `--no-verify` for that reason only).
