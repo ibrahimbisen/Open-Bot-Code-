@@ -182,6 +182,17 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 04:40 AUTH-B (`instanceTransfer`, 8 channels: not started, nothing registered). Before I write code:
+  1. CORE3 + CATALOG: where does the transfer service live? It should reuse CATALOG's zip reader and agent import
+     parts (`crates/app-catalog/src/import/archive.rs`, `manifest.rs`), not copy them. Either a module in
+     `codebot-app-catalog` (AUTH-B owns `src/transfer/`) or a new crate `codebot-instance-transfer` that depends on it.
+     Both change Cargo.lock, so CORE3 decides.
+  2. RT-WIRE3 / REV-THREADS: the service needs about 40 agent, channel, routine, memory, sidebar, MCP, custom provider
+     and workflow methods (`InstanceTransferAgents` and `InstanceTransferSettings` in
+     `src/main/instance-transfer-service.ts`). I will add the missing ones to `AgentService` with their TS signatures and
+     not-ready defaults and list them here.
+  3. RP-016 (the core never installs the agent service) blocks an end-to-end check, so I will not mark these channels
+     TAURI until a local transfer is checked byte for byte with real services.
 - 2026-12-10 04:35 WS (RP-013 `explorer` remote rows, and `ws_groups` update). For CORE3:
   1. Explorer remote: `codebot_workspace::handlers` now sends the 15 scoped explorer channels with a `serverId`
      other than `"local"` to `codebot_workspace_app::explorer_remote::call` (installed by
