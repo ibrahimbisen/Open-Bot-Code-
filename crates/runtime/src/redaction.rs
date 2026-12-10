@@ -218,11 +218,10 @@ impl Redactor {
         for m in pattern.find_iter(value).flatten() {
             let (mut start, mut end) = (m.start(), m.end());
             let flags = hosts.get_or_insert_with(|| if value.contains("://") { Some(url_hosts(value)) } else { None });
-            if let Some(f) = flags {
-                if f[start..end].iter().all(|x| *x == HOST) {
+            if let Some(f) = flags
+                && f[start..end].iter().all(|x| *x == HOST) {
                     continue;
                 }
-            }
             let flag_at = |i: usize| flags.as_ref().is_some_and(|f| f[i] != 0);
             let floor = ranges.last().map_or(0, |r| r.1);
             while start > floor && !flag_at(start - 1) && token_char(bytes[start - 1]) {
@@ -397,11 +396,10 @@ fn is_whole_token(value: &str, start: usize, end: usize) -> bool {
     if value[end..].starts_with('@') && value[..start].ends_with("://") {
         return true;
     }
-    if let Some(c) = before {
-        if is_match(&r.post_token_char, &c.to_string()) && !ends_with_percent_escape(value, start) {
+    if let Some(c) = before
+        && is_match(&r.post_token_char, &c.to_string()) && !ends_with_percent_escape(value, start) {
             return false;
         }
-    }
     let tail = r.post_token_tail.find(&value[end..]).ok().flatten().map_or("", |m| m.as_str());
     is_match(&r.sentence_dots, tail)
 }
@@ -588,7 +586,7 @@ fn unchanged_key_count(parsed: &Value, converted: &Value) -> i64 {
             count
         }
         (Value::Object(_) | Value::Array(_), _) | (_, Value::Object(_) | Value::Array(_)) => -1,
-        (a, b) => i64::from(a != b) * -1,
+        (a, b) => -i64::from(a != b),
     }
 }
 

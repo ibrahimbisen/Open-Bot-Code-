@@ -175,6 +175,8 @@ struct Wire {
     client: Client,
     app: Arc<Mutex<FakeApp>>,
     changed: Arc<Mutex<Vec<Value>>>,
+    /// The `(name, ctx)` of each host call, in order.
+    contexts: Arc<Mutex<Vec<(String, Value)>>>,
     stop: CancellationToken,
 }
 
@@ -196,10 +198,12 @@ async fn start(app: FakeApp) -> Wire {
     let client = Client { out, pending: Arc::default(), next: Arc::new(AtomicU64::new(1)) };
     let app = Arc::new(Mutex::new(app));
     let changed: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let contexts: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
     {
         let client = client.clone();
         let app = app.clone();
         let changed = changed.clone();
+        let contexts = contexts.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(client_read).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -207,6 +211,7 @@ async fn start(app: FakeApp) -> Wire {
                 match message.get("event").and_then(Value::as_str) {
                     Some("runtime:host.call") => {
                         let call = message["payload"].clone();
+                        contexts.lock().unwrap().push((call["name"].as_str().unwrap().to_string(), call["ctx"].clone()));
                         let answer = app.lock().unwrap().answer(call["name"].as_str().unwrap(), &call["args"]);
                         let reply = match answer {
                             Ok(result) => json!({ "id": call["id"], "result": result }),
@@ -227,7 +232,7 @@ async fn start(app: FakeApp) -> Wire {
             }
         });
     }
-    Wire { client, app, changed, stop }
+    Wire { client, app, changed, contexts, stop }
 }
 
 fn fixture() -> Value {
@@ -676,6 +681,21 @@ async fn a_finish_check_that_never_answers_ends_at_its_deadline() {
     // The engine polled the check while it waited (the fake app said it may go on).
     let polls = calls.iter().filter(|c| *c == "planContinuation.waitsForCheck").count();
     assert!(polls >= 5, "only {polls} polls");
+    // Each poll and the deadline are requests of their own, with their own request id: the app keeps one live snapshot
+    // per request.
+    // (The first poll runs in the app's request `e<n>` that started the check.)
+    let contexts = wire.contexts.lock().unwrap().clone();
+    let polled: Vec<&str> = contexts
+        .iter()
+        .filter(|(name, ctx)| name == "planContinuation.waitsForCheck" && !ctx.as_str().is_some_and(|c| c.starts_with('e')))
+        .map(|(_, ctx)| ctx.as_str().unwrap_or_default())
+        .collect();
+    assert!(polled.len() + 1 >= polls && polled.iter().all(|ctx| ctx.starts_with("check-")), "{contexts:?}");
+    let distinct: std::collections::HashSet<&str> = polled.iter().copied().collect();
+    assert_eq!(distinct.len(), polled.len(), "{contexts:?}");
+    let ended = contexts.iter().find(|(name, _)| name == "hooks.conversationTurnEnded").map(|(_, ctx)| ctx.clone());
+    let ended = ended.and_then(|ctx| ctx.as_str().map(str::to_string)).unwrap_or_default();
+    assert!(ended.starts_with("check-") && !distinct.contains(ended.as_str()), "{ended} {contexts:?}");
     let stats = wire.client.request("runtime:turns.stats", json!({})).await["result"].clone();
     assert_eq!(stats["checks"], 0, "{stats}");
     assert_eq!(stats["checksStarted"], 1, "{stats}");

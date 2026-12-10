@@ -199,16 +199,14 @@ impl TurnLifecycle {
         let params = &notification.params;
         let (thread_id, agent_id) = self.note_event(ports, params)?;
 
-        if let (Some(thread), Some(agent)) = (&thread_id, &agent_id) {
-            if USAGE_METHODS.contains(&method) {
-                if let Some((agent_value, session)) = self.usage_session(ports, agent, thread, source)? {
+        if let (Some(thread), Some(agent)) = (&thread_id, &agent_id)
+            && USAGE_METHODS.contains(&method)
+                && let Some((agent_value, session)) = self.usage_session(ports, agent, thread, source)? {
                     let summary = json!({ "id": agent_value.get("id").cloned().unwrap_or(Value::Null), "model": agent_value.get("model").cloned().unwrap_or(Value::Null) });
                     if ports.call("usage.collect", &[summary, session, json!(method), params.clone()]).is_err() {
                         call(ports, "hooks.emitError", &[json!("usage_collection_failed"), json!({ "$error": "Usage data could not be saved." }), json!(agent)])?;
                     }
                 }
-            }
-        }
 
         match method {
             "account/login/completed" => {
@@ -298,11 +296,10 @@ impl TurnLifecycle {
                 if runs {
                     let keys: Vec<String> = self.running_turns.iter().map(|(k, _)| k.to_string()).collect();
                     for key in keys {
-                        if let Some(turn) = self.running_turns.get_mut(&key) {
-                            if turn.thread_id == thread && turn.client.id == source.id {
+                        if let Some(turn) = self.running_turns.get_mut(&key)
+                            && turn.thread_id == thread && turn.client.id == source.id {
                                 turn.started_background_work = true;
                             }
-                        }
                     }
                 }
                 let waited = self.waiting_threads.has(&thread);
@@ -350,11 +347,10 @@ impl TurnLifecycle {
                 self.emit_turn_progress(ports, &agent, &public, turn, detail, None, None)
             }
             "thread/archived" => {
-                if let Some(thread) = thread_id {
-                    if loaded_client_is(ports, &thread, source)? {
+                if let Some(thread) = thread_id
+                    && loaded_client_is(ports, &thread, source)? {
                         call(ports, "conversation.unloadThread", &[json!(thread)])?;
                     }
-                }
                 Ok(())
             }
             "account/rateLimits/updated" => {
@@ -396,14 +392,13 @@ impl TurnLifecycle {
     // ------------------------------------------------------------------ turn/started
 
     fn turn_started(&mut self, ports: &mut dyn TurnPorts, params: &Value, thread_id: Option<String>, agent_id: Option<String>, source: &SourceInfo) -> Res<()> {
-        if let (Some(thread), None) = (&thread_id, &agent_id) {
-            if source.provider == "codex" {
+        if let (Some(thread), None) = (&thread_id, &agent_id)
+            && source.provider == "codex" {
                 if let Some(child) = some_text(gs(gr(params, "turn").unwrap_or(&Value::Null), "id")) {
                     self.codex_child_turns.set(thread, (child.to_string(), source.clone()));
                 }
                 return Ok(());
             }
-        }
         let (Some(thread_id), Some(agent_id)) = (thread_id, agent_id) else { return Ok(()) };
         let turn = gr(params, "turn").unwrap_or(&Value::Null);
         let Some(turn_id) = some_text(gs(turn, "id")).map(str::to_string) else { return Ok(()) };
@@ -464,11 +459,10 @@ impl TurnLifecycle {
         let reports_key = format!("{agent_id}\u{0}{public}");
         let reports = self.unread_reports.get(&reports_key).cloned();
         self.unread_reports.delete(&reports_key);
-        if let (Some(reports), true) = (reports, unprompted) {
-            if let Some(started) = self.running_turns.get_mut(&turn_id) {
+        if let (Some(reports), true) = (reports, unprompted)
+            && let Some(started) = self.running_turns.get_mut(&turn_id) {
                 started.reports = reports;
             }
-        }
         if unprompted {
             let continues = self.running_turns.get(&turn_id).map(|t| t.continues.clone()).unwrap_or_default();
             self.note_self_started_origins(&turn_id, &continues);
@@ -559,18 +553,15 @@ impl TurnLifecycle {
         if let Some(id) = some_text(item_id) {
             self.item_turns.set(id, turn_id.to_string());
         }
-        if item.get("failureReport") == Some(&json!(true)) {
-            if let (Some(id), Some(running)) = (some_text(item_id), self.running_turns.get_mut(turn_id)) {
-                if !running.failure_reports.iter().any(|r| r == id) {
+        if item.get("failureReport") == Some(&json!(true))
+            && let (Some(id), Some(running)) = (some_text(item_id), self.running_turns.get_mut(turn_id))
+                && !running.failure_reports.iter().any(|r| r == id) {
                     running.failure_reports.push(id.to_string());
                 }
-            }
-        }
-        if item_type(item) == "userMessage" && carries_handoff(item) {
-            if let Some(running) = self.running_turns.get_mut(turn_id) {
+        if item_type(item) == "userMessage" && carries_handoff(item)
+            && let Some(running) = self.running_turns.get_mut(turn_id) {
                 running.carried_history = true;
             }
-        }
         if item_type(item) != "userMessage" && (!completed || !is_empty_answer(item)) {
             let acted = is_repeated_work(item);
             self.mark_produced(turn_id, acted, acted, acted && is_user_reaction_call(item));
@@ -587,26 +578,23 @@ impl TurnLifecycle {
             if step == Some("result") {
                 self.keep_channel_result_note(turn_id, &narration);
             }
-            if step.is_some() {
-                if let Some(running) = self.running_turns.get_mut(turn_id) {
+            if step.is_some()
+                && let Some(running) = self.running_turns.get_mut(turn_id) {
                     running.narration_step_known = true;
                 }
-            }
         }
         let has_running = self.running_turns.has(turn_id);
         if has_running && item_type(item) == "agentMessage" && gs(item, "phase") == Some("commentary") {
-            if completed && item_id.is_some_and(|id| is_narration_item_id(Some(id), Some(&source.provider))) && gs(item, "text").is_some_and(|t| !js_trim(t).is_empty()) {
-                if let Some(running) = self.running_turns.get_mut(turn_id) {
+            if completed && item_id.is_some_and(|id| is_narration_item_id(Some(id), Some(&source.provider))) && gs(item, "text").is_some_and(|t| !js_trim(t).is_empty())
+                && let Some(running) = self.running_turns.get_mut(turn_id) {
                     running.narration = item_id.map(str::to_string);
                     running.narration_step_known = false;
                     running.narration_open_tools = running.open_tools.iter().cloned().collect();
                 }
-            }
-        } else if has_running && is_repeated_work(item) && !keeps_narration(item, completed) {
-            if let Some(running) = self.running_turns.get_mut(turn_id) {
+        } else if has_running && is_repeated_work(item) && !keeps_narration(item, completed)
+            && let Some(running) = self.running_turns.get_mut(turn_id) {
                 running.narration = None;
             }
-        }
         if item_type(item) == "contextCompaction" {
             if let Some(running) = self.running_turns.get_mut(turn_id) {
                 running.compacted = true;
@@ -643,8 +631,8 @@ impl TurnLifecycle {
         if call_bool(ports, "compaction.isCompactionTurn", &[json!(thread_id), json!(turn_id)])? {
             return Ok(());
         }
-        if completed {
-            if let Some(id) = some_text(item_id) {
+        if completed
+            && let Some(id) = some_text(item_id) {
                 call(ports, "deltas.flush", &[json!(format!("{thread_id}:{turn_id}:{id}"))])?;
                 let loads = skill_loads(item, file_paths);
                 if !loads.is_empty() {
@@ -653,7 +641,6 @@ impl TurnLifecycle {
                     let _ = self.record_skill_loads(ports, &agent_id, &thread_id, turn_id, id, cwd.as_deref(), &loads, source);
                 }
             }
-        }
         if item_type(item) == "collabAgentToolCall" {
             self.apply_codex_subagents(ports, &agent_id, &thread_id, turn_id, item)?;
         }

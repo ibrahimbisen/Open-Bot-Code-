@@ -9,9 +9,12 @@
 //! fakes, in call order), the approved fills of the Vault, the held approval and whether the call ended must be the
 //! TS ones. The browser host is a fake with the shape of the TS host's `fill_card` (the TS host stays the browser host
 //! of the Rust runtime): it serves the approval with `approve_then`, and its part after the approval runs where the
-//! answer comes, as a TS host that gets the answer over the bridge would run it. The answers to the provider are
-//! compared on their own: the TS answers inside the step that refused the fill, the wiring once the call ended; no
-//! consumer sees both the provider's and the renderer's events.
+//! answer comes, as a TS host that gets the answer over the bridge would run it; when a page crash interrupts the
+//! approval, it waits for `CardVault::interrupt` first, as the TS race waits for its loser. The Vault has the timing of
+//! `VaultService.#change`: a failed check fails inside the decision, the write ends after the step (`vaultWritten`),
+//! and the rest of `#change` (`vaultChanged`) runs there unless the call was interrupted. The answers to the provider
+//! are compared on their own: the TS answers inside the step that ended the fill, the wiring once the call ended (see
+//! "Card fill approvals" in `rt-net.md`).
 
 use codebot_runtime::attention_approvals::registry::{
     AttentionOptions, AttentionPorts, AttentionRegistry, PortError, PreparedSecret,
@@ -20,7 +23,7 @@ use codebot_runtime::attention_approvals::{ApprovalPorts, Decision, Responder};
 use codebot_runtime::tool_catalog::browser_tools_primer;
 use codebot_runtime::tools::ToolError;
 use codebot_runtime::tools::net::browser::attention::{
-    AttentionCell, CardFills, RegistryAttention, VaultCards,
+    AttentionCell, CardFills, RegistryAttention, VaultCards, VaultWriteEnd,
 };
 use codebot_runtime::tools::net::browser::router::{
     ApproveAnswer, BrowserHostPort, BrowserPrimer, BrowserRouter, BrowserToolsHost, CardVault,
@@ -40,17 +43,12 @@ const NO_CARD: &str = "No saved card has this id. Call list_vault_items.";
 const PAGE_CHANGED: &str = "The card page changed during the approval. Take a fresh snapshot.";
 const CRASHED: &str = "The page crashed.";
 
-// TEMPORARY (RT-NET2): skips until `tools/record-card-fill-race.ts` has written the fixture; made strict again then.
-fn fixture() -> Option<Value> {
+fn fixture() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/browser-card-fill.json"
     );
-    let Ok(text) = std::fs::read_to_string(path) else {
-        eprintln!("SKIP: {path} is not recorded yet");
-        return None;
-    };
-    Some(serde_json::from_str(&text).expect("fixture JSON"))
+    serde_json::from_str(&std::fs::read_to_string(path).expect("fixture")).expect("fixture JSON")
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -64,6 +62,7 @@ struct World {
     frames: Vec<String>,
     approved: Mutex<Vec<Value>>,
     approve_fails: bool,
+    write_fails: bool,
     running: Mutex<bool>,
     done: Mutex<bool>,
     fill_done: CancellationToken,
@@ -195,8 +194,7 @@ impl ApprovalPorts for Ports {
         "handle-1".into()
     }
     fn tool_decided(&mut self, decision: &Decision) {
-        let fills = self.fills.clone();
-        fills.decided(self, decision);
+        self.fills.decided(decision);
     }
 }
 
@@ -340,26 +338,11 @@ impl AttentionPorts for Ports {
     }
     fn vault_approve_card_fill(
         &mut self,
-        card_id: &str,
-        page: &str,
-        frames: &[String],
+        _card_id: &str,
+        _page: &str,
+        _frames: &[String],
     ) -> Result<(), PortError> {
-        let fails = self.world.approve_fails;
-        self.world.note(
-            "vaultApproveCardFill",
-            Some(json!({
-                "cardId": card_id,
-                "page": page,
-                "frames": frames,
-                "ret": if fails { "fail" } else { "ok" },
-            })),
-        );
-        if fails {
-            return Err(PortError::plain("Card approval failed."));
-        }
-        lock(&self.world.approved)
-            .push(json!({ "cardId": card_id, "page": page, "frames": frames }));
-        Ok(())
+        unreachable!("card fills write through VaultCards::approve_card_fill")
     }
     fn password_vault_connected(&mut self) -> bool {
         false
@@ -441,10 +424,51 @@ impl Cell {
     }
 }
 
-/// `vaultItems.cardSecret` and `vaultItems.cardFillApproved`.
+/// `vaultItems.cardSecret`, `cardFillApproved` and `approveCardFill`.
 struct Cards(Arc<World>);
 
 impl VaultCards for Cards {
+    fn approve_card_fill(
+        &self,
+        card_id: &str,
+        page: &str,
+        frames: &[String],
+        end: VaultWriteEnd,
+    ) -> Result<(), ToolError> {
+        let world = &self.0;
+        world.note(
+            "vaultApproveCardFill",
+            Some(json!({
+                "cardId": card_id,
+                "page": page,
+                "frames": frames,
+                "ret": if world.approve_fails { "fail" } else { "ok" },
+            })),
+        );
+        // As the TS fake of `VaultService.#change`: a failed check fails at once; the write ends after the step
+        // (`setImmediate`), once the tasks that the step woke have run.
+        if world.approve_fails {
+            return Err(ToolError::failed("Card approval failed."));
+        }
+        let approved = json!({ "cardId": card_id, "page": page, "frames": frames });
+        let world = world.clone();
+        tokio::spawn(async move {
+            for _ in 0..8 {
+                tokio::task::yield_now().await;
+            }
+            world.note("vaultWritten", Some(json!({ "ok": !world.write_fails })));
+            if world.write_fails {
+                end.written(Err(ToolError::failed(
+                    "The Vault file could not be written.",
+                )));
+                return;
+            }
+            lock(&world.approved).push(approved);
+            let changed = world.clone();
+            end.written(Ok(Box::new(move || changed.note("vaultChanged", None))));
+        });
+        Ok(())
+    }
     fn card_secret(&self, card_id: &str, agent_id: &str) -> Option<Value> {
         self.0.note(
             "cardSecret",
@@ -618,13 +642,18 @@ async fn fill_card(
                 }
             })
         };
-        tokio::select! {
+        let mut approve = vault.approve_then(&card_id, &page, &frames, answer);
+        let crashed = tokio::select! {
             biased;
-            () = vault.approve_then(&card_id, &page, &frames, answer) => {}
-            () = world.crash.cancelled() => {
-                end(&world, &call, Err(CRASHED.into()));
-                return result(&call);
-            }
+            () = &mut approve => false,
+            () = world.crash.cancelled() => true,
+        };
+        if crashed {
+            // `raceFirst` interrupts the approval, and that interruption waits for a Vault write in flight.
+            vault.interrupt().await;
+            drop(approve);
+            end(&world, &call, Err(CRASHED.into()));
+            return result(&call);
         }
     }
     if lock(&call).ended.is_none() {
@@ -727,6 +756,7 @@ impl Scenario {
             frames: strings(&fixture["frames"]),
             approved: Mutex::new(setup["approved"].as_array().cloned().unwrap_or_default()),
             approve_fails: setup["approveFails"] == json!(true),
+            write_fails: setup["writeFails"] == json!(true),
             running: Mutex::new(true),
             done: Mutex::new(false),
             fill_done: CancellationToken::new(),
@@ -849,9 +879,7 @@ fn split(log: &[Value]) -> (Vec<Value>, Vec<Value>) {
 
 #[tokio::test]
 async fn card_fill_races_match_the_typescript() {
-    let Some(fixture) = fixture() else {
-        return;
-    };
+    let fixture = fixture();
     let scenarios = fixture["scenarios"].as_array().expect("scenarios");
     assert!(scenarios.len() >= 18, "{} scenarios", scenarios.len());
     for scenario in scenarios {

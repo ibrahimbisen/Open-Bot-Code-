@@ -584,7 +584,7 @@ impl TurnLifecycle {
         let quiet: Vec<Value> = self.quiet_end_timers.iter().map(|(_, h)| h.clone()).collect();
         let deadlines: Vec<Value> = self.compaction_deadlines.iter().map(|(_, h)| h.clone()).collect();
         for handle in quiet.iter().chain(deadlines.iter()) {
-            call(ports, "timers.clear", &[handle.clone()])?;
+            call(ports, "timers.clear", std::slice::from_ref(handle))?;
         }
         let home = self.home.clone();
         let redactor = std::mem::replace(&mut self.redactor, Redactor::new());
@@ -699,9 +699,10 @@ impl TurnLifecycle {
     }
 
     pub(crate) fn ensure_snapshot(&mut self, ports: &mut dyn TurnPorts, agent_id: &str, thread_id: &str) -> Res<Value> {
-        Ok(call(ports, "conversation.ensureSnapshot", &[json!(agent_id), json!(thread_id)])?)
+        call(ports, "conversation.ensureSnapshot", &[json!(agent_id), json!(thread_id)])
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn emit_turn_progress(&mut self, ports: &mut dyn TurnPorts, agent_id: &str, thread_id: &str, turn_id: &str, text: &str, activity: Option<&str>, error: Option<&str>) -> Res<()> {
         let running = self.running_turns.get(turn_id).is_some_and(|t| !t.open_tools.is_empty());
         let mut event = Map::new();
@@ -734,7 +735,7 @@ impl TurnLifecycle {
 
     pub(crate) fn clear_timer(&mut self, ports: &mut dyn TurnPorts, handle: &Value) -> Res<()> {
         self.timers.remove(&timer_key(handle));
-        call(ports, "timers.clear", &[handle.clone()])?;
+        call(ports, "timers.clear", std::slice::from_ref(handle))?;
         Ok(())
     }
 

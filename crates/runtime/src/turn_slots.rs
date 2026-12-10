@@ -81,11 +81,10 @@ impl TurnSlots {
             if other == lane || self.is_running(ports, other) || !self.is_waiting(ports, other) {
                 continue;
             }
-            if let Some(other_head) = self.head(ports, other) {
-                if starts_before(&other_head, other, &head, lane) {
+            if let Some(other_head) = self.head(ports, other)
+                && starts_before(&other_head, other, &head, lane) {
                     ahead += 1;
                 }
-            }
         }
         ahead < free
     }

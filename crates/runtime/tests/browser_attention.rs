@@ -1,7 +1,8 @@
 //! `RegistryAttention` (the `BrowserAttention` of the `codebot_browser` router) over the real RT-A2
 //! `AttentionRegistry`: a takeover that waits for the user and is answered later, a takeover wait that is dropped (the
-//! call was interrupted), the Vault list, and a card fill approval that waits for the owner's decision. The ports are a
-//! logging fake that keeps the held card fills (`CardFills`) as the wiring does; the browser tool parse and repair ports
+//! call was interrupted), the Vault list, and a card fill approval that waits for the owner's decision and then for its
+//! Vault write. The ports are a logging fake that keeps the held card fills (`CardFills`) as the wiring does, and the
+//! Vault's writes end when a test ends them; the browser tool parse and repair ports
 //! are the router's own (`schema::*_json`), as the wiring gives them to the registry. The races of a card fill with
 //! aborts and turn ends are `browser_card_fill.rs`.
 
@@ -10,8 +11,9 @@ use codebot_runtime::attention_approvals::registry::{
 };
 use codebot_runtime::attention_approvals::{ApprovalPorts, Decision};
 use codebot_runtime::tools::net::browser::attention::{
-    AttentionCell, CardFills, RegistryAttention, VaultCards,
+    AttentionCell, CardFills, RegistryAttention, VaultCards, VaultWriteEnd,
 };
+use codebot_runtime::tools::ToolError;
 use codebot_runtime::tools::net::browser::router::BrowserAttention;
 use codebot_runtime::tools::net::browser::schema::{
     parse_browser_tool_call_json, repair_browser_tool_input_json,
@@ -21,16 +23,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
+/// One log for the ports and the Vault.
+type Log = Arc<Mutex<Vec<Value>>>;
+
 #[derive(Default)]
 struct Ports {
-    log: Vec<Value>,
+    log: Log,
     cards: Value,
     fills: CardFills,
 }
 
 impl Ports {
     fn note(&mut self, name: &str, value: Value) {
-        self.log.push(json!([name, value]));
+        self.log.lock().unwrap().push(json!([name, value]));
     }
 }
 
@@ -85,8 +90,7 @@ impl ApprovalPorts for Ports {
         "handle-1".into()
     }
     fn tool_decided(&mut self, decision: &Decision) {
-        let fills = self.fills.clone();
-        fills.decided(self, decision);
+        self.fills.decided(decision);
     }
 }
 
@@ -196,12 +200,11 @@ impl AttentionPorts for Ports {
     }
     fn vault_approve_card_fill(
         &mut self,
-        card_id: &str,
-        page: &str,
-        frames: &[String],
+        _card_id: &str,
+        _page: &str,
+        _frames: &[String],
     ) -> Result<(), PortError> {
-        self.note("vaultApproveCardFill", json!([card_id, page, frames]));
-        Ok(())
+        unreachable!("card fills write through VaultCards::approve_card_fill")
     }
     fn password_vault_connected(&mut self) -> bool {
         false
@@ -279,17 +282,22 @@ impl Cell {
         f(registry, ports)
     }
     fn names(&self) -> Vec<String> {
-        self.with(|_, ports| {
-            ports
-                .log
-                .iter()
-                .map(|e| e[0].as_str().unwrap().to_string())
-                .collect()
-        })
+        self.log()
+            .iter()
+            .map(|e| e[0].as_str().unwrap().to_string())
+            .collect()
+    }
+    fn log(&self) -> Vec<Value> {
+        self.with(|_, ports| ports.log.lock().unwrap().clone())
     }
 }
 
-struct Cards;
+/// The Vault: its card fill writes end when a test ends them.
+struct Cards {
+    log: Log,
+    writes: Arc<Mutex<Vec<VaultWriteEnd>>>,
+}
+
 impl VaultCards for Cards {
     fn card_secret(&self, _card_id: &str, _agent_id: &str) -> Option<Value> {
         None
@@ -297,28 +305,55 @@ impl VaultCards for Cards {
     fn card_fill_approved(&self, _card_id: &str, _page: &str, _frames: &[String]) -> bool {
         false
     }
+    fn approve_card_fill(
+        &self,
+        card_id: &str,
+        page: &str,
+        frames: &[String],
+        end: VaultWriteEnd,
+    ) -> Result<(), ToolError> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(json!(["vaultApproveCardFill", [card_id, page, frames]]));
+        self.writes.lock().unwrap().push(end);
+        Ok(())
+    }
 }
 
+/// The writes of the Vault that have not ended yet.
+type Writes = Arc<Mutex<Vec<VaultWriteEnd>>>;
+
 fn setup(cards: Value) -> (Arc<Cell>, Arc<RegistryAttention>) {
+    let (cell, attention, _) = setup_with_writes(cards);
+    (cell, attention)
+}
+
+fn setup_with_writes(cards: Value) -> (Arc<Cell>, Arc<RegistryAttention>, Writes) {
     let registry = AttentionRegistry::new(AttentionOptions {
         has_vault_items: true,
         ..AttentionOptions::default()
     });
     let fills = CardFills::default();
+    let log = Log::default();
+    let writes = Writes::default();
     let cell = Arc::new(Cell(Mutex::new((
         registry,
         Ports {
-            log: Vec::new(),
+            log: log.clone(),
             cards,
             fills: fills.clone(),
         },
     ))));
     let attention = Arc::new(RegistryAttention::new(
         cell.clone(),
-        Some(Arc::new(Cards)),
+        Some(Arc::new(Cards {
+            log,
+            writes: writes.clone(),
+        })),
         fills,
     ));
-    (cell, attention)
+    (cell, attention, writes)
 }
 
 fn takeover_request() -> Value {
@@ -396,7 +431,7 @@ async fn a_takeover_waits_for_the_user_and_answers_the_call() {
         answer["next"],
         json!("Take a fresh snapshot and continue the task.")
     );
-    assert!(cell.with(|_, ports| ports.log.contains(&json!(["endTakeover", ["tab-1", true]]))));
+    assert!(cell.log().contains(&json!(["endTakeover", ["tab-1", true]])));
     assert!(!cell.with(|r, _| r.browser_takeover_blocks("agent-1", "thread-1", Some("tab-1"))));
 }
 
@@ -420,9 +455,7 @@ async fn a_dropped_takeover_wait_ends_the_takeover() {
     // `interrupt_takeover_call` ran the call's `ensuring` step: the takeover is cancelled and the tab released.
     assert!(!cell.with(|r, _| r.browser_takeover_blocks("agent-1", "thread-1", Some("tab-1"))));
     assert!(
-        cell.with(|_, ports| ports
-            .log
-            .contains(&json!(["endTakeover", ["tab-1", false]]))),
+        cell.log().contains(&json!(["endTakeover", ["tab-1", false]])),
         "{:?}",
         cell.names()
     );
@@ -457,7 +490,7 @@ async fn the_vault_list_runs_on_the_registry() {
 #[tokio::test]
 async fn a_card_fill_waits_for_the_owner_decision() {
     let card = json!({ "id": "card-1", "label": "Work card", "last4": "4242" });
-    let (cell, attention) = setup(json!([card]));
+    let (cell, attention, writes) = setup_with_writes(json!([card]));
     let request = json!({
         "id": 9,
         "method": "item/tool/call",
@@ -484,16 +517,16 @@ async fn a_card_fill_waits_for_the_owner_decision() {
         cell.names(),
         ["vaultListForAgent", "markNeedsAttention", "emit"]
     );
-    // The owner accepts: as in the TS, the approval of the fill is recorded inside the decision, before the answer
+    // The owner accepts: as in the TS, the Vault write of the approval starts inside the decision, before the answer
     // ends (input resolved, snapshot), with no other step of the wiring.
     cell.with(|registry, ports| {
-        ports.log.clear();
+        ports.log.lock().unwrap().clear();
         registry
             .respond_to_approval(ports, &json!(9), "accept", None)
             .expect("decided");
     });
     assert_eq!(
-        cell.with(|_, ports| ports.log.clone()),
+        cell.log(),
         [
             json!(["markRunningForTurn", "turn-1"]),
             json!([
@@ -504,11 +537,59 @@ async fn a_card_fill_waits_for_the_owner_decision() {
             json!(["emitRuntimeSnapshot", null]),
         ]
     );
+    // The fill goes on once the write ended, after the rest of `#change` (the Vault change events).
+    for _ in 0..16 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!approve.is_finished(), "the fill waits for the Vault write");
+    let end = writes.lock().unwrap().pop().expect("a write");
+    let log = cell.with(|_, ports| ports.log.clone());
+    end.written(Ok(Box::new(move || {
+        log.lock().unwrap().push(json!(["vaultChanged"]));
+    })));
     let approved = tokio::time::timeout(Duration::from_secs(5), approve)
         .await
         .expect("decided")
         .unwrap();
     assert!(approved.expect("approved"));
+    assert_eq!(cell.log().last(), Some(&json!(["vaultChanged"])));
+}
+
+#[tokio::test]
+async fn a_failed_vault_write_fails_the_card_fill() {
+    let card = json!({ "id": "card-1", "label": "Work card", "last4": "4242" });
+    let (cell, attention, writes) = setup_with_writes(json!([card]));
+    let request = json!({
+        "id": 10,
+        "method": "item/tool/call",
+        "params": { "threadId": "thread-1", "turnId": "turn-1", "callId": "call-10", "namespace": "codebot_browser", "tool": "fill", "arguments": {} },
+    });
+    let mut params = request["params"].clone();
+    params["ownerAgentId"] = json!("agent-1");
+    let vault = attention
+        .card_vault("client-1", &request, &params, &CancellationToken::new())
+        .expect("a card vault");
+    let approve =
+        tokio::spawn(async move { vault.approve("card-1", "https://shop.example", &[]).await });
+    until("the approval", || {
+        cell.with(|r, _| r.pending_approval(&json!(10)).is_some())
+    })
+    .await;
+    cell.with(|registry, ports| {
+        registry
+            .respond_to_approval(ports, &json!(10), "accept", None)
+            .expect("decided");
+    });
+    let end = writes.lock().unwrap().pop().expect("a write");
+    end.written(Err(ToolError::failed("The Vault file could not be written.")));
+    let approved = tokio::time::timeout(Duration::from_secs(5), approve)
+        .await
+        .expect("decided")
+        .unwrap();
+    assert_eq!(
+        approved,
+        Err(ToolError::failed("The Vault file could not be written."))
+    );
 }
 
 #[tokio::test]

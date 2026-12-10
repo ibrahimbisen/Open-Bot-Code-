@@ -186,11 +186,10 @@ pub fn compact(schema: &Value) -> Option<Value> {
     }
     for union in ["oneOf", "anyOf"] {
         let Some(Value::Array(branches)) = result.get(union).cloned() else { continue };
-        if let Some(merged) = merge_tagged_objects(&branches) {
-            if utf16_len(&text(&merged)) < utf16_len(&text(&Value::Array(branches))) {
+        if let Some(merged) = merge_tagged_objects(&branches)
+            && utf16_len(&text(&merged)) < utf16_len(&text(&Value::Array(branches))) {
                 result = spread(merged.as_object().expect("object"), &without(&result, union));
             }
-        }
         break;
     }
     Some(Value::Object(result))
@@ -225,11 +224,10 @@ fn items_schema(schema: &Value) -> Option<Value> {
 
 fn property_schema(schema: &Value, key: &str) -> Option<Value> {
     subschema(schema, |b| {
-        if let Some(p) = b.get("properties").and_then(Value::as_object) {
-            if let Some(v) = p.get(key) {
+        if let Some(p) = b.get("properties").and_then(Value::as_object)
+            && let Some(v) = p.get(key) {
                 return vec![v.clone()];
             }
-        }
         if let Some(a) = b.get("additionalProperties").filter(|a| a.is_object()) {
             return vec![a.clone()];
         }
@@ -282,8 +280,8 @@ fn typed_text(t: &str, types: Option<&HashSet<String>>) -> Value {
         return json!(t);
     }
     let trimmed = js_trim(t);
-    if (types.contains("number") || types.contains("integer")) && number_text(trimmed) {
-        if let Ok(n) = trimmed.parse::<f64>() {
+    if (types.contains("number") || types.contains("integer")) && number_text(trimmed)
+        && let Ok(n) = trimmed.parse::<f64>() {
             if n.fract() == 0.0 && n.is_finite() {
                 if n.abs() <= 9_007_199_254_740_991.0 {
                     return json!(n as i64);
@@ -292,21 +290,19 @@ fn typed_text(t: &str, types: Option<&HashSet<String>>) -> Value {
                 return json!(n);
             }
         }
-    }
     if types.contains("boolean") && (trimmed == "true" || trimmed == "false") {
         return json!(trimmed == "true");
     }
     if types.contains("null") && trimmed == "null" {
         return Value::Null;
     }
-    if (types.contains("array") && trimmed.starts_with('[')) || (types.contains("object") && trimmed.starts_with('{')) {
-        if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
+    if ((types.contains("array") && trimmed.starts_with('[')) || (types.contains("object") && trimmed.starts_with('{')))
+        && let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
             let ok = if parsed.is_array() { types.contains("array") } else { parsed.is_object() && types.contains("object") };
             if ok {
                 return normalize(parsed);
             }
         }
-    }
     json!(t)
 }
 

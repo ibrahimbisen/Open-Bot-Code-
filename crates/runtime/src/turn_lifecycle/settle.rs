@@ -138,12 +138,11 @@ impl TurnLifecycle {
         for id in owned {
             self.item_turns.delete(&id);
         }
-        if let Some(thread) = running_thread {
-            if call_bool(ports, "conversation.isRoutineSession", &[json!(thread)])? {
+        if let Some(thread) = running_thread
+            && call_bool(ports, "conversation.isRoutineSession", &[json!(thread)])? {
                 let archive = !self.subagents_work(agent_id, turn_id);
                 call(ports, "hooks.closeRoutineSession", &[json!(thread), json!(archive)])?;
             }
-        }
         if let Err(e) = call(ports, "mailboxSync.emitQueue", &[json!(agent_id)]) {
             self.report_settle_failure(ports, agent_id, e)?;
         }
@@ -225,14 +224,13 @@ impl TurnLifecycle {
                 changed.push(id);
             }
         }
-        if let Some(trace) = trace {
-            if let Some(at) = self.attach_trace(ports, &mut closed, agent_id, turn_id, trace)? {
+        if let Some(trace) = trace
+            && let Some(at) = self.attach_trace(ports, &mut closed, agent_id, turn_id, trace)? {
                 let id = gs(&messages(&closed)[at], "id").unwrap_or("").to_string();
                 if !changed.contains(&id) {
                     changed.push(id);
                 }
             }
-        }
         if gs(&closed, "activeTurnId") == Some(turn_id) {
             set(&mut closed, "activeTurnId", Value::Null);
         }
@@ -379,6 +377,7 @@ impl TurnLifecycle {
 
     /// `#backgroundWork(agentId, turnId, snapshot, unread)`: the requests behind the background subagents whose reports
     /// a stopped unprompted turn was reading.
+    #[allow(clippy::type_complexity)]
     pub(crate) fn resumed_background_work(&mut self, ports: &mut dyn TurnPorts, agent_id: &str, turn_id: &str, snapshot: &Value, unread: &OrderedMap<String>) -> Res<Option<(Vec<Value>, Vec<(String, Value)>)>> {
         let mut reports: Vec<(String, Vec<String>)> = Vec::new();
         for (subagent_id, earlier) in unread.iter() {

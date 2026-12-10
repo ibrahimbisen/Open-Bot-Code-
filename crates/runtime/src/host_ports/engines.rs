@@ -11,11 +11,15 @@
 //!
 //! An engine request holds a lock while its ported code runs on a blocking thread and calls its ports (host calls
 //! answered by TypeScript). The turn engine has its own lock: a port the TypeScript side answers may itself call another
-//! engine (a drain started by `hooks.scheduleDrain`), which must not wait for the turn request. Boot recovery, the thread
-//! lifecycle and the drain scheduler share one lock (the agent engine): in TypeScript they are one thread of objects that
-//! call each other, and with `drain.init {nativeThreads: true}` the drain scheduler's `threads.*` ports run on the thread
-//! lifecycle of the same engine (scope `threads` for its own port calls). One lock gives them one order, so they cannot
-//! wait for each other. A request that cannot get its lock in [`LOCK_WAIT`] fails instead of waiting forever.
+//! engine (a drain started by `hooks.scheduleDrain`), which must not wait for the turn request. Boot recovery and the
+//! drain scheduler share one lock (the agent engine). The thread lifecycle has its own lock too: in TypeScript the
+//! drain scheduler awaits the thread lifecycle (`threads.ensureThread` while `thread/start` runs), and the app answers
+//! a `threads.*` port of a drain request by calling `runtime:threads.*`, which must not wait for that drain request.
+//! With `drain.init {nativeThreads: true}` the drain scheduler's `threads.*` ports run on the thread lifecycle in the
+//! sidecar (scope `threads` for its own port calls); the drain request takes the thread lock for each such call only,
+//! as a TS `yield*` of the drain gives the thread lifecycle back between calls. Lock order: agent, then threads; a
+//! threads request never takes the agent lock. A request that cannot get its lock in [`LOCK_WAIT`] fails instead of
+//! waiting forever.
 //!
 //! Redaction values (`runtime:redaction.register*`) are kept in a list; each turn and agent request first takes the
 //! values that came after its last request, so a registration never waits for an engine lock.
@@ -43,6 +47,12 @@
 //! `runtime:turns.finishCheckDone {turnId, result}`. The engine itself runs the 250 ms abort poll
 //! (`pollFinishCheck`) and the 30 s deadline of each waiting check, and reports what they changed as
 //! `runtime:turns.changed` events (`cause: "check"`).
+//!
+//! Request ids (`ctx`). Each turn request names its host calls with the `ctx` of the request. The app's requests bring
+//! their own; the requests that the engine starts itself (a due timer, a finish-check poll or deadline) get
+//! `timer-<n>` or `check-<watch>-<n>`. The turn lock runs one turn request at a time, so the app sees the calls of one
+//! request together, and can keep the live snapshot that it gave the request until the request ends (as the TypeScript
+//! loop keeps its snapshot object for one event).
 use super::HostLink;
 use super::data::DataPorts;
 use super::native::NativePorts;
@@ -305,22 +315,29 @@ struct ThreadStats {
     host_calls: u64,
 }
 
-/// Boot recovery, the thread lifecycle and the drain scheduler: one lock (see the module docs).
+/// Boot recovery and the drain scheduler: one lock (see the module docs).
 #[derive(Default)]
 struct AgentEngine {
     boot: BootRecovery,
+    drain: DrainEngine,
+}
+
+/// The thread lifecycle: its own lock (see the module docs).
+#[derive(Default)]
+struct ThreadsEngine {
     threads: ThreadLifecycle,
     /// The redactor of the thread lifecycle (instruction texts, handoffs).
     redactor: Redactor,
     redaction_applied: usize,
-    thread_stats: ThreadStats,
-    drain: DrainEngine,
+    stats: ThreadStats,
 }
 
 /// The parts a drain request needs; shared by the request handlers and the drain timer pump.
 #[derive(Clone)]
 struct DrainParts {
     engine: Arc<Mutex<AgentEngine>>,
+    /// The thread lifecycle, for the native `threads.*` ports (locked per call).
+    threads: Arc<Mutex<ThreadsEngine>>,
     redaction: RedactionLog,
     link: Arc<HostLink>,
     service: Arc<RuntimeService>,
@@ -357,8 +374,10 @@ pub struct Engines {
     service: Arc<RuntimeService>,
     data: Arc<DataPorts>,
     turn: TurnParts,
-    /// Boot recovery, the thread lifecycle and the drain scheduler (one lock; the drain timer pump shares it).
+    /// Boot recovery and the drain scheduler (one lock; the drain timer pump shares it).
     agent: Arc<Mutex<AgentEngine>>,
+    /// The thread lifecycle (its own lock).
+    threads: Arc<Mutex<ThreadsEngine>>,
     drain: DrainParts,
     tools: Arc<ToolsEngine>,
     pump: tokio::task::JoinHandle<()>,
@@ -407,11 +426,12 @@ impl Engines {
         // because nobody on the TypeScript side asked for it.
         let pump_parts = turn.clone();
         let pump = tokio::spawn(async move {
+            let mut fired: u64 = 0;
             while let Some(handle) = due.recv().await {
                 let now = now_ms();
-                match turn_request(pump_parts.clone(), "fireTimer".to_string(), json!({ "handle": handle, "now": now }))
-                    .await
-                {
+                fired += 1;
+                let params = json!({ "ctx": format!("timer-{fired}"), "handle": handle, "now": now });
+                match turn_request(pump_parts.clone(), "fireTimer".to_string(), params).await {
                     Ok(reply) => {
                         pump_parts.link.notify(TURNS_CHANGED_EVENT, json!({ "cause": "timer", "reply": reply })).await;
                     }
@@ -428,8 +448,10 @@ impl Engines {
         // as an event, with its actions.
         let (drain_timers, mut drain_due) = TurnTimers::new();
         let agent = Arc::new(Mutex::new(AgentEngine::default()));
+        let threads = Arc::new(Mutex::new(ThreadsEngine::default()));
         let drain = DrainParts {
             engine: Arc::clone(&agent),
+            threads: Arc::clone(&threads),
             redaction,
             link: Arc::clone(&link),
             service: Arc::clone(&service),
@@ -455,6 +477,7 @@ impl Engines {
             data,
             turn,
             agent,
+            threads,
             drain,
             pump,
             drain_pump,
@@ -590,11 +613,11 @@ impl Engines {
     /// ...}`, the `cause` of the TS `ThreadOperationFailed`), and `defect` is true for an error that the TS code throws
     /// (an Effect defect) instead of failing with it.
     async fn threads_call(&self, name: String, p: Value) -> Result<Value, EngineError> {
-        let mut agent = locked(&self.agent, "agent").await?;
+        let mut engine = locked(&self.threads, "threads").await?;
         let parts = self.ports("threads", ctx_of(&p));
         let redaction = Arc::clone(&self.turn.redaction);
         blocking(move || {
-            let AgentEngine { threads, redactor, redaction_applied, thread_stats, .. } = &mut *agent;
+            let ThreadsEngine { threads, redactor, redaction_applied, stats: thread_stats } = &mut *engine;
             apply_redaction(&redaction, redaction_applied, redactor);
             let mut ports = parts.make();
             let outcome = match name.as_str() {
@@ -642,8 +665,10 @@ struct DrainPorts<'a> {
 }
 
 struct NativeThreads<'a> {
-    lifecycle: &'a mut ThreadLifecycle,
-    redactor: &'a Redactor,
+    /// Locked for each call only (see the module docs).
+    engine: &'a Arc<Mutex<ThreadsEngine>>,
+    redaction: &'a RedactionLog,
+    handle: &'a tokio::runtime::Handle,
     ports: &'a mut HostTurnPorts,
     calls: &'a mut u64,
 }
@@ -655,9 +680,11 @@ impl TurnPorts for DrainPorts<'_> {
             && let Some(params) = port_params(method, args)
         {
             *native.calls += 1;
-            return native
-                .lifecycle
-                .call(&mut *native.ports, native.redactor, method, &params)
+            let mut engine = native.handle.block_on(locked(native.engine, "threads")).map_err(|e| PortError(e.message))?;
+            let ThreadsEngine { threads, redactor, redaction_applied, .. } = &mut *engine;
+            apply_redaction(native.redaction, redaction_applied, redactor);
+            return threads
+                .call(&mut *native.ports, redactor, method, &params)
                 .map_err(|error| PortError(error_text(&error)));
         }
         self.host.call(name, args)
@@ -684,8 +711,7 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
     let rt = tokio::runtime::Handle::current();
     blocking(move || {
         use std::sync::atomic::Ordering::Relaxed;
-        let AgentEngine { drain: engine, threads, redactor, redaction_applied, .. } = &mut *agent;
-        apply_redaction(&parts.redaction, redaction_applied, redactor);
+        let AgentEngine { drain: engine, .. } = &mut *agent;
         engine.requests += 1;
         if name == "init" {
             parts.native_plan.store(p.get("nativePlan") != Some(&json!(false)), Relaxed);
@@ -704,8 +730,9 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
         let mut ports = DrainPorts {
             host: &mut host,
             threads: thread_host.as_mut().map(|ports| NativeThreads {
-                lifecycle: &mut *threads,
-                redactor: &*redactor,
+                engine: &parts.threads,
+                redaction: &parts.redaction,
+                handle: &rt,
                 ports,
                 calls: &mut native_thread_calls,
             }),
@@ -1292,13 +1319,16 @@ fn watch_check(parts: TurnParts, turn_id: String) {
     let limit = Duration::from_millis(parts.check_deadline_ms.load(std::sync::atomic::Ordering::Relaxed));
     let task = tokio::spawn(async move {
         let since = tokio::time::Instant::now();
+        let mut polls: u64 = 0;
         loop {
             tokio::time::sleep(poll.min(limit.saturating_sub(since.elapsed()))).await;
             let deadline = since.elapsed() >= limit;
+            polls += 1;
+            let ctx = format!("check-{id}-{polls}");
             let (op, params) = if deadline {
-                ("finishCheckDone", json!({ "turnId": turn_id, "result": null, "now": now_ms() }))
+                ("finishCheckDone", json!({ "ctx": ctx, "turnId": turn_id, "result": null, "now": now_ms() }))
             } else {
-                ("pollFinishCheck", json!({ "turnId": turn_id, "now": now_ms() }))
+                ("pollFinishCheck", json!({ "ctx": ctx, "turnId": turn_id, "now": now_ms() }))
             };
             match turn_request_boxed(parts.clone(), op.to_string(), params).await {
                 Ok(reply) => {
@@ -1661,17 +1691,18 @@ mod tests {
         let service = Arc::new(RuntimeService::new());
         let handle = tokio::runtime::Handle::current();
         let results = tokio::task::spawn_blocking(move || {
-            let mut lifecycle = ThreadLifecycle::new();
-            let redactor = Redactor::new();
+            let engine = Arc::new(Mutex::new(ThreadsEngine::default()));
+            let redaction: RedactionLog = Arc::default();
             let native = || NativePorts::new(Arc::clone(&service));
             let mut host = HostTurnPorts::new(Arc::clone(&link), handle.clone(), "drain", Some("d1".into()), native());
-            let mut thread_host = HostTurnPorts::new(link, handle, "threads", Some("d1".into()), native());
+            let mut thread_host = HostTurnPorts::new(link, handle.clone(), "threads", Some("d1".into()), native());
             let mut calls = 0;
             let mut ports = DrainPorts {
                 host: &mut host,
                 threads: Some(NativeThreads {
-                    lifecycle: &mut lifecycle,
-                    redactor: &redactor,
+                    engine: &engine,
+                    redaction: &redaction,
+                    handle: &handle,
                     ports: &mut thread_host,
                     calls: &mut calls,
                 }),

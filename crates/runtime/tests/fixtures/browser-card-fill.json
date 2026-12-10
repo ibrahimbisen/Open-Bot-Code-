@@ -1,0 +1,4074 @@
+{
+ "page": "https://shop.example",
+ "frames": [
+  "https://shop.example",
+  "https://pay.example"
+ ],
+ "scenarios": [
+  {
+   "name": "the owner accepts, then the fill ends",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "vaultChanged"
+      ],
+      [
+       "host.approved",
+       true
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "fillDone"
+     ],
+     "log": [
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": true,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Card filled."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the owner declines",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "decline"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "abort while the approval waits, then a late accept",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "abort"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "answerFailed",
+       "This approval is no longer active."
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the owner accepts, then abort during the fill",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "vaultChanged"
+      ],
+      [
+       "host.approved",
+       true
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "abort"
+     ],
+     "log": [
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "accept and abort in one tick",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "abort"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "decline and abort in one tick",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "decline",
+      "abort"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "abort and accept in one tick",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "abort",
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "answerFailed",
+       "This approval is no longer active."
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the turn ends while the approval waits",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "clearTurn"
+     ],
+     "log": [
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the turn ends and the request is aborted in one tick",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "clearTurn",
+      "abort"
+     ],
+     "log": [
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the client stops while the approval waits",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "clientStop"
+     ],
+     "log": [
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the Vault cannot record the approval",
+   "setup": {
+    "approveFails": true
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "fail"
+       }
+      ],
+      [
+       "host.failed",
+       "Card approval failed."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: Card approval failed."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the Vault fails and the request is aborted in one tick",
+   "setup": {
+    "approveFails": true
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "abort"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "fail"
+       }
+      ],
+      [
+       "host.failed",
+       "Card approval failed."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: Card approval failed."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the page crashes while the approval waits, then the owner accepts",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "crash"
+     ],
+     "log": [
+      [
+       "host.failed",
+       "The page crashed."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The page crashed."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": true
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the owner accepts, the fill ends, then abort",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "vaultChanged"
+      ],
+      [
+       "host.approved",
+       true
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "fillDone"
+     ],
+     "log": [
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": true,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Card filled."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    },
+    {
+     "actions": [
+      "abort"
+     ],
+     "log": [],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "an approved fill asks nothing, then abort during the fill",
+   "setup": {
+    "approved": [
+     {
+      "cardId": "card-1",
+      "page": "https://shop.example",
+      "frames": [
+       "https://shop.example",
+       "https://pay.example"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "abort"
+     ],
+     "log": [
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the owner answers twice",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "decline"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "answerFailed",
+       "This approval is no longer active."
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "another client's approval with the same request id replaces the held one",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "otherApproval"
+     ],
+     "log": [
+      [
+       "agentForThread",
+       {
+        "args": [
+         "thread-1"
+        ],
+        "ret": "agent-1"
+       }
+      ],
+      [
+       "publicThreadId",
+       {
+        "args": [
+         "agent-1",
+         "thread-1"
+        ],
+        "ret": "pub-thread-1"
+       }
+      ],
+      [
+       "workspaceSandboxed",
+       {
+        "args": [
+         "agent-1"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "autoApproves",
+       {
+        "args": [
+         "agent-1"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-2"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-2",
+         "kind": "command",
+         "command": "ls",
+         "cwd": null,
+         "reason": null,
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-2"
+      ],
+      [
+       "client2.respond",
+       {
+        "id": 7,
+        "result": {
+         "decision": "accept"
+        }
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "abort"
+     ],
+     "log": [
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the owner declines, then the turn ends",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "decline"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The owner did not approve this card fill. Ask the user, or use request_takeover."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    },
+    {
+     "actions": [
+      "clearTurn"
+     ],
+     "log": [],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the provider stops while the approval waits",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "abort",
+      "clientStop"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "host.approved",
+       false
+      ],
+      [
+       "host.failed",
+       "The owner did not approve this card fill. Ask the user, or use request_takeover."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the Vault write fails after the owner accepts",
+   "setup": {
+    "writeFails": true
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": false
+       }
+      ],
+      [
+       "host.failed",
+       "The Vault file could not be written."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The Vault file could not be written."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the Vault write fails and the request is aborted in one tick",
+   "setup": {
+    "writeFails": true
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "abort"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": false
+       }
+      ],
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the turn ends during the Vault write",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "clearTurn"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "vaultChanged"
+      ],
+      [
+       "host.approved",
+       true
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "fillDone"
+     ],
+     "log": [
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": true,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Card filled."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the client stops during the Vault write",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "clientStop"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "vaultChanged"
+      ],
+      [
+       "host.approved",
+       true
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": true
+       }
+      ],
+      [
+       "host.fill"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": false
+    },
+    {
+     "actions": [
+      "fillDone"
+     ],
+     "log": [
+      [
+       "host.finish"
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the provider stops during the Vault write",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "abort",
+      "clientStop"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the page crashes during the Vault write",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "crash"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "host.failed",
+       "The page crashed."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The page crashed."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "the page crashes during a failed Vault write",
+   "setup": {
+    "writeFails": true
+   },
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "crash"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": false
+       }
+      ],
+      [
+       "host.failed",
+       "The page crashed."
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "reply",
+       {
+        "success": false,
+        "contentItems": [
+         {
+          "type": "inputText",
+          "text": "Error: The page crashed."
+         },
+         {
+          "type": "inputText",
+          "text": "<primer>"
+         }
+        ]
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": null,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "accept, then abort and a second answer in one tick",
+   "setup": {},
+   "steps": [
+    {
+     "actions": [
+      "start"
+     ],
+     "log": [
+      [
+       "userControlTabFor",
+       "call-1"
+      ],
+      [
+       "host.begin",
+       {
+        "tool": "fill_card",
+        "threadId": "pub-thread-1",
+        "ownerAgentId": "agent-1",
+        "cardVault": true
+       }
+      ],
+      [
+       "cardSecret",
+       {
+        "cardId": "card-1",
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "cardFillApproved",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": false
+       }
+      ],
+      [
+       "vaultListForAgent",
+       "agent-1"
+      ],
+      [
+       "approvalChatThread",
+       {
+        "agentId": "agent-1",
+        "threadId": "pub-thread-1"
+       }
+      ],
+      [
+       "markNeedsAttention",
+       "turn-1"
+      ],
+      [
+       "emit",
+       {
+        "type": "approval",
+        "approval": {
+         "requestId": 7,
+         "agentId": "agent-1",
+         "threadId": "chat-pub-thread-1",
+         "turnId": "turn-1",
+         "kind": "permissions",
+         "command": null,
+         "cwd": null,
+         "reason": "Fill the saved card •••• 4242 on https://shop.example. After you approve, agents can fill this card on this site with no approval. Remove the site in Server settings > Vault. The card fields are in frames from https://pay.example.",
+         "grantRoot": null,
+         "permissions": null
+        }
+       }
+      ]
+     ],
+     "approved": [],
+     "pending": "pub-thread-1",
+     "done": false
+    },
+    {
+     "actions": [
+      "accept",
+      "abort",
+      "accept"
+     ],
+     "log": [
+      [
+       "markRunningForTurn",
+       "turn-1"
+      ],
+      [
+       "vaultApproveCardFill",
+       {
+        "cardId": "card-1",
+        "page": "https://shop.example",
+        "frames": [
+         "https://shop.example",
+         "https://pay.example"
+        ],
+        "ret": "ok"
+       }
+      ],
+      [
+       "emit",
+       {
+        "type": "agent-input-resolved",
+        "kind": "approval",
+        "requestId": 7,
+        "agentId": "agent-1"
+       }
+      ],
+      [
+       "emitRuntimeSnapshot"
+      ],
+      [
+       "answerFailed",
+       "This approval is no longer active."
+      ],
+      [
+       "vaultWritten",
+       {
+        "ok": true
+       }
+      ],
+      [
+       "host.interrupted"
+      ],
+      [
+       "host.finish"
+      ],
+      [
+       "endControl",
+       {
+        "threadId": "pub-thread-1",
+        "turnId": "turn-1"
+       }
+      ]
+     ],
+     "approved": [
+      {
+       "cardId": "card-1",
+       "page": "https://shop.example",
+       "frames": [
+        "https://shop.example",
+        "https://pay.example"
+       ]
+      }
+     ],
+     "pending": null,
+     "done": true
+    }
+   ]
+  }
+ ]
+}

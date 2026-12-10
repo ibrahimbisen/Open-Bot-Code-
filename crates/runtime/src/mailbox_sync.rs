@@ -393,11 +393,10 @@ impl MailboxSync {
             }
         };
         for message in messages.iter_mut() {
-            if let Some(delivery) = message.get_mut("delivery").filter(|d| d.is_object()) {
-                if text(delivery, "status") == Some("queued") {
+            if let Some(delivery) = message.get_mut("delivery").filter(|d| d.is_object())
+                && text(delivery, "status") == Some("queued") {
                     update(delivery);
                 }
-            }
             if let Some(list) = message
                 .get_mut("exchange")
                 .and_then(|e| e.get_mut("deliveries"))
@@ -553,8 +552,8 @@ impl MailboxSync {
         delivery_ids: &[String],
     ) {
         let marked: Result<(), String> = (|| {
-            if let Some(turn_id) = turn_id.filter(|t| !t.is_empty()) {
-                if ports.has_snapshot_with_turn(agent_id, turn_id) {
+            if let Some(turn_id) = turn_id.filter(|t| !t.is_empty())
+                && ports.has_snapshot_with_turn(agent_id, turn_id) {
                     let mut accepted: Vec<&String> = Vec::new();
                     for id in delivery_ids {
                         if !accepted.contains(&id) {
@@ -576,7 +575,6 @@ impl MailboxSync {
                         ports.mark_running(delivery_id, turn_id)?;
                     }
                 }
-            }
             Ok(())
         })();
         match marked {

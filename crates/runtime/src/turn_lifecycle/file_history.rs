@@ -90,11 +90,10 @@ pub fn join(base: &str, rest: &str) -> String {
 
 fn expand_home(path: &str, home: &str) -> String {
     for prefix in ["~", "$HOME", "${HOME}"] {
-        if let Some(rest) = path.strip_prefix(prefix) {
-            if rest.starts_with('/') {
+        if let Some(rest) = path.strip_prefix(prefix)
+            && rest.starts_with('/') {
                 return format!("{home}{rest}");
             }
-        }
     }
     path.to_string()
 }

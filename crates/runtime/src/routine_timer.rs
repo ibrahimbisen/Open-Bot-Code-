@@ -162,7 +162,7 @@ impl RoutineTimer {
         let refire_gap = self.last_fired_at + MIN_REFIRE_GAP_MS - (self.now + self.perf_offset);
         let delay = js_max(&[0.0, js_min(due_at - self.now, MAX_DELAY_MS), refire_gap]);
         // setTimeout turns anything outside 1..=2^31-1 (and NaN) into 1 ms.
-        let delay = if delay >= 1.0 && delay <= 2_147_483_647.0 { delay } else { 1.0 };
+        let delay = if (1.0..=2_147_483_647.0).contains(&delay) { delay } else { 1.0 };
         self.timer = Some(Armed { at: self.now + delay, due_at });
     }
 

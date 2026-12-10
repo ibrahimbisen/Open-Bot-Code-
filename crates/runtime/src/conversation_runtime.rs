@@ -521,7 +521,10 @@ impl<S: ConversationStore> ConversationRuntime<S> {
             return Ok(None);
         }
         let dropped = self.drop_deleted_messages(snapshot)?;
-        let signature = if dropped || signature.is_none() { content_signature(snapshot) } else { signature.unwrap().to_string() };
+        let signature = match signature {
+            Some(signature) if !dropped => signature.to_string(),
+            _ => content_signature(snapshot),
+        };
         let key = s_of(snapshot, "threadId").or_else(|| s_of(snapshot, "agentId")).unwrap_or("").to_string();
         self.signatures.set(&key, signature.clone());
         self.publishes += 1;

@@ -7,8 +7,9 @@
 // The browser host is a fake with the shape of `BrowserHost.handleDynamicTool` and its `fill_card`: the tool is raced
 // with a page crash, `approve` runs when the card fill is not approved yet, the second fill waits, a failure becomes a
 // failed result (`String(error)`), and the control finish runs last. The Vault is a fake with the timing of
-// `VaultService.approveCardFill`: a failed check fails at once, and the write of an approval ends later (a file write,
-// uninterruptible); the record changes once it is written.
+// `VaultService.approveCardFill`: a failed check fails at once; the write of an approval ends later (a file write,
+// uninterruptible: `vaultWritten`), where the record changes or the write fails; then the rest of `#change`
+// (`registerSecrets` and the change events: `vaultChanged`) runs, unless the fiber was interrupted during the write.
 //
 // A scenario is a list of steps. A step is one or more actions run in one synchronous run (the same tick), then the
 // pending work is flushed; the log of the step and the state after it are kept. Every fake logs its calls into one log,
@@ -70,6 +71,7 @@ function makeWorld(setup: any) {
   const world = {
     approved: plain(setup.approved ?? []) as any[],
     approveFails: setup.approveFails === true,
+    writeFails: setup.writeFails === true,
     running: true,
     fillDone: Deferred.makeUnsafe<void>(),
     crash: Deferred.makeUnsafe<void>(),
@@ -93,17 +95,26 @@ function makeWorld(setup: any) {
     },
     approveCardFill: (cardId: string, page: string, frames: string[]) => {
       log("vaultApproveCardFill", { cardId, page, frames, ret: world.approveFails ? "fail" : "ok" });
-      // As `VaultService.#change`: a failed check fails at once; the encrypted write (`VaultStore.update`, which is
-      // uninterruptible) is a file write that ends later, and the record changes once it is written.
+      // As `VaultService.#change`: a failed check fails at once. The encrypted write (`VaultStore.update`, which is
+      // uninterruptible) is a file write that ends later; the record changes once it is written, and a failed write
+      // fails then. After the write, `#change` runs `registerSecrets` and the change events (`#emit`) in the same
+      // generator, which a fiber interrupted during the write does not reach.
       if (world.approveFails) return Effect.fail({ cause: new Error("Card approval failed.") });
-      return Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve))).pipe(
+      const write = Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve))).pipe(
         Effect.andThen(
-          Effect.sync(() => {
+          Effect.suspend(() => {
+            log("vaultWritten", { ok: !world.writeFails });
+            if (world.writeFails) return Effect.fail({ cause: new Error("The Vault file could not be written.") });
             world.approved.push({ cardId, page, frames: [...frames] });
+            return Effect.void;
           }),
         ),
         Effect.uninterruptible,
       );
+      return Effect.gen(function* () {
+        yield* write;
+        log("vaultChanged");
+      });
     },
   };
   return { world, vaultItems };
@@ -413,6 +424,20 @@ await scenario("another client's approval with the same request id replaces the 
   ["abort"],
 ]);
 await scenario("the owner declines, then the turn ends", {}, [["decline"], ["clearTurn"]]);
+// A Codex client that stops (`stop()`, or `#fail` when the process is lost) aborts its tool requests first, then
+// ends; the agent service then clears the client's approvals.
+await scenario("the provider stops while the approval waits", {}, [["abort", "clientStop"]]);
+// The window between the decision and the end of the Vault write.
+await scenario("the Vault write fails after the owner accepts", { writeFails: true }, [["accept"]]);
+await scenario("the Vault write fails and the request is aborted in one tick", { writeFails: true }, [
+  ["accept", "abort"],
+]);
+await scenario("the turn ends during the Vault write", {}, [["accept", "clearTurn"], ["fillDone"]]);
+await scenario("the client stops during the Vault write", {}, [["accept", "clientStop"], ["fillDone"]]);
+await scenario("the provider stops during the Vault write", {}, [["accept", "abort", "clientStop"]]);
+await scenario("the page crashes during the Vault write", {}, [["accept", "crash"]]);
+await scenario("the page crashes during a failed Vault write", { writeFails: true }, [["accept", "crash"]]);
+await scenario("accept, then abort and a second answer in one tick", {}, [["accept", "abort", "accept"]]);
 
 writeFileSync(join(out, "browser-card-fill.json"), `${JSON.stringify({ page: PAGE, frames: FRAMES, scenarios }, null, 1)}\n`);
 console.log("browser-card-fill:", scenarios.length, "scenarios", scenarios.reduce((n, s) => n + s.steps.length, 0), "steps");

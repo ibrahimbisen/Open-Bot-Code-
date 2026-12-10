@@ -7,6 +7,7 @@
 //! - `Effect::ReadUsage { id, .. }` starts a read; the caller answers with `read_done(id, usage)` (null = failed or none).
 //!   Reads of the return hold have a 10 s timeout inside the gate, like `Effect.timeoutOrElse` in TS;
 //! - the store is the `agents` list given with `set_agents` (TS calls `store.list()` at each use).
+//!
 //! Assumptions (same as the recorder): the hooks `held` and `released` finish at once; a read hook that fails counts as `null`.
 //! Maps keep insertion order like JS `Map` (`limitedModels` / `failedModels` expose it).
 //! Replayed against 55 random traces recorded from the real class under a fake clock (`tests/usage_gate.rs`).
@@ -295,7 +296,7 @@ impl UsageLimitGate {
 
     // ---- timers -----------------------------------------------------------------------------------------------
     fn set_timeout(&mut self, delay: f64, kind: TimerKind) -> TimerId {
-        let delay = if delay >= 1.0 && delay <= MAX_TIMER_MS { delay } else { 1.0 };
+        let delay = if (1.0..=MAX_TIMER_MS).contains(&delay) { delay } else { 1.0 };
         self.next_timer += 1;
         let id = self.next_timer;
         self.timers.push(Timer { id, due: self.now + delay, kind });
@@ -516,6 +517,8 @@ impl UsageLimitGate {
         self.set_timeout(delay, TimerKind::Failure { key: key.to_string() })
     }
 
+    // Kept as written (no behaviour change): `!(a < b)` is true when a side is NaN, `a >= b` is not.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
     fn refused_hold(&mut self, key: &str, held: bool) -> f64 {
         let now = self.now;
         let last = self.refusals.get(key).cloned();
@@ -638,6 +641,9 @@ impl UsageLimitGate {
     }
 
     /// `#arm`.
+    // Kept as written (clippy cleanup, no behaviour change): for a NaN delay `min(..).max(0.0)` gives the maximum, while
+    // `clamp` would give NaN.
+    #[allow(clippy::manual_clamp)]
     fn arm(&mut self, key: &str) {
         let Some(limit) = self.limits.get(key).cloned() else { return };
         self.clear_timeout(limit.timer);
@@ -768,6 +774,8 @@ impl UsageLimitGate {
         }
     }
 
+    // Kept as written, see `arm`.
+    #[allow(clippy::manual_clamp)]
     fn confirm_return_done(&mut self, key: &str, limit: &LimitKey, hold_id: u64, usage: Option<&Value>) {
         let Some(hold) = self.return_holds.get(key).filter(|h| h.id == hold_id).cloned() else { return };
         let resets_at = if usage_has_window(usage) { spent_window_reset(usage, self.now) } else { hold.resets_at };

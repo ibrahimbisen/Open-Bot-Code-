@@ -44,7 +44,7 @@ fn text(value: &Value) -> String {
 fn difference(want: &str, got: &str) -> String {
     let at = want.char_indices().zip(got.chars()).find(|((_, a), b)| a != b).map_or(want.len().min(got.len()), |((i, _), _)| i);
     let around = |text: &str| -> String {
-        let from = text.char_indices().map(|(i, _)| i).filter(|i| *i + 200 <= at).last().unwrap_or(0);
+        let from = text.char_indices().map(|(i, _)| i).rfind(|i| *i + 200 <= at).unwrap_or(0);
         text[from..].chars().take(500).collect()
     };
     format!("first difference at byte {at}\n    want …{}\n    got  …{}", around(want), around(got))

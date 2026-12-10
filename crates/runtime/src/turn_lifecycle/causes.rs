@@ -90,11 +90,10 @@ pub fn classify_failure(error: Option<&Value>, message: &str) -> String {
                 return cause.to_string();
             }
         }
-        if key.is_object() {
-            if let Some(cause) = codex_failure_cause(key) {
+        if key.is_object()
+            && let Some(cause) = codex_failure_cause(key) {
                 return cause.to_string();
             }
-        }
     }
     if let Some(nested) = record.get("error").filter(|e| e.is_object()) {
         let cause = classify_failure(Some(nested), "");

@@ -79,34 +79,29 @@ impl TurnTraces {
             step.insert("kind".into(), json!(kind));
         }
         let tool = kind == "tool";
-        if tool && !step.contains_key("text") {
-            if let Some(t) = nonempty(&event.text) {
+        if tool && !step.contains_key("text")
+            && let Some(t) = nonempty(&event.text) {
                 step.insert("text".into(), json!(utf16_head(t, TEXT_LIMIT)));
             }
-        }
         let command = event.command.as_deref().map(js_trim).filter(|c| !c.is_empty());
-        if tool && !step.contains_key("command") {
-            if let Some(c) = command {
+        if tool && !step.contains_key("command")
+            && let Some(c) = command {
                 step.insert("command".into(), json!(utf16_head(&redactor.redact_text(c), TEXT_LIMIT)));
             }
-        }
-        if tool && !step.contains_key("recipientAgentIds") {
-            if let Some(ids) = event.recipient_agent_ids.as_ref().filter(|v| !v.is_empty()) {
+        if tool && !step.contains_key("recipientAgentIds")
+            && let Some(ids) = event.recipient_agent_ids.as_ref().filter(|v| !v.is_empty()) {
                 step.insert("recipientAgentIds".into(), json!(ids));
             }
-        }
-        if tool && !step.contains_key("error") {
-            if let Some(e) = nonempty(&event.error) {
+        if tool && !step.contains_key("error")
+            && let Some(e) = nonempty(&event.error) {
                 step.insert("error".into(), json!(e));
             }
-        }
-        if tool && !step.contains_key("activity") {
-            if let Some(a) = nonempty(&event.activity) {
+        if tool && !step.contains_key("activity")
+            && let Some(a) = nonempty(&event.activity) {
                 step.insert("activity".into(), json!(a));
             }
-        }
-        if tool {
-            if let Some(added) = event.targets.as_ref().filter(|v| !v.is_empty()) {
+        if tool
+            && let Some(added) = event.targets.as_ref().filter(|v| !v.is_empty()) {
                 let known: Vec<String> = step
                     .get("targets")
                     .and_then(Value::as_array)
@@ -114,7 +109,6 @@ impl TurnTraces {
                     .unwrap_or_default();
                 step.insert("targets".into(), json!(merge_trace_targets(&known, added, redactor)));
             }
-        }
         if event.completed && step.get("endedAt").is_some_and(Value::is_null) {
             step.insert("endedAt".into(), json!(now));
         }

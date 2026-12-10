@@ -275,11 +275,10 @@ pub fn push_subagent_step(subagent: &mut Value, id: &str, kind: &str, text: &str
 pub fn push_subagent_report(subagent: &mut Value, text: &str) {
     let id = gs(subagent, "id").unwrap_or("").to_string();
     let result_id = format!("{id}:result");
-    if let Some(last) = ga(subagent, "steps").last() {
-        if gs(last, "kind") == Some("text") && gs(last, "id") != Some(result_id.as_str()) && gs(last, "text") == Some(js_trim(text)) {
+    if let Some(last) = ga(subagent, "steps").last()
+        && gs(last, "kind") == Some("text") && gs(last, "id") != Some(result_id.as_str()) && gs(last, "text") == Some(js_trim(text)) {
             return;
         }
-    }
     push_subagent_step(subagent, &result_id, "text", text);
 }
 

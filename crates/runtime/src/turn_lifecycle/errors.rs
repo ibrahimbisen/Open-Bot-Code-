@@ -64,23 +64,21 @@ impl TurnLifecycle {
         let thread = some_text(thread_id.as_deref()).map(str::to_string);
         if params.get("willRetry") == Some(&json!(true)) {
             let retried = some_text(gs(params, "turnId"));
-            if let (Some(a), Some(t), Some(r)) = (&agent, &thread, retried) {
-                if call_bool(ports, "compaction.providerRetried", &[json!(a), json!(t), json!(r)])? {
+            if let (Some(a), Some(t), Some(r)) = (&agent, &thread, retried)
+                && call_bool(ports, "compaction.providerRetried", &[json!(a), json!(t), json!(r)])? {
                     return Ok(());
                 }
-            }
             let details = error.and_then(|e| gs(e, "additionalDetails"));
             let capacity = model_at_capacity(error, details).then(|| details.unwrap_or(&message).to_string());
             return self.provider_retried(ports, agent.as_deref(), thread.as_deref(), gs(params, "turnId"), &source.provider, capacity);
         }
         let error_turn = gs(params, "turnId").map(str::to_string);
         let running = |this: &Self| error_turn.as_deref().is_some_and(|t| this.running_turns.has(t));
-        if let (true, "empty_answer", Some(a), Some(t), Some(turn)) = (is_error, cause.as_str(), &agent, &thread, some_text(error_turn.as_deref())) {
-            if self.quiet_after_no_update(ports, a, t, turn)? {
+        if let (true, "empty_answer", Some(a), Some(t), Some(turn)) = (is_error, cause.as_str(), &agent, &thread, some_text(error_turn.as_deref()))
+            && self.quiet_after_no_update(ports, a, t, turn)? {
                 self.quiet_empty_answers.insert(turn.to_string());
                 return Ok(());
             }
-        }
         let account_settings = is_error && source.provider == "codex" && is_codex_account_settings_failure(&message);
         let shown = if account_settings { source_text("error.provider.codexAccountSettingsUnreadable", &[]) } else { message.clone() };
         if is_error && some_text(error_turn.as_deref()).is_some() && running(self) {
@@ -96,14 +94,13 @@ impl TurnLifecycle {
                 return Ok(());
             }
         }
-        if let (true, "rate_limit", Some(a), Some(turn)) = (is_error, cause.as_str(), &agent, &error_turn) {
-            if self.running_turns.has(turn) && !self.limited_turns.has(turn) {
+        if let (true, "rate_limit", Some(a), Some(turn)) = (is_error, cause.as_str(), &agent, &error_turn)
+            && self.running_turns.has(turn) && !self.limited_turns.has(turn) {
                 let ready = call(ports, "hooks.backupReadyAt", &[json!(a)])?;
                 if let Some(at) = ready.as_f64() {
                     self.limited_turns.set(turn, Some(at));
                 }
             }
-        }
         let info = error.and_then(|e| gs(e, "codexErrorInfo"));
         let limit_provider = !matches!(source.provider.as_str(), "antigravity" | "cursor" | "opencode" | "kimi") && provider_descriptor(&source.provider).1;
         let usage_limit = info == Some("usageLimitExceeded")
@@ -124,15 +121,14 @@ impl TurnLifecycle {
             };
             let context = json!({ "turnId": opt(error_turn.as_deref()), "provider": source.provider, "model": model, "causeCode": cause, "severity": severity });
             call(ports, "providers.refreshUsageAfterLimit", &[source.arg()])?;
-            if let (true, Some(a), Some(turn)) = (is_error, &agent, &error_turn) {
-                if self.running_turns.has(turn) && !self.limited_turns.has(turn) && self.may_hold_error(ports, a, turn, &cause)? {
+            if let (true, Some(a), Some(turn)) = (is_error, &agent, &error_turn)
+                && self.running_turns.has(turn) && !self.limited_turns.has(turn) && self.may_hold_error(ports, a, turn, &cause)? {
                     let mut held = HeldError::new(&message, context);
                     held.quiet = true;
                     held.link = account_link(params);
                     self.failover_turns.set(turn, held);
                     return Ok(());
                 }
-            }
             let held = plan_limit || error_turn.as_deref().is_some_and(|t| self.limited_turns.has(t));
             let task = match (held, is_error, &agent, &thread) {
                 (false, true, Some(a), Some(t)) => self.task_for_thread(ports, a, t)?,
@@ -156,8 +152,8 @@ impl TurnLifecycle {
         let context = json!({ "causeCode": cause, "provider": source.provider, "model": model.clone(), "turnId": opt(error_turn.as_deref()), "severity": severity });
         let link = if is_error { account_link(params) } else { None };
         let running_turn = || error_turn.as_deref();
-        if let (true, Some(a), Some(t), Some(turn)) = (is_error, &agent, &thread, running_turn()) {
-            if self.running_turns.has(turn) && self.observed_compactions.get(t).map(String::as_str) == Some(turn) && COMPACTION_RETRY_CAUSES.contains(&cause.as_str()) {
+        if let (true, Some(a), Some(t), Some(turn)) = (is_error, &agent, &thread, running_turn())
+            && self.running_turns.has(turn) && self.observed_compactions.get(t).map(String::as_str) == Some(turn) && COMPACTION_RETRY_CAUSES.contains(&cause.as_str()) {
                 let fresh = self.running_turns.get(turn).is_some_and(|r| !r.acted);
                 let skip = fresh && call_bool(ports, "hooks.mayFailOver", &[json!(a)])?;
                 if !skip {
@@ -165,9 +161,8 @@ impl TurnLifecycle {
                     return Ok(());
                 }
             }
-        }
-        if let (true, "claude", Some(_), Some(turn), "provider_exited") = (is_error, source.provider.as_str(), &agent, running_turn(), cause.as_str()) {
-            if self.running_turns.has(turn) {
+        if let (true, "claude", Some(_), Some(turn), "provider_exited") = (is_error, source.provider.as_str(), &agent, running_turn(), cause.as_str())
+            && self.running_turns.has(turn) {
                 let held = self.compaction_failures.get(turn).cloned();
                 let reason = held.as_ref().map_or_else(|| source_text("error.agent.answerCutOff", &[]), |h| h.message.clone());
                 if held.is_none() {
@@ -178,16 +173,14 @@ impl TurnLifecycle {
                 self.turn_errors.set(turn, reason);
                 return Ok(());
             }
-        }
         let refused_token = is_refused_gemini_token(&source.provider, &message);
-        if let (true, Some(a), Some(turn)) = (is_error, &agent, running_turn()) {
-            if self.running_turns.has(turn) && POOL_PASS_OVER_CAUSES.contains(&cause.as_str()) && !refused_token && call_bool(ports, "hooks.poolHasOtherAccount", &[json!(a)])? {
+        if let (true, Some(a), Some(turn)) = (is_error, &agent, running_turn())
+            && self.running_turns.has(turn) && POOL_PASS_OVER_CAUSES.contains(&cause.as_str()) && !refused_token && call_bool(ports, "hooks.poolHasOtherAccount", &[json!(a)])? {
                 let held = HeldError::new(&message, context.clone());
                 self.mark_failed(ports, a, &model, &held)?;
             }
-        }
-        if let (true, Some(a), Some(turn)) = (is_error, &agent, running_turn()) {
-            if self.running_turns.has(turn) && FAILOVER_CAUSES.contains(&cause.as_str()) {
+        if let (true, Some(a), Some(turn)) = (is_error, &agent, running_turn())
+            && self.running_turns.has(turn) && FAILOVER_CAUSES.contains(&cause.as_str()) {
                 let holds = if cause == "empty_answer" {
                     let compacting = match &thread {
                         Some(t) => call_bool(ports, "compaction.isCompactionTurn", &[json!(t), json!(turn)])?,
@@ -204,7 +197,6 @@ impl TurnLifecycle {
                     return Ok(());
                 }
             }
-        }
         if !is_error && user_error_text_is_empty(&message) {
             call(ports, "hooks.emitFailure", &[failure_signal("agent_warning", agent.as_deref(), &context)])?;
             return Ok(());
@@ -366,7 +358,7 @@ impl TurnLifecycle {
         let spent = failover.quiet && delay.is_none() && is_balance_diagnostic(&failover.message);
         let cause = failover.cause();
         let not_offered = cause == "model_not_found" && failover.provider() == "claude";
-        call(ports, "usageLimits.failed", &[json!(agent_id), model.clone(), delay.map_or(Value::Null, |d| json_number(d)), json!(spent), json!(cause == "authentication"), json!(not_offered)])?;
+        call(ports, "usageLimits.failed", &[json!(agent_id), model.clone(), delay.map_or(Value::Null, json_number), json!(spent), json!(cause == "authentication"), json!(not_offered)])?;
         Ok(())
     }
 

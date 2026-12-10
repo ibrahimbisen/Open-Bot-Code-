@@ -7,18 +7,20 @@
 //! [`RegistryAttention::deliver_takeover_results`]; the steps of this module hand over their own. A dropped takeover
 //! wait (the call was interrupted) runs `interrupt_takeover_call`.
 //!
-//! Card fills go on where the TS goes on: a held card fill approval resumes inside the decision (`pending.decide`),
+//! Card fills go on where the TS goes on. A held card fill approval resumes inside the decision (`pending.decide`),
 //! before the registry ends that step. The wiring's ports keep the held fills ([`CardFills`]): their
-//! `ApprovalPorts::tool_decided` runs [`CardFills::decided`], which records an accepted fill in the Vault
-//! (`vaultItems.approveCardFill`) and answers a refused one right there, and their `ApprovalPorts::emit` runs
+//! `ApprovalPorts::tool_decided` runs [`CardFills::decided`], and their `ApprovalPorts::emit` runs
 //! [`CardFills::emitted`] (a newly held approval with the request id of a held fill replaces it, as `#approvals.set`
-//! does). The abort of a request is [`RegistryAttention::abort_request`]. `docs/rust-migration/status/rt-net.md` has the
-//! full order and the recorded TS races (`tests/browser_card_fill.rs`).
+//! does). A refused fill is answered inside the decision. An accepted one starts its Vault write there
+//! ([`VaultCards::approve_card_fill`]), and goes on where that write ends, unless its call was interrupted during the
+//! write (the TS write is uninterruptible, and the interrupted fiber stops right after it). The abort of a request is
+//! [`RegistryAttention::abort_request`]. `docs/rust-migration/status/rt-net.md` has the full order and the recorded
+//! TS races (`tests/browser_card_fill.rs`).
 use super::router::{
     AbortCourse, ApproveAnswer, BrowserAttention, CardVault, RequestedByPerson,
 };
 use crate::attention_approvals::registry::{AttentionPorts, AttentionRegistry, TakeoverAnswer};
-use crate::attention_approvals::vault::{CardFillStart, card_fill_approve_finish};
+use crate::attention_approvals::vault::CardFillStart;
 use crate::attention_approvals::{ApprovalFailure, Decision};
 use crate::attention_prompts::browser_takeover_error;
 use crate::tools::ToolError;
@@ -26,7 +28,7 @@ use crate::tools::net::BoxFuture;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 /// Where the wiring keeps the attention registry and its ports.
@@ -35,10 +37,46 @@ pub trait AttentionCell: Send + Sync {
     fn with_registry(&self, f: &mut dyn FnMut(&mut AttentionRegistry, &mut dyn AttentionPorts));
 }
 
-/// The Vault reads of a card fill (`vaultItems.cardSecret`, `vaultItems.cardFillApproved`).
+/// The Vault side of card fills (`vaultItems.cardSecret`, `cardFillApproved` and `approveCardFill`).
 pub trait VaultCards: Send + Sync {
     fn card_secret(&self, card_id: &str, agent_id: &str) -> Option<Value>;
     fn card_fill_approved(&self, card_id: &str, page: &str, frames: &[String]) -> bool;
+    /// `vaultItems.approveCardFill(cardId, page, frames)` for a fill that the owner accepted. It runs inside the
+    /// registry step of the decision (where the TS starts it), so it must not use the registry. As
+    /// `VaultService.#change`:
+    /// - The checks run here: the Vault status, the card, and the size of the new record. A failed check is the
+    ///   error, and the fill fails in this step.
+    /// - Otherwise the write starts, and this returns `Ok`. An abort does not stop the write (`VaultStore.update` is
+    ///   uninterruptible). When it ends, call [`VaultWriteEnd::written`] once, outside any registry step: with
+    ///   `Ok(changed)` once the approval is written, or with the error of a failed write. `changed` is the rest of
+    ///   `#change` (`registerSecrets` and the change events: the agent event `vault-changed` and the Vault state). Do
+    ///   not run it yourself: the fill runs it unless its call was interrupted during the write.
+    ///
+    /// `AttentionPorts::vault_approve_card_fill` is not used for card fills: it would write inside the decision.
+    fn approve_card_fill(
+        &self,
+        card_id: &str,
+        page: &str,
+        frames: &[String],
+        end: VaultWriteEnd,
+    ) -> Result<(), ToolError>;
+}
+
+/// The rest of `VaultService.#change` after a written card fill approval: `registerSecrets` and the change events.
+pub type VaultChanged = Box<dyn FnOnce() + Send>;
+
+/// Takes the end of the Vault write that [`VaultCards::approve_card_fill`] started.
+pub struct VaultWriteEnd {
+    run: Arc<FillRun>,
+}
+
+impl VaultWriteEnd {
+    /// The write ended: `Ok(changed)` (written) or the error of the write. Call it outside any registry step: it runs
+    /// one. Inside that step, the fill goes on (`changed`, then its answer) unless its call was interrupted during
+    /// the write (its request aborted, or [`CardVault::interrupt`]); then `changed` is dropped without running.
+    pub fn written(self, result: Result<VaultChanged, ToolError>) {
+        self.run.written(result);
+    }
 }
 
 fn failure(error: ApprovalFailure) -> ToolError {
@@ -127,19 +165,7 @@ impl Shared {
 /// - [`CardFills::decided`] in `ApprovalPorts::tool_decided`;
 /// - [`CardFills::emitted`] in `ApprovalPorts::emit`.
 #[derive(Clone, Default)]
-pub struct CardFills(Arc<Mutex<HashMap<String, HeldFill>>>);
-
-/// A card fill whose approval waits for the owner.
-struct HeldFill {
-    card_id: String,
-    page: String,
-    frames: Vec<String>,
-    approval: Arc<FillApproval>,
-    /// The caller's answer (`approve_then`), taken by whoever gives it first.
-    answer: Arc<Mutex<Option<ApproveAnswer>>>,
-    /// Wakes the waiting `approve_then` with the outcome.
-    outcome: oneshot::Sender<Result<bool, ToolError>>,
-}
+pub struct CardFills(Arc<Mutex<HashMap<String, Arc<FillRun>>>>);
 
 fn fill_key(request_id: &Value) -> String {
     // The JSON text keeps `7` and `"7"` apart, as the registry's `Value` keys do.
@@ -147,31 +173,15 @@ fn fill_key(request_id: &Value) -> String {
 }
 
 impl CardFills {
-    /// For `ApprovalPorts::tool_decided`: the held approval of a card fill was decided (or cancelled). As the TS
-    /// `approve` does once its approval resumes, an accepted fill records the approval (`vaultItems.approveCardFill`)
-    /// right here, before the registry ends the step; a refused fill (another decision, or a failure of the Vault) is
-    /// answered right here, where the TS fill fails. The decisions of other approvals are left alone.
-    pub fn decided(&self, ports: &mut dyn AttentionPorts, decision: &Decision) {
+    /// For `ApprovalPorts::tool_decided`, inside the registry step of the decision: the held approval of a card fill
+    /// was decided (or cancelled). The TS `approve` resumes right there. A refused fill (another decision, or a failed
+    /// Vault check) is answered here. An accepted fill starts its Vault write here ([`VaultCards::approve_card_fill`])
+    /// and goes on when the write ends. The decisions of other approvals are left alone.
+    pub fn decided(&self, decision: &Decision) {
         let held = lock(&self.0).remove(&fill_key(&decision.request_id));
-        let Some(held) = held else {
-            return;
-        };
-        let outcome = card_fill_approve_finish(
-            ports,
-            &decision.decision,
-            &held.card_id,
-            &held.page,
-            &held.frames,
-        )
-        .map_err(|error| ToolError::failed(error.message));
-        held.approval.settle(&outcome);
-        if outcome != Ok(true) {
-            let answer = lock(&held.answer).take();
-            if let Some(answer) = answer {
-                answer(outcome.clone());
-            }
+        if let Some(run) = held {
+            run.decide(&decision.decision);
         }
-        let _ = held.outcome.send(outcome);
     }
 
     /// For `ApprovalPorts::emit`: an `approval` event holds a new approval. One with the request id of a held card fill
@@ -183,24 +193,24 @@ impl CardFills {
         let Some(request_id) = event.get("approval").and_then(|a| a.get("requestId")) else {
             return;
         };
-        // Dropping the hold drops its sender: the fill waits until it is interrupted.
+        // The replaced fill waits until its call is interrupted.
         let replaced = lock(&self.0).remove(&fill_key(request_id));
         drop(replaced);
     }
 
     /// Holds a fill. One held with the same request id was replaced: it never goes on.
-    fn hold(&self, request_id: &Value, held: HeldFill) {
-        let replaced = lock(&self.0).insert(fill_key(request_id), held);
+    fn hold(&self, request_id: &Value, run: Arc<FillRun>) {
+        let replaced = lock(&self.0).insert(fill_key(request_id), run);
         drop(replaced);
     }
 
     /// Forgets the hold of an interrupted fill, unless another fill holds the request id now.
-    fn forget(&self, request_id: &Value, approval: &Arc<FillApproval>) {
+    fn forget(&self, request_id: &Value, run: &Arc<FillRun>) {
         let key = fill_key(request_id);
         let forgotten = {
             let mut fills = lock(&self.0);
             match fills.get(&key) {
-                Some(held) if Arc::ptr_eq(&held.approval, approval) => fills.remove(&key),
+                Some(held) if Arc::ptr_eq(held, run) => fills.remove(&key),
                 _ => None,
             }
         };
@@ -208,11 +218,104 @@ impl CardFills {
     }
 }
 
-/// How the card fill approval of one call ended, for an abort of the call.
+/// One card fill approval of a call (`approve`), from the step that asks the owner to the answer.
+struct FillRun {
+    shared: Arc<Shared>,
+    vault: Arc<dyn VaultCards>,
+    card_id: String,
+    page: String,
+    frames: Vec<String>,
+    approval: Arc<FillApproval>,
+    /// The caller's answer (`approve_then`), given once, where the TS fill goes on.
+    answer: Mutex<Option<ApproveAnswer>>,
+    /// Wakes the `approve_then` that waits for the decision, once the answer was given.
+    wake: Mutex<Option<oneshot::Sender<()>>>,
+}
+
+impl FillRun {
+    /// The decision of the owner, inside the registry step that decides it.
+    fn decide(self: &Arc<Self>, decision: &str) {
+        if decision != "accept" {
+            return self.refuse(Ok(false));
+        }
+        // `vaultItems.approveCardFill`: the checks run now, the write ends later.
+        self.approval.set(FillState::Writing);
+        let end = VaultWriteEnd { run: self.clone() };
+        if let Err(error) = self
+            .vault
+            .approve_card_fill(&self.card_id, &self.page, &self.frames, end)
+        {
+            self.refuse(Err(error));
+        }
+    }
+
+    /// The end of the Vault write: one registry step, as the TS ends the write in a task of its own (an abort comes
+    /// before it or after it).
+    fn written(&self, result: Result<VaultChanged, ToolError>) {
+        let mut result = Some(result);
+        self.shared.cell.with_registry(&mut |_, _| {
+            let Some(result) = result.take() else {
+                return;
+            };
+            if self.approval.interrupted() {
+                // The interrupted TS fiber stops at the end of the uninterruptible write, before the rest of
+                // `#change`; the caller that interrupted it drops the fill.
+                self.approval.set(FillState::Written);
+                return;
+            }
+            match result {
+                Ok(changed) => {
+                    changed();
+                    self.approval.set(FillState::Written);
+                    self.give(Ok(true));
+                }
+                Err(error) => self.refuse(Err(error)),
+            }
+        });
+    }
+
+    /// The fill ends without filling: declined or cancelled, or the Vault failed.
+    fn refuse(&self, outcome: Result<bool, ToolError>) {
+        self.approval.set(FillState::Refused {
+            aborted: self.approval.cancel.is_cancelled(),
+        });
+        self.give(outcome);
+    }
+
+    fn give(&self, outcome: Result<bool, ToolError>) {
+        let answer = lock(&self.answer).take();
+        if let Some(answer) = answer {
+            answer(outcome);
+        }
+        if let Some(wake) = lock(&self.wake).take() {
+            let _ = wake.send(());
+        }
+    }
+}
+
+/// Where the card fill approval of one call is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FillState {
+    /// Nothing was decided yet.
+    Open,
+    /// Accepted: the Vault writes the approval.
+    Writing,
+    /// Accepted and written (the fill went on, or its call was interrupted during the write).
+    Written,
+    /// The fill ended without filling: refused, cancelled, or the Vault failed. `aborted`: the request was aborted then.
+    Refused { aborted: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Fill {
+    state: FillState,
+    /// The caller interrupted the approval ([`CardVault::interrupt`]).
+    interrupted: bool,
+}
+
+/// The card fill approval of one call: where it is, for an abort or an interruption of the call.
 struct FillApproval {
-    /// `Some(aborted)`: the approval ended without a fill (refused, cancelled, or the Vault failed), and `aborted` is
-    /// whether the request was aborted then.
-    refused: Mutex<Option<bool>>,
+    fill: watch::Sender<Fill>,
     /// The request's token (`request.signal`).
     cancel: CancellationToken,
 }
@@ -220,24 +323,53 @@ struct FillApproval {
 impl FillApproval {
     fn new(cancel: &CancellationToken) -> Self {
         Self {
-            refused: Mutex::new(None),
+            fill: watch::Sender::new(Fill {
+                state: FillState::Open,
+                interrupted: false,
+            }),
             cancel: cancel.clone(),
         }
     }
 
-    fn settle(&self, outcome: &Result<bool, ToolError>) {
-        *lock(&self.refused) = (outcome != &Ok(true)).then(|| self.cancel.is_cancelled());
+    /// A new approval of the call.
+    fn reset(&self) {
+        self.fill.send_modify(|fill| {
+            *fill = Fill {
+                state: FillState::Open,
+                interrupted: false,
+            }
+        });
+    }
+
+    fn set(&self, state: FillState) {
+        self.fill.send_modify(|fill| fill.state = state);
+    }
+
+    /// The TS fiber of the call was interrupted: its request was aborted (the race interrupts the operation), or the
+    /// caller interrupted the approval.
+    fn interrupted(&self) -> bool {
+        self.fill.borrow().interrupted || self.cancel.is_cancelled()
     }
 
     fn course(&self) -> AbortCourse {
-        match *lock(&self.refused) {
+        match self.fill.borrow().state {
             // `cancelRequest` (the abort) resumed the fill, which failed before the race saw the abort; or the fill
             // failed before the abort, and the TS answered then.
-            Some(aborted) => AbortCourse::Finish { reply: !aborted },
+            FillState::Refused { aborted } => AbortCourse::Finish { reply: !aborted },
             // No approval, an approval that waits (the abort's `cancelRequest` would have decided one of this call),
-            // or an accepted fill: the abort interrupts the operation.
-            None => AbortCourse::Interrupt,
+            // or an accepted fill: the abort interrupts the operation (after a write in flight, see `interrupt`).
+            FillState::Open | FillState::Writing | FillState::Written => AbortCourse::Interrupt,
         }
+    }
+
+    /// Interrupts the approval, and waits until a Vault write in flight ended: the TS interruption waits for the
+    /// uninterruptible write.
+    async fn interrupt(&self) {
+        let mut seen = self.fill.subscribe();
+        self.fill.send_modify(|fill| fill.interrupted = true);
+        let _ = seen
+            .wait_for(|fill| fill.state != FillState::Writing)
+            .await;
     }
 }
 
@@ -459,20 +591,30 @@ struct RegistryCardVault {
 
 /// The first step of an approval.
 enum Started {
+    /// Answered at once (by the caller's future, after the step).
     Done(Result<bool, ToolError>),
-    Waiting(oneshot::Receiver<Result<bool, ToolError>>),
+    /// The answer comes later: from the decision, or from the end of the Vault write.
+    Waiting(oneshot::Receiver<()>),
 }
 
-/// Forgets the hold of a dropped `approve_then` (the call was interrupted while the approval waited).
-struct ForgetGuard<'a> {
+/// A dropped `approve_then` before its answer (the call was interrupted): the hold is forgotten, and a Vault write in
+/// flight ends without the fill.
+struct DropGuard<'a> {
     fills: &'a CardFills,
     request_id: &'a Value,
-    approval: &'a Arc<FillApproval>,
+    run: &'a Arc<FillRun>,
+    armed: bool,
 }
 
-impl Drop for ForgetGuard<'_> {
+impl Drop for DropGuard<'_> {
     fn drop(&mut self) {
-        self.fills.forget(self.request_id, self.approval);
+        if self.armed {
+            self.fills.forget(self.request_id, self.run);
+            self.run
+                .approval
+                .fill
+                .send_modify(|fill| fill.interrupted = true);
+        }
     }
 }
 
@@ -513,11 +655,22 @@ impl CardVault for RegistryCardVault {
     ) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let request_id = &self.request["id"];
-            let answer = Arc::new(Mutex::new(Some(answer)));
+            let (wake, woken) = oneshot::channel();
+            let run = Arc::new(FillRun {
+                shared: self.shared.clone(),
+                vault: self.vault.clone(),
+                card_id: card_id.to_string(),
+                page: page.to_string(),
+                frames: frames.to_vec(),
+                approval: self.approval.clone(),
+                answer: Mutex::new(Some(answer)),
+                wake: Mutex::new(Some(wake)),
+            });
+            let mut woken = Some(woken);
             let started = self.shared.step(|registry, ports| {
                 // `request.signal?.aborted`, read in the step: an abort is a registry step too (`abort_request`).
                 let aborted = self.approval.cancel.is_cancelled();
-                *lock(&self.approval.refused) = None;
+                self.approval.reset();
                 let start = registry.card_fill_approve_start(
                     ports,
                     &self.client,
@@ -532,47 +685,38 @@ impl CardVault for RegistryCardVault {
                     Err(error) => Started::Done(Err(failure(error))),
                     Ok(CardFillStart::NoVault | CardFillStart::Refused) => Started::Done(Ok(false)),
                     // Decided without asking (the request was aborted): the TS goes on at once.
-                    Ok(CardFillStart::Decided(decision)) => Started::Done(
-                        card_fill_approve_finish(ports, &decision, card_id, page, frames)
-                            .map_err(|error| ToolError::failed(error.message)),
-                    ),
+                    Ok(CardFillStart::Decided(decision)) if decision != "accept" => {
+                        Started::Done(Ok(false))
+                    }
+                    // Accepted without asking (not reached for card fills: only the owner answers them). The TS
+                    // starts the Vault write at once.
+                    Ok(CardFillStart::Decided(_)) => {
+                        run.decide("accept");
+                        Started::Waiting(woken.take().expect("one start"))
+                    }
                     Ok(CardFillStart::Waiting) => {
-                        let (outcome, receiver) = oneshot::channel();
-                        self.fills.hold(
-                            request_id,
-                            HeldFill {
-                                card_id: card_id.to_string(),
-                                page: page.to_string(),
-                                frames: frames.to_vec(),
-                                approval: self.approval.clone(),
-                                answer: answer.clone(),
-                                outcome,
-                            },
-                        );
-                        Started::Waiting(receiver)
+                        self.fills.hold(request_id, run.clone());
+                        Started::Waiting(woken.take().expect("one start"))
                     }
                 }
             });
-            let outcome = match started {
-                None => Err(RegistryAttention::defect()),
-                Some(Started::Done(outcome)) => outcome,
-                Some(Started::Waiting(receiver)) => {
-                    let _forget = ForgetGuard {
+            match started {
+                None => run.give(Err(RegistryAttention::defect())),
+                Some(Started::Done(outcome)) => run.give(outcome),
+                Some(Started::Waiting(woken)) => {
+                    let mut guard = DropGuard {
                         fills: &self.fills,
                         request_id,
-                        approval: &self.approval,
+                        run: &run,
+                        armed: true,
                     };
-                    match receiver.await {
-                        Ok(outcome) => outcome,
-                        // Another approval with this request id replaced the held one: the TS never resumes it.
-                        Err(_) => std::future::pending::<Result<bool, ToolError>>().await,
+                    // Given by the decision or by the end of the Vault write. A replaced approval never wakes it: the
+                    // TS never resumes that fill.
+                    if woken.await.is_err() {
+                        std::future::pending::<()>().await;
                     }
+                    guard.armed = false;
                 }
-            };
-            // An accepted fill (or one answered at once); a refused fill was answered in its decision.
-            let answer = lock(&answer).take();
-            if let Some(answer) = answer {
-                answer(outcome);
             }
         })
     }
@@ -585,6 +729,10 @@ impl CardVault for RegistryCardVault {
             .cell
             .with_registry(&mut |_, _| course = self.approval.course());
         course
+    }
+
+    fn interrupt<'a>(&'a self) -> BoxFuture<'a, ()> {
+        Box::pin(self.approval.interrupt())
     }
 }
 
@@ -607,34 +755,86 @@ mod tests {
         assert!(dropped.await.is_err());
     }
 
-    fn held(
-        approval: &Arc<FillApproval>,
-    ) -> (HeldFill, oneshot::Receiver<Result<bool, ToolError>>) {
-        let (outcome, receiver) = oneshot::channel();
-        let fill = HeldFill {
+    /// These tests never run a registry step.
+    struct NoCell;
+
+    impl AttentionCell for NoCell {
+        fn with_registry(
+            &self,
+            _f: &mut dyn FnMut(&mut AttentionRegistry, &mut dyn AttentionPorts),
+        ) {
+            unreachable!("no registry step here");
+        }
+    }
+
+    /// A Vault whose checks fail.
+    struct FailingVault;
+
+    impl VaultCards for FailingVault {
+        fn card_secret(&self, _card_id: &str, _agent_id: &str) -> Option<Value> {
+            None
+        }
+        fn card_fill_approved(&self, _card_id: &str, _page: &str, _frames: &[String]) -> bool {
+            false
+        }
+        fn approve_card_fill(
+            &self,
+            _card_id: &str,
+            _page: &str,
+            _frames: &[String],
+            end: VaultWriteEnd,
+        ) -> Result<(), ToolError> {
+            // A failed check never ends a write.
+            drop(end);
+            Err(ToolError::failed("The Vault is locked."))
+        }
+    }
+
+    type Answers = Arc<Mutex<Vec<Result<bool, ToolError>>>>;
+
+    fn run(token: &CancellationToken) -> (Arc<FillRun>, Answers, oneshot::Receiver<()>) {
+        let answers = Answers::default();
+        let (wake, woken) = oneshot::channel();
+        let answer: ApproveAnswer = {
+            let answers = answers.clone();
+            Box::new(move |outcome| lock(&answers).push(outcome))
+        };
+        let run = Arc::new(FillRun {
+            shared: Arc::new(Shared {
+                cell: Arc::new(NoCell),
+                waiters: Waiters::default(),
+            }),
+            vault: Arc::new(FailingVault),
             card_id: "card-1".into(),
             page: "https://shop.example".into(),
             frames: Vec::new(),
-            approval: approval.clone(),
-            answer: Arc::new(Mutex::new(None)),
-            outcome,
-        };
-        (fill, receiver)
+            approval: Arc::new(FillApproval::new(token)),
+            answer: Mutex::new(Some(answer)),
+            wake: Mutex::new(Some(wake)),
+        });
+        (run, answers, woken)
     }
 
-    #[tokio::test]
-    async fn held_fills_follow_the_approvals_of_the_registry() {
+    #[test]
+    fn held_fills_follow_the_approvals_of_the_registry() {
         let fills = CardFills::default();
         let token = CancellationToken::new();
         let count = |fills: &CardFills| lock(&fills.0).len();
-        let first = Arc::new(FillApproval::new(&token));
-        let second = Arc::new(FillApproval::new(&token));
-        let (fill, first_outcome) = held(&first);
-        fills.hold(&json!(7), fill);
+        let (first, first_answers, _) = run(&token);
+        let (second, second_answers, _) = run(&token);
+        fills.hold(&json!(7), first.clone());
         // Another fill holds the same request id: the first is never decided.
-        let (fill, second_outcome) = held(&second);
-        fills.hold(&json!(7), fill);
-        assert!(first_outcome.await.is_err());
+        fills.hold(&json!(7), second.clone());
+        fills.decided(&Decision {
+            request_id: json!(7),
+            decision: "decline".into(),
+            phone: None,
+        });
+        assert!(lock(&first_answers).is_empty());
+        assert_eq!(*lock(&second_answers), vec![Ok(false)]);
+        assert_eq!(count(&fills), 0);
+        let (third, _, _) = run(&token);
+        fills.hold(&json!(7), third.clone());
         // Forgetting the replaced fill leaves the one that holds the id now.
         fills.forget(&json!(7), &first);
         assert_eq!(count(&fills), 1);
@@ -647,9 +847,45 @@ mod tests {
         // A newly held approval with its request id replaced it.
         fills.emitted(&json!({ "type": "approval", "approval": { "requestId": 7 } }));
         assert_eq!(count(&fills), 0);
-        assert!(second_outcome.await.is_err());
         // Forgetting a fill that is gone is harmless.
-        fills.forget(&json!(7), &second);
+        fills.forget(&json!(7), &third);
+    }
+
+    #[tokio::test]
+    async fn a_refused_fill_is_answered_in_its_decision() {
+        let token = CancellationToken::new();
+        let fills = CardFills::default();
+        let (declined, answers, woken) = run(&token);
+        fills.hold(&json!(7), declined.clone());
+        fills.decided(&Decision {
+            request_id: json!(7),
+            decision: "decline".into(),
+            phone: None,
+        });
+        assert_eq!(*lock(&answers), vec![Ok(false)]);
+        assert!(woken.await.is_ok());
+        assert_eq!(
+            declined.approval.course(),
+            AbortCourse::Finish { reply: true }
+        );
+        // An accepted fill whose Vault check fails is refused with the error; aborted then, nothing is answered.
+        token.cancel();
+        let (accepted, answers, woken) = run(&token);
+        fills.hold(&json!(8), accepted.clone());
+        fills.decided(&Decision {
+            request_id: json!(8),
+            decision: "accept".into(),
+            phone: None,
+        });
+        assert_eq!(
+            *lock(&answers),
+            vec![Err(ToolError::failed("The Vault is locked."))]
+        );
+        assert!(woken.await.is_ok());
+        assert_eq!(
+            accepted.approval.course(),
+            AbortCourse::Finish { reply: false }
+        );
     }
 
     #[test]
@@ -657,14 +893,70 @@ mod tests {
         let token = CancellationToken::new();
         let approval = FillApproval::new(&token);
         assert_eq!(approval.course(), AbortCourse::Interrupt);
-        approval.settle(&Ok(true));
-        assert_eq!(approval.course(), AbortCourse::Interrupt);
-        approval.settle(&Ok(false));
+        for state in [FillState::Writing, FillState::Written] {
+            approval.set(state);
+            assert_eq!(approval.course(), AbortCourse::Interrupt);
+        }
+        approval.set(FillState::Refused { aborted: false });
         assert_eq!(approval.course(), AbortCourse::Finish { reply: true });
-        approval.settle(&Err(ToolError::failed("The Vault failed.")));
-        assert_eq!(approval.course(), AbortCourse::Finish { reply: true });
-        token.cancel();
-        approval.settle(&Ok(false));
+        approval.set(FillState::Refused { aborted: true });
         assert_eq!(approval.course(), AbortCourse::Finish { reply: false });
+        approval.reset();
+        assert_eq!(approval.course(), AbortCourse::Interrupt);
+    }
+
+    #[tokio::test]
+    async fn an_interruption_waits_for_the_vault_write() {
+        let token = CancellationToken::new();
+        let approval = Arc::new(FillApproval::new(&token));
+        // No write in flight: at once.
+        approval.interrupt().await;
+        assert!(approval.interrupted());
+        approval.reset();
+        assert!(!approval.interrupted());
+        approval.set(FillState::Writing);
+        let waiting = tokio::spawn({
+            let approval = approval.clone();
+            async move { approval.interrupt().await }
+        });
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+        assert!(!waiting.is_finished());
+        assert!(approval.interrupted());
+        approval.set(FillState::Written);
+        waiting.await.unwrap();
+        // The abort of the request interrupts too.
+        approval.reset();
+        token.cancel();
+        assert!(approval.interrupted());
+    }
+
+    #[tokio::test]
+    async fn a_dropped_approval_is_forgotten_and_interrupted() {
+        let token = CancellationToken::new();
+        let fills = CardFills::default();
+        let (dropped, answers, _) = run(&token);
+        fills.hold(&json!(7), dropped.clone());
+        drop(DropGuard {
+            fills: &fills,
+            request_id: &json!(7),
+            run: &dropped,
+            armed: true,
+        });
+        assert!(lock(&fills.0).is_empty());
+        assert!(dropped.approval.interrupted());
+        assert!(lock(&answers).is_empty());
+        // A guard disarmed after the answer leaves both alone.
+        let (answered, _, _) = run(&token);
+        fills.hold(&json!(8), answered.clone());
+        drop(DropGuard {
+            fills: &fills,
+            request_id: &json!(8),
+            run: &answered,
+            armed: false,
+        });
+        assert_eq!(lock(&fills.0).len(), 1);
+        assert!(!answered.approval.interrupted());
     }
 }

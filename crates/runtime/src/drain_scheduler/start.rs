@@ -196,12 +196,12 @@ impl Ctx<'_> {
         if lane.task_lane_id().is_none() {
             let agent = self.agent_of(&agent_id)?;
             let delivery_id = json!(id_of(&context));
-            let assignment = self.call("channels.store.assignmentForDelivery", &[delivery_id.clone()])?;
+            let assignment = self.call("channels.store.assignmentForDelivery", std::slice::from_ref(&delivery_id))?;
             let public_thread = if truthy(&assignment) {
                 let channel_context = self.call("channels.store.context", &[assignment["channelId"].clone(), assignment["agentId"].clone()])?;
                 channel_context.get("threadId").cloned().unwrap_or(Value::Null)
             } else {
-                let thread = self.call("messaging.threadForDelivery", &[delivery_id.clone()])?;
+                let thread = self.call("messaging.threadForDelivery", std::slice::from_ref(&delivery_id))?;
                 if thread.is_null() { agent.as_ref().and_then(|a| a.get("threadId").cloned()).unwrap_or(Value::Null) } else { thread }
             };
             if truthy(&assignment) && truthy(&public_thread) {
@@ -262,8 +262,8 @@ impl Ctx<'_> {
             return Ok(());
         }
         for id in settled {
-            let task = self.call("mailbox.taskIdForDelivery", &[id.clone()])?;
-            let thread = if task.is_null() { Value::Null } else { self.call("tasks.threadId", &[task.clone()])? };
+            let task = self.call("mailbox.taskIdForDelivery", std::slice::from_ref(&id))?;
+            let thread = if task.is_null() { Value::Null } else { self.call("tasks.threadId", std::slice::from_ref(&task))? };
             let snapshot = if task.is_null() {
                 self.call("conversation.loadedSnapshot", &[json!(agent_id)])?
             } else if truthy(&thread) {
@@ -303,11 +303,11 @@ impl Ctx<'_> {
             return Ok(false);
         }
         let id = json!(id_of(context));
-        let task = self.call("mailbox.taskIdForDelivery", &[id.clone()])?;
+        let task = self.call("mailbox.taskIdForDelivery", std::slice::from_ref(&id))?;
         if !task.is_null() {
             return self.call_bool("tasks.isRoutineThread", &[task]);
         }
-        if self.call_bool("channels.store.assignmentForDelivery", &[id.clone()])? {
+        if self.call_bool("channels.store.assignmentForDelivery", std::slice::from_ref(&id))? {
             return Ok(false);
         }
         Ok(!self.call_bool("messaging.ownsDelivery", &[id])?)
@@ -321,23 +321,23 @@ impl Ctx<'_> {
         let delivery_id = id_of(&context);
         let agent_id = gs(&d, "recipientAgentId").unwrap_or("").to_string();
         let id = json!(delivery_id);
-        let channel_delivery = self.call_bool("channels.store.assignmentForDelivery", &[id.clone()])?;
-        let messaging_delivery = self.call("messaging.ownsDelivery", &[id.clone()])? == json!(true);
-        let task_id = self.call("mailbox.taskIdForDelivery", &[id.clone()])?.as_str().map(str::to_string);
-        let lane_id = self.call("mailbox.laneIdForDelivery", &[id.clone()])?.as_str().map(str::to_string);
+        let channel_delivery = self.call_bool("channels.store.assignmentForDelivery", std::slice::from_ref(&id))?;
+        let messaging_delivery = self.call("messaging.ownsDelivery", std::slice::from_ref(&id))? == json!(true);
+        let task_id = self.call("mailbox.taskIdForDelivery", std::slice::from_ref(&id))?.as_str().map(str::to_string);
+        let lane_id = self.call("mailbox.laneIdForDelivery", std::slice::from_ref(&id))?.as_str().map(str::to_string);
         let drain_calls_at_start = self.state.drain_calls.get(&agent_id).copied().unwrap_or(0);
         let own_session = self.runs_in_own_session(&context)?;
         let replies = if plan_note.is_some() || channel_delivery || own_session || sender_kind(&context) != "agent" {
             Vec::new()
         } else {
-            self.call("mailbox.repliesToStartWith", &[id.clone()])?.as_array().cloned().unwrap_or_default()
+            self.call("mailbox.repliesToStartWith", std::slice::from_ref(&id))?.as_array().cloned().unwrap_or_default()
         };
         let later = if plan_note.is_some() {
-            self.call("mailbox.planContinuationsToStartWith", &[id.clone()])?.as_array().cloned().unwrap_or_default()
+            self.call("mailbox.planContinuationsToStartWith", std::slice::from_ref(&id))?.as_array().cloned().unwrap_or_default()
         } else if channel_delivery || own_session || messaging_delivery {
             Vec::new()
         } else {
-            self.call("mailbox.userMessagesToStartWith", &[id.clone()])?.as_array().cloned().unwrap_or_default()
+            self.call("mailbox.userMessagesToStartWith", std::slice::from_ref(&id))?.as_array().cloned().unwrap_or_default()
         };
         let companions: Vec<Value> = replies.iter().chain(later.iter()).cloned().collect();
         let mut batch = vec![context.clone()];
@@ -434,7 +434,7 @@ impl Ctx<'_> {
             self.call("mailboxSync.emitQueue", &[json!(recipient)])?;
         }
         let agent = self.call("store.getOrCreate", &[json!(recipient)])?;
-        self.call("workspace.checkAgentFolders", &[agent.clone()])?;
+        self.call("workspace.checkAgentFolders", std::slice::from_ref(&agent))?;
         let agent_id = gs(&agent, "id").unwrap_or("").to_string();
         let provider = gs(&agent, "provider").unwrap_or("").to_string();
         let chat_runtime = match &start.task_id {
@@ -457,8 +457,8 @@ impl Ctx<'_> {
         self.call("threads.applyPendingRuntimeRefresh", &[agent.clone(), batch_ids.clone()])?;
         let side = start.lane_id.as_deref().is_some_and(|l| l != MESSAGING_LANE);
         start.refresh_hold = Some(self.call("threads.holdRuntimeRefresh", &[json!(agent_id), json!(side)])?);
-        let provider_running = self.call_bool("providers.agentClientRunning", &[agent.clone()])?;
-        let client = match self.call("providers.ensureAgentClient", &[agent.clone()]) {
+        let provider_running = self.call_bool("providers.agentClientRunning", std::slice::from_ref(&agent))?;
+        let client = match self.call("providers.ensureAgentClient", std::slice::from_ref(&agent)) {
             Ok(client) => client,
             Err(error) => {
                 start.provider_start_failed = true;
@@ -476,13 +476,13 @@ impl Ctx<'_> {
         let execution = if start.task_id.is_some() {
             task_thread.as_ref().map_or(Value::Null, |t| json!({ "threadId": t }))
         } else if start.messaging_delivery {
-            self.call("messaging.prepare", &[start.context.clone()])?
+            self.call("messaging.prepare", std::slice::from_ref(&start.context))?
         } else {
-            self.call("channels.prepare", &[start.context.clone()])?
+            self.call("channels.prepare", std::slice::from_ref(&start.context))?
         };
         if (start.channel_delivery || start.messaging_delivery || start.task_id.is_some()) && !truthy(&execution) {
             for id in Self::batch_ids(start) {
-                let current = self.call("mailbox.getDelivery", &[id.clone()])?;
+                let current = self.call("mailbox.getDelivery", std::slice::from_ref(&id))?;
                 if gs(delivery(&current), "status") == Some("starting") {
                     let reason = if start.task_id.is_some() {
                         source_text("error.backend.threadArchived", &[])
@@ -535,13 +535,11 @@ impl Ctx<'_> {
         let mut request_ids: Vec<String> = Vec::new();
         for item in &start.batch {
             let d = delivery(item);
-            if sender_kind(item) == "agent" {
-                if let Some(reply) = gs(d, "replyToMessageId").filter(|r| !r.is_empty()) {
-                    if !request_ids.iter().any(|r| r == reply) {
+            if sender_kind(item) == "agent"
+                && let Some(reply) = gs(d, "replyToMessageId").filter(|r| !r.is_empty())
+                    && !request_ids.iter().any(|r| r == reply) {
                         request_ids.push(reply.to_string());
                     }
-                }
-            }
         }
         let mut still_working: Vec<String> = Vec::new();
         for request in &request_ids {
@@ -616,7 +614,7 @@ impl Ctx<'_> {
             }
         };
         let turn_id = response.get("turn").and_then(|t| t.get("id")).cloned().unwrap_or(Value::Null);
-        if !self.call_bool("hooks.turnEnded", &[turn_id.clone()])? {
+        if !self.call_bool("hooks.turnEnded", std::slice::from_ref(&turn_id))? {
             snapshot["activeTurnId"] = turn_id.clone();
             self.put_snapshot(&snapshot);
         }
@@ -632,9 +630,9 @@ impl Ctx<'_> {
         if start.messaging_delivery {
             self.call("messaging.accepted", &[json!(start.delivery_id), json!(thread_id)])?;
         }
-        if self.call_bool("hooks.turnEnded", &[turn_id.clone()])? {
+        if self.call_bool("hooks.turnEnded", std::slice::from_ref(&turn_id))? {
             for id in Self::batch_ids(start) {
-                let current = self.call("mailbox.getDelivery", &[id.clone()])?;
+                let current = self.call("mailbox.getDelivery", std::slice::from_ref(&id))?;
                 let current = delivery(&current);
                 if gs(current, "status") != Some("running") || current.get("turnId") != Some(&turn_id) {
                     continue;
@@ -702,11 +700,10 @@ impl Ctx<'_> {
             _ => "user",
         }));
         let sender = gr(d, "sender").cloned().unwrap_or(Value::Null);
-        if kind == "agent" {
-            if let Some(agent) = sender.get("agentId") {
+        if kind == "agent"
+            && let Some(agent) = sender.get("agentId") {
                 message.insert("senderAgentId".into(), agent.clone());
             }
-        }
         for key in ["replyToMessageId", "attachments"] {
             if let Some(value) = d.get(key) {
                 message.insert(key.into(), value.clone());
@@ -771,34 +768,34 @@ impl Ctx<'_> {
                 continued.push(resumed_turn);
             }
             let routine = sender_kind(item) == "routine";
-            let run = if routine { self.call("routines.runForDelivery", &[item_id.clone()])? } else { Value::Null };
+            let run = if routine { self.call("routines.runForDelivery", std::slice::from_ref(&item_id))? } else { Value::Null };
             let mut options = Map::new();
             options.insert("agentNames".into(), prompt.names.clone());
             options.insert("snapshot".into(), snapshot.clone());
-            let routine_run = if run.is_null() { self.call("routines.linkedRunForDelivery", &[item_id.clone()])? } else { run.clone() };
+            let routine_run = if run.is_null() { self.call("routines.linkedRunForDelivery", std::slice::from_ref(&item_id))? } else { run.clone() };
             options.insert("routineRun".into(), routine_run);
-            let skipped = if truthy(&run) { self.call("routines.skippedBefore", &[run.clone()])? } else { Value::Null };
+            let skipped = if truthy(&run) { self.call("routines.skippedBefore", std::slice::from_ref(&run))? } else { Value::Null };
             options.insert("skippedRoutineRuns".into(), skipped);
-            let workflow = if routine { self.call("routines.workflowRunSource", &[item_id.clone()])? } else { Value::Null };
+            let workflow = if routine { self.call("routines.workflowRunSource", std::slice::from_ref(&item_id))? } else { Value::Null };
             options.insert("workflowRunSource".into(), workflow);
-            let woken = if routine { self.call("routines.wokenWaits", &[item_id.clone()])? } else { json!([]) };
+            let woken = if routine { self.call("routines.wokenWaits", std::slice::from_ref(&item_id))? } else { json!([]) };
             options.insert("wokenWaits".into(), woken);
-            let continues = routine && self.call_bool("routines.continuesWait", &[item_id.clone()])?;
+            let continues = routine && self.call_bool("routines.continuesWait", std::slice::from_ref(&item_id))?;
             options.insert("continuesWait".into(), json!(continues));
-            let timezone = if routine { self.call("routines.timezoneForDelivery", &[item_id.clone()])? } else { Value::Null };
+            let timezone = if routine { self.call("routines.timezoneForDelivery", std::slice::from_ref(&item_id))? } else { Value::Null };
             options.insert("routineTimezone".into(), timezone);
             let answered = self.answered_routine(d)?;
             options.insert("answeredRoutine".into(), answered);
-            let follows = self.call("mailbox.followsUpOwnAnswer", &[d.clone()])?;
+            let follows = self.call("mailbox.followsUpOwnAnswer", std::slice::from_ref(d))?;
             options.insert("followsUpOwnAnswer".into(), follows);
             let report = self.task_report(item)?;
             options.insert("taskReport".into(), report);
             let waiting = self.task_report_waiting(item)?;
             options.insert("taskReportWaiting".into(), Value::Array(waiting.into_iter().map(Value::String).collect()));
             options.insert("tags".into(), prompt.tags.clone());
-            let voice = self.call("hooks.liveVoiceRelayed", &[item_id.clone()])?;
+            let voice = self.call("hooks.liveVoiceRelayed", std::slice::from_ref(&item_id))?;
             options.insert("liveVoice".into(), voice);
-            let chrome = self.call("hooks.fromChrome", &[item_id.clone()])?;
+            let chrome = self.call("hooks.fromChrome", std::slice::from_ref(&item_id))?;
             options.insert("fromChrome".into(), chrome);
             let external = self.call("messaging.ownsDelivery", &[item_id])? == json!(true);
             options.insert("externalChat".into(), json!(external));
@@ -806,11 +803,10 @@ impl Ctx<'_> {
                 options.insert("executionText".into(), json!(text));
             }
             let mut given = item.clone();
-            if repeated {
-                if let Some(map) = given.as_object_mut() {
+            if repeated
+                && let Some(map) = given.as_object_mut() {
                     map.remove("resumeAfterUsageLimit");
                 }
-            }
             inputs.push(self.call("deliveryContent.deliveryPromptInput", &[given, Value::Object(options)])?);
         }
         let input = combined_prompt_input(&Value::Array(inputs), &prompt.unanswered, &prompt.names, &prompt.still_working);
@@ -865,18 +861,17 @@ impl Ctx<'_> {
             if self.call_bool("mailbox.hasReplyFrom", &[recipient.clone(), request.clone()])? || self.call_bool("mailbox.heldByTask", &[recipient.clone(), request.clone(), json!([task])])? {
                 continue;
             }
-            if let Some(sender) = self.call("mailbox.requestSenderAgentId", &[request])?.as_str() {
-                if !out.iter().any(|s| s == sender) {
+            if let Some(sender) = self.call("mailbox.requestSenderAgentId", &[request])?.as_str()
+                && !out.iter().any(|s| s == sender) {
                     out.push(sender.to_string());
                 }
-            }
         }
         Ok(out)
     }
 
     /// `startTurn(providerThreadId)`.
     fn start_turn(&mut self, start: &Start, turn: &TurnParams, thread_id: &str, snapshot: &Value, sent: &mut Vec<(String, String)>) -> Res<Value> {
-        let revision = self.call("providers.configRevision", &[turn.client_id.clone()])?;
+        let revision = self.call("providers.configRevision", std::slice::from_ref(&turn.client_id))?;
         self.require_served_model(&turn.turn_model, &turn.provider, revision)?;
         let agent_id = gs(&turn.agent, "id").unwrap_or("").to_string();
         let d = delivery(&start.context).clone();
@@ -892,23 +887,22 @@ impl Ctx<'_> {
             params.insert("clientTurnId".into(), self.call("crypto.randomUUID", &[])?);
         }
         let reply = gs(&d, "replyToMessageId").filter(|r| !r.is_empty());
-        let optional = sender_kind(&start.context) == "agent" && d.get("expectsReply") == Some(&json!(false)) && (reply.is_none() || self.call_bool("mailbox.followsUpOwnAnswer", &[d.clone()])?);
+        let optional = sender_kind(&start.context) == "agent" && d.get("expectsReply") == Some(&json!(false)) && (reply.is_none() || self.call_bool("mailbox.followsUpOwnAnswer", std::slice::from_ref(&d))?);
         params.insert("answerOptional".into(), json!(optional));
         let own_chat = self.in_own_chat(start, &agent_id, thread_id)?;
         params.insert("wakeAfterCommands".into(), json!(own_chat));
         params.insert("input".into(), self.input_for_thread(start, turn, thread_id, snapshot, sent)?);
-        params.insert("cwd".into(), self.call("workspace.agentWorkingDirectory", &[turn.agent.clone()])?);
+        params.insert("cwd".into(), self.call("workspace.agentWorkingDirectory", std::slice::from_ref(&turn.agent))?);
         let shared = self.call("store.sharedRoot", &[])?;
         params.insert("runtimeWorkspaceRoots".into(), self.call("workspace.workspaceWritableRoots", &[turn.agent.clone(), shared])?);
-        params.insert("approvalPolicy".into(), self.call("threads.approvalPolicy", &[turn.agent.clone()])?);
+        params.insert("approvalPolicy".into(), self.call("threads.approvalPolicy", std::slice::from_ref(&turn.agent))?);
         params.insert("approvalsReviewer".into(), json!("user"));
         let shared = self.call("store.sharedRoot", &[])?;
         params.insert("sandboxPolicy".into(), self.call("workspace.codexSandboxPolicy", &[turn.agent.clone(), shared])?);
-        if turn.client_provider == "codex" || turn.client_provider == "claude" {
-            if let Some(tier) = self.service_tier(&turn.agent, &turn.client_provider)? {
+        if (turn.client_provider == "codex" || turn.client_provider == "claude")
+            && let Some(tier) = self.service_tier(&turn.agent, &turn.client_provider)? {
                 params.insert("serviceTier".into(), tier);
             }
-        }
         self.call("threads.requestWithArchivedThreadRecovery", &[turn.agent.clone(), turn.client_id.clone(), json!("turn/start"), Value::Object(params)])
     }
 
@@ -1033,9 +1027,9 @@ impl Ctx<'_> {
             return Ok(());
         }
         let session_start_timed_out = is_request_timeout(&value, "thread/start");
-        if (start.provider_start_failed || session_start_timed_out) && start.batch.len() == 1 {
-            if let Some(agent) = recipient.as_ref() {
-                if self.may_retry_start(&start.context, error, start.lane_id.as_deref())? {
+        if (start.provider_start_failed || session_start_timed_out) && start.batch.len() == 1
+            && let Some(agent) = recipient.as_ref()
+                && self.may_retry_start(&start.context, error, start.lane_id.as_deref())? {
                     let provider = gs(agent, "provider").unwrap_or("").to_string();
                     if self.retry_schedule(&start.delivery_id, &recipient_id, &provider, false)? {
                         self.restore_batch(start)?;
@@ -1044,12 +1038,10 @@ impl Ctx<'_> {
                         return Ok(());
                     }
                 }
-            }
-        }
         self.retry_forget(&start.delivery_id)?;
         if is_request_timeout(&value, "turn/start") {
             start.turn_may_run = true;
-            self.call("channels.deliveryUncertain", &[id.clone()])?;
+            self.call("channels.deliveryUncertain", std::slice::from_ref(&id))?;
             let text = source_text("error.backend.turnStartUnconfirmed", &[("provider", error.provider_name())]);
             self.call("hooks.emitError", &[json!("delivery_start_unconfirmed"), json!(text), json!(recipient_id)])?;
             self.state.next_token += 1;
@@ -1089,12 +1081,12 @@ impl Ctx<'_> {
             self.call("usageLimits.reached", &reached)?;
             let resumes = start.context.get("resumeAfterUsageLimit").is_some_and(truthy);
             if resumes && self.call_bool("hooks.mayContinueOnBackup", &[json!(recipient_id)])? && self.call_bool("hooks.requeueChannelDelivery", &[id.clone(), json!(true)])? {
-                self.call("mailbox.restoreQueued", &[id.clone()])?;
+                self.call("mailbox.restoreQueued", std::slice::from_ref(&id))?;
                 self.call("mailboxSync.emitQueue", &[json!(recipient_id)])?;
                 self.state.requeued_at_limit.insert(recipient_id);
                 return Ok(());
             }
-            if self.call_bool("hooks.requeueChannelDelivery", &[id.clone()])? {
+            if self.call_bool("hooks.requeueChannelDelivery", std::slice::from_ref(&id))? {
                 self.call("mailbox.markTerminal", &[id.clone(), json!("interrupted"), Value::Null])?;
                 self.call("mailboxSync.emitQueue", &[json!(recipient_id)])?;
                 self.state.requeued_at_limit.insert(recipient_id);
@@ -1108,7 +1100,7 @@ impl Ctx<'_> {
             }
         }
         self.call("mailboxSync.emitQueue", &[json!(recipient_id)])?;
-        match caught(self.call("mailbox.answerFailedRequest", &[id.clone()]))? {
+        match caught(self.call("mailbox.answerFailedRequest", std::slice::from_ref(&id)))? {
             Ok(requester) => {
                 if truthy(&requester) {
                     self.call("mailboxSync.emitQueue", &[requester])?;
@@ -1124,12 +1116,11 @@ impl Ctx<'_> {
         let shown = if thread_in_use || stopped_reason.is_some() { json!(reason) } else { error.shown() };
         self.call("hooks.emitError", &[json!("delivery_start_failed"), shown, json!(recipient_id)])?;
         self.schedule_drain(slots, &recipient_id, true)?;
-        if sender_kind(&start.context) == "agent" {
-            if let Some(sender) = gr(&d, "sender").and_then(|s| gs(s, "agentId")) {
+        if sender_kind(&start.context) == "agent"
+            && let Some(sender) = gr(&d, "sender").and_then(|s| gs(s, "agentId")) {
                 let sender = sender.to_string();
                 self.schedule_drain(slots, &sender, true)?;
             }
-        }
         Ok(())
     }
 
@@ -1139,7 +1130,7 @@ impl Ctx<'_> {
             return Ok(false);
         }
         let id = json!(id_of(context));
-        if self.call_bool("channels.store.assignmentForDelivery", &[id.clone()])? || self.call_bool("messaging.ownsDelivery", &[id])? || error.kind() == "ProviderSignInError" {
+        if self.call_bool("channels.store.assignmentForDelivery", std::slice::from_ref(&id))? || self.call_bool("messaging.ownsDelivery", &[id])? || error.kind() == "ProviderSignInError" {
             return Ok(false);
         }
         if self.call("userErrors.classifyUserError", &[error.shown()])?.as_str() == Some("auth") {
@@ -1321,7 +1312,7 @@ impl Ctx<'_> {
         if let Some(thread) = &pending.routine_thread {
             self.call("threads.closeRoutineThread", &[json!(thread)])?;
         }
-        self.call("memory.releaseTurn", &[pending.reservation.clone()])?;
+        self.call("memory.releaseTurn", std::slice::from_ref(&pending.reservation))?;
         self.call("mailboxSync.emitQueue", &[json!(pending.agent_id)])?;
         if !resumed {
             self.call("hooks.emitError", &[json!("delivery_start_unconfirmed"), json!(source_text("error.backend.turnStartAbandoned", &[])), json!(pending.agent_id)])?;

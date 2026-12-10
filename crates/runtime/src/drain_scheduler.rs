@@ -487,10 +487,10 @@ impl Ctx<'_> {
                 continue;
             }
             let thread = snapshot.get("threadId").cloned().unwrap_or(Value::Null);
-            if self.call_bool("conversation.isSideThread", &[thread.clone()])? {
+            if self.call_bool("conversation.isSideThread", std::slice::from_ref(&thread))? {
                 continue;
             }
-            let in_messaging = !thread.is_null() && self.call_bool("conversation.isExecutionThread", &[thread.clone()])? && self.call("messaging.inMessagingLane", &[json!(agent_id), thread])? == json!(true);
+            let in_messaging = !thread.is_null() && self.call_bool("conversation.isExecutionThread", std::slice::from_ref(&thread))? && self.call("messaging.inMessagingLane", &[json!(agent_id), thread])? == json!(true);
             if messaging == in_messaging {
                 return Ok(Some(snapshot.clone()));
             }
@@ -554,12 +554,12 @@ impl Ctx<'_> {
         let held = self.call("compaction.heldThreads", &[json!(lane.agent_id)])?;
         for external in held.as_array().cloned().unwrap_or_default() {
             let public = self.call("conversation.publicThreadId", &[json!(lane.agent_id), external])?;
-            let thread_channel = self.call("conversation.channelForThread", &[public.clone()])?;
+            let thread_channel = self.call("conversation.channelForThread", std::slice::from_ref(&public))?;
             let holds = if !thread_channel.is_null() {
                 thread_channel.as_str() == channel.as_deref()
             } else if self.call_bool("messaging.inMessagingLane", &[json!(lane.agent_id), public.clone()])? {
                 lane.task() == Some(MESSAGING_LANE)
-            } else if !self.call_bool("conversation.isTaskThread", &[public.clone()])? {
+            } else if !self.call_bool("conversation.isTaskThread", std::slice::from_ref(&public))? {
                 lane.task().is_none()
             } else {
                 !task_thread.is_null() && public == task_thread
@@ -578,7 +578,7 @@ impl Ctx<'_> {
             return Ok(true);
         }
         let id = delivery.get("id").cloned().unwrap_or(Value::Null);
-        Ok(!(self.call_bool("channels.store.assignmentForDelivery", &[id.clone()])? || self.call_bool("messaging.ownsDelivery", &[id])?))
+        Ok(!(self.call_bool("channels.store.assignmentForDelivery", std::slice::from_ref(&id))? || self.call_bool("messaging.ownsDelivery", &[id])?))
     }
 
     fn only_routine_runs_queued(&mut self, agent_id: &str, lane: Option<&str>) -> Res<bool> {
@@ -597,10 +597,10 @@ impl Ctx<'_> {
         let agent_id = lane.agent_id.as_str();
         let task = lane.task();
         let agent_arg = json!(agent_id);
-        if self.call_bool("hooks.isDeleting", &[agent_arg.clone()])? {
+        if self.call_bool("hooks.isDeleting", std::slice::from_ref(&agent_arg))? {
             return Ok(Some("deleting"));
         }
-        if !self.call_bool("personAccounts.mayStart", &[agent_arg.clone()])? && !self.lane_turn_active(lane)? {
+        if !self.call_bool("personAccounts.mayStart", std::slice::from_ref(&agent_arg))? && !self.lane_turn_active(lane)? {
             return Ok(Some("borrow-wait"));
         }
         if self.state.settings_holds.contains_key(agent_id) {
@@ -612,7 +612,7 @@ impl Ctx<'_> {
         if self.state.provider_turn_holds.contains(&lane.key()) {
             return Ok(Some("provider-turn"));
         }
-        if self.call_bool("tasks.oneTurnAtATime", &[agent_arg.clone()])? && self.other_lane_running(lane)? {
+        if self.call_bool("tasks.oneTurnAtATime", std::slice::from_ref(&agent_arg))? && self.other_lane_running(lane)? {
             return Ok(Some("one-turn"));
         }
         if lane_channel_id(task).is_some() && self.running_channel_turns(agent_id, task)? >= self.channel_turn_limit(agent_id)? {
@@ -624,26 +624,24 @@ impl Ctx<'_> {
             }
             let extra = (self.running_channel_turns(agent_id, None)? - 1).max(0);
             let running = self.running_tasks(agent_id, Some(own))?;
-            let limit = self.call("tasks.limit", &[agent_arg.clone()])?.as_i64().unwrap_or(0);
+            let limit = self.call("tasks.limit", std::slice::from_ref(&agent_arg))?.as_i64().unwrap_or(0);
             if running + extra >= limit {
                 return Ok(Some("task-limit"));
             }
         }
         let agent = self.agent_of(agent_id)?;
-        if let Some(agent) = &agent {
-            if !self.call_bool("providers.agentClientCurrent", &[agent.clone()])? && self.other_lane_running(lane)? {
+        if let Some(agent) = &agent
+            && !self.call_bool("providers.agentClientCurrent", std::slice::from_ref(agent))? && self.other_lane_running(lane)? {
                 return Ok(Some("agent-client-changing"));
             }
-        }
         if let Some(agent) = &agent {
             let provider = agent["provider"].as_str().unwrap_or("").to_string();
             if self.state.start_retry.agent_waits(agent_id) {
                 let queued = self.call("mailbox.nextQueued", &[agent_arg.clone(), lane.task_value()])?;
-                if let Some(head) = gr(&queued, "delivery").filter(|d| !d.is_null()) {
-                    if self.state.start_retry.waiting(gs(head, "id").unwrap_or(""), &provider) && self.only_routine_runs_queued(agent_id, task)? {
+                if let Some(head) = gr(&queued, "delivery").filter(|d| !d.is_null())
+                    && self.state.start_retry.waiting(gs(head, "id").unwrap_or(""), &provider) && self.only_routine_runs_queued(agent_id, task)? {
                         return Ok(Some("provider-start"));
                     }
-                }
             }
             if self.call_bool("providers.signInRequired", &[json!(provider)])? {
                 let queued = self.call("mailbox.nextQueued", &[agent_arg.clone(), lane.task_value()])?;
@@ -653,22 +651,22 @@ impl Ctx<'_> {
                 }
             }
         }
-        if task.is_none() && self.call_bool("tasks.oneTurnAtATime", &[agent_arg.clone()])? && !self.channels_may_drain(agent_id)? {
+        if task.is_none() && self.call_bool("tasks.oneTurnAtATime", std::slice::from_ref(&agent_arg))? && !self.channels_may_drain(agent_id)? {
             return Ok(Some("channel"));
         }
-        if !self.call_bool("profileSave.mayDrain", &[agent_arg.clone()])? {
+        if !self.call_bool("profileSave.mayDrain", std::slice::from_ref(&agent_arg))? {
             return Ok(Some("profile-save"));
         }
-        if !self.call_bool("duplication.mayDrain", &[agent_arg.clone()])? {
+        if !self.call_bool("duplication.mayDrain", std::slice::from_ref(&agent_arg))? {
             return Ok(Some("duplication"));
         }
         if self.compaction_holds(lane)? {
             return Ok(Some("compaction"));
         }
-        if !self.call_bool("routines.mayDrain", &[agent_arg.clone()])? {
+        if !self.call_bool("routines.mayDrain", std::slice::from_ref(&agent_arg))? {
             return Ok(Some("routine"));
         }
-        if !self.call_bool("usageLimits.mayDrain", &[agent_arg.clone()])? && !self.call_bool("usageLimits.mayTry", &[agent_arg.clone()])? {
+        if !self.call_bool("usageLimits.mayDrain", std::slice::from_ref(&agent_arg))? && !self.call_bool("usageLimits.mayTry", std::slice::from_ref(&agent_arg))? {
             return Ok(Some("usage-limit"));
         }
         if self.call_bool("hooks.pendingRuntimeWaits", &[agent_arg])? {
@@ -716,10 +714,10 @@ impl Ctx<'_> {
             return Ok(false);
         }
         let provider = agent["provider"].clone();
-        if !self.call_bool("providers.reloadPending", &[provider.clone()])? {
+        if !self.call_bool("providers.reloadPending", std::slice::from_ref(&provider))? {
             return Ok(false);
         }
-        let client = self.call("providers.runningAgentClient", &[agent.clone()])?;
+        let client = self.call("providers.runningAgentClient", std::slice::from_ref(&agent))?;
         if client.is_null() || !self.call_bool("hooks.servesModel", &[agent["model"].clone(), provider.clone(), Value::Null])? {
             return Ok(false);
         }
@@ -866,11 +864,10 @@ impl Ctx<'_> {
         if let Some(hold) = self.held_by(lane)? {
             return Ok(Some(hold));
         }
-        if !schedule {
-            if let Some(hold) = self.provider_hold(&lane.agent_id)? {
+        if !schedule
+            && let Some(hold) = self.provider_hold(&lane.agent_id)? {
                 return Ok(Some(hold));
             }
-        }
         Ok(self.held_by_machine(slots, lane)?.then_some("machine"))
     }
 

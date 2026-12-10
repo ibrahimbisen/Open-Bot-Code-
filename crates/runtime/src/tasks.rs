@@ -61,11 +61,10 @@ pub fn task_report_text(title: &str, error: Option<&str>, status: &str, answer: 
     if let Some(trimmed) = answer.map(js_trim).filter(|a| !a.is_empty()) {
         return cut_answer(trimmed);
     }
-    if status == "failed" {
-        if let Some(error) = error.filter(|e| !e.is_empty()) {
+    if status == "failed"
+        && let Some(error) = error.filter(|e| !e.is_empty()) {
             return slice_units(error, TASK_REPORT_ERROR_LIMIT);
         }
-    }
     title.to_string()
 }
 

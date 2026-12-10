@@ -215,11 +215,10 @@ pub fn step_label(item: &Value, env: &Env) -> Option<String> {
     let kind = str_of(item, "type").unwrap_or("").to_lowercase();
     let name = str_of(item, "name").unwrap_or("").to_lowercase();
     let query = str_of(item, "query").or_else(|| str_of(item, "pattern"));
-    if let Some(q) = truthy(query) {
-        if kind == "websearch" || name == "websearch" {
+    if let Some(q) = truthy(query)
+        && (kind == "websearch" || name == "websearch") {
             return Some(web_searching(&quote(q, env)));
         }
-    }
     if let Some(searched) = web_search_query(item).filter(|s| !s.is_empty()) {
         return Some(web_searching(&quote(&searched, env)));
     }
@@ -227,16 +226,14 @@ pub fn step_label(item: &Value, env: &Env) -> Option<String> {
     if let Some(host) = host {
         return Some(url_fetching(&host));
     }
-    if let Some(path) = truthy(str_of(item, "path")) {
-        if name == "read" {
+    if let Some(path) = truthy(str_of(item, "path"))
+        && name == "read" {
             return Some(file_reading(&file_name(path, env)));
         }
-    }
-    if let Some(q) = truthy(query) {
-        if name == "grep" || name == "glob" {
+    if let Some(q) = truthy(query)
+        && (name == "grep" || name == "glob") {
             return Some(text_searching(&quote(q, env)));
         }
-    }
     let command = shell_command(item).filter(|c| !c.is_empty())?;
     command_label(&command, env)
 }
@@ -302,7 +299,7 @@ fn program_label(program: &str, args: &[&str], env: &Env) -> String {
         };
     }
     if READ_PROGRAMS.contains(&program) {
-        let path = args.iter().filter(|a| !a.starts_with('-') && a.contains(['.', '/'])).last();
+        let path = args.iter().rfind(|a| !a.starts_with('-') && a.contains(['.', '/']));
         return match path {
             Some(p) if !p.is_empty() => file_reading(&file_name(p, env)),
             _ => FILES_READING.to_string(),

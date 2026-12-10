@@ -134,6 +134,7 @@ pub fn line_diff(before: &str, after: &str) -> String {
         }
         shown_through = shown_through.max(index as i64);
         let until = (index + CONTEXT_LINES).min(ops.len() - 1);
+        #[allow(clippy::needless_range_loop)]
         for cursor in index + 1..=until {
             if ops[cursor].kind != Kind::Same {
                 break;

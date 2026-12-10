@@ -13,7 +13,8 @@
 //! Cancellation: the TS races `requestAborted` around the person's Chrome and around the browser operation; when the
 //! provider stops waiting there, nothing is answered, and an interrupted operation ends the browser control of the turn
 //! (`browser.endControl(threadId, turnId)`). An operation whose card fill approval the abort itself ended is not
-//! interrupted (see [`AbortCourse`]). The takeovers and the Vault card request are not raced: their answer is still
+//! interrupted (see [`AbortCourse`]), and the interruption of one whose Vault write is in flight waits for that write
+//! ([`CardVault::interrupt`]). The takeovers and the Vault card request are not raced: their answer is still
 //! sent. Running `attention.cancelRequest` for an aborted request (with the RT-A2 registry:
 //! [`super::attention::RegistryAttention::abort_request`], which also cancels `cancel`), and dropping an answer for a
 //! client that stopped running, are the caller's, as for every request.
@@ -142,12 +143,16 @@ pub trait CardVault: Send + Sync {
         page: &'a str,
         frames: &'a [String],
     ) -> BoxFuture<'a, Result<bool, ToolError>>;
-    /// `approve`, with the answer given to `answer` where the TS fill goes on. A refused fill (declined, cancelled, or
-    /// the Vault failed at once) fails inside the decision in the TS, before the registry ends that step (input
-    /// resolved, snapshot): `answer` runs there, inside the registry step, so it must not use the registry. An
-    /// accepted fill goes on once the Vault wrote the approval, after that step: `answer` runs from the returned
-    /// future. The future ends once `answer` ran; dropping it before (the call was interrupted) forgets the approval,
-    /// and `answer` never runs.
+    /// `approve`, with the answer given to `answer` where the TS fill goes on, inside a registry step (so `answer` must
+    /// not use the registry):
+    /// - A refused fill (declined, cancelled, or a failed Vault check) fails inside the decision in the TS, before the
+    ///   registry ends that step (input resolved, snapshot): `answer` runs there.
+    /// - An accepted fill goes on where the Vault write of the approval ends, after the Vault change events: `answer`
+    ///   runs in the step of that end (a failed write answers its error there).
+    ///
+    /// The future ends once `answer` ran. To interrupt it before, await [`CardVault::interrupt`], then drop it: the
+    /// approval is forgotten, and `answer` never runs. (Dropping it alone also forgets the approval, but does not wait
+    /// for a Vault write in flight.)
     fn approve_then<'a>(
         &'a self,
         card_id: &'a str,
@@ -160,6 +165,12 @@ pub trait CardVault: Send + Sync {
     /// What an abort of the request does to the operation that uses this vault, when it comes.
     fn on_abort(&self) -> AbortCourse {
         AbortCourse::Interrupt
+    }
+    /// Interrupts a running `approve_then`, as an Effect interruption of its TS fiber: a Vault write in flight still
+    /// ends (it is uninterruptible), without the rest of the approval (the Vault change events and the answer). Ends
+    /// once no write is in flight; then drop the `approve_then` future.
+    fn interrupt<'a>(&'a self) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
     }
 }
 
@@ -548,10 +559,8 @@ impl BrowserRouter {
         }
         // The card vault of the operation, once it made one: an abort asks it how the race ends.
         let vault: Mutex<Option<Arc<dyn CardVault>>> = Mutex::new(None);
-        let course = || {
-            let vault = vault.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            vault.map_or(AbortCourse::Interrupt, |vault| vault.on_abort())
-        };
+        let card_vault = || vault.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let course = || card_vault().map_or(AbortCourse::Interrupt, |vault| vault.on_abort());
         let mut operation = Box::pin(self.operation(
             client, request, &agent_id, &tool, &params, cancel, &vault,
         ));
@@ -564,7 +573,11 @@ impl BrowserRouter {
             Some(result) => result,
             None => match course() {
                 AbortCourse::Interrupt => {
-                    // `Effect.onInterrupt`: the raced operation was interrupted, and its finalizers ran first.
+                    // `Effect.onInterrupt`: the raced operation was interrupted, and its finalizers ran first. The
+                    // interruption waits for a Vault write in flight (uninterruptible in the TS).
+                    if let Some(vault) = card_vault() {
+                        vault.interrupt().await;
+                    }
                     drop(operation);
                     self.browser.end_control(&public_thread, &turn_id);
                     return NetOutcome::Cancelled;

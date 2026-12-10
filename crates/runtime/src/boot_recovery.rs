@@ -139,11 +139,10 @@ impl BootRecovery {
         for context in &unresolved {
             let delivery = delivery_of(context);
             let agent = agents.iter().find(|a| gs(a, "id") == gs(delivery, "recipientAgentId"));
-            if let Some(agent) = agent {
-                if gs(agent, "provider") == Some(provider) && !runs_on_own_process(gs(agent, "id").unwrap_or("")) {
+            if let Some(agent) = agent
+                && gs(agent, "provider") == Some(provider) && !runs_on_own_process(gs(agent, "id").unwrap_or("")) {
                     self.orphan_for_provider_exit(gs(delivery, "id").unwrap_or(""));
                 }
-            }
         }
         Ok(())
     }
@@ -209,11 +208,10 @@ impl BootRecovery {
                     if let Some(prompt) = changed.get_mut("questionPrompt") {
                         set(prompt, "resolution", json!({ "status": "expired" }));
                     }
-                    if gs(gr(gr(&changed, "uiBlock").unwrap_or(&Value::Null), "state").unwrap_or(&Value::Null), "status") == Some("pending") {
-                        if let Some(block) = changed.get_mut("uiBlock") {
+                    if gs(gr(gr(&changed, "uiBlock").unwrap_or(&Value::Null), "state").unwrap_or(&Value::Null), "status") == Some("pending")
+                        && let Some(block) = changed.get_mut("uiBlock") {
                             set(block, "state", json!({ "status": "expired" }));
                         }
-                    }
                 }
                 if turn_id.is_some() && gs(&changed, "turnId") == turn_id.as_deref() && gs(&changed, "status") == Some("streaming") {
                     set(&mut changed, "status", json!("interrupted"));
@@ -268,11 +266,10 @@ impl BootRecovery {
         }
         for context in &unresolved {
             let delivery = delivery_of(context);
-            if let Some(own) = own_chat_agent {
-                if !self.in_own_chat_of(ports, delivery, own)? {
+            if let Some(own) = own_chat_agent
+                && !self.in_own_chat_of(ports, delivery, own)? {
                     continue;
                 }
-            }
             let id = gs(delivery, "id").unwrap_or("").to_string();
             if !remove(&mut self.orphaned, &id) {
                 continue;
@@ -302,7 +299,7 @@ impl BootRecovery {
         let agents = call(ports, "store.list", &[])?.as_array().cloned().unwrap_or_default();
         let agent = agents.into_iter().find(|a| gs(a, "id") == gs(delivery, "recipientAgentId"));
         let client = match &agent {
-            Some(agent) => call(ports, "providers.clientForAgent", &[agent.clone()])?,
+            Some(agent) => call(ports, "providers.clientForAgent", std::slice::from_ref(agent))?,
             None => Value::Null,
         };
         let hook_thread = call(ports, "hooks.deliveryThreadId", &[json!(gs(delivery, "id").unwrap_or(""))])?;
@@ -339,11 +336,10 @@ impl BootRecovery {
                 break;
             }
         }
-        if let Some((turn_id, _)) = &recovered {
-            if turn.is_none() && ports.call("mailbox.markRunning", &[json!(own_id), json!(turn_id)]).is_err() {
+        if let Some((turn_id, _)) = &recovered
+            && turn.is_none() && ports.call("mailbox.markRunning", &[json!(own_id), json!(turn_id)]).is_err() {
                 return Ok(interrupted);
             }
-        }
         Ok(match recovered.and_then(|(_, status)| status).as_deref() {
             Some("completed") => ("completed".to_string(), None),
             Some("failed") => ("failed".to_string(), Some(RECOVERED_TURN_FAILED.to_string())),
@@ -430,8 +426,8 @@ impl BootRecovery {
             }
         }
         let mut continuation = Value::Null;
-        if let (true, Some(chat)) = (cut, own_chat) {
-            if let Some(turn) = chat.turn_id.as_deref() {
+        if let (true, Some(chat)) = (cut, own_chat)
+            && let Some(turn) = chat.turn_id.as_deref() {
                 let agent_id = gs(&chat.agent, "id").unwrap_or("").to_string();
                 if call_bool(ports, "hooks.continuesAfterProviderExit", &[json!(agent_id), json!(turn), json!(delivery_ids)])? {
                     let snapshot = call(ports, "conversation.ensureSnapshot", &[json!(agent_id), json!(chat.thread_id)])?;
@@ -442,7 +438,6 @@ impl BootRecovery {
                     continuation = call(ports, "planContinuation.afterProviderExit", &[json!({ "agentId": agent_id, "taskId": null, "deliveryIds": delivery_ids, "plan": plan, "earlierPlan": earlier })])?;
                 }
             }
-        }
         let continues = !continuation.is_null();
         if cut && !continues {
             terminal = "failed".to_string();

@@ -610,7 +610,7 @@ pub fn deferred_call_arguments_error(arguments: &Value, provider: &str, gate: &G
     }
     let error = refused_call_error(arguments, provider, gate);
     let named = bridged_name(arguments);
-    let Some(error) = error else { return None };
+    let error = error?;
     if named.as_ref().is_some_and(|n| catalog_entry(&catalog_for(provider, gate), n).is_some()) {
         return Some(error);
     }
