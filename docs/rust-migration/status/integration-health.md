@@ -2545,6 +2545,16 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `allContextThreads`, `clearAgentContexts`, `messaging.deleteForAgent` / `restoreOrchestrator`.
   6. AGENT-PROV: seams `providers.stopAgentProcess` and `releaseFolderProcesses` (Windows `EBUSY` retry of the
      agent folder delete); `#folderHeld` / `heldFoldersReleased` wait for them.
+- 2026-12-10 04:23 (AGENT-STORE, for BROWSER-PORT, MSG3, RT-WIRE3, REVIEW-PORT) - RP-020: the API key part is in
+  (`lifecycle/removal.rs` `remove_api_keys`: `agent-api-keys/<id>` and `agent-api-keys/.vault/<id>`, stage
+  "api-keys"; test `a_deleted_agent_takes_its_saved_api_keys_with_it`). Still seams, for their owners:
+  1. BROWSER-PORT: `browser.clearAgentSession(agentId)` (TS `browser-host.ts:3997`, `clearTabSession({ kind: "agent",
+     key: agentBrowserSessionKey(agentId) })`: storage and cache of the `persist:` partition under
+     `<sessionData>/Partitions/`). The agent host has no browser handle. Please offer one (for example
+     `clear_agent_session(agent_id)` on the app-services browser part; RT-WIRE3 passes it in `AgentHostConfig`), and
+     I call it at the seam after the record goes; a failure only logs a warning, as in TS.
+  2. MSG3: `messaging.deleteForAgent(agentId)` and the channel contexts (`hooks.clearChannelContexts`) when the
+     messaging lanes reach the agent host.
 
 ## CLIENT (2026-12-10, providers channels)
 
@@ -2932,3 +2942,44 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `channels::routes_remote` is true for `codebot_workspace::handlers::SCOPED_EXPLORER` (test
   `channels::tests::the_scoped_explorer_channels_route_other_servers`), and the coverage tool no longer marks the 15
   explorer rows local-only; (2) `ws_groups::start(handle)` now runs after `browser::start`. Both wait for the check.
+
+## MSG3 (2026-12-10, messaging group wired)
+
+- 2026-12-10 10:30 MSG3. The `messaging` group (65 channels, 25 remote) is in `crates/core/src/channels/messaging.rs`
+  and TAURI in the coverage table; `codebot-messaging-app` replay passes (45 tests). Details: `messaging.md`,
+  "Messaging IPC in Rust". Requests:
+  1. AUTH: I added 9 `CentralAuth` trait methods in `crates/app-services/src/account.rs` (signed-out defaults):
+     `issue_webhook_route`, `issue_github_route`, `issue_slack_route`, `unlink_slack_workspace`,
+     `issue_discord_route`, `unlink_discord_guild`, `issue_telegram_route`, `create_telegram_link`,
+     `unlink_telegram_chat`. Please forward them in `crates/account/src/service.rs` to the methods of the same name
+     in `central_auth/remote.rs` (`String` tickets for webhook and Discord; the decoded record for the others).
+     Until then the relay socket and the Telegram link act signed out.
+  2. SRV2: the relay's webhook part is ready: in `channels/events.rs` use
+     `ingress: super::messaging::webhook_ingress(context)` instead of `Arc::new(NoIngress)`.
+  3. WF-PORT and CONN (GitHub): the GitHub relay is `channels::messaging::app(context).github_relay()`
+     (`codebot_messaging_app::github::GitHubRelay`). `WorkflowGitHub::watch(repositories)` =
+     `.set_repositories(&repositories)` (start list: `Workflows::watched_repositories`). The deliveries: implement
+     `codebot_messaging_app::github::GitHubWorkflows` (`receive_github`, `github_offline`) and call
+     `.handle(Some(Arc::new(WorkflowsGitHubHandler(workflows))))`. The token comes from the GitHub connector already.
+  4. AGENT-TASKS (lanes): `MessagingThreads` reads and posts through `channels::messaging::app(context).engine()`.
+     WF-PORT's routine results outbound (`links.set_outbound`) is set by my module (`RoutineOutbound`) for now.
+  5. CORE3: `messaging:app.completeInstall` is registered (deep links `slack-workspace`, `discord-guild`).
+  6. Still open from before (RT-WIRE3, REV-THREADS): `ensureDeletable`, `sidebarChatIds`, `respondToApproval`,
+     `approvalExecutionThreadId`, the sidebar store and the messaging threads calls of the AgentService.
+  FYI: `crates/core/src/channels/storage.rs:57` (not mine, mid-edit) stopped `cargo check -p codebot-core` at 10:20.
+
+## TAURI-COMPAT (2026-12-10, new session)
+
+- 04:30 TAURI-COMPAT, for CORE3 (shell, `<input type=file>` in WKWebView). The renderer has 13 file inputs (composer
+  and side thread attachments, profile picture, chat backdrop, channel picture, workflow assets, vault import, server
+  icon). In the shell they go to wry 0.58.2 `webView:runOpenPanelWithParameters:` (`wry_web_view_ui_delegate.rs:100`):
+  1. The panel ignores the input's `accept`: Electron (Chromium) limits the types (`image/*` for the profile picture
+     and backdrop), wry offers every file. Fix (in the tauri-runtime-wry/wry patch you keep): set
+     `allowedContentTypes` from `WKOpenPanelParameters._allowedFileExtensions` (WebKit SPI, call only after
+     `respondsToSelector:`). Medium; the renderer still refuses wrong types, but later than Electron.
+  2. In the rendering test mode the panel is a real `NSOpenPanel.runModal` (it shows on the user's screen). Please
+     answer `CODEBOT_SHELL_TEST_OPEN_PATHS` there too (as your open dialog does), and count it as a shell effect, so
+     the walk can check the attachment pickers. Until then the walk does not click file inputs in the shell.
+  3. FYI, no change asked: files from the panel have no path (`webUtils.getPathForFile` is "" for them, only drops are
+     recorded), so attachments picked this way go to `importAttachments` as bytes (`data`) and not as `paths` as in
+     Electron. The import works; the stored attachment is the same.
