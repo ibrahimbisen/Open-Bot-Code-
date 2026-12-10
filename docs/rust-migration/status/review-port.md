@@ -727,6 +727,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   (`tauri-shell/src/windows.rs:135`) and stops it at the teardown; other account events go to `emit_to_main_window`.
   (b) stays open: `AccountConfig::from_env` reads `CODEBOT_E2E_SIGN_IN_PAGE_FILE` but does not remove it (test builds
   only, low).
+  05:44: (b) half done. SRV3 `b5f7e869f` adds `codebot_account::take_sign_in_page_file` (removes the variable, keeps
+  the value for `AccountConfig::from_env`; test `account/tests/sign_in_page_file.rs`, alone in its binary), re-exported
+  by `core/src/channels/auth.rs:61`. Nothing in `tauri-shell/src` calls it yet (grep), so the app still passes the
+  variable to its children. Ask CORE3: call it first thing in `main()`.
 - W-7 (for CORE3 `features/logs.rs` and every owner of a `registerSecretValue` call site, 02:20): Electron registers
   the secrets that a page sends (21 call sites in `src/main/ipc/`: `crm-inputs.ts` Stripe key, `vault-handlers.ts`,
   `password-managers-handlers.ts`, `bitwarden-`, `onepassword-connector-handlers.ts`, `provider-handlers.ts` API keys)
