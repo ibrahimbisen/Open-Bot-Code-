@@ -38,10 +38,13 @@ impl Os {
     }
 }
 
+/// A lookup of environment variables.
+pub type VarLookup<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
+
 /// The inputs of the path rules: the home folder and a lookup of environment variables.
 pub struct Env<'a> {
     pub home: Option<String>,
-    pub var: Box<dyn Fn(&str) -> Option<String> + 'a>,
+    pub var: VarLookup<'a>,
 }
 
 impl Env<'static> {
@@ -145,7 +148,10 @@ pub fn electron_updater_cache(os: Os, env: &Env<'_>) -> Option<PathBuf> {
 
 /// Squirrel.Mac's ShipIt folder (`src/main/update-install-guard.ts`); macOS only.
 pub fn electron_shipit_cache(os: Os, env: &Env<'_>) -> Option<PathBuf> {
-    (os == Os::Mac).then(|| join(os, &home(env)?, &["Library", "Caches", &format!("{APP_ID}.ShipIt")]))
+    if os != Os::Mac {
+        return None;
+    }
+    Some(join(os, &home(env)?, &["Library", "Caches", &format!("{APP_ID}.ShipIt")]))
 }
 
 /// Linux: the autostart entry (`src/main/login-item.ts`) and the AppImage desktop entry

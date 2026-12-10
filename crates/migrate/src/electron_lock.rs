@@ -58,7 +58,7 @@ pub fn is_app_process(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     let base = name.rsplit(['/', '\\']).next().unwrap_or(&name);
     let base = base.strip_suffix(".exe").unwrap_or(base);
-    ["openbot code", "electron", "codebot", "openbot-code"].iter().any(|known| base == *known)
+    ["openbot code", "electron", "codebot", "openbot-code"].contains(&base)
 }
 
 #[cfg(not(windows))]

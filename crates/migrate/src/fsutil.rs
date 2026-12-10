@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// A path below a root, stored as text: components joined with `/`. A `%` is written `%25`; a component that is
 /// not valid Unicode keeps its raw bytes (`%XX`, Unix) or UTF-16 units (`%uXXXX`, Windows).
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct RelPath(pub String);
 
@@ -88,12 +88,13 @@ fn decode_raw(part: &str) -> OsString {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 3 <= bytes.len() {
-            if let Some(byte) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 3 <= bytes.len()
+            && let Some(byte) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(byte);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -107,19 +108,19 @@ fn decode_raw(part: &str) -> OsString {
     let mut units: Vec<u16> = Vec::with_capacity(part.len());
     let mut rest = part;
     while let Some(c) = rest.chars().next() {
-        if let Some(hex) = rest.strip_prefix("%u").and_then(|r| r.get(..4)) {
-            if let Ok(unit) = u16::from_str_radix(hex, 16) {
-                units.push(unit);
-                rest = &rest[6..];
-                continue;
-            }
+        if let Some(hex) = rest.strip_prefix("%u").and_then(|r| r.get(..4))
+            && let Ok(unit) = u16::from_str_radix(hex, 16)
+        {
+            units.push(unit);
+            rest = &rest[6..];
+            continue;
         }
-        if let Some(hex) = rest.strip_prefix('%').and_then(|r| r.get(..2)) {
-            if let Ok(byte) = u8::from_str_radix(hex, 16) {
-                units.push(u16::from(byte));
-                rest = &rest[3..];
-                continue;
-            }
+        if let Some(hex) = rest.strip_prefix('%').and_then(|r| r.get(..2))
+            && let Ok(byte) = u8::from_str_radix(hex, 16)
+        {
+            units.push(u16::from(byte));
+            rest = &rest[3..];
+            continue;
         }
         let mut buffer = [0u16; 2];
         units.extend_from_slice(c.encode_utf16(&mut buffer));

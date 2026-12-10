@@ -291,8 +291,9 @@ fn seed_history(migration_dir: &Path) -> Vec<SeedReport> {
 }
 
 /// The initialization script for the app's windows, or None when there is nothing (left) to seed. `migration_id`
-/// is the id of the finished migration (journal).
-pub fn seed_script(migration_dir: &Path, migration_id: &str) -> Option<String> {
+/// is the id of the finished migration (`engine::finished_run`); `origins` are the app's own origins in the
+/// webview (for example `tauri://localhost`, `http://tauri.localhost`): on any other page the script does nothing.
+pub fn seed_script(migration_dir: &Path, migration_id: &str, origins: &[&str]) -> Option<String> {
     let history = seed_history(migration_dir);
     let local_done = history.iter().any(|r| r.id == migration_id);
     let backdrops_done = history.iter().any(|r| r.id == migration_id && r.backdrop_failures == 0);
@@ -302,10 +303,7 @@ pub fn seed_script(migration_dir: &Path, migration_id: &str) -> Option<String> {
         read_local_storage_file(&renderer_dir(migration_dir).join(LOCAL_STORAGE_FILE)).unwrap_or_default()
     };
     let backdrops = if backdrops_done { Vec::new() } else { read_backdrop_manifest(migration_dir) };
-    if items.is_empty() && backdrops.is_empty() && local_done {
-        return None;
-    }
-    if items.is_empty() && backdrops.is_empty() && !renderer_dir(migration_dir).join(LOCAL_STORAGE_FILE).is_file() {
+    if items.is_empty() && backdrops.is_empty() {
         return None;
     }
     let mut pairs = String::from("[");
@@ -327,16 +325,40 @@ pub fn seed_script(migration_dir: &Path, migration_id: &str) -> Option<String> {
             .collect::<Vec<_>>(),
     )
     .unwrap_or_else(|_| "[]".to_owned());
-    Some(
-        SEED_SCRIPT_TEMPLATE
-            .replace("__MIGRATION_ID__", &JsString::from_str_units(migration_id).to_json())
-            .replace("__MARK__", &JsString::from_str_units(SEED_MARK).to_json())
-            .replace("__LOCAL_DONE__", if local_done { "true" } else { "false" })
-            .replace("__BACKDROP_COMMAND__", &JsString::from_str_units(BACKDROP_COMMAND).to_json())
-            .replace("__SEEDED_COMMAND__", &JsString::from_str_units(SEEDED_COMMAND).to_json())
-            .replace("__BACKDROPS__", &backdrop_list)
-            .replace("__ITEMS__", &pairs),
-    )
+    let origins = serde_json::to_string(origins).unwrap_or_else(|_| "[]".to_owned());
+    let values = [
+        ("__ORIGINS__", origins),
+        ("__MIGRATION_ID__", JsString::from_str_units(migration_id).to_json()),
+        ("__MARK__", JsString::from_str_units(SEED_MARK).to_json()),
+        ("__LOCAL_DONE__", if local_done { "true" } else { "false" }.to_owned()),
+        ("__BACKDROP_COMMAND__", JsString::from_str_units(BACKDROP_COMMAND).to_json()),
+        ("__SEEDED_COMMAND__", JsString::from_str_units(SEEDED_COMMAND).to_json()),
+        ("__BACKDROPS__", backdrop_list),
+        ("__ITEMS__", pairs),
+    ];
+    Some(fill(SEED_SCRIPT_TEMPLATE, &values))
+}
+
+/// Puts the values in place of the placeholders in one pass over the template, so a value that holds a
+/// placeholder's name is never changed.
+fn fill(template: &str, values: &[(&str, String)]) -> String {
+    let mut out = String::with_capacity(template.len() + values.iter().map(|(_, v)| v.len()).sum::<usize>());
+    let mut rest = template;
+    'outer: while !rest.is_empty() {
+        for (name, value) in values {
+            if let Some(after) = rest.strip_prefix(name) {
+                out.push_str(value);
+                rest = after;
+                continue 'outer;
+            }
+        }
+        let mut chars = rest.chars();
+        if let Some(c) = chars.next() {
+            out.push(c);
+        }
+        rest = chars.as_str();
+    }
+    out
 }
 
 const SEED_SCRIPT_TEMPLATE: &str = include_str!("seed-script.js");
@@ -352,6 +374,12 @@ mod tests {
         let line = format!("[{},{}]", key.to_json(), value.to_json());
         assert_eq!(parse_pair(&line), Some((key, value)));
         assert_eq!(parse_pair("[\"a\"]"), None);
+    }
+
+    #[test]
+    fn placeholders_inside_values_stay_as_they_are() {
+        let out = fill("a __X__ b __Y__", &[("__X__", "__Y__".to_owned()), ("__Y__", "y".to_owned())]);
+        assert_eq!(out, "a __Y__ b y");
     }
 
     #[test]

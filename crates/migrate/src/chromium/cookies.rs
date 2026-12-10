@@ -19,7 +19,10 @@ const DOMAIN_HASH_VERSION: i64 = 24;
 pub struct Cookie {
     pub name: String,
     pub value: String,
+    /// Chromium's `host_key`: with a leading dot a domain cookie, without one a host-only cookie (for CDP, set a
+    /// host-only cookie with `url` and no `domain`).
     pub domain: String,
+    pub host_only: bool,
     pub path: String,
     pub secure: bool,
     pub http_only: bool,
@@ -93,7 +96,7 @@ fn read_connection(conn: &Connection, keys: Option<&OsCryptKeys>) -> Result<Cook
         .parse()
         .map_err(|_| "bad cookie database version".to_owned())?;
     let mut statement = conn.prepare("SELECT * FROM cookies").map_err(|e| e.to_string())?;
-    let columns: Vec<String> = statement.column_names().into_iter().map(str::to_owned).collect();
+    let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
     let index = |name: &str| columns.iter().position(|c| c == name);
     let col = |name: &str| index(name).ok_or_else(|| format!("the cookies table has no {name} column"));
     let (host, name, value, encrypted, path) =
@@ -130,6 +133,7 @@ fn read_connection(conn: &Connection, keys: Option<&OsCryptKeys>) -> Result<Cook
         out.cookies.push(Cookie {
             name: row.get(name).map_err(|e| e.to_string())?,
             value: text,
+            host_only: !host_key.starts_with('.'),
             domain: host_key,
             path: row.get(path).map_err(|e| e.to_string())?,
             secure: int(Some(secure)) == Some(1),

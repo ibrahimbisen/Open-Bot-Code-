@@ -229,10 +229,8 @@ pub fn remove_parts(target: &Path) -> usize {
             let path = entry.path();
             match entry.file_type() {
                 Ok(kind) if kind.is_dir() => stack.push(path),
-                Ok(_) if entry.file_name().to_string_lossy().ends_with(PART_SUFFIX) => {
-                    if std::fs::remove_file(&path).is_ok() {
-                        removed += 1;
-                    }
+                Ok(_) if entry.file_name().to_string_lossy().ends_with(PART_SUFFIX) && std::fs::remove_file(&path).is_ok() => {
+                    removed += 1;
                 }
                 _ => {}
             }

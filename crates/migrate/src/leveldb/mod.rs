@@ -16,6 +16,9 @@ use std::path::{Path, PathBuf};
 
 use coding::Cursor;
 
+/// Comparators whose key equality is byte equality: LevelDB's own and Chromium IndexedDB's (`idb_cmp1`).
+const KNOWN_COMPARATORS: &[&[u8]] = &[b"leveldb.BytewiseComparator", b"idb_cmp1"];
+
 /// What one read of a LevelDB folder found.
 #[derive(Debug, Default)]
 pub struct Snapshot {
@@ -211,7 +214,9 @@ fn apply_edit(version: &mut Version, record: &[u8], saw_log_number: &mut bool) -
         match tag {
             TAG_COMPARATOR => {
                 let name = cursor.length_prefixed().ok_or("bad comparator")?;
-                if name != b"leveldb.BytewiseComparator" {
+                // IndexedDB's comparator orders decoded keys, but its key encoding is canonical: equal keys have
+                // equal bytes, so the merge by bytes gives the same result.
+                if !KNOWN_COMPARATORS.contains(&name) {
                     return Err(format!("unknown comparator {:?}", String::from_utf8_lossy(name)));
                 }
             }

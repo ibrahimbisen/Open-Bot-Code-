@@ -1,4 +1,6 @@
 (() => {
+  const origins = __ORIGINS__;
+  if (!origins.includes(window.location.origin)) return;
   const migrationId = __MIGRATION_ID__;
   const mark = __MARK__;
   const localDone = __LOCAL_DONE__;

@@ -144,14 +144,18 @@ fn looks_sealed(bytes: &[u8]) -> bool {
 
 fn decode_base64(text: &str) -> Option<Vec<u8>> {
     let compact: String = text.chars().filter(|c| !c.is_ascii_whitespace()).collect();
-    if compact.len() < 24 || compact.len() % 4 != 0 {
+    if compact.len() < 24 || !compact.len().is_multiple_of(4) {
         return None;
     }
     base64::engine::general_purpose::STANDARD.decode(compact).ok()
 }
 
-/// Sealed blobs in a file: the whole file as base64 text, or each string of a JSON document.
+/// Sealed blobs in a file: the whole file (raw or as base64 text), or each string of a JSON document.
 fn collect_blobs(bytes: &[u8], out: &mut Vec<Vec<u8>>) {
+    if looks_sealed(bytes) {
+        out.push(bytes.to_vec());
+        return;
+    }
     let Ok(text) = std::str::from_utf8(bytes) else { return };
     if let Some(blob) = decode_base64(text.trim()).filter(|b| looks_sealed(b)) {
         out.push(blob);
@@ -203,11 +207,15 @@ mod tests {
         std::fs::write(dir.path().join("custom-agents.json"), store.to_string()).unwrap();
         std::fs::write(dir.path().join("codebot-central-auth-v1.bin"), b64(&sealed)).unwrap();
         std::fs::write(dir.path().join("plain.json"), r#"{"a":"b"}"#).unwrap();
-        let files = ["custom-agents.json", "codebot-central-auth-v1.bin", "plain.json", "missing.json"].map(|n| RelPath(n.into()));
+        std::fs::create_dir(dir.path().join("live-page-previews")).unwrap();
+        std::fs::write(dir.path().join("live-page-previews/p1"), keys.encrypt(b"<html>").unwrap()).unwrap();
+        let files = ["custom-agents.json", "codebot-central-auth-v1.bin", "plain.json", "missing.json", "live-page-previews/p1"]
+            .map(|n| RelPath(n.into()));
         let proxy = keys.encrypt(b"proxy-password").unwrap();
         let from_db = vec![(RelPath("codebot.db".into()), vec![proxy, b"not sealed".to_vec()])];
         let check = check(dir.path(), &files, &from_db, &Keys { os: Some(Ok(keys)) });
         assert_eq!(check.files[&RelPath("codebot.db".into())].opened, 1);
+        assert_eq!(check.files[&RelPath("live-page-previews/p1".into())].opened, 1);
         let agents = &check.files[&RelPath("custom-agents.json".into())];
         assert_eq!((agents.sealed, agents.opened), (3, 2));
         assert_eq!(agents.failures.len(), 1);

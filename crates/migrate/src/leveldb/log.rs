@@ -23,6 +23,8 @@ pub struct LogRead {
 pub fn read_records(data: &[u8]) -> LogRead {
     let mut read = LogRead::default();
     let mut fragment: Option<Vec<u8>> = None;
+    // After damage, the tail fragments of a record whose start was dropped are skipped without a second report.
+    let mut skipping = false;
     let mut block_start = 0;
     while block_start < data.len() {
         let block = &data[block_start..data.len().min(block_start + BLOCK_SIZE)];
@@ -40,6 +42,8 @@ pub fn read_records(data: &[u8]) -> LogRead {
             let Some(body) = block.get(body_start..body_start + length) else {
                 if !at_end {
                     read.problems.push(format!("bad record length at offset {}", block_start + pos));
+                    fragment = None;
+                    skipping = true;
                 }
                 break;
             };
@@ -48,9 +52,15 @@ pub fn read_records(data: &[u8]) -> LogRead {
             crc_input.extend_from_slice(body);
             if crc32c(&crc_input) != unmask(stored) {
                 read.problems.push(format!("checksum mismatch at offset {}", block_start + pos));
+                fragment = None;
+                skipping = true;
                 break;
             }
             pos = body_start + length;
+            if skipping && matches!(kind, MIDDLE | LAST) {
+                continue;
+            }
+            skipping = false;
             match kind {
                 FULL => {
                     if fragment.take().is_some() {

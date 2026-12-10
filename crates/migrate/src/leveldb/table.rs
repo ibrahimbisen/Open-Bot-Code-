@@ -87,8 +87,11 @@ fn read_block(data: &[u8], handle: BlockHandle) -> Result<Vec<u8>, String> {
     }
 }
 
+/// A key and its value.
+type Entry = (Vec<u8>, Vec<u8>);
+
 /// All entries of a block, with the prefix compression undone.
-fn block_entries(block: &[u8]) -> Result<Vec<(Vec<u8>, Vec<u8>)>, String> {
+fn block_entries(block: &[u8]) -> Result<Vec<Entry>, String> {
     if block.len() < 4 {
         return Err("block too small".to_owned());
     }
