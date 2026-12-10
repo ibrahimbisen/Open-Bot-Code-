@@ -440,6 +440,44 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-17 (for the manager and the user; 2026-12-10 04:45, SECURITY, trust boundary, high; not a parity bug: TS and
+  Rust do the same): channels take file paths from the renderer, and the main side reads, uploads, grants or runs them.
+  A compromised renderer (XSS in a page, a bad live page) could use them. Found by code read, no test.
+  1. `agent:import-attachments`: the renderer sends `paths` (Electron preload `getPathForFile`,
+     `src/preload/index.ts:623`). Local: the file is copied into a draft (TS `attachment-handlers.ts:146`; Rust
+     `core/src/agent_groups/attachments.rs:380`-`:385` → `agent-host/src/mailbox/service.rs:46`). Joined server:
+     the file is read and uploaded to that server (TS `uploadRemoteImports` `:147`, `:502`; Rust `upload_imports`
+     `attachments.rs:502`-`:512` → `read_files` `:600`). Any file the app can read can leave the computer. REV-BD is
+     hardening the reads (regular files, size first, bounded read); that does not limit which file.
+  2. `agent:preview-workspace-file` and `agent:open-workspace-file`: for an agent without a folder lock, an absolute
+     path outside its folders is allowed (TS `localWorkspaceAccess`, `agent-service.ts:8143`: `allowOutside:
+     !lockEnforced`; Rust `agent-host/src/workspace_files.rs:729`). Preview sends the bytes back to the renderer
+     (`attachment-handlers.ts:303`; Rust `attachments.rs:436`-`:450`). With RP-018, Rust also skips the project lock,
+     so more agents count as unlocked.
+  3. Folder grants: `agent:folders:add`, `agent:channel-folders:add`, `projects:add-folder` take a renderer path
+     (drop: `src/preload/index.ts:1651`). The checks refuse only the disk root and folders around or inside the app data
+     and CodeBot folders (TS `agent-folders.ts:92`-`:105`, `:149`-`:174`; Rust `workspace-app/src/agent_folders.rs:202`,
+     `channel_folders.rs:125`). `~/.ssh` is accepted, and then `explorer:read` (limited to these roots,
+     `workspace/src/paths.rs:104`) and the agent can read it.
+  4. `browser:drop-live-view-files`: renderer paths go into the open web page as dropped files (TS
+     `browser-handlers.ts:543`, preload `:1720`; Rust `tauri-shell/src/browser.rs:340` → `browser/src/app/mod.rs:1520`),
+     so a file can be sent to whatever site is open.
+  5. `app:set-external-link-preference` with `{ kind: "app", path }`: the app later runs that path to open links
+     (TS `external-link-opener.ts:137`-`:148`: `open -a <path>` on macOS, the command words of the path on Windows and
+     Linux; Rust `tauri-shell/src/links.rs:66`, `:165`). The input check is only length and no newlines
+     (`ipc-external-links.ts:27`). This runs a program, not only reads a file.
+  Checked, fine: shared files stay in the shared folder (`workspace-paths.ts:96`-`:125`; a link written inside it may
+  point out, `:110`); exports, downloads, Velm save and instance transfer write only to a path from a save dialog the
+  main side opened; storage uses file ids.
+  Proposal (a design decision for the user; nobody changes behavior yet): (A) opaque tokens: the main side gives an id
+  for each path from its own open dialog or a native drop, and these channels take ids, not paths. Tauri already keeps
+  the last native drop of each window (`tauri-shell/src/drops.rs:19`-`:34`, `:42`), so drops can be checked against it.
+  This covers 1, 3, 4 and 5 (`chooseExternalLinkApp` is already a dialog). (B) An allow-list of roots (agent
+  folders, workspace, shared folder, last drop). Weaker: 3 lets the renderer grow the roots. For 2: keep TS behavior,
+  or allow outside paths only when they are in the agent's file history (the option exists:
+  `agent-service.ts:5443`). (A) changes the renderer API in both apps, so the Electron side should change too, or
+  parity tests will differ.
+
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
 
 - W-15 (for CORE3 and QA-E2E; 2026-12-10 03:48, TEST SAFETY, critical): an Electron e2e run with a Rust profile
