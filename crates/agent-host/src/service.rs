@@ -26,6 +26,22 @@ impl AgentService for AgentHost {
         self.instructions().saving(agent_id, text)
     }
 
+    // ---------- start (BOOT) ----------
+
+    /// `setPreferredProvider(provider, model)`: `#providers.setPreferredProvider(provider, #initialized, model)`.
+    /// A start that is still running counts as not initialized (the TypeScript flag turns true when it ends).
+    async fn set_preferred_provider(&self, provider: &str, model: Option<&str>) -> Result<(), ServiceError> {
+        let initialized = self.initialization().try_lock().map(|started| *started).unwrap_or(false);
+        self.providers().set_preferred_provider(provider, initialized, model.map(str::to_owned)).await;
+        Ok(())
+    }
+
+    /// `initializeAgent()` (`agentInitialization.start()`): starts the service once, on the agent thread.
+    async fn initialize_agent(&self) -> Result<(), ServiceError> {
+        on_agent_thread(self, |host| async move { crate::startup::start(&host).await }).await?;
+        Ok(())
+    }
+
     // ---------- agents (AGENT-STORE, `crate::lifecycle::service`) ----------
 
     async fn list_agents(&self) -> Result<Vec<Value>, ServiceError> {
@@ -406,6 +422,20 @@ mod tests {
         let status = agents.get_status().await.expect("status");
         assert_eq!(status["phase"], "idle");
         assert_eq!(status["providers"][0]["state"], "not-started");
+    }
+
+    #[tokio::test]
+    async fn save_setup_sets_the_preferred_provider_and_starts_the_service() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agents = services.agents();
+        // `app:save-setup` answered "OpenBot Code is not ready." while these two had no host method.
+        assert_eq!(agents.set_preferred_provider("claude", Some("sonnet")).await, Ok(()));
+        assert_eq!(host.providers().preferred_provider(), "claude");
+        assert_eq!(agents.initialize_agent().await, Ok(()));
+        // Started once: the second call returns at once.
+        assert_eq!(agents.initialize_agent().await, Ok(()));
     }
 
     #[tokio::test]
