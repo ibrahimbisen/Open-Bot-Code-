@@ -13,6 +13,19 @@ export const VELM_STAGE_REQUIRED_FILES = [
   "vellum_web_bg.wasm",
 ] as const;
 
+export const VELM_PAGE_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self'",
+  "connect-src 'self' blob: data: http://127.0.0.1:* http://localhost:*",
+  "frame-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
 export interface VelmStageFile {
   readonly path: string;
   readonly bytes: number;
