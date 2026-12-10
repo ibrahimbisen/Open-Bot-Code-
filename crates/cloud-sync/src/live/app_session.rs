@@ -465,7 +465,7 @@ impl Inner {
         };
         if !code_changed && matches!(fresh, Captured::Data(_)) {
             let answer = within(PAGE_ANSWER, self.page.try_live(&next, &previous)).await;
-            {
+            let edit = {
                 let mut state = self.lock();
                 if state.documents != document || state.gone {
                     return;
@@ -480,10 +480,9 @@ impl Inner {
                     self.idle_status(&mut state, "live");
                     return;
                 }
-                if !(answer == TryLive::Changed && state.can_edit) {
-                    drop(state);
-                } else {
-                    drop(state);
+                answer == TryLive::Changed && state.can_edit
+            };
+            if edit {
                     let edited = self.capture(PAGE_ANSWER).await;
                     if matches!(edited, Captured::Late) || self.lock().documents != document {
                         return;
@@ -494,7 +493,6 @@ impl Inner {
                         return;
                     }
                 }
-            }
         }
         let answer = within(PAGE_ANSWER, self.page.ui_state()).await;
         let Some(answer) = answer else { return };

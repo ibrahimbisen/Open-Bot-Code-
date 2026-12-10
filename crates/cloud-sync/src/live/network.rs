@@ -91,7 +91,19 @@ pub fn is_public_address(address: &str) -> bool {
     text.parse::<IpAddr>().is_ok_and(is_public_ip)
 }
 
+pub async fn system_lookup(host: String) -> Result<Vec<String>, std::io::Error> {
+    Ok(tokio::net::lookup_host((host.as_str(), 0)).await?.map(|socket| socket.ip().to_string()).collect())
+}
+
 pub async fn reaches_public_network(address: &str) -> bool {
+    reaches_public_network_with(address, system_lookup).await
+}
+
+pub async fn reaches_public_network_with<F, Fut>(address: &str, lookup: F) -> bool
+where
+    F: FnOnce(String) -> Fut,
+    Fut: std::future::Future<Output = Result<Vec<String>, std::io::Error>>,
+{
     let Ok(url) = url::Url::parse(address) else { return false };
     let host = url.host_str().unwrap_or("").to_lowercase();
     let host = host.strip_suffix('.').unwrap_or(&host).to_owned();
@@ -99,14 +111,7 @@ pub async fn reaches_public_network(address: &str) -> bool {
         return false;
     }
     let literal = host.starts_with('[') || host.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
-    let addresses: Vec<String> = if literal {
-        vec![host]
-    } else {
-        match tokio::net::lookup_host((host.as_str(), 0)).await {
-            Ok(found) => found.map(|socket| socket.ip().to_string()).collect(),
-            Err(_) => Vec::new(),
-        }
-    };
+    let addresses = if literal { vec![host] } else { lookup(host).await.unwrap_or_default() };
     !addresses.is_empty() && addresses.iter().all(|address| is_public_address(address))
 }
 
@@ -124,12 +129,52 @@ mod tests {
         assert_eq!(request_kind("not a url"), RequestKind::Other);
     }
 
-    #[tokio::test]
-    async fn local_and_private_hosts_are_not_public() {
-        for address in ["http://localhost/", "http://a.localhost/", "http://printer.local/", "http://10.0.0.1/", "http://[::1]/", "http://192.168.1.2/"] {
-            assert!(!reaches_public_network(address).await, "{address}");
+    async fn fake(host: String) -> Result<Vec<String>, std::io::Error> {
+        let answers: &[&str] = match host.as_str() {
+            "public.example" => &["93.184.216.34"],
+            "private.example" => &["192.168.1.5"],
+            "mixed.example" => &["93.184.216.34", "10.0.0.1"],
+            _ => return Err(std::io::Error::other("No answer.")),
+        };
+        Ok(answers.iter().map(|answer| (*answer).to_owned()).collect())
+    }
+
+    #[test]
+    fn other_addresses_are_other() {
+        for address in ["codebot-app://app/", "codebot-attachment://a/b", "ftp://a.example"] {
+            assert_eq!(request_kind(address), RequestKind::Other, "{address}");
         }
-        assert!(reaches_public_network("http://8.8.8.8/").await);
-        assert!(reaches_public_network("http://[2606:4700::1111]/").await);
+        assert_eq!(request_kind("blob:codebot-live://x/1"), RequestKind::Inline);
+    }
+
+    #[tokio::test]
+    async fn local_and_private_hosts_are_refused() {
+        for address in [
+            "http://127.0.0.1:8080/",
+            "http://2130706433/",
+            "http://0x7f.1/",
+            "http://localhost/",
+            "http://localhost./",
+            "http://app.localhost/",
+            "http://printer.local/",
+            "http://[::1]/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://[fe80::1]/",
+            "http://[fd00::1]/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://10.1.2.3/",
+            "http://172.16.0.1/",
+            "http://192.168.0.1/",
+            "http://100.64.0.1/",
+            "wss://192.168.0.1/",
+            "https://private.example/",
+            "https://mixed.example/",
+            "https://unknown.example/",
+        ] {
+            assert!(!reaches_public_network_with(address, fake).await, "{address}");
+        }
+        for address in ["https://public.example/a", "https://93.184.216.34/", "https://[2606:4700::1111]/"] {
+            assert!(reaches_public_network_with(address, fake).await, "{address}");
+        }
     }
 }

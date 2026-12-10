@@ -63,15 +63,6 @@ pub trait ShellEffects: Send + Sync {
         let _ = options;
         Err(ServiceError::not_ready())
     }
-
-    /// `takePendingDeepLink(kind)` of `src/main/index.ts`: the deep link that the app got before the renderer could
-    /// take it (one link for every kind: `invite`, `plugin`, `agent-template`, `marketplace`), when it is of this kind;
-    /// the link is then gone. The value is the `RendererDeepLink` (`{ kind: "agent-template", id }`). Added by
-    /// CATALOG-B for `agent-templates:take-pending-link`. Without a shell: none.
-    async fn take_pending_deep_link(&self, kind: &str) -> Option<Value> {
-        let _ = kind;
-        None
-    }
 }
 
 /// The effects of a core without a shell (and before the shell installs its own): not ready.

@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDateTime, Offset, TimeZone};
+use chrono::{Local, Offset, TimeZone};
 
 const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DAYS: [&str; 7] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -23,7 +23,7 @@ fn make_time(year: i64, month: i64, day: i64, clock: Clock) -> i64 {
 }
 
 fn system_offset(local: i64) -> i64 {
-    let Some(naive) = NaiveDateTime::from_timestamp_millis(local) else { return 0 };
+    let Some(naive) = chrono::DateTime::from_timestamp_millis(local).map(|time| time.naive_utc()) else { return 0 };
     match Local.offset_from_local_datetime(&naive) {
         chrono::LocalResult::Single(offset) | chrono::LocalResult::Ambiguous(offset, _) => {
             i64::from(offset.fix().local_minus_utc()) * 1000

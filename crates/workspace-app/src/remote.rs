@@ -67,7 +67,8 @@ fn list_of(value: Option<&Value>, limit: usize, each: impl Fn(&Value) -> bool) -
 }
 
 fn is_folder(value: &Value) -> bool {
-    record(value).is_some_and(|folder| bounded(folder.get("path")) && folder.get("found").is_some_and(Value::is_boolean))
+    record(value)
+        .is_some_and(|folder| bounded(folder.get("path")) && folder.get("found").is_some_and(Value::is_boolean))
 }
 
 fn folder_paths(value: Option<&Value>, limit: usize) -> bool {
@@ -219,17 +220,32 @@ mod tests {
     #[test]
     fn the_checks_of_the_contract() {
         assert!(is_agent_folder_list(&list()));
-        assert!(!is_agent_folder_list(&json!({ "workspace": "/w", "shared": "/s", "folders": [{ "path": "/p" }], "excluded": [] })));
+        assert!(!is_agent_folder_list(
+            &json!({ "workspace": "/w", "shared": "/s", "folders": [{ "path": "/p" }], "excluded": [] })
+        ));
         assert!(is_agent_folder_change(&json!({ "outcome": "cancelled", "list": list() })));
-        assert!(is_agent_folder_change(&json!({ "outcome": "covered", "path": "/x", "coverage": { "reason": "in-shared", "folder": "/s" }, "list": list() })));
-        assert!(!is_agent_folder_change(&json!({ "outcome": "covered", "path": "/x", "coverage": { "reason": "nope", "folder": "/s" }, "list": list() })));
-        assert!(!is_agent_folder_change(&json!({ "outcome": "excluded", "path": "/x", "replaced": [], "list": list() })));
-        assert!(is_agent_exclusion_change(&json!({ "outcome": "excluded", "path": "/x", "replaced": [], "list": list() })));
-        assert!(is_agent_exclusion_change(&json!({ "outcome": "refused", "path": "/x", "refusal": "root", "list": list() })));
-        let browse = json!({ "path": "/", "parentPath": null, "entries": [], "truncated": false, "home": "/h", "volumes": [] });
+        assert!(is_agent_folder_change(
+            &json!({ "outcome": "covered", "path": "/x", "coverage": { "reason": "in-shared", "folder": "/s" }, "list": list() })
+        ));
+        assert!(!is_agent_folder_change(
+            &json!({ "outcome": "covered", "path": "/x", "coverage": { "reason": "nope", "folder": "/s" }, "list": list() })
+        ));
+        assert!(!is_agent_folder_change(
+            &json!({ "outcome": "excluded", "path": "/x", "replaced": [], "list": list() })
+        ));
+        assert!(is_agent_exclusion_change(
+            &json!({ "outcome": "excluded", "path": "/x", "replaced": [], "list": list() })
+        ));
+        assert!(is_agent_exclusion_change(
+            &json!({ "outcome": "refused", "path": "/x", "refusal": "root", "list": list() })
+        ));
+        let browse =
+            json!({ "path": "/", "parentPath": null, "entries": [], "truncated": false, "home": "/h", "volumes": [] });
         assert!(is_agent_folder_browse(&browse));
         let channel = json!({ "folders": [{ "path": "/p", "found": false }] });
-        assert!(is_channel_folder_change(&json!({ "outcome": "added", "path": "/x", "replaced": [], "list": channel })));
+        assert!(is_channel_folder_change(
+            &json!({ "outcome": "added", "path": "/x", "replaced": [], "list": channel })
+        ));
         assert!(!is_channel_folder_change(&json!({ "outcome": "replaced", "path": "/x", "list": channel })));
         assert_eq!(decode_channel_folder_list(&json!([])), Err("Invalid remote channel folders.".to_owned()));
     }

@@ -72,8 +72,16 @@ mod tests {
             (errors("team.ts"), "error.team.channelFoldersUnsupported", CHANNEL_FOLDERS_UNSUPPORTED),
             (errors("backend.ts"), "error.backend.channelNotFound", CHANNEL_NOT_FOUND),
             (read("packages/i18n/src/messages/en/dialog.ts"), "dialog.chooseAgentFolder", DIALOG_CHOOSE_AGENT_FOLDER),
-            (read("packages/i18n/src/messages/en/dialog.ts"), "dialog.chooseChannelFolder", DIALOG_CHOOSE_CHANNEL_FOLDER),
-            (read("packages/i18n/src/messages/en/dialog.ts"), "dialog.chooseAgentExclusion", DIALOG_CHOOSE_AGENT_EXCLUSION),
+            (
+                read("packages/i18n/src/messages/en/dialog.ts"),
+                "dialog.chooseChannelFolder",
+                DIALOG_CHOOSE_CHANNEL_FOLDER,
+            ),
+            (
+                read("packages/i18n/src/messages/en/dialog.ts"),
+                "dialog.chooseAgentExclusion",
+                DIALOG_CHOOSE_AGENT_EXCLUSION,
+            ),
         ] {
             assert!(catalog.contains(&format!("\"{key}\": \"{text}\"")), "{key}");
         }

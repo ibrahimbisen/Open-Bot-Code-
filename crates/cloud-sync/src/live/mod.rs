@@ -6,6 +6,7 @@ pub mod host;
 pub mod json;
 pub mod network;
 pub mod scope;
+pub mod service;
 pub mod text;
 pub mod types;
 pub mod view;

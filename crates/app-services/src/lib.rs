@@ -29,6 +29,7 @@ pub mod agents;
 pub mod error;
 pub mod events;
 pub mod host;
+pub mod parent;
 pub mod servers;
 pub mod shell;
 pub mod skills;
@@ -38,6 +39,7 @@ pub use agents::{AgentService, AvatarImage, Cancelled, NotReadyAgents, Persist, 
 pub use error::ServiceError;
 pub use events::{Events, Subscription};
 pub use host::{HostService, NotReadyHost};
+pub use parent::{AccountSession, LocalServerChild, MarketplaceAccount, ParentApp, ParentSession, marketplace_account};
 pub use servers::{Decoder, NoRemoteServers, RemoteDesktopFailure, RemoteRequestInit, RemoteServers};
 pub use shell::{MAIN_WINDOW_FOCUS, NoShell, ShellEffects};
 pub use skills::{NotReadySkills, SkillService};
@@ -56,6 +58,8 @@ struct Slots {
     servers: RwLock<Arc<dyn RemoteServers>>,
     skills: RwLock<Arc<dyn SkillService>>,
     shell: RwLock<Arc<dyn ShellEffects>>,
+    /// The desktop app that started this process as a local server child (HEADLESS); `None` in the app itself.
+    parent: RwLock<Option<Arc<dyn ParentApp>>>,
     agent_events: Arc<Events>,
     account_events: Arc<Events>,
     host_events: Arc<Events>,
@@ -88,6 +92,7 @@ impl AppServices {
             servers: RwLock::new(Arc::new(NoRemoteServers)),
             skills: RwLock::new(Arc::new(NotReadySkills)),
             shell: RwLock::new(Arc::new(NoShell)),
+            parent: RwLock::new(None),
             agent_events: Arc::default(),
             account_events: Arc::default(),
             host_events: Arc::default(),
@@ -154,6 +159,23 @@ impl AppServices {
     /// Installs the remote servers (its owner, once).
     pub fn install_servers(&self, service: Arc<dyn RemoteServers>) {
         write(&self.0.servers, service);
+    }
+
+    /// The desktop app that started this process as a local server child (`localServerChild` of
+    /// `src/main/index.ts`), or `None` in the app itself.
+    pub fn parent(&self) -> Option<Arc<dyn ParentApp>> {
+        self.0.parent.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Installs the desktop app of a local server child (HEADLESS, once, before the child serves).
+    pub fn install_parent(&self, parent: Arc<dyn ParentApp>) {
+        *self.0.parent.write().unwrap_or_else(PoisonError::into_inner) = Some(parent);
+    }
+
+    /// The account of the marketplace reads now (`localServerChild ? localServerMarketplace : centralAuth`;
+    /// [`marketplace_account`]): read at each call, so a parent or an account installed later counts.
+    pub fn marketplace_account(&self) -> Arc<dyn MarketplaceAccount> {
+        marketplace_account(self.parent(), self.account())
     }
 
     /// The events of the agent service (`AgentServiceEvents` of agent-service.ts: `on`/`off`).
@@ -249,5 +271,31 @@ mod tests {
         drop(subscription);
         services.account_events().publish("changed", &json!([{ "status": "loading" }]));
         assert_eq!(*seen.lock().unwrap(), vec![("changed".to_owned(), json!([{ "status": "signed_out" }]))]);
+    }
+
+    struct Desktop;
+
+    #[async_trait]
+    impl ParentApp for Desktop {
+        async fn request_authorized(&self, path: &str, _init: AuthRequest) -> Result<Value, ServiceError> {
+            Ok(json!({ "from": "desktop", "path": path }))
+        }
+    }
+
+    #[tokio::test]
+    async fn the_marketplace_account_is_the_desktop_app_once_a_parent_is_installed() {
+        let services = AppServices::not_ready();
+        let dependent = services.clone();
+        assert!(dependent.parent().is_none(), "the app itself has no parent");
+        // The account: signed out.
+        let read = |services: &AppServices| {
+            let account = services.marketplace_account();
+            async move { account.request_authorized("/v2/skills", AuthRequest::get(), None).await }
+        };
+        assert_eq!(read(&dependent).await, Err(ServiceError::sign_in_first()));
+        services.install_parent(Arc::new(Desktop));
+        assert!(dependent.parent().is_some(), "every clone sees the parent");
+        // Read at each call: the child's reads now go to the desktop app.
+        assert_eq!(read(&dependent).await, Ok(json!({ "from": "desktop", "path": "/v2/skills" })));
     }
 }

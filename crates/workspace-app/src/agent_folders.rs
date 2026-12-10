@@ -169,7 +169,8 @@ impl AgentFolders {
         let shared_root = self.shared_root().await?;
         let folders = agent.get("additionalFolders").and_then(Value::as_array).cloned().unwrap_or_default();
         let workspace = text_of(agent, "workspacePath");
-        let excluded = agent.get("excludedFolders").filter(|value| !value.is_null()).cloned().unwrap_or_else(|| json!([]));
+        let excluded =
+            agent.get("excludedFolders").filter(|value| !value.is_null()).cloned().unwrap_or_else(|| json!([]));
         Ok(blocking(move || {
             let folders: Vec<Value> = folders
                 .into_iter()
@@ -209,7 +210,8 @@ impl AgentFolders {
         let shared_root = self.shared_root().await?;
         let project = self.projects.context_of(&text_of(&agent, "id"));
         let enforced = lock_enforced(&agent, project.as_ref());
-        let (picked_path, workspace_path, user_data) = (picked.to_owned(), text_of(&agent, "workspacePath"), self.user_data.clone());
+        let (picked_path, workspace_path, user_data) =
+            (picked.to_owned(), text_of(&agent, "workspacePath"), self.user_data.clone());
         let candidates = others.clone();
         let (path, verdict) = blocking(move || {
             let path = real_folder(&picked_path);
@@ -310,8 +312,14 @@ impl AgentFolders {
     }
 
     /// `add(agentId, picked, replace?)`, one change of an agent at a time.
-    pub async fn add(self: &Arc<Self>, agent_id: &str, picked: &str, replace: Option<&str>) -> Result<Value, ServiceError> {
-        let (this, id, picked, replace) = (Arc::clone(self), agent_id.to_owned(), picked.to_owned(), replace.map(str::to_owned));
+    pub async fn add(
+        self: &Arc<Self>,
+        agent_id: &str,
+        picked: &str,
+        replace: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        let (this, id, picked, replace) =
+            (Arc::clone(self), agent_id.to_owned(), picked.to_owned(), replace.map(str::to_owned));
         self.serial.run(agent_id, async move { this.add_now(&id, &picked, replace.as_deref()).await }).await
     }
 
@@ -332,7 +340,13 @@ impl AgentFolders {
     }
 
     /// `remove` and `include`: the path leaves the list (when it is there).
-    async fn drop_from(self: &Arc<Self>, agent_id: &str, path: &str, field: &'static str, outcome: &'static str) -> Result<Value, ServiceError> {
+    async fn drop_from(
+        self: &Arc<Self>,
+        agent_id: &str,
+        path: &str,
+        field: &'static str,
+        outcome: &'static str,
+    ) -> Result<Value, ServiceError> {
         let (this, id, path) = (Arc::clone(self), agent_id.to_owned(), path.to_owned());
         self.serial
             .run(agent_id, async move {
@@ -416,19 +430,49 @@ impl AgentFolders {
 
     async fn remote(&self, server_id: &str, route: &str, body: Value, decode: Decoder) -> Result<Value, ServiceError> {
         let unsupported = texts::AGENT_FOLDERS_UNSUPPORTED;
-        remote::request(&self.services, server_id, remote::AGENT_FOLDERS_CAPABILITY, unsupported, route, body, decode).await
+        remote::request(&self.services, server_id, remote::AGENT_FOLDERS_CAPABILITY, unsupported, route, body, decode)
+            .await
     }
 
     /// `remove`, `exclude` and `include` with an `AgentFolderInput`: here, or on the other server.
-    async fn folder_change(self: &Arc<Self>, server_id: &str, method: &str, input: AgentFolderInput) -> Result<Value, ServiceError> {
+    async fn folder_change(
+        self: &Arc<Self>,
+        server_id: &str,
+        method: &str,
+        input: AgentFolderInput,
+    ) -> Result<Value, ServiceError> {
         let local = server_id == LOCAL_SERVER_ID;
         match method {
             REMOVE if local => self.remove(&input.agent_id, &input.path).await,
-            REMOVE => self.remote(server_id, remote::AGENT_FOLDERS_REMOVE, input.to_value(), remote::decode_agent_folder_change).await,
+            REMOVE => {
+                self.remote(
+                    server_id,
+                    remote::AGENT_FOLDERS_REMOVE,
+                    input.to_value(),
+                    remote::decode_agent_folder_change,
+                )
+                .await
+            }
             ADD_EXCLUSION if local => self.exclude(&input.agent_id, &input.path).await,
-            ADD_EXCLUSION => self.remote(server_id, remote::AGENT_FOLDERS_EXCLUDE, input.to_value(), remote::decode_agent_exclusion_change).await,
+            ADD_EXCLUSION => {
+                self.remote(
+                    server_id,
+                    remote::AGENT_FOLDERS_EXCLUDE,
+                    input.to_value(),
+                    remote::decode_agent_exclusion_change,
+                )
+                .await
+            }
             _ if local => self.include(&input.agent_id, &input.path).await,
-            _ => self.remote(server_id, remote::AGENT_FOLDERS_INCLUDE, input.to_value(), remote::decode_agent_exclusion_change).await,
+            _ => {
+                self.remote(
+                    server_id,
+                    remote::AGENT_FOLDERS_INCLUDE,
+                    input.to_value(),
+                    remote::decode_agent_exclusion_change,
+                )
+                .await
+            }
         }
     }
 
@@ -447,14 +491,21 @@ impl AgentFolders {
                             return self.list(&agent_id).await;
                         }
                         let body = json!({ "agentId": agent_id });
-                        self.remote(&server_id, remote::AGENT_FOLDERS_READ, body, remote::decode_agent_folder_list).await
+                        self.remote(&server_id, remote::AGENT_FOLDERS_READ, body, remote::decode_agent_folder_list)
+                            .await
                     }
                     ADD => {
                         let input = inputs::add_agent_folder(payload)?;
                         if local {
                             return self.add(&input.agent_id, &input.path, input.replace.as_deref()).await;
                         }
-                        self.remote(&server_id, remote::AGENT_FOLDERS_ADD, input.to_value(), remote::decode_agent_folder_change).await
+                        self.remote(
+                            &server_id,
+                            remote::AGENT_FOLDERS_ADD,
+                            input.to_value(),
+                            remote::decode_agent_folder_change,
+                        )
+                        .await
                     }
                     BROWSE => {
                         let input = inputs::browse_agent_folders(payload)?;
@@ -462,7 +513,8 @@ impl AgentFolders {
                             return Err(ServiceError::new(texts::FOLDER_UNAVAILABLE));
                         }
                         let body = json!({ "agentId": input.id, "path": input.path });
-                        self.remote(&server_id, remote::AGENT_FOLDERS_BROWSE, body, remote::decode_agent_folder_browse).await
+                        self.remote(&server_id, remote::AGENT_FOLDERS_BROWSE, body, remote::decode_agent_folder_browse)
+                            .await
                     }
                     _ => self.folder_change(&server_id, method, inputs::agent_folder(payload)?).await,
                 }
@@ -501,7 +553,11 @@ mod tests {
 
     #[test]
     fn the_channel_names_are_those_of_the_contract() {
-        let contract = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-endpoints.ts")).unwrap();
+        let contract = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/contracts/src/ipc-endpoints.ts"
+        ))
+        .unwrap();
         for method in METHODS {
             assert!(contract.contains(&format!("\"{method}\"")), "{method}");
         }

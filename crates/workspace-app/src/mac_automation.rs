@@ -174,9 +174,13 @@ mod tests {
 
     #[tokio::test]
     async fn another_system_fails_every_app_without_a_process() {
-        let automation = MacAutomation { program: OsString::from("/nonexistent/osascript"), mac: false, ..MacAutomation::default() };
+        let automation =
+            MacAutomation { program: OsString::from("/nonexistent/osascript"), mac: false, ..MacAutomation::default() };
         let results = automation.request(&["mail".to_owned(), "notes".to_owned()]).await;
-        assert_eq!(results, [json!({ "target": "mail", "status": "failed" }), json!({ "target": "notes", "status": "failed" })]);
+        assert_eq!(
+            results,
+            [json!({ "target": "mail", "status": "failed" }), json!({ "target": "notes", "status": "failed" })]
+        );
     }
 
     #[cfg(unix)]
@@ -201,7 +205,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_program_is_a_failure() {
-        let automation = MacAutomation { program: OsString::from("/nonexistent/osascript"), mac: true, ..MacAutomation::default() };
-        assert_eq!(automation.request(&["safari".to_owned()]).await, [json!({ "target": "safari", "status": "failed" })]);
+        let automation =
+            MacAutomation { program: OsString::from("/nonexistent/osascript"), mac: true, ..MacAutomation::default() };
+        assert_eq!(
+            automation.request(&["safari".to_owned()]).await,
+            [json!({ "target": "safari", "status": "failed" })]
+        );
     }
 }

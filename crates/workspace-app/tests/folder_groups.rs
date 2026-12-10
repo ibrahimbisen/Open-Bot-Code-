@@ -8,7 +8,9 @@
 #![cfg(unix)]
 
 use async_trait::async_trait;
-use codebot_app_services::{AgentService, AppServices, Decoder, RemoteRequestInit, RemoteServers, ServiceError, ShellEffects};
+use codebot_app_services::{
+    AgentService, AppServices, Decoder, RemoteRequestInit, RemoteServers, ServiceError, ShellEffects,
+};
 use codebot_workspace_app::agent_folders::{self, AgentFolders, AgentFoldersConfig};
 use codebot_workspace_app::channel_folders::{self, ChannelFolders, ChannelFoldersConfig};
 use codebot_workspace_app::ports::{FolderPicker, ProjectContexts};
@@ -38,7 +40,10 @@ impl AgentService for Agents {
         self.log.lock().unwrap().push(json!({ "updateAgent": input }));
         let mut agents = self.agents.lock().unwrap();
         let id = input["agentId"].as_str().unwrap_or_default().to_owned();
-        let agent = agents.iter_mut().find(|agent| agent["id"] == id.as_str()).ok_or_else(|| ServiceError::new("Unknown agent."))?;
+        let agent = agents
+            .iter_mut()
+            .find(|agent| agent["id"] == id.as_str())
+            .ok_or_else(|| ServiceError::new("Unknown agent."))?;
         // `{ ...agent, ...fields }`: a known key keeps its place, a new one goes last.
         for (key, value) in input.as_object().into_iter().flatten().filter(|(key, _)| *key != "agentId") {
             agent[key.as_str()] = value.clone();
@@ -52,13 +57,20 @@ impl AgentService for Agents {
 
     async fn get_channel(&self, channel_id: &str) -> Result<Value, ServiceError> {
         let channels = self.channels.lock().unwrap();
-        channels.iter().find(|channel| channel["id"] == channel_id).cloned().ok_or_else(|| ServiceError::new("Channel not found."))
+        channels
+            .iter()
+            .find(|channel| channel["id"] == channel_id)
+            .cloned()
+            .ok_or_else(|| ServiceError::new("Channel not found."))
     }
 
     async fn set_channel_folders(&self, channel_id: &str, folders: Vec<String>) -> Result<Value, ServiceError> {
         self.log.lock().unwrap().push(json!({ "setFolders": { "channelId": channel_id, "folders": folders } }));
         let mut channels = self.channels.lock().unwrap();
-        let channel = channels.iter_mut().find(|channel| channel["id"] == channel_id).ok_or_else(|| ServiceError::new("Channel not found."))?;
+        let channel = channels
+            .iter_mut()
+            .find(|channel| channel["id"] == channel_id)
+            .ok_or_else(|| ServiceError::new("Channel not found."))?;
         let fields = channel.as_object_mut().unwrap();
         if folders.is_empty() {
             fields.shift_remove("folders");
@@ -141,9 +153,11 @@ fn build_tree(root: &Path, tree: &Value) {
 fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap();
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/folder-groups.json")).unwrap();
+    let text =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/folder-groups.json")).unwrap();
     let parent = root.parent().unwrap().to_str().unwrap();
-    let fixture: Value = serde_json::from_str(&text.replace("<root>", root.to_str().unwrap()).replace("<parent>", parent)).unwrap();
+    let fixture: Value =
+        serde_json::from_str(&text.replace("<root>", root.to_str().unwrap()).replace("<parent>", parent)).unwrap();
     build_tree(&root, &fixture["tree"]);
     let log: Log = Arc::default();
     let shell = Arc::new(Shell { log: Arc::clone(&log), ..Shell::default() });
@@ -166,7 +180,14 @@ fn world() -> World {
     let mut config = AgentFoldersConfig::new(services.clone(), user_data.clone());
     config.home = Some(fixture["home"].as_str().unwrap().to_owned());
     config.member_folders = Arc::new(move |agent_id| {
-        Ok(members.get(agent_id).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect())
+        Ok(members
+            .get(agent_id)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect())
     });
     config.projects = projects;
     config.picker = Arc::clone(&picker);
@@ -258,7 +279,13 @@ async fn replay(world: &World, steps: &[Value]) {
         world.script(step);
         let actual = world.call(step["channel"].as_str().unwrap(), &step["params"]).await;
         check(index, step, &actual, step);
-        assert_eq!(world.effects(), step["effects"], "step {index}: the effects of {} {}", step["channel"], step["params"]);
+        assert_eq!(
+            world.effects(),
+            step["effects"],
+            "step {index}: the effects of {} {}",
+            step["channel"],
+            step["params"]
+        );
     }
 }
 
@@ -289,7 +316,8 @@ async fn the_folder_browser_of_other_computers_lists_as_electron() {
 
 #[test]
 fn the_remote_answers_are_checked_as_electron() {
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/folder-groups.json")).unwrap();
+    let text =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/folder-groups.json")).unwrap();
     let fixture: Value = serde_json::from_str(&text).unwrap();
     let samples = fixture["decoders"].as_array().unwrap();
     assert!(samples.len() > 100);
@@ -304,7 +332,8 @@ fn the_remote_answers_are_checked_as_electron() {
             other => panic!("unknown decoder {other}"),
         };
         let value = &sample["value"];
-        let wanted = if sample["ok"] == true { Ok(value.clone()) } else { Err(sample["error"].as_str().unwrap().to_owned()) };
+        let wanted =
+            if sample["ok"] == true { Ok(value.clone()) } else { Err(sample["error"].as_str().unwrap().to_owned()) };
         assert_eq!(decode(value), wanted, "{} {value}", sample["decoder"]);
     }
 }

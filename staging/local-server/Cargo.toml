@@ -1,0 +1,55 @@
+[package]
+name = "codebot-local-server"
+description = "The headless local server child (src/main/local-server-child.ts): the lines with the desktop app, the relays and the start"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "codebot_local_server"
+path = "src/lib.rs"
+
+# The child with fake services, for the parity tests (tools/parity.test.ts, tests/parent.rs).
+[[bin]]
+name = "codebot-local-server-probe"
+path = "src/bin/probe.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-app-services = { path = "../app-services" }
+# `StopSignals` (SIGTERM, SIGINT, SIGHUP; the Windows console events).
+codebot-bridge = { path = "../bridge" }
+# `decodeRemoteMembers` of the `members` command.
+codebot-account = { path = "../account" }
+# `validTimezone` and `localTimezone` of the server time zone.
+codebot-host-admin = { path = "../host-admin" }
+# The data folder lock (`requestSingleInstanceLock`).
+codebot-migrate = { path = "../migrate" }
+# `JSON.parse` of the control lines.
+codebot-line-json = { path = "../line-json" }
+# `JSON.stringify` and `String.prototype.trim`.
+codebot-team = { path = "../team" }
+async-trait = "0.1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+# The probe's log of warnings.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
+
+# Windows: the control input is descriptor 3 (`new Socket({ fd: 3 })`).
+[target.'cfg(windows)'.dependencies]
+codebot-os = { path = "../os" }
+
+[dev-dependencies]
+# The core's process layer as the desktop app (tests/parent.rs).
+codebot-workspace = { path = "../workspace" }
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "macros", "rt-multi-thread", "time"] }
+tokio-util = "0.7"

@@ -61,7 +61,12 @@ impl ChannelFolders {
 
     /// The service itself (for `Context::shared`, which keeps it in an `Arc`).
     pub fn build(config: ChannelFoldersConfig) -> Self {
-        Self { services: config.services, user_data: config.user_data, picker: config.picker, serial: OneAtATime::default() }
+        Self {
+            services: config.services,
+            user_data: config.user_data,
+            picker: config.picker,
+            serial: OneAtATime::default(),
+        }
     }
 
     /// `requireChannel(channelId)`: the `Channel`, or "Channel not found.".
@@ -180,7 +185,8 @@ impl ChannelFolders {
 
     async fn remote(&self, server_id: &str, route: &str, body: Value, decode: Decoder) -> Result<Value, ServiceError> {
         let unsupported = texts::CHANNEL_FOLDERS_UNSUPPORTED;
-        remote::request(&self.services, server_id, remote::CHANNEL_FOLDERS_CAPABILITY, unsupported, route, body, decode).await
+        remote::request(&self.services, server_id, remote::CHANNEL_FOLDERS_CAPABILITY, unsupported, route, body, decode)
+            .await
     }
 
     /// One call of a channel of the group, with the renderer's argument as `params`.
@@ -216,11 +222,18 @@ impl ChannelFolders {
                 match (method, local) {
                     (ADD, true) => self.add(&input.channel_id, &input.path).await,
                     (ADD, false) => {
-                        self.remote(&server_id, remote::CHANNEL_FOLDERS_ADD, body, remote::decode_channel_folder_change).await
+                        self.remote(&server_id, remote::CHANNEL_FOLDERS_ADD, body, remote::decode_channel_folder_change)
+                            .await
                     }
                     (_, true) => self.remove(&input.channel_id, &input.path).await,
                     (_, false) => {
-                        self.remote(&server_id, remote::CHANNEL_FOLDERS_REMOVE, body, remote::decode_channel_folder_change).await
+                        self.remote(
+                            &server_id,
+                            remote::CHANNEL_FOLDERS_REMOVE,
+                            body,
+                            remote::decode_channel_folder_change,
+                        )
+                        .await
                     }
                 }
             }
@@ -245,7 +258,11 @@ mod tests {
 
     #[test]
     fn the_channel_names_are_those_of_the_contract() {
-        let contract = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-endpoints.ts")).unwrap();
+        let contract = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/contracts/src/ipc-endpoints.ts"
+        ))
+        .unwrap();
         for method in METHODS {
             assert!(contract.contains(&format!("\"{method}\"")), "{method}");
         }

@@ -13,7 +13,7 @@ use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -334,7 +334,7 @@ impl LivePageView {
 pub struct ViewHandler(Weak<LivePageView>);
 
 fn sanitized_download_name(file_name: &str) -> String {
-    let base = Path::new(file_name).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let base = file_name.trim_end_matches('/').rsplit('/').next().unwrap_or("");
     let replaced: String = base
         .chars()
         .flat_map(|character| {
@@ -750,18 +750,19 @@ impl PageContent for DocContent {
     }
 }
 
+pub type CloseView = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Handle<P: ?Sized> {
     pub page: Arc<P>,
-    view: Weak<LivePageView>,
-    host: Weak<LivePageHost>,
+    pub close: CloseView,
 }
 
-impl<P: ?Sized> Handle<P> {
-    pub fn close(&self) {
-        if let (Some(host), Some(view)) = (self.host.upgrade(), self.view.upgrade()) {
-            host.drop_view(&view);
-        }
-    }
+pub trait PageHost: Send + Sync {
+    fn open_app(&self, account: Account, path: &str, events: Arc<dyn AppEvents>) -> Option<Handle<dyn AppPage>>;
+    fn open_doc(&self, events: Arc<dyn DocEvents>) -> Option<Handle<dyn DocPage>>;
+    fn place(&self, bounds: Option<Bounds>);
+    fn dispose(&self);
+    fn on_window_unavailable(&self, listener: LossListener);
 }
 
 pub type LossListener = Arc<dyn Fn(WindowLoss) + Send + Sync>;
@@ -776,6 +777,7 @@ struct HostState {
 }
 
 pub struct LivePageHost {
+    me: Weak<LivePageHost>,
     views: ViewSlot,
     editor: PathBuf,
     keys: Arc<LocalKeys>,
@@ -785,7 +787,8 @@ pub struct LivePageHost {
 
 impl LivePageHost {
     pub fn new(views: ViewSlot, editor: PathBuf, keys: Arc<LocalKeys>, effects: EffectSlot) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new_cyclic(|me| Self {
+            me: me.clone(),
             views,
             editor,
             keys,
@@ -805,51 +808,13 @@ impl LivePageHost {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn open_app(self: &Arc<Self>, account: Account, path: &str, events: Arc<dyn AppEvents>) -> Option<Handle<dyn AppPage>> {
-        let content = Arc::new(AppContent {
-            events,
-            keys: Arc::clone(&self.keys),
-            account: account.clone(),
-            path: path.to_owned(),
-        });
-        let keys = Arc::clone(&self.keys);
-        let path = path.to_owned();
-        self.open(PageKind::App, content, move |view| {
-            Arc::new(AppView { view, keys, account, path }) as Arc<dyn AppPage>
-        })
-    }
-
-    pub fn open_doc(self: &Arc<Self>, events: Arc<dyn DocEvents>) -> Option<Handle<dyn DocPage>> {
-        let ready = Arc::new(Ready::default());
-        let content = Arc::new(DocContent { events, ready: Arc::clone(&ready) });
-        self.open(PageKind::Doc, content, move |view| {
-            Arc::new(DocView { view, ready, opened: Mutex::new(false) }) as Arc<dyn DocPage>
-        })
-    }
-
-    pub fn on_window_unavailable(&self, listener: LossListener) {
-        self.lock().listener = Some(listener);
-    }
-
-    pub fn place(&self, bounds: Option<Bounds>) {
+    fn set_bounds(&self, bounds: Option<Bounds>) {
         self.lock().bounds = bounds;
         self.sync();
     }
 
-    pub fn dispose(&self) {
-        let current = {
-            let mut state = self.lock();
-            state.disposed = true;
-            state.bounds = None;
-            state.current.clone()
-        };
-        if let Some(view) = current {
-            self.drop_view(&view);
-        }
-    }
-
     fn open<P: ?Sized>(
-        self: &Arc<Self>,
+        &self,
         kind: PageKind,
         content: Arc<dyn PageContent>,
         page: impl FnOnce(Arc<LivePageView>) -> Arc<P>,
@@ -888,7 +853,14 @@ impl LivePageHost {
             state.attached = true;
         }
         self.sync();
-        Some(Handle { page: page(Arc::clone(&view)), view: Arc::downgrade(&view), host: Arc::downgrade(self) })
+        let host = self.me.clone();
+        let dropped = Arc::downgrade(&view);
+        let close: CloseView = Arc::new(move || {
+            if let (Some(host), Some(view)) = (host.upgrade(), dropped.upgrade()) {
+                host.drop_view(&view);
+            }
+        });
+        Some(Handle { page: page(Arc::clone(&view)), close })
     }
 
     fn drop_view(&self, view: &Arc<LivePageView>) {
@@ -915,7 +887,7 @@ impl LivePageHost {
         view.close();
     }
 
-    fn follow(self: &Arc<Self>) {
+    fn follow(&self) {
         {
             let mut state = self.lock();
             if state.watching {
@@ -923,7 +895,7 @@ impl LivePageHost {
             }
             state.watching = true;
         }
-        let host = Arc::downgrade(self);
+        let host = self.me.clone();
         self.views.watch(Arc::new(move |event| {
             if let Some(host) = host.upgrade() {
                 host.window_event(event);
@@ -941,7 +913,7 @@ impl LivePageHost {
                 if !attached {
                     return;
                 }
-                self.place(None);
+                self.set_bounds(None);
                 if let Some(listener) = listener {
                     listener(WindowLoss::Gone);
                 }
@@ -984,6 +956,51 @@ impl LivePageHost {
             Some(rect) => native.set_bounds(Some(rect)),
         }
     }
+}
+
+impl PageHost for LivePageHost {
+    fn open_app(&self, account: Account, path: &str, events: Arc<dyn AppEvents>) -> Option<Handle<dyn AppPage>> {
+        let content = Arc::new(AppContent {
+            events,
+            keys: Arc::clone(&self.keys),
+            account: account.clone(),
+            path: path.to_owned(),
+        });
+        let keys = Arc::clone(&self.keys);
+        let path = path.to_owned();
+        self.open(PageKind::App, content, move |view| {
+            Arc::new(AppView { view, keys, account, path }) as Arc<dyn AppPage>
+        })
+    }
+
+    fn open_doc(&self, events: Arc<dyn DocEvents>) -> Option<Handle<dyn DocPage>> {
+        let ready = Arc::new(Ready::default());
+        let content = Arc::new(DocContent { events, ready: Arc::clone(&ready) });
+        self.open(PageKind::Doc, content, move |view| {
+            Arc::new(DocView { view, ready, opened: Mutex::new(false) }) as Arc<dyn DocPage>
+        })
+    }
+
+    fn on_window_unavailable(&self, listener: LossListener) {
+        self.lock().listener = Some(listener);
+    }
+
+    fn place(&self, bounds: Option<Bounds>) {
+        self.set_bounds(bounds);
+    }
+
+    fn dispose(&self) {
+        let current = {
+            let mut state = self.lock();
+            state.disposed = true;
+            state.bounds = None;
+            state.current.clone()
+        };
+        if let Some(view) = current {
+            self.drop_view(&view);
+        }
+    }
+
 }
 
 #[cfg(test)]

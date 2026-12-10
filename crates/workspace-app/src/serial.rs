@@ -31,7 +31,8 @@ impl OneAtATime {
         let generation = self.next.fetch_add(1, Ordering::Relaxed);
         let keys = Arc::clone(&self.keys);
         let key = key.to_owned();
-        let previous = keys.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone(), Link { generation, done });
+        let previous =
+            keys.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone(), Link { generation, done });
         let task = tokio::spawn(async move {
             if let Some(previous) = previous {
                 // An error: the earlier change ended without a signal (it failed); go on as the TS chain does.

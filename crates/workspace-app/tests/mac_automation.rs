@@ -41,7 +41,8 @@ fn calls(log: &Path) -> Vec<Vec<String>> {
 
 #[tokio::test]
 async fn the_requests_answer_as_electron() {
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mac-automation.json")).unwrap();
+    let text =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/mac-automation.json")).unwrap();
     let fixture: Value = serde_json::from_str(&text).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let (program, log) = (dir.path().join("osascript"), dir.path().join("calls.log"));
@@ -50,8 +51,11 @@ async fn the_requests_answer_as_electron() {
     let cases = fixture["cases"].as_array().unwrap();
     assert!(cases.len() >= 15);
     for case in cases {
-        let automation =
-            MacAutomation { program: program.clone().into(), deadline: Duration::from_secs(120), mac: case["platform"] == "darwin" };
+        let automation = MacAutomation {
+            program: program.clone().into(),
+            deadline: Duration::from_secs(120),
+            mac: case["platform"] == "darwin",
+        };
         let actual = automation.call(&case["params"]).await;
         let wanted = match case.get("answer") {
             Some(answer) => Ok(answer.clone()),

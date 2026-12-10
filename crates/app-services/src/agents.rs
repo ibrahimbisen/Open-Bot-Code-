@@ -345,6 +345,12 @@ pub trait AgentService: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// `enabledMcpServers(): McpServerConfig[]`: the enabled saved servers and the built-in ones (computer use, GitHub).
+    /// Not ready: none.
+    async fn enabled_mcp_servers(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
     /// `listMcpSignIns(): McpSignInState[]`. Not ready: none.
     async fn list_mcp_sign_ins(&self) -> Result<Vec<Value>, ServiceError> {
         Ok(Vec::new())
@@ -780,8 +786,8 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
-    /// The answer text of a turn, as application-services.ts gives the routine results (`latestTurnAnswer` of
-    /// `readTurnAssistantMessages(agentId, turnId)`), or none. Not ready: fails.
+    /// The answer text of a turn, as application-services.ts gives the routine results: `latestTurnAnswer` of the
+    /// turn's assistant messages (`readTurnAssistantMessages(agentId, turnId)`), or none. Not ready: fails.
     async fn turn_answer(&self, agent_id: &str, turn_id: &str) -> Result<Option<String>, ServiceError> {
         not_ready()
     }

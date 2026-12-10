@@ -19,21 +19,8 @@ pub fn js_length(text: &str) -> usize {
 pub fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\u{9}'
-            | '\u{a}'
-            | '\u{b}'
-            | '\u{c}'
-            | '\u{d}'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-            | '\u{feff}'
+        '\u{9}' | '\u{a}' | '\u{b}' | '\u{c}' | '\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
     )
 }
 
@@ -205,7 +192,8 @@ pub fn channel_folder(value: Option<&Value>) -> Result<ChannelFolderInput, Servi
 }
 
 /// `MAC_AUTOMATION_TARGETS` (`packages/contracts/src/ipc-app-auth.ts`).
-pub const MAC_AUTOMATION_TARGETS: [&str; 7] = ["calendar", "contacts", "mail", "notes", "reminders", "messages", "safari"];
+pub const MAC_AUTOMATION_TARGETS: [&str; 7] =
+    ["calendar", "contacts", "mail", "notes", "reminders", "messages", "safari"];
 
 /// `parseMacAutomationTargets`: an array of known targets, each once, in the order of their first place.
 pub fn mac_automation_targets(value: Option<&Value>) -> Result<Vec<String>, ServiceError> {
@@ -262,8 +250,14 @@ mod tests {
         assert_eq!(add.to_value(), json!({ "agentId": "a", "path": "/x", "replace": "/y" }));
         assert_eq!(message(browse_agent_folders(Some(&json!({ "agentId": "a" })))), bad);
         assert_eq!(browse_agent_folders(Some(&json!({ "agentId": "a", "path": null }))).unwrap().path, None);
-        assert_eq!(message(browse_channel_folders(Some(&json!({ "channelId": "c", "path": "" })))), texts::INVALID_CHANNEL_FOLDER_INPUT);
-        assert_eq!(message(channel_folder(Some(&json!({ "channelId": "c", "path": "x".repeat(4097) })))), texts::INVALID_CHANNEL_FOLDER_INPUT);
+        assert_eq!(
+            message(browse_channel_folders(Some(&json!({ "channelId": "c", "path": "" })))),
+            texts::INVALID_CHANNEL_FOLDER_INPUT
+        );
+        assert_eq!(
+            message(channel_folder(Some(&json!({ "channelId": "c", "path": "x".repeat(4097) })))),
+            texts::INVALID_CHANNEL_FOLDER_INPUT
+        );
     }
 
     #[test]

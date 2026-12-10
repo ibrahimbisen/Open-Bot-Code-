@@ -23,7 +23,8 @@ pub struct FolderPicker {
 
 /// `{ title, properties, defaultPath? }`: the options of `dialog.showOpenDialog`, in the order of the TS handlers.
 pub fn folder_dialog(title: &str, create_directories: bool, default_path: Option<&str>) -> Value {
-    let properties: &[&str] = if create_directories { &["openDirectory", "createDirectory"] } else { &["openDirectory"] };
+    let properties: &[&str] =
+        if create_directories { &["openDirectory", "createDirectory"] } else { &["openDirectory"] };
     let mut options = json!({ "title": title, "properties": properties });
     if let (Some(path), Some(fields)) = (default_path, options.as_object_mut()) {
         fields.insert("defaultPath".into(), Value::from(path));
@@ -34,7 +35,11 @@ pub fn folder_dialog(title: &str, create_directories: bool, default_path: Option
 impl FolderPicker {
     /// The chosen folder, or `None` when the user cancelled or another folder dialog is open. The dialog runs to its
     /// end even when the caller goes away (an Electron promise); the next dialog can open when it closes.
-    pub async fn pick(self: &Arc<Self>, shell: Arc<dyn ShellEffects>, options: Value) -> Result<Option<String>, ServiceError> {
+    pub async fn pick(
+        self: &Arc<Self>,
+        shell: Arc<dyn ShellEffects>,
+        options: Value,
+    ) -> Result<Option<String>, ServiceError> {
         if self.picking.swap(true, Ordering::SeqCst) {
             return Ok(None);
         }
@@ -185,7 +190,10 @@ mod tests {
     async fn without_a_shell_the_dialog_is_not_ready_and_the_next_one_may_open() {
         let picker = Arc::new(FolderPicker::default());
         let shell: Arc<dyn ShellEffects> = Arc::new(codebot_app_services::NoShell);
-        assert_eq!(picker.pick(Arc::clone(&shell), folder_dialog("t", false, None)).await, Err(ServiceError::not_ready()));
+        assert_eq!(
+            picker.pick(Arc::clone(&shell), folder_dialog("t", false, None)).await,
+            Err(ServiceError::not_ready())
+        );
         assert!(!picker.is_picking());
     }
 

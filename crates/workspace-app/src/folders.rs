@@ -235,11 +235,23 @@ mod tests {
     #[test]
     fn coverage_order() {
         let folders = vec!["/p".to_owned(), "/w/x".to_owned()];
-        assert_eq!(agent_folder_coverage("/p", "/w", Some("/s"), &folders), Some(json!({ "reason": "already-added", "folder": "/p" })));
-        assert_eq!(agent_folder_coverage("/w/x/y", "/w", Some("/s"), &folders), Some(json!({ "reason": "in-workspace", "folder": "/w" })));
+        assert_eq!(
+            agent_folder_coverage("/p", "/w", Some("/s"), &folders),
+            Some(json!({ "reason": "already-added", "folder": "/p" }))
+        );
+        assert_eq!(
+            agent_folder_coverage("/w/x/y", "/w", Some("/s"), &folders),
+            Some(json!({ "reason": "in-workspace", "folder": "/w" }))
+        );
         assert_eq!(agent_folder_coverage("/s/y", "/w", None, &folders), None);
-        assert_eq!(agent_folder_coverage("/s/y", "/w", Some("/s"), &folders), Some(json!({ "reason": "in-shared", "folder": "/s" })));
-        assert_eq!(agent_folder_coverage("/p/q", "/w", None, &folders), Some(json!({ "reason": "in-folder", "folder": "/p" })));
+        assert_eq!(
+            agent_folder_coverage("/s/y", "/w", Some("/s"), &folders),
+            Some(json!({ "reason": "in-shared", "folder": "/s" }))
+        );
+        assert_eq!(
+            agent_folder_coverage("/p/q", "/w", None, &folders),
+            Some(json!({ "reason": "in-folder", "folder": "/p" }))
+        );
         assert_eq!(coverage("/p/q", &folders), Some(&"/p".to_owned()));
     }
 

@@ -9,9 +9,34 @@
 //! The functions without a prefix use the rules of the platform this runs on (`process.platform === "win32"`).
 
 const WINDOWS_RESERVED_NAMES: [&str; 28] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
-    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "COM\u{b9}", "COM\u{b2}", "COM\u{b3}", "LPT\u{b9}",
-    "LPT\u{b2}", "LPT\u{b3}",
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+    "COM\u{b9}",
+    "COM\u{b2}",
+    "COM\u{b3}",
+    "LPT\u{b9}",
+    "LPT\u{b2}",
+    "LPT\u{b3}",
 ];
 
 fn is_posix_separator(byte: u8) -> bool {
@@ -222,24 +247,24 @@ pub fn win32_normalize(path: &str) -> String {
     if is_separator(bytes[0]) {
         absolute = true;
         if is_separator(bytes[1]) {
-            if let Some((first_start, first_end, last, j)) = unc_parts(bytes) {
-                if j == len || j != last {
-                    let first_part = &path[first_start..first_end];
-                    if first_part == "." || first_part == "?" {
-                        device = Some(format!("\\\\{first_part}"));
-                        root_end = 4;
-                        let end = path.find(':').map_or(0, |colon| colon + 1);
-                        let possible = if end > 4 { &path[4..end] } else { "" };
-                        if !possible.is_empty() && is_reserved_name(possible, Some(possible.len() - 1)) {
-                            device = Some(format!("\\\\?\\{possible}"));
-                            root_end = 4 + possible.len();
-                        }
-                    } else if j == len {
-                        return format!("\\\\{first_part}\\{}\\", &path[last..]);
-                    } else {
-                        device = Some(format!("\\\\{first_part}\\{}", &path[last..j]));
-                        root_end = j;
+            if let Some((first_start, first_end, last, j)) = unc_parts(bytes)
+                && (j == len || j != last)
+            {
+                let first_part = &path[first_start..first_end];
+                if first_part == "." || first_part == "?" {
+                    device = Some(format!("\\\\{first_part}"));
+                    root_end = 4;
+                    let end = path.find(':').map_or(0, |colon| colon + 1);
+                    let possible = if end > 4 { &path[4..end] } else { "" };
+                    if !possible.is_empty() && is_reserved_name(possible, Some(possible.len() - 1)) {
+                        device = Some(format!("\\\\?\\{possible}"));
+                        root_end = 4 + possible.len();
                     }
+                } else if j == len {
+                    return format!("\\\\{first_part}\\{}\\", &path[last..]);
+                } else {
+                    device = Some(format!("\\\\{first_part}\\{}", &path[last..j]));
+                    root_end = j;
                 }
             }
         } else {
@@ -327,16 +352,16 @@ fn win32_root_of(path: &str) -> (String, usize, bool) {
     if is_separator(bytes[0]) {
         absolute = true;
         if is_separator(bytes[1]) {
-            if let Some((first_start, first_end, last, j)) = unc_parts(bytes) {
-                if j == len || j != last {
-                    let first_part = &path[first_start..first_end];
-                    if first_part != "." && first_part != "?" {
-                        device = format!("\\\\{first_part}\\{}", &path[last..j]);
-                        root_end = j;
-                    } else {
-                        device = format!("\\\\{first_part}");
-                        root_end = 4;
-                    }
+            if let Some((first_start, first_end, last, j)) = unc_parts(bytes)
+                && (j == len || j != last)
+            {
+                let first_part = &path[first_start..first_end];
+                if first_part != "." && first_part != "?" {
+                    device = format!("\\\\{first_part}\\{}", &path[last..j]);
+                    root_end = j;
+                } else {
+                    device = format!("\\\\{first_part}");
+                    root_end = 4;
                 }
             }
         } else {
@@ -371,10 +396,8 @@ pub fn win32_resolve(cwd: &str, path: &str, drive_cwd: &dyn Fn(&str) -> Option<S
                 path.to_owned()
             }
             _ if resolved_device.is_empty() => {
-                if path.is_empty() || path == "." {
-                    if cwd.as_bytes().first().is_some_and(|byte| is_separator(*byte)) {
-                        return cwd.replace('/', "\\");
-                    }
+                if (path.is_empty() || path == ".") && cwd.as_bytes().first().is_some_and(|byte| is_separator(*byte)) {
+                    return cwd.replace('/', "\\");
                 }
                 cwd.to_owned()
             }

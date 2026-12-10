@@ -94,8 +94,8 @@ pub trait RemoteServers: Send + Sync {
         not_found()
     }
 
-    /// `requestDirectoryRefresh()`: the server list is read again from the account service (Electron's
-    /// `refreshServers` of the account channels, after an accepted ownership transfer). No servers: nothing runs.
+    /// `requestDirectoryRefresh()`: the server list is read again from the account service (in Electron, the
+    /// account channels' `refreshServers`, after an accepted ownership transfer). No servers: nothing runs.
     async fn request_directory_refresh(&self) {}
 
     /// `refreshRuntimeSnapshots()`: each joined server sends its runtime snapshot again (as an `agent` event of the
@@ -209,6 +209,18 @@ pub trait RemoteServers: Send + Sync {
 
     /// `notificationLevels(serverId): AgentNotificationLevelsSnapshot`.
     async fn notification_levels(&self, server_id: &str) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `setAgentNotificationLevel(serverId, { agentId, level }): AgentNotificationLevelsSnapshot` (`level`: a
+    /// `ServerNotificationLevel` or `None`). For the local server: the owner's entry of the local level store; the
+    /// caller (`agent:notification-levels:set`, AGENT-STORE) has checked the input.
+    async fn set_agent_notification_level(
+        &self,
+        server_id: &str,
+        agent_id: &str,
+        level: Option<&str>,
+    ) -> Result<Value, ServiceError> {
         not_found()
     }
 
