@@ -38,8 +38,8 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 | `agent:channels:delete-history` | RT-WIRE3-B / AGENT-TASKS | PORT | as above | 06:15 |
 | `agent:channels:compact-context` | RT-WIRE3-B / AGENT-TASKS | PORT | as above | 06:15 |
 | `agent:channels:compact-availability` | RT-WIRE3-B / AGENT-TASKS | PORT | also `fixedContextCompaction(provider)` (AGENT-PROV) | 06:15 |
-| `agent:generate-profile` | AGENT-STORE (`profile.rs`, agreed with RT-WIRE3-B) | PORT | none named | 06:15 |
-| `agent:ask-side-question` | AGENT-STORE | PORT | AGENT-PROV profile clients | 06:15 |
+| `agent:generate-profile` | AGENT-MODEL (`profile/`), done in `ca5f68dd9`: core group, TS-recorded replay (`profile_generation.rs`); not ported: person accounts, per-driver profile clients (Claude, Pi, Muse), remote-server branch | DONE | none | 06:15 |
+| `agent:ask-side-question` | AGENT-MODEL (`profile/service.rs`), done: same client and replay as generate-profile; not ported: remote-server branch | DONE | none | 06:15 |
 | `agent:save-skill-suggestion` | AGENT-STORE | PORT | memory review (RT-WIRE3 TO DO); `pendingSkillSuggestionNote` | 06:15 |
 | `agent:create` | AGENT-STORE (`lifecycle.rs`) | PORT | none named (with a first message it calls `delivery`) | 06:15 |
 | `agent:steer-queued-message` | RT-WIRE3 (`delivery.rs`) | PORT | `#steerWhenBusy` with a running turn | 06:15 |
