@@ -27,8 +27,10 @@ const DELETE: &str = "agent:delete";
 const CLEAR_CONTEXT: &str = "agent:clear-context";
 const DELETE_HISTORY: &str = "agent:delete-history";
 const COMPACT_CONTEXT: &str = "agent:compact-context";
+const LIST_INSTALLED_SKILLS: &str = "agent:list-installed-skills";
 
-pub const METHODS: &[&str] = &[LIST, UPDATE, SET_AVATAR, DELETE, CLEAR_CONTEXT, DELETE_HISTORY, COMPACT_CONTEXT];
+pub const METHODS: &[&str] =
+    &[LIST, UPDATE, SET_AVATAR, DELETE, CLEAR_CONTEXT, DELETE_HISTORY, COMPACT_CONTEXT, LIST_INSTALLED_SKILLS];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -222,6 +224,17 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     });
     channel(registry, host, DELETE, crate::request::agent_id, |host, agent_id| {
         Box::pin(async move { removal::delete_with_places(&host, &agent_id).await })
+    });
+    // `skills.listInstalledForChatTags(agentId, { problems: true })`: CATALOG's skill service.
+    channel(registry, host, LIST_INSTALLED_SKILLS, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move {
+            let skills = host.services().skills();
+            let installed = skills
+                .list_installed_for_chat_tags(&agent_id, true)
+                .await
+                .map_err(crate::admin::service_failure)?;
+            Ok(Value::Array(installed))
+        })
     });
     channel(registry, host, CLEAR_CONTEXT, crate::request::agent_id, |host, agent_id| {
         Box::pin(async move { context::clear_agent_context(&host, &agent_id, &[]).await.map(|()| Value::Null) })

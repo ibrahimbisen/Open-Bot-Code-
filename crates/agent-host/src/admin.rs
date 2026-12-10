@@ -185,8 +185,8 @@ pub fn set_agent_hidden(host: &Arc<AgentHost>, input: &inputs::SetAgentHidden) -
     Ok(snapshot)
 }
 
-/// A failure of the remote server manager, as the IPC error shows it.
-fn service_failure(error: codebot_app_services::ServiceError) -> crate::error::AgentError {
+/// A failure of an app service (the remote server manager, the skill service), as the IPC error shows it.
+pub(crate) fn service_failure(error: codebot_app_services::ServiceError) -> crate::error::AgentError {
     let failure = crate::error::AgentError::new(error.message);
     match error.reference {
         Some(reference) => failure.with_reference(&reference),

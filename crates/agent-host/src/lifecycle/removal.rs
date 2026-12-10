@@ -2,8 +2,8 @@
 //! its data, the checks before it (`ensureDeletable`, `#assertIdle`), and `deleteData`, which the create and duplicate
 //! rollbacks use too.
 //!
-//! Owner: AGENT-STORE. The steps of other parts call their owners' functions. The saved API keys and the agent's
-//! Electron browser partition are removed here (RP-020). A part that the host does not have yet is a seam: it skips
+//! Owner: AGENT-STORE. The steps of other parts call their owners' functions (the provider process hooks call
+//! AGENT-PROV's runtime). The saved API keys and the agent's Electron browser partition are removed here (RP-020). A part that the host does not have yet is a seam: it skips
 //! the step and logs at debug level (channels, messaging lanes, routines, approval automation, memory review, step
 //! details, library folders). Data that Electron wrote for such a part stays on disk until its owner fills the seam.
 use crate::engine_routes::thread_calls;
@@ -242,16 +242,19 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
         seam("channels.clearAgentContexts");
         stage = "api-keys";
         remove_api_keys(host, &agent_id).await?;
-        // `hooks.stopAgentProcess(agentId)`: the provider runtime has no per-agent process yet (AGENT-PROV), and only
-        // Windows keeps a shared process for work.
-        seam("providers.stopAgentProcess");
+        match stop_agent_process(host, agent, &sessions).await {
+            Ok(kept) => process_kept_for_work = kept,
+            Err(error) => tracing::warn!(
+                code = error_code(&error).unwrap_or("unknown"),
+                "Could not stop a deleted agent's provider process."
+            ),
+        }
         stage = "agent-files-and-record";
         if let Err(error) = host.store()?.delete_agent(&agent_id).await {
             if error_code(&error) != Some("EBUSY") {
                 return Err(error);
             }
-            // `releaseFolderHolders(agentId)`: only Windows holds a folder in a provider process.
-            if release_folder_holders() {
+            if release_folder_holders(host, agent, &sessions).await? {
                 process_kept_for_work = true;
             }
             host.store()?.delete_agent(&agent_id).await?;
@@ -341,11 +344,77 @@ fn clear_agent_browser_session(host: &AgentHost, agent_id: &str) {
     }
 }
 
-/// `releaseFolderHolders(agentId)`: false off Windows (no provider process holds the agent's folder there). On
-/// Windows the provider runtime (AGENT-PROV) has no folder release yet, so nothing is kept for work.
-fn release_folder_holders() -> bool {
-    seam("providers.releaseFolderProcesses");
-    false
+/// `providerForAgent(agent)` (as `providers::runtime::provider_for_agent`, for a stored record).
+fn provider_for_agent(agent: &Agent) -> String {
+    agent.get("provider").and_then(Value::as_str).unwrap_or("codex").to_string()
+}
+
+/// `#folderProviders(agentId)`: the agent's provider, then the providers of its chat's sessions (in that order, once
+/// each).
+fn folder_providers(agent: &Agent, sessions: &[Value]) -> Vec<String> {
+    let mut providers = vec![provider_for_agent(agent)];
+    for session in sessions {
+        let provider = text(session, "provider");
+        if !provider.is_empty() && !providers.iter().any(|known| known == provider) {
+            providers.push(provider.to_string());
+        }
+    }
+    providers
+}
+
+/// `#sharedProcessesToRelease(agentId)`: the folder providers that no agent reads session settings from
+/// (`#providersReadingSessionSettings`: the providers of the agents whose drain `holdsSessionSettings`).
+fn shared_processes_to_release(host: &Arc<AgentHost>, agent: &Agent, sessions: &[Value]) -> AgentResult<Vec<String>> {
+    let mut reading = Vec::new();
+    for candidate in host.store()?.list() {
+        if crate::engine_routes::drain::holds_session_settings(host, crate::store::agent::id(&candidate))? {
+            reading.push(provider_for_agent(&candidate));
+        }
+    }
+    Ok(folder_providers(agent, sessions).into_iter().filter(|provider| !reading.contains(provider)).collect())
+}
+
+/// The `stopAgentProcess` hook: `providers.stopAgentProcess(agentId)`, then, on Windows only, the shared OpenCode
+/// process is released when the agent used it. True when a process stays for other work.
+async fn stop_agent_process(host: &Arc<AgentHost>, agent: &Agent, sessions: &[Value]) -> AgentResult<bool> {
+    host.providers().stop_agent_process(crate::store::agent::id(agent)).await?;
+    if !cfg!(windows) {
+        return Ok(false);
+    }
+    let providers = shared_processes_to_release(host, agent, sessions)?;
+    if !providers.iter().any(|provider| provider == "opencode") {
+        return Ok(false);
+    }
+    Ok(host.providers().release_shared_process("opencode").await)
+}
+
+/// The `releaseFolderHolders` hook, after an `EBUSY` of the folder delete: false off Windows. On Windows each folder
+/// provider but OpenCode and Codex gives up the agent's folder (`releaseFolderProcesses`), or, when it cannot tell
+/// (`None`), its shared process. True when a process stays for other work.
+async fn release_folder_holders(host: &Arc<AgentHost>, agent: &Agent, sessions: &[Value]) -> AgentResult<bool> {
+    if !cfg!(windows) {
+        return Ok(false);
+    }
+    let providers = shared_processes_to_release(host, agent, sessions)?;
+    let folder = host
+        .store()?
+        .get(crate::store::agent::id(agent))
+        .and_then(|current| current.get("workspacePath").and_then(Value::as_str).map(str::to_string));
+    let mut kept = false;
+    for provider in providers.iter().filter(|provider| *provider != "opencode" && *provider != "codex") {
+        let folder_kept = match &folder {
+            Some(folder) => host.providers().release_folder_processes(provider, folder).await?,
+            None => None,
+        };
+        let kept_here = match folder_kept {
+            Some(kept_here) => kept_here,
+            None => host.providers().release_shared_process(provider).await,
+        };
+        if kept_here {
+            kept = true;
+        }
+    }
+    Ok(kept)
 }
 
 /// The `deleteTasks` hook: the detached prompts of the agent expire, each task thread is forgotten
