@@ -11,6 +11,8 @@
 //!   thread; their ports call back into the TypeScript side over the host link (event `runtime:host.call`, answered
 //!   with `runtime:host.reply`). Every `runtime:*` request attaches the link to the connection it came from (the sidecar
 //!   has one client), so the first call of the TypeScript side makes the link usable.
+//! - `runtime:tools.*` runs the CodeBot tool router for one tool call of the app on its own blocking thread, without an
+//!   engine lock (`host_ports::tools`).
 use crate::host_ports::data::DataPorts;
 use crate::host_ports::engines::{ENGINE_METHODS, EngineError, Engines};
 use crate::host_ports::{HostLink, HostSink};

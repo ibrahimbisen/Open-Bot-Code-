@@ -15,6 +15,7 @@
 //!   and the area of the table is switched on). Everything else is a host call.
 //! - [`engines`] owns the stateful wave-1 objects and runs each request on a blocking thread, because the ported state
 //!   machines call their ports synchronously.
+//! - [`tools`] runs the CodeBot tool router for the app's tool calls (`runtime:tools.*`, port scope `tools`).
 //!
 //! Names and argument shapes of host calls are exactly the ones the TS recorders logged for each port (`dep.method`,
 //! clients as `{"$client": id}`), so the TypeScript side can answer them by calling the same dependency objects it
@@ -24,6 +25,7 @@ pub mod engines;
 pub mod native;
 pub mod remote;
 pub mod timers;
+pub mod tools;
 
 use crate::provider_request::BoxFuture;
 use serde_json::{Value, json};

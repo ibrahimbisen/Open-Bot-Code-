@@ -7,6 +7,7 @@
 //! | `runtime:threads.*` | [`ThreadLifecycle`] (the whole `threads.*` contract of RT-C3: start, resume, refresh, release, rotation, handoff) | `threads` |
 //! | `runtime:drain.*` | [`DrainScheduler`] (holds, scheduling, delivery starts and their timers) | `drain` |
 //! | `runtime:data.*` | [`DataPorts`] (the reads the sidecar's app database answers) | n/a |
+//! | `runtime:tools.*` | [`ToolsEngine`] (the CodeBot tool router; no engine lock, see `tools.rs`) | `tools` |
 //!
 //! An engine request holds a lock while its ported code runs on a blocking thread and calls its ports (host calls
 //! answered by TypeScript). The turn engine has its own lock: a port the TypeScript side answers may itself call another
@@ -47,6 +48,7 @@ use super::data::DataPorts;
 use super::native::NativePorts;
 use super::remote::HostTurnPorts;
 use super::timers::TurnTimers;
+use super::tools::ToolsEngine;
 use crate::agent_client::Notification;
 use crate::boot_recovery::BootRecovery;
 use crate::drain_scheduler::{Action, DrainScheduler, SettingsHold};
@@ -209,6 +211,10 @@ pub const ENGINE_METHODS: &[&str] = &[
     "runtime:drain.stats",
     "runtime:data.init",
     "runtime:data.status",
+    "runtime:tools.list",
+    "runtime:tools.call",
+    "runtime:tools.cancel",
+    "runtime:tools.stats",
 ];
 
 #[derive(Default)]
@@ -354,6 +360,7 @@ pub struct Engines {
     /// Boot recovery, the thread lifecycle and the drain scheduler (one lock; the drain timer pump shares it).
     agent: Arc<Mutex<AgentEngine>>,
     drain: DrainParts,
+    tools: Arc<ToolsEngine>,
     pump: tokio::task::JoinHandle<()>,
     drain_pump: tokio::task::JoinHandle<()>,
 }
@@ -442,6 +449,7 @@ impl Engines {
             }
         });
         Self {
+            tools: Arc::new(ToolsEngine::new(Arc::clone(&link))),
             link,
             service,
             data,
@@ -484,6 +492,7 @@ impl Engines {
             "threads" => self.threads_call(name.to_string(), params).await,
             "drain" => drain_request(self.drain.clone(), name.to_string(), params).await,
             "data" => self.data_call(name, params).await,
+            "tools" => self.tools.request(name, params).await,
             _ => Err(EngineError { code: METHOD_NOT_FOUND, message: format!("No such method: {method}") }),
         }
     }
