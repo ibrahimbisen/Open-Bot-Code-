@@ -1204,6 +1204,12 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
+    /// The transfer settings' `saveCustomProvider(input: SaveCustomProviderInput)` (`customProviderChanges.save`):
+    /// the provider with its models, and no key (`apiKey: null`). Not ready: fails.
+    async fn save_custom_provider_settings(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
     /// The transfer settings' `customAgents(): CustomAgentSummary[]`. Not ready: fails.
     async fn custom_agents(&self) -> Result<Vec<Value>, ServiceError> {
         not_ready()

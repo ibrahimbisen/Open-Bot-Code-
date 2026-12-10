@@ -19,6 +19,7 @@ use codebot_app_catalog::import::service::{bounded, system_timezone};
 use codebot_app_services::{AppServices, AvatarImage, ServiceError};
 use serde_json::{Map, Value, json};
 
+use crate::extras::TransferExtras;
 use crate::copy::{ZIP_TAIL_BYTES, copy_manifest_bytes, copy_tail, zip_directory};
 use crate::manifest::{
     INSTANCE_TRANSFER_FORMAT, INSTANCE_TRANSFER_MANIFEST, INSTANCE_TRANSFER_VERSION, SHARED_FOLDER, agent_prefix,
@@ -77,6 +78,8 @@ struct Staged {
     limits: Limits,
     manifest: Value,
     avatars: HashMap<String, AvatarImage>,
+    /// `routineIds`: the routine key of the file to the new routine id, filled while the agents are imported.
+    routine_ids: Mutex<HashMap<String, String>>,
 }
 
 /// The settings of the app that the service reads and writes (`InstanceTransferOptions`).
@@ -89,7 +92,9 @@ pub struct InstanceTransferOptions {
 
 pub struct InstanceTransfer {
     options: InstanceTransferOptions,
-    staged: Mutex<HashMap<String, Staged>>,
+    staged: std::sync::Arc<Mutex<HashMap<String, Staged>>>,
+    extras: TransferExtras,
+    upload_ttl: std::time::Duration,
 }
 
 /// `PreparedExport`: the zip entries and the warnings; `write` makes the file.
@@ -182,7 +187,28 @@ fn transfer_routines(agent: &Value) -> Vec<Value> {
 
 impl InstanceTransfer {
     pub fn new(options: InstanceTransferOptions) -> Self {
-        Self { options, staged: Mutex::new(HashMap::new()) }
+        Self {
+            options,
+            staged: std::sync::Arc::new(Mutex::new(HashMap::new())),
+            extras: TransferExtras::default(),
+            upload_ttl: crate::ttl::UPLOAD_TTL,
+        }
+    }
+
+    /// The server identity, the server preferences and the owner of this server (each is optional).
+    pub fn with_extras(mut self, extras: TransferExtras) -> Self {
+        self.extras = extras;
+        self
+    }
+
+    /// The time that an uploaded (temporary) file stays staged; `UPLOAD_TTL_MS` unless a test shortens it.
+    pub fn with_upload_ttl(mut self, ttl: std::time::Duration) -> Self {
+        self.upload_ttl = ttl;
+        self
+    }
+
+    pub fn extras(&self) -> &TransferExtras {
+        &self.extras
     }
 
     pub fn services(&self) -> &AppServices {
@@ -222,8 +248,14 @@ impl InstanceTransfer {
         Ok(json!({ "agents": out }))
     }
 
-    /// `prepareExport(input, limits, exporter, { sharedSkills })`.
+    /// `prepareExport(input, limits)` for the person at this computer.
     pub async fn prepare_export(&self, input: &Value, limits: &Limits) -> Outcome<PreparedExport> {
+        self.prepare_export_for(input, limits, None).await
+    }
+
+    /// `prepareExport(input, limits, exporter, { sharedSkills })`: `exporter` is the member who asks (none: this
+    /// computer); the owner notification level of the server goes only into a file for the owner.
+    pub async fn prepare_export_for(&self, input: &Value, limits: &Limits, exporter: Option<&str>) -> Outcome<PreparedExport> {
         let agents_service = self.services().agents();
         let all = agents_service.list_agents().await.map_err(service_error)?;
         let ids = input["agentIds"].as_array().cloned().unwrap_or_default();
@@ -346,6 +378,11 @@ impl InstanceTransfer {
             }
             file_entries(SHARED_FOLDER, found, &mut bytes, &mut entries);
         }
+        let identity = match (&self.extras.server_identity, flag("includeServerPreferences")) {
+            (Some(port), true) => crate::identity::export_server_identity(port.as_ref(), &mut entries),
+            _ => None,
+        };
+        bytes += identity.as_ref().map_or(0, |(_, size)| *size);
         let settings = if flag("includeSettings") { self.read_settings(&keys, &manifest_agents).await? } else { Value::Null };
         let signed_in = agents_service.signed_in_providers().await.map_err(service_error)?;
         if entries.len() + 1 > limits.files || limits.bytes.as_ref().is_some_and(|(limit, _)| bytes > *limit) {
@@ -360,6 +397,13 @@ impl InstanceTransfer {
             "shared": shared,
             "signedIn": signed_in,
         });
+        let mut manifest = manifest;
+        if let Some((identity, _)) = identity {
+            manifest["serverIdentity"] = identity;
+        }
+        if let (Some(port), true) = (&self.extras.server_preferences, flag("includeServerPreferences")) {
+            manifest["serverPreferences"] = crate::server_preferences::read_server_preferences(port.as_ref(), self.extras.is_owner(exporter));
+        }
         let manifest_bytes = codebot_services::js::stringify_pretty(&manifest).into_bytes();
         entries.insert(
             0,
@@ -568,10 +612,32 @@ impl InstanceTransfer {
         self.release(owner);
         let slot = Staged {
             owner: owner.to_owned(), temporary, path: archive.path.clone(), fingerprint: archive.fingerprint.clone(),
-            limits, manifest, avatars,
+            limits, manifest, avatars, routine_ids: Mutex::new(HashMap::new()),
         };
         self.staged.lock().unwrap_or_else(PoisonError::into_inner).insert(token.clone(), slot);
+        if temporary {
+            self.expire_later(&token);
+        }
         Ok(preview)
+    }
+
+    /// `setTimeout(() => { if (staged.get(token) === staged) drop(staged) }, UPLOAD_TTL_MS)`: the token is new for
+    /// each stage, so a token that is still there is the same staged file.
+    fn expire_later(&self, token: &str) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else { return };
+        let (staged, token, ttl) = (std::sync::Arc::clone(&self.staged), token.to_owned(), self.upload_ttl);
+        handle.spawn(async move {
+            tokio::time::sleep(ttl).await;
+            let slot = staged.lock().unwrap_or_else(PoisonError::into_inner).remove(&token);
+            if let Some(slot) = slot {
+                drop_file(&slot);
+            }
+        });
+    }
+
+    /// How many files are staged (the tests and the health check read it).
+    pub fn staged_count(&self) -> usize {
+        self.staged.lock().unwrap_or_else(PoisonError::into_inner).len()
     }
 
     /// `discard(token, owner)`.
@@ -625,12 +691,45 @@ impl InstanceTransfer {
             return Err(plain(text("error.import.exportChanged")));
         }
         let mut warnings: Vec<String> = Vec::new();
+        let settings = if input["includeSettings"] == Value::Bool(true) { Some(&staged.manifest["settings"]).filter(|value| !value.is_null()) } else { None };
+        if let Some(settings) = settings {
+            crate::settings_apply::apply_providers(agents.as_ref(), settings, &mut warnings).await;
+        }
         let (mut imported, mut skipped): (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
+        let mut agent_ids: HashMap<String, String> = HashMap::new();
         for agent in &selected {
             match self.import_agent(&archive, staged, agent, &mut warnings, fallback).await {
-                Ok(summary) => imported.push(summary),
+                Ok(summary) => {
+                    agent_ids.insert(field(agent, "key").to_owned(), field(&summary, "id").to_owned());
+                    imported.push(summary);
+                }
                 Err(error) => skipped.push(json!({ "key": agent["key"], "name": agent["name"], "reason": archive::error_text(&error) })),
             }
+        }
+        // The order of the TS: channels, history, workflows (TRANSFER-2), then the layout, member preferences,
+        // shared skills (TRANSFER-2), the server identity, the server preferences, then the shared folder.
+        let partly = text("error.import.transferPartSkipped");
+        let optional = |failed: bool, warnings: &mut Vec<String>| {
+            if failed && !warnings.contains(&partly) {
+                warnings.insert(0, partly.clone());
+            }
+        };
+        if let Some(settings) = settings {
+            let routine_ids = staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let failed = crate::settings_apply::apply_layout(agents.as_ref(), settings, &agent_ids, &routine_ids, &mut warnings).await.is_err();
+            optional(failed, &mut warnings);
+        }
+        let owner = self.extras.is_owner(Some(&staged.owner));
+        let with_server_preferences = input["includeServerPreferences"] == Value::Bool(true);
+        if let (true, true, Some(port), Some(identity)) =
+            (with_server_preferences, owner, &self.extras.server_identity, staged.manifest.get("serverIdentity").filter(|value| !value.is_null()))
+        {
+            crate::identity::import_server_identity(port.as_ref(), &archive, identity, &mut warnings).await;
+        }
+        if let (true, Some(port), Some(preferences)) =
+            (with_server_preferences, &self.extras.server_preferences, staged.manifest.get("serverPreferences").filter(|value| !value.is_null()))
+        {
+            crate::server_preferences::apply_server_preferences(port.as_ref(), preferences, owner, &mut warnings).await;
         }
         if let Some(folder) = staged.manifest["shared"].as_str() {
             self.import_shared(&archive, folder, &mut warnings).await?;
@@ -818,6 +917,7 @@ impl InstanceTransfer {
             }
             match agents.create_routine(input, json!({ "recordConversationEvent": false })).await {
                 Ok(made) => {
+                    staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner).insert(field(&routine, "key").to_owned(), field(&made, "id").to_owned());
                     let runs = decode_runs(routine["runs"].as_array().map(Vec::as_slice), false);
                     if !runs.is_empty() {
                         // `importRuns`: a failed import is one warning.

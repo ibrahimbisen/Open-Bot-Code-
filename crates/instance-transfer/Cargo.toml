@@ -36,8 +36,8 @@ codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
 uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
-tokio = { version = "1", features = ["rt", "sync"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt", "macros"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "test-util"] }
 tempfile = "3"

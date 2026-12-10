@@ -1,0 +1,116 @@
+{
+  "keys": [
+    "timezone",
+    "personality",
+    "busyMessageMode",
+    "agentDefaults",
+    "memoryLimit",
+    "memoryReview",
+    "skillLearning",
+    "promptCacheTtl",
+    "ownerNotificationLevel",
+    "browsingMemory",
+    "claudeUserSetup",
+    "cacheExpiryCompaction",
+    "claudeCompactWindow",
+    "machineAlerts",
+    "modelVisibility",
+    "turnLimits"
+  ],
+  "reads": [
+    {
+      "owner": true,
+      "out": {
+        "timezone": "v-timezone",
+        "personality": "v-personality",
+        "busyMessageMode": "v-busyMessageMode",
+        "agentDefaults": "v-agentDefaults",
+        "memoryLimit": "v-memoryLimit",
+        "memoryReview": "v-memoryReview",
+        "skillLearning": "v-skillLearning",
+        "promptCacheTtl": "v-promptCacheTtl",
+        "browsingMemory": "v-browsingMemory",
+        "claudeUserSetup": "v-claudeUserSetup",
+        "cacheExpiryCompaction": "v-cacheExpiryCompaction",
+        "claudeCompactWindow": "v-claudeCompactWindow",
+        "machineAlerts": {
+          "enabled": true,
+          "responsibleMemberId": null
+        },
+        "modelVisibility": "v-modelVisibility",
+        "turnLimits": "v-turnLimits",
+        "ownerNotificationLevel": "v-ownerNotificationLevel"
+      }
+    },
+    {
+      "owner": false,
+      "out": {
+        "timezone": "v-timezone",
+        "personality": "v-personality",
+        "busyMessageMode": "v-busyMessageMode",
+        "agentDefaults": "v-agentDefaults",
+        "memoryLimit": "v-memoryLimit",
+        "memoryReview": "v-memoryReview",
+        "skillLearning": "v-skillLearning",
+        "promptCacheTtl": "v-promptCacheTtl",
+        "browsingMemory": "v-browsingMemory",
+        "claudeUserSetup": "v-claudeUserSetup",
+        "cacheExpiryCompaction": "v-cacheExpiryCompaction",
+        "claudeCompactWindow": "v-claudeCompactWindow",
+        "machineAlerts": {
+          "enabled": true,
+          "responsibleMemberId": null
+        },
+        "modelVisibility": "v-modelVisibility",
+        "turnLimits": "v-turnLimits"
+      }
+    }
+  ],
+  "applies": [
+    {
+      "name": "valid values in file order",
+      "owner": true,
+      "file": {
+        "timezone": "Europe/Berlin",
+        "personality": "friendly",
+        "turnLimits": {
+          "maxTurns": 5
+        },
+        "ownerNotificationLevel": "all",
+        "skillLearning": {
+          "mode": "off"
+        },
+        "unknown": 1
+      },
+      "accepted": ["timezone", "skillLearning", "ownerNotificationLevel"],
+      "warnings": ["2 server preferences in the file are not valid here, so they are not imported."]
+    },
+    {
+      "name": "member skips the owner level",
+      "owner": false,
+      "file": {
+        "ownerNotificationLevel": "all",
+        "promptCacheTtl": "5m",
+        "claudeUserSetup": true
+      },
+      "accepted": ["promptCacheTtl", "claudeUserSetup"],
+      "warnings": []
+    },
+    {
+      "name": "invalid values are counted",
+      "owner": true,
+      "file": {
+        "timezone": 5,
+        "skillLearning": {
+          "mode": "nope"
+        },
+        "claudeUserSetup": "yes",
+        "cacheExpiryCompaction": false,
+        "claudeCompactWindow": 7,
+        "modelVisibility": "x"
+      },
+      "accepted": ["cacheExpiryCompaction"],
+      "warnings": ["5 server preferences in the file are not valid here, so they are not imported."]
+    }
+  ]
+}

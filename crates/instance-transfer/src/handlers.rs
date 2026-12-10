@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use codebot_app_catalog::agent_text::{source_text, text};
+use codebot_app_catalog::agent_text::text;
 use codebot_app_catalog::error::{ChannelError, Outcome};
 use codebot_app_catalog::js::IDENTIFIER_LIMIT;
 use codebot_app_catalog::scope;
@@ -29,24 +29,21 @@ pub const METHODS: [&str; 7] = [
 
 /// The service with the state of the handlers (`lastExport`).
 pub struct InstanceTransferChannels {
-    service: Arc<InstanceTransfer>,
+    pub(crate) service: Arc<InstanceTransfer>,
     last_export: Mutex<Option<PathBuf>>,
+    pub(crate) running_copies: crate::remote::RunningCopies,
 }
 
 fn invalid(error: String) -> ChannelError {
     ChannelError::plain(error)
 }
 
-fn unsupported() -> ChannelError {
-    ChannelError::plain(source_text("error.team.instanceTransferUnsupported", &[]))
-}
-
 impl InstanceTransferChannels {
     pub fn new(service: Arc<InstanceTransfer>) -> Self {
-        Self { service, last_export: Mutex::new(None) }
+        Self { service, last_export: Mutex::new(None), running_copies: Default::default() }
     }
 
-    fn services(&self) -> &codebot_app_services::AppServices {
+    pub(crate) fn services(&self) -> &codebot_app_services::AppServices {
         self.service.services()
     }
 
@@ -55,7 +52,7 @@ impl InstanceTransferChannels {
     }
 
     /// `chooseDestination()`: the path of the save dialog, none when canceled.
-    async fn choose_destination(&self) -> Outcome<Option<PathBuf>> {
+    pub(crate) async fn choose_destination(&self) -> Outcome<Option<PathBuf>> {
         let shell = self.services().shell();
         let date = codebot_app_catalog::js::iso_string(codebot_app_catalog::js::now_ms()).unwrap_or_default();
         let name = format!("codebot-transfer-{}.zip", date.get(..10).unwrap_or_default());
@@ -69,11 +66,15 @@ impl InstanceTransferChannels {
     }
 
     /// `chooseFile()`: the path of the open dialog, none when canceled.
-    async fn choose_file(&self) -> Outcome<Option<PathBuf>> {
+    pub(crate) async fn choose_file(&self) -> Outcome<Option<PathBuf>> {
         let options = json!({ "title": text("dialog.chooseTransfer"), "properties": ["openFile"], "filters": Self::filters() });
         let answer = self.services().shell().show_open_dialog(options).await.map_err(service_error)?;
         let first = answer.get("filePaths").and_then(|paths| paths.get(0)).cloned().unwrap_or(Value::Null);
         Ok(chosen(&json!({ "canceled": answer["canceled"], "filePath": first }), "filePath"))
+    }
+
+    pub(crate) fn remember_export(&self, path: &Path) {
+        *self.last_export.lock().unwrap_or_else(PoisonError::into_inner) = Some(path.to_owned());
     }
 
     async fn export_local(&self, input: &Value) -> Outcome<Value> {
@@ -99,10 +100,10 @@ impl InstanceTransferChannels {
             return self.copy(&params).await;
         }
         let (server_id, payload) = scope::parse(&params)?;
-        if server_id != LOCAL_SERVER_ID {
-            return Err(unsupported());
-        }
         let payload = payload.cloned().unwrap_or(Value::Null);
+        if server_id != LOCAL_SERVER_ID {
+            return self.call_remote(method, server_id, &payload).await;
+        }
         match method {
             "instance-transfer:summary" => self.service.summary().await,
             "instance-transfer:export" => self.export_local(&parse_export_input(&payload).map_err(invalid)?).await,
@@ -122,15 +123,28 @@ impl InstanceTransferChannels {
         }
     }
 
-    /// `copy`: agents from one server to another. Only one server is routed here (this computer), so a valid copy
-    /// always involves another server.
+    /// The calls for a joined server: each one needs the server's `instance-transfer-v1` capability.
+    async fn call_remote(&self, method: &str, server_id: &str, payload: &Value) -> Outcome<Value> {
+        match method {
+            "instance-transfer:summary" => self.summary_remote(server_id).await,
+            "instance-transfer:export" => self.export_remote(&parse_export_input(payload).map_err(invalid)?, server_id).await,
+            "instance-transfer:choose" => self.stage_remote(server_id).await,
+            "instance-transfer:apply" => {
+                let input = parse_apply_input(payload).map_err(invalid)?;
+                let zone = codebot_app_catalog::import::service::system_timezone();
+                self.apply_remote(&input, server_id, &zone).await
+            }
+            "instance-transfer:discard" => self.discard_remote(server_id, &parse_token(payload).map_err(invalid)?).await,
+            _ => Err(ChannelError::plain(format!("Unknown instance transfer channel {method}."))),
+        }
+    }
+
+    /// `copy`: agents from one server to another (this computer is the server `local`).
     async fn copy(&self, params: &Value) -> Outcome<Value> {
         let (server_id, payload) = scope::parse(params)?;
         let input = parse_copy_input(payload.unwrap_or(&Value::Null)).map_err(invalid)?;
-        if input["fromServerId"].as_str() == Some(server_id) {
-            return Err(ChannelError::plain("Invalid copy request: the servers are the same."));
-        }
-        Err(unsupported())
+        let from = input["fromServerId"].as_str().unwrap_or_default().to_owned();
+        self.copy_agents(&from, &input["agentIds"], server_id).await
     }
 }
 
