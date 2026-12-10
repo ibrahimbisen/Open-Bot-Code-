@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { splitProfileList } from "./flags";
 import { NODE_BIN, REPO, TSX_CLI } from "./paths";
 import { manifestPath, planPath, prepareRun, type RunPlan } from "./prepare";
 import { errorText } from "./scenario";
@@ -20,7 +21,7 @@ const { values } = parseArgs({
 
 const say = (message: string) => process.stdout.write(`[e2e] ${message}\n`);
 const runDir = values["run-dir"];
-const profiles = values.profiles?.split(",").filter(Boolean) ?? [];
+const profiles = splitProfileList(values.profiles ?? "");
 if (!runDir || (profiles.length === 0 && !values.shell))
   throw new Error("Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell]");
 

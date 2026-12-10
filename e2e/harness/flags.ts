@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export interface FlagProfile {
   name: string;
   owner: string;
@@ -34,6 +36,30 @@ const AREA_NAMES: ReadonlySet<string> = new Set(DB_AREAS);
 const CORE = { CODEBOT_RUST_CORE: "1" };
 
 const allDbAreas = Object.fromEntries(DB_AREAS.map((area) => [`CODEBOT_RUST_DB_${area.toUpperCase()}`, "1"]));
+
+const RUNTIME_ALL = "1,turns,channels,data,tools";
+
+const ALL_FLAGS: Record<string, string> = {
+  ...CORE,
+  CODEBOT_RUST_GROUPS: "explorer,localServers",
+  CODEBOT_RUST_WORKSPACE: "1",
+  CODEBOT_RUST_WHATSAPP: "1",
+  CODEBOT_RUST_DB: "1",
+  ...allDbAreas,
+  CODEBOT_RUST_PROVIDERS: "1",
+  CODEBOT_RUST_ACP_FACADE: "1",
+  CODEBOT_RUST_CLAUDE: "1",
+  CODEBOT_RUST_RUNTIME: RUNTIME_ALL,
+  CODEBOT_RUST_WORKFLOWS: "1",
+  CODEBOT_RUST_BROWSER: "1",
+  CODEBOT_RUST_BROWSER_PAGES: "1",
+  CODEBOT_RUST_MESSAGING: "1",
+  CODEBOT_RUST_TEAM: "1",
+  CODEBOT_RUST_SERVICES: "1",
+  CODEBOT_RUST_CATALOG: "1",
+};
+
+const DB_FLAGS: ReadonlySet<string> = new Set(["CODEBOT_RUST_DB", ...Object.keys(allDbAreas)]);
 
 export const PROFILES: FlagProfile[] = [
   { name: "off", owner: "-", flags: {}, sidecars: [], note: "Baseline: every CODEBOT_RUST_* switch off." },
@@ -186,25 +212,7 @@ export const PROFILES: FlagProfile[] = [
   {
     name: "all",
     owner: "all streams",
-    flags: {
-      ...CORE,
-      CODEBOT_RUST_GROUPS: "explorer,localServers",
-      CODEBOT_RUST_WORKSPACE: "1",
-      CODEBOT_RUST_WHATSAPP: "1",
-      CODEBOT_RUST_DB: "1",
-      ...allDbAreas,
-      CODEBOT_RUST_PROVIDERS: "1",
-      CODEBOT_RUST_ACP_FACADE: "1",
-      CODEBOT_RUST_CLAUDE: "1",
-      CODEBOT_RUST_RUNTIME: "1,turns,channels,data,tools",
-      CODEBOT_RUST_WORKFLOWS: "1",
-      CODEBOT_RUST_BROWSER: "1",
-      CODEBOT_RUST_BROWSER_PAGES: "1",
-      CODEBOT_RUST_MESSAGING: "1",
-      CODEBOT_RUST_TEAM: "1",
-      CODEBOT_RUST_SERVICES: "1",
-      CODEBOT_RUST_CATALOG: "1",
-    },
+    flags: ALL_FLAGS,
     sidecars: [
       "codebot-core",
       "codebot-db-host",
@@ -215,6 +223,24 @@ export const PROFILES: FlagProfile[] = [
     ],
     logLines: [TURN_ENGINE, TOOL_ROUTER],
     note: "Every switch that has a reader in the app, at once (CODEBOT_RUST_REMOTE stays off by decision).",
+  },
+  {
+    name: "runtime-db",
+    owner: "RT-WIRE3 / DB-A / DB-B",
+    flags: { ...CORE, CODEBOT_RUST_DB: "1", ...allDbAreas, CODEBOT_RUST_RUNTIME: RUNTIME_ALL },
+    sidecars: ["codebot-core", "codebot-db-host", "codebot-main-db"],
+    logLines: [TURN_ENGINE, TOOL_ROUTER],
+    optional: true,
+    note: "The Rust runtime (every part) with every DB switch: splits a result of all.",
+  },
+  {
+    name: "all-but-db",
+    owner: "all streams",
+    flags: Object.fromEntries(Object.entries(ALL_FLAGS).filter(([key]) => !DB_FLAGS.has(key))),
+    sidecars: ["codebot-core", "provider-host", "codebot-browser-host", "catalog-probe"],
+    logLines: [TURN_ENGINE, TOOL_ROUTER],
+    optional: true,
+    note: "all without CODEBOT_RUST_DB and the 14 DB areas: splits a result of all.",
   },
 ];
 
@@ -232,13 +258,66 @@ export function profileByName(name: string): FlagProfile {
       sidecars: ["codebot-core", "codebot-main-db"],
       note: `Only CODEBOT_RUST_DB_${area[1].toUpperCase()} (with the core).`,
     };
+  const runtimeArea = /^runtime-db-area:([a-z]+)$/u.exec(name);
+  if (runtimeArea?.[1] && AREA_NAMES.has(runtimeArea[1]))
+    return {
+      name,
+      owner: "RT-WIRE3 / DB-A / DB-B",
+      flags: { ...CORE, CODEBOT_RUST_RUNTIME: RUNTIME_ALL, [`CODEBOT_RUST_DB_${runtimeArea[1].toUpperCase()}`]: "1" },
+      sidecars: ["codebot-core", "codebot-main-db"],
+      logLines: [TURN_ENGINE, TOOL_ROUTER],
+      note: `The Rust runtime (every part) with only CODEBOT_RUST_DB_${runtimeArea[1].toUpperCase()}.`,
+    };
   const custom = /^custom:(.+)$/u.exec(name);
   if (!custom?.[1]) throw new Error(`Unknown profile ${name}. Known: ${PROFILES.map((p) => p.name).join(", ")}`);
-  const flags = Object.fromEntries(
-    custom[1].split(",").map((pair) => {
-      const [key, value = "1"] = pair.split("=");
-      return [key?.trim() ?? "", value.trim()];
-    }),
-  );
-  return { name, owner: "custom", flags, sidecars: [], note: "Custom flag set from the command line." };
+  return {
+    name,
+    owner: "custom",
+    flags: customFlags(custom[1]),
+    sidecars: [],
+    note: "Custom flag set from the command line.",
+  };
+}
+
+function customFlags(text: string): Record<string, string> {
+  const flags: Record<string, string> = {};
+  let last: string | null = null;
+  for (const piece of text
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)) {
+    const equals = piece.indexOf("=");
+    if (equals > 0) {
+      last = piece.slice(0, equals).trim();
+      flags[last] = piece.slice(equals + 1).trim();
+    } else if (/^CODEBOT_[A-Z0-9_]+$/u.test(piece)) {
+      last = piece;
+      flags[piece] = "1";
+    } else if (last) {
+      flags[last] = `${flags[last] ?? ""},${piece}`;
+    } else {
+      throw new Error(`Custom flag set: "${piece}" is neither KEY=VALUE nor a CODEBOT_* name.`);
+    }
+  }
+  return flags;
+}
+
+export function splitProfileList(text: string): string[] {
+  const names: string[] = [];
+  for (const part of text
+    .split(",")
+    .map((piece) => piece.trim())
+    .filter(Boolean)) {
+    const last = names.at(-1);
+    const known = PROFILES.some((profile) => profile.name === part) || /^(custom|db-area|runtime-db-area):/u.test(part);
+    if (last?.startsWith("custom:") && !known) names[names.length - 1] = `${last},${part}`;
+    else names.push(part);
+  }
+  return names;
+}
+
+export function folderName(name: string): string {
+  const plain = name.replace(/[^a-z0-9-]+/giu, "_");
+  if (plain.length <= 48) return plain;
+  return `${plain.slice(0, 39)}-${createHash("sha256").update(name).digest("hex").slice(0, 8)}`;
 }

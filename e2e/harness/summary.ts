@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PROFILES, profileByName } from "./flags";
+import { folderName, PROFILES, profileByName } from "./flags";
 import type { Outcome, ScenarioResult, ScenarioStatus } from "./scenario";
 import type { SessionResult } from "./session";
 import { readShellResult, type ShellResult, shellMarkdown } from "./shell";
@@ -226,7 +226,7 @@ export function runPassed(summary: RunSummary): boolean {
 }
 
 export function profileFolder(runDir: string, name: string): string {
-  return join(runDir, "profiles", name.replace(/[^a-z0-9-]+/giu, "_"));
+  return join(runDir, "profiles", folderName(name));
 }
 
 export function profileNamesIn(runDir: string): string[] {

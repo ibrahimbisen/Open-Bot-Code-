@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ensureElectron } from "./harness/electron-dist";
-import { PROFILES, profileByName } from "./harness/flags";
+import { PROFILES, profileByName, splitProfileList } from "./harness/flags";
 import { HEAVY_LOCK, NODE_BIN, REPO, runFolder, TSX_CLI } from "./harness/paths";
 import { manifestPath, planPath, type RunPlan } from "./harness/prepare";
 import { profileNamesIn, runPassed, writeSummary } from "./harness/summary";
@@ -55,7 +55,7 @@ if (values["shell-only"]) {
   process.exit(call.status !== 0 ? 2 : runPassed(summary) ? 0 : 1);
 }
 
-const names = values.profiles ? values.profiles.split(",").map((name) => name.trim()) : DEFAULT_PROFILES;
+const names = values.profiles ? splitProfileList(values.profiles) : DEFAULT_PROFILES;
 const baselineKept =
   values["no-baseline"] &&
   values["run-id"] !== undefined &&

@@ -204,6 +204,43 @@ void (async () => {
     }
   });
 
+  await check("check-chat-scroll-floor", async () => {
+    await home();
+    await w.click(await needButton("Agents"), { wait: 400 });
+    await w.click(await w.waitFor(() => w.find("button", /^Chief, /u), 5_000, "Chief row"), { wait: 500 });
+    await w.click(await needButton(/^Tasks/u), { wait: 500 });
+    for (const name of ["Preview AGENTS.md", "Preview start-types.d.ts"]) await w.click(await needButton(name), { wait: 1_200 });
+    const scroller = await w.waitFor(
+      () => w.all(".conversation-scroll").find((element) => w.visible(element) && element.scrollTop > 0),
+      5_000,
+      "a scrolled chat",
+    );
+    const bottom = () => scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTop = bottom();
+    await w.settle(300);
+    const kept = (what, top) => {
+      if (Math.abs(scroller.scrollTop - top) > 1)
+        throw new Error(`${what} moved the chat from ${top} to ${scroller.scrollTop} (bottom ${bottom()})`);
+    };
+    const rows = w.all(".virtual-chat-row", scroller).filter(w.visible);
+    for (const original of [rows[0], rows[0]?.querySelector("p")].filter(Boolean)) {
+      const top = scroller.scrollTop;
+      const copy = original.cloneNode(true);
+      original.replaceWith(copy);
+      try {
+        kept(`replacing ${original.tagName.toLowerCase()}`, top);
+      } finally {
+        copy.replaceWith(original);
+      }
+      await w.settle(200);
+    }
+    const top = scroller.scrollTop;
+    await w.click(await needButton("View agent settings"), { wait: 900 });
+    kept("opening agent settings", top);
+    const close = button("Close side panel");
+    if (close) await w.click(close, { wait: 600 });
+  });
+
   await screen("chat-home", async () => {
     await w.waitFor(() => w.find("[role=textbox], [contenteditable=true]"), 8_000, "composer");
   });

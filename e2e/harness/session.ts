@@ -11,7 +11,7 @@ import { startRenderer } from "./app-build";
 import { call, conversation, replies } from "./codebot";
 import { type QuitResult, RunningApp } from "./electron-app";
 import { appEnvironment, makeFolders, writeChildLauncher, writeCodexLauncher } from "./environment";
-import { type FlagProfile, profileByName } from "./flags";
+import { type FlagProfile, folderName, profileByName } from "./flags";
 import { freePort } from "./ports";
 import { killTree, type ProcessInfo, rustSidecars, stillRunning } from "./processes";
 import {
@@ -73,7 +73,7 @@ if (!runDir || !profileName)
 const manifest: RunManifest = JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8"));
 const profile = profileByName(profileName);
 const only = values.only ? new Set(["boot", "agent", ...values.only.split(",").map((id) => id.trim())]) : null;
-const outDir = join(runDir, "profiles", profile.name.replace(/[^a-z0-9-]+/giu, "_"));
+const outDir = join(runDir, "profiles", folderName(profile.name));
 await mkdir(outDir, { recursive: true });
 
 const log = (message: string) => process.stdout.write(`[${profile.name}] ${message}\n`);
@@ -219,7 +219,7 @@ const result: SessionResult = {
   codexEvents: {},
   error: null,
 };
-const root = await mkdtemp(join(tmpdir(), `codebot-e2e-${profile.name.replace(/[^a-z0-9-]+/giu, "_")}-`));
+const root = await mkdtemp(join(tmpdir(), `codebot-e2e-${folderName(profile.name)}-`));
 const folders = await makeFolders(root);
 const codexLog = join(outDir, "codex.jsonl");
 writeFileSync(codexLog, "");
