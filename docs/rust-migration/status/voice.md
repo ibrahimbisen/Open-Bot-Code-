@@ -25,8 +25,10 @@ Rules of the split:
 | 26 requests: models, settings, keys, transcription, stream, speech, voice server | Answered in Rust (`crates/voice/src/rpc.rs`, registered by `crates/core/src/channels/voice.rs`) |
 | `voice:start-live`, `voice:stop-live`, `voice:keep-recording`, `voice:live-event` | VOICE-B (`live.rs`), through `codebot_app_services::AgentService` |
 | Events `voice:model-status`, `voice:speech-model-status`, `voice:stream-transcript`, `voice:server-settings` | Sent through `Context::emit` (Electron: `sendToRenderer` to `appWindows()`) |
-| Resource folder and `app.isPackaged` from the shell | CORE3 (`context.resources`, `context.packaged`); until then `.codebot-build/voice` and `!cfg!(debug_assertions)` |
-| `run_if_requested()` at the top of the shell's `main()`, packaging of `voice/runtime`, the `$bytes` shim | CORE3 |
+| Resource folder and `app.isPackaged` | `context.resources.join("voice")` and `context.packaged` (CORE3); `.codebot-build/voice` of the repository when the host did not say |
+| `run_if_requested()` at the top of `main()` (shell and `codebot-core`) | Done (CORE3) |
+| Live voice owners (`sender`, `voice:live.release`, `voice:live.destroyed`) | Done in the shell (CORE3, `windows.rs`) |
+| Packaging of `voice/runtime`, the `$bytes` shim | CORE3 |
 
 ## How it works
 

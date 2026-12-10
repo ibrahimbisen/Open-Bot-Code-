@@ -70,6 +70,40 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   ws-042 to ws-062 on real repositories built the same way each time: `setup.git`, fixed dates and authors,
   `${REV:repo:rev}` placeholders). `crates/workspace/tests/conformance.rs` replays all of them.
 
+## Tauri app channels without Node (manager's task, 2026-12-10)
+Groups: `agentFolders`, `channelFolders`, `macAutomation` (done); `hiddenReload`, `computerUse`, `localServers` (next).
+Crate `crates/workspace-app` (lib `codebot_workspace_app`, mine); core group modules
+`crates/core/src/channels/{agent_folders,channel_folders,mac_automation}.rs` (owner WS) with the dependency line in
+`crates/core/Cargo.toml` (CORE3's answer of 02:20). In the Tauri app only (the groups register when the app has a
+data folder); Electron is unchanged.
+- `agentFolders` (8 requests; the 6 scoped ones in `GROUP.remote`): `createAgentFolders` and its handlers. List, add
+  (coverage, protected folders, limit 32, replace), remove, exclusions (root, outside, coverage, limit), the two folder
+  dialogs, `browse` (local: `error.team.folderUnavailable`; the service's `browse` for the team API), other servers
+  through `RemoteServers::request_decoded` with the contract's answer checks. One change per agent at a time
+  (`oneAtATimePerKey`); every call runs to its end even when the bridge drops it, as an Electron handler's promise.
+- `channelFolders` (5 requests; 4 scoped): `createChannelFolders` and its handlers (limit 8, member workspaces
+  protected). The channel comes from the new `AgentService::get_channel` / `set_channel_folders`.
+- `macAutomation` (1 request): `osascript -e <script>` per app in order, 120 s limit (SIGTERM), `-1743` on stderr is
+  `denied`; other systems: every app `failed`, nothing runs.
+- Shared through `Context::shared`: `FolderPicker` (`pickFolder`: one folder dialog of the app at a time; the
+  projects' `projects:choose-folder` must use the same one), `ProjectContexts` (the projects set their source,
+  `setAgentProjectContextSource`; until then no agent is in a project). Member folders of an agent: `codebot.db`
+  (`channel_member_folders`). The dialog: `context.services.shell().show_open_dialog` (CORE3's shell effects).
+- Parity tests, recorded from the real Electron handlers through `ipcMain` (vitest, `electron` mocked; run:
+  `PATH=<node 24>/bin:$PATH node_modules/.bin/vitest run --config crates/workspace-app/tools/vitest.config.ts`):
+  - `tools/record-folder-groups.test.ts` on a real folder tree (links, missing folders, a file, 502 subfolders) with
+    fakes for the agent service, the channel service, the remote servers and the dialog: 172 agent steps, 52 channel
+    steps (with two overlapping dialogs), 8 `browse` cases, 116 remote answer checks. `tests/folder_groups.rs`
+    replays all of them: answers, error texts and references, and every effect in order (agent updates, channel
+    saves, capability checks, remote requests, dialogs).
+  - `tools/record-mac-automation.test.ts` with a fake `osascript` first on `PATH` (never the real one): 15 cases on
+    macOS, Linux and Windows. `tests/mac_automation.rs` replays them with the same fake, with its arguments.
+- Known differences: the folder browser's order (`browse`, the team API only) uses the root collation, Electron the
+  locale of `app.getLocale()` (tailored orders such as Swedish "å" differ); the dialog's parent is the main window
+  (CORE3's effects), Electron's `getDialogParent` takes the focused chat window when there is one.
+- Waiting for others (until then the channels answer as a not-ready Electron app): RT-WIRE3/REV-THREADS implement
+  `get_channel` and `set_channel_folders` on their agent service; WF-PORT sets the `ProjectContexts` source.
+
 ## Not this stream (checked, not duplicated)
 - Password CLIs: `op` and `pass-cli` are in `crates/catalog/src/password.rs`, `bw` in `crates/services/src/bitwarden.rs`.
 - Connectors (GitHub, 1Password, Bitwarden config and stores): `crates/services/src/connectors.rs`.

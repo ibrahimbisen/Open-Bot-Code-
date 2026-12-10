@@ -18,8 +18,8 @@ All 31 rows are answered in Tauri by `crates/core/src/channels/auth.rs`, with no
 | `secretStorage()` (the account uses `error.app.macSecureStorageUnavailable`) | `cipher.rs` (`AppSessionCipher::from_cipher(context.cipher(MAC_SECURE_STORAGE_UNAVAILABLE))`) |
 | The shared service (`codebot_app_services::CentralAuth`) | `service.rs` |
 
-Files and formats are the same as in Electron. The session file is `codebot-central-auth-v2.json` with mode 0600,
-holding the sealed `{version: 2, sessionToken, user, teamHostTokens, mobileConnectLink}`. A legacy bare token is
+Files and formats are the same as in Electron. The session file is `codebot-central-auth-v1.bin` with mode 0600:
+base64 of the sealed `{version: 2, sessionToken, user, teamHostTokens, mobileConnectLink}`. A legacy bare token is
 read too. The settings file is `codebot-account-service-v1.json` (`{"url": ...}`). Secrets are never logged:
 tokens, tickets and keys are left out of every log line.
 
@@ -34,8 +34,15 @@ tokens, tickets and keys are left out of every log line.
   `server_events()` `directoryInvalidated`.
 - Opener: `services.shell().open_external(url)`. Host: `ServicesHost(services)`, which reads `services.host()` at
   each call. `refreshServers`: `services.servers().request_directory_refresh()`.
-- `services.install_account(...)`. The start is `centralAuth.initialize()` in the background. The stop is
-  `on_shutdown(115, "central auth")`, Electron's `TEARDOWN_ORDER.centralAuth`.
+- `services.install_account(...)` installs the trait. All methods are overridden: state, session, site credential,
+  authorized requests and downloads, host registration, key handover, tickets, signal homes, members, invites,
+  invite email, logo, appearance, end session, team auth ticket and owner transfers. Other inherent methods of
+  `codebot_account::CentralAuth` can be added to the trait on request: routes, Telegram links, pushes,
+  `relay_fetch`, `download_as_host`, `verify_remote_session_ticket`, remote sessions and hosts, invite preview and
+  accept, and the transferred owner session.
+- The start is `centralAuth.initialize()` in the background. The stop has Electron's steps:
+  `on_shutdown(10, "account profile refresh")` (`TEARDOWN_ORDER.updater`) and `on_shutdown(115, "the account
+  runtime")` (`TEARDOWN_ORDER.centralAuth`).
 
 ## Tests
 
@@ -66,12 +73,15 @@ tokens, tickets and keys are left out of every log line.
 
 ## Open (other owners)
 
-- CORE3 shim: `data.errorName` (`TypeError` / `SyntaxError`) for the renderer's error name, and binary payloads.
-  Neither is needed by the `auth` rows today.
+- CORE3 shim:
+  - `data.errorName` is served: `TypeError: fetch failed` shows as in Electron (also `ReferenceError`,
+    `RangeError`).
+  - A `Uint8Array` rule is still open. `auth:update-avatar` already accepts what JSON gives today (`{"0":137,...}`),
+    a number array and `{"$bytes": base64}`.
 - SVC2: `AppCipher::key_file_made()` is one-shot per key file, while Electron's `madeKeyFile()` is sticky for the
   process. `AppSessionCipher` keeps its own sticky flag, so the account's `keyring_changed` matches.
 - SRV1: `RemoteServers::request_directory_refresh` (added with a no-op default) for `refreshServers` after an
   accepted owner transfer.
-- SHELL / CORE3: the 15-minute profile refresh while the main window has focus (Electron
-  `refreshProfileWhenFocused`) needs a focus signal from the shell. Today the profile is read at the start and after
-  each edit.
+- Served by CORE3 (02:34): the profile refresh while the main window has the focus (`profile_refresh.rs`: every
+  15 minutes, a tick during a read asks for one more, teardown step 10 "account profile refresh"). It listens to
+  `services.shell_events()` `MAIN_WINDOW_FOCUS` `[focused]`, which the shell publishes from `windows.rs`.

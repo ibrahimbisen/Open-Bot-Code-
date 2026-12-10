@@ -199,19 +199,32 @@ the wait is over (120 s in the app).
 
 ## Tests and the run on this Mac
 
-- `cargo test -p codebot-tauri-shell`: 157 pass; 81 of them are the overlay tests (contract 10, geometry 16, island
-  20, dock 17, pip 6, pointer 3, screens 4, mod 5). Placement maths: every known notch size, scale factors 1 and 2,
-  external displays, several displays, work areas, dock edges, drags and offsets, Picture in Picture clamping. Window
-  options: levels, panel and focus rules per surface. Memory: `an_island_that_shows_nothing_opens_no_window_until_it_shows_something`,
+- Overlay tests: 97 (agents 4, browser_dock 9, checks 3, contract 10, geometry 16, island 20, dock 17, pip 6,
+  pointer 3, screens 4, mod 5). Placement maths: every known notch size, scale factors 1 and 2, external displays,
+  several displays, work areas, dock edges, drags and offsets, Picture in Picture clamping. Window options: levels,
+  panel and focus rules per surface. Memory: `an_island_that_shows_nothing_opens_no_window_until_it_shows_something`,
   `turning_the_idle_island_on_opens_the_windows_at_once`,
   `a_window_that_shows_nothing_closes_after_the_wait_and_opens_again_when_needed`,
   `an_island_open_for_input_does_not_close`, `an_island_that_always_shows_keeps_its_windows`,
   `the_dock_opens_only_when_it_is_shown`, `a_hidden_dock_closes_after_the_wait_when_its_page_holds_nothing`,
-  `a_dock_shown_again_or_holding_the_chat_does_not_close`.
-- `cargo clippy -p codebot-tauri-shell --all-targets`: no warning in `overlays`.
+  `a_dock_shown_again_or_holding_the_chat_does_not_close`. Agent actions: the channel and payload of each island and
+  dock action, `leadingAddress` (16 cases), the local-server, not-ready and error paths with a fake service. Browser
+  dock: layout at zoom 1, 1.25 and 0, the view shown and hidden over a page, frames in order with the late shrink, a
+  closed view, destroy.
+- Recorded checks: `tools/record-overlay-checks.ts` runs the TypeScript checks (`isBrowserDockPresentation`,
+  `isBrowserDockAction`, `isBrowserDockFrame`, `isDynamicIslandPresentation`, `isDynamicIslandAction`,
+  `isAgentDockPresentation`, `isAgentDockAction`) over 1 373 nodes of valid samples, each changed one way at a time
+  (deleted, other types, texts at every limit in ASCII, accents and emoji, special texts, numbers at the limits,
+  lists at their sizes, an extra key): 106 422 cases (42 741 valid). The Rust checks give the same verdict for every
+  one. They found and fixed: the dock action took a missing `seat`, `before` or `threadId` as null, and the island
+  and dock texts used Rust's `trim` (now JavaScript's).
+- `cargo clippy` of the overlay module: no warning. The shared tree was often broken by other streams during this
+  work, so the overlay tests and clippy also ran in a scratch crate that compiles the real `overlays` files with
+  stand-ins for the rest of the shell and the real `js_text` / `display_references` of the runtime (macOS run: all
+  pass but the catalog test, which needs the repository path).
 - Windows (`x86_64-pc-windows-msvc`) and Linux (`x86_64-unknown-linux-gnu`) clippy of the overlay module with
   stand-ins for the rest of the shell: clean (Linux with a stand-in pkg-config, as there are no GTK libraries here).
-- Web: `vitest run crates/tauri-shell/web/src`: 8 files, 36 tests pass (with the three `overlays/*.dom.test.ts`).
+- Web: `vitest run crates/tauri-shell/web/src`: 10 files, 50 tests pass (with the three `overlays/*.dom.test.ts`).
 - Scripted run (temp profile, `CODEBOT_SHELL_TEST=1 CODEBOT_SHELL_TEST_RENDER=1 CODEBOT_TAURI_OVERLAYS=1
   CODEBOT_OVERLAYS_SHOW_IN_TEST=1 CODEBOT_OVERLAYS_RECLAIM_MS=3000 SPIKE_MODE=mock`, about 75 s, then closed): the
   main page turns the idle island on, opens Picture in Picture, hovers the island (`shell:overlays-test-eval`,

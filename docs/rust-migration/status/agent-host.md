@@ -78,6 +78,30 @@ Rules for the shared parts:
    `agent:send-message` with a turn on the fake Codex, `agent:list-active-queues`, `agent:event`.
 2. The other channels of each module.
 
+## Engine ports of the `turns` scope (owner of each answer)
+The turn engine calls these ports (`TurnLifecycleOptions` of agent-service.ts: 2053). Each owner registers its answers in
+a `pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str)`, and calls `register_ports` for "turns" in
+`install_parts` (before `turns::install`, which must stay the last line). A port whose TS answer waits uses
+`answer_async`. The rules: the same names, arguments, results and error texts as TS; no port answer may block the agent
+thread.
+
+| Ports | Owner |
+|---|---|
+| `conversation.*` (with `$putSnapshot`, `$currentSnapshot`), `deltas.*`, `instructions.*`, `compaction.*`, `images.*`, `usageLimits.*`, `fileHistory.*`, `usage.collect`, `skillLoads.skillLoadTokens`, `handoffToolSteps.readCapturedSteps`, `client.*` | RT-WIRE3 |
+| `hooks.emit`, `hooks.emitFailure`, `hooks.emitError`, `hooks.emitToolUsage`, `hooks.recordStepDetail`, `hooks.steerAgentMessage`, `hooks.conversationTurnEnded`, `hooks.turnStopped`, `hooks.checkFinish` | RT-WIRE3 |
+| `hooks.emitRuntimeSnapshot`, `providers.*`, `hooks.mayFailOver`, `hooks.backupReadyAt`, `hooks.backupsAtLimit`, `hooks.poolHasOtherAccount`, `hooks.mayContinueOnBackup` | AGENT-PROV |
+| `store.get`, `store.has`, `store.updatePreview`, `hooks.listAgents` | AGENT-STORE |
+| `mailbox.*`, `mailboxSync.*` (with the TS route's special `syncDeliveryMessage` and `syncMailboxMessages`, which answer the snapshot) | AGENT-MAILBOX |
+| `attention.*`, `browser.endControl` | AGENT-ATTN |
+| `memories.finishTurn`, `hooks.quietRoutineDelivery`, `hooks.routineAnswered`, `hooks.attachAnswerFiles` | REV-BD |
+| `hooks.taskForThread`, `hooks.inMessagingLane`, `hooks.isRoutineThread`, `hooks.taskOpen`, `hooks.taskBackgroundLost`, `hooks.taskReporting`, `hooks.taskFailed`, `hooks.hasOpenWait`, `hooks.requeueChannelDelivery`, `hooks.keepChannelDelivery` | AGENT-TASKS |
+| `hooks.scheduleDrain`, `hooks.turnModel`, `hooks.dropRefusedSession`, `hooks.closeRoutineSession`, `workspaceSandbox.codexSandboxMode` | AGENT-ENGINES |
+| `planContinuation.*`, `timers.*` | the engine itself (native) |
+
+The turn route also takes two direct hooks (not ports): `host.turns().set_task_for_thread(..)` (AGENT-TASKS) and
+`set_compaction_requested(..)` (RT-WIRE3), and `host.client_readers().set_request_handler(..)` (AGENT-TOOLS:
+`tools::on_request`).
+
 ## Proof
 - Parity fixtures: recorders in `crates/agent-host/tools/record-<module>.ts` run the real TypeScript code (the stores
   and services on a temporary data folder, fake providers, no Electron) and write
@@ -135,7 +159,8 @@ Rules for the shared parts:
   `surface_mcp_elicitation`, `surface_dynamic_prompt`, `cancel_request` (clients as `&SharedClient`, requests as
   `ServerRequest`), `await_tool_approval` / `await_phone_feedback_approval` / `await_tool_answer`, and `browser(host)`
   (the `BrowserAttention` of RT-NET: takeovers, Vault requests, card fills, `abort_request`); `client_id(host, client)`
-  names a client. Engine ports (`attention::register_ports`): `attention.clearForTurn`, `attention.hasAttentionFor`,
+  names a client; `surface_ui_block` and `waits_for` too. Engine ports (`attention::register_ports(host, "turns")`, in
+  `install_parts`): `attention.clearForTurn`, `attention.hasAttentionFor`,
   `attention.hasAttentionForTurn`, `browser.endControl`.
 - For AGENT-PROV's runtime snapshot: `step(host, |registry, _| registry.runtime_attention())`.
 - Stand-ins (`attention/ports.rs`, module `stand_in`; each gives the TS answer of an app without the part):
