@@ -4,7 +4,7 @@ import {
   type BrowserLiveViewDialog,
   type BrowserLiveViewInput,
 } from "@codebot/contracts/ipc";
-import { AlertDialog, Button, ErrorReference, Globe2, toast } from "@codebot/ui";
+import { AlertDialog, Button, ErrorReference, Globe2, Textarea, toast } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import { errorReference } from "@codebot/user-errors";
 import { createEffect, createSignal, createStore, onCleanup, Show } from "solid-js";
@@ -369,9 +369,11 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         onKeyDown={(event) => key(event, "down")}
         onKeyUp={(event) => key(event, "up")}
       />
-      <textarea
+      <Textarea
         ref={setEditor}
         class="browser-live-view-ime"
+        // Keys go to the page, not into a text field here: no typing sound.
+        data-cuelume-type={undefined}
         tabindex="-1"
         aria-label={t("browser.liveView.label")}
         autocomplete="off"

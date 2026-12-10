@@ -66,4 +66,9 @@ describe("live view input methods", () => {
     fireEvent.mouseDown(canvas, { clientX: 40, clientY: 30 });
     expect(editor).toHaveFocus();
   });
+
+  it("plays no typing sound: the keys go to the page", () => {
+    const { editor } = mount();
+    expect(editor.hasAttribute("data-cuelume-type")).toBe(false);
+  });
 });

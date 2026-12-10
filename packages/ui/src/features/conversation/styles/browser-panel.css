@@ -170,7 +170,9 @@
 .browser-live-view .browser-live-view-ime {
   position: absolute;
   width: 1px;
+  min-width: 0;
   height: 1px;
+  min-height: 0;
   padding: 0;
   border: 0;
   overflow: hidden;
