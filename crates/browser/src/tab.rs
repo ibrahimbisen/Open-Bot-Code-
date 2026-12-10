@@ -319,15 +319,52 @@ struct Inner {
     site_sign_in: std::sync::atomic::AtomicBool,
     /// Commands sent to every tab right after it is attached (user agent override, location shim): `(method, params)`.
     attach_commands: Mutex<Vec<(String, Value)>>,
-    /// Counts the browser's own `Target.targetCreated`/`targetInfoChanged` of pages: a title read that started before
-    /// one of them is older than what it would overwrite (`refresh_infos`).
+    /// Counts every change of a tab's address or title (the browser's `Target.targetCreated`/`targetInfoChanged`, a
+    /// title from the page): a title read that started before one of them is older than what it would overwrite.
     info_seq: AtomicU64,
 }
 
-/// How often the address and title of the tabs are read again while there are tabs (`refresh_infos`): Chrome reports
-/// navigations (`Target.targetInfoChanged`) but no title change, so a title a page sets later (`document.title`) shows
-/// within this time. The load of a page reads it at once.
-const INFO_POLL: Duration = Duration::from_secs(2);
+/// Chrome reports navigations (`Target.targetInfoChanged`, when the title is still the address) but sends no event when
+/// a page's title is set. So the host reads the title when the page has loaded (`refresh_infos`), and an observer in an
+/// isolated world of each tab's top frame (invisible to the page; not in frames) calls `TITLE_BINDING` with every later
+/// change of `document.title`. Nothing runs while nothing changes. The world is the automation world of the snapshots
+/// and actions, so a tab has one extra script context, not two.
+const TITLE_WORLD: &str = crate::snapshot::WORLD;
+const TITLE_BINDING: &str = "codebotTitleChanged";
+const TITLE_SCRIPT: &str = r#"(() => {
+  const send = globalThis.codebotTitleChanged;
+  if (typeof send !== 'function' || globalThis.__codebotTitleWatch) return;
+  globalThis.__codebotTitleWatch = true;
+  const deep = { subtree: true, childList: true, characterData: true };
+  const watched = new WeakSet();
+  // Null: the first update sends the title as it is then, so a title set before the observer started is not missed
+  // (an empty one makes the host read the address-title from the browser).
+  let last = null;
+  const observer = new MutationObserver(() => update());
+  const watch = (node, options) => {
+    if (node && !watched.has(node)) { watched.add(node); observer.observe(node, options); }
+  };
+  // The head, also one the page adds or replaces later; only the head, so changes in the body cost nothing.
+  const update = () => {
+    watch(document.documentElement, { childList: true });
+    watch(document.head, deep);
+    const now = document.title;
+    if (now !== last) { last = now; send(now); }
+  };
+  // A title element the parser put outside the head (rare) is watched once the document is parsed.
+  const parsed = () => {
+    const title = document.querySelector('title');
+    if (title && !(document.head && document.head.contains(title))) watch(title, deep);
+    update();
+  };
+  observer.observe(document, { childList: true });
+  update();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', parsed, { once: true });
+  else parsed();
+})()"#;
+
+/// Chrome keeps at most this many characters of a title (`content::kMaxTitleChars`).
+const MAX_TITLE_CHARS: usize = 4 * 1024;
 
 /// Most documents (page + frame processes) one snapshot reads, like TS `MAX_SNAPSHOT_FRAMES`.
 const MAX_SNAPSHOT_FRAMES: usize = 12;
@@ -433,7 +470,6 @@ impl Browser {
         let b = Browser { inner };
         let pump = tokio::spawn(pump(Arc::downgrade(&b.inner), rx, b.inner.token.clone()));
         *b.inner.pump.lock().unwrap() = Some(pump);
-        tokio::spawn(poll_infos(Arc::downgrade(&b.inner), b.inner.token.clone()));
         cdp.send("Target.setDiscoverTargets", json!({"discover": true}), None)
             .await?;
         if let Some(dir) = &o.download_dir {
@@ -646,6 +682,9 @@ impl Browser {
         let c = &self.inner.cdp;
         let s = Some(session.as_str());
         c.send("Page.enable", json!({}), s).await?;
+        // Before `Runtime.enable` (which reports the page's context, see `watch_title`): only the title world gets it.
+        // Not fatal: without it the title is still read at each load.
+        let _ = c.send("Runtime.addBinding", json!({"name": TITLE_BINDING, "executionContextName": TITLE_WORLD}), s).await;
         c.send("Runtime.enable", json!({}), s).await?;
         c.send(
             "Page.setLifecycleEventsEnabled",
@@ -709,21 +748,15 @@ impl Browser {
     }
 }
 
-/// Read the address and title of one tab (`Target.getTargetInfo`) or of all tabs (`Target.getTargets`) from the browser
-/// and report each that changed (`TabUpdated`). A read that a navigation overtook is dropped (the next one is newer).
-async fn refresh_infos(inner: std::sync::Weak<Inner>, target: Option<String>) {
+/// Read the address and title of `target` from the browser (`Target.getTargetInfo`) and report a change (`TabUpdated`).
+/// A read that a navigation or a newer title overtook is dropped.
+async fn refresh_infos(inner: std::sync::Weak<Inner>, target: String) {
     let Some(i) = inner.upgrade() else { return };
     let (cdp, seq) = (i.cdp.clone(), i.info_seq.load(Ordering::Relaxed));
     drop(i);
-    let infos: Vec<TabInfo> = match &target {
-        Some(id) => match cdp.send("Target.getTargetInfo", json!({"targetId": id}), None).await {
-            Ok(v) => vec![tab_info(&v["targetInfo"])],
-            Err(_) => return,
-        },
-        None => match cdp.send("Target.getTargets", json!({}), None).await {
-            Ok(v) => v["targetInfos"].as_array().map(|a| a.iter().filter(|t| t["type"] == "page").map(tab_info).collect()).unwrap_or_default(),
-            Err(_) => return,
-        },
+    let infos: Vec<TabInfo> = match cdp.send("Target.getTargetInfo", json!({"targetId": target}), None).await {
+        Ok(v) => vec![tab_info(&v["targetInfo"])],
+        Err(_) => return,
     };
     let Some(i) = inner.upgrade() else { return };
     let mut changed = vec![];
@@ -747,22 +780,35 @@ async fn refresh_infos(inner: std::sync::Weak<Inner>, target: Option<String>) {
     }
 }
 
-/// `refresh_infos` of every tab each `INFO_POLL` while the browser has tabs (a title set by the page's script later).
-async fn poll_infos(inner: std::sync::Weak<Inner>, token: CancellationToken) {
-    let mut tick = tokio::time::interval(INFO_POLL);
-    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    loop {
-        tokio::select! {
-            _ = token.cancelled() => return,
-            _ = tick.tick() => {}
-        }
-        match inner.upgrade() {
-            None => return,
-            Some(i) if i.tabs.lock().unwrap().is_empty() => continue,
-            Some(_) => {}
-        }
-        refresh_infos(inner.clone(), None).await;
+/// The page of `target` set its title to `title` (`TITLE_BINDING`). An empty title shows as Chrome shows it (the
+/// address), which only the browser knows: read it there.
+fn title_from_page(inner: &Arc<Inner>, target: String, title: &str) -> Option<String> {
+    if title.is_empty() {
+        return Some(target);
     }
+    let title: String = title.chars().take(MAX_TITLE_CHARS).collect();
+    let changed = {
+        let mut tabs = inner.tabs.lock().unwrap();
+        let known = tabs.get_mut(&target)?;
+        if known.title == title {
+            return None;
+        }
+        inner.info_seq.fetch_add(1, Ordering::Relaxed);
+        known.title = title;
+        known.clone()
+    };
+    let _ = inner.events.send(BrowserEvent::TabUpdated(changed));
+    None
+}
+
+/// Start the title observer in a new isolated world of the top frame `frame` (`TITLE_SCRIPT`).
+async fn watch_title(cdp: Cdp, session: String, frame: String) {
+    let s = Some(session.as_str());
+    let Ok(world) = cdp.send("Page.createIsolatedWorld", json!({"frameId": frame, "worldName": TITLE_WORLD, "grantUniveralAccess": false}), s).await else {
+        return;
+    };
+    let Some(context) = world["executionContextId"].as_i64() else { return };
+    let _ = cdp.send("Runtime.evaluate", json!({"expression": TITLE_SCRIPT, "contextId": context, "returnByValue": true}), s).await;
 }
 
 async fn pump(
@@ -829,7 +875,28 @@ async fn pump(
             "Page.domContentEventFired" | "Page.loadEventFired" | "Page.navigatedWithinDocument" => {
                 let target = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).map(|t| t.target_id.clone()));
                 if let Some(target) = target {
-                    jobs.spawn(refresh_infos(Arc::downgrade(&inner), Some(target)));
+                    jobs.spawn(refresh_infos(Arc::downgrade(&inner), target));
+                }
+            }
+            // A new document in a tab's top frame (its page context): start the title observer there.
+            "Runtime.executionContextCreated"
+                if p["context"]["auxData"]["isDefault"] == json!(true) && p["context"]["name"] != TITLE_WORLD =>
+            {
+                let session = ev.session_id.clone().unwrap_or_default();
+                let target = inner.by_session.lock().unwrap().get(&session).map(|t| t.target_id.clone());
+                // The top frame of a page target has the target's id.
+                if let (Some(target), Some(frame)) = (target, p["context"]["auxData"]["frameId"].as_str())
+                    && frame == target
+                {
+                    jobs.spawn(watch_title(inner.cdp.clone(), session, frame.to_string()));
+                }
+            }
+            "Runtime.bindingCalled" if p["name"] == TITLE_BINDING => {
+                let target = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).map(|t| t.target_id.clone()));
+                if let Some(target) = target
+                    && let Some(read) = title_from_page(&inner, target, p["payload"].as_str().unwrap_or(""))
+                {
+                    jobs.spawn(refresh_infos(Arc::downgrade(&inner), read));
                 }
             }
             "Target.targetInfoChanged" if p["targetInfo"]["type"] == "iframe" => {

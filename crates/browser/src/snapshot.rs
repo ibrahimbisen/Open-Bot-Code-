@@ -28,7 +28,7 @@ const MAX_VALUE: usize = 2_000;
 const MAX_FRAME_DOCUMENTS: usize = 12;
 pub const MAX_SERIALIZED_BYTES: usize = 128 * 1024;
 const BROWSER_URL_LIMIT: usize = 8_192;
-const WORLD: &str = "codebot-browser-automation";
+pub(crate) const WORLD: &str = "codebot-browser-automation";
 
 pub const ACTIONABLE_ROLES: &[&str] = &[
     "button",

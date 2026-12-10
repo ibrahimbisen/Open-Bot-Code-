@@ -193,7 +193,8 @@ impl Host {
         })
     }
 
-    pub(crate) async fn browser(&self) -> Res<Browser> {
+    /// The running browser (the host's own parts, and tests that look at its connection).
+    pub async fn browser(&self) -> Res<Browser> {
         match self.browser.lock().await.clone() {
             Some(b) => Ok(b),
             None => err("The browser is not launched."),

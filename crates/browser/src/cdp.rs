@@ -78,6 +78,8 @@ pub struct Cdp {
     events: broadcast::Sender<Event>,
     closed: watch::Receiver<bool>,
     inner: Arc<Inner>,
+    /// Commands sent so far (all clones): tests check that an idle browser costs no calls.
+    calls: Arc<AtomicU64>,
 }
 
 impl Cdp {
@@ -121,6 +123,7 @@ impl Cdp {
             events,
             closed,
             inner: Arc::new(Inner { token }),
+            calls: Arc::default(),
         })
     }
 
@@ -180,7 +183,13 @@ impl Cdp {
             events,
             closed,
             inner: Arc::new(Inner { token }),
+            calls: Arc::default(),
         })
+    }
+
+    /// How many commands this connection has sent (every clone counts).
+    pub fn calls(&self) -> u64 {
+        self.calls.load(Ordering::Relaxed)
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
@@ -220,6 +229,7 @@ impl Cdp {
         if self.is_closed() {
             return err("connection closed");
         }
+        self.calls.fetch_add(1, Ordering::Relaxed);
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let mut msg = json!({"id": id, "method": method, "params": params});
         if let Some(s) = session {
