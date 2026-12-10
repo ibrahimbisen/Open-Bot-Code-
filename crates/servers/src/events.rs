@@ -1,0 +1,862 @@
+//! `remote-server-event-stream.ts`: the event socket of each joined host (`GET /v1/events` as a WebSocket), the
+//! connection state it gives, and the reconnects with backoff.
+//!
+//! The socket speaks `codebot-team-v1` with the session token as a second subprotocol (`codebot-token.<token>`), as
+//! Node's WebSocket sends them. A failure before the socket opened asks `/v1/me` whether the host refused the
+//! credentials (401 or 403: sign in again) or is out of reach. A `webrtc-v2` server has no socket here: this app has no
+//! WebRTC transport.
+use crate::error::{Failure, ProtocolCode, reference_from};
+use crate::manager::{Inner, lock};
+use crate::texts::text;
+use crate::{decode, http, js};
+use codebot_team::capabilities::TEAM_PROTOCOL_V1_WEBSOCKET;
+use codebot_team::client_events::{ClientEvent, Form};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_util::sync::CancellationToken;
+
+const RECONNECT_BASE_MS: f64 = 1_000.0;
+const RECONNECT_MAX_MS: f64 = 60_000.0;
+const RECONNECT_JITTER: f64 = 0.2;
+const HOST_OFFLINE_RETRY_MS: f64 = 5.0 * 60_000.0;
+const HOST_OFFLINE_UNFOCUSED_RETRY_MS: f64 = 15.0 * 60_000.0;
+const HOST_RECENTLY_ONLINE_MS: f64 = 10.0 * 60_000.0;
+const HOSTED_SERVER_START_RETRY_MS: f64 = 5_000.0;
+const HEALTHY_MS: f64 = 30_000.0;
+const PAYLOAD_LIMIT: usize = 1024 * 1024;
+const INITIAL_BUFFER_LIMIT: usize = 1_000;
+const EVENT_PROTOCOL: &str = "codebot-events";
+const EVENT_SNAPSHOT_PROTOCOL: &str = "codebot-events-v2";
+/// The capability of the runtime snapshots (`agent-runtime-snapshots`).
+const RUNTIME_SNAPSHOTS_CAPABILITY: &str = "agent-runtime-snapshots";
+/// How long a closing socket waits for the host's close frame before it is dropped.
+const CLOSE_WAIT: Duration = Duration::from_secs(5);
+
+/// What the writer of a socket sends.
+enum Outgoing {
+    Text(String),
+    Close(&'static str),
+}
+
+struct Controller {
+    id: u64,
+    cancel: CancellationToken,
+}
+
+#[derive(Clone)]
+struct Socket {
+    id: u64,
+    protocol: String,
+    sender: mpsc::UnboundedSender<Outgoing>,
+}
+
+impl Socket {
+    fn send(&self, text: String) {
+        let _ = self.sender.send(Outgoing::Text(text));
+    }
+
+    fn close(&self, reason: &'static str) {
+        let _ = self.sender.send(Outgoing::Close(reason));
+    }
+}
+
+/// The state of `RemoteEventStream`.
+pub(crate) struct StreamState {
+    enabled: bool,
+    app_focused: bool,
+    chat_window_servers: HashSet<String>,
+    controllers: HashMap<String, Controller>,
+    sockets: HashMap<String, Socket>,
+    reconnect_timers: HashMap<String, tokio::task::JoinHandle<()>>,
+    reconnect_attempts: HashMap<String, u32>,
+    authentication_paused: HashSet<String>,
+    offline_hosts: Vec<(String, f64)>,
+    seen_online_at: HashMap<String, f64>,
+    starting_hosts: HashSet<String>,
+    tasks: Vec<tokio::task::JoinHandle<()>>,
+    next_id: u64,
+}
+
+impl Default for StreamState {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            app_focused: true,
+            chat_window_servers: HashSet::new(),
+            controllers: HashMap::new(),
+            sockets: HashMap::new(),
+            reconnect_timers: HashMap::new(),
+            reconnect_attempts: HashMap::new(),
+            authentication_paused: HashSet::new(),
+            offline_hosts: Vec::new(),
+            seen_online_at: HashMap::new(),
+            starting_hosts: HashSet::new(),
+            tasks: Vec::new(),
+            next_id: 0,
+        }
+    }
+}
+
+impl StreamState {
+    fn abort_controller(&mut self, server_id: &str) {
+        if let Some(controller) = self.controllers.remove(server_id) {
+            controller.cancel.cancel();
+        }
+    }
+
+    fn cancel_timer(&mut self, server_id: &str) {
+        if let Some(timer) = self.reconnect_timers.remove(server_id) {
+            timer.abort();
+        }
+    }
+
+    /// `#cancelPendingReconnect(serverId)`.
+    fn cancel_pending_reconnect(&mut self, server_id: &str) {
+        self.cancel_timer(server_id);
+        self.offline_hosts.retain(|(id, _)| id != server_id);
+        self.starting_hosts.remove(server_id);
+    }
+
+    /// `clearReconnectBackoff(serverId)`.
+    fn clear_reconnect_backoff(&mut self, server_id: &str) {
+        self.cancel_pending_reconnect(server_id);
+        self.reconnect_attempts.remove(server_id);
+    }
+
+    /// `resumeReconnect(serverId)`.
+    fn resume_reconnect(&mut self, server_id: &str) {
+        self.authentication_paused.remove(server_id);
+        self.clear_reconnect_backoff(server_id);
+    }
+}
+
+fn random_unit() -> f64 {
+    let mut bytes = [0_u8; 8];
+    if ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).is_err() {
+        return 0.5;
+    }
+    (u64::from_le_bytes(bytes) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
+
+/// The TLS settings of the sockets: the Mozilla roots, as Node's bundled store.
+fn tls_connector() -> tokio_rustls::TlsConnector {
+    static CONFIG: std::sync::LazyLock<Arc<tokio_rustls::rustls::ClientConfig>> = std::sync::LazyLock::new(|| {
+        let mut roots = tokio_rustls::rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
+        let config = tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
+            .unwrap_or_else(|_| {
+                tokio_rustls::rustls::ClientConfig::builder()
+                    .with_root_certificates(tokio_rustls::rustls::RootCertStore::empty())
+                    .with_no_client_auth()
+            });
+        Arc::new(config)
+    });
+    tokio_rustls::TlsConnector::from(Arc::clone(&CONFIG))
+}
+
+type Stream = tokio_tungstenite::WebSocketStream<Box<dyn Io>>;
+
+/// Opens the socket: TCP (and TLS for `wss:`), then the WebSocket handshake with the subprotocols. The answer's
+/// protocol is the second value.
+async fn open_socket(url: &url::Url, protocols: &[String]) -> Result<(Stream, String), String> {
+    let host = url.host_str().ok_or("no host")?.trim_start_matches('[').trim_end_matches(']').to_string();
+    let secure = url.scheme() == "wss";
+    let port = url.port_or_known_default().unwrap_or(if secure { 443 } else { 80 });
+    let tcp = tokio::net::TcpStream::connect((host.as_str(), port)).await.map_err(|error| error.to_string())?;
+    let _ = tcp.set_nodelay(true);
+    let io: Box<dyn Io> = if secure {
+        let name = tokio_rustls::rustls::pki_types::ServerName::try_from(host.clone()).map_err(|error| error.to_string())?;
+        Box::new(tls_connector().connect(name, tcp).await.map_err(|error| error.to_string())?)
+    } else {
+        Box::new(tcp)
+    };
+    let mut request = url.as_str().into_client_request().map_err(|error| error.to_string())?;
+    let header = protocols.join(", ");
+    request
+        .headers_mut()
+        .insert("Sec-WebSocket-Protocol", header.parse().map_err(|_| "invalid protocol".to_string())?);
+    let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default();
+    let (stream, response) = tokio_tungstenite::client_async_with_config(request, io, Some(config))
+        .await
+        .map_err(|error| error.to_string())?;
+    let protocol = response
+        .headers()
+        .get("Sec-WebSocket-Protocol")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    Ok((stream, protocol))
+}
+
+/// `projectsWireEvent(value)`: a projects event of the host, as the renderer gets it from a local server.
+fn projects_wire_event(value: &Value) -> Option<Value> {
+    let record = value.as_object()?;
+    let identifier = |value: Option<&Value>| value.and_then(Value::as_str).is_some_and(|id| !id.is_empty() && id.len() <= 128);
+    match record.get("type").and_then(Value::as_str)? {
+        "projects-changed" => {
+            let project_id = record.get("projectId")?;
+            if !(project_id.is_null() || identifier(Some(project_id))) || !record.get("projects")?.is_array() {
+                return None;
+            }
+            Some(json!({ "type": "projects-changed", "projectId": project_id, "projects": record.get("projects") }))
+        }
+        "project-chats-changed" => {
+            if !identifier(record.get("projectId"))
+                || !record.get("chats")?.is_array()
+                || !record.get("removedTaskIds")?.as_array()?.iter().all(|id| identifier(Some(id)))
+            {
+                return None;
+            }
+            Some(json!({
+                "type": "project-chats-changed",
+                "projectId": record.get("projectId"),
+                "chats": record.get("chats"),
+                "removedTaskIds": record.get("removedTaskIds"),
+            }))
+        }
+        "project-activity-changed" => {
+            record.get("activity")?.as_array()?;
+            Some(json!({ "type": "project-activity-changed", "activity": record.get("activity") }))
+        }
+        _ => None,
+    }
+}
+
+/// What a message of the socket is.
+enum Received {
+    Ignore,
+    Protocol(&'static str, &'static str),
+    Event(Value, Value),
+    Project(Value),
+}
+
+fn read_message(text: &str) -> Received {
+    if text.len() > PAYLOAD_LIMIT {
+        return Received::Protocol("error.remote.eventTooLarge", "Event payload is too large");
+    }
+    let invalid = Received::Protocol("error.remote.invalidJson", "Invalid event payload");
+    let Some(value) = js::parse(text) else { return invalid };
+    if let Some(project) = projects_wire_event(&value) {
+        return Received::Project(project);
+    }
+    let decoded = match codebot_team::events::optional_team_event(&value, true) {
+        Err(_) => return invalid,
+        Ok(Some(optional)) => codebot_team::events::optional_team_event_to_current(&optional),
+        Ok(None) => match codebot_team::event_adapter::decode_current_event(codebot_team::event_adapter::Version::V8, &value) {
+            Err(_) => return invalid,
+            Ok(codebot_team::v1_events::EventDecode::Unknown(_)) => return Received::Ignore,
+            Ok(codebot_team::v1_events::EventDecode::Invalid(_)) => {
+                return Received::Protocol("error.remote.invalidKnownEvent", "Invalid known event payload");
+            }
+            Ok(codebot_team::v1_events::EventDecode::Known(event)) => event,
+        },
+    };
+    Received::Event(decoded, value)
+}
+
+impl Inner {
+    fn stream(&self) -> std::sync::MutexGuard<'_, StreamState> {
+        lock(&self.stream)
+    }
+
+    pub(crate) fn stream_enabled(&self) -> bool {
+        self.stream().enabled
+    }
+
+    fn spawn_task(self: &Arc<Self>, task: impl std::future::Future<Output = ()> + Send + 'static) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        let handle = runtime.spawn(task);
+        let mut stream = self.stream();
+        stream.tasks.retain(|task| !task.is_finished());
+        stream.tasks.push(handle);
+    }
+
+    /// `start()`.
+    pub(crate) fn start_stream(self: &Arc<Self>) {
+        self.stream().enabled = true;
+        let ids: Vec<String> = lock(&self.store).servers.iter().map(|server| server.id().to_string()).collect();
+        for id in ids {
+            self.ensure(&id);
+        }
+    }
+
+    /// `stop()`.
+    pub(crate) fn stop_stream(&self) {
+        let mut stream = self.stream();
+        stream.enabled = false;
+        for (_, controller) in stream.controllers.drain() {
+            controller.cancel.cancel();
+        }
+        for (_, timer) in stream.reconnect_timers.drain() {
+            timer.abort();
+        }
+        stream.reconnect_attempts.clear();
+        stream.offline_hosts.clear();
+        stream.seen_online_at.clear();
+        stream.authentication_paused.clear();
+        for task in stream.tasks.drain(..) {
+            task.abort();
+        }
+    }
+
+    /// `send(serverId, event)`: a client event on an open socket.
+    pub(crate) fn send_client_event(&self, server_id: &str, event: &ClientEvent) {
+        if let Some(socket) = self.stream().sockets.get(server_id) {
+            socket.send(codebot_team::client_events::to_json(event, Form::Wire));
+        }
+    }
+
+    /// `syncScopes()`.
+    pub(crate) fn sync_scopes(&self) {
+        let sockets: Vec<(String, Socket)> =
+            self.stream().sockets.iter().map(|(id, socket)| (id.clone(), socket.clone())).collect();
+        for (server_id, socket) in sockets {
+            self.send_event_scope(&server_id, &socket);
+        }
+    }
+
+    /// `setChatWindowServers(serverIds)`.
+    pub(crate) fn set_chat_window_servers(&self, server_ids: HashSet<String>) {
+        self.stream().chat_window_servers = server_ids;
+        self.sync_scopes();
+    }
+
+    /// `setAppFocused(focused)` of the stream.
+    pub(crate) fn set_stream_focused(self: &Arc<Self>, focused: bool) {
+        self.stream().app_focused = focused;
+        if focused {
+            self.retry_offline_hosts();
+        }
+    }
+
+    /// `wake()`.
+    pub(crate) fn wake(self: &Arc<Self>) {
+        if !self.stream_enabled() {
+            return;
+        }
+        let servers: Vec<(String, bool)> =
+            lock(&self.store).servers.iter().map(|server| (server.id().to_string(), server.is_webrtc())).collect();
+        for (server_id, webrtc) in servers {
+            if self.stream().authentication_paused.contains(&server_id) {
+                continue;
+            }
+            self.stream().clear_reconnect_backoff(&server_id);
+            if webrtc {
+                self.ensure(&server_id);
+            } else {
+                self.restart(&server_id, false);
+            }
+        }
+    }
+
+    /// `retryNow(serverId)`.
+    pub(crate) fn retry_now(self: &Arc<Self>, server_id: &str) {
+        {
+            let mut stream = self.stream();
+            if !stream.reconnect_timers.contains_key(server_id) || stream.authentication_paused.contains(server_id) {
+                return;
+            }
+            stream.cancel_timer(server_id);
+            stream.offline_hosts.retain(|(id, _)| id != server_id);
+        }
+        self.ensure(server_id);
+    }
+
+    /// `retryOfflineHosts()`.
+    pub(crate) fn retry_offline_hosts(self: &Arc<Self>) {
+        let now = js::now_ms();
+        let due: Vec<String> = {
+            let mut stream = self.stream();
+            let due: Vec<String> = stream
+                .offline_hosts
+                .iter()
+                .filter(|(_, marked)| now - marked >= RECONNECT_MAX_MS)
+                .map(|(id, _)| id.clone())
+                .collect();
+            for id in &due {
+                stream.offline_hosts.retain(|(offline, _)| offline != id);
+                stream.cancel_timer(id);
+            }
+            due
+        };
+        for id in due {
+            self.ensure(&id);
+        }
+    }
+
+    /// `isReconnectSuspended(serverId)`.
+    pub(crate) fn is_reconnect_suspended(&self, server_id: &str) -> bool {
+        self.stream().authentication_paused.contains(server_id)
+    }
+
+    /// `suspendReconnect(serverId)`.
+    pub(crate) fn suspend_reconnect(&self, server_id: &str) {
+        let mut stream = self.stream();
+        stream.authentication_paused.insert(server_id.to_string());
+        stream.abort_controller(server_id);
+        stream.sockets.remove(server_id);
+    }
+
+    /// `forget(serverId)`.
+    pub(crate) fn forget_stream(&self, server_id: &str) {
+        let mut stream = self.stream();
+        stream.abort_controller(server_id);
+        stream.cancel_timer(server_id);
+        stream.reconnect_attempts.remove(server_id);
+        stream.offline_hosts.retain(|(id, _)| id != server_id);
+        stream.seen_online_at.remove(server_id);
+        stream.starting_hosts.remove(server_id);
+        stream.authentication_paused.remove(server_id);
+        stream.sockets.remove(server_id);
+    }
+
+    /// `restart(serverId, resetBackoff)`.
+    pub(crate) fn restart(self: &Arc<Self>, server_id: &str, reset_backoff: bool) {
+        {
+            let mut stream = self.stream();
+            stream.abort_controller(server_id);
+            stream.cancel_timer(server_id);
+            if reset_backoff {
+                stream.resume_reconnect(server_id);
+            }
+        }
+        self.ensure(server_id);
+    }
+
+    /// `ensure(serverId)`: a socket for the server unless one runs, a reconnect waits or the reconnects are paused.
+    pub(crate) fn ensure(self: &Arc<Self>, server_id: &str) {
+        let Some(server) = lock(&self.store).find(server_id).cloned() else { return };
+        if server.is_webrtc() {
+            return;
+        }
+        let controller = {
+            let mut stream = self.stream();
+            if !stream.enabled
+                || stream.controllers.contains_key(server_id)
+                || stream.reconnect_timers.contains_key(server_id)
+                || stream.authentication_paused.contains(server_id)
+            {
+                return;
+            }
+            stream.next_id += 1;
+            let controller = Controller { id: stream.next_id, cancel: CancellationToken::new() };
+            let handle = (controller.id, controller.cancel.clone());
+            stream.controllers.insert(server_id.to_string(), controller);
+            handle
+        };
+        let this = Arc::clone(self);
+        self.spawn_task(async move { this.connect_events(server, controller.0, controller.1).await });
+    }
+
+    /// `scheduleReconnect(serverId)`.
+    pub(crate) fn schedule_reconnect(self: &Arc<Self>, server_id: &str) {
+        if !lock(&self.store).has(server_id) {
+            return;
+        }
+        let mut stream = self.stream();
+        if !stream.enabled || stream.reconnect_timers.contains_key(server_id) || stream.authentication_paused.contains(server_id) {
+            return;
+        }
+        let attempt = stream.reconnect_attempts.get(server_id).copied().unwrap_or(0) + 1;
+        stream.reconnect_attempts.insert(server_id.to_string(), attempt);
+        let now = js::now_ms();
+        let recently_online = stream.seen_online_at.get(server_id).is_some_and(|seen| now - seen < HOST_RECENTLY_ONLINE_MS);
+        let host_offline = stream.offline_hosts.iter().any(|(id, _)| id == server_id) && !recently_online;
+        let offline_delay = if stream.app_focused { HOST_OFFLINE_RETRY_MS } else { HOST_OFFLINE_UNFOCUSED_RETRY_MS };
+        let maximum = if host_offline { offline_delay } else { RECONNECT_MAX_MS };
+        let exponential = if host_offline {
+            offline_delay
+        } else {
+            RECONNECT_MAX_MS.min(RECONNECT_BASE_MS * 2_f64.powi(attempt.saturating_sub(1).min(64) as i32))
+        };
+        let jitter = exponential * RECONNECT_JITTER * (random_unit() * 2.0 - 1.0);
+        let delay = if stream.starting_hosts.contains(server_id) {
+            HOSTED_SERVER_START_RETRY_MS
+        } else {
+            maximum.min(RECONNECT_BASE_MS.max((exponential + jitter).round()))
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        let weak = Arc::downgrade(self);
+        let target = server_id.to_string();
+        let timer = runtime.spawn(async move {
+            tokio::time::sleep(Duration::from_millis(delay as u64)).await;
+            let Some(this) = weak.upgrade() else { return };
+            {
+                let mut stream = this.stream();
+                stream.reconnect_timers.remove(&target);
+                stream.offline_hosts.retain(|(id, _)| *id != target);
+            }
+            this.ensure(&target);
+        });
+        stream.reconnect_timers.insert(server_id.to_string(), timer);
+    }
+
+    /// `#supportsRuntimeSnapshots(serverId, socket)`.
+    fn supports_runtime_snapshots(&self, server_id: &str, protocol: &str) -> bool {
+        if self.config.app_version.as_deref().is_some_and(|version| !version.is_empty()) {
+            self.supports_capability(server_id, RUNTIME_SNAPSHOTS_CAPABILITY)
+        } else {
+            protocol == EVENT_SNAPSHOT_PROTOCOL
+        }
+    }
+
+    /// `#advertises(serverId, capability)`.
+    fn advertises(&self, server_id: &str, capability: &str) -> bool {
+        if self.config.app_version.as_deref().is_none_or(str::is_empty) {
+            return false;
+        }
+        let protocol = lock(&self.connections).compatibility_for(server_id).and_then(|compatibility| compatibility.negotiated_protocol);
+        codebot_team::capabilities::registry().for_protocol(protocol).iter().any(|name| name == capability)
+    }
+
+    /// `#sendEventScope(serverId, socket)`.
+    fn send_event_scope(&self, server_id: &str, socket: &Socket) {
+        let app_version = self.config.app_version.as_deref().is_some_and(|version| !version.is_empty());
+        let applies = if app_version {
+            socket.protocol == TEAM_PROTOCOL_V1_WEBSOCKET
+        } else {
+            self.supports_runtime_snapshots(server_id, &socket.protocol)
+        };
+        if !applies {
+            return;
+        }
+        let include_conversations = lock(&self.store).active_server_id == server_id
+            || self.stream().chat_window_servers.contains(server_id);
+        let capabilities = app_version.then(|| {
+            let protocol =
+                lock(&self.connections).compatibility_for(server_id).and_then(|compatibility| compatibility.negotiated_protocol);
+            codebot_team::capabilities::registry().for_protocol(protocol)
+        });
+        socket.send(codebot_team::client_events::to_json(
+            &ClientEvent::AgentEventScope { include_conversations, capabilities },
+            Form::Wire,
+        ));
+    }
+
+    /// `#eventCredentialsRefusalEffect(server)`: the host's refusal of `/v1/me`, as `(status, code)`.
+    async fn credentials_refusal(self: &Arc<Self>, server: &crate::store::StoredServer) -> Option<(u16, Option<String>)> {
+        let attempt: Result<(), Failure> = async {
+            let compatibility = self.ensure_compatibility(server, false).await?;
+            let options = self.request_protocol(&compatibility, http::JsonRequest {
+                token: Some(self.token(server)?),
+                ..Default::default()
+            });
+            let decoder = decode::decoder(|value| {
+                if value.is_object() { Ok(value.clone()) } else { Err("Invalid team member.".into()) }
+            });
+            http::request_json(server.api_url(), "/v1/me", &decoder, &options).await.map(|_| ())
+        }
+        .await;
+        match attempt {
+            Err(Failure::Request { status, code, .. }) => Some((status, code)),
+            _ => None,
+        }
+    }
+
+    /// `#connectEvents(serverId)`.
+    async fn connect_events(self: Arc<Self>, server: crate::store::StoredServer, controller: u64, cancel: CancellationToken) {
+        let server_id = server.id().to_string();
+        let mut opened_at = 0.0;
+        let mut opened = false;
+        let mut authentication_failed = false;
+        let mut protocol_failed = false;
+        let mut closed_code: Option<u16> = None;
+        let attempt: Result<(), Failure> = async {
+            let compatibility = self.ensure_compatibility(&server, true).await?;
+            if cancel.is_cancelled() || !self.stream_enabled() || !lock(&self.store).has(&server_id) {
+                return Ok(());
+            }
+            let app_version = self.config.app_version.as_deref().is_some_and(|version| !version.is_empty());
+            let token = self.token(&server)?;
+            let mut url = url::Url::parse(server.api_url())
+                .and_then(|base| base.join("/v1/events"))
+                .map_err(|error| Failure::Syntax(error.to_string()))?;
+            let scheme = if url.scheme() == "https" { "wss" } else { "ws" };
+            let _ = url.set_scheme(scheme);
+            let protocols: Vec<String> = if app_version {
+                vec![TEAM_PROTOCOL_V1_WEBSOCKET.to_string(), format!("codebot-token.{token}")]
+            } else {
+                vec![EVENT_SNAPSHOT_PROTOCOL.to_string(), EVENT_PROTOCOL.to_string(), format!("codebot-token.{token}")]
+            };
+            let opening = tokio::select! {
+                () = cancel.cancelled() => return Ok(()),
+                result = open_socket(&url, &protocols) => result,
+            };
+            let (stream, protocol) = match opening {
+                Ok(opened) => opened,
+                Err(_) => {
+                    closed_code = Some(1006);
+                    return Err(Failure::text("error.remote.eventsUnavailable"));
+                }
+            };
+            let (mut writer, mut reader) = stream.split();
+            let (sender, mut outgoing) = mpsc::unbounded_channel::<Outgoing>();
+            let socket_id = controller;
+            let socket = Socket { id: socket_id, protocol: protocol.clone(), sender };
+            let writer_task = tokio::spawn(async move {
+                while let Some(message) = outgoing.recv().await {
+                    match message {
+                        Outgoing::Text(text) => {
+                            if writer.send(Message::text(text)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Outgoing::Close(reason) => {
+                            let frame = CloseFrame { code: CloseCode::Normal, reason: reason.into() };
+                            let _ = writer.send(Message::Close(Some(frame))).await;
+                            break;
+                        }
+                    }
+                }
+            });
+            // `open`.
+            opened = true;
+            opened_at = js::now_ms();
+            self.stream().sockets.insert(server_id.clone(), socket.clone());
+            self.send_event_scope(&server_id, &socket);
+            {
+                let mut connections = lock(&self.connections);
+                connections.mark_connected(&server_id);
+                connections.set_compatibility(&server_id, compatibility);
+            }
+            self.stream().authentication_paused.remove(&server_id);
+            self.emit_changed();
+            let ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let buffered: Arc<std::sync::Mutex<Vec<Value>>> = Arc::new(std::sync::Mutex::new(Vec::new()));
+            if self.supports_runtime_snapshots(&server_id, &protocol) {
+                ready.store(true, std::sync::atomic::Ordering::SeqCst);
+            } else {
+                let this = Arc::clone(&self);
+                let ready = Arc::clone(&ready);
+                let buffered = Arc::clone(&buffered);
+                let socket = socket.clone();
+                let target = server_id.clone();
+                self.spawn_task(async move {
+                    match this.refresh_agent_state(&target).await {
+                        Ok(()) => {
+                            if this.stream().sockets.get(&target).is_none_or(|current| current.id != socket.id) {
+                                return;
+                            }
+                            ready.store(true, std::sync::atomic::Ordering::SeqCst);
+                            let events: Vec<Value> = std::mem::take(&mut *lock(&buffered));
+                            for event in events {
+                                this.forward_agent_event(&target, event, true).await;
+                            }
+                        }
+                        Err(_) => socket.close("Initial agent state is unavailable"),
+                    }
+                });
+            }
+            let mut closing = false;
+            let mut close_deadline: Option<tokio::time::Instant> = None;
+            let error = loop {
+                let next = tokio::select! {
+                    () = cancel.cancelled(), if !closing => {
+                        socket.close("Client stopped");
+                        closing = true;
+                        close_deadline = Some(tokio::time::Instant::now() + CLOSE_WAIT);
+                        continue;
+                    }
+                    () = async {
+                        match close_deadline {
+                            Some(deadline) => tokio::time::sleep_until(deadline).await,
+                            None => std::future::pending().await,
+                        }
+                    } => break None,
+                    next = reader.next() => next,
+                };
+                match next {
+                    None => break Some(()),
+                    Some(Err(_)) => break Some(()),
+                    Some(Ok(Message::Close(frame))) => {
+                        closed_code = Some(frame.map_or(1005, |frame| u16::from(frame.code)));
+                        break None;
+                    }
+                    Some(Ok(Message::Binary(_))) => {
+                        protocol_failed = true;
+                        self.report_error(&server_id, &Failure::protocol(ProtocolCode::ProtocolError, text("error.remote.binaryEvent")), None);
+                        socket.close("Text event payloads are required");
+                    }
+                    Some(Ok(Message::Text(message))) => {
+                        if closing {
+                            continue;
+                        }
+                        match read_message(message.as_str()) {
+                            Received::Ignore => {}
+                            Received::Protocol(key, reason) => {
+                                protocol_failed = true;
+                                self.report_error(&server_id, &Failure::protocol(ProtocolCode::ProtocolError, text(key)), None);
+                                socket.close(reason);
+                                closing = true;
+                                close_deadline = Some(tokio::time::Instant::now() + CLOSE_WAIT);
+                            }
+                            Received::Project(event) => {
+                                self.hub.publish("projectEvent", &json!([server_id, event]));
+                            }
+                            Received::Event(mut event, wire) => {
+                                if self.advertises(&server_id, http::SKILL_LEARNING_CAPABILITY) {
+                                    http::add_skill_suggestion_names(&mut event, &wire);
+                                }
+                                if self.advertises(&server_id, http::PROMPT_DETAIL_CAPABILITY) {
+                                    http::add_prompt_question_details(&mut event, &wire);
+                                }
+                                if !self.dispatch_event(&server_id, event, &ready, &buffered) {
+                                    socket.close("Initial agent event buffer is full");
+                                    closing = true;
+                                    close_deadline = Some(tokio::time::Instant::now() + CLOSE_WAIT);
+                                }
+                            }
+                        }
+                    }
+                    Some(Ok(_)) => {}
+                }
+            };
+            drop(socket);
+            writer_task.abort();
+            {
+                let mut stream = self.stream();
+                if stream.sockets.get(&server_id).is_some_and(|current| current.id == socket_id) {
+                    stream.sockets.remove(&server_id);
+                }
+            }
+            if error.is_some() {
+                // An abnormal closure: Node's WebSocket fires `error`, then `close` with 1006.
+                closed_code = Some(1006);
+                return Err(Failure::text("error.remote.eventsUnavailable"));
+            }
+            if !cancel.is_cancelled() && !protocol_failed {
+                lock(&self.connections).set_state(&server_id, "offline");
+                self.mark_presence_offline(&server_id);
+                self.emit_changed();
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(failure) = attempt
+            && !cancel.is_cancelled()
+        {
+            if matches!(failure, Failure::Protocol { .. }) {
+                protocol_failed = true;
+                self.report_error(&server_id, &failure, None);
+            } else {
+                let refused = if opened { None } else { self.credentials_refusal(&server).await };
+                authentication_failed = refused.as_ref().is_some_and(|(status, _)| *status == 401 || *status == 403);
+                let refused_reference = refused.as_ref().and_then(|(status, code)| {
+                    let status = status.to_string();
+                    match code.as_deref() {
+                        Some(code) => reference_from(&["http", &status, code]),
+                        None => reference_from(&["http", &status]),
+                    }
+                });
+                if authentication_failed {
+                    let failure = Failure::Request {
+                        status: 401,
+                        message: text("error.remote.signInAgain"),
+                        code: None,
+                        reference: refused_reference,
+                    };
+                    self.report_error(&server_id, &failure, None);
+                } else {
+                    let reference = refused_reference.or_else(|| closed_code.map(|code| format!("ws/close/{code}")));
+                    let applied = lock(&self.connections).report_unreachable(&server_id, reference.as_deref());
+                    if applied.suspended {
+                        self.suspend_server(&server_id);
+                    }
+                    self.mark_presence_offline(&server_id);
+                    self.emit_changed();
+                }
+            }
+        }
+        {
+            let mut stream = self.stream();
+            if stream.controllers.get(&server_id).is_some_and(|current| current.id == controller) {
+                stream.controllers.remove(&server_id);
+            }
+            if opened_at > 0.0 && js::now_ms() - opened_at >= HEALTHY_MS {
+                stream.reconnect_attempts.remove(&server_id);
+            }
+        }
+        if !cancel.is_cancelled() && !authentication_failed && !protocol_failed {
+            self.schedule_reconnect(&server_id);
+        }
+    }
+
+    /// The `message` branches after the decode. False when the initial agent event buffer is full.
+    fn dispatch_event(
+        self: &Arc<Self>,
+        server_id: &str,
+        event: Value,
+        ready: &Arc<std::sync::atomic::AtomicBool>,
+        buffered: &Arc<std::sync::Mutex<Vec<Value>>>,
+    ) -> bool {
+        let kind = event.get("type").and_then(Value::as_str).unwrap_or_default().to_string();
+        match kind.as_str() {
+            "team-identity" => self.apply_server_identity(
+                server_id,
+                event.get("serverName").cloned().unwrap_or(Value::Null),
+                event.get("logoVersion").cloned().unwrap_or(Value::Null),
+            ),
+            "team-presence" => self.accept_presence(server_id, event.get("snapshot").cloned().unwrap_or(Value::Null)),
+            "team-direct-message" => self.hub.publish("directMessage", &json!([server_id, event])),
+            "team-direct-typing" => self.hub.publish("directTyping", &json!([server_id, event])),
+            "host-restart" => self.apply_host_restart(server_id, &event),
+            "host-appearance" => self.apply_host_appearance(server_id, event.get("appearance").cloned().unwrap_or(Value::Null)),
+            "machine-alert" => self.hub.publish("machineAlert", &json!([server_id, event])),
+            "live-voice" => self.hub.publish("liveVoice", &json!([server_id, event])),
+            "client-browser-command" => {}
+            _ => {
+                if !ready.load(std::sync::atomic::Ordering::SeqCst) {
+                    let mut queue = lock(buffered);
+                    if queue.len() >= INITIAL_BUFFER_LIMIT {
+                        return false;
+                    }
+                    queue.push(event);
+                } else {
+                    let this = Arc::clone(self);
+                    let target = server_id.to_string();
+                    self.spawn_task(async move { this.forward_agent_event(&target, event, false).await });
+                }
+            }
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_are_read_as_the_typescript_stream_reads_them() {
+        assert!(matches!(read_message("{"), Received::Protocol("error.remote.invalidJson", _)));
+        assert!(matches!(read_message(&"x".repeat(PAYLOAD_LIMIT + 1)), Received::Protocol("error.remote.eventTooLarge", _)));
+        assert!(matches!(read_message(r#"{"type":"no-such-event"}"#), Received::Ignore));
+        assert!(matches!(
+            read_message(r#"{"type":"project-activity-changed","activity":[]}"#),
+            Received::Project(event) if event == json!({"type": "project-activity-changed", "activity": []})
+        ));
+    }
+
+    #[test]
+    fn the_jitter_is_a_unit_value() {
+        for _ in 0..100 {
+            let value = random_unit();
+            assert!((0.0..1.0).contains(&value));
+        }
+    }
+}

@@ -21,6 +21,7 @@ pub mod error;
 pub mod http;
 pub mod invite;
 pub mod js;
+pub mod levels;
 pub mod ports;
 pub mod status;
 pub mod store;

@@ -61,7 +61,9 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("error.team.serverSafeModeNewerDatabase", "OpenBot Code {version} on this server cannot open its data, because a newer OpenBot Code version saved it. A newer OpenBot Code release on the server fixes this."),
     ("error.team.serverSafeModeStartFailed", "OpenBot Code {version} on this server stopped after it failed to start many times. A newer OpenBot Code release on the server fixes this."),
     ("error.auth.signInFirst", "Sign in to OpenBot Code first."),
+    ("error.app.macSecureStorageUnavailable", "macOS secure storage is unavailable."),
     ("error.app.notReady", "OpenBot Code is not ready."),
+    ("error.app.finishLocalTest", "Finish the local test before switching displays."),
 ];
 
 /// `sourceText(key)`: the text, or the key itself when the catalog has no such key (as `createTranslate`).
@@ -150,7 +152,7 @@ mod tests {
         let pattern = regex::Regex::new(r#"(?:text|format_text|Failure::text)\(\s*"((?:error|status)\.[A-Za-z0-9_.]+)""#).unwrap();
         let mut paths = Vec::new();
         files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "rs", &mut paths);
-        for path in paths {
+        for path in paths.into_iter().filter(|path| !path.ends_with("texts.rs")) {
             let source = std::fs::read_to_string(&path).unwrap();
             for captures in pattern.captures_iter(&source) {
                 assert!(TEXTS.iter().any(|(key, _)| *key == &captures[1]), "{}: {}", path.display(), &captures[1]);

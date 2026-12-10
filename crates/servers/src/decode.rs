@@ -440,6 +440,21 @@ pub fn notification_levels(value: &Value) -> Res {
 }
 
 /// A [`Decoder`] from a decode function.
+/// `decodeServerSafeModeReason`: `{ reason, appVersion, haltedAt }`.
+pub fn server_safe_mode_reason(value: &Value) -> Res {
+    const INVALID: &str = "Invalid server safe mode reason.";
+    let record = value.as_object().ok_or(INVALID)?;
+    let reason = record.get("reason").and_then(Value::as_str).filter(|reason| ["newer_database", "start_failed"].contains(reason));
+    let app_version = record.get("appVersion").filter(|version| version.is_string());
+    let halted_at = record.get("haltedAt").filter(|halted| halted.is_number());
+    match (reason, app_version, halted_at) {
+        (Some(reason), Some(app_version), Some(halted_at)) => {
+            Ok(json!({ "reason": reason, "appVersion": app_version, "haltedAt": halted_at }))
+        }
+        _ => Err(INVALID.into()),
+    }
+}
+
 pub fn decoder(decode: fn(&Value) -> Res) -> Decoder {
     Arc::new(move |value| decode(&value))
 }

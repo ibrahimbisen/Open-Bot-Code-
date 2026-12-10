@@ -15,6 +15,9 @@ workspace = true
 
 [dependencies]
 codebot-bridge = { path = "../bridge" }
+# The shared services: the remote servers trait this crate installs, the host and the account it calls.
+codebot-app-services = { path = "../app-services" }
+async-trait = "0.1"
 # The team protocol: HTTP codecs, side routes, capabilities, version negotiation, event decoders, JS number and
 # string rules, the host key fingerprint.
 codebot-team = { path = "../team" }

@@ -133,11 +133,24 @@ impl Failure {
     }
 
     /// The bridge error: the message and `data.reference`.
+    /// The error class name Electron shows before the text when the error has no reference (`TypeError: ...`); `None`
+    /// for an `Error`. The shell can read it from `data.errorName` (AUTH's proposal to CORE3).
+    pub fn error_name(&self) -> Option<&'static str> {
+        match self {
+            Self::Type(_) => Some("TypeError"),
+            Self::Syntax(_) => Some("SyntaxError"),
+            _ => None,
+        }
+    }
+
     pub fn into_rpc(self) -> RpcError {
         let reference = self.reference();
+        let name = self.error_name();
         let mut error = RpcError::new(code::INTERNAL, self.message());
         if let Some(reference) = reference {
             error.data = Some(json!({ "reference": reference }));
+        } else if let Some(name) = name {
+            error.data = Some(json!({ "errorName": name }));
         }
         error
     }

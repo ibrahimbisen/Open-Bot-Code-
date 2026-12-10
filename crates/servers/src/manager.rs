@@ -1,0 +1,1153 @@
+//! `remote-server-manager.ts`: the joined servers of this app, their connection states and every call to them.
+//!
+//! [`RemoteServerManager`] is cheap to clone. The state lives in [`Inner`]; the HTTP client of a host is in
+//! [`crate::client`], the event socket of each host in [`crate::events`].
+//!
+//! This app has no WebRTC transport (the hidden window of Electron's `TeamWebRtcClientTransport`), so the manager
+//! takes the paths of a manager without a transport: a `webrtc-v2` server of the list can not be reached
+//! (`error.remote.webRtcUnavailable`), `setHidden` is refused, and the account's host directory is not synchronized.
+//!
+//! Events go on the remote servers hub of `AppServices::server_events` with the TypeScript names and arguments:
+//! `changed` ([servers]), `directoryInvalidated` ([]), `agent` ([serverId, event] or [serverId, event, true]),
+//! `presence`, `directMessage`, `directTyping`, `machineAlert`, `liveVoice`, `projectEvent` ([serverId, event]).
+use crate::decode;
+use crate::error::{Failure, Outcome};
+use crate::http::{self, Decoder};
+use crate::invite::{self, InviteOptions};
+use crate::js;
+use crate::levels::{AgentNotificationLevelStore, OWNER_NOTIFICATION_KEY};
+use crate::ports::{LocalServers, NoLocalServers};
+use crate::status::Compatibility;
+use crate::store::{self, Loaded, StoreFile, StoreState, StoredServer, TokenCipher};
+use crate::texts::text;
+use crate::urls;
+use crate::{LOCAL_SERVER_ID, connections::Connections};
+use codebot_app_services::{AppServices, Events};
+use futures_util::future::{BoxFuture, Shared};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+
+/// `AGENT_NOTIFICATION_LEVELS_CAPABILITY`.
+pub const AGENT_NOTIFICATION_LEVELS_CAPABILITY: &str = "agent-notification-levels-v1";
+/// `TEAM_MEMBER_LEAVE_CAPABILITY`.
+pub const TEAM_MEMBER_LEAVE_CAPABILITY: &str = "member-leave-v1";
+/// `FOCUS_USE_CAPABILITY`.
+pub const FOCUS_USE_CAPABILITY: &str = "focus-use-v1";
+/// `REMOTE_DESKTOP_SETUP_CAPABILITY`.
+pub const REMOTE_DESKTOP_SETUP_CAPABILITY: &str = "remote-desktop-setup";
+/// `FOCUS_USE_INTERVAL_MS`.
+const FOCUS_USE_INTERVAL_MS: f64 = 4.0 * 60_000.0;
+/// The longest `setTimeout` delay.
+const TIMER_LIMIT_MS: f64 = 2_147_483_647.0;
+
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What the manager needs from the app.
+pub struct ManagerConfig {
+    /// `<userData>/codebot-remote-servers-v1.json`.
+    pub path: PathBuf,
+    /// The app data folder (the local server's status before the host service is installed).
+    pub user_data: Option<PathBuf>,
+    /// `app.getVersion()`.
+    pub app_version: Option<String>,
+    pub cipher: Arc<dyn TokenCipher>,
+    pub services: AppServices,
+    /// `localNotificationLevels` (the owner's entry of the app's level store).
+    pub local_levels: Option<Arc<AgentNotificationLevelStore>>,
+    /// `allowLocalDevelopmentInvites` and `selfHostedApiOrigin`.
+    pub invites: InviteOptions,
+    pub local_servers: Arc<dyn LocalServers>,
+    /// `headlessHost` (server mode): no event connections.
+    pub headless_host: bool,
+}
+
+impl ManagerConfig {
+    pub fn new(path: PathBuf, cipher: Arc<dyn TokenCipher>, services: AppServices) -> Self {
+        Self {
+            path,
+            user_data: None,
+            app_version: None,
+            cipher,
+            services,
+            local_levels: None,
+            invites: InviteOptions::default(),
+            local_servers: Arc::new(NoLocalServers),
+            headless_host: false,
+        }
+    }
+}
+
+/// `RemoteRequestInit`.
+#[derive(Debug, Clone, Default)]
+pub struct RequestInit {
+    pub method: Option<String>,
+    pub body: Option<Value>,
+    pub timeout_ms: Option<u64>,
+}
+
+impl RequestInit {
+    pub fn post(body: Value) -> Self {
+        Self { method: Some("POST".into()), body: Some(body), timeout_ms: None }
+    }
+
+    pub fn method(method: &str) -> Self {
+        Self { method: Some(method.into()), body: None, timeout_ms: None }
+    }
+}
+
+pub(crate) type SharedCompatibility = Shared<BoxFuture<'static, Outcome<Compatibility>>>;
+
+pub(crate) struct Inner {
+    pub(crate) config: ManagerConfig,
+    pub(crate) store: Mutex<StoreState>,
+    revision: AtomicU64,
+    file: Arc<StoreFile>,
+    pub(crate) connections: Mutex<Connections>,
+    pub(crate) compatibility_requests: Mutex<HashMap<String, (u64, SharedCompatibility)>>,
+    pub(crate) next_request: AtomicU64,
+    synced_levels: Mutex<HashMap<String, Value>>,
+    presence: Mutex<HashMap<String, Value>>,
+    this_computer_servers: Mutex<HashSet<String>>,
+    selections: tokio::sync::Mutex<()>,
+    mute_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    focus: Mutex<FocusUse>,
+    app_focused: AtomicBool,
+    stopping: AtomicBool,
+    stopped: AtomicBool,
+    pub(crate) stream: Mutex<crate::events::StreamState>,
+    pub(crate) refresh: Mutex<crate::refresh::RefreshState>,
+    /// The owned operations that run (`#operations`): `stop` waits for them.
+    operations: AtomicUsize,
+    operations_done: tokio::sync::Notify,
+    pub(crate) hub: Arc<Events>,
+    this: Weak<Inner>,
+}
+
+/// An owned operation that runs (`#owned`): `stop` waits until it is dropped.
+pub(crate) struct Operation(Arc<Inner>);
+
+impl Drop for Operation {
+    fn drop(&mut self) {
+        if self.0.operations.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.0.operations_done.notify_waiters();
+        }
+    }
+}
+
+/// `createFocusUsePing`.
+#[derive(Default)]
+struct FocusUse {
+    target: Option<String>,
+    timer: Option<tokio::task::JoinHandle<()>>,
+    sent_at: HashMap<String, f64>,
+}
+
+/// The remote server manager. Cheap to clone.
+#[derive(Clone)]
+pub struct RemoteServerManager(pub(crate) Arc<Inner>);
+
+impl RemoteServerManager {
+    pub fn new(config: ManagerConfig) -> Self {
+        let hub = Arc::clone(config.services.server_events());
+        let file = StoreFile::new(config.path.clone());
+        let connections = Connections::new(config.app_version.clone());
+        let manager = Self(Arc::new_cyclic(|this| Inner {
+            config,
+            store: Mutex::new(StoreState::default()),
+            revision: AtomicU64::new(0),
+            file,
+            connections: Mutex::new(connections),
+            compatibility_requests: Mutex::new(HashMap::new()),
+            next_request: AtomicU64::new(0),
+            synced_levels: Mutex::new(HashMap::new()),
+            presence: Mutex::new(HashMap::new()),
+            this_computer_servers: Mutex::new(HashSet::new()),
+            selections: tokio::sync::Mutex::new(()),
+            mute_timer: Mutex::new(None),
+            focus: Mutex::new(FocusUse::default()),
+            app_focused: AtomicBool::new(true),
+            stopping: AtomicBool::new(false),
+            stopped: AtomicBool::new(false),
+            stream: Mutex::new(crate::events::StreamState::default()),
+            refresh: Mutex::new(crate::refresh::RefreshState::default()),
+            operations: AtomicUsize::new(0),
+            operations_done: tokio::sync::Notify::new(),
+            hub,
+            this: this.clone(),
+        }));
+        if let Some(levels) = &manager.0.config.local_levels {
+            let weak = Arc::downgrade(&manager.0);
+            levels.subscribe(move |key| {
+                if key != OWNER_NOTIFICATION_KEY {
+                    return;
+                }
+                let Some(inner) = weak.upgrade() else { return };
+                inner.emit_changed();
+                let mut event = Map::new();
+                event.insert("type".into(), json!("agent-notification-levels-changed"));
+                if let Value::Object(snapshot) = inner.cached_levels(LOCAL_SERVER_ID) {
+                    event.extend(snapshot);
+                }
+                inner.hub.publish("agent", &json!([LOCAL_SERVER_ID, Value::Object(event)]));
+            });
+        }
+        manager
+    }
+
+    /// `initialize()`: reads the server list. A list that cannot be read is an error, and no later write replaces it.
+    pub async fn initialize(&self) -> Outcome<()> {
+        let inner = &self.0;
+        let path = inner.file.path().to_path_buf();
+        let loaded = tokio::task::spawn_blocking(move || store::load(&path))
+            .await
+            .map_err(|error| Failure::plain(error.to_string()))?;
+        match loaded {
+            Ok(Loaded::State(state)) => *lock(&inner.store) = state,
+            Ok(Loaded::Missing | Loaded::SetAside) => {}
+            Err(failure) => {
+                inner.file.block(failure.clone());
+                return Err(failure);
+            }
+        }
+        inner.schedule_mute_expiry();
+        inner.initialize_connection_states();
+        Ok(())
+    }
+
+    pub fn list(&self) -> Vec<Value> {
+        self.0.list()
+    }
+
+    pub fn active_server_id(&self) -> String {
+        lock(&self.0.store).active_server_id.clone()
+    }
+
+    pub fn supports_capability(&self, server_id: &str, capability: &str) -> bool {
+        self.0.supports_capability(server_id, capability)
+    }
+
+    pub fn find(&self, server_id: &str) -> Option<StoredServer> {
+        lock(&self.0.store).find(server_id).cloned()
+    }
+
+    pub fn hub(&self) -> &Arc<Events> {
+        &self.0.hub
+    }
+
+    pub fn services(&self) -> &AppServices {
+        &self.0.config.services
+    }
+
+    pub fn user_data(&self) -> Option<&std::path::Path> {
+        self.0.config.user_data.as_deref()
+    }
+
+    pub fn local_servers(&self) -> &Arc<dyn LocalServers> {
+        &self.0.config.local_servers
+    }
+
+    /// `request(serverId, path, decoder, init)`.
+    pub async fn request(&self, server_id: &str, path: &str, decoder: &Decoder, init: RequestInit) -> Outcome<Value> {
+        self.0.owned()?;
+        self.0.client_request(server_id, path, decoder, init).await
+    }
+
+    /// `select(serverId)`.
+    pub async fn select(&self, server_id: &str) -> Outcome<Vec<Value>> {
+        let inner = &self.0;
+        inner.owned()?;
+        let _permit = inner.selections.lock().await;
+        if server_id != LOCAL_SERVER_ID && !lock(&inner.store).has(server_id) {
+            return Err(Failure::text("error.remote.serverNotFound"));
+        }
+        let previous = lock(&inner.store).selection();
+        let revision = inner.set_active_server_id(server_id);
+        inner.sync_scopes();
+        if let Err(failure) = inner.persist().await {
+            if inner.revision.load(Ordering::SeqCst) == revision {
+                inner.restore_selection(previous);
+                inner.sync_scopes();
+            }
+            return Err(failure);
+        }
+        inner.emit_changed();
+        self.start_event_connections().await;
+        inner.retry_now(server_id);
+        Ok(inner.list())
+    }
+
+    /// `setMuted(serverId, muted, durationMs)`.
+    pub async fn set_muted(&self, server_id: &str, muted: bool, duration_ms: Option<f64>) -> Outcome<Vec<Value>> {
+        let inner = &self.0;
+        inner.owned()?;
+        let until = duration_ms.map(|duration| js::now_ms() + duration);
+        inner
+            .write_notifications(server_id, |state| {
+                let (muted_ids, notifications) = state.muted_change(server_id, muted, until);
+                (muted_ids, notifications)
+            })
+            .await?;
+        inner.schedule_mute_expiry();
+        inner.emit_changed();
+        Ok(inner.list())
+    }
+
+    /// `setHidden(serverId, hidden)`: hiding a server is an account call of the WebRTC transport.
+    pub async fn set_hidden(&self, _server_id: &str, _hidden: bool) -> Outcome<Vec<Value>> {
+        self.0.owned()?;
+        Err(Failure::text("error.remote.webRtcUnavailable"))
+    }
+
+    /// `setNotificationLevel(serverId, level)`.
+    pub async fn set_notification_level(&self, server_id: &str, level: &str) -> Outcome<Vec<Value>> {
+        let inner = &self.0;
+        inner.owned()?;
+        inner
+            .write_notifications(server_id, |state| (state.muted_server_ids.clone(), state.level_change(server_id, level)))
+            .await?;
+        if server_id == LOCAL_SERVER_ID {
+            if let Some(levels) = &inner.config.local_levels {
+                levels.set_server(OWNER_NOTIFICATION_KEY, Some(level)).await?;
+            }
+        } else if inner.supports_capability(server_id, AGENT_NOTIFICATION_LEVELS_CAPABILITY) {
+            let snapshot = inner
+                .client_request(
+                    server_id,
+                    "/v1/agent-notification-levels/server",
+                    &decode::decoder(decode::notification_levels),
+                    RequestInit::post(json!({ "level": level })),
+                )
+                .await?;
+            lock(&inner.synced_levels).insert(server_id.to_string(), snapshot);
+        }
+        inner.emit_changed();
+        Ok(inner.list())
+    }
+
+    /// `reorder(serverIds)`.
+    pub async fn reorder(&self, server_ids: &[String]) -> Outcome<Vec<Value>> {
+        let inner = &self.0;
+        inner.owned()?;
+        let changed = {
+            let mut state = lock(&inner.store);
+            if server_ids.len() != state.servers.len() {
+                return Err(Failure::plain("The server order is incomplete."));
+            }
+            let unique: HashSet<&String> = server_ids.iter().collect();
+            if unique.len() != server_ids.len() {
+                return Err(Failure::plain("The server order contains an unknown server."));
+            }
+            let mut reordered = Vec::with_capacity(server_ids.len());
+            for server_id in server_ids {
+                match state.find(server_id) {
+                    Some(server) => reordered.push(server.clone()),
+                    None => return Err(Failure::plain("The server order contains an unknown server.")),
+                }
+            }
+            if server_ids.iter().zip(&state.servers).all(|(id, server)| server.id() == id) {
+                false
+            } else {
+                state.servers = reordered;
+                true
+            }
+        };
+        if changed {
+            inner.persist().await?;
+            inner.emit_changed();
+        }
+        Ok(inner.list())
+    }
+
+    /// `previewInvite({ inviteUrl })`.
+    pub async fn preview_invite(&self, invite_url: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let invite = inner.parse_invite(invite_url)?;
+        let identity = inner.verify_identity(&invite.api_url, &invite.server_id, &invite.fingerprint).await?;
+        let preview = http::request_json(
+            &invite.api_url,
+            "/v1/invitations/preview",
+            &decode::decoder(|value| decode::invite_preview(value).map(Value::Object)),
+            &inner.request_protocol(&identity.compatibility, http::JsonRequest {
+                method: Some("POST".into()),
+                body: Some(json!({ "inviteToken": invite.token })),
+                ..Default::default()
+            }),
+        )
+        .await?;
+        let mut out = Map::new();
+        out.insert("serverId".into(), json!(invite.server_id));
+        out.insert("serverName".into(), json!(identity.server_name));
+        out.insert("apiHostname".into(), json!(urls::hostname(&invite.api_url)));
+        if let Value::Object(preview) = preview {
+            for (key, value) in preview {
+                js::set_key(&mut out, &key, value);
+            }
+        }
+        Ok(Value::Object(out))
+    }
+
+    /// `join({ inviteUrl })`.
+    pub async fn join(&self, invite_url: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let invite = inner.parse_invite(invite_url)?;
+        let identity = inner.verify_identity(&invite.api_url, &invite.server_id, &invite.fingerprint).await?;
+        let account = inner.config.services.account();
+        let ticket = account.create_team_auth_ticket(&invite.server_id).await?;
+        let (role, session_token) = http::request_json(
+            &invite.api_url,
+            "/v1/join/account",
+            &decode::decoder(|value| decode::join_result(value).map(|(role, token)| json!([role, token]))),
+            &inner.request_protocol(&identity.compatibility, http::JsonRequest {
+                method: Some("POST".into()),
+                body: Some(json!({ "inviteToken": invite.token, "accountTicket": ticket })),
+                ..Default::default()
+            }),
+        )
+        .await
+        .map(join_parts)?;
+        let username = account_email(&inner.config.services).await?;
+        let sealed = inner.seal_token(&session_token)?;
+        let mut stored = StoredServer::joined(
+            &invite.server_id,
+            &identity.server_name,
+            &invite.api_url,
+            &invite.fingerprint,
+            &identity.public_key,
+            &username,
+            &sealed,
+            identity.logo_version.as_deref(),
+            &role,
+        );
+        {
+            let mut connections = lock(&inner.connections);
+            connections.set_compatibility(stored.id(), identity.compatibility.clone());
+            connections.clear_issue(stored.id());
+            connections.set_state(stored.id(), "online");
+        }
+        let probe = inner.probe_remote_desktop(&stored).await?;
+        stored = stored.patched(&probe);
+        let server_id = stored.id().to_string();
+        {
+            let mut state = lock(&inner.store);
+            state.forget_unreadable(&server_id);
+            state.servers.retain(|server| server.id() != server_id);
+            state.servers.push(stored);
+        }
+        inner.set_active_server_id(&server_id);
+        inner.persist().await?;
+        inner.sync_scopes();
+        inner.emit_changed();
+        inner.restart(&server_id, true);
+        required_summary(inner.list(), &server_id)
+    }
+
+    /// `login({ serverId })`.
+    pub async fn login(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let server = lock(&inner.store).require(server_id)?;
+        lock(&inner.connections).set_state(server.id(), "connecting");
+        inner.emit_changed();
+        let attempt: Outcome<()> = async {
+            let identity = inner.verify_identity(server.api_url(), server.id(), server.fingerprint()).await?;
+            let account = inner.config.services.account();
+            let ticket = account.create_team_auth_ticket(server.id()).await?;
+            let (role, session_token) = http::request_json(
+                server.api_url(),
+                "/v1/auth/account",
+                &decode::decoder(|value| decode::join_result(value).map(|(role, token)| json!([role, token]))),
+                &inner.request_protocol(&identity.compatibility, http::JsonRequest {
+                    method: Some("POST".into()),
+                    body: Some(json!({ "accountTicket": ticket })),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map(join_parts)?;
+            {
+                let mut connections = lock(&inner.connections);
+                connections.set_compatibility(server.id(), identity.compatibility.clone());
+                connections.clear_issue(server.id());
+            }
+            let username = account_email(&inner.config.services).await?;
+            let sealed = inner.seal_token(&session_token)?;
+            let mut patch = Map::new();
+            patch.insert("username".into(), json!(username));
+            patch.insert("role".into(), json!(role));
+            patch.insert("encryptedToken".into(), json!(sealed));
+            patch.insert("name".into(), json!(identity.server_name));
+            patch.insert("logoVersion".into(), json!(identity.logo_version));
+            let signed_in = inner.update(server.id(), &patch).await?;
+            lock(&inner.connections).set_state(server.id(), "online");
+            inner.restart(server.id(), true);
+            if let Some(signed_in) = signed_in
+                && let Ok(probe) = inner.probe_remote_desktop(&signed_in).await
+            {
+                let _ = inner.update(server.id(), &probe).await;
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(failure) = attempt {
+            inner.report_error(server.id(), &failure, Some("error"));
+            return Err(failure);
+        }
+        inner.emit_changed();
+        required_summary(inner.list(), server.id())
+    }
+
+    /// `retryConnection(serverId)` after `localServers.startStopped(serverId)` (the handler).
+    pub async fn retry_connection(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let server = lock(&inner.store).require(server_id)?;
+        let (blocked_state, online) = {
+            let connections = lock(&inner.connections);
+            let blocked = if connections.has_issue(server_id) { connections.state_for(server_id).unwrap_or("error") } else { "error" };
+            (blocked, connections.state_for(server_id) == Some("online") && !connections.has_issue(server_id))
+        };
+        let attempt: Outcome<Option<Value>> = async {
+            if server.is_webrtc() {
+                return Err(Failure::text("error.remote.webRtcUnavailable"));
+            }
+            if online {
+                return required_summary(inner.list(), server_id).map(Some);
+            }
+            lock(&inner.connections).set_state(server_id, "connecting");
+            inner.emit_changed();
+            inner.ensure_compatibility(&server, true).await?;
+            inner.restart(server_id, true);
+            Ok(None)
+        }
+        .await;
+        match attempt {
+            Err(failure) => {
+                inner.report_error(server_id, &failure, Some(blocked_state));
+                if !inner.is_reconnect_suspended(server_id) {
+                    inner.restart(server_id, false);
+                }
+                Err(failure)
+            }
+            Ok(Some(summary)) => Ok(summary),
+            Ok(None) => required_summary(inner.list(), server_id),
+        }
+    }
+
+    /// `remove(serverId)`.
+    pub async fn remove(&self, server_id: &str) -> Outcome<()> {
+        let inner = &self.0;
+        inner.owned()?;
+        if server_id == LOCAL_SERVER_ID {
+            return Err(Failure::text("error.remote.localServerRemove"));
+        }
+        let server = lock(&inner.store).find(server_id).cloned();
+        if server.as_ref().is_some_and(StoredServer::is_webrtc) {
+            return Err(Failure::text("error.remote.webRtcUnavailable"));
+        }
+        let negotiated = lock(&inner.connections).compatibility_for(server_id).and_then(|c| c.negotiated_protocol).is_some();
+        if server.is_some() && negotiated {
+            let path = if inner.supports_capability(server_id, TEAM_MEMBER_LEAVE_CAPABILITY) {
+                "/v1/team/leave"
+            } else {
+                "/v1/auth/logout"
+            };
+            let _ = inner.client_request(server_id, path, &http::decode_void(), RequestInit::method("POST")).await;
+        }
+        inner.clear_server_connection_state(server_id);
+        inner.forget_pictures(server_id);
+        {
+            let mut state = lock(&inner.store);
+            state.forget_unreadable(server_id);
+            state.servers.retain(|server| server.id() != server_id);
+            state.browser_egress_server_ids.retain(|id| id != server_id);
+        }
+        if lock(&inner.store).active_server_id == server_id {
+            inner.set_active_server_id(LOCAL_SERVER_ID);
+        }
+        inner.persist().await?;
+        inner.emit_changed();
+        Ok(())
+    }
+
+    /// `getPresence(serverId = activeServerId)`.
+    pub fn get_presence(&self, server_id: Option<&str>) -> Value {
+        let server_id = server_id.map_or_else(|| self.active_server_id(), str::to_string);
+        let snapshot = lock(&self.0.presence).get(&server_id).cloned().unwrap_or_else(|| {
+            json!({ "serverId": server_id, "members": [], "updatedAt": js::iso_string(js::now_ms()) })
+        });
+        self.0.with_member_chat_colors(&server_id, snapshot)
+    }
+
+    /// `getPresenceFor(serverId)`.
+    pub async fn get_presence_for(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let fetched = inner
+            .client_request(server_id, "/v1/team/presence", &decode::decoder(decode::presence_snapshot), RequestInit::default())
+            .await;
+        let snapshot = match fetched {
+            Ok(snapshot) => {
+                lock(&inner.presence).insert(server_id.to_string(), snapshot.clone());
+                snapshot
+            }
+            Err(failure) => lock(&inner.presence).get(server_id).cloned().ok_or(failure)?,
+        };
+        Ok(inner.with_member_chat_colors(server_id, snapshot))
+    }
+
+    /// `refreshIdentity(serverId)`.
+    pub async fn refresh_identity(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let server = lock(&inner.store).require(server_id)?;
+        let identity = inner.verify_identity(server.api_url(), server.id(), server.fingerprint()).await?;
+        {
+            let mut connections = lock(&inner.connections);
+            connections.set_compatibility(server.id(), identity.compatibility.clone());
+            connections.clear_issue(server.id());
+        }
+        let mut patch = Map::new();
+        patch.insert("name".into(), json!(identity.server_name));
+        patch.insert("logoVersion".into(), json!(identity.logo_version));
+        inner.update(server.id(), &patch).await?;
+        inner.emit_changed();
+        required_summary(inner.list(), server.id())
+    }
+
+    /// `applyAppearance(serverId, appearance)`.
+    pub async fn apply_appearance(&self, server_id: &str, appearance: Value) -> Outcome<Value> {
+        let inner = &self.0;
+        inner.owned()?;
+        let mut patch = Map::new();
+        patch.insert("appearance".into(), appearance);
+        inner.update(server_id, &patch).await?;
+        inner.emit_changed();
+        required_summary(inner.list(), server_id)
+    }
+
+    /// `notificationLevels(serverId)`.
+    pub async fn notification_levels(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        if server_id == LOCAL_SERVER_ID || !inner.supports_capability(server_id, AGENT_NOTIFICATION_LEVELS_CAPABILITY) {
+            return Ok(inner.cached_levels(server_id));
+        }
+        inner.owned()?;
+        let snapshot = inner
+            .client_request(
+                server_id,
+                "/v1/agent-notification-levels",
+                &decode::decoder(decode::notification_levels),
+                RequestInit::post(json!({})),
+            )
+            .await?;
+        inner.remember_levels(server_id, snapshot.clone());
+        Ok(snapshot)
+    }
+
+    /// `checkRemoteDesktopSetup(serverId)`.
+    pub async fn check_remote_desktop_setup(&self, server_id: &str) -> Outcome<Value> {
+        if !self.supports_capability(server_id, REMOTE_DESKTOP_SETUP_CAPABILITY) {
+            return Err(Failure::text("error.remote.desktopSetupHostUpdate"));
+        }
+        self.request(server_id, "/v1/remote-screen/setup", &decode::decoder(decode::remote_desktop_setup), RequestInit::post(json!({})))
+            .await
+    }
+
+    /// `testRemoteDesktop({ serverId, sessionId, action })`.
+    pub async fn test_remote_desktop(&self, server_id: &str, session_id: &str, action: &str) -> Outcome<Value> {
+        if !self.supports_capability(server_id, REMOTE_DESKTOP_SETUP_CAPABILITY) {
+            return Err(Failure::text("error.remote.desktopTestHostUpdate"));
+        }
+        self.request(
+            server_id,
+            "/v1/remote-screen/test",
+            &decode::decoder(decode::remote_desktop_test),
+            RequestInit::post(json!({ "sessionId": session_id, "action": action })),
+        )
+        .await
+    }
+
+    /// `setThisComputerServers(serverIds)`.
+    pub fn set_this_computer_servers(&self, server_ids: impl IntoIterator<Item = String>) {
+        *lock(&self.0.this_computer_servers) = server_ids.into_iter().collect();
+        self.0.emit_changed();
+    }
+
+    /// `requestDirectoryRefresh()`.
+    pub fn request_directory_refresh(&self) {
+        self.0.hub.publish("directoryInvalidated", &json!([]));
+    }
+
+    /// `invalidateDirectory()`.
+    pub async fn invalidate_directory(&self) {
+        self.0.retry_offline_hosts();
+        self.request_directory_refresh();
+    }
+
+    /// `setAppFocused(focused)`.
+    pub async fn set_app_focused(&self, focused: bool) {
+        self.0.app_focused.store(focused, Ordering::SeqCst);
+        self.0.sync_focus_use();
+        self.0.set_stream_focused(focused);
+    }
+
+    /// `wake()`.
+    pub async fn wake(&self) {
+        self.0.wake();
+    }
+
+    /// `startEventConnections()`.
+    pub async fn start_event_connections(&self) {
+        if self.0.config.headless_host {
+            return;
+        }
+        self.0.start_stream();
+    }
+
+    /// `setChatWindowServers(serverIds)`.
+    pub fn set_chat_window_servers(&self, server_ids: HashSet<String>) {
+        self.0.set_chat_window_servers(server_ids);
+    }
+
+    /// `stop()`.
+    pub async fn stop(&self) {
+        let inner = &self.0;
+        if inner.stopping.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        {
+            let mut focus = lock(&inner.focus);
+            focus.target = None;
+            if let Some(timer) = focus.timer.take() {
+                timer.abort();
+            }
+        }
+        if let Some(timer) = lock(&inner.mute_timer).take() {
+            timer.abort();
+        }
+        inner.stop_stream();
+        lock(&inner.compatibility_requests).clear();
+        let _permit = inner.selections.lock().await;
+        inner.stopped.store(true, Ordering::SeqCst);
+    }
+
+    /// `#emitChanged()`.
+    pub fn emit_changed(&self) {
+        self.0.emit_changed();
+    }
+}
+
+fn join_parts(value: Value) -> (String, String) {
+    let text = |index: usize| value.get(index).and_then(Value::as_str).unwrap_or_default().to_string();
+    (text(0), text(1))
+}
+
+/// `getSignedInUser().email.trim().toLowerCase()`.
+async fn account_email(services: &AppServices) -> Outcome<String> {
+    let user = services.account().get_signed_in_user().await?;
+    let email = user.get("email").and_then(Value::as_str).unwrap_or_default();
+    Ok(codebot_team::js::js_trim(email).to_lowercase())
+}
+
+/// `requiredServerSummary(servers, serverId)`.
+pub(crate) fn required_summary(servers: Vec<Value>, server_id: &str) -> Outcome<Value> {
+    servers
+        .into_iter()
+        .find(|server| server.get("id").and_then(Value::as_str) == Some(server_id))
+        .ok_or_else(|| Failure::text("error.remote.serverNotLoaded"))
+}
+
+/// `remoteServerSummaries(...)`.
+fn summaries(
+    state: &StoreState,
+    connections: &Connections,
+    this_computer: &HashSet<String>,
+) -> Vec<Value> {
+    let mut out = vec![json!({
+        "id": LOCAL_SERVER_ID,
+        "notificationsMuted": false,
+        "notificationsMutedUntil": null,
+        "notificationLevel": "all",
+        "name": "Local",
+        "kind": "local",
+        "state": "online",
+        "apiUrl": null,
+        "remoteDesktopAvailable": false,
+        "logoUrl": null,
+        "role": null,
+        "active": state.active_server_id == LOCAL_SERVER_ID,
+        "compatibility": null,
+        "issue": null,
+    })];
+    for server in &state.servers {
+        let status = connections.status_for(server.id());
+        let mut summary = Map::new();
+        summary.insert("id".into(), json!(server.id()));
+        summary.insert("notificationsMuted".into(), json!(false));
+        summary.insert("notificationsMutedUntil".into(), Value::Null);
+        summary.insert("notificationLevel".into(), json!("all"));
+        summary.insert("name".into(), json!(server.name()));
+        summary.insert("kind".into(), json!("remote"));
+        summary.insert("state".into(), json!(status.state));
+        summary.insert("apiUrl".into(), if server.is_webrtc() { Value::Null } else { json!(server.api_url()) });
+        summary.insert("remoteDesktopAvailable".into(), json!(server.remote_desktop_available()));
+        if let Some(platform) = server.host_platform() {
+            summary.insert("platform".into(), json!(platform));
+        }
+        let logo = server.logo_version().flatten().filter(|version| !version.is_empty());
+        summary.insert(
+            "logoUrl".into(),
+            logo.map_or(Value::Null, |version| json!(urls::remote_server_logo_url(server.id(), version))),
+        );
+        if let Some(appearance) = server.appearance() {
+            summary.insert("appearance".into(), appearance.clone());
+        }
+        summary.insert("role".into(), json!(server.role()));
+        summary.insert("active".into(), json!(state.active_server_id == server.id()));
+        if let Some(limit) = server.member_limit() {
+            summary.insert("memberLimit".into(), limit.clone());
+        }
+        if this_computer.contains(server.id()) {
+            summary.insert("thisComputer".into(), json!(true));
+        }
+        summary.insert("compatibility".into(), status.compatibility.to_value());
+        summary.insert("issue".into(), status.issue.as_ref().map_or(Value::Null, |issue| issue.to_value()));
+        summary.insert("connectionSequence".into(), json!(status.connection_sequence));
+        if status.capabilities_pending {
+            summary.insert("capabilitiesPending".into(), json!(true));
+        }
+        summary.insert("hostRestart".into(), status.host_restart.as_ref().map_or(Value::Null, |restart| restart.to_value()));
+        out.push(Value::Object(summary));
+    }
+    out
+}
+
+impl Inner {
+    /// `#owned`: a stopped manager refuses every operation.
+    pub(crate) fn owned(&self) -> Outcome<()> {
+        if self.stopped.load(Ordering::SeqCst) {
+            return Err(Failure::text("error.remote.connectionCancelled"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn list(&self) -> Vec<Value> {
+        let now = js::now_ms();
+        let mut servers = {
+            let state = lock(&self.store);
+            let connections = lock(&self.connections);
+            let this_computer = lock(&self.this_computer_servers);
+            summaries(&state, &connections, &this_computer)
+        };
+        let state = lock(&self.store);
+        for server in &mut servers {
+            let id = server.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+            let mute = state.mute_state(&id, now);
+            let level = self
+                .cached_levels(&id)
+                .get("server")
+                .and_then(Value::as_str)
+                .map_or_else(|| state.notification_level(&id), str::to_string);
+            if let Value::Object(summary) = server {
+                summary.insert("notificationsMuted".into(), json!(mute.muted));
+                summary.insert(
+                    "notificationsMutedUntil".into(),
+                    mute.muted_until.map_or(Value::Null, |until| serde_json::Number::from_f64(until).map_or(Value::Null, Value::Number)),
+                );
+                summary.insert("notificationLevel".into(), json!(level));
+            }
+        }
+        servers
+    }
+
+    pub(crate) fn supports_capability(&self, server_id: &str, capability: &str) -> bool {
+        lock(&self.connections)
+            .compatibility_for(server_id)
+            .is_some_and(|compatibility| compatibility.capabilities.iter().any(|name| name == capability))
+    }
+
+    /// `cachedNotificationLevels(serverId)`.
+    pub(crate) fn cached_levels(&self, server_id: &str) -> Value {
+        if server_id == LOCAL_SERVER_ID {
+            return self
+                .config
+                .local_levels
+                .as_ref()
+                .map_or_else(crate::levels::empty_snapshot, |levels| levels.snapshot(OWNER_NOTIFICATION_KEY, &[]));
+        }
+        lock(&self.synced_levels).get(server_id).cloned().unwrap_or_else(crate::levels::empty_snapshot)
+    }
+
+    /// `#rememberLevels(serverId, snapshot)`.
+    pub(crate) fn remember_levels(&self, server_id: &str, snapshot: Value) {
+        let before = lock(&self.synced_levels).get(server_id).and_then(|levels| levels.get("server").cloned()).unwrap_or(Value::Null);
+        let after = snapshot.get("server").cloned().unwrap_or(Value::Null);
+        lock(&self.synced_levels).insert(server_id.to_string(), snapshot);
+        if before != after {
+            self.emit_changed();
+        }
+    }
+
+    /// `#emitChanged()`.
+    pub(crate) fn emit_changed(&self) {
+        self.sync_focus_use();
+        self.hub.publish("changed", &json!([self.list()]));
+    }
+
+    fn set_active_server_id(&self, server_id: &str) -> u64 {
+        let mut state = lock(&self.store);
+        state.unreadable_active_server_id = None;
+        state.active_server_id = server_id.to_string();
+        self.revision.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    fn restore_selection(&self, selection: store::Selection) {
+        let mut state = lock(&self.store);
+        state.active_server_id = selection.active_server_id;
+        state.unreadable_active_server_id = selection.unreadable_active_server_id;
+        self.revision.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// `persist()`: the state at the call, with the notification and sharing lists at the write.
+    pub(crate) async fn persist(&self) -> Outcome<()> {
+        let snapshot = lock(&self.store).clone();
+        let _permit = self.file.permit().await;
+        let mut written = snapshot;
+        {
+            let state = lock(&self.store);
+            written.muted_server_ids = state.muted_server_ids.clone();
+            written.server_notifications = state.server_notifications.clone();
+            written.browser_egress_server_ids = state.browser_egress_server_ids.clone();
+        }
+        self.file.write(store::file_text(&written)).await
+    }
+
+    /// `#writeNotificationsEffect(serverId, change)`.
+    async fn write_notifications(
+        &self,
+        server_id: &str,
+        change: impl FnOnce(&StoreState) -> (Vec<String>, Vec<(String, store::Notifications)>),
+    ) -> Outcome<()> {
+        let _permit = self.file.permit().await;
+        let next = {
+            let state = lock(&self.store);
+            if server_id != LOCAL_SERVER_ID && !state.has(server_id) {
+                return Err(Failure::text("error.remote.serverNotFound"));
+            }
+            let (muted, notifications) = change(&state);
+            let mut next = state.clone();
+            next.muted_server_ids = muted;
+            next.server_notifications = notifications;
+            next
+        };
+        self.file.write(store::file_text(&next)).await?;
+        let mut state = lock(&self.store);
+        state.muted_server_ids = next.muted_server_ids;
+        state.server_notifications = next.server_notifications;
+        Ok(())
+    }
+
+    /// `update(serverId, patch)`: the server after the change, `None` when the server is not in the list.
+    pub(crate) async fn update(&self, server_id: &str, patch: &Map<String, Value>) -> Outcome<Option<StoredServer>> {
+        let updated = {
+            let mut state = lock(&self.store);
+            let Some(index) = state.servers.iter().position(|server| server.id() == server_id) else { return Ok(None) };
+            let updated = state.servers[index].patched(patch);
+            state.servers[index] = updated.clone();
+            updated
+        };
+        self.persist().await?;
+        Ok(Some(updated))
+    }
+
+    fn schedule_mute_expiry(self: &Arc<Self>) {
+        let mut timer = lock(&self.mute_timer);
+        if let Some(previous) = timer.take() {
+            previous.abort();
+        }
+        let Some(expiry) = lock(&self.store).next_mute_expiry(js::now_ms()) else { return };
+        let delay = ((expiry - js::now_ms()).max(0.0) + 1.0).min(TIMER_LIMIT_MS);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        let weak = Arc::downgrade(self);
+        *timer = Some(runtime.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(delay as u64)).await;
+            if let Some(inner) = weak.upgrade() {
+                inner.schedule_mute_expiry();
+                inner.emit_changed();
+            }
+        }));
+    }
+
+    fn initialize_connection_states(&self) {
+        let ids: Vec<(String, bool)> = lock(&self.store).servers.iter().map(|server| (server.id().to_string(), server.is_webrtc())).collect();
+        let mut connections = lock(&self.connections);
+        for (id, webrtc) in ids {
+            if connections.state_for(&id).is_some() {
+                continue;
+            }
+            connections.set_state(&id, "offline");
+            if webrtc {
+                connections.start_checking_compatibility(&id);
+            }
+        }
+    }
+
+    fn parse_invite(&self, invite_url: &str) -> Outcome<invite::InvitePayload> {
+        let invite = invite::parse_invite_url(invite_url, &self.config.invites).map_err(Failure::plain)?;
+        if let Some(service) = &self.config.invites.self_hosted_api_origin
+            && urls::origin(&invite.api_url).as_deref() != Some(service.as_str())
+        {
+            return Err(Failure::text("error.remote.inviteOtherService"));
+        }
+        Ok(invite)
+    }
+
+    /// `#clearServerConnectionState(serverId)`.
+    fn clear_server_connection_state(&self, server_id: &str) {
+        self.forget_stream(server_id);
+        lock(&self.member_colors).remove(server_id);
+        lock(&self.connections).forget(server_id);
+        lock(&self.compatibility_requests).remove(server_id);
+        lock(&self.presence).remove(server_id);
+    }
+
+    /// `#forgetPictures(serverId)`: the saved pictures of the server (`<userData>/remote-pictures/<serverId>`).
+    fn forget_pictures(&self, server_id: &str) {
+        let Some(folder) = self.config.path.parent().map(|parent| parent.join("remote-pictures")) else { return };
+        let server = server_id.to_string();
+        let path = folder.join(crate::pictures::folder_name(&server));
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn_blocking(move || {
+                let _ = std::fs::remove_dir_all(path);
+            });
+        }
+    }
+
+    /// `#withMemberChatColors(serverId, snapshot)`.
+    fn with_member_chat_colors(&self, server_id: &str, mut snapshot: Value) -> Value {
+        if let Some(members) = snapshot.get_mut("members").and_then(Value::as_array_mut) {
+            let colored = self.with_member_colors(server_id, std::mem::take(members));
+            *members = colored;
+        }
+        snapshot
+    }
+
+    /// `withMemberChatColors(serverId, members)`.
+    pub(crate) fn with_member_colors(&self, server_id: &str, members: Vec<Value>) -> Vec<Value> {
+        let colors = lock(&self.member_colors);
+        let Some(colors) = colors.get(server_id) else { return members };
+        members
+            .into_iter()
+            .map(|mut member| {
+                let id = member.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                if let Value::Object(record) = &mut member {
+                    match colors.iter().find(|(member_id, _)| *member_id == id) {
+                        Some((_, color)) => js::set_key(record, "chatColor", color.clone()),
+                        None => {
+                            record.shift_remove("chatColor");
+                        }
+                    }
+                }
+                member
+            })
+            .collect()
+    }
+
+    /// `rememberChatColors(serverId, colors)`: the member part; `true` when the member colors changed.
+    pub(crate) fn remember_member_colors(&self, server_id: &str, members: Vec<(String, Value)>) -> bool {
+        let mut colors = lock(&self.member_colors);
+        let same = colors.get(server_id).is_some_and(|previous| {
+            previous.len() == members.len()
+                && members.iter().all(|(id, color)| previous.iter().any(|(known, value)| known == id && value == color))
+        });
+        colors.insert(server_id.to_string(), members);
+        !same
+    }
+
+    /// `#presence.accept(serverId, snapshot)`.
+    pub(crate) fn accept_presence(&self, server_id: &str, snapshot: Value) {
+        lock(&self.presence).insert(server_id.to_string(), snapshot.clone());
+        let colored = self.with_member_chat_colors(server_id, snapshot);
+        self.hub.publish("presence", &json!([server_id, colored]));
+    }
+
+    pub(crate) fn has_presence(&self, server_id: &str) -> bool {
+        lock(&self.presence).contains_key(server_id)
+    }
+
+    /// `#presence.markOffline(serverId)`.
+    pub(crate) fn mark_presence_offline(&self, server_id: &str) {
+        let Some(mut current) = lock(&self.presence).get(server_id).cloned() else { return };
+        if let Some(members) = current.get_mut("members").and_then(Value::as_array_mut) {
+            for member in members {
+                if let Value::Object(record) = member {
+                    record.insert("online".into(), json!(false));
+                    record.insert("typingAgentId".into(), Value::Null);
+                }
+            }
+        }
+        if let Value::Object(record) = &mut current {
+            record.insert("updatedAt".into(), json!(js::iso_string(js::now_ms())));
+        }
+        self.accept_presence(server_id, current);
+    }
+
+    /// `#syncFocusUse()`.
+    fn sync_focus_use(&self) {
+        let server_id = lock(&self.store).active_server_id.clone();
+        let focused = !self.stopping.load(Ordering::SeqCst)
+            && self.app_focused.load(Ordering::SeqCst)
+            && lock(&self.connections).state_for(&server_id) == Some("online")
+            && self.supports_capability(&server_id, FOCUS_USE_CAPABILITY);
+        self.set_focus_target(focused.then_some(server_id));
+    }
+
+    fn set_focus_target(&self, target: Option<String>) {
+        let mut focus = lock(&self.focus);
+        if focus.target == target {
+            return;
+        }
+        focus.target = target;
+        drop(focus);
+        self.schedule_focus_use();
+    }
+
+    fn schedule_focus_use(&self) {
+        let mut focus = lock(&self.focus);
+        if let Some(timer) = focus.timer.take() {
+            timer.abort();
+        }
+        let Some(server_id) = focus.target.clone() else { return };
+        let delay = focus.sent_at.get(&server_id).map_or(0.0, |last| (last + FOCUS_USE_INTERVAL_MS - js::now_ms()).max(0.0));
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        let Some(this) = self.self_arc() else { return };
+        focus.timer = Some(runtime.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(delay as u64)).await;
+            {
+                let mut focus = lock(&this.focus);
+                focus.timer = None;
+                focus.sent_at.insert(server_id.clone(), js::now_ms());
+            }
+            let ping = Arc::clone(&this);
+            let target = server_id.clone();
+            tokio::spawn(async move {
+                if ping.owned().is_ok() {
+                    let _ = ping.client_request(&target, "/v1/client/focus", &http::accept_empty(), RequestInit::post(json!({}))).await;
+                }
+            });
+            this.schedule_focus_use();
+        }));
+    }
+
+    /// The `Arc` of this manager (timers keep it while they wait).
+    fn self_arc(&self) -> Option<Arc<Self>> {
+        lock(&self.stream).this.as_ref().and_then(std::sync::Weak::upgrade)
+    }
+}
