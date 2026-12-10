@@ -217,9 +217,7 @@ impl Client {
                 }
                 result = &mut send, if !sent => {
                     sent = true;
-                    if let Err(failure) = result {
-                        return Err(failure);
-                    }
+                    result?;
                 }
                 () = &mut deadline => {
                     let reason = Failure::mcp(REQUEST_TIMEOUT, "Request timed out", Some(json!({ "timeout": timeout.as_millis() as u64 })));
@@ -330,11 +328,14 @@ fn on_message(inner: &Inner, transport: &Arc<dyn Transport>, message: Value) {
 pub(crate) mod tests {
     use super::*;
 
+    /// The server of a [`Scripted`] transport: the answer to each message, if any.
+    pub type Answerer = Box<dyn Fn(&Value) -> Option<Value> + Send + Sync>;
+
     /// A transport whose server answers from a function.
     pub struct Scripted {
         pub events: Mutex<Option<Events>>,
         pub sent: Mutex<Vec<Value>>,
-        pub answer: Box<dyn Fn(&Value) -> Option<Value> + Send + Sync>,
+        pub answer: Answerer,
     }
 
     impl Transport for Scripted {

@@ -54,7 +54,8 @@ const MCP_REMOTE_BRIDGES: [(&str, &str, &str); 6] = [
 ];
 
 /// `CATALOG_PIN_MOVES`: (name, earlier argument lists, current arguments).
-const CATALOG_PIN_MOVES: [(&str, &[&[&str]], &[&str]); 1] =
+type PinMove = (&'static str, &'static [&'static [&'static str]], &'static [&'static str]);
+const CATALOG_PIN_MOVES: [PinMove; 1] =
     [("apple-apps", &[&["-y", "mcp-icloud@2.1.3"]], &["-y", "mcp-icloud@2.1.4"])];
 
 fn bounded(value: &str, maximum: usize) -> bool {

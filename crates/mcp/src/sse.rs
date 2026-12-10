@@ -158,10 +158,8 @@ impl SseParser {
                     self.id = Some(value.to_owned());
                 }
             }
-            "retry" => {
-                if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) {
-                    out.push(SseItem::Retry(value.parse().unwrap_or(u64::MAX)));
-                }
+            "retry" if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) => {
+                out.push(SseItem::Retry(value.parse().unwrap_or(u64::MAX)));
             }
             _ => {}
         }

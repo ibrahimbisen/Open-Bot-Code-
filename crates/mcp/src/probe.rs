@@ -542,11 +542,10 @@ async fn probe_server(
         let active = Arc::clone(active);
         let seen = Arc::clone(&seen);
         async move {
-            let retry = match active.complete().await {
+            match active.complete().await {
                 Ok(()) => connect_and_count(resolved, timeout, Some(&active), &seen, env).await,
                 Err(failure) => Err(failure),
-            };
-            retry
+            }
         }
     };
     let started = Instant::now();
@@ -887,7 +886,7 @@ pub fn describe_mcp_error(error: &Failure, config: &McpServerConfig) -> String {
 }
 
 fn describe_mcp_error_text(error: &Failure, config: &McpServerConfig) -> String {
-    if let crate::Detail::Timeout(ms) = error.detail
+    if let crate::Detail::Timeout(ms) = *error.detail
         && error.is("McpTimeout")
     {
         return text_with(
@@ -898,7 +897,7 @@ fn describe_mcp_error_text(error: &Failure, config: &McpServerConfig) -> String 
     if error.is("UnauthorizedError") {
         return text("error.backend.mcpSignInNotAccepted");
     }
-    if let crate::Detail::Exit { output, cut } = &error.detail
+    if let crate::Detail::Exit { output, cut } = &*error.detail
         && error.is("McpServerExit")
     {
         if is_package_download_failure(output) {

@@ -605,7 +605,7 @@ fn is_program_path(detail: &str) -> bool {
     let command = detail
         .strip_prefix("Command not found: ")
         .filter(|command| !command.is_empty() && !command.contains('\n'))
-        .map(|command| codebot_runtime::js_text::js_trim(command))
+        .map(codebot_runtime::js_text::js_trim)
         .unwrap_or_default();
     command.starts_with('~') || crate::js::is_absolute(command)
 }

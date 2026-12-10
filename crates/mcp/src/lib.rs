@@ -72,7 +72,8 @@ pub struct Failure {
     pub message: String,
     pub code: Option<Code>,
     pub cause: Option<Box<Failure>>,
-    pub detail: Detail,
+    /// Boxed: a `Failure` stays small (`clippy::result_large_err`).
+    pub detail: Box<Detail>,
 }
 
 impl std::fmt::Display for Failure {
@@ -91,7 +92,7 @@ impl Failure {
 
     /// An error of a class with its own name.
     pub fn of(class: &'static str, name: &str, message: impl Into<String>) -> Self {
-        Self { class, name: name.to_owned(), message: message.into(), code: None, cause: None, detail: Detail::None }
+        Self { class, name: name.to_owned(), message: message.into(), code: None, cause: None, detail: Box::default() }
     }
 
     /// `new TypeError(message)`.
@@ -103,7 +104,7 @@ impl Failure {
     pub fn mcp(code: i64, message: &str, data: Option<serde_json::Value>) -> Self {
         Self {
             code: Some(Code::Number(code as f64)),
-            detail: data.map_or(Detail::None, Detail::Data),
+            detail: Box::new(data.map_or(Detail::None, Detail::Data)),
             ..Self::of("McpError", "McpError", format!("MCP error {code}: {message}"))
         }
     }
@@ -137,7 +138,7 @@ impl Failure {
     }
 
     pub fn with_detail(mut self, detail: Detail) -> Self {
-        self.detail = detail;
+        self.detail = Box::new(detail);
         self
     }
 

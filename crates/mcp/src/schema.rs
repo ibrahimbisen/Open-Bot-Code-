@@ -86,7 +86,7 @@ fn prefixed(issues: Vec<Value>, key: Value) -> Vec<Value> {
 /// `atob(value)` succeeds: base64 letters, `=` only at the end, whitespace ignored, a length that is not 1 mod 4.
 fn reads_as_base64(value: &str) -> bool {
     let cleaned: String = value.chars().filter(|c| !matches!(c, ' ' | '\t' | '\n' | '\x0c' | '\r')).collect();
-    let trimmed = if cleaned.len() % 4 == 0 {
+    let trimmed = if cleaned.len().is_multiple_of(4) {
         cleaned.strip_suffix("==").or_else(|| cleaned.strip_suffix('=')).unwrap_or(&cleaned)
     } else {
         &cleaned
