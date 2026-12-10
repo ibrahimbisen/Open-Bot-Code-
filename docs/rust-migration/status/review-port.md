@@ -21,6 +21,7 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
 | RP-015 | low | CATALOG-B | `agent-import:apply`, `agent-import:apply-hermes` (Windows; group not wired yet) | `crates/app-catalog/src/import/archive.rs:557` | `crates/app-catalog/tests/qa_review_import.rs` `rp015_a_second_copy_keeps_its_folder_and_name_style` (fails on Windows only). Fixed 2026-12-10 03:00 (CATALOG-B): `extname` splits at `std::path::is_separator`; `#[ignore]` removed, passes here (the Windows case needs a Windows run) |
 | RP-016 | high | RT-WIRE3, CORE3 (no `install_agents` in the app core); rows of CATALOG, WF-PORT, PREFS | every TAURI row that uses `services.agents()` (projects, custom agents, templates, leftover, CRM events, import) | `crates/app-services/src/agents.rs` not-ready defaults; no non-test `install_agents` call in `crates/core` | `crates/core/tests/qa_review_agent_service.rs` `rp016_a_project_agent_can_be_made` (compile and failure NOT yet confirmed: other crates did not build at 03:05). Recheck 03:48: still open by code read: every `install_agents` call is in a test (`agent_groups/mcp_servers.rs:772`, `routines.rs:242`, `prefs/tests.rs`, `local-server/src/working.rs:97` test); `codebot-agent-host` is not a dependency of `crates/core` or `crates/tauri-shell`. Test run at 03:48 not possible: `codebot-core` lib does not compile (AUTH-B working tree, `channels/cloud_sync.rs:49` `on_secret`) |
 | RP-017 | high | CONN (vault, Bitwarden, password managers), CATALOG (custom agents, CRM key), SRV2 (event webhook secrets), WF-PORT (routine feed token), VOICE (voice API key), AUTH-B (cloud sync password); since 03:48 MSG3 (messaging bot tokens) | secret redaction of the flipped ports | e.g. `crates/connectors/src/vault/service.rs:531` (`load`), `crates/app-catalog/src/custom_agents` (save) | `crates/app-catalog/tests/qa_review_secrets.rs` `rp017_custom_agent_environment_values_are_redacted` (confirmed failing 03:04); `crates/connectors/tests/qa_review_vault.rs` `rp017_saved_vault_secrets_are_redacted` (compile NOT yet confirmed: connectors did not build). Recheck 03:48: the process-wide registry exists (`codebot_runtime::redaction::register_secret_value`, `redact_text` read `process_registry()`, `redaction.rs:640`-`:660`). Done in the working tree, uncommitted: WF-PORT routine feed token (`routine_feed/server.rs:278`, in `#open`, as `routine-feed-server.ts:155`); VOICE API key (`voice/src/prefs.rs` `load` and `set`, as `voice-api-key-store.ts:44`, `:66`; wired in `core/src/channels/voice.rs:92`); AUTH-B cloud sync is in progress (`channels/cloud_sync.rs:49`, does not compile yet). Still missing (no `register_secret` call): CONN vault, Bitwarden, password managers (Proton); CATALOG custom agent env values, CRM Stripe key; SRV2 event webhook secrets (`crates/host`). Also in Electron and not in this list before: `local-servers.ts:587`, `:644` (machine token, secret; WS `localServers`), `automation-server.ts:151`, `ingress-queue-key.ts:27`, `messaging-credential-store.ts:25` (messaging-app registers: check), `voice-server-service.ts:195` (covered by the VOICE sink if the server uses it) |
+| RP-018 | high (security, once the agent channels run) | AGENT-ENGINES (read the source), RT-WIRE3 (pass it) | the agent host's sandbox and lock (`agent:*` turns, `background-processes`, failover) | `agent-host/src/engine_routes/workspace.rs:67` (`project_context` is always `None`); also `providers/failover.rs:11`, `workspace_files.rs:11`, `engine_routes/boot.rs:64` | none yet: the host has no way to set a project source; the fix adds one and its test |
 
 ### RP-001: a page chooses the explorer's root folders (read, write, rename, trash of any file)
 
@@ -292,6 +293,26 @@ always answers `restart: "not-running"`; `leftover:start-job` fails; CRM and lef
 Projects' `reconcile` is safe (it waits for `agents_loaded`). Fix: install the agent host in the core, or keep these
 rows PORT. Next session: run the test first (it was not built yet).
 
+### RP-018: an agent in a locked project runs without the project's folder lock (2026-12-10 04:05)
+
+Electron: `agentLockLevel` (`src/backend/lock/lock-level.ts:14`) takes the project's `accessLevel` (`strict`, `normal`,
+`edit`) before the agent's own access, so an agent with full access in a `strict` project is locked; the sandbox
+(`workspace-sandbox.ts:34`-`:75`) also uses the project workspace as the working folder, adds the project folders, and
+leaves the shared folder out of the writable roots when the lock holds. The source is `setAgentProjectContextSource`,
+set when the projects start.
+
+Tauri: the agent host never asks for a project (`engine_routes/workspace.rs:67` returns `None`; the module text calls
+it a known difference until RT-WIRE3's projectContext part). `agent-host` does not depend on `workspace-app`, so the
+shared `codebot_workspace_app::ports::ProjectContexts` that WF-PORT now sets (W-12) does not reach it. Result, once
+RT-WIRE3's working tree installs the host in the core (`core/src/channels/agent.rs:105`): an agent with full access in
+a `strict`, `normal` or `edit` project runs with lock level `open` (no folder lock, shared folder writable, no
+excluded folders), in the agent's own folder instead of the project's, without the project's folders. Projects are
+already live in Tauri (`projects:*` registered). Fix: RT-WIRE3 passes the shared `ProjectContexts` (or a
+`Fn(agent_id) -> Option<Value>`) in `AgentHostConfig`; AGENT-ENGINES reads it in `project_context` and the three other
+places, with a test: an agent with full access in a `strict` project gets `lockLevel` `strict`, no shared root in
+the writable roots, and the project workspace as working folder. The `agent:*` rows are already TAURI; RP-016's fix (RT-WIRE3's working
+tree) makes them live, so this fix should land with it or before it.
+
 ### RP-017: the flipped ports do not register their secrets for redaction (2026-12-10 03:05)
 
 Electron calls `registerSecretValue(s)` for: vault items (`vault-service.ts` `registerSecrets` after load and every
@@ -536,6 +557,20 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:03 `e29da5709` (AGENT-ATTN, MCP gateway without sign-ins): `redact`/`redact_for_agent`
+  (`mcp/src/gateway.rs:566`, `:571`) = `mcp-gateway.ts:651`/`:655` (server secret values, then the process
+  registry's `redactText`/`redactSecrets`); `register_mcp_secret_values` is called where TS calls it
+  (`store.rs:350` = `mcp-server-store.ts:354`). Recorder and replay use `127.0.0.1` mocks only
+  (`mcp.example.com` is a mock argument, never reached).
+- 2026-12-10 04:03 Team API auth (`crates/team/src/auth.rs`, committed `6c72e444e`): `bearer_token` = the TS regex
+  (`request-helpers.ts:227`), `agent_access_level` = `agent-access-store.ts:38` (owners and admins manage, creator
+  manages, best of everyone and roles), `require_agent_level` = `request-helpers.ts:278` (404 for an unseen agent,
+  403 texts by required level), the sign-in limiter = `team-api-server.ts:1753` (5 in 15 min, capacity refusal only
+  for a new key); the 9 `error.team.*` texts equal `packages/i18n/src/messages/en/error/team.ts`. The Team API
+  server itself (`crates/team/src/server.rs`) is not committed yet.
+- 04:03 provider use file (`provider-admin/src/admin.rs:75` `read_provider_use`, read by RT-WIRE3's agent host):
+  same decode as `provider-use-settings-store.ts:13` (version 1, `off` without `acp`, any bad item drops the file,
+  `installed` filtered to the 13 `MANAGED_RUNTIME_PROVIDERS`, a non-list `installed` drops the file).
 - 2026-12-10 04:00 migration safety (`crates/migrate`, committed): every write is inside `<data>/migration/`
   (journal, report, renderer exports `renderer.rs:111`/`:197`/`:294` with fixed names `NN.bin`, snapshot
   `electron-snapshot`); the only renames are a damaged journal (`engine.rs:229`, kept as `.damaged-<ms>`) and the
