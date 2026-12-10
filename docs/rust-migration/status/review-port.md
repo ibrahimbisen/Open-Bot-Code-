@@ -8,28 +8,26 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 05:03)
+## Handoff (REVIEW-PORT, 2026-12-10 05:12)
 
 - Fixed this hour: RP-003 (shell `windows::` 5 passed), RP-021 (`1b07fa0ba`, test passes without `#[ignore]`).
+  RP-013 (a) passes (PREFS `ba4bbf744`); its `#[ignore]` is removed (committed).
 - New: RP-023 (medium, SHELL-FEAT: a run-time `CODEBOT_UPDATER_PUBKEY` replaces the built-in update key in a packaged
   app). RP-022 raised to high (turns run in the core since RT-WIRE3 `173c49d49`; turn engines still use a private
   redactor).
-- Open: RP-005, RP-006 (Windows run), RP-009, RP-013 (PREFS part committed `ba4bbf744`; explorer `routes_remote` and
-  WF-PORT `workflows/remote.rs` still uncommitted; (c) recount pending), RP-014/RP-015 (Windows run), RP-016 (host
-  starts at the first renderer agent call), RP-017 (MSG3 private redactor `messaging-app/src/app.rs:116` while the
-  group is live; CATALOG part committed `2bc230a70`, test run pending; CONN Bitwarden staged, 4 places left), RP-018,
-  RP-019, RP-020 (low), RP-022, RP-023.
+- Still failing in runs at 05:05-05:09: RP-013 (c) 66 rows (`rp013-5.log`), RP-016 (`core-qa-3.log`; question: does the
+  headless local server child ever start its agent service?), RP-009 (`crm-qa-1.log`), RP-017 MSG3 (`msg-qa-2.log`).
+- Open: RP-005, RP-006 (Windows run), RP-013 (b) (waits for WS/WF-PORT/CONN commits), RP-014/RP-015 (Windows run),
+  RP-017 (also CONN Bitwarden staged, 4 places left; CATALOG part committed `2bc230a70`, run `catalog-secrets-1.log`
+  pending), RP-018, RP-019, RP-020 (low), RP-022, RP-023.
 - Security, needs a user decision: W-17 (renderer file paths: import/upload, outside previews, folder grants, browser
   drops, external-link app path; TS and Rust alike; plus the test-only `spike_report` write, CORE3; proposal: opaque
   ids from main-side dialogs and drops; by code read only, no test).
-- Test safety: W-14 (key store part open; latent `HOME` part answered by RT-WIRE3), W-15 (guarded by QA-E2E), W-16
-  (now also instance transfer export and file opening), W-18 (a test-mode shell run downloads Bun from npm; PROV-ADMIN,
-  CORE3), W-19 (low, debug CORS origin, committed unchanged).
-- Running (all waiting for a cargo lane): `msg-qa-2.log` (RP-017 MSG3), `catalog-secrets-1.log` (RP-017 CATALOG),
-  `core-qa-3.log` (RP-016, RP-009), `rp013-5.log` (RP-013 a/b/c; `rp013-3`/`-4` stopped on other streams' mid-edit
-  crates: `codebot-servers` `pictures`, `codebot-host` `api_events`).
-- Next: the four results above; SRV2's `api_events.rs` when committed; the `git log` review every ~45 minutes (last:
-  05:02).
+- Test safety: W-14 (key store part open; `HOME` part answered by RT-WIRE3), W-15 (guarded by QA-E2E), W-16 (also
+  instance transfer export and file opening), W-18 (a test-mode shell run downloads Bun from npm; PROV-ADMIN, CORE3),
+  W-19 (low, debug CORS origin).
+- Next: `catalog-secrets-1.log` (RP-017 CATALOG); RP-013 (b) when WS/WF-PORT/CONN commit; the `git log` review every
+  ~45 minutes (last: 05:09).
 - Logs: `$OBC/logs/review-port/`.
 
 ## Open
