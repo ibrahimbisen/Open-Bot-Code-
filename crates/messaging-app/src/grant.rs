@@ -128,13 +128,15 @@ impl GrantKey {
 /// `contentKey`: ECDH, then HKDF-SHA256 (salt: the ephemeral public key; info: the kind) to an AES-256-GCM key.
 fn content_key(kind: GrantKind, private: &PrivateKey, public: &[u8]) -> Result<LessSafeKey, GrantError> {
     let peer = UnparsedPublicKey::new(&ECDH_P256, public);
-    agree(private, &peer, failed("The key agreement failed."), |shared| {
-        let okm = Salt::new(HKDF_SHA256, public)
-            .extract(shared)
-            .expand(&[kind.info.as_bytes()], &AES_256_GCM)
-            .map_err(|_| failed("The key could not be derived."))?;
-        Ok(LessSafeKey::new(UnboundKey::from(okm)))
-    })
+    agree(private, &peer, failed("The key agreement failed."), |shared| derive(kind, public, shared))
+}
+
+/// HKDF-SHA256 of the shared secret (salt: the ephemeral public key; info: the kind) to an AES-256-GCM key.
+fn derive(kind: GrantKind, salt: &[u8], shared: &[u8]) -> Result<LessSafeKey, GrantError> {
+    let info = [kind.info.as_bytes()];
+    let prk = Salt::new(HKDF_SHA256, salt).extract(shared);
+    let okm = prk.expand(&info, &AES_256_GCM).map_err(|_| failed("The key could not be derived."))?;
+    Ok(LessSafeKey::new(UnboundKey::from(okm)))
 }
 
 /// `sealHostGrant`: seals `grant` to the host's public key (base64url, 65 raw bytes) for `nonce`.
@@ -145,11 +147,7 @@ pub fn seal(kind: GrantKind, host_public_key: &str, nonce: &str, grant: &Value) 
     // The recipient is parsed with the agreement (the ephemeral half is the private side here).
     let peer = UnparsedPublicKey::new(&ECDH_P256, recipient.as_slice());
     let key = agree(&ephemeral, &peer, failed("The key agreement failed."), |shared| {
-        let okm = Salt::new(HKDF_SHA256, ephemeral_public.as_ref())
-            .extract(shared)
-            .expand(&[kind.info.as_bytes()], &AES_256_GCM)
-            .map_err(|_| failed("The key could not be derived."))?;
-        Ok(LessSafeKey::new(UnboundKey::from(okm)))
+        derive(kind, ephemeral_public.as_ref(), shared)
     })?;
     let mut iv = [0u8; 12];
     aws_lc_rs::rand::fill(&mut iv).map_err(|_| failed("No random bytes."))?;

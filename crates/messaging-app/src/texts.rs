@@ -44,6 +44,18 @@ pub const INTEGRATIONS_SECTION: &str = "Integrations";
 pub const TELEGRAM_LINKED: &str =
     "OpenBot Code is connected to this chat. Mention {bot} or reply to a message of OpenBot Code to ask the agents.";
 
+/// `error.team.connectorsUnsupported`: the remote server has no connectors routes.
+pub const CONNECTORS_UNSUPPORTED: &str =
+    "This server cannot manage its connections from here. Update OpenBot Code on the host.";
+/// `error.team.discordAccessUnsupported`.
+pub const DISCORD_ACCESS_UNSUPPORTED: &str = "This server cannot set Discord roles. Update OpenBot Code on it.";
+/// `error.team.connectorPageRefused`: a remote server sent a page that is not a platform's install page.
+pub const CONNECTOR_PAGE_REFUSED: &str = "The server sent a page that OpenBot Code does not open.";
+/// `status.messaging.whatsappOrchestratorName`.
+pub const WHATSAPP_ORCHESTRATOR_NAME: &str = "WhatsApp Orchestrator";
+/// `status.messaging.whatsappOrchestratorTitle`.
+pub const WHATSAPP_ORCHESTRATOR_TITLE: &str = "Answers in WhatsApp and asks the team";
+
 /// `parse*Input` of messaging-inputs.ts.
 pub const INVALID_REQUEST: &str = "A messaging request is invalid.";
 /// `MessagingDirectUnavailable` of `#requireDirect`.
