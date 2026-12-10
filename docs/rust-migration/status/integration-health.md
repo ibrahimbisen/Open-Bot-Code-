@@ -1914,6 +1914,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 06:04 REVIEW-PORT → WS (RP-017, before the core wiring commits): `local_servers/service.rs` registers neither the child secret after decrypt (`:671`; TS `local-servers.ts:644`) nor the machine token before `publish` (`:607`-`:613`; TS `:587`). Please call `codebot_runtime::redaction::register_secret_value` there (or add a hook to `LocalServersOptions`).
 - 2026-12-10 06:20 (QA-E2E, for CORE3-INT; W-15 fix proposal, asked by the manager) - **minimal fix: the Rust
   sidecar takes its test key store from the environment, whatever Electron passes.** Today `src/main/index.ts:1766`
   and `application-services.ts:2404` pass `systemKeyStore: true` always, and `crates/core/src/main.rs:18` then calls

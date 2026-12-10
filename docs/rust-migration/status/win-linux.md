@@ -8,7 +8,7 @@ can only type-check (`cargo check --target`), and CI runs only after the user pu
 
 Done:
 - rustup targets `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` are installed (`rustup target add` worked).
-- Full workspace type-check for both targets (`--all-targets`, all 39 crates). Errors filed to their owners in
+- Full workspace type-check for both targets (`--all-targets`, all workspace crates (39 at the first run; `team-webrtc` is new)). Errors filed to their owners in
   `integration-health.md` (WIN-LINUX entries, 2026-12-10). No crate without a stream had an error, so WIN-LINUX
   changed no Rust code.
 - CI: `rust.yml`, `rust-contracts.yml` and `rust-shell-package.yml` changed (commits 6d0eb376f, 28669d5ad and
@@ -43,6 +43,11 @@ Checked on 2026-12-10 against the shared tree (`cargo check --workspace --all-ta
 | `codebot-app-catalog` | error: `custom_agents/command.rs:110` (CATALOG) | clean |
 | `codebot-mcp` | test error: `shapes.rs:472/497` unix permissions (AGENT-ATTN) | clean |
 | `codebot-tauri-shell` | error: `features/crash_note.rs:112` `WriteFile` needs feature `Win32_System_IO` (CORE3 + SHELL-FEAT); build script: `icons/icon.ico` missing (CORE3) | clean (`features/protocols.rs:257` failed mid-edit, fixed by its owner since; not platform) |
+
+Rechecks: Windows at about 04:55 (`check-windows-5`): the filed Windows errors are all still open; nothing new is
+Windows-only. Linux at about 05:15 (`check-linux-3`): no Linux-only error. The errors in that run (browser
+`app/sessions.rs:229`, claude `agent/mod.rs`, host `api_routes/agent_view.rs:132`, workflow-app `db.rs:60`, the new
+crate `team-webrtc`) have no `cfg` around them and are edits in progress on every OS.
 
 Not platform errors: `tauri-shell/src/features/protocols.rs:257` (a `match` of `Option` arms with an `Answer`
 fallback) and `agent-host/tests/lifecycle.rs:88` (`removal::agent_browser_session_key` missing) have no `cfg` around
@@ -125,15 +130,52 @@ Things to know before the first push:
 
 Not verified: no workflow ran. The YAML parses (`yaml` package); `actionlint` is not installed here.
 
+## Review of the Windows and Linux branches against Electron (2026-12-10, code reading)
+
+Filed in `integration-health.md` (WIN-LINUX, "review of Windows/Linux behaviour"):
+- The shell is a console program on Windows (no `windows_subsystem = "windows"` in `tauri-shell/src/main.rs`): a
+  console window opens next to the app (CORE3).
+- Child programs without CREATE_NO_WINDOW where Electron passes `windowsHide: true`: stdio MCP servers
+  (`mcp/src/stdio.rs:135`), the MCP probe's `taskkill` (`mcp/src/probe.rs:369`), CLI version reads
+  (`agent-host/src/providers/cli.rs:446`), `bw` (`services/src/bitwarden.rs:77`), the PowerShell font list
+  (`core/src/channels/app/fonts.rs:49`) and `ipconfig` for the Tailscale check (`core/src/channels/app/network.rs:31`,
+  Electron reads the interfaces without a program).
+- Packaging: the Tauri bundle has none of Electron's Windows/Linux extra resources (remote desktop runtime and
+  service, cua-driver, the AppArmor profile, the hosting scripts).
+
+Checked and matching Electron: data folder paths (`codebot_migrate::paths`), single instance per data folder (named
+pipe / socket in `$XDG_RUNTIME_DIR`), `codebot://` registration (Linux always, Windows packaged only; Linux through the
+AppImage desktop entry), launch at login (Windows `Run` + `StartupApproved`, Linux autostart entry), `.cmd`/`.bat`
+CLIs through `ComSpec`, process trees killed with System32 `taskkill /T /F` (providers, claude, browser with a job
+object), Windows notifications app id. Not reviewed yet: secret storage end to end (DPAPI `Local State`, Secret
+Service/KWallet in `os/src/safe_storage`), tray menus on Linux (AppIndicator), the Windows/Linux paths of the voice
+runtime and of `browser` engine lookup.
+
+## What only a real Windows or Linux run can prove (in order)
+
+1. The app starts and shows its window: WebView2 on Windows (runtime present, user data folder), WebKitGTK 4.1 on
+   Linux (X11 and Wayland, the WebKitGTK sandbox under Ubuntu's AppArmor user-namespace rule).
+2. No console windows: the GUI subsystem fix, then each child program (MCP servers, CLIs, helpers).
+3. Data: the Electron folder is found and migrated (`%APPDATA%\CodeBot`, `~/.config/CodeBot`), secrets decrypt
+   (DPAPI + `Local State` on Windows; Secret Service or KWallet on Linux, and the "basic" fallback with no keyring).
+4. Agents: provider CLIs found on PATH and in the npm/pnpm/bun folders, `.cmd` launchers, stop and kill of process
+   trees (job object / `taskkill /T`), the login shell environment on Linux.
+5. Single instance and `codebot://` links: a second start hands over, a link click starts or reaches the app
+   (registry on Windows, `xdg-mime` / desktop entry on Linux).
+6. Tray, notifications (Windows toast app id, Linux D-Bus), launch at login, power events (sleep, wake, shutdown).
+7. Installers: NSIS per-user install and uninstall, AppImage (desktop entry, update path), deb dependencies.
+8. Voice runtime (sherpa-onnx libraries load, `$ORIGIN` on Linux), the agents' browser (Chrome/Edge lookup on Windows,
+   Chrome/Chromium on Linux), and the Windows-only remote desktop pieces once they are packaged.
+
 ## Remaining Windows and Linux work, in order
 
-1. Windows compile errors (filed 2026-12-10): AGENT-PROV `process_group`, CATALOG `where_exe`, AGENT-ATTN mcp test,
-   AGENT-MAILBOX test, CORE3 `icon.ico` + `Win32_System_IO`. Then recheck `codebot-tauri-shell` for Windows: more
-   errors can hide behind the import error.
-2. Windows-only warnings (filed): `POLL_MS`, `STOP_GRACE`, test imports in catalog, providers, services, remote;
+1. Windows compile errors (filed 2026-12-10, still open at the 05:00 recheck): AGENT-PROV `process_group`, CATALOG
+   `where_exe`, AGENT-ATTN mcp test, AGENT-MAILBOX test, CORE3 `icon.ico` + `Win32_System_IO`. Then recheck
+   `codebot-tauri-shell` for Windows: more errors can hide behind the import error.
+2. CORE3: the GUI subsystem attribute; then the CREATE_NO_WINDOW fixes by their owners (list above).
+3. Windows-only warnings (filed): `POLL_MS`, `STOP_GRACE`, test imports in catalog, providers, services, remote;
    `linux_desktop.rs` `hidden`; Linux-only `test_compat.rs` `json`.
-3. First CI run: fix the Windows and Linux test failures; then drop `experimental`.
-4. Installers from `rust-shell-package.yml` on Windows and Linux.
-5. Real app runs on Windows and Linux (windows, tray, deep links, key store, notifications, single instance, voice
-   runtime, browser engine lookup).
-6. Signing for Windows; Linux packages; Velm on Linux.
+4. First CI run: fix the Windows and Linux test failures; then drop `experimental`.
+5. Packaging: Windows/Linux extra resources in the Tauri bundle; installers from `rust-shell-package.yml`.
+6. The real-run list above.
+7. Signing for Windows; Linux packages in the release; Velm on Linux.
