@@ -26,6 +26,40 @@ impl AgentService for AgentHost {
         self.instructions().saving(agent_id, text)
     }
 
+    // ---------- storage and exports (STORAGE: `maintenance:export-*`, `storage:*`) ----------
+
+    /// `readConversation(agentId)` (`ConversationReader.read`).
+    async fn read_conversation(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        let agent_id = agent_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::conversation::read(&host, &agent_id) }).await?)
+    }
+
+    /// `listQueue(agentId)` (`mailboxSync.queueSnapshot`).
+    async fn list_queue(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        let agent_id = agent_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { Ok(crate::mailbox::channels::list_queue(&host, &agent_id)) }).await?)
+    }
+
+    /// The mailbox's `listExportAttachments()`.
+    async fn list_export_attachments(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move {
+            Ok(host.mailbox().list_export_attachments(crate::mailbox::Io::Spawn).await)
+        })
+        .await?)
+    }
+
+    /// The mailbox's `listStoredFiles()`.
+    async fn list_stored_files(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { Ok(host.mailbox().with(|m| m.list_stored_files())) }).await?)
+    }
+
+    /// The mailbox's `deleteStoredFile(fileId)`.
+    async fn delete_stored_file(&self, file_id: &str) -> Result<(), ServiceError> {
+        let file_id = file_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { host.mailbox().delete_stored_file(&file_id, crate::mailbox::Io::Spawn).await })
+            .await?)
+    }
+
     // ---------- start (BOOT) ----------
 
     /// `setPreferredProvider(provider, model)`: `#providers.setPreferredProvider(provider, #initialized, model)`.
