@@ -16,6 +16,7 @@
     backdropsKept: 0,
     backdropFailures: 0,
     alreadySeeded: false,
+    localSeeded: false,
   };
   const internals = window.__TAURI_INTERNALS__;
   const invoke = (command, args) =>
@@ -28,28 +29,37 @@
   } catch {
     storage = null;
   }
-  if (!localDone && storage) {
+  const seedLocal = () => {
     if (storage.getItem(mark) === migrationId) {
       report.alreadySeeded = true;
-    } else {
-      for (const [key, value] of items) {
-        try {
-          if (storage.getItem(key) === null) {
-            storage.setItem(key, value);
-            report.added += 1;
-          } else {
-            report.kept += 1;
-          }
-        } catch {
-          report.failed += 1;
-          report.failedKeys.push(key);
-        }
-      }
+      report.localSeeded = true;
+      return;
+    }
+    for (const [key, value] of items) {
       try {
-        storage.setItem(mark, migrationId);
+        if (storage.getItem(key) === null) {
+          storage.setItem(key, value);
+          report.added += 1;
+        } else {
+          report.kept += 1;
+        }
       } catch {
         report.failed += 1;
+        report.failedKeys.push(key);
       }
+    }
+    try {
+      storage.setItem(mark, migrationId);
+      report.localSeeded = true;
+    } catch {
+      report.failed += 1;
+    }
+  };
+  if (!localDone && storage) {
+    try {
+      seedLocal();
+    } catch {
+      report.localSeeded = false;
     }
   }
   const request = (value) =>

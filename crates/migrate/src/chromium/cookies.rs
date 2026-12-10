@@ -14,7 +14,8 @@ use sha2::{Digest, Sha256};
 const WINDOWS_TO_UNIX_SECONDS: i64 = 11_644_473_600;
 const DOMAIN_HASH_VERSION: i64 = 24;
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+/// One cookie. Its `Debug` text leaves the value out, so a log line never holds a sign-in.
+#[derive(Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cookie {
     pub name: String,
@@ -38,6 +39,26 @@ pub struct Cookie {
     /// A partitioned (CHIPS) cookie: its top-level site.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partition_key: Option<String>,
+}
+
+impl std::fmt::Debug for Cookie {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cookie")
+            .field("name", &self.name)
+            .field("value", &format_args!("<{} bytes>", self.value.len()))
+            .field("domain", &self.domain)
+            .field("host_only", &self.host_only)
+            .field("path", &self.path)
+            .field("secure", &self.secure)
+            .field("http_only", &self.http_only)
+            .field("same_site", &self.same_site)
+            .field("expires", &self.expires)
+            .field("priority", &self.priority)
+            .field("source_scheme", &self.source_scheme)
+            .field("source_port", &self.source_port)
+            .field("partition_key", &self.partition_key)
+            .finish()
+    }
 }
 
 impl std::fmt::Debug for CookieRead {
@@ -232,6 +253,9 @@ mod tests {
         assert_eq!(plain.expires, None);
         assert_eq!(plain.same_site, None);
         assert!(!dir.path().join("scratch").exists());
+        let text = format!("{read:?} {sid:?} {plain:?} {:?}", read.cookies);
+        assert!(!text.contains("abc") && !text.contains("plain-value"), "{text}");
+        assert!(text.contains("<3 bytes>") && text.contains("sid"), "{text}");
     }
 
     #[test]

@@ -16,6 +16,10 @@ pub struct DbCheck {
     /// Row count of each table (`sqlite_master` type `table`), by name.
     pub tables: BTreeMap<String, i64>,
     pub wal_bytes: u64,
+    /// The check did not run (the scratch copy could not be made, for example on a full disk); `quick_check` says
+    /// why. Nothing is known about the database then: it is not reported as damaged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skipped: bool,
 }
 
 impl DbCheck {
@@ -38,7 +42,7 @@ pub fn check(db: &Path, scratch: &Path) -> DbCheck {
 pub fn check_with(db: &Path, scratch: &Path, visit: &mut dyn FnMut(&Connection)) -> DbCheck {
     let _ = std::fs::remove_dir_all(scratch);
     if let Err(error) = std::fs::create_dir_all(scratch) {
-        return failed(format!("cannot make the scratch folder: {error}"));
+        return not_checked(format!("cannot make the scratch folder: {error}"));
     }
     let copy = scratch.join("check.db");
     let result = (|| {
@@ -56,7 +60,11 @@ pub fn check_with(db: &Path, scratch: &Path, visit: &mut dyn FnMut(&Connection))
         Ok::<_, String>(result)
     })();
     let _ = std::fs::remove_dir_all(scratch);
-    result.unwrap_or_else(failed)
+    result.unwrap_or_else(not_checked)
+}
+
+fn not_checked(reason: String) -> DbCheck {
+    DbCheck { quick_check: reason, skipped: true, ..DbCheck::default() }
 }
 
 fn failed(reason: String) -> DbCheck {
@@ -158,6 +166,20 @@ mod tests {
         std::fs::write(&db, bytes).unwrap();
         assert!(!check(&db, &dir.path().join("s")).ok());
         std::fs::write(dir.path().join("junk.db"), b"not a database at all, just text").unwrap();
-        assert!(!check(&dir.path().join("junk.db"), &dir.path().join("s")).ok());
+        let junk = check(&dir.path().join("junk.db"), &dir.path().join("s"));
+        assert!(!junk.ok() && !junk.skipped, "{junk:?}");
+    }
+
+    #[test]
+    fn a_database_that_cannot_be_copied_is_not_checked_and_not_called_damaged() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("codebot.db");
+        make(&db, 3);
+        std::fs::write(dir.path().join("scratch"), b"a file where the scratch folder goes").unwrap();
+        let result = check(&db, &dir.path().join("scratch").join("inner"));
+        assert!(result.skipped && !result.ok(), "{result:?}");
+        assert!(result.quick_check.starts_with("cannot make the scratch folder"), "{result:?}");
+        let gone = check(&dir.path().join("missing.db"), &dir.path().join("s2"));
+        assert!(gone.skipped && gone.quick_check.starts_with("cannot copy the database"), "{gone:?}");
     }
 }

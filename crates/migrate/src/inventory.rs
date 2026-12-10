@@ -144,9 +144,36 @@ const RUNTIMES: &[&str] = &["runtimes", "provider-runtimes"];
 const MANAGED_CLIS: &[&str] = &["bitwarden-cli", "1password-cli", "protonpass-cli"];
 const RUST_OWNED: &[&str] = &["codebot-rust-browser", "velm"];
 
+/// The folder of the data folders of the servers that run on this computer (`src/main/local-servers/`): each
+/// `local-servers/<id>/` is the Electron data folder of one server process (its own `codebot.db`, key file,
+/// `Local State` and Chromium folders), so its entries follow the same rules as the main folder.
+pub const LOCAL_SERVERS_DIR: &str = "local-servers";
+
 /// The category of an entry, from its path below the data folder.
 pub fn classify(rel: &RelPath) -> Category {
-    let mut parts = rel.as_str().split('/');
+    let text = rel.as_str();
+    if let Some(rest) = text.strip_prefix(LOCAL_SERVERS_DIR).and_then(|r| r.strip_prefix('/'))
+        && let Some((_id, inner)) = rest.split_once('/')
+    {
+        return match classify_parts(inner) {
+            Category::Migration => Category::AppState,
+            category => category,
+        };
+    }
+    classify_parts(text)
+}
+
+/// The data folder an entry belongs to: "" for the main folder, `local-servers/<id>` for a server's folder.
+pub fn data_root(rel: &RelPath) -> String {
+    let text = rel.as_str();
+    match text.strip_prefix(LOCAL_SERVERS_DIR).and_then(|r| r.strip_prefix('/')).and_then(|r| r.split_once('/')) {
+        Some((id, _)) => format!("{LOCAL_SERVERS_DIR}/{id}"),
+        None => String::new(),
+    }
+}
+
+fn classify_parts(path: &str) -> Category {
+    let mut parts = path.split('/');
     let first = parts.next().unwrap_or("");
     let second = parts.next();
     match first {
@@ -228,6 +255,23 @@ mod tests {
         assert_eq!(classify(&rel("runtimes/whisper-turbo-int8/model.onnx")), Category::Runtime);
         assert_eq!(classify(&rel("codebot-rust-browser/Default/Cookies")), Category::RustOwned);
         assert_eq!(classify(&rel("migration/state.json")), Category::Migration);
+    }
+
+    #[test]
+    fn a_server_data_folder_follows_the_same_rules() {
+        assert_eq!(classify(&rel("local-servers/s1/codebot.db")), Category::AppState);
+        assert_eq!(classify(&rel("local-servers/s1/secret-storage.key")), Category::Secret);
+        assert_eq!(classify(&rel("local-servers/s1/Local State")), Category::Secret);
+        assert_eq!(classify(&rel("local-servers/s1/Code Cache/js/index")), Category::Cache);
+        assert_eq!(classify(&rel("local-servers/s1/Local Storage/leveldb/000003.log")), Category::ChromiumProfile);
+        assert_eq!(classify(&rel("local-servers/s1/SingletonLock")), Category::Lock);
+        assert_eq!(classify(&rel("local-servers/s1/logs/main.log")), Category::Log);
+        assert_eq!(classify(&rel("local-servers/s1/migration/x")), Category::AppState);
+        assert_eq!(classify(&rel("local-servers/s1")), Category::AppState);
+        assert_eq!(classify(&rel("local-servers.json")), Category::AppState);
+        assert_eq!(data_root(&rel("local-servers/s1/codebot.db")), "local-servers/s1");
+        assert_eq!(data_root(&rel("local-servers/s1")), "");
+        assert_eq!(data_root(&rel("custom-agents.json")), "");
     }
 
     #[test]

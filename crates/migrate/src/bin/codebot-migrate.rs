@@ -4,7 +4,9 @@
 //! - `run [--user-data DIR] [--copy-to DIR] [--no-snapshot] [--keys system|none] [--origin ORIGIN]`: runs (or
 //!   resumes) the migration and prints the report.
 //! - `report [--data-folder DIR]`: prints the last report.
-//! - `restore-snapshot [--user-data DIR]`: puts the rollback snapshot back (the replaced files are kept).
+//! - `restore-snapshot [--user-data DIR] [--force]`: puts the rollback snapshot back (the replaced files are kept).
+//!   Refused while the Electron app or the new app runs, and for an incomplete snapshot unless `--force` (then the
+//!   files of a database with a missing part stay as they are).
 //! - `seed-script [--data-folder DIR] --origin ORIGIN`: prints the renderer seed script of the last run (for
 //!   checks; `--origin` is the new app's origin here).
 //!
@@ -16,7 +18,7 @@ use codebot_migrate::engine::{self, KeySource, Mode, Options, Outcome};
 use codebot_migrate::paths::{self, Env, Os};
 
 fn usage() -> ExitCode {
-    eprintln!("usage: codebot-migrate plan|run|report|restore-snapshot|seed-script [--user-data DIR] [--copy-to DIR] [--no-snapshot] [--keys system|none] [--origin ORIGIN] [--data-folder DIR]");
+    eprintln!("usage: codebot-migrate plan|run|report|restore-snapshot|seed-script [--user-data DIR] [--copy-to DIR] [--no-snapshot] [--keys system|none] [--origin ORIGIN] [--data-folder DIR] [--force]");
     ExitCode::from(2)
 }
 
@@ -27,6 +29,7 @@ fn main() -> ExitCode {
     let mut copy_to: Option<PathBuf> = None;
     let mut data_folder: Option<PathBuf> = None;
     let mut snapshot = true;
+    let mut force = false;
     let mut keys = "system".to_owned();
     let mut origin = paths::ELECTRON_RENDERER_ORIGIN.to_owned();
     while let Some(flag) = args.next() {
@@ -36,6 +39,7 @@ fn main() -> ExitCode {
             "--copy-to" => copy_to = value().map(PathBuf::from),
             "--data-folder" => data_folder = value().map(PathBuf::from),
             "--no-snapshot" => snapshot = false,
+            "--force" => force = true,
             "--keys" => keys = value().unwrap_or_default(),
             "--origin" => origin = value().unwrap_or_default(),
             _ => return usage(),
@@ -115,7 +119,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        "restore-snapshot" => match engine::restore_snapshot(&user_data) {
+        "restore-snapshot" => match engine::restore_snapshot_with(&user_data, engine::RestoreOptions { allow_partial: force }) {
             Ok(done) => {
                 println!("{}", serde_json::to_string_pretty(&done).unwrap_or_default());
                 if done.failed.is_empty() { ExitCode::SUCCESS } else { ExitCode::from(1) }

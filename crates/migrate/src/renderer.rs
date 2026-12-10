@@ -274,10 +274,22 @@ pub struct SeedReport {
     pub backdrop_failures: u32,
     #[serde(default)]
     pub already_seeded: bool,
+    /// The script reached localStorage and set its mark (false when the webview gave no localStorage).
+    #[serde(default)]
+    pub local_seeded: bool,
+}
+
+impl SeedReport {
+    /// True when this report shows that the localStorage values were written (or were there already). A report of
+    /// a window without localStorage (all counts zero) does not count, so a later window seeds them.
+    pub fn local_done(&self) -> bool {
+        self.local_seeded || self.already_seeded || self.added + self.kept + self.failed > 0
+    }
 }
 
 /// Records the report of the seed script (`migration_renderer_seeded`). The backdrops count as done only when none
-/// failed; the localStorage part is done once the script has run (its mark stops a second run).
+/// failed; the localStorage part is done once the script has written it ([`SeedReport::local_done`]; its mark
+/// stops a second run).
 pub fn confirm_seed(migration_dir: &Path, report: &SeedReport) -> Result<(), String> {
     let path = renderer_dir(migration_dir).join(SEED_RECORD);
     let mut history: Vec<SeedReport> = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -295,7 +307,7 @@ fn seed_history(migration_dir: &Path) -> Vec<SeedReport> {
 /// webview (for example `tauri://localhost`, `http://tauri.localhost`): on any other page the script does nothing.
 pub fn seed_script(migration_dir: &Path, migration_id: &str, origins: &[&str]) -> Option<String> {
     let history = seed_history(migration_dir);
-    let local_done = history.iter().any(|r| r.id == migration_id);
+    let local_done = history.iter().any(|r| r.id == migration_id && r.local_done());
     let backdrops_done = history.iter().any(|r| r.id == migration_id && r.backdrop_failures == 0);
     let items = if local_done {
         Vec::new()
@@ -380,6 +392,23 @@ mod tests {
     fn placeholders_inside_values_stay_as_they_are() {
         let out = fill("a __X__ b __Y__", &[("__X__", "__Y__".to_owned()), ("__Y__", "y".to_owned())]);
         assert_eq!(out, "a __Y__ b y");
+    }
+
+    #[test]
+    fn a_window_without_local_storage_does_not_end_the_seed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = renderer_dir(dir.path()).join(LOCAL_STORAGE_FILE);
+        let body = format!("[{},{}]\n", JsString::from_str_units("codebot:composer-drafts").to_json(), JsString::from_str_units("draft").to_json());
+        let header = serde_json::json!({"format": 1, "origin": "codebot-app://app", "count": 1, "sha256": sha256_bytes(body.as_bytes())});
+        write_atomic(&file, format!("{header}\n{body}").as_bytes()).unwrap();
+        assert!(seed_script(dir.path(), "m1", &["tauri://localhost"]).is_some());
+        confirm_seed(dir.path(), &SeedReport { id: "m1".into(), ..SeedReport::default() }).unwrap();
+        assert!(seed_script(dir.path(), "m1", &["tauri://localhost"]).is_some(), "no localStorage in that window");
+        confirm_seed(dir.path(), &SeedReport { id: "m1".into(), local_seeded: true, added: 1, ..SeedReport::default() }).unwrap();
+        assert!(seed_script(dir.path(), "m1", &["tauri://localhost"]).is_none());
+        assert!(seed_script(dir.path(), "m2", &["tauri://localhost"]).is_some(), "a follow-up run seeds again");
+        let quota = SeedReport { id: "m3".into(), local_seeded: true, failed: 1, failed_keys: vec!["k".into()], ..SeedReport::default() };
+        assert!(quota.local_done());
     }
 
     #[test]

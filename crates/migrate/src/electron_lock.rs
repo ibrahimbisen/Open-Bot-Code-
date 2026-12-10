@@ -4,8 +4,12 @@
 //! - Windows: `lockfile`, held open without write sharing and deleted on close (`process_singleton_win.cc`). The
 //!   migration asks for write access: a sharing violation means the app holds it.
 //!
+//! The folder of each server that runs on this computer (`local-servers/<id>/`) is the data folder of an Electron
+//! process of its own, with its own lock: a server process left running counts as the app running.
+//!
 //! The check only reads: it never removes or changes a lock.
 use std::path::Path;
+use std::time::SystemTime;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ElectronLock {
@@ -21,19 +25,66 @@ pub const SINGLETON_LOCK: &str = "SingletonLock";
 pub const WINDOWS_LOCK_FILE: &str = "lockfile";
 
 pub fn check(user_data: &Path) -> ElectronLock {
+    let mut folders = vec![user_data.to_path_buf()];
+    if let Ok(entries) = std::fs::read_dir(user_data.join(crate::inventory::LOCAL_SERVERS_DIR)) {
+        let mut servers: Vec<_> = entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect();
+        servers.sort();
+        folders.extend(servers);
+    }
+    let mut other_host = None;
+    for folder in folders {
+        match check_folder(&folder) {
+            ElectronLock::Free => {}
+            ElectronLock::Held(why) => return ElectronLock::Held(why),
+            ElectronLock::OtherHost(why) => other_host = other_host.or(Some(why)),
+        }
+    }
+    other_host.map_or(ElectronLock::Free, ElectronLock::OtherHost)
+}
+
+fn check_folder(folder: &Path) -> ElectronLock {
     #[cfg(windows)]
     {
-        check_windows(user_data)
+        check_windows(folder)
     }
     #[cfg(not(windows))]
     {
-        check_posix(user_data, &local_hostname(), &|pid| process_name(pid))
+        let rules = PosixRules {
+            hostname: local_hostname(),
+            own_pid: std::process::id(),
+            booted_at: Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(sysinfo::System::boot_time())),
+            process_started,
+        };
+        check_posix_with(folder, &rules, &|pid| process_name(pid))
     }
+}
+
+/// The facts of this computer that the POSIX rule needs.
+#[derive(Debug, Clone)]
+pub struct PosixRules {
+    pub hostname: String,
+    /// This process: a lock that names it is stale (its process id was used again).
+    pub own_pid: u32,
+    /// When this computer started: a lock made before is stale, also when it names another host name (macOS changes
+    /// the host name with the network, so a lock left by a crash can name an old one).
+    pub booted_at: Option<SystemTime>,
+    /// When a process started (None: not known). A process that started after the lock was made does not own it: the
+    /// lock is left by a crash and its process id was given to a new process.
+    pub process_started: fn(u32) -> Option<SystemTime>,
 }
 
 /// The POSIX rule with the host name and the process lookup given (for tests).
 pub fn check_posix(user_data: &Path, hostname: &str, process: &dyn Fn(u32) -> Option<String>) -> ElectronLock {
-    let Ok(target) = std::fs::read_link(user_data.join(SINGLETON_LOCK)) else {
+    let rules = PosixRules { hostname: hostname.to_owned(), own_pid: std::process::id(), booted_at: None, process_started: |_| None };
+    check_posix_with(user_data, &rules, process)
+}
+
+/// Sysinfo gives the start in whole seconds; a clock can also move a little.
+const START_SLACK: std::time::Duration = std::time::Duration::from_secs(2);
+
+pub fn check_posix_with(user_data: &Path, rules: &PosixRules, process: &dyn Fn(u32) -> Option<String>) -> ElectronLock {
+    let lock = user_data.join(SINGLETON_LOCK);
+    let Ok(target) = std::fs::read_link(&lock) else {
         return ElectronLock::Free;
     };
     let target = target.to_string_lossy().into_owned();
@@ -43,11 +94,19 @@ pub fn check_posix(user_data: &Path, hostname: &str, process: &dyn Fn(u32) -> Op
     let Ok(pid) = pid.parse::<u32>() else {
         return ElectronLock::Free;
     };
-    if host != hostname {
+    let made = std::fs::symlink_metadata(&lock).and_then(|m| m.modified()).ok();
+    if made.zip(rules.booted_at).is_some_and(|(made, boot)| made < boot) {
+        return ElectronLock::Free;
+    }
+    if host != rules.hostname {
         return ElectronLock::OtherHost(format!("{SINGLETON_LOCK} names the computer {host:?} (process {pid})"));
     }
+    if pid == rules.own_pid {
+        return ElectronLock::Free;
+    }
     match process(pid) {
-        Some(name) if is_app_process(&name) => ElectronLock::Held(format!("process {pid} ({name}) holds {SINGLETON_LOCK}")),
+        Some(_) if made.zip((rules.process_started)(pid)).is_some_and(|(made, started)| started > made + START_SLACK) => ElectronLock::Free,
+        Some(name) if is_app_process(&name) => ElectronLock::Held(format!("process {pid} ({name}) holds {}", lock.display())),
         _ => ElectronLock::Free,
     }
 }
@@ -64,6 +123,16 @@ pub fn is_app_process(name: &str) -> bool {
 #[cfg(not(windows))]
 fn local_hostname() -> String {
     nix::unistd::gethostname().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+#[cfg(not(windows))]
+fn process_started(pid: u32) -> Option<SystemTime> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut system = System::new();
+    let pid = Pid::from_u32(pid);
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
+    let started = system.process(pid)?.start_time();
+    (started > 0).then(|| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(started))
 }
 
 #[cfg(not(windows))]
@@ -140,5 +209,55 @@ mod tests {
         assert!(is_app_process("C:\\Program Files\\OpenBot Code\\OpenBot Code.exe"));
         assert!(is_app_process("Electron"));
         assert!(!is_app_process("OpenBot Code Helper (Renderer)"));
+    }
+    #[test]
+    fn a_lock_of_this_process_or_from_before_the_start_of_the_computer_is_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = |_| Some("OpenBot Code".to_owned());
+        std::os::unix::fs::symlink("mac-77", dir.path().join(SINGLETON_LOCK)).unwrap();
+        let now = SystemTime::now();
+        let rules = |own_pid, booted_at| PosixRules { hostname: "mac".into(), own_pid, booted_at, process_started: |_| None };
+        assert!(matches!(check_posix_with(dir.path(), &rules(1, Some(now - std::time::Duration::from_secs(60))), &app), ElectronLock::Held(_)));
+        assert_eq!(check_posix_with(dir.path(), &rules(77, None), &app), ElectronLock::Free);
+        assert_eq!(check_posix_with(dir.path(), &rules(1, Some(now + std::time::Duration::from_secs(60))), &app), ElectronLock::Free);
+        let renamed = PosixRules { hostname: "mac-2".into(), own_pid: 1, booted_at: Some(now + std::time::Duration::from_secs(60)), process_started: |_| None };
+        assert_eq!(check_posix_with(dir.path(), &renamed, &app), ElectronLock::Free, "a crash before a restart, then a new host name");
+        let renamed_now = PosixRules { booted_at: Some(now - std::time::Duration::from_secs(60)), ..renamed };
+        assert!(matches!(check_posix_with(dir.path(), &renamed_now, &app), ElectronLock::OtherHost(_)));
+    }
+
+    #[test]
+    fn a_running_server_process_of_the_electron_app_holds_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = dir.path().join("local-servers").join("srv-1");
+        std::fs::create_dir_all(&server).unwrap();
+        let mut child = std::process::Command::new("/bin/sleep").arg("30").spawn().unwrap();
+        let host = local_hostname();
+        std::os::unix::fs::symlink(format!("{host}-{}", child.id()), server.join(SINGLETON_LOCK)).unwrap();
+        assert_eq!(check(dir.path()), ElectronLock::Free, "sleep is not the app");
+        let rules = PosixRules { hostname: host.clone(), own_pid: std::process::id(), booted_at: None, process_started };
+        let child_pid = child.id();
+        let as_app = |pid| (pid == child_pid).then(|| "OpenBot Code".to_owned());
+        assert!(matches!(check_posix_with(&server, &rules, &as_app), ElectronLock::Held(_)));
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+
+    #[test]
+    fn a_lock_older_than_its_process_was_left_by_a_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let lock = dir.path().join(SINGLETON_LOCK);
+        std::os::unix::fs::symlink("mac-77", &lock).unwrap();
+        let app = |_| Some("OpenBot Code".to_owned());
+        let rules = |process_started| PosixRules { hostname: "mac".into(), own_pid: 1, booted_at: None, process_started };
+        assert_eq!(check_posix_with(dir.path(), &rules(|_| Some(SystemTime::now() + std::time::Duration::from_secs(600))), &app), ElectronLock::Free);
+        assert!(matches!(check_posix_with(dir.path(), &rules(|_| Some(SystemTime::now() - std::time::Duration::from_secs(600))), &app), ElectronLock::Held(_)));
+        assert!(matches!(check_posix_with(dir.path(), &rules(|_| Some(SystemTime::now())), &app), ElectronLock::Held(_)), "within the slack");
+        assert!(matches!(check_posix_with(dir.path(), &rules(|_| None), &app), ElectronLock::Held(_)));
+        let mut child = std::process::Command::new("/bin/sleep").arg("30").spawn().unwrap();
+        let started = process_started(child.id()).expect("a start time");
+        assert!(started <= SystemTime::now() && started + std::time::Duration::from_secs(60) > SystemTime::now(), "{started:?}");
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 }
