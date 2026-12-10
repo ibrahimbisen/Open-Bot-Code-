@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# Patched copies of crates.io crates (`[patch.crates-io]` below) are not members.
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -13,6 +15,12 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# tauri-runtime-wry 2.13.0 with one change (`takes_drag` in `vendor/tauri-runtime-wry/src/lib.rs`): only drags that
+# carry file paths go to Tauri's drag-drop handler; in-page HTML5 drag and drop reaches the web view (macOS). Re-apply
+# it, or drop it, when Tauri is updated (the test `drops::tests::the_wry_runtime_is_the_patched_copy` fails then).
+[patch.crates-io]
+tauri-runtime-wry = { path = "vendor/tauri-runtime-wry" }
 
 [profile.release]
 lto = "thin"
