@@ -8,6 +8,17 @@
   overflow-clip-margin: 0;
 }
 
+@supports not (overflow-clip-margin: 1px) {
+  .agent-activity-body {
+    overflow: visible;
+    clip-path: inset(calc(-1 * var(--codebot-space-3)));
+  }
+
+  .agent-activity-entry[data-state="exiting"] .agent-activity-body {
+    clip-path: inset(0);
+  }
+}
+
 .agent-activity-content .agent-steps-toggle,
 .agent-activity-steps {
   pointer-events: auto;

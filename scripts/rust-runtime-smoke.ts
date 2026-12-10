@@ -270,7 +270,7 @@ try {
       .split("\n")
       .filter(
         (line) =>
-          /rust-turn-route|rust-host-ports|The app has no port|Rust turn loop failed/u.test(line) &&
+          /rust-turn-route|rust-tool-route|rust-host-ports|The app has no port|Rust turn loop failed/u.test(line) &&
           /WARN|ERROR/u.test(line),
       );
     process.stdout.write(
@@ -279,6 +279,9 @@ try {
     assert.ok(log.includes("The Rust turn engine runs new turns."), "the Rust turn engine started");
     if (parts.split(",").includes("data")) {
       assert.ok(log.includes("The Rust runtime reads its data from"), "the Rust runtime opened the app database");
+    }
+    if (parts.split(",").includes("tools")) {
+      assert.ok(log.includes("The Rust tool router answers CodeBot tools."), "the Rust tool router started");
     }
     assert.ok(owned >= 1, "the Rust turn engine ran the turn");
     assert.deepEqual(problems, [], "no warnings of the Rust turn route");

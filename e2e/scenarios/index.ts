@@ -8,6 +8,7 @@ import {
   type Conversation,
   call,
   conversation,
+  type Message,
   normalizeReply,
   replies,
   sendAndWait,
@@ -299,12 +300,23 @@ const tools: Scenario = {
       (list) => list.some((memory) => memory.text.includes(MEMORY_MARKER)),
       15_000,
     ).catch(() => NO_MEMORIES);
+    const isNotice = (message: Message) => message.author === "system" && message.text.startsWith("Memory:");
+    const notice = await until(
+      "the memory notice is in the conversation",
+      () => conversation(context.page, id),
+      (snapshot) => snapshot.messages.some(isNotice),
+      15_000,
+    ).then(
+      (snapshot) => snapshot.messages.find(isNotice) ?? null,
+      () => null,
+    );
     const tables = await call<Array<{ name: string; rowCount: number | null }>>(context.page, "agent.listTables");
     const table = tables.find((entry) => entry.name === "e2e_items");
     const pageRequests = context.mocks.web.requests.slice(before).filter((line) => line.includes("/page"));
     const outcome = {
       remember: summary.remember?.success ?? false,
       memorySaved: memories.some((memory) => memory.text.includes(MEMORY_MARKER)),
+      memoryNotice: notice !== null,
       createTable: summary.createTable?.success ?? false,
       insertRow: summary.insertRow?.success ?? false,
       queryRow: (summary.queryRow?.success ?? false) && (summary.queryRow?.sawMarker ?? false),
@@ -325,6 +337,8 @@ const tools: Scenario = {
         ),
         browserText: summary.browserOpen?.text.slice(0, 300) ?? null,
         pageRequests,
+        memoryNotice: notice ? { text: notice.text.slice(0, 120), turnId: notice.turnId ?? null } : null,
+        replyTurnId: reply.turnId ?? null,
       },
     };
   },

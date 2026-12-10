@@ -81,6 +81,13 @@
   overflow-clip-margin: var(--codebot-space-1);
 }
 
+@supports not (overflow-clip-margin: 1px) {
+  .routine-trigger-chips {
+    overflow: visible;
+    clip-path: inset(calc(-1 * var(--codebot-space-1)));
+  }
+}
+
 .routine-trigger-phrase {
   display: inline-flex;
   flex: 0 0 auto;

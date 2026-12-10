@@ -695,6 +695,13 @@
   transform: translateY(2px);
 }
 
+@supports not (overflow-clip-margin: 1px) {
+  .agent-activity-content {
+    overflow: visible;
+    clip-path: inset(calc(-1 * var(--codebot-space-3)));
+  }
+}
+
 .agent-activity-avatar {
   --agent-avatar-optical-offset: calc(32px * -0.14);
 
