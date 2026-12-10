@@ -28,28 +28,46 @@ Picture rows stay the overlays' (ISLAND-DOCK).
   `takeControl`, protected pages (`browserViewProtected`: secret fill and card fill of the agent runtime), agent control
   sessions (`getControlState` answers `{sessions: []}`), remote servers (Tauri has the local server only), the
   palette colour of the detached window's background. `BrowserApp::close_all` is ready for the browser switch owner.
-- Handoff (2026-12-10 03:10, work paused). Done and checked: `cargo check -p codebot-browser --tests` and
-  `cargo check -p codebot-tauri-shell --tests` clean; `cargo clippy -p codebot-browser --tests -- -D warnings` clean;
-  `cargo test -p codebot-browser --lib app::` 20 pass, `--test app_chrome` 3 pass (test Chrome);
-  `cargo test -p codebot-tauri-shell browser` pass; vitest `crates/tauri-shell/web/src` 55 pass; tsc of the shell web
-  files: no error in my files; biome clean on `browser-live-view.ts` and its test. The `browser` and `browserInput`
-  rows are TAURI (39 of 39). The page bundle `crates/tauri-shell/web/dist` was built at 02:48.
-  Next, in this order:
-  1. `cargo clippy -p codebot-tauri-shell --no-deps --tests -- -D warnings` (stopped at the pause; without
-     `--no-deps` clippy also lints other agents' crates, which failed in cloud-sync and workflow-app).
-  2. `cargo build -p codebot-tauri-shell` (debug, slot 1: the e2e harness reads
-     `~/Developer/.cargo-target-obc/debug/codebot-tauri-shell`; there was none at 02:45), then
-     `e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios browser` (it runs the Electron baseline too).
-     `e2e/harness/tauri-session.ts` now gives the shell `CODEBOT_CHROME_ROOT`, `CODEBOT_CHROME_DOWNLOAD=0`,
-     `CODEBOT_BROWSER_SYSTEM=0` (posted in integration-health.md). QA-E2E: add `browser` to `TAURI_SCENARIOS`.
-  3. Fill the gaps listed above, as their parts are ported (user-browsing log: install with
-     `host_admin(context).set_user_browsing(...)`, `UserBrowsing::clear` is sync, HOSTADMIN RP-011).
-  Open requests: ISLAND-DOCK calls `crate::browser::set_picture_in_picture_window(app, Some(label) | None)` when its
-  PiP window opens or closes. Nothing is open for CORE3 (`unstable` stays on for AUTH-B; browser.rs uses stable calls).
-  New files to keep (staged): `crates/browser/src/app/{mod,inputs,pane,state,text}.rs`,
-  `crates/browser/tests/app_chrome.rs`, `crates/browser/fixtures/app-page.html`, `crates/tauri-shell/src/browser.rs`,
-  `crates/tauri-shell/web/src/browser-live-view.ts`, `crates/tauri-shell/web/src/browser-live-view.dom.test.ts`.
-- Tests: `cargo test -p codebot-browser --lib app::` (decoders, texts against the catalog, state file, pane rules),
+- **Stack overflow of `tauri-port-4` (fixed, commit 7cc5388f8).** The debug shell overflowed a 2 MiB `tokio-rt-worker`
+  stack at `browser:open`. Cause: in a debug build every arm of `Host::handle_inner` (68 arms) kept its own stack
+  slots, so its poll frame was 420 KB, and every caller that held a `host.handle(..)` future grew too
+  (`BrowserApp::open` 132 KB, `open_host_tab` 93 KB, `Pane::sync` 158 KB): one `browser:open` needed 768 to 896 KB of
+  worker stack on its own, on top of the shell's `ipc_invoke`/`dispatch` frames. Fix: each arm is its own boxed future
+  (`host.rs` `arm(move || async move { .. })`); now no app or host frame is above 43 KB and the same calls run in
+  256 KB. Shell: `browser::call` runs each request as its own task, so the browser starts on a fresh worker stack.
+  Test `tests/app_stack.rs`: start, open two pages, navigate, preview, close and shutdown, each a task on a runtime
+  with 512 KB workers (`APP_STACK_KB` to measure; it overflowed at 512 KB before the fix). How it was found: frame sizes
+  from the disassembly (`objdump -d` of the test binary, the `sub x9, sp, #N, lsl #12` probe of each function).
+- **Keyboard path of `select` (done, `input.rs`):** the Rust `select` is the TS `BrowserCdp.selectOption` now: the
+  option plan script and its error texts, focus, typeahead initial presses for a single-select (blur and focus first;
+  a select the page replaces meanwhile is found again by its labels under the old centre point), `Home` + `ArrowDown`
+  for an option with no label (macOS: the TS failure text), clicks with Meta (macOS) / Control for a multi-select, and
+  the result check ("Native select interaction did not produce the requested selection ..."). It still answers the
+  selected values (`{selected}` of the host method). Tests `tests/select_keys.rs` (fixture `29-select.html`) and the
+  older `tests/browser.rs` select case.
+- `crate::browser::visible(app)` (WS hidden reload) and `BrowserApp::visible()`.
+- Handoff (2026-12-10, BROWSER-PORT on the new Mac). Done: the stack fix, the select keyboard path, `visible`, the
+  `check:ui` fix of `BrowserLiveView.tsx` (the IME field is the `@codebot/ui` `Textarea`; not committed while the
+  hook fails on other streams' test files, see integration-health.md). `cargo test -p codebot-browser --offline
+  --no-fail-fast`: 207 pass and 1 fail (the first `select_keys` swap fixture used `onfocus`, which a background
+  headless tab does not fire; now it swaps on `change`): `--test select_keys` 2 pass; `cargo clippy -p codebot-browser
+  --tests --no-deps -- -D warnings` clean. Blocks of the S3 row,
+  state for the Tauri app:
+  - Sign-in windows: the local sign-in window is for remote servers only (`browser:local-sign-in-open` refuses on the
+    local server in Electron too); Tauri has the local server only, so it answers as Electron does. HTTP sign-in is in
+    the app (`tab.httpSignIn`, `browser:http-sign-in-answer`). Nothing open.
+  - DbStores: done for Electron (BR round). The Tauri app has no per-agent profiles or proxies yet (agent browsing is
+    not wired), so it does not read the stores; when agent tabs come, build `db_call::stores_over(main_db)` in the core.
+  - Team computer proxy: p4-team (the serving end of the computer exit and the mux); not in my scope.
+  - Full smoke: Electron with the browser flags is blocked on this Mac by W-15 (a Rust-flag Electron opens the real
+    Keychain; `e2e/run.ts` refuses it until CORE3's fix). Tauri: see the e2e line below.
+  Next, in this order: (1) Tauri e2e `browser` (the command below) once the shell builds again (it failed on
+  SHELL-FEAT's in-progress `features/protocols.rs`, not on browser.rs); (2) `cargo clippy -p codebot-tauri-shell
+  --no-deps`; (3) commit `BrowserLiveView.tsx`/`browser-panel.css` when the hook is green; (4) the gaps listed above.
+  Tauri e2e command (data stays in `$OBC/data/browser-port/`): `TMPDIR=$OBC/data/browser-port/e2e-N
+  CODEBOT_E2E_SHELL_BIN=$OBC/target/slot4/debug/codebot-tauri-shell node node_modules/tsx/dist/cli.mjs e2e/run.ts
+  --tauri-only --tauri-mode app --tauri-scenarios browser --tauri-baseline none --run-id browser-port-N`.
+- Tests: `cargo test -p codebot-browser --test app_stack --test select_keys`; `--lib app::` (decoders, texts against the catalog, state file, pane rules),
   `--test app_chrome` (test Chrome: tabs, history, preview, saved tabs, live pane input, dialogs, popups, teach),
   `cargo test -p codebot-tauri-shell browser::`, vitest `crates/tauri-shell/web/src/browser-live-view.dom.test.ts`.
 

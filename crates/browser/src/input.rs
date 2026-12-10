@@ -663,43 +663,255 @@ pub async fn prepare_text_target(s: &Sess, backend_node_id: i64, replace: bool) 
     Ok(())
 }
 
-/// Choose options of a `<select>` by value or label; fires input and change. Returns chosen values.
-pub async fn select_options(s: &Sess, backend_node_id: i64, wanted: &[String]) -> Res<Vec<String>> {
-    let obj = s
-        .call("DOM.resolveNode", json!({"backendNodeId": backend_node_id}))
-        .await?;
-    let oid = obj["object"]["objectId"].as_str().unwrap_or("").to_string();
-    if oid.is_empty() {
-        return err("The element is gone.");
+/// The option plan of `selectOption` (TS `BrowserCdp.selectOption`): which options are wanted, the typeahead cycle and the
+/// select's place. The texts of the thrown errors are the TS ones.
+const SELECT_PLAN: &str = "function(values) {
+  if (this.localName !== 'select') throw new Error('Target is not a select element.');
+  if (!this.multiple && values.length > 1) throw new Error('A single-select accepts only one requested value.');
+  const desiredIndices = [];
+  const enabledIndices = [];
+  for (let index = 0; index < this.options.length; index++) {
+    const option = this.options[index];
+    const disabled = option.disabled || option.parentElement?.disabled === true;
+    if (!disabled) enabledIndices.push(index);
+  }
+  for (const value of values) {
+    const valueMatches = Array.from(this.options, (option, index) => option.value === value ? index : -1)
+      .filter(index => index >= 0);
+    const textMatches = valueMatches.length > 0 ? [] :
+      Array.from(this.options, (option, index) => option.label === value || option.text === value ? index : -1)
+        .filter(index => index >= 0);
+    const matches = valueMatches.length > 0 ? valueMatches : textMatches;
+    if (matches.length === 0) throw new Error('One or more requested options do not exist.');
+    if (matches.length > 1) throw new Error('A requested option is ambiguous. Use a unique option value.');
+    const option = this.options[matches[0]];
+    if (option.disabled || option.parentElement?.disabled === true) {
+      throw new Error('A requested option is disabled.');
     }
+    desiredIndices.push(matches[0]);
+  }
+  const uniqueDesiredIndices = [...new Set(desiredIndices)];
+  const desiredIndex = uniqueDesiredIndices[0];
+  const desiredLabel = desiredIndex === undefined ? '' : this.options[desiredIndex].label || this.options[desiredIndex].text;
+  const desiredInitial = Array.from(desiredLabel)[0]?.toLocaleLowerCase() || '';
+  const typeaheadCycleIndices = desiredInitial === '' ? [] : enabledIndices.filter(index =>
+    (this.options[index].label || this.options[index].text).toLocaleLowerCase().startsWith(desiredInitial));
+  const box = this.getBoundingClientRect();
+  return {
+    multiple: this.multiple,
+    desiredIndices: this.multiple ? uniqueDesiredIndices : uniqueDesiredIndices.slice(0, 1),
+    desiredLabel,
+    selectedIndex: this.selectedIndex,
+    typeaheadCycleIndices,
+    enabledIndices,
+    labels: Array.from(this.options, option => option.label || option.text),
+    center: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+  };
+}";
+
+/// TS `#replacementSelectEffect`: the single-select that took the place of a select the page replaced while it was being
+/// chosen (same option labels, under the old centre point). Runs on the select's document.
+const SELECT_REPLACEMENT: &str = "function(labels, x, y) {
+  const candidates = Array.from(this.querySelectorAll('select')).filter(select =>
+    !select.multiple && select.options.length === labels.length &&
+    Array.from(select.options).every((option, index) => (option.label || option.text) === labels[index]));
+  return candidates.find(select => {
+    const box = select.getBoundingClientRect();
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  }) ?? null;
+}";
+
+/// The first line of a thrown page error without the `Error: ` prefix.
+fn page_error(details: &Value, fallback: &str) -> String {
+    let text = details["exception"]["description"].as_str().or_else(|| details["text"].as_str()).unwrap_or(fallback);
+    let line = text.lines().next().unwrap_or(fallback);
+    line.strip_prefix("Error: ").unwrap_or(line).to_string()
+}
+
+/// `callOnNode`: a function on the node in its own world; the result by value, or the page's error.
+async fn call_on_node(s: &Sess, backend_node_id: i64, function: &str, arguments: Value) -> Res<Value> {
+    let obj = s.call("DOM.resolveNode", json!({"backendNodeId": backend_node_id})).await?;
+    let Some(oid) = obj["object"]["objectId"].as_str().map(String::from) else {
+        return err("The element is gone.");
+    };
     let r = s
-        .call(
-            "Runtime.callFunctionOn",
-            json!({"objectId": oid, "returnByValue": true, "arguments": [{"value": wanted}],
-              "functionDeclaration": "function(wanted) { if (this.localName !== 'select') throw new Error('Not a select element.'); const set = new Set(wanted); const opts = [...this.options]; let hit = 0; for (const o of opts) { const on = (set.has(o.value) || set.has(o.label) || set.has(o.text.trim())) && !o.disabled; if (on && (this.multiple || hit === 0)) { o.selected = true; hit++; } else if (this.multiple || hit > 0 || set.size > 0) { o.selected = false; } } if (hit === 0) throw new Error('No matching option.'); this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })); return [...this.selectedOptions].map(o => o.value); }"}),
-        )
+        .call("Runtime.callFunctionOn", json!({"objectId": oid, "returnByValue": true, "arguments": arguments, "functionDeclaration": function}))
         .await;
-    let _ = s
-        .call("Runtime.releaseObject", json!({"objectId": oid}))
-        .await;
+    let _ = s.call("Runtime.releaseObject", json!({"objectId": oid})).await;
     let r = r?;
     if let Some(e) = r.get("exceptionDetails") {
-        return err(e["exception"]["description"]
-            .as_str()
-            .unwrap_or("select failed")
-            .lines()
-            .next()
-            .unwrap_or("select failed")
-            .to_string());
+        return err(page_error(e, "The page call failed."));
     }
-    Ok(r["result"]["value"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default())
+    Ok(r["result"]["value"].clone())
+}
+
+/// A function on the node that returns a node: its backend id (`None` for `null`).
+async fn node_of(s: &Sess, backend_node_id: i64, function: &str, arguments: Value) -> Res<Option<i64>> {
+    let obj = s.call("DOM.resolveNode", json!({"backendNodeId": backend_node_id})).await?;
+    let Some(oid) = obj["object"]["objectId"].as_str().map(String::from) else {
+        return Ok(None);
+    };
+    let r = s.call("Runtime.callFunctionOn", json!({"objectId": oid, "returnByValue": false, "arguments": arguments, "functionDeclaration": function})).await;
+    let _ = s.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+    let r = r?;
+    let Some(found) = r["result"]["objectId"].as_str().map(String::from) else {
+        return Ok(None);
+    };
+    let described = s.call("DOM.describeNode", json!({"objectId": found, "depth": 0})).await;
+    let _ = s.call("Runtime.releaseObject", json!({"objectId": found})).await;
+    Ok(described?["node"]["backendNodeId"].as_i64().filter(|id| *id != 0))
+}
+
+fn numbers(v: &Value) -> Vec<i64> {
+    v.as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default()
+}
+
+/// The order of the press keys: the typeahead initial, or Home then one ArrowDown per enabled option before the wanted
+/// one (an option with no label).
+#[derive(Debug, PartialEq)]
+pub enum SelectKeys {
+    /// Already selected.
+    None,
+    /// Type the initial until the wanted option is selected (at most once per option of the cycle).
+    Typeahead { initial: char, presses: usize },
+    /// `Home`, then `ArrowDown` this many times.
+    Arrows(usize),
+}
+
+/// TS `selectOption` keyboard plan of a single-select.
+pub fn select_keys(desired: i64, selected: i64, enabled: &[i64], cycle: &[i64], label: &str) -> Res<SelectKeys> {
+    if desired == selected {
+        return Ok(SelectKeys::None);
+    }
+    if !cycle.is_empty() {
+        if !cycle.contains(&desired) {
+            return err("Select target returned an invalid typeahead navigation plan.");
+        }
+        let Some(initial) = label.chars().next() else { return err("Select target returned an empty typeahead key.") };
+        return Ok(SelectKeys::Typeahead { initial, presses: cycle.len() });
+    }
+    Ok(SelectKeys::Arrows(enabled.iter().position(|i| *i == desired).unwrap_or(0)))
+}
+
+/// `selectOption` of TS (`BrowserCdp.selectOption`): the options are chosen as a person does, so the page sees the
+/// keys and clicks. A single-select gets the focus and the typeahead initial of the wanted option (each press moves to
+/// the next option with that initial; a select that the page replaces meanwhile is followed), or `Home` and arrow keys
+/// for an option with no label; a multi-select gets a click on each wanted option (the next ones with Meta on macOS,
+/// Control elsewhere). The result is checked. Returns the values of the selected options.
+pub async fn select_options(s: &Sess, backend_node_id: i64, wanted: &[String]) -> Res<Vec<String>> {
+    let deadline = crate::target::current_deadline();
+    let plan = call_on_node(s, backend_node_id, SELECT_PLAN, json!([{"value": wanted}])).await?;
+    let Some(multiple) = plan["multiple"].as_bool() else { return err("Select target returned an invalid option plan.") };
+    let mut desired = numbers(&plan["desiredIndices"]);
+    if multiple {
+        desired.sort_unstable();
+    }
+    let enabled = numbers(&plan["enabledIndices"]);
+    let Some(&first) = desired.first() else { return err("Select target returned an invalid option plan.") };
+    if desired.iter().any(|i| !enabled.contains(i)) {
+        return err("Select target returned an invalid option plan.");
+    }
+    crate::target::assert_before(deadline)?;
+    focus_node(s, backend_node_id).await?;
+    let mut select = backend_node_id;
+    if !multiple {
+        let (Some(label), Some(selected)) = (plan["desiredLabel"].as_str(), plan["selectedIndex"].as_i64()) else {
+            return err("Select target returned an invalid keyboard navigation plan.");
+        };
+        match select_keys(first, selected, &enabled, &numbers(&plan["typeaheadCycleIndices"]), label)? {
+            SelectKeys::None => {}
+            SelectKeys::Typeahead { initial, presses: cycle } => {
+                call_on_node(s, backend_node_id, "function() { this.blur(); }", json!([])).await?;
+                focus_node(s, backend_node_id).await?;
+                let document = node_of(s, backend_node_id, "function() { return this.ownerDocument; }", json!([])).await?;
+                let labels = plan["labels"].clone();
+                let (x, y) = (plan["center"]["x"].as_f64().unwrap_or(0.0), plan["center"]["y"].as_f64().unwrap_or(0.0));
+                let mut presses = 0;
+                for _ in 0..=2 * cycle + 1 {
+                    let state = call_on_node(s, select, "function() { return { connected: this.isConnected, selectedIndex: this.selectedIndex }; }", json!([]))
+                        .await
+                        .unwrap_or(Value::Null);
+                    if state["connected"] != json!(true) {
+                        let Some(document) = document else { break };
+                        let replacement = node_of(s, document, SELECT_REPLACEMENT, json!([{"value": labels}, {"value": x}, {"value": y}])).await?;
+                        let Some(replacement) = replacement else { break };
+                        select = replacement;
+                        focus_node(s, select).await?;
+                        continue;
+                    }
+                    if state["selectedIndex"].as_i64() == Some(first) || presses == cycle {
+                        break;
+                    }
+                    crate::target::assert_before(deadline)?;
+                    text_key(s, initial).await?;
+                    presses += 1;
+                }
+            }
+            SelectKeys::Arrows(rank) => {
+                shortcut(s, "Home").await?;
+                for _ in 0..rank {
+                    shortcut(s, "ArrowDown").await?;
+                }
+            }
+        }
+    } else {
+        let additive = if cfg!(target_os = "macos") { "Meta" } else { "Control" };
+        for (n, index) in desired.iter().enumerate() {
+            let found = node_of(s, backend_node_id, "function(index) { return this.options[index] ?? null; }", json!([{"value": index}])).await?;
+            let Some(option) = found else { return err("Requested select option is no longer available.") };
+            let at = option_point(s, option).await?;
+            let modifiers = if n == 0 { 0 } else { modifier_mask(&[additive]) };
+            for kind in ["mousePressed", "mouseReleased"] {
+                s.call("Input.dispatchMouseEvent", json!({"type": kind, "x": at.x, "y": at.y, "button": "left", "clickCount": 1, "modifiers": modifiers}))
+                    .await?;
+            }
+        }
+    }
+    let chosen = call_on_node(
+        s,
+        select,
+        "function() { return { indices: Array.from(this.options, (option, index) => option.selected ? index : -1).filter(index => index >= 0), values: Array.from(this.selectedOptions, option => option.value) }; }",
+        json!([]),
+    )
+    .await?;
+    let indices = numbers(&chosen["indices"]);
+    if indices != desired {
+        let unreachable = if !multiple && plan["desiredLabel"] == json!("") {
+            " An option with no label can only be reached by keyboard where a closed select honours arrow keys, which macOS does not."
+        } else {
+            ""
+        };
+        let join = |v: &[i64]| v.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        return err(format!(
+            "Native select interaction did not produce the requested selection (expected {}, got {}).{unreachable}",
+            join(&desired),
+            join(&indices)
+        ));
+    }
+    Ok(chosen["values"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default())
+}
+
+/// TS `#elementPointEffect` without the hit test: the centre of the node's box, clipped to the viewport.
+async fn option_point(s: &Sess, backend_node_id: i64) -> Res<Point> {
+    let _ = s.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend_node_id})).await;
+    let model = s.call("DOM.getBoxModel", json!({"backendNodeId": backend_node_id})).await?;
+    let quad: Vec<f64> = model["model"]["content"].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    if quad.len() < 8 {
+        return err("Element has no visible clickable bounds.");
+    }
+    let metrics = s.call("Page.getLayoutMetrics", json!({})).await?;
+    let width = metrics["cssLayoutViewport"]["clientWidth"].as_f64().unwrap_or(0.0);
+    let height = metrics["cssLayoutViewport"]["clientHeight"].as_f64().unwrap_or(0.0);
+    let xs = [quad[0], quad[2], quad[4], quad[6]];
+    let ys = [quad[1], quad[3], quad[5], quad[7]];
+    let left = xs.iter().copied().fold(f64::INFINITY, f64::min).max(0.0);
+    let right = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max).min(width - 1.0);
+    let top = ys.iter().copied().fold(f64::INFINITY, f64::min).max(0.0);
+    let bottom = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max).min(height - 1.0);
+    if width <= 0.0 || height <= 0.0 || right < left || bottom < top {
+        return err("Element has no visible clickable bounds.");
+    }
+    Ok(Point { x: (left + right) / 2.0, y: (top + bottom) / 2.0 })
 }
 
 #[cfg(test)]

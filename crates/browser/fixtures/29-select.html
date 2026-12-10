@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><title>29-select</title>
+<body>
+<script>window.__log = [];</script>
+<select id=cycle aria-label="Cycle" onkeydown="window.__log.push('key:' + event.key)" onchange="window.__log.push('cycle:' + this.value)"><option value=a>Apple</option><option value=b>Banana</option><option value=c>Blueberry</option><option value=d disabled>Boysenberry</option><option value=e>Cherry</option></select>
+<select id=blank aria-label="Blank"><option value=x>Xray</option><option value=""></option></select>
+<div id=slot><select id=swap aria-label="Swap" onchange="swap(this)"><option value=1>One</option><option value=2>Two</option><option value=3>Three</option></select></div>
+<select id=multi aria-label="Multi" multiple size=4 onchange="window.__log.push('multi:' + [...this.selectedOptions].map(o => o.value).join(','))"><option value=r>Red</option><option value=g>Green</option><option value=b>Blue</option><option value=y>Yellow</option></select>
+<select id=dup aria-label="Dup"><option value=1>Same</option><option value=2>Same</option></select>
+<script>
+let swapped = false;
+// Like a framework that renders the select again after its first change: a new element with the same options and value.
+function swap(old) {
+  if (swapped) return;
+  swapped = true;
+  const next = old.cloneNode(true);
+  next.id = 'swapped';
+  next.onchange = () => window.__log.push('swap:' + next.value);
+  next.selectedIndex = old.selectedIndex;
+  old.replaceWith(next);
+}
+</script>
+</body>
