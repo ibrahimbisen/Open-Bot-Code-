@@ -576,6 +576,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   Checked 04:20, no gap: the diagnostic log lines (`tauri-shell/src/features/logs.rs:85`, `redactText` then the
   `token=` rule, as `remote-diagnostics.ts:41`) and the Hermes installer output (`provider-admin/src/hermes.rs:332`,
   home to `~`, process registry, last 2000, as `hermes-installer.ts:237`).
+  (d) 04:58: instance transfer export (AUTH; not ported: `core/src/channels/instance_transfer.rs` has no channel):
+  Electron keeps only API key names, not values (`instance-transfer-preferences.ts:55`-`:70`), and redacts MCP server
+  args and URLs and provider base URLs (`instance-transfer-service.ts:659`-`:693`). Check when ported.
 - W-13 (for AGENT-ATTN and CORE3, 03:01): `agent_groups/mcp_servers.rs` (19 `servers:mcp:*`, not wired yet) routes
   another server itself (`services.servers()`, the relay). But the shell lets a scoped call for another server reach
   the core only when `codebot_core::channels::routes_remote` is true, and that reads only `GROUPS[..].remote`. The
@@ -588,6 +591,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   `domain_endpoints` tests now assert `routes_remote` for every `agent_groups::METHODS` (the first option). The same
   holds for `explorer:*` (WS): it is in `RENDERER_METHODS`, so `routes_remote` is false for its 15 RP-013 rows until it
   is a `Group` with `remote`.
+  Recheck 04:58: MCP part done: `channels/mcp_servers.rs:23`-`:67` (group `mcpServers`, all 19 in `remote`, in `GROUPS`
+  at `mod.rs:166`, committed). Explorer part: `routes_remote` also reads `SCOPED_EXPLORER` in the working tree
+  (`mod.rs:460`-`:463`), not in the committed tree (HEAD `mod.rs:458`-`:460`). Closes when that commits.
 - W-11 (for CORE3 and every agent that writes a core test, 02:28, TEST SAFETY): `Services::register_with` with a
   `user_data` folder registers every channel group, and the `vault` group starts the connectors at once
   (`channels/vault.rs` `tokio::spawn(started.start())` -> `VaultService::load` -> `cipher.can_persist()` ->
