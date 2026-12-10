@@ -826,6 +826,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:20 CLIENT-B `bf7ec4b54` local model servers and provider detection: the tests reach only their own
+  127.0.0.1:0 mock; `OnlyMock` refuses every other origin, so the default probes (`127.0.0.1:11434`, `:1234`, `:8000`,
+  `scan.rs:126`-`:128`) never touch a real Ollama or LM Studio on this computer (`scan.rs:630`-`:637`,
+  `local_model_servers/tests.rs:147`-`:152`); binaries come from a lookup table, not PATH. Neither TS nor Rust
+  registers secrets in these services (grep both).
 - 2026-12-10 06:15 SRV1 `020314b98` remote pictures: every folder and file name is a SHA-256 prefix of the account,
   server, key and version (`servers/src/pictures.rs:50`-`:77`, `:97`), so no name from a server reaches a path; writes
   go to a temp file then rename (`:145`-`:146`); only png, jpeg, webp (`:16`). QA-E2E `18d93d7d9` (W-18): the
