@@ -243,6 +243,6 @@ How to run the tests:
   `CODEBOT_MAIN_DB_BIN=$OBC/data/p4-db/bin/codebot-main-db $OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run
   src/main/rust-bridge/db-crm-routing.test.ts src/main/rust-bridge/db-channelstore-routing.test.ts
   src/main/rust-bridge/db-channels-routing.test.ts src/main/rust-bridge/db-areas-routing.test.ts
-  src/main/rust-bridge/db-agentstate-routing.test.ts src/main/rust-bridge/db-slices-parity.test.ts` (6 files, 36 tests,
+  src/main/rust-bridge/db-agentstate-routing.test.ts src/main/rust-bridge/db-slices-parity.test.ts` (6 files, 30 tests,
   none skipped). The routing tests skip silently without the helper: check the count.
 - `tsc --noEmit -p tsconfig.rust-bridge.json` (0 errors) and biome on the changed files (clean).
