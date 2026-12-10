@@ -100,7 +100,7 @@ const BASE: State = {
     { provider: "codex", id: "gpt-5", name: "GPT-5" },
   ],
   providers: [
-    { id: "claude", accounts: [{ id: "default" }, { id: "work" }] },
+    { id: "claude", accounts: [{ id: "default" }, { id: "a00000000000000aa" }] },
     { id: "codex", accounts: [{ id: "default" }] },
   ],
   teamServerId: null,
@@ -134,7 +134,7 @@ const BASE: State = {
   },
   secrets: {},
   secretsFailure: null,
-  addedInstance: "account-new",
+  addedInstance: "a00000000000000bb",
 };
 
 const TEAM: Partial<State> = { teamServerId: "server-team", members: [OWNER, ADMIN, MEMBER, GONE] };
@@ -326,6 +326,8 @@ const ANSWERS: Record<string, unknown> = {
   [route("/v1/admin/host/update/cancel")]: { ...UPDATE_STATUS, phase: "idle" },
   [route("/v1/admin/host/update/settings")]: { ...UPDATE_STATUS, autoInstall: true },
   [route("/v1/host/update/status")]: { ...UPDATE_STATUS, phase: "ready" },
+  [route("/v1/host/update/check")]: { ...UPDATE_STATUS, phase: "available" },
+  [route("/v1/host/update/start")]: { ...UPDATE_STATUS, phase: "downloading", progress: 0.5 },
   [route("/v1/admin/host/timezone")]: { timezone: null, systemTimezone: "Asia/Tokyo" },
   [route("/v1/admin/host/timezone/update")]: { timezone: "America/New_York", systemTimezone: "Asia/Tokyo" },
   [route("/v1/admin/host/voice-model")]: {
@@ -414,14 +416,14 @@ const ANSWERS: Record<string, unknown> = {
     provider: "claude",
     variables: [{ name: "TOKEN", value: "", sensitive: true, stored: true }],
   },
-  [route("/v1/admin/host/provider-instances")]: {
+  [route("/v1/admin/host/provider-instance")]: {
     provider: "claude",
     accountId: "default",
     variables: [],
     cliPath: null,
     launchArguments: ["--verbose"],
   },
-  [route("/v1/admin/host/provider-instances/update")]: {
+  [route("/v1/admin/host/provider-instance/update")]: {
     provider: "claude",
     accountId: "default",
     variables: [],
@@ -548,7 +550,7 @@ export const CASES: Case[] = [
       "codebot-provider-environment-v1.json":
         '{"version":1,"providers":{"claude":[{"name":"API_BASE","value":"https://x.test","sensitive":false},{"name":"TOKEN","sensitive":true},{"bad":1}],"grok":[]}}',
       "codebot-provider-instances-v1.json":
-        '{"version":1,"instances":{"claude:work":{"variables":[{"name":"MODE","sensitive":false,"value":"fast"}],"cliPath":null,"launchArguments":["--debug"]}}}',
+        '{"version":1,"instances":{"claude:a00000000000000aa":{"variables":[{"name":"MODE","sensitive":false,"value":"fast"}],"cliPath":null,"launchArguments":["--debug"]}}}',
       "codebot-model-visibility-v1.json":
         '{"version":1,"providers":{"claude":{"hidden":["claude-sonnet",4]},"codex":{"hidden":"x"}}}',
       "codebot-model-names-v1.json": '{"version":1,"names":{"claude":{"claude-opus":"Big"}}}',
@@ -562,7 +564,7 @@ export const CASES: Case[] = [
     steps: [
       ...GETS.map((name) => local(name)),
       ...PAYLOAD_GETS.map(([name, payload]) => local(name, payload)),
-      local("get-provider-instance", { provider: "claude", accountId: "work" }),
+      local("get-provider-instance", { provider: "claude", accountId: "a00000000000000aa" }),
       local("get-model-visibility", "codex"),
     ],
   },
@@ -685,7 +687,7 @@ export const CASES: Case[] = [
       local("get-provider-instance", { provider: "grok", accountId: "default" }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "work",
+        accountId: "a00000000000000aa",
         variables: [
           { name: "MODE", value: "fast", sensitive: false },
           { name: "KEY", value: "k-1", sensitive: true },
@@ -693,41 +695,49 @@ export const CASES: Case[] = [
         cliPath: null,
         launchArguments: ["--verbose"],
       }),
-      local("get-provider-instance", { provider: "claude", accountId: "work" }),
+      local("get-provider-instance", { provider: "claude", accountId: "a00000000000000aa" }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "work",
+        accountId: "a00000000000000aa",
         variables: [{ name: "KEY", value: null, sensitive: true }],
         cliPath: "relative/path",
         launchArguments: [],
       }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "work",
+        accountId: "a00000000000000aa",
         variables: [{ name: "KEY", value: null, sensitive: true }],
         cliPath: null,
         launchArguments: ["--dangerously-skip-permissions", "-p"],
       }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "work",
+        accountId: "a00000000000000aa",
         variables: [],
         cliPath: null,
         launchArguments: [],
       }),
-      local("get-provider-instance", { provider: "claude", accountId: "work" }),
+      local("get-provider-instance", { provider: "claude", accountId: "a00000000000000aa" }),
       local("set-provider-instance", {
         provider: "codex",
+        accountId: null,
         label: "Second",
         variables: [{ name: "PLAIN", value: "1", sensitive: false }],
         cliPath: null,
         launchArguments: [],
       }),
-      local("get-provider-instance", { provider: "codex", accountId: "account-new" }),
-      local("set-provider-instance", { provider: "missing", variables: [], cliPath: null, launchArguments: [] }),
+      local("get-provider-instance", { provider: "codex", accountId: "a00000000000000bb" }),
+      local("set-provider-instance", {
+        provider: "missing",
+        accountId: null,
+        variables: [],
+        cliPath: null,
+        launchArguments: [],
+      }),
+      local("set-provider-instance", { provider: "claude", variables: [], cliPath: null, launchArguments: [] }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "nobody",
+        accountId: "a00000000000000cc",
         variables: [],
         cliPath: null,
         launchArguments: [],
@@ -740,6 +750,7 @@ export const CASES: Case[] = [
     steps: [
       local("set-provider-instance", {
         provider: "claude",
+        accountId: null,
         label: null,
         variables: [],
         cliPath: null,
@@ -924,7 +935,7 @@ export const CASES: Case[] = [
       }),
       local("set-provider-instance", {
         provider: "claude",
-        accountId: "work",
+        accountId: "a00000000000000aa",
         variables: [],
         cliPath: null,
         launchArguments: ["-v"],

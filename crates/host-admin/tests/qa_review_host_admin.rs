@@ -24,7 +24,6 @@ fn listed(folder: &std::path::Path) -> Value {
 /// variable as `stored: false`, and every save that keeps one (`value: null`) is refused. So the only save the user
 /// can make on that provider is one that removes the sensitive variables, and that save orphans their values.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-010"]
 async fn rp010_removing_a_sensitive_variable_without_a_credential_store_is_refused() {
     let folder = tempfile::tempdir().unwrap();
     let before = json!({ "version": 1, "providers": { "claude": [{ "name": "API_TOKEN", "sensitive": true }] } });
@@ -47,7 +46,6 @@ async fn rp010_removing_a_sensitive_variable_without_a_credential_store_is_refus
 /// removes the file. The Tauri core installs no `UserBrowsing`, and the default `NoUserBrowsing::clear` does nothing.
 /// So the answer says "off", but the browsing history stays on disk.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-011"]
 async fn rp011_turning_browsing_memory_off_deletes_the_saved_browsing_steps() {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("codebot-browsing-memory-v1.json"), "{\"version\":1,\"enabled\":true}\n").unwrap();

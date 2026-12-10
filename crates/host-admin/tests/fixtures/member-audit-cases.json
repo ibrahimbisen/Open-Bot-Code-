@@ -1,0 +1,376 @@
+[
+  {
+    "before": [],
+    "after": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "admin",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-admin",
+            "name": "adam"
+          },
+          "role": "admin"
+        },
+        "at": "2026-02-01T00:00:00.000Z"
+      },
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          },
+          "role": "member"
+        },
+        "at": "2026-03-01T00:00:00.000Z"
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "admin",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      }
+    ],
+    "after": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "member",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-role",
+          "member": {
+            "id": "member-admin",
+            "name": "adam"
+          },
+          "from": "admin",
+          "to": "member"
+        },
+        "at": null
+      },
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          },
+          "role": "member"
+        },
+        "at": "2026-03-01T00:00:00.000Z"
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "admin",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      }
+    ],
+    "after": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z",
+        "disabled": true
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-removed",
+          "member": {
+            "id": "member-admin",
+            "name": "adam"
+          }
+        },
+        "at": null
+      },
+      {
+        "change": {
+          "kind": "member-removed",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          }
+        },
+        "at": null
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z",
+        "disabled": true
+      }
+    ],
+    "after": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          },
+          "role": "member"
+        },
+        "at": null
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "after": [
+      {
+        "id": "member-owner",
+        "username": "owner",
+        "name": "Olive Owner",
+        "role": "admin",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "not a date"
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          },
+          "role": "member"
+        },
+        "at": null
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "owner",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      }
+    ],
+    "after": [
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "admin",
+        "createdAt": "2026-02-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": 1767225600000
+      },
+      {
+        "id": "member-gone",
+        "username": "gus",
+        "name": null,
+        "role": "admin",
+        "disabled": false,
+        "createdAt": "2026-03-02T00:00:00.000Z"
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-1",
+            "name": "Mia"
+          },
+          "role": "member"
+        },
+        "at": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-gone",
+            "name": "gus"
+          },
+          "role": "admin"
+        },
+        "at": "2026-03-02T00:00:00.000Z"
+      }
+    ]
+  },
+  {
+    "before": [
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "Mia",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      }
+    ],
+    "after": [
+      {
+        "id": "member-1",
+        "username": "mia",
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "role": "member",
+        "createdAt": "2026-03-01T00:00:00.000Z"
+      },
+      {
+        "id": "member-admin",
+        "username": "adam",
+        "name": " ",
+        "role": "admin",
+        "createdAt": null
+      }
+    ],
+    "changes": [
+      {
+        "change": {
+          "kind": "member-joined",
+          "member": {
+            "id": "member-admin",
+            "name": "adam"
+          },
+          "role": "admin"
+        },
+        "at": "1970-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+]

@@ -341,6 +341,11 @@ impl Normalizer {
     }
 }
 
+/// Equal with the keys in the same order, as the JSON texts of the two apps.
+fn same(actual: &Value, expected: &Value) -> bool {
+    serde_json::to_string(actual).ok() == serde_json::to_string(expected).ok()
+}
+
 fn now_ms() -> i64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
     i64::try_from(since.as_millis()).unwrap()
@@ -416,7 +421,7 @@ async fn replay(case: &Value) -> Vec<String> {
             }
         }
         let expected = json!({ "outcome": expected, "calls": step["calls"] });
-        if actual.to_string() != expected.to_string() {
+        if !same(&actual, &expected) {
             problems.push(format!(
                 "{name} / step {index} {channel} {}\n  expected {expected}\n  actual   {actual}",
                 step["params"]
@@ -426,7 +431,7 @@ async fn replay(case: &Value) -> Vec<String> {
     #[cfg(unix)]
     set_mode(folder.path(), 0o700);
     let actual = normalize.apply(&files(folder.path()));
-    if actual.to_string() != case["files"].to_string() {
+    if !same(&actual, &case["files"]) {
         problems.push(format!("{name} / files\n  expected {}\n  actual   {actual}", case["files"]));
     }
     problems
