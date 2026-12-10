@@ -363,6 +363,12 @@ stand-in that answers `None`, `agent-host/src/attention/ports.rs:316`). 1Passwor
 `:632`) and Proton (`proton.rs:274`-`:275`, `:444`, `:465`-`:471`, `:688`, `:762`) match the TS sites by code read.
 Severity of this part: medium (the values stay in memory and reach logs only through error texts). No test yet: a
 test needs a saved Bitwarden record and `Bitwarden::load` on a temp folder; CONN can add it with the fix.
+
+Update 04:14 (VOICE, AUTH-B, working trees): VOICE's `ApiKeyStore::with_secret_sink` (`voice/src/prefs.rs`) registers the
+key at load and at save, and not a save that the cipher refuses, as `voice-api-key-store.ts:44` and `:62`-`:66`;
+`channels/voice.rs` passes the process registry. Its test `prefs::tests::api_keys_reach_the_log_redaction` is queued
+(`$OBC/logs/review-port/voice-shell-1.log`). AUTH-B: cloud sync registers the poll token and the app passwords
+through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`).
 ## Watch (not a bug yet; check when the named part lands)
 
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
@@ -587,6 +593,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:14 `448f75a8c` (CORE3, not compiled yet per its message): `storage:get-disk` = `storage-handlers.ts:128`
+  (local `diskSpace(roots.data)`; remote user-files route, else disk route, else `null`; POST `{}`; `decodeStorageDisk`
+  texts); `storage:open-location` = `:220` (`parseOpenStorageLocationInput` texts "Invalid location request.",
+  "Invalid agent.", 128 UTF-16 units, `workspacePath`, `openPath` error text as the error); `app:get-approval-automation`
+  and `app:get-sent-message-stats` are plain reads (`app-handlers.ts:183`, `:242`). `8c07314bf` (shell effects):
+  test mode opens nothing and logs the effect without the path; Downloads is the test folder in test mode.
 - 2026-12-10 04:06 `providerAdmin` remote branch (prov-admin, `provider-admin/src/remote.rs:558`, rows flipped in
   `84ed93f5a`): all 45 TS handlers have a `remote` branch (direct, or through the wrappers `hostSignIn`,
   `accountsQuery`, `accountsRequest`, `usageResetRequest`, `relaySignIn`, `runtime(...)`, each read: capability check
