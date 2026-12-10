@@ -724,3 +724,15 @@ harness, not the app, and are not filed.
    `...is not reachable...` (undici: `fetch failed`, cause `bad port`), Tauri `...refused the connection...`. The list
    is in `crates/mcp/src/fetch.rs:325`. `qb4`, step `qab-client-b.test`; `testClosed` (a normal closed port) is the
    control.
+
+## BOOT (2026-12-10, runs boot10, boot11)
+
+`CODEBOT_E2E_BOOT=1 CODEBOT_E2E_DATA_DIR=boot e2e/run.sh --tauri-only --tauri-mode app --run-id bootN --tauri-scenarios boot-main`.
+- boot10 (shell 16:55Z, before the fix): `boot-main` passes on Tauri but differs from Electron in one step:
+  `app:save-setup` answered "OpenBot Code is not ready." (`AgentService::set_preferred_provider` and `initialize_agent`
+  had no AgentHost method). No startup call hangs: `agent:get-status`, `agent:list-models`, `agent:list`, `servers:*`
+  answer in about 1 ms (the `agent:list-models` note is stale). Other startup misses: `agent:get-usage` not implemented
+  (contract table only, page continues), `auth:list-owner-transfers` 401 and `projects:get` "no longer exists" (same as Electron).
+- Fix `c2c877eb4` (`crates/agent-host/src/service.rs`, test `save_setup_sets_the_preferred_provider_and_starts_the_service`).
+- boot11 (shell 16:57Z, after the fix): `boot-main` pass, "same" as Electron flags off, 4/4 steps, 16.9 s (Electron 11.2 s).
+- Left: `agent:get-usage` (not implemented), `projects:create` ("not ready", RP-016 `create_project_agent`), quit not re-timed.
