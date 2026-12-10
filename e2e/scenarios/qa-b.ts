@@ -96,7 +96,11 @@ async function runSteps(context: ScenarioContext, steps: Step[]): Promise<Record
           const [key = "", ...path] = value.slice(5).split(".");
           let found: Value | undefined = results[key]?.value;
           for (const part of path)
-            found = typeof found === "object" && found !== null && !Array.isArray(found) ? found[part] : undefined;
+            found = Array.isArray(found)
+              ? found[Number(part)]
+              : typeof found === "object" && found !== null
+                ? found[part]
+                : undefined;
           return found ?? null;
         });
         const entry: { value?: Value; error?: string; events?: Value[] } = {};
@@ -463,4 +467,81 @@ const LIVE_PAGES: Area = {
   ],
 };
 
-export const QA_B_SCENARIOS: Scenario[] = [PROVIDER_ADMIN, HOST_ADMIN, HOST, SERVERS, VOICE, LIVE_PAGES].map(scenario);
+const VAULT: Area = {
+  id: "qab-vault",
+  title:
+    "Vault and password managers (CONN): an API key saved, listed, revealed, deleted; bad saves; the manager lists",
+  steps: () => [
+    { key: "listBefore", path: "vault.list" },
+    {
+      key: "save",
+      path: "vault.save",
+      args: [{ kind: "apiKey", id: null, name: "QA-B key", notes: "e2e", key: "sk-qa-e2e-b-vault-00000000000000" }],
+      event: "vault.changed",
+    },
+    { key: "reveal", path: "vault.reveal", args: [{ id: ref("save.items.0.id"), field: "key" }] },
+    { key: "revealWrongField", path: "vault.reveal", args: [{ id: ref("save.items.0.id"), field: "password" }] },
+    { key: "codes", path: "vault.codes" },
+    { key: "hostList", path: "vault.hostList" },
+    { key: "delete", path: "vault.delete", args: [ref("save.items.0.id")] },
+    { key: "listAfter", path: "vault.list" },
+    { key: "saveBad", path: "vault.save", args: [{ kind: "apiKey", id: null, name: "", notes: "", key: null }] },
+    { key: "deleteUnknown", path: "vault.delete", args: ["vault-item-unknown"] },
+    { key: "managers", path: "passwordManagers.list" },
+    { key: "managersHost", path: "passwordManagers.hostList" },
+  ],
+};
+
+/** Keeps only the keys of an answer whose numbers change from run to run (machine metrics, disk sizes). */
+function keysOnly(result: StepResult | undefined): Json {
+  if (!result) return "<no result>";
+  if (result.error !== undefined) return { error: result.error };
+  const value = result.value;
+  return value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).sort() : typeof value;
+}
+
+const STORAGE: Area = {
+  id: "qab-storage",
+  title: "Storage and maintenance (CORE3-B): disk, machine metrics and load (keys only), removable runtimes, exports",
+  steps: () => [
+    { key: "disk", path: "storage.getDisk" },
+    { key: "metrics", path: "storage.getMachineMetrics" },
+    { key: "load", path: "storage.getMachineLoad" },
+    { key: "removable", path: "storage.getRemovableRuntimes" },
+    { key: "exportData", path: "maintenance.exportData" },
+    { key: "exportDiagnostics", path: "maintenance.exportDiagnostics" },
+  ],
+  after: async (_context, results): Promise<Outcome> => ({
+    disk: keysOnly(results.disk),
+    metrics: keysOnly(results.metrics),
+    load: keysOnly(results.load),
+  }),
+};
+
+const CLIENT_B: Area = {
+  id: "qab-client-b",
+  title: "Provider detection, local model servers, ACP registry (CLIENT-B): settings, lists, a loopback test",
+  steps: () => [
+    { key: "detection", path: "providerDetection.getSettings" },
+    { key: "servers", path: "localModelServers.list" },
+    {
+      key: "test",
+      path: "localModelServers.test",
+      args: [{ name: "QA-B", baseUrl: "http://127.0.0.1:9/v1", apiKey: null, gpuStatusUrl: null }],
+    },
+    { key: "acpInstalled", path: "acpRegistry.installed" },
+    { key: "acpStatus", path: "acpRegistry.status" },
+  ],
+};
+
+export const QA_B_SCENARIOS: Scenario[] = [
+  PROVIDER_ADMIN,
+  HOST_ADMIN,
+  HOST,
+  SERVERS,
+  VOICE,
+  LIVE_PAGES,
+  VAULT,
+  STORAGE,
+  CLIENT_B,
+].map(scenario);

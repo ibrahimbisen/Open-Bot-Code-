@@ -696,6 +696,10 @@ harness, not the app, and are not filed.
 | 12-10 04:58 | `qb2` | 10:38Z | livePages, livePageShares (`qab-live-pages`, 5) | same | |
 | 12-10 04:58 | `qb2` | 10:38Z | host, events (`qab-host`, 13 + Team API probe) | differs (1) | `events:list-activity` (SRV2). Signed out, `host:configure` is refused in both apps, so the desktop Team API is not reached; covered by the HEADLESS row |
 | 12-10 04:58 | `qb2` | 10:38Z | providerAdmin, providerRuntimes, customProviders (`qab-provider-admin`, 19) | differs | `hermes` row (PROV-ADMIN); `clear-api-key` error has no reference (AGENT-PROV); the rest is the sandbox text |
+| 12-10 05:55 | `qb4` | 11:19Z | vault, password managers (`qab-vault`, 12: API key saved with the event, revealed, wrong field, codes, host list, deleted, bad save, unknown delete; both manager lists) | same | early look, CONN has not reported done |
+| 12-10 05:55 | `qb4` | 11:19Z | storage, maintenance (`qab-storage`, 6) | same but exports | exports: Electron waits on the native save dialog (no answer in 20 s), Tauri's test mode cancels (`saved: false`); harness, not filed |
+| 12-10 05:55 | `qb4` | 11:19Z | providerDetection, localModelServers, acpRegistry (`qab-client-b`, 5) | same but `test` text | `localModelServers.test` of 127.0.0.1:9: Electron goes through the harness proxy ("not reachable"), Tauri the sandbox ("refused the connection"); harness, not filed |
+| 12-10 06:00 | `qb5` | 11:19Z | providerAdmin (`qab-provider-admin`, after 308c330b0) | differs (AGENT-PROV) | the `hermes` row is there from the first read (fixed); it stays `ready` because the agent host keeps Hermes `not-started` (filed 05:25) |
 | 12-10 04:50 | `headless-1` | 10:38Z | HEADLESS local server child (shell binary, `SMOKE_REAL=1`) | pass | READY with a loopback `apiUrl`, Team API answers (426 for an unknown route), account directory taken, stop with exit 0 |
 | 12-10 04:39 | VA `va7` | VA's velm-qa shell | Velm tab (`e2e/velm/run.sh --tauri`, VA's run) | 24/25 | only "⌘Q quits in order" fails; cause known (wry child web view, `velm-tab.md`); not rerun by QA-E2E-B to avoid a second shell beside VA |
 
@@ -703,7 +707,8 @@ harness, not the app, and are not filed.
 
 1. SRV2: `events:list-activity` for an unknown agent: Electron `Unknown agent: agent-none`, Tauri `This routine no longer
    exists.` (TS checks the agent first). `qb2`, step `qab-host.activity`.
-2. PROV-ADMIN: the `hermes` row of the runtime snapshot. Electron: `ready`/100 at the first read, `not-downloaded` from
+2. PROV-ADMIN (fixed 308c330b0, `qb5`: the row is there from the first read) and AGENT-PROV (open, 05:25: the agent
+   host never checks Hermes, `not-started` instead of `not-installed`): the `hermes` row of the runtime snapshot. Electron: `ready`/100 at the first read, `not-downloaded` from
    the next reads on. Tauri: absent at the first two reads, `ready`/100 (version null) at the end. `qb2`, steps
    `runtimes`, `download`, `cancel`, `status`.
 3. AGENT-PROV / RT-WIRE3: `provider-admin:clear-api-key` (deepseek, no Pi CLI): Electron `Error[ref:code/missing]: The
