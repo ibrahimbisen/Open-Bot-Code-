@@ -389,9 +389,9 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   service's `crmAgentVisibleToMembers`, `personCanAdminister` and `remotePerson` (SRV2 trait methods, not-ready
   defaults until SRV2 implements them). `HostEnv::detached(host)` is the same without a client (the engine's ports).
   Each other method fails as a not-ready app (`error.app.notReady`, with a warning log that names the part).
+- `channelForThread` and the `ids.channels` port read AGENT-TASKS's channel store (`channels::store::store(host)`).
 - Answers with a stand-in until the owner's part lands (same answer as the TS for a host without that part):
-  - no channel and no external chat on any thread (`channelForThread`, `linkForThread`, `ids.channels` = `[]`):
-    AGENT-TASKS (channel service), MSG3 (messaging links);
+  - no external chat on any thread (`linkForThread` is `None`): MSG3 (messaging links);
   - `redactMcpForAgent` masks no MCP value (`redact_secrets` only): AGENT-ATTN (`service_parts::mcp`).
 - Not ready yet (part, then owner):
   - channels (`tool`, `handoffTargets`, `handoff`, `requestedByLocalPerson`, `routineRunPart`): AGENT-TASKS.
@@ -406,7 +406,7 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
 - The Rust tools engine (`runtime:tools.*`): the agent host calls `runtime:tools.list` and `runtime:tools.call`
   (`HostEnv::rust_tool_owns`, `rust_tool_call`) and answers the engine's `tools` ports (`tools/engine.rs`):
   `conversation.agentForThread`, `hooks.redactMcp`, `hooks.redactMcpForAgent`, `logging.redactText`, `ids.agents`,
-  `ids.channels`, `velm.fromRemoteMember` (`tools::turn::from_remote_member_in`), `velm.visibleToMembers`,
+  `ids.channels` (the channel store), `velm.fromRemoteMember` (`tools::turn::from_remote_member_in`), `velm.visibleToMembers`,
   `velm.externalOrChannel`, `sidebar.getSnapshot`, `sidebar.mutate` (the layout store's `mutate` with the engine's
   `knownIds`, then `sidebar-layout-changed` to the window, as index.ts). The
   `tables.*` ports answer not-ready. The engine owns the Velm (flag `CODEBOT_VELM`), sidebar and data tools; the
@@ -427,13 +427,19 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   before the items); the length checks run after the items; a `reportInput` parse (`send_to_channel`,
   `#parseCodeBotTool` with `reportInput`) adds `input` after `message` (`safe_parse_reporting`; the order is in
   `codebot_runtime::tools::zod::Issue::to_json`).
-- Handoff (2026-12-10 04:40):
-  - Done (commits 2a3d51de1, 65902e42e, 236c2c491): the full replay passes, 773/773 (the 15 differing scenarios
-    were zod parity: 9 `acknowledge_request` and 1 `ask_ui` capSize, 5 `send_to_channel` `input`). HostEnv binds the mailbox, waits, pins, memories, turn hooks, snapshots and the host
-    service checks (bound and compiled; only the engine ports and the sidebar path are tested on a real host, by
-    `tests/tools_engine_host.rs`: the other bindings are not host-tested yet). The engine's Velm, sidebar and
-    `ids.channels` ports answer from the host.
+- Handoff (2026-12-10 06:15):
+  - Done (commits 2a3d51de1, 65902e42e, 236c2c491, f9b6ff629, f28f40f56): the full replay passes, 773/773 (the 14
+    differing scenarios were zod parity: 9 `acknowledge_request` capSize, 5 `send_to_channel` `input`; my first
+    capSize fix broke `ask_ui 124`, fixed in 236c2c491: an array's `too_big` aborts a union option). HostEnv binds the mailbox, waits, pins, memories, turn hooks, snapshots and the host
+    service checks, and `channelForThread` from the channel store (bound and compiled; only the engine ports and the
+    sidebar path are tested on a real host, by `tests/tools_engine_host.rs`, with hand-written expectations, not a
+    recorded TS replay: the other bindings are not host-tested yet). The engine's Velm, sidebar and `ids.channels`
+    ports answer from the host.
   - Open problems:
+    - Fail-open stand-ins (they allow where a not-ready part used to refuse): `linkForThread` answers "no external
+      chat", and the `HostService::agent_visible_to_members` default is false (a real host service that does not
+      override it inherits that silently). They feed the Velm guard, the CRM guard and the messaging gates. This is
+      the TS answer for a host with no messaging links and no team members; it is wrong once either exists.
     - Until SRV2 implements them, the `HostService` defaults treat a signed-in local person (`local-user:<id>`) as
       remote: the CRM and Velm guards refuse a turn from that person's message, and `person_can_administer` is
       false for them.
