@@ -8,28 +8,29 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 04:56)
+## Handoff (REVIEW-PORT, 2026-12-10 05:03)
 
 - Fixed this hour: RP-003 (shell `windows::` 5 passed), RP-021 (`1b07fa0ba`, test passes without `#[ignore]`).
-- Open: RP-005, RP-006 (Windows run), RP-009 (CRM notice), RP-013 ((a) 26 and (b) 112 pass on the working tree at
-  04:33; PREFS `prefs/remote.rs`, WF-PORT `workflows/remote.rs`, CONN vault still uncommitted; (c) 66
-  `agent:*`/`background-processes:*` rows, RT-WIRE3), RP-014/RP-015 (Windows run), RP-016 (host starts only at the
-  first renderer agent call; RT-WIRE3), RP-017 (MSG3 private redactor still in `messaging-app/src/app.rs:116` after
-  `63e269b78`; Bitwarden part staged by CONN, 4 places left; CATALOG custom agents/CRM uncommitted), RP-018 (project
-  lock; also the provider part, AGENT-PROV `failover.rs:128`), RP-019, RP-020 (low), RP-022 (unchanged:
-  `runtime/src/turn_lifecycle.rs:332`, `providers/src/acp_facade.rs:382`).
+- New: RP-023 (medium, SHELL-FEAT: a run-time `CODEBOT_UPDATER_PUBKEY` replaces the built-in update key in a packaged
+  app). RP-022 raised to high (turns run in the core since RT-WIRE3 `173c49d49`; turn engines still use a private
+  redactor).
+- Open: RP-005, RP-006 (Windows run), RP-009, RP-013 (PREFS part committed `ba4bbf744`; explorer `routes_remote` and
+  WF-PORT `workflows/remote.rs` still uncommitted; (c) recount pending), RP-014/RP-015 (Windows run), RP-016 (host
+  starts at the first renderer agent call), RP-017 (MSG3 private redactor `messaging-app/src/app.rs:116` while the
+  group is live; CATALOG part committed `2bc230a70`, test run pending; CONN Bitwarden staged, 4 places left), RP-018,
+  RP-019, RP-020 (low), RP-022, RP-023.
 - Security, needs a user decision: W-17 (renderer file paths: import/upload, outside previews, folder grants, browser
   drops, external-link app path; TS and Rust alike; plus the test-only `spike_report` write, CORE3; proposal: opaque
   ids from main-side dialogs and drops; by code read only, no test).
-- Test safety: W-14 (debug shell uses the real key store outside test mode; unchanged), W-15 (guarded by QA-E2E),
-  W-16, W-18 (a test-mode shell run downloads Bun from npm, seen in QA-E2E `tp5`; PROV-ADMIN, CORE3), W-19 (low, SHELL-FEAT protocol
-  CORS origin in debug builds; file uncommitted).
-- Running: `msg-qa-2.log` (`cargo test -p codebot-messaging-app --test qa_review_secrets -- --ignored`, RP-017 MSG3),
-  waiting for a cargo lane.
-- Next: RP-013 (a)(b) on the committed tree; RP-017 when MSG3/CONN/CATALOG commit; SHELL-FEAT `protocols.rs` when
-  committed (W-19); the `git log` review every ~45 minutes (last: 04:51).
-- Logs: `$OBC/logs/review-port/` (`core-qa-2.log`, `templates-2.log`, `shell-3.log`, `msg-qa-2.log`,
-  `agent-delete-1.log`).
+- Test safety: W-14 (key store part open; latent `HOME` part answered by RT-WIRE3), W-15 (guarded by QA-E2E), W-16
+  (now also instance transfer export and file opening), W-18 (a test-mode shell run downloads Bun from npm; PROV-ADMIN,
+  CORE3), W-19 (low, debug CORS origin, committed unchanged).
+- Running (all waiting for a cargo lane): `msg-qa-2.log` (RP-017 MSG3), `catalog-secrets-1.log` (RP-017 CATALOG),
+  `core-qa-3.log` (RP-016, RP-009), `rp013-5.log` (RP-013 a/b/c; `rp013-3`/`-4` stopped on other streams' mid-edit
+  crates: `codebot-servers` `pictures`, `codebot-host` `api_events`).
+- Next: the four results above; SRV2's `api_events.rs` when committed; the `git log` review every ~45 minutes (last:
+  05:02).
+- Logs: `$OBC/logs/review-port/`.
 
 ## Open
 
