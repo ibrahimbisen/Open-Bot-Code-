@@ -90,6 +90,9 @@ pub struct FakeEffects {
     pub choices: Mutex<Vec<FileChoice>>,
     pub answer: Mutex<Option<PathBuf>>,
     pub link_error: Mutex<Option<String>>,
+    pub capabilities: Mutex<Vec<String>>,
+    pub remote_answers: Mutex<std::collections::HashMap<String, Value>>,
+    pub remote_calls: Mutex<Vec<(String, String, Value)>>,
 }
 
 impl Effects for FakeEffects {
@@ -106,6 +109,20 @@ impl Effects for FakeEffects {
         self.choices.lock().unwrap().push(choice);
         let answer = self.answer.lock().unwrap().clone();
         Box::pin(async move { Ok(answer) })
+    }
+    fn remote_supports(&self, server_id: String, capability: &'static str) -> Pending<bool> {
+        let known = self.capabilities.lock().unwrap().iter().any(|entry| *entry == format!("{server_id}:{capability}"));
+        Box::pin(async move { known })
+    }
+    fn remote_post(&self, server_id: String, path: &'static str, body: Value, decode: codebot_connectors::effects::Decoder) -> Pending<Result<Value, ConnError>> {
+        self.remote_calls.lock().unwrap().push((server_id.clone(), path.to_owned(), body));
+        let answer = self.remote_answers.lock().unwrap().get(&format!("{server_id}{path}")).cloned();
+        Box::pin(async move {
+            match answer {
+                None => Err(ConnError::new("Remote server not found.")),
+                Some(value) => decode(&value).map_err(|_| ConnError { message: "The host returned data that this app could not safely use.".into(), reference: Some("code/protocol_error".into()) }),
+            }
+        })
     }
 }
 

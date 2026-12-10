@@ -34,6 +34,17 @@ sha2 = "0.10"
 rand = "0.8"
 ureq = "3.6"
 tokio-util = "0.7"
+bytes = "1"
+http-body-util = { version = "0.1", features = ["channel"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+webpki-roots = "1"
+subtle = "2"
+icu_collator = "2.4"
+icu_locale_core = "2.4"
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.30", features = ["signal", "process", "fs", "hostname"] }

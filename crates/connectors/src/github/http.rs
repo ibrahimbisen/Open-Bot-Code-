@@ -1,7 +1,7 @@
 use crate::effects::Pending;
 use serde_json::Value;
 use std::io::ErrorKind;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
@@ -69,6 +69,51 @@ pub type SharedHttp = Arc<dyn Http>;
 
 pub struct SystemHttp;
 
+#[allow(deprecated)]
+static TLS: LazyLock<rustls::ClientConfig> = LazyLock::new(|| {
+    use rustls_platform_verifier::BuilderVerifierExt;
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = || rustls::ClientConfig::builder_with_provider(Arc::clone(&provider)).with_safe_default_protocol_versions().expect("TLS versions");
+    match builder().with_platform_verifier() {
+        Ok(config) => config.with_no_client_auth(),
+        Err(_) => {
+            let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+            builder().with_root_certificates(roots).with_no_client_auth()
+        }
+    }
+});
+
+static FETCH: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .tls_backend_preconfigured(TLS.clone())
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::limited(20))
+        .user_agent("node")
+        .build()
+        .expect("HTTP client")
+});
+
+static MCP: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    let same_origin = reqwest::redirect::Policy::custom(|attempt| {
+        let origin = |url: &url::Url| (url.scheme().to_owned(), url.host_str().map(str::to_owned), url.port_or_known_default());
+        let first = attempt.previous().first().map(origin);
+        if attempt.previous().len() > 20 || first.is_some_and(|first| first != origin(attempt.url())) { attempt.stop() } else { attempt.follow() }
+    });
+    reqwest::Client::builder().tls_backend_preconfigured(TLS.clone()).no_proxy().redirect(same_origin).user_agent("node").build().expect("HTTP client")
+});
+
+pub fn mcp_client() -> reqwest::Client {
+    MCP.clone()
+}
+
+pub fn innermost(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut current: &(dyn std::error::Error + 'static) = error;
+    while let Some(source) = current.source() {
+        current = source;
+    }
+    current.to_string()
+}
+
 fn offline_kind(kind: ErrorKind) -> bool {
     matches!(
         kind,
@@ -83,27 +128,49 @@ fn offline_kind(kind: ErrorKind) -> bool {
     )
 }
 
-fn failure(error: ureq::Error) -> HttpError {
-    match error {
-        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed => HttpError::Offline,
-        ureq::Error::Io(error) if offline_kind(error.kind()) => HttpError::Offline,
-        ureq::Error::Timeout(_) => HttpError::Failed("The operation was aborted due to timeout".to_owned()),
-        other => HttpError::Failed(other.to_string()),
+fn offline(error: &(dyn std::error::Error + 'static)) -> bool {
+    let mut current: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(error) = current {
+        if let Some(io) = error.downcast_ref::<std::io::Error>()
+            && offline_kind(io.kind())
+        {
+            return true;
+        }
+        let text = error.to_string();
+        if text.contains("dns error") || text.contains("failed to lookup address") || text.contains("Connection refused") {
+            return true;
+        }
+        current = error.source();
     }
+    false
 }
 
-fn send_blocking(request: &HttpRequest) -> Result<HttpResponse, HttpError> {
-    let agent: ureq::Agent =
-        ureq::Agent::config_builder().http_status_as_error(false).proxy(None).timeout_global(Some(request.timeout)).build().into();
-    let mut builder = ureq::http::Request::builder().method(request.method).uri(&request.url);
+fn failure(error: &reqwest::Error) -> HttpError {
+    if error.is_timeout() {
+        return HttpError::Failed("The operation was aborted due to timeout".to_owned());
+    }
+    if offline(error) {
+        return HttpError::Offline;
+    }
+    HttpError::Failed(innermost(error))
+}
+
+async fn send(request: HttpRequest) -> Result<HttpResponse, HttpError> {
+    let method = reqwest::Method::from_bytes(request.method.as_bytes()).unwrap_or(reqwest::Method::GET);
+    let mut builder = FETCH.request(method, &request.url).timeout(request.timeout);
     for (name, value) in &request.headers {
         builder = builder.header(name, value);
     }
-    let built = builder.body(request.body.clone().unwrap_or_default()).map_err(|error| HttpError::Failed(error.to_string()))?;
-    let mut response = agent.run(built).map_err(failure)?;
+    if let Some(body) = request.body {
+        builder = builder.body(body);
+    }
+    let response = builder.send().await.map_err(|error| failure(&error))?;
     let status = response.status().as_u16();
-    let body = response.body_mut().with_config().limit(MAX_ANSWER_BYTES).read_to_vec().map_err(failure)?;
-    Ok(HttpResponse { status, body })
+    let body = response.bytes().await.map_err(|error| failure(&error))?;
+    if body.len() as u64 > MAX_ANSWER_BYTES {
+        return Err(HttpError::Failed("The answer is too large.".to_owned()));
+    }
+    Ok(HttpResponse { status, body: body.to_vec() })
 }
 
 impl Http for SystemHttp {
@@ -112,9 +179,8 @@ impl Http for SystemHttp {
             if cancel.is_cancelled() {
                 return Err(HttpError::Aborted);
             }
-            let work = tokio::task::spawn_blocking(move || send_blocking(&request));
             tokio::select! {
-                answer = work => answer.unwrap_or_else(|error| Err(HttpError::Failed(error.to_string()))),
+                answer = send(request) => answer,
                 () = cancel.cancelled() => Err(HttpError::Aborted),
             }
         })

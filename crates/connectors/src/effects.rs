@@ -13,10 +13,20 @@ pub struct FileChoice {
     pub extensions: Vec<String>,
 }
 
+pub type Decoder = fn(&serde_json::Value) -> Result<serde_json::Value, String>;
+
 pub trait Effects: Send + Sync {
     fn open_link(&self, url: String) -> Pending<Result<(), ConnError>>;
     fn write_clipboard(&self, text: String) -> Pending<Result<(), ConnError>>;
     fn choose_file(&self, choice: FileChoice) -> Pending<Result<Option<PathBuf>, ConnError>>;
+
+    fn remote_supports(&self, _server_id: String, _capability: &'static str) -> Pending<bool> {
+        Box::pin(async { false })
+    }
+
+    fn remote_post(&self, _server_id: String, _path: &'static str, _body: serde_json::Value, _decode: Decoder) -> Pending<Result<serde_json::Value, ConnError>> {
+        Box::pin(async { Err(ConnError::text("error.remote.serverNotFound")) })
+    }
 }
 
 struct NotReady;
@@ -58,6 +68,18 @@ impl Effects for ShellAdapter {
     fn write_clipboard(&self, text: String) -> Pending<Result<(), ConnError>> {
         let shell = self.0.shell();
         Box::pin(async move { shell.write_clipboard_text(&text).await.map_err(shell_error) })
+    }
+
+    fn remote_supports(&self, server_id: String, capability: &'static str) -> Pending<bool> {
+        let servers = self.0.servers();
+        Box::pin(async move { servers.supports_capability(&server_id, capability).await })
+    }
+
+    fn remote_post(&self, server_id: String, path: &'static str, body: serde_json::Value, decode: Decoder) -> Pending<Result<serde_json::Value, ConnError>> {
+        let servers = self.0.servers();
+        Box::pin(async move {
+            servers.request_decoded(&server_id, path, codebot_app_services::RemoteRequestInit::post(body), decode).await.map_err(shell_error)
+        })
     }
 
     fn choose_file(&self, choice: FileChoice) -> Pending<Result<Option<PathBuf>, ConnError>> {

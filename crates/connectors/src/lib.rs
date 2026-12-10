@@ -4,12 +4,14 @@ pub mod effects;
 pub mod error;
 pub mod events;
 pub mod files;
+pub mod github;
 pub mod installer;
 pub mod ipc;
 pub mod onepassword;
 pub mod password_managers;
 pub mod record_store;
 pub mod redact;
+pub mod remote;
 pub mod serde_js;
 pub mod text;
 pub mod vault;
@@ -20,6 +22,7 @@ use codebot_services::bw_host::HostParts;
 use codebot_services::secret_cipher::{AppCipher, StorageParams};
 use effects::{EffectSlot, Effects};
 use events::Events;
+use github::{GitHubConnector, GitHubParts};
 use onepassword::{OnePassword, OnePasswordOptions, OnePasswordParts};
 use password_managers::{PasswordManagerParts, PasswordManagers};
 use std::path::PathBuf;
@@ -42,23 +45,25 @@ pub struct ConnectorsConfig {
     pub bitwarden_parts: Option<HostParts>,
     pub password_manager_parts: Option<PasswordManagerParts>,
     pub onepassword_parts: Option<OnePasswordParts>,
+    pub github_parts: Option<GitHubParts>,
 }
 
 impl ConnectorsConfig {
     pub fn new(user_data: PathBuf) -> Self {
-        Self { user_data, cipher: None, storage: None, bitwarden_parts: None, password_manager_parts: None, onepassword_parts: None }
+        Self { user_data, cipher: None, storage: None, bitwarden_parts: None, password_manager_parts: None, onepassword_parts: None, github_parts: None }
     }
 }
 
 pub struct Connectors {
     user_data: PathBuf,
     events: Arc<Events>,
-    effects: EffectSlot,
+    effects: Arc<EffectSlot>,
     started: tokio::sync::OnceCell<()>,
     vault: Arc<VaultService>,
     bitwarden: Arc<Bitwarden>,
     password_managers: PasswordManagers,
     onepassword: Arc<OnePassword>,
+    github: Arc<GitHubConnector>,
 }
 
 impl Connectors {
@@ -84,7 +89,7 @@ impl Connectors {
         let onepassword = OnePassword::new(
             OnePasswordOptions {
                 store_path: config.user_data.join(ONEPASSWORD_CONNECTOR_FILE),
-                cipher: Box::new(app_cipher),
+                cipher: Box::new(app_cipher.clone()),
                 host_name: parts.host_name,
                 installer: parts.installer,
                 find_cli: parts.find_cli,
@@ -93,13 +98,25 @@ impl Connectors {
             },
             Arc::clone(&events),
         );
-        Self { user_data: config.user_data, events, effects: EffectSlot::default(), started: tokio::sync::OnceCell::new(), vault, bitwarden, password_managers, onepassword }
+        let effects = Arc::new(EffectSlot::default());
+        let parts = config.github_parts.unwrap_or_else(|| GitHubParts::system(codebot_app_services::account::PLACEHOLDER_API_URL.to_owned()));
+        let github = GitHubConnector::new(
+            config.user_data.join(GITHUB_CONNECTOR_FILE),
+            Box::new(app_cipher),
+            config.user_data.join("provider-state").join("github"),
+            parts,
+            Arc::clone(&events),
+        );
+        let opener = Arc::clone(&effects);
+        github.set_open_page(Arc::new(move |url| opener.get().open_link(url)));
+        Self { user_data: config.user_data, events, effects, started: tokio::sync::OnceCell::new(), vault, bitwarden, password_managers, onepassword, github }
     }
 
     pub async fn start(&self) {
         self.started
             .get_or_init(|| async {
                 self.events.start();
+                self.github.load().await;
                 self.vault.load_async().await;
                 let bitwarden = Arc::clone(&self.bitwarden);
                 let _ = tokio::task::spawn_blocking(move || bitwarden.load()).await;
@@ -122,7 +139,12 @@ impl Connectors {
         self.onepassword.dispose().await;
     }
 
+    pub async fn stop_github(&self) {
+        self.github.dispose().await;
+    }
+
     pub async fn stop(&self) {
+        self.stop_github().await;
         self.stop_onepassword().await;
         self.stop_bitwarden().await;
         self.stop_password_managers().await;
@@ -158,5 +180,9 @@ impl Connectors {
 
     pub fn onepassword(&self) -> &Arc<OnePassword> {
         &self.onepassword
+    }
+
+    pub fn github(&self) -> &Arc<GitHubConnector> {
+        &self.github
     }
 }

@@ -52,9 +52,54 @@ pub const RENDERER_METHODS: &[&str] = &[
     "onepassword-connector:host-status",
     "onepassword-connector:host-connect-with-token",
     "onepassword-connector:host-disconnect",
+    "github-connector:status",
+    "github-connector:connect",
+    "github-connector:cancel",
+    "github-connector:disconnect",
+    "github-connector:repositories",
+    "github-connector:open-verification",
+    "github-connector:open-install",
+    "github-connector:host-status",
+    "github-connector:host-connect",
+    "github-connector:host-cancel",
+    "github-connector:host-disconnect",
+    "github-connector:host-repositories",
+    "github-connector:host-open-verification",
+    "github-connector:host-open-install",
 ];
 
-pub const RENDERER_EVENTS: &[&str] = &["vault:changed", "bitwarden-connector:changed", "password-managers:changed", "onepassword-connector:changed"];
+pub const RENDERER_EVENTS: &[&str] = &["vault:changed", "bitwarden-connector:changed", "password-managers:changed", "onepassword-connector:changed", "github-connector:changed"];
+
+pub fn scoped_target(params: &Value) -> Result<(String, Value), ConnError> {
+    if !params.is_object() {
+        return Err(ConnError::new("Invalid agent request."));
+    }
+    let server = match params.get("serverId").and_then(Value::as_str) {
+        Some(id) if !codebot_catalog::skills::js_trim(id).is_empty() => id,
+        _ => return Err(ConnError::new("serverId is required.")),
+    };
+    if codebot_services::js_len(server) > MAX_IDENTIFIER {
+        return Err(ConnError::new("serverId is too long."));
+    }
+    Ok((server.to_owned(), params.get("payload").cloned().unwrap_or(Value::Null)))
+}
+
+pub fn on_routed<L, LF, R, RF>(registry: &mut Registry, connectors: &Arc<Connectors>, method: &str, local: L, remote: R)
+where
+    L: Fn(Arc<Connectors>, Value) -> LF + Send + Sync + 'static,
+    LF: Future<Output = Result<Value, ConnError>> + Send + 'static,
+    R: Fn(Arc<Connectors>, String, Value) -> RF + Send + Sync + 'static,
+    RF: Future<Output = Result<Value, ConnError>> + Send + 'static,
+{
+    let (local, remote) = (Arc::new(local), Arc::new(remote));
+    on(registry, connectors, method, move |connectors, params| {
+        let (local, remote) = (Arc::clone(&local), Arc::clone(&remote));
+        async move {
+            let (server, payload) = scoped_target(&params)?;
+            if server == LOCAL_SERVER_ID { local(connectors, payload).await } else { remote(connectors, server, payload).await }
+        }
+    });
+}
 
 pub fn scoped_payload(params: &Value) -> Result<Value, ConnError> {
     if !params.is_object() {
@@ -126,4 +171,5 @@ pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
     crate::bitwarden::register(registry, connectors);
     crate::password_managers::register(registry, connectors);
     crate::onepassword::ipc::register(registry, connectors);
+    crate::github::ipc::register(registry, connectors);
 }
