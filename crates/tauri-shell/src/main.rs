@@ -42,6 +42,7 @@ mod overlays;
 mod prefs;
 // The quit steps of Tauri's exit requests and of the system's quit on macOS (Dock, log out, shut down).
 mod quit;
+mod release_defaults;
 mod routes;
 // The deep links that go to a service of the core (Slack and Discord installs).
 mod service_links;
@@ -413,6 +414,8 @@ fn run_local_server_child(child: codebot_local_server::Child, package: &tauri::P
 }
 
 fn main() {
+    // The packaged release turns its switches on (nothing in development, tests or e2e), before anything reads one.
+    release_defaults::apply();
     // A voice host started from this executable (`<exe> --codebot-voice-host <kind>`, `codebot_voice::host`; Electron
     // starts its own executable as the host process) runs that host only: no data folder, log file or Tauri.
     if codebot_voice::host::run_if_requested() {
