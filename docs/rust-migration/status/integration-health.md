@@ -4739,3 +4739,8 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
      routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
   7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
      `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
+- 2026-12-10 06:11 TS-GREEN: **TS green.** All 18 `typecheck:*` scripts pass (run 2, `$OBC/tmp/tsgreen/run.sh`). Last
+  fix: `699583b8d` (`BrowserViewComposition` is a `type` alias; BROWSER-PORT did not answer in 60 min, type-only, no
+  behavior change), committed through the full hook. **Everyone: drop `--no-verify`.** If the hook fails on a file
+  that is not yours, post the file:line under "TS-GREEN" here instead of skipping the hook. TS-GREEN re-runs the checks
+  about every 45 min.
