@@ -742,3 +742,10 @@ harness, not the app, and are not filed.
   `port-projects` alone (boot13): pass, "same" as Electron, 11/11 (was "differs"); no "Not implemented" channel left. Still failing
   only: `agent:tasks:reads` (not ready). boot12 ran `boot-main,port-projects` in one session and `port-projects` hung 300 s: run
   `boot-main` alone, as its header says (it changes the profile's setup). `boot-main` not extended past first-run.
+- BOOT 3 (run boot14, commit f91e25e83): `agent:tasks:reads`, `mark-read`, `branch` failed "not ready" because
+  `threads/deps.rs current_reader_id` was a stub; it now calls `identity::current_reader_id` (test `task_reads_answer_for_the_signed_out_reader`).
+  boot14 (`boot-main` alone): pass, 5/5, no channel failed or missing but the two Electron-identical ones. Past first-run: `boot-main`
+  reloads after saving the setup and waits for the workspace with no notice and no first-run text (both sides, ~17 s Tauri). It now
+  also records the main view's button labels as evidence; on Tauri that is null, because the shell runs the harness's page script
+  once (first load), so the page cannot be read after the reload. Comparing the main view's content needs a second page script run
+  in the shell (SHELL-FEAT / harness) and is not done.
