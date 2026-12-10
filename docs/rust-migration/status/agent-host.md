@@ -189,7 +189,7 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 | personAccounts, projectContext, sessionSettings, slashCommands, claudeResume, memoryReview, stepDetails | new modules | RT-WIRE3 | TO DO |
 | Core wiring of the `agent` group and `backgroundProcesses` | `crates/core/src/channels/agent.rs`, `background_processes.rs` | RT-WIRE3 | in: one host per app (`agent::host(context)`), installed as the `AgentService` (RP-016), started at the first renderer agent call (`startup::start`), stopped at `TEARDOWN_ORDER.service`. A new channel of a host module must also be listed in `GROUP.requests` of `agent.rs` (ask RT-WIRE3) |
 | Start and stop of the service | `startup.rs` | RT-WIRE3 | in: `AgentService.initialize` (store, mailbox, reconcile sessions, plan continuation, recover turns, providers, queues, lost task work) and `stop`. Not run yet: channel links, MCP catalog rows, routines, memory hold, live voice |
-| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (with API keys and browser partition; messaging is a seam, RP-020), clear-context, delete-history, compact-context, delete-conversation-message, list-installed-skills, admin, reads; TO DO: create, duplicate, profile, set-message-reaction, withdraw-feedback |
+| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (with API keys, browser partition and MSG-DB's messaging port; RP-020), clear-context, delete-history, compact-context, delete-conversation-message, list-installed-skills, set-message-reaction, duplicate, withdraw-feedback, save-profile (`lifecycle/profile_save.rs`), createAgentProfile, admin, reads; TO DO: create (waits for RT-WIRE3's `welcome`), generate-profile (waits for AGENT-PROV's profile client) |
 | Providers, status | `providers/`, `status.rs` | AGENT-PROV | in progress |
 | Mailbox, queues | `mailbox/` | AGENT-MAILBOX | always on (the `mailbox-wip` feature is gone); asks for `host.mailbox().initialize(Io::Spawn).await?` at host start |
 | Attention, background processes, MCP, workspace files | `attention.rs`, `background_processes.rs`, `mcp.rs`, `workspace_files.rs` | AGENT-ATTN | in progress |
@@ -602,9 +602,31 @@ Next steps, in order:
 
 Open requests: integration-health.md, AGENT-ENGINES at 04:00 and 06:10.
 
-## Agent store, lifecycle, admin, identity and reads (AGENT-STORE): handoff (2026-12-10, second session)
+## Agent store, lifecycle, admin, identity and reads (AGENT-STORE): handoff (2026-12-10, third session)
 
-Done (committed):
+Done in the third session (committed):
+- `1d7e965d0`: new channels and parts in `lifecycle/`, all in `METHODS` (the core `GROUP.requests` lines are
+  RT-WIRE3-B's):
+  - `agent:set-message-reaction` (`reaction.rs`: `parseMessageReaction`, `setMessageReaction`). A new reaction on a
+    finished answer is also sent as a reply; when that send fails, the reaction from before comes back.
+  - `agent:duplicate` (`duplicate.rs`: `DuplicationGate.duplicate` and `commit`, `duplicateAgentIntoLayout`). The
+    commit lock is held from the copy until its commit or its delete. Memories are copied.
+  - `agent:withdraw-feedback` (`feedback.rs`: `FeedbackWithdrawal`, `feedbackSentIssue`). The account service client
+    is a port, `host.lifecycle().set_feedback(..)`. Without it the answer is `signedOut`, as in TS with no client.
+  - `agent:save-profile` (`profile_save.rs`: `parseSaveAgentProfile`, `ProfileSave`). The sidebar steps of
+    `withProfileAssignment` are split in `admin.rs` and `admin/sidebar_layout.rs`, because the new agent's first
+    message is sent between them. `profile_may_drain` is ready for AGENT-ENGINES' gate.
+  - `create.rs`: `createAgent` (`create_agent`, used by the profile save) and `createAgentProfile`
+    (`create_agent_profile`, for the service forward). `agent:create` itself is not in `METHODS`: it needs the
+    `welcome` mark in RT-WIRE3's `SendMessageInput` (request 06:10).
+  - `removal.rs`: the delete's messaging step calls MSG-DB's `AgentMessaging` port (`set_messaging`). After a failed
+    delete, the agent gets its orchestrator roles back.
+  - Tests: `tests/lifecycle.rs` passes 22/22. New tests cover duplicate, a duplicate of an unknown agent,
+    createAgentProfile, a refused profile, reactions, the messaging port, the restore after a failed delete,
+    withdraw-feedback, and save-profile with its replay. The parsers have lib tests. Clippy is clean for AGENT-STORE's
+    files. This commit passed the pre-commit hook (no `--no-verify`).
+
+Done in the second session (committed):
 - `ab0f81bd2`: the store parity replay is green. The recorder `tools/record-store.ts` writes
   `tests/fixtures/store-scenarios.json` (21 scenarios, 202 steps); `tests/store.rs` replays it
   (`STORE_SCENARIO=<name>`). The fixture was recorded again from a real TS run after two changes to the recorder and
@@ -649,45 +671,48 @@ Done (committed):
   05:00). The coverage tool itself stops on `crates/core/src/channels/workflows.rs` (not AGENT-STORE's).
 
 Seams: they log at debug level and have no effect until the owner's part lands. The list is in
-integration-health.md, AGENT-STORE 03:55 and 04:23.
+integration-health.md, AGENT-STORE 03:55, 04:23 and 06:10. New in 06:10: CATALOG `prepareAgentWorkspace`, REV-BD
+`routines.duplicate` / `stateChanged` / `arm`, and the team API's `copyAgentAccess`.
 
 Next steps, in order:
-1. RP-020: call the messaging delete and the channel context clear when MSG3 offers them.
-These are unblocked and not done:
-2. `agent:set-message-reaction` (RT-WIRE3's `delivery::send_message` is in).
-3. `agent:duplicate` (`DuplicationGate`; `store/duplicate.rs` has the store part; memories duplicate; the host has
-   no routines yet), then `#folderHeld` (`providers().is_ready()`, `keeps_shared_process`), `heldFoldersReleased` and
+1. Put `agent:create` into `METHODS` once `SendMessageInput` has `welcome` (RT-WIRE3). Its handler: `startup::ready`,
+   `identity::conversation_sender`, then `create::create_agent(host, &input, None, None, sender, true)`. Replace the
+   `sendUserMessage.welcome` seam in `create.rs` with the field.
+2. `agent:generate-profile`: it needs AGENT-PROV's profile client (request 06:10).
+3. TS-recorded parity for delete, clear-context and message delete (a bun recorder over a real `AgentService`, like
+   `tools/record-agent-update.ts`), then for duplicate and save-profile.
+4. A test for `agent:list-installed-skills` (a fake skill service in `AppServices`).
+5. The delete's `#folderHeld` (`providers().is_ready()`, `keeps_shared_process`), `heldFoldersReleased` and
    `#deleteReleasedFolders`.
-4. `agent:create` and the trait method `create_agent_profile` (`delivery::send_message`; CATALOG's
-   `prepareAgentWorkspace` is not added yet: add it with a not-ready default); the rollback uses
-   `removal::delete_agent_data`.
-5. `profile.rs` (ProfileSave; then `profileSave.mayDrain`, a stand-in `true` in AGENT-ENGINES' `gates.rs`).
-6. `agent:withdraw-feedback` (`FeedbackWithdrawal`; it needs the tool router's `AgentFeedback`).
-7. TS-recorded parity for removal, context and message deletion (a recorder over a real `AgentService`).
+6. RP-020: clear the channel contexts in the delete when MSG3 offers them.
 
 How to test:
 - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test store --test reads --test lifecycle`;
 - the lib tests: `--lib lifecycle reads::`;
 - the recorders, run from the repo root: `bun crates/agent-host/tools/record-store.ts` and
   `bun crates/agent-host/tools/record-reads.ts`.
-Last run (05:10): store 1/1 (21 scenarios), reads 1/1, lifecycle 13/13. Clippy (`--all-targets`) has no warning in
-AGENT-STORE's files.
+Last run (06:05): lifecycle 22/22. In the lib tests (filters `lifecycle reaction a_ an_ the_`), 130 pass and one
+fails: RT-WIRE3's `ports::tests::an_answer_that_waits_runs_as_a_future...`. Clippy (`--all-targets`) shows no warning
+in AGENT-STORE's files; it shows two in RT-WIRE3-B's `analytics.rs`. Store and reads were last run at 05:10: store
+1/1 (21 scenarios), reads 1/1.
 
-Open problems (not AGENT-STORE's code). At 04:10, 3 lib tests of `codebot-agent-host` failed; the other 180 pass:
-- `engine_routes::tests::every_engine_port_has_an_answer_or_is_a_known_gap` (64 drain, boot and threads ports with
-  no answer yet). Two of them are AGENT-STORE's: `duplication.mayDrain` and `profileSave.mayDrain`. AGENT-ENGINES'
-  uncommitted `engine_routes/gates.rs` answers both (`host.lifecycle().may_drain`, and a stand-in `true` until
-  `profile.rs`);
-- `ports::tests::an_answer_that_waits_runs_as_a_future...` (RT-WIRE3);
-- `service::tests::the_installed_host_answers_for_the_agent_service`. It expects `get_status` to be not ready, but
-  AGENT-PROV's forward now answers. RT-WIRE3 or AGENT-PROV should update the check.
+Open problems (not AGENT-STORE's code):
+- `ports::tests::an_answer_that_waits_runs_as_a_future...` fails (RT-WIRE3).
+- Half-saved files of other streams stop the build now and then. Today: `crates/team-webrtc` without its
+  `Cargo.toml`, and a doubled const in `crates/providers/src/acp_subagents.rs`. Wait and run again.
 
-Open requests (integration-health.md, AGENT-STORE entries of 2026-12-10 06:30, 03:55, 04:23 and 05:00):
+Open requests (integration-health.md, AGENT-STORE entries of 2026-12-10 03:55, 04:23, 05:00 and 06:10):
+- RT-WIRE3:
+  - `welcome` and `agent_setup` on `SendMessageInput`;
+  - `commandId` and `activityId` in `conversation.rs` `append_in`;
+  - `set_agent_defaults_source`.
+- RT-WIRE3-B: core lines for the four new channels and for `agent:list-installed-skills`; the `create_agent_profile`
+  forward.
+- AGENT-ENGINES: `profile_may_drain` in `gates.rs`; `clear_agent_context` and `is_context_reset_busy`.
+- AGENT-PROV: the profile client for generate-profile.
+- CATALOG: `prepareAgentWorkspace`.
+- The owner of the feedback tools: `set_feedback`.
 - SRV1: `set_agent_notification_level`.
-- RT-WIRE3 (CORE3 handed it on): `set_agent_defaults_source`; list `agent:list-installed-skills` in `agent.rs`.
-- CATALOG: `prepareAgentWorkspace` (`listInstalledForChatTags` is served).
-- codebot-db: roster surrogates and the user data folder mode.
-- RT-WIRE3: `commandId` and `activityId` in `conversation.rs` `append_in`.
-- AGENT-ENGINES: `clear_agent_context` and `is_context_reset_busy`.
+- codebot-db: the roster surrogates and the mode of the user data folder.
 - AGENT-TASKS: the deps stubs and the channel seams.
-- MSG3: `deleteForAgent` and the channel contexts.
+- MSG3: the channel contexts.
