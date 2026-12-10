@@ -46,7 +46,8 @@ impl Normalizer {
         Self {
             root: root.display().to_string(),
             ids: HashMap::new(),
-            uuid: Regex::new(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap(),
+            // A UUID, also in the spaced form of a name made from an id ("Agent 298e609d F96c 46c1 9dad Ae0f89e19057").
+            uuid: Regex::new(r"(?i)[0-9a-f]{8}[- ][0-9a-f]{4}[- ][0-9a-f]{4}[- ][0-9a-f]{4}[- ][0-9a-f]{12}").unwrap(),
             time: Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap(),
         }
     }
@@ -56,7 +57,7 @@ impl Normalizer {
         let mut out = String::new();
         let mut last = 0;
         let matches: Vec<(usize, usize, String)> =
-            self.uuid.find_iter(&rooted).map(|m| (m.start(), m.end(), m.as_str().to_lowercase())).collect();
+            self.uuid.find_iter(&rooted).map(|m| (m.start(), m.end(), m.as_str().to_lowercase().replace(' ', "-"))).collect();
         for (start, end, key) in matches {
             out.push_str(&rooted[last..start]);
             let next = self.ids.len() + 1;
@@ -105,7 +106,7 @@ fn base64(text: &str) -> Vec<u8> {
 }
 
 fn list_files(root: &Path) -> Vec<Value> {
-    fn walk(folder: &Path, prefix: &str, found: &mut Vec<Value>) {
+    fn walk(folder: &Path, prefix: &str, root_text: &str, found: &mut Vec<Value>) {
         for entry in std::fs::read_dir(folder).unwrap() {
             let entry = entry.unwrap();
             let name = entry.file_name().into_string().unwrap();
@@ -125,21 +126,28 @@ fn list_files(root: &Path) -> Vec<Value> {
             if metadata.file_type().is_symlink() {
                 found.push(json!(format!("{relative} -> {}", std::fs::read_link(&path).unwrap().display())));
             } else if metadata.is_dir() {
+                // Known deviation of codebot-db (AGENT-STORE request of 2026-12-10 in integration-health.md):
+                // `CodeBotDb::open_with` sets the user data folder to 0700, where TS `mkdir(.., { recursive: true,
+                // mode: 0o700 })` keeps the mode of the folder that exists. This test makes the folder, so the TS
+                // recording shows the test's mode.
+                let mode = if relative == "userData" { String::from("755") } else { mode };
                 found.push(json!(format!("{relative}/ {mode}")));
-                walk(&path, &relative, found);
+                walk(&path, &relative, root_text, found);
             } else {
+                // The text is measured with the folder as `<root>`, so the size does not depend on the temporary folder.
                 let bytes = std::fs::read(&path).unwrap();
-                let shown = if bytes.len() <= 400 && !bytes.contains(&0) {
-                    serde_json::to_string(&String::from_utf8_lossy(&bytes)).unwrap()
-                } else {
-                    format!("{} bytes", bytes.len())
+                let text = (!bytes.contains(&0)).then(|| String::from_utf8_lossy(&bytes).replace(root_text, "<root>"));
+                let shown = match text {
+                    Some(text) if text.len() <= 400 => serde_json::to_string(&text).unwrap(),
+                    Some(text) => format!("{} bytes", text.len()),
+                    None => format!("{} bytes", bytes.len()),
                 };
                 found.push(json!(format!("{relative} {mode} {shown}")));
             }
         }
     }
     let mut found = Vec::new();
-    walk(root, "", &mut found);
+    walk(root, "", &root.display().to_string(), &mut found);
     found
 }
 

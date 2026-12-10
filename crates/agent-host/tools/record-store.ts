@@ -10,7 +10,18 @@
 // first appearance), each ISO time is `<time>`. Lists without an order (threads, sessions, files) are sorted after that.
 // Arguments may hold `${name}` (an id saved by `save`), `${legacy:name}` (its `bot-` spelling) and `${root}`.
 // Run from the repo root:  bun crates/agent-host/tools/record-store.ts
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,20 +44,63 @@ const OP3 = "33333333-3333-4333-8333-333333333333";
 const OP4 = "44444444-4444-4444-8444-444444444444";
 const UNKNOWN = "agent-00000000-0000-4000-8000-000000000000";
 const HIDDEN_AT = "2026-01-02T03:04:05.006Z";
-const LAYOUT = { revision: 3, sections: [{ id: "team", name: "Team" }], order: ["people", "team", "unassigned"], agentAssignments: {}, agentOrder: [] };
-const DRAFT = { name: "  Grace  ", title: " Admiral ", description: " Writes compilers. ", avatarSeed: "grace-1", avatarHue: 215, sectionId: null };
+const LAYOUT = {
+  revision: 3,
+  sections: [{ id: "team", name: "Team" }],
+  order: ["people", "team", "unassigned"],
+  agentAssignments: {},
+  agentOrder: [],
+};
+const DRAFT = {
+  name: "  Grace  ",
+  title: " Admiral ",
+  description: " Writes compilers. ",
+  avatarSeed: "grace-1",
+  avatarHue: 215,
+  sectionId: null,
+};
 const MARKET = { listingId: "listing-1", versionId: "version-1", version: 2, skillIds: ["skill-a"], routineIds: [] };
 const OVERRIDES = { "codex:default": { sandbox: "workspace-write", search: true } };
-const create = (name: string, more: Record<string, unknown> = {}) => ({ name, description: "", avatarSeed: "seed-1", avatarHue: null, ...more });
+const create = (name: string, more: Record<string, unknown> = {}) => ({
+  name,
+  description: "",
+  avatarSeed: "seed-1",
+  avatarHue: null,
+  ...more,
+});
 const legacyV1 = (id: string, more: Record<string, unknown> = {}) => ({
-  id, name: "Legacy", title: "Old", description: "From bots.json", notifications: true, model: "claude-sonnet-4", reasoningEffort: "medium",
-  threadId: "external-thread-1", workspacePath: "${root}/home/CodeBot/Bots/" + id, preview: "Hi", updatedAt: "2025-05-05T05:05:05.555Z",
-  avatarShape: "blob", avatarColor: "blue", ...more,
+  id,
+  name: "Legacy",
+  title: "Old",
+  description: "From bots.json",
+  notifications: true,
+  model: "claude-sonnet-4",
+  reasoningEffort: "medium",
+  threadId: "external-thread-1",
+  workspacePath: "${root}/home/CodeBot/Bots/" + id,
+  preview: "Hi",
+  updatedAt: "2025-05-05T05:05:05.555Z",
+  avatarShape: "blob",
+  avatarColor: "blue",
+  ...more,
 });
 const storedV2 = (id: string, more: Record<string, unknown> = {}) => ({
-  id, name: "Stored", title: "", description: "", notifications: false, model: "grok-4", reasoningEffort: "low", threadId: null,
-  workspacePath: "${root}/home/CodeBot/Agents/" + id, preview: "", updatedAt: null, avatarSeed: "s", avatarHue: 55, avatarUrl: "https://x/y.png",
-  futureField: { kept: [1, 2.5] }, ...more,
+  id,
+  name: "Stored",
+  title: "",
+  description: "",
+  notifications: false,
+  model: "grok-4",
+  reasoningEffort: "low",
+  threadId: null,
+  workspacePath: "${root}/home/CodeBot/Agents/" + id,
+  preview: "",
+  updatedAt: null,
+  avatarSeed: "s",
+  avatarHue: 55,
+  avatarUrl: "https://x/y.png",
+  futureField: { kept: [1, 2.5] },
+  ...more,
 });
 
 type Step = { op: string; args?: unknown[]; save?: string };
@@ -56,7 +110,11 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     steps: [
       { op: "start" },
       { op: "list" },
-      { op: "create", args: [create("  Ada  ", { description: " helper ", avatarSeed: "ada-1", avatarHue: 30 })], save: "a1" },
+      {
+        op: "create",
+        args: [create("  Ada  ", { description: " helper ", avatarSeed: "ada-1", avatarHue: 30 })],
+        save: "a1",
+      },
       { op: "create", args: [create("Bob", { avatarColor: "#3366ff" })], save: "a2" },
       { op: "create", args: [create("   ")] },
       { op: "create", args: [create("x".repeat(81))] },
@@ -67,7 +125,21 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "create", args: [create("Gray", { avatarHue: 100, avatarColor: "#808080" })], save: "a3" },
       { op: "list" },
       { op: "get", args: ["${a1}"] },
-      { op: "update", args: [{ agentId: "${a1}", name: "Ada Lovelace", title: " Engineer ", provider: "claude", model: "claude-opus-5-5", reasoningEffort: "high", fastMode: true, ultrafast: true }] },
+      {
+        op: "update",
+        args: [
+          {
+            agentId: "${a1}",
+            name: "Ada Lovelace",
+            title: " Engineer ",
+            provider: "claude",
+            model: "claude-opus-5-5",
+            reasoningEffort: "high",
+            fastMode: true,
+            ultrafast: true,
+          },
+        ],
+      },
       { op: "update", args: [{ agentId: "${a1}", model: "claude-haiku-5-5" }, "${a2}"] },
       { op: "update", args: [{ agentId: "${a1}", reasoningEffort: "max" }, "${a2}"] },
       { op: "update", args: [{ agentId: "${a1}", provider: "codex" }] },
@@ -83,16 +155,50 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "update", args: [{ agentId: UNKNOWN, name: "Nobody" }] },
       {
         op: "update",
-        args: [{
-          agentId: "${a1}", allowAutomation: false, allowNewChat: true, quickAcknowledgement: true, memory: false, busyMessageMode: "steer",
-          taskLimit: 2, backupModels: { automatic: true, order: [{ provider: "claude", model: "claude-haiku-5-5" }] },
-          additionalFolders: ["/tmp/extra"], excludedFolders: ["${root}/home/CodeBot/Agents/${a1}/secret"], computerUse: false,
-          browserProfileId: "0123456789abcdef0123456789abcdef", providerAccountId: "work", pinnedAccountId: "work",
-          usageLimitReturn: { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" },
-          pendingRuntime: { provider: "claude", model: "claude-opus-5-5", reasoningEffort: "high" }, chatColor: "#00ff00", notifications: false,
-        }],
+        args: [
+          {
+            agentId: "${a1}",
+            allowAutomation: false,
+            allowNewChat: true,
+            quickAcknowledgement: true,
+            memory: false,
+            busyMessageMode: "steer",
+            taskLimit: 2,
+            backupModels: { automatic: true, order: [{ provider: "claude", model: "claude-haiku-5-5" }] },
+            additionalFolders: ["/tmp/extra"],
+            excludedFolders: ["${root}/home/CodeBot/Agents/${a1}/secret"],
+            computerUse: false,
+            browserProfileId: "0123456789abcdef0123456789abcdef",
+            providerAccountId: "work",
+            pinnedAccountId: "work",
+            usageLimitReturn: { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" },
+            pendingRuntime: { provider: "claude", model: "claude-opus-5-5", reasoningEffort: "high" },
+            chatColor: "#00ff00",
+            notifications: false,
+          },
+        ],
       },
-      { op: "update", args: [{ agentId: "${a1}", allowAutomation: null, allowNewChat: null, quickAcknowledgement: null, memory: true, busyMessageMode: null, taskLimit: null, backupModels: null, additionalFolders: [], excludedFolders: [], chatColor: null, usageLimitReturn: null, pendingRuntime: null, pinnedAccountId: null }] },
+      {
+        op: "update",
+        args: [
+          {
+            agentId: "${a1}",
+            allowAutomation: null,
+            allowNewChat: null,
+            quickAcknowledgement: null,
+            memory: true,
+            busyMessageMode: null,
+            taskLimit: null,
+            backupModels: null,
+            additionalFolders: [],
+            excludedFolders: [],
+            chatColor: null,
+            usageLimitReturn: null,
+            pendingRuntime: null,
+            pinnedAccountId: null,
+          },
+        ],
+      },
       { op: "update", args: [{ agentId: "${a1}", providerAccountId: "default", ownBrowserSession: false }] },
       { op: "update", args: [{ agentId: "${a2}", avatarHue: 245 }] },
       { op: "update", args: [{ agentId: "${a2}", avatarColor: "#ff0000" }] },
@@ -149,7 +255,18 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "symlink", args: ["sub/f.txt", "home/CodeBot/Agents/${a1}/relative-link"] },
       { op: "symlink", args: ["${root}/home/CodeBot/Agents/${a1}/sub", "home/CodeBot/Agents/${a1}/absolute-link"] },
       { op: "symlink", args: ["/etc/hosts", "home/CodeBot/Agents/${a1}/outside-link"] },
-      { op: "update", args: [{ agentId: "${a1}", excludedFolders: ["${root}/home/CodeBot/Agents/${a1}/sub", "/elsewhere"], busyMessageMode: "queue", taskLimit: 3, memory: false }] },
+      {
+        op: "update",
+        args: [
+          {
+            agentId: "${a1}",
+            excludedFolders: ["${root}/home/CodeBot/Agents/${a1}/sub", "/elsewhere"],
+            busyMessageMode: "queue",
+            taskLimit: 3,
+            memory: false,
+          },
+        ],
+      },
       { op: "setAvatar", args: ["${a1}", { mimeType: "image/png", base64: PNG }] },
       { op: "duplicate", args: ["${a1}", OP1], save: "d1" },
       { op: "committedDuplication", args: [OP1, "${a1}"] },
@@ -175,7 +292,10 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "create", args: [create("Draft"), OP3], save: "a1" },
       { op: "saveReviewedProfile", args: ["${a1}", { ...DRAFT, name: " " }] },
       { op: "saveReviewedProfile", args: ["${a1}", DRAFT] },
-      { op: "commitReviewedProfile", args: ["${a1}", { ...DRAFT, avatarHue: null, name: "Grace H" }, "agent-profile:" + OP3, LAYOUT] },
+      {
+        op: "commitReviewedProfile",
+        args: ["${a1}", { ...DRAFT, avatarHue: null, name: "Grace H" }, "agent-profile:" + OP3, LAYOUT],
+      },
       { op: "commitReviewedProfile", args: ["${a1}", { ...DRAFT, name: "Ignored" }, "agent-profile:" + OP3, LAYOUT] },
       { op: "create", args: [create("Abandoned"), OP4], save: "a2" },
       { op: "create", args: [create("Bad op"), "not-a-uuid"] },
@@ -186,7 +306,17 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
   {
     name: "legacy-v1",
     steps: [
-      { op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 1, examplesInitialized: false, bots: [legacyV1("bot-legacy-one"), legacyV1("plain-two", { threadId: null, model: "gpt-5" })] })] },
+      {
+        op: "writeFile",
+        args: [
+          "userData/bots.json",
+          JSON.stringify({
+            version: 1,
+            examplesInitialized: false,
+            bots: [legacyV1("bot-legacy-one"), legacyV1("plain-two", { threadId: null, model: "gpt-5" })],
+          }),
+        ],
+      },
       { op: "mkdir", args: ["home/CodeBot/Bots/bot-legacy-one"] },
       { op: "writeFile", args: ["home/CodeBot/Bots/bot-legacy-one/notes.md", "kept"] },
       { op: "start" },
@@ -197,25 +327,109 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
   {
     name: "legacy-v2",
     steps: [
-      { op: "writeFile", args: ["userData/bots.json", "﻿" + JSON.stringify({ version: 2, examplesInitialized: true, bots: [storedV2("stored-one"), storedV2("stored-two", { provider: "claude", model: "claude-x", threadId: "t-2", marketplaceSource: { ...MARKET, version: 1 } })] })] },
+      {
+        op: "writeFile",
+        args: [
+          "userData/bots.json",
+          "﻿" +
+            JSON.stringify({
+              version: 2,
+              examplesInitialized: true,
+              bots: [
+                storedV2("stored-one"),
+                storedV2("stored-two", {
+                  provider: "claude",
+                  model: "claude-x",
+                  threadId: "t-2",
+                  marketplaceSource: { ...MARKET, version: 1 },
+                }),
+              ],
+            }),
+        ],
+      },
       { op: "start" },
       { op: "list" },
     ],
   },
-  { name: "legacy-corrupt-json", steps: [{ op: "writeFile", args: ["userData/bots.json", "{not json"] }, { op: "start" }] },
-  { name: "legacy-empty", steps: [{ op: "writeFile", args: ["userData/bots.json", " \n\u0000 "] }, { op: "start" }, { op: "list" }] },
-  { name: "legacy-role", steps: [{ op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 2, examplesInitialized: true, bots: [{ ...storedV2("x1"), role: "dev" }] })] }, { op: "start" }] },
-  { name: "legacy-duplicate-ids", steps: [{ op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 2, examplesInitialized: true, bots: [storedV2("x1"), storedV2("x1")] })] }, { op: "start" }] },
-  { name: "legacy-version-3", steps: [{ op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 3, examplesInitialized: true, bots: [] })] }, { op: "start" }] },
-  { name: "legacy-not-boolean", steps: [{ op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 2, examplesInitialized: 1, bots: [] })] }, { op: "start" }] },
-  { name: "legacy-bad-agent", steps: [{ op: "writeFile", args: ["userData/bots.json", JSON.stringify({ version: 2, examplesInitialized: true, bots: [storedV2("x1", { avatarSeed: "Bad" })] })] }, { op: "start" }] },
+  {
+    name: "legacy-corrupt-json",
+    steps: [{ op: "writeFile", args: ["userData/bots.json", "{not json"] }, { op: "start" }],
+  },
+  {
+    name: "legacy-empty",
+    steps: [{ op: "writeFile", args: ["userData/bots.json", " \n\u0000 "] }, { op: "start" }, { op: "list" }],
+  },
+  {
+    name: "legacy-role",
+    steps: [
+      {
+        op: "writeFile",
+        args: [
+          "userData/bots.json",
+          JSON.stringify({ version: 2, examplesInitialized: true, bots: [{ ...storedV2("x1"), role: "dev" }] }),
+        ],
+      },
+      { op: "start" },
+    ],
+  },
+  {
+    name: "legacy-duplicate-ids",
+    steps: [
+      {
+        op: "writeFile",
+        args: [
+          "userData/bots.json",
+          JSON.stringify({ version: 2, examplesInitialized: true, bots: [storedV2("x1"), storedV2("x1")] }),
+        ],
+      },
+      { op: "start" },
+    ],
+  },
+  {
+    name: "legacy-version-3",
+    steps: [
+      {
+        op: "writeFile",
+        args: ["userData/bots.json", JSON.stringify({ version: 3, examplesInitialized: true, bots: [] })],
+      },
+      { op: "start" },
+    ],
+  },
+  {
+    name: "legacy-not-boolean",
+    steps: [
+      {
+        op: "writeFile",
+        args: ["userData/bots.json", JSON.stringify({ version: 2, examplesInitialized: 1, bots: [] })],
+      },
+      { op: "start" },
+    ],
+  },
+  {
+    name: "legacy-bad-agent",
+    steps: [
+      {
+        op: "writeFile",
+        args: [
+          "userData/bots.json",
+          JSON.stringify({ version: 2, examplesInitialized: true, bots: [storedV2("x1", { avatarSeed: "Bad" })] }),
+        ],
+      },
+      { op: "start" },
+    ],
+  },
   {
     name: "repairs",
     steps: [
       { op: "start" },
       { op: "create", args: [create("Fix me")], save: "a1" },
       { op: "create", args: [create("Fine")], save: "a2" },
-      { op: "sql", args: ["UPDATE projection_agents SET agent_json = json_set(agent_json, '$.model', 5, '$.hiddenAt', 'soon', '$.name', 7, '$.additionalFolders', json_array('/ok', '', 3), '$.provider', 'nope', '$.avatarHue', 31, '$.marketplaceSource', 'x', '$.reasoningEffort', 'loud') WHERE agent_id = '${a1}'"] },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_agents SET agent_json = json_set(agent_json, '$.model', 5, '$.hiddenAt', 'soon', '$.name', 7, '$.additionalFolders', json_array('/ok', '', 3), '$.provider', 'nope', '$.avatarHue', 31, '$.marketplaceSource', 'x', '$.reasoningEffort', 'loud') WHERE agent_id = '${a1}'",
+        ],
+      },
       { op: "start" },
       { op: "list" },
       { op: "start" },
@@ -226,7 +440,12 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     steps: [
       { op: "start" },
       { op: "create", args: [create("Broken")], save: "a1" },
-      { op: "sql", args: ["UPDATE projection_agents SET agent_json = json_remove(agent_json, '$.workspacePath') WHERE agent_id = '${a1}'"] },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_agents SET agent_json = json_remove(agent_json, '$.workspacePath') WHERE agent_id = '${a1}'",
+        ],
+      },
       { op: "start" },
     ],
   },
@@ -249,7 +468,10 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "create", args: [create("Codex")], save: "a2" },
       { op: "update", args: [{ agentId: "${a1}", provider: "claude", model: "claude-opus-5-5", fastMode: true }] },
       { op: "update", args: [{ agentId: "${a2}", fastMode: true }] },
-      { op: "sql", args: ["DELETE FROM orchestration_command_receipts WHERE command_id = 'agent-fast-mode:claude-reset:v1'"] },
+      {
+        op: "sql",
+        args: ["DELETE FROM orchestration_command_receipts WHERE command_id = 'agent-fast-mode:claude-reset:v1'"],
+      },
       { op: "start" },
       { op: "list" },
     ],
@@ -264,7 +486,12 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "setAvatar", args: ["${a3}", { mimeType: "image/png", base64: PNG }] },
       { op: "rename", args: ["home/CodeBot/Agents/${a1}", "home/CodeBot/Bots/${legacy:a1}"] },
       { op: "rmdir", args: ["home/CodeBot/Agents/${a2}"] },
-      { op: "sql", args: ["UPDATE projection_agents SET agent_json = json_set(agent_json, '$.workspacePath', '/Users/someone-else/CodeBot/Agents/${a2}', '$.excludedFolders', json_array('/Users/someone-else/CodeBot/Agents/${a2}/x', '/opt/other')) WHERE agent_id = '${a2}'"] },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_agents SET agent_json = json_set(agent_json, '$.workspacePath', '/Users/someone-else/CodeBot/Agents/${a2}', '$.excludedFolders', json_array('/Users/someone-else/CodeBot/Agents/${a2}/x', '/opt/other')) WHERE agent_id = '${a2}'",
+        ],
+      },
       { op: "rename", args: ["userData/avatars/agents/${a3}", "userData/avatars/agents/${legacy:a3}"] },
       { op: "mkdir", args: ["home/CodeBot/Bots/old.codebot-stage/inner"] },
       { op: "start" },
@@ -288,10 +515,19 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     steps: [
       { op: "start" },
       { op: "create", args: [create("Source")], save: "a1" },
-      { op: "writeFile", args: ["userData/agent-duplications/agent-55555555-5555-4555-8555-555555555555.pending", JSON.stringify({ operationId: OP2, sourceBotId: "${a1}" })] },
+      {
+        op: "writeFile",
+        args: [
+          "userData/agent-duplications/agent-55555555-5555-4555-8555-555555555555.pending",
+          JSON.stringify({ operationId: OP2, sourceBotId: "${a1}" }),
+        ],
+      },
       { op: "mkdir", args: ["home/CodeBot/Agents/agent-55555555-5555-4555-8555-555555555555.codebot-stage"] },
       { op: "writeFile", args: ["userData/agent-duplications/not-an-agent.pending", "{}"] },
-      { op: "writeFile", args: ["userData/agent-profile-creations/agent-66666666-6666-4666-8666-666666666666." + OP1 + ".pending", ""] },
+      {
+        op: "writeFile",
+        args: ["userData/agent-profile-creations/agent-66666666-6666-4666-8666-666666666666." + OP1 + ".pending", ""],
+      },
       { op: "mkdir", args: ["home/CodeBot/Agents/agent-66666666-6666-4666-8666-666666666666"] },
       { op: "start" },
       { op: "list" },
@@ -302,7 +538,12 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     steps: [
       { op: "start" },
       { op: "create", args: [create("Before")], save: "a1" },
-      { op: "sql", args: ["CREATE TRIGGER block_agents BEFORE UPDATE ON projection_agents BEGIN SELECT RAISE(ABORT, 'blocked by test'); END"] },
+      {
+        op: "sql",
+        args: [
+          "CREATE TRIGGER block_agents BEFORE UPDATE ON projection_agents BEGIN SELECT RAISE(ABORT, 'blocked by test'); END",
+        ],
+      },
       { op: "update", args: [{ agentId: "${a1}", name: "After", busyMessageMode: "queue" }] },
       { op: "setHidden", args: ["${a1}", HIDDEN_AT] },
       { op: "setAvatar", args: ["${a1}", { mimeType: "image/png", base64: PNG }] },
@@ -310,7 +551,12 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "saveReviewedProfile", args: ["${a1}", DRAFT] },
       { op: "get", args: ["${a1}"] },
       { op: "sql", args: ["DROP TRIGGER block_agents"] },
-      { op: "sql", args: ["CREATE TRIGGER block_insert BEFORE INSERT ON projection_agents BEGIN SELECT RAISE(ABORT, 'no inserts'); END"] },
+      {
+        op: "sql",
+        args: [
+          "CREATE TRIGGER block_insert BEFORE INSERT ON projection_agents BEGIN SELECT RAISE(ABORT, 'no inserts'); END",
+        ],
+      },
       { op: "create", args: [create("Never")] },
       { op: "list" },
     ],
@@ -329,7 +575,8 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
 
 // ---------- the runner ----------
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+// A UUID, also in the spaced form of a name made from an id ("Agent 298e609d F96c 46c1 9dad Ae0f89e19057").
+const UUID = /[0-9a-f]{8}[- ][0-9a-f]{4}[- ][0-9a-f]{4}[- ][0-9a-f]{4}[- ][0-9a-f]{12}/gi;
 const TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g;
 
 function normalizer(root: string) {
@@ -339,7 +586,7 @@ function normalizer(root: string) {
       .split(root)
       .join("<root>")
       .replace(UUID, (id) => {
-        const key = id.toLowerCase();
+        const key = id.toLowerCase().replaceAll(" ", "-");
         if (!ids.has(key)) ids.set(key, ids.size + 1);
         return `<uuid:${ids.get(key)}>`;
       })
@@ -347,7 +594,8 @@ function normalizer(root: string) {
   const norm = (value: unknown): unknown => {
     if (typeof value === "string") return text(value);
     if (Array.isArray(value)) return value.map(norm);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [text(key), norm(item)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [text(key), norm(item)]));
     return value;
   };
   return norm;
@@ -367,8 +615,11 @@ function listFiles(root: string): string[] {
         found.push(`${relative}/ ${mode}`);
         walk(path, relative);
       } else {
+        // The text is measured with the folder as `<root>`, so the size does not depend on the temporary folder.
         const bytes = readFileSync(path);
-        const shown = bytes.length <= 400 && !bytes.includes(0) ? JSON.stringify(bytes.toString("utf8")) : `${bytes.length} bytes`;
+        const text = bytes.includes(0) ? null : bytes.toString("utf8").split(root).join("<root>");
+        const size = text === null ? bytes.length : Buffer.byteLength(text);
+        const shown = text !== null && size <= 400 ? JSON.stringify(text) : `${size} bytes`;
         found.push(`${relative} ${mode} ${shown}`);
       }
     }
@@ -397,7 +648,8 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         .replace(/\$\{legacy:([a-z0-9]+)\}/g, (_, name) => legacyAgentId(saved.get(name) ?? name))
         .replace(/\$\{([a-z0-9]+)\}/g, (_, name) => saved.get(name) ?? `\${${name}}`);
     if (Array.isArray(value)) return value.map(fill);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item)]));
     return value;
   };
   let db: any = null;
@@ -428,22 +680,61 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
     if (db) {
       const connection = dbState(db);
       const events = connection
-        .prepare("SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events WHERE sequence > ? ORDER BY sequence")
+        .prepare(
+          "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events WHERE sequence > ? ORDER BY sequence",
+        )
         .all(lastSequence) as any[];
       if (events.length > 0) lastSequence = Number(events[events.length - 1].sequence);
-      entry.events = norm(events.map((row) => [row.command_id, row.aggregate_type, row.aggregate_id, row.event_type, JSON.parse(row.payload_json)]));
-      const receipts = (connection.prepare("SELECT command_id, result_json FROM orchestration_command_receipts ORDER BY first_sequence, command_id").all() as any[]).filter(
-        (row) => !seenReceipts.has(row.command_id),
+      entry.events = norm(
+        events.map((row) => [
+          row.command_id,
+          row.aggregate_type,
+          row.aggregate_id,
+          row.event_type,
+          JSON.parse(row.payload_json),
+        ]),
       );
+      const receipts = (
+        connection
+          .prepare(
+            "SELECT command_id, result_json FROM orchestration_command_receipts ORDER BY first_sequence, command_id",
+          )
+          .all() as any[]
+      ).filter((row) => !seenReceipts.has(row.command_id));
       for (const row of receipts) seenReceipts.add(row.command_id);
       entry.receipts = norm(receipts.map((row) => [row.command_id, JSON.parse(row.result_json)]));
       const snapshot: Record<string, unknown> = {
-        agents: (connection.prepare("SELECT agent_id, thread_id, model, updated_at, sort_order, agent_json FROM projection_agents ORDER BY sort_order, agent_id").all() as any[]).map(
-          (row) => [row.agent_id, row.thread_id, row.model, row.updated_at, Number(row.sort_order), row.agent_json],
-        ),
-        threads: (connection.prepare("SELECT thread_id, agent_id, title, active_turn_id FROM projection_threads").all() as any[]).map((row) => [row.thread_id, row.agent_id, row.title, row.active_turn_id]),
-        sessions: (connection.prepare("SELECT thread_id, provider, external_session_id, model, effort, state, resume_cursor FROM projection_provider_sessions").all() as any[]).map((row) => [
-          row.thread_id, row.provider, row.external_session_id, row.model, row.effort, row.state, row.resume_cursor,
+        agents: (
+          connection
+            .prepare(
+              "SELECT agent_id, thread_id, model, updated_at, sort_order, agent_json FROM projection_agents ORDER BY sort_order, agent_id",
+            )
+            .all() as any[]
+        ).map((row) => [
+          row.agent_id,
+          row.thread_id,
+          row.model,
+          row.updated_at,
+          Number(row.sort_order),
+          row.agent_json,
+        ]),
+        threads: (
+          connection.prepare("SELECT thread_id, agent_id, title, active_turn_id FROM projection_threads").all() as any[]
+        ).map((row) => [row.thread_id, row.agent_id, row.title, row.active_turn_id]),
+        sessions: (
+          connection
+            .prepare(
+              "SELECT thread_id, provider, external_session_id, model, effort, state, resume_cursor FROM projection_provider_sessions",
+            )
+            .all() as any[]
+        ).map((row) => [
+          row.thread_id,
+          row.provider,
+          row.external_session_id,
+          row.model,
+          row.effort,
+          row.state,
+          row.resume_cursor,
         ]),
         files: listFiles(root),
       };
@@ -452,7 +743,16 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         if (previous[key] === raw) continue;
         previous[key] = raw;
         const normalized = norm(value) as unknown[];
-        entry[key] = key === "agents" ? normalized : [...normalized].sort((left, right) => (JSON.stringify(left) < JSON.stringify(right) ? -1 : JSON.stringify(left) > JSON.stringify(right) ? 1 : 0));
+        entry[key] =
+          key === "agents"
+            ? normalized
+            : [...normalized].sort((left, right) =>
+                JSON.stringify(left) < JSON.stringify(right)
+                  ? -1
+                  : JSON.stringify(left) > JSON.stringify(right)
+                    ? 1
+                    : 0,
+              );
       }
     }
     steps.push(entry);
@@ -525,7 +825,12 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         return store.clearSessionSettingReset(args[0], args[1]) ?? null;
       case "setAvatar":
         return await runCauseEffect(
-          store.setAvatar(args[0], args[1] === null ? null : { mimeType: args[1].mimeType, bytes: new Uint8Array(Buffer.from(args[1].base64, "base64")) }),
+          store.setAvatar(
+            args[0],
+            args[1] === null
+              ? null
+              : { mimeType: args[1].mimeType, bytes: new Uint8Array(Buffer.from(args[1].base64, "base64")) },
+          ),
         );
       case "resolveAvatar":
         return store.resolveAvatar(args[0]);
@@ -566,5 +871,7 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
 const recorded = [];
 for (const scenario of scenarios) recorded.push(await runScenario(scenario));
 writeFileSync(join(out, "store-scenarios.json"), `${JSON.stringify({ scenarios: recorded }, null, 1)}\n`);
-console.log(`recorded ${recorded.length} scenarios, ${recorded.reduce((sum, scenario) => sum + scenario.steps.length, 0)} steps`);
+console.log(
+  `recorded ${recorded.length} scenarios, ${recorded.reduce((sum, scenario) => sum + scenario.steps.length, 0)} steps`,
+);
 void Effect;
