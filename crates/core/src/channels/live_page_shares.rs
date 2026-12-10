@@ -7,7 +7,6 @@ use codebot_bridge::protocol::RpcError;
 use codebot_bridge::server::Registry;
 use codebot_cloud_sync::inputs;
 use codebot_cloud_sync::shares::{self, Reason};
-use serde_json::Value;
 use std::sync::Arc;
 
 pub const GROUP: Group = Group {
@@ -73,7 +72,7 @@ fn register(registry: &mut Registry, context: &Context) {
         async move {
             let (path, share_id) = inputs::share_remove_input(&call.params).map_err(failure)?;
             app.ready().await;
-            app.shares.remove(&path, &share_id).await.map(|found| Value::from(shares::shares_json(&found))).map_err(refused)
+            app.shares.remove(&path, &share_id).await.map(|found| shares::shares_json(&found)).map_err(refused)
         }
     });
 }
