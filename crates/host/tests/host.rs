@@ -367,3 +367,34 @@ async fn the_team_file_and_the_policy_are_kept_in_the_data_folder() {
     let identity = reopened.lock().identity().expect("the identity is kept");
     assert_eq!(identity.server_name, "Studio");
 }
+
+/// `channelPersonIsRemote`, `personCanAdminister` and `agentVisibleToMembers` (`host-service.ts` 2107-2130), read by
+/// the channels and the tool router: the person at this app is never remote; a remote person administers only as an
+/// enabled owner or admin; no agent is visible to members of an unconfigured team.
+#[tokio::test]
+async fn the_person_at_this_app_is_not_remote_and_remote_people_administer_by_role() {
+    let signed_out = fixture(false).await;
+    let service = &signed_out.service;
+    assert!(!service.channel_person_is_remote("local"));
+    assert!(service.channel_person_is_remote("local-user:u1"));
+    assert!(service.person_can_administer("local"));
+    assert!(!service.person_can_administer("someone"));
+    assert!(!service.agent_visible_to_members("agent-1"));
+
+    let signed_in = fixture(true).await;
+    let service = &signed_in.service;
+    assert!(!service.channel_person_is_remote("local-user:u1"));
+    assert!(service.channel_person_is_remote("local-user:u2"));
+    let owner = {
+        let mut store = service.store().lock();
+        store.configure("Test Server", "boss", "correct horse battery").expect("configure");
+        store.owner_member_id().expect("an owner")
+    };
+    // The owner `boss` is not the signed-in account's member (`owner@example.test`), so it is remote, but it
+    // administers.
+    assert!(service.channel_person_is_remote(&owner));
+    assert!(service.person_can_administer(&owner));
+    assert!(!service.person_can_administer("member-gone"));
+    // Only owners and admins: no member sees the agent (`LocalTeamApi` gives every member `manage`).
+    assert!(!service.agent_visible_to_members("agent-1"));
+}

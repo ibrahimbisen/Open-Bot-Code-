@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use codebot_app_services::{AppServices, ServiceError};
 use codebot_servers::invite;
-use codebot_team::auth::TeamRole;
+use codebot_team::auth::{TeamRole, can_administer_server};
 use codebot_team::js::js_trim;
 use codebot_team::store::{
     AvatarImage, CentralUser, MemberSummary, RemoteDirectoryMember, SharedTeamStore, TeamIdentity, iso_from_ms,
@@ -31,6 +31,9 @@ use crate::preference::PreferenceStore;
 use crate::remote_control::default_policy;
 use crate::status::{HostPhase, HostStatus, StatusPatch, identity_logo_url, initial_host_status};
 use crate::texts::text;
+
+/// `SIGNED_OUT_CHANNEL_MEMBER_ID`: the person at a signed-out app.
+const SIGNED_OUT_CHANNEL_MEMBER_ID: &str = "local";
 
 pub type HostResult<T> = Result<T, HostError>;
 
@@ -97,6 +100,9 @@ pub struct HostService {
     operations: AtomicUsize,
     operations_done: tokio::sync::Notify,
     control_plane_url: tokio::sync::OnceCell<Option<String>>,
+    /// The signed-in account as last read (`getSignedInUser()` is synchronous in TS): set by every read of the account
+    /// and by `apply_signed_in_account`, for the synchronous checks of the channels and the tool router.
+    signed_in: Mutex<Option<CentralUser>>,
 }
 
 /// An operation of `#provide`: counted until it ends, so `shutdown` waits for it.
@@ -287,6 +293,7 @@ impl HostService {
             operations: AtomicUsize::new(0),
             operations_done: tokio::sync::Notify::new(),
             control_plane_url: tokio::sync::OnceCell::new(),
+            signed_in: Mutex::new(None),
         })
     }
 
@@ -347,7 +354,18 @@ impl HostService {
     /// `getSignedInUser()`.
     pub async fn signed_in_user(&self) -> HostResult<CentralUser> {
         let value = self.services.account().get_signed_in_user().await.map_err(from_service)?;
-        central_user(&value).ok_or_else(|| HostError::auth(401, "unauthorized", text("error.auth.signInFirst")))
+        let user = central_user(&value);
+        self.remember_signed_in(user.clone());
+        user.ok_or_else(|| HostError::auth(401, "unauthorized", text("error.auth.signInFirst")))
+    }
+
+    fn remember_signed_in(&self, user: Option<CentralUser>) {
+        *self.signed_in.lock().unwrap_or_else(PoisonError::into_inner) = user;
+    }
+
+    /// The signed-in account as last read (the synchronous `getSignedInUser()`).
+    fn known_signed_in(&self) -> Option<CentralUser> {
+        self.signed_in.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// `#signedInAccountId()`.
@@ -473,6 +491,7 @@ impl HostService {
     /// `applySignedInAccount(user)`.
     pub async fn apply_signed_in_account(self: &Arc<Self>, user: Option<CentralUser>) -> HostResult<()> {
         let _operation = self.operation();
+        self.remember_signed_in(user.clone());
         let next = user.as_ref().map(|user| user.id.clone());
         let configured = self.configured();
         let bound = self.state().bound_account_id.clone();
@@ -1659,6 +1678,11 @@ impl HostService {
     /// `#findCurrentMemberId()`.
     async fn find_current_member_id(&self) -> Option<String> {
         let user = self.signed_in_user().await.ok()?;
+        self.member_id_of(&user)
+    }
+
+    /// The enabled member of the team whose email or username is the account's email.
+    fn member_id_of(&self, user: &CentralUser) -> Option<String> {
         let email = js_trim(&user.email).to_lowercase();
         let members = self.store.lock().list_members().ok()?;
         let member = members.into_iter().find(|candidate| {
@@ -1666,6 +1690,44 @@ impl HostService {
                 || js_trim(&candidate.username).to_lowercase() == email
         })?;
         (!member.disabled).then_some(member.id)
+    }
+
+    /// `channelPersonIsRemote(personId)`: the signed-out `local`, the member of the signed-in account and the password
+    /// owner are at this app; else a person is remote unless it is `local-user:<account id>` (remote without an
+    /// account).
+    pub fn channel_person_is_remote(&self, person_id: &str) -> bool {
+        let user = self.known_signed_in();
+        let current = user.as_ref().and_then(|user| self.member_id_of(user));
+        if person_id == SIGNED_OUT_CHANNEL_MEMBER_ID || current.as_deref() == Some(person_id) {
+            return false;
+        }
+        if self.options.password_owner && self.store.lock().owner_member_id().as_deref() == Some(person_id) {
+            return false;
+        }
+        match user {
+            Some(user) => person_id != format!("local-user:{}", user.id),
+            None => true,
+        }
+    }
+
+    /// `personCanAdminister(personId)`: a person at this app, or an enabled owner or admin of the team.
+    pub fn person_can_administer(&self, person_id: &str) -> bool {
+        if !self.channel_person_is_remote(person_id) {
+            return true;
+        }
+        let member = self.store.lock().member(person_id);
+        member.is_some_and(|member| !member.disabled && can_administer_server(Some(member.role)))
+    }
+
+    /// `agentVisibleToMembers(agentId)`: an enabled member (not an owner or admin) has more than `none` of the agent.
+    pub fn agent_visible_to_members(&self, agent_id: &str) -> bool {
+        if !self.configured() {
+            return false;
+        }
+        let members = self.store.lock().list_members().unwrap_or_default();
+        members.iter().any(|member| {
+            member.role == TeamRole::Member && !member.disabled && self.ports.api.agent_level(member, agent_id) != "none"
+        })
     }
 
     /// `conversationSender()`: `{ id, name }` of the person at this app (`conversationMessageSender(readerId, name)`).

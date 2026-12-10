@@ -19,6 +19,7 @@ use serde_json::{Map, Value};
 use crate::texts::{is_fixed_source_text, text};
 
 pub mod agent_view;
+pub mod host_identity;
 pub mod host_settings;
 pub mod vault;
 pub mod workflows;
@@ -113,6 +114,7 @@ impl<'a> RouteRequest<'a> {
 pub struct RouteServices {
     vault: OnceLock<Arc<dyn vault::TeamApiVault>>,
     host_settings: OnceLock<Arc<dyn host_settings::TeamApiHostSettings>>,
+    host_identity: OnceLock<Arc<dyn host_identity::TeamApiHostIdentity>>,
     agents: OnceLock<Arc<dyn agent_view::TeamAgents>>,
     workflows: OnceLock<Arc<dyn workflows::TeamWorkflows>>,
 }
@@ -126,6 +128,11 @@ impl RouteServices {
     /// `admin.timezone`, `admin.personality`, `admin.turnLimits`, `admin.voiceModel`, `admin.signalHome`.
     pub fn set_host_settings(&self, settings: Arc<dyn host_settings::TeamApiHostSettings>) {
         let _ = self.host_settings.set(settings);
+    }
+
+    /// `admin.updateIdentity`.
+    pub fn set_host_identity(&self, identity: Arc<dyn host_identity::TeamApiHostIdentity>) {
+        let _ = self.host_identity.set(identity);
     }
 
     /// `options.agents.listAgents` and `options.agentAccess` (SRV2): the agent view of the agent route groups.
@@ -147,6 +154,9 @@ impl RouteServices {
         if let Some(settings) = self.host_settings.get() {
             served.extend(host_settings::capabilities(settings.as_ref()).into_iter().map(str::to_string));
         }
+        if self.host_identity.get().is_some() {
+            served.insert(host_identity::CAPABILITY.to_string());
+        }
         if let Some(workflows) = self.workflows.get() {
             served.extend(workflows::capabilities(workflows.as_ref(), false).into_iter().map(str::to_string));
         }
@@ -167,6 +177,9 @@ impl RouteServices {
             return Ok(Some(answer));
         }
         if let Some(answer) = vault::route_vault_import(&request, self.vault.get()).await? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = host_identity::route_host_identity(&request, self.host_identity.get()).await? {
             return Ok(Some(answer));
         }
         if let Some(answer) = host_settings::route_host_settings(&request, self.host_settings.get()).await? {

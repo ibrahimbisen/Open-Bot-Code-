@@ -138,6 +138,11 @@ pub trait TeamApi: Send + Sync {
     fn port(&self) -> Option<u16>;
     /// `api.getPresence()` over the members of the store.
     fn presence(&self, server_id: Option<&str>, members: &[MemberSummary], now_iso: String) -> Value;
+    /// `api.agentLevel(member, agentId)`: `"manage"` without the agent access store.
+    fn agent_level(&self, member: &MemberSummary, agent_id: &str) -> String {
+        let _ = (member, agent_id);
+        "manage".to_string()
+    }
     fn refresh_presence(&self) {}
     fn refresh_identity(&self) {}
     fn refresh_appearance(&self) {}

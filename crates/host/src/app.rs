@@ -285,6 +285,18 @@ impl codebot_app_services::HostService for SharedHost {
         self.service.get_mobile_connect_host()
     }
 
+    fn agent_visible_to_members(&self, agent_id: &str) -> bool {
+        self.service.agent_visible_to_members(agent_id)
+    }
+
+    fn channel_person_is_remote(&self, person_id: &str) -> bool {
+        self.service.channel_person_is_remote(person_id)
+    }
+
+    fn person_can_administer(&self, person_id: &str) -> bool {
+        self.service.person_can_administer(person_id)
+    }
+
     async fn conversation_sender(&self) -> Option<Value> {
         self.service.conversation_sender().await
     }

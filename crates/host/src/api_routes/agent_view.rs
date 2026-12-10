@@ -183,3 +183,14 @@ pub fn require_admin(request: &RouteRequest<'_>) -> Result<(), HttpError> {
         Err(HttpError::new(403, text("error.team.adminRequired")))
     }
 }
+
+impl super::RouteServices {
+    /// `agentLevel(member, agentId)` of the server (`HostService.agentVisibleToMembers`): `"manage"` without the access
+    /// store.
+    pub fn agent_level(&self, member: &codebot_team::store::MemberSummary, agent_id: &str) -> String {
+        match self.agents.get() {
+            Some(port) if port.has_access() => port.level(&member.id, role_name(member.role), agent_id),
+            _ => "manage".to_string(),
+        }
+    }
+}

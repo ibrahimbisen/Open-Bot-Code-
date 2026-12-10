@@ -325,6 +325,10 @@ fn now_iso() -> String {
 }
 
 impl TeamApi for LoopbackTeamApi {
+    fn agent_level(&self, member: &MemberSummary, agent_id: &str) -> String {
+        self.inner.routes.agent_level(member, agent_id)
+    }
+
     fn start(&self) -> BoxFuture<'_, HostResult<Option<u16>>> {
         Box::pin(async move {
             let mut slot = self.server.lock().await;

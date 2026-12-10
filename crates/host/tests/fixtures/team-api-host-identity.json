@@ -1,0 +1,326 @@
+{
+  "appVersion": "1.2.3",
+  "owner": {
+    "username": "owner",
+    "password": "correct horse battery"
+  },
+  "entries": [
+    {
+      "name": "sign in",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"username\":\"owner\",\"password\":\"correct horse battery\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "join",
+      "method": "POST",
+      "target": "/v1/join",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"<invite>\",\"username\":\"member.one\",\"password\":\"member password 1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<memberToken>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "identity without the capability",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"serverName\":\"New name\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Server identity changes are not supported by this connection.\"}\n"
+    },
+    {
+      "name": "identity as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"serverName\":\"New name\"}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "identity with bad JSON",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{nope",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "rename the server",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"serverName\":\"New name\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{}\n"
+    },
+    {
+      "name": "a name too short",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"serverName\":\" a \"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Server name must contain at least 6 characters.\"}\n"
+    },
+    {
+      "name": "a name that is not text",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"serverName\":5}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "no change",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A host identity change is required.\"}\n"
+    },
+    {
+      "name": "only an appearance (ignored by the route)",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"appearance\":{\"shape\":\"circle\",\"color\":null}}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A host identity change is required.\"}\n"
+    },
+    {
+      "name": "a logo",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"logo\":{\"mimeType\":\"image/png\",\"data\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\"}}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{}\n"
+    },
+    {
+      "name": "a logo of an unknown type",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"logo\":{\"mimeType\":\"image/tiff\",\"data\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\"}}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "a logo that is not an image",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"logo\":{\"mimeType\":\"image/png\",\"data\":\"aGVsbG8=\"}}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Choose a valid PNG, JPEG, or WebP image up to 512 KB.\"}\n"
+    },
+    {
+      "name": "a logo without data",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"logo\":{\"mimeType\":\"image/png\"}}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "no logo",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"logo\":null}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{}\n"
+    },
+    {
+      "name": "the host fails",
+      "method": "POST",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "body": "{\"serverName\":\"Busy server\"}",
+      "status": 409,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The host is busy.\"}\n"
+    },
+    {
+      "name": "GET of the route",
+      "method": "GET",
+      "target": "/v1/admin/host/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-admin-v1"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    }
+  ]
+}
