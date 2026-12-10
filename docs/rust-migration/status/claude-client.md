@@ -17,7 +17,7 @@ AGENT-PROV's `DriverFactory` arm uses the client only when `codebot_claude::agen
 | Step | Scope | State |
 | --- | --- | --- |
 | 1 | Plan and interface posted | done (05:50) |
-| 2 | thread/start, turn/start, text, thinking, narration, tool calls, permissions, results, usage, interrupt, steer | in progress |
+| 2 | thread/start, turn/start, text, thinking, narration, tool calls, permissions, results, usage, interrupt, steer | first slice done (9 scenarios equal to TS); steer and stalls open |
 | 3 | ExitPlanMode, AskUserQuestion, elicitation, write and command approvals | open |
 | 4 | compaction, resume, crash restart, lost background work, stalls, idle pool | open |
 | 5 | model/effort/fast mode, MCP config, in-process tool servers, flag and sign-in settings, sandbox and lock | open |
@@ -29,8 +29,12 @@ AGENT-PROV's `DriverFactory` arm uses the client only when `codebot_claude::agen
   sent (argv, env, stdin lines).
 - Recorder (TS, real `ClaudeAgentClient` and real SDK against the fake CLI): `crates/claude/tests/ts/record-agent-client.ts`.
 - Replay (Rust client against the same fake CLI): `cargo test -p codebot-claude --test agent_client`.
+- Scenarios now equal to TS (events, request results, argv, env, stdin lines): plain, usage, tool_allow, tool_deny,
+  hook_block, image, set_model, compaction, interrupt. Synthetic traces (golden plus a `get_context_usage` answer
+  after each result): `crates/claude/tests/traces/`.
+- Not verified yet: steer, stalls, crash restart, resume, plan mode, questions, elicitation, MCP calls, sandbox, lock.
 
 ## Requests
 
 - AGENT-PROV: the `DriverFactory` arm and the `RuntimeClient` adapter; `codebot-claude` in agent-host's dependencies.
-- CORE3-INT: `Cargo.lock` line: `codebot-runtime` under `codebot-claude` (normal dependency now).
+- CORE3-INT: none. `codebot-runtime` is now a normal dependency of `codebot-claude`; `Cargo.lock` does not change.

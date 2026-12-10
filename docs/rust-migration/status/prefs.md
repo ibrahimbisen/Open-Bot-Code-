@@ -28,9 +28,11 @@ folder on this computer and has no remote branch in Electron.
   default: no session tabs, as Electron with no tabs).
 - `remote.rs`: the remote branches (capabilities, routes, the `remote*` helpers, the answer decoders of
   `remote-agent-decoding.ts`, `reply-decoding.ts` and the contracts).
-- `agent_remote.rs` (RP-013 (c), for RT-WIRE3 to hook in): the remote branches of the `agent` channels of
-  `agent-handlers.ts` (9 rows so far: sidebar layout, pins, hidden agents, notification levels), `AGENT` /
-  `BACKGROUND_PROCESSES` lists and `answer` / `call` (`None` for the local server). Payload decoders are agent-host's.
+- `agent_remote.rs` (RP-013 (c), for RT-WIRE3 to hook in): the remote branches of `agent-handlers.ts` and
+  `background-process-handlers.ts`: 39 `agent:*` rows and both `background-processes:*` rows (lists `AGENT`,
+  `BACKGROUND_PROCESSES`), `answer` / `call` (`None` for the local server) and `wrapped` (the hook: the host's own
+  handler for the local server). Payload decoders are agent-host's where public; `parseCancelAgentWait` and
+  `parseSetMessagePinned` are copied (private in agent-host).
 - `catalog.rs`: the 10 skill, marketplace and template channels: decoders of `app-inputs.ts` /
   `agent-template-handlers.ts`, then `SkillService` (CATALOG; `install`, `uninstall_input`, `set_enabled`,
   `read_github` added with not-ready defaults) and CATALOG-B's `codebot_app_catalog::{marketplace, templates}`.
@@ -53,23 +55,25 @@ folder on this computer and has no remote branch in Electron.
   tests replay it (60 steps) and check requests and good answers with `route_codec`.
 - REVIEW-PORT: `crates/core/tests/qa_review_prefs.rs` (RP-007, RP-006).
 
-## Handoff (2026-12-10 06:15)
-New since 04:40 (manager's second job):
-- W-10, PREFS side (`580b69465`): `Prefs::agent_browser_profile_of`, `browser_profile_exists`,
-  `browser_profile_proxy` (password decrypted), `browser_proxy_status_changed`: what Electron's BrowserHost options
-  read, parity-tested (`browser:source` steps in `prefs-parity`). API and split proposed to BROWSER-PORT in
-  integration-health (05:35): no answer yet, so no browser or shell code is written. Not done: per-profile tab
-  sessions, proxy applied, `clear-browser-data` closing tabs and clearing storage (BROWSER-PORT's crate + the shell
-  glue `crates/tauri-shell/src/browser_sessions.rs` that I offered to write).
-- PerKey race in `instructions.rs` fixed (`580b69465`); `saves_of_one_agent_wait_for_each_other` passes now.
-- RP-013 (c) pilot: `prefs/agent_remote.rs`, 9 of the 66 rows, parity-tested (above). Hook for RT-WIRE3 posted in
-  integration-health (06:10). Left: 55 `agent:*` rows and the 2 `background-processes:*` rows.
-
-Results 06:05: `cargo test -p codebot-core --lib prefs::` 38 passed, 1 failed (the new codec check: the old
-`/v1/sidebar-layout` routes have no codec in `wire-schemas.json`; now skipped). The rerun after that fix is NOT done:
-blocked by other streams (agent-host `channels/renderer.rs` E0271/E0382, then the `crates/team-webrtc` manifest).
-The replay itself (`the_remote_branches_do_what_the_typescript_handlers_do`) passed. vitest `agent-remote-parity`
-passes in check mode after the commit. NOT verified: clippy.
+## Handoff (2026-12-10 06:10, wall clock)
+Since the 04:40 handoff:
+- W-10, PREFS side (`580b69465`): `Prefs::agent_browser_profile_of`, `browser_profile_exists`, `browser_profile_proxy`
+  and `browser_proxy_status_changed`. BROWSER-PORT agreed the split at 06:00. They write `crates/browser/src/app/sessions.rs`
+  (one Chrome per persistent session, plus the proxy and clear handling). I write the shell glue
+  `crates/tauri-shell/src/browser_sessions.rs` once their `TabSessionOptions` trait is committed. The trait proposal
+  was posted in integration-health at 06:08. No browser code yet.
+- RP-013 (c), `prefs/agent_remote.rs`: 39 of 64 `agent:*` rows and 2 of 2 `background-processes:*` rows.
+  - Hook patch for RT-WIRE3 / RT-WIRE3-B and CORE3 (`Registry::handler`, then `wrapped`): integration-health 05:47.
+  - Left (25 rows):
+    - 8 rows wait for `RemoteServers` methods that the Rust trait does not have (requested 05:47): set-avatar,
+      read-conversation, list-conversation-reads, search-conversation-messages, mark-conversation-read, list,
+      update, get-status.
+    - 3 rows wait for the `messageLinks` service: open-, paste- and cancel-message-link.
+    - 14 rows need large contract guards not yet ported to Rust (queue snapshot, task/thread snapshots, attachment
+      summary, model options): list-models, list-queue, list-active-queues, edit-queued-message,
+      search-conversation-files, tasks:list, tasks:list-archived, tasks:read, tasks:read-page, tasks:read-around,
+      tasks:start, tasks:run-queued-message, tasks:branch, send-message.
+- The PerKey race in `instructions.rs` is fixed (`580b69465`).
 
 ## Earlier handoff (2026-12-10 04:40)
 Done:

@@ -147,9 +147,73 @@ Checked and matching Electron: data folder paths (`codebot_migrate::paths`), sin
 pipe / socket in `$XDG_RUNTIME_DIR`), `codebot://` registration (Linux always, Windows packaged only; Linux through the
 AppImage desktop entry), launch at login (Windows `Run` + `StartupApproved`, Linux autostart entry), `.cmd`/`.bat`
 CLIs through `ComSpec`, process trees killed with System32 `taskkill /T /F` (providers, claude, browser with a job
-object), Windows notifications app id. Not reviewed yet: secret storage end to end (DPAPI `Local State`, Secret
-Service/KWallet in `os/src/safe_storage`), tray menus on Linux (AppIndicator), the Windows/Linux paths of the voice
-runtime and of `browser` engine lookup.
+object), Windows notifications app id.
+
+Second pass (2026-12-10), also matching Electron, nothing to file:
+- Secret storage: the core passes `linux_backend: None` (`core/src/channels/mod.rs:252`), so `os/src/safe_storage.rs:333`
+  picks the backend as Chromium does plus Electron's `configureLinuxPasswordStore` (`keyring::app_backend`: a desktop
+  that Chromium maps to "basic" gets gnome-libsecret); KWallet 4/5/6 and Secret Service over D-Bus; the app name
+  "OpenBot Code" (`APP_NAME`) as Electron's `app.getName()`. Windows: the `Local State` key under DPAPI in the data
+  folder (`safe_storage/local_state.rs`), no key file (Electron's key file fallback is macOS/Linux only).
+- Linux tray: no left-click handling (`tray.rs:144-158`, the release `Click` event); with AppIndicator neither Electron
+  nor Tauri gets a click there, so both rely on the menu's Open item. Icon 32 px on Linux, 16 pt on Windows, as
+  `background-tray.ts:94`.
+- Voice: the runtime is `<resource_dir>/voice` (`core/src/channels/voice.rs:64`); Windows loads sherpa-onnx with
+  `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` so `onnxruntime.dll` is found next to it (`voice/src/host/sherpa.rs:417`); Linux
+  relies on the `$ORIGIN` search path that `prepare-voice.ts` writes.
+- Browser engine lookup: Electron already uses this same Rust code (`src/main/rust-bridge/browser.ts`), so parity holds
+  by construction (`browser/src/download.rs:286`: Program Files, Program Files (x86), LocalAppData on Windows; PATH
+  names and `/opt` folders on Linux, Snap and Flatpak launchers skipped).
+
+## Packaging list for later: extra resources per platform (Electron vs Tauri)
+
+Nothing is built now. Electron (`electron-builder.yml`) puts these next to the app (`process.resourcesPath`); the
+Tauri bundle (`crates/tauri-shell/tauri.release.conf.json`, `bundle.resources`) has only `voice/` and the live editor.
+The core finds them under Tauri's `resource_dir()` (`main.rs:308`, the same folder as `process.resourcesPath`).
+
+| Resource (Electron `from` -> `to`) | macOS | Windows | Linux | Read by (TS) |
+| --- | --- | --- | --- | --- |
+| `build/remote-desktop-runtime` -> `remote-desktop-runtime` | yes | yes | yes | `remote-desktop-runtime-artifact.ts:30` (`<res>/remote-desktop-runtime/<platform>/<arch>`) |
+| `build/remote-desktop-service` -> `remote-desktop-service` | - | yes | - | remote desktop service (Windows) |
+| `build/cua-driver/<os>/<arch>` -> same | `darwin/${arch}` | `win32/x64` | `linux/${arch}` | `cua-driver-artifact.ts:59` (`<res>/cua-driver/<platform>/<arch>/<name>`) |
+| `build/linux/codebot.apparmor` -> `linux/codebot.apparmor` | - | - | yes | the AppArmor profile for Ubuntu's user-namespace rule |
+| `scripts/hosting` (without `*.ts`) -> `hosting` | - | - | yes | the hosted/server scripts (`codebot-hosted-*`, `codebot-container`, ...) |
+
+Tauri entries to add (Tauri 2 merges `tauri.<platform>.conf.json` into the base config by itself, and `bundle.resources`
+in its map form merges key by key, so each platform file adds only its own lines; a folder source ends with `/`):
+
+```jsonc
+// crates/tauri-shell/tauri.windows.conf.json
+{ "bundle": { "resources": {
+  "../../.codebot-build/tauri-resources/remote-desktop-runtime/": "remote-desktop-runtime/",
+  "../../.codebot-build/tauri-resources/remote-desktop-service/": "remote-desktop-service/",
+  "../../.codebot-build/tauri-resources/cua-driver/": "cua-driver/"
+} } }
+// crates/tauri-shell/tauri.linux.conf.json
+{ "bundle": { "resources": {
+  "../../build/linux/codebot.apparmor": "linux/codebot.apparmor",
+  "../../.codebot-build/tauri-resources/hosting/": "hosting/",
+  "../../.codebot-build/tauri-resources/remote-desktop-runtime/": "remote-desktop-runtime/",
+  "../../.codebot-build/tauri-resources/cua-driver/": "cua-driver/"
+} } }
+// crates/tauri-shell/tauri.macos.conf.json (macOS has the same gap)
+{ "bundle": { "resources": {
+  "../../.codebot-build/tauri-resources/remote-desktop-runtime/": "remote-desktop-runtime/",
+  "../../.codebot-build/tauri-resources/cua-driver/": "cua-driver/"
+} } }
+```
+
+Why a staging folder (`.codebot-build/tauri-resources/`, as `stage-voice-runtime.ts` does for voice): Tauri has no
+`${arch}` and no `filter`. A stage step copies `build/cua-driver/<os>/<arch>` to `tauri-resources/cua-driver/<os>/<arch>`
+(so the runtime path stays `<res>/cua-driver/<platform>/<arch>`), `build/remote-desktop-runtime` and
+`build/remote-desktop-service` as they are, and `scripts/hosting` without `*.ts`. A missing source stops `tauri build`,
+so each platform file must only name what that platform's stage made. The Rust side must look these up under
+`resource_dir()` the same way the TS does (check the remote desktop and cua-driver ports when they land).
+
+Other `extraResources` of Electron that the Tauri bundle does not have yet (every platform): `resources/managed-skills`,
+`resources/plugin-catalog`, `resources/agent-import`, `resources/cli`, `resources/agent-runtime`, `build/rust-bin` ->
+`bin` (the sidecars; the Tauri shell has the core in process), the variant icons and `build/logo-colors` -> `icons/`, the
+licence files -> `licenses/`, and on macOS the tray images `build/macos/tray` -> `icons/tray`. Owner: CORE3 (packaging).
 
 ## What only a real Windows or Linux run can prove (in order)
 

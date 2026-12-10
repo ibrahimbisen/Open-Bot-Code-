@@ -28,17 +28,34 @@ messaging lanes, waits, message pins, their renderer channels, engine host ports
   `channels.store.context`, `messaging.inMessagingLane`, `messaging.threadForDelivery`, `messaging.ownsDelivery`; boot
   `hooks.executionThreads`, `hooks.deliveryThreadId`, `hooks.deliverySettled` (no-op).
 - Mailbox hooks (`threads::install`): `set_task_open`, `queue_state().set_channel_assignment`,
-  `sync_state().set_thread_requests_changed`. No replay runs them yet; the call sites hold no mailbox lock.
+  `sync_state().set_thread_requests_changed`, as the named functions `threads::ports::{is_task_open,
+  has_channel_assignment, thread_requests_changed}`; tested in `tests/agent_hooks.rs` with the folder hook.
+- Channel commands without an agent turn (`channels/{hooks,commands,history,images}.rs`): `ChannelHooks` (the
+  AgentService hooks: `agents`, `schedule`, `changed` with its `channels-changed` event, `queueHoldChanged`, `error`;
+  `channels::set_hooks` for a test), `publish` and `#syncQueueHolds`, `#serialize` (per-channel queue on the agent
+  thread), the message builder, `committed`, `handoffTargets`, `postNote`, `setFolders`, `noteModelSwitch`,
+  `removeDeletedMembers`, the `read` command, `deleteMessage`, `clearContext` / `deleteHistory` with the members of
+  `AgentService.clearChannelContext` / `deleteChannelHistory`, `compactTargets`, `compactionBlocked`,
+  `ChannelImages` and `setImage`. Channels: `agent:channels:delete-message`, `set-image`, `clear-context`,
+  `delete-history` (RT-WIRE3 lists them in the core; asked 05:45).
+- `threads/deps.rs`: the mailbox calls go to `crate::mailbox` (task work, awaited requests, lanes, deliveries, keys,
+  requests, `cancelNow`, `markTerminal`, `moveToTask`, `returnTaskAnswers`, `deleteTaskMessages`,
+  `resolveAttachment`, `discardStagedGeneratedAttachments`, `cancelQueuedMessage`). Still stand-ins: `enqueue` and
+  `emitQueue` (the replay's TS side has no queue sync and no drain yet), the generated copies of a branch.
 
 ## Tests (run through `$OBC/tools/heavy.sh`)
 
 - `cargo test -p codebot-agent-host --offline --test channel_store`: replays `tests/fixtures/channel-store.json`
-  (`tools/record-channel-store.ts`, the TS `ChannelStore` and `ChannelService` on a real database): 11 scenarios,
-  192 steps, all equal. Known gap, masked in the test and filed in `integration-health.md` (2026-12-10 04:25 item 9):
+  (`tools/record-channel-store.ts`, the TS `ChannelStore` and `ChannelService` on a real database with the real
+  `MailboxStore` and `ChannelImages`, every service hook call logged per step): 13 scenarios, 284 steps
+  (`service-commands`, `service-history` are the command side). Known gap, masked in the test and filed in `integration-health.md` (2026-12-10 04:25 item 9):
   the receipt of `db:channels.markRead` keeps the stored channel; TS keeps the decoded one.
 - `cargo test -p codebot-agent-host --offline --test agent_tasks`: replays `tests/fixtures/agent-tasks.json`
-  (`tools/record-agent-tasks.ts`; 8 scenarios; out of `tests/pending` in commit `997755756`). It reports the first
-  difference of each scenario. All 8 scenarios equal since `671e947e6` (the "races" close no longer yields at the
+  (`tools/record-agent-tasks.ts`; 8 scenarios; out of `tests/pending` in commit `997755756`; the real TS
+  `MailboxStore` since the deps switch, with `enqueue` and the branch copies as stand-ins). It reports the first
+  difference of each scenario.
+- `cargo test -p codebot-agent-host --offline --test agent_hooks`: the mailbox and folder hooks against the TS glue,
+  with the recorded channel data. All 8 scenarios equal since `671e947e6` (the "races" close no longer yields at the
   drain queue); `KNOWN_DIFFERENCES` is empty.
 - Run 13 (2026-12-10 05:25, after `671e947e6`): `channel_store` and `engine_ports` pass; `agent_tasks` passes in runs
   1 and 3 (run 2 did not compile: another stream's unfinished `lifecycle/removal.rs`); `--lib` 192 pass, 2 fail in

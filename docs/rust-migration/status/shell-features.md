@@ -25,6 +25,8 @@ Done in this step:
   seed of sevens, not a release key): found, downloaded, wrong signature refused, missing manifest.
 - App URL schemes (`features/protocols.rs`, off unless `CODEBOT_TAURI_PROTOCOLS=1`): attachment, remote-attachment,
   avatar, remote-avatar, server-logo, remote-server-logo with Electron's headers and byte ranges.
+- Workflow notices as desktop notifications (`features/workflow_notices.rs`, `forwardWorkflowNotice`; WF-B's
+  `Workflows::notices()`): title, redacted body of 200 units, fallback texts, preference, sound. No click action yet.
 - New service trait methods with not-ready defaults (app-services `agents.rs`, `host.rs`, `servers.rs`), see
   integration-health 04:35.
 
@@ -33,10 +35,15 @@ Next steps in order:
    `CODEBOT_TAURI_PROTOCOLS=1` and load a `codebot-attachment://file/<id>` image.
 2. `codebot-visual` and `codebot-remote-visual` once REV-BD ports `chatVisualDocument` and CORE3 exposes the preview
    store; then the explorer files (`isExplorerFileRequest`) and `codebot-video`.
-3. `notifications:opened-event` and `notifications:workflow-opened-event` are still not emitted: they need the
+3. `notifications:opened-event` and `notifications:workflow-opened-event` (the click of an agent or workflow
+   notification) are still not emitted: they need the
    agent and workflow notification forwarder of `renderer-forwarders.ts` (click callbacks of `codebot_os::notify`).
 4. Old items: the crash-loop test-mode run; cross clippy (Windows, Linux) of the new files; a Windows session-end
    hook; the Windows Run value rewrite.
+
+Handed to SHELL-GREEN (integration-health 06:00): the four hidden reload functions WS needs
+(`can_reload_main`, `main_page_busy`, `main_page_navigated_at`, `reload_main_in_new_process`) and anything still red
+in my files.
 
 Open problems: the sibling scan does not exclude the local server children yet (`excludedPids`, HEADLESS); the
 readiness reasons wait for the owners of the new trait methods and for BROWSER-PORT's session count; Windows

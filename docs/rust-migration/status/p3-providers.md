@@ -350,3 +350,41 @@ Not done / next:
 
 Tests: `cargo test -p codebot-claude --lib --test history_scan` 23 passed; `cargo test -p codebot-providers --test
 opencode_usage` 2 passed.
+
+## Fourteenth run: OpenCode on the facade (Electron path), stdio relay in Rust (HANDOFF)
+Flags stay off (`CODEBOT_RUST_ACP_FACADE` routes OpenCode only when it is set). Done:
+- The OpenCode gate is open on the Electron path. `acpClient()` (`provider-drivers.ts`) sends provider `opencode`
+  to the facade. `createRustAcpFacadeClient` serves the OpenCode flavor when the driver passes
+  `opencode: { agentEnvironment, apiKey }`. The driver passes it only when no custom endpoints are saved; with
+  custom endpoints, OpenCode stays on the TS client.
+- The stdio MCP relays stay in TS on this path: `src/main/rust-bridge/stdio-relays.ts` (`StdioRelayPool`, the steps
+  of `#relayStdioMcpServers`, one relay per working folder and server). The thread's working folder goes to the
+  `mcpServers` callback. `callRelayedMcpTool` and `relaysMcpServer` are on `RustAcpFacadeClient`. Relays close on
+  `releaseThread`, on a bridge change and on `stop`.
+- Rust facade: `FacadeOptions.opencode` (`OpenCodeAccount`): Go usage for `account/rateLimits/read`, and the key
+  checks of a failed turn (`savedKey`, `providerKeyStored`, `providerRefusalStatus`, `savedKeyShadowed`) before
+  `acp_opencode::turn_failure`. Each request carries the app's key and agent environment of now
+  (`codebotOpenCodeKey`, `codebotAgentEnvironment`).
+- `childSessionUpdates`: `initialize` sends `_meta {"opencode/child-session-updates": true}`, and
+  `opencode/session/child_update` folds into the subagent cards (`acp_subagents`).
+- `modelName`: TS maps the listed names of `model/list`.
+- Rust stdio relay (for the Tauri app, no Node): `crates/mcp/src/stdio_relay.rs`. It is a hand port of the SDK's
+  server transport plus `mcp-stdio-relay.ts`. It sits behind the `codebot-mcp` feature `stdio-relay` until its
+  parity test is green.
+
+OpenCode options and flavor fields (served = Rust facade; TS = stays in the TS client on this path):
+
+| Field | State |
+|---|---|
+| argv `acp`, `extraEnv`, `signInMessage`, `history`, `servesModel` | served (generic facade) |
+| `readRateLimits` (Go usage) | served (`OpenCodeAccount`, `opencode_usage`) |
+| `savedKey`, `providerKeyStored`, `providerRefusalStatus`, `savedKeyShadowed` | served (`fill_turn_facts`) |
+| `modelName` | TS (`#namedModels` in `RustAcpFacadeClient`) |
+| `customEndpoint` | TS: OpenCode with saved custom endpoints stays on the TS client |
+| `mcpServers`, `mcpToolRuntimes`, `mcpEndpoint`, `reportMcpDrops` | TS callback, Rust gets ACP form |
+| `relayStdioMcpServers` | TS relays (`StdioRelayPool`); Rust relay in `crates/mcp` behind `stdio-relay` |
+| `steer` / `steers` (`_session/steering`) | served (`steerExtension` on by default) |
+| `fitImage` | served (TS shrinks images before `turn/start`) |
+| `unsentBackgroundTurns` | served, recorded test `opencode-background-shell` |
+| `childSessionUpdates` | served, recorded test `opencode-child-sessions` |
+| other flavor fields (`turnFailure`, `failureCause`, `serverLost`, `retryUpdate`, `modelRetryUpdate`, `messagePerId`, `mcpServersPerDirectory`, `openToolStallMs`, `contextCompaction`, ...) | served (`acp_flavor.rs`, `acp_opencode.rs`) |

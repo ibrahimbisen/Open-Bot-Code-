@@ -243,3 +243,35 @@ Crate `crates/messaging-app` (`codebot-messaging-app`). Two workers; split agree
   (3) run QA-E2E; (4) `git add` the new MSG-B files (no commit).
 - Open with MSG3: none. They agreed the stop order (`cancel_link` after `end_telegram_lease`, `stop` after
   `engine.stop`), and `texts::CONNECTORS_UNSUPPORTED` is in.
+
+## Main-db area 8 MESSAGING (MSG-DB, 2026-12-10)
+
+Taken from P4-DB's plan (`p4-db.md`, "Phase 7 part 2", area 8). State:
+- Already DONE by DB-B (`p4-db-b.md`): `messaging-store.ts` and `messaging-history-store.ts` run on `db:messaging.*`
+  (`crates/db/src/messaging.rs`) behind `CODEBOT_RUST_DB_MESSAGING` (off), guard `messagingGoToRust`, routing test
+  `db-messaging-routing.test.ts` (on = TS copy, inside a save step falls back, off).
+- No SQL on `codebot.db` in `messaging-threads.ts` (reads the conversation through `CodeBotDatabase`, threads area),
+  `messaging-service.ts`, `messaging-tools.ts`, `whatsapp/*.ts` (their `.connection` is a messaging connection record
+  or a Baileys event field; WhatsApp keys live in their own file, `crates/whatsapp/src/store.rs`). Checked with grep
+  of `.prepare(`/`.connection`/`projection_messaging_` over `src` (non-test).
+- One SQL source: `codebot-messaging --features db` (`db_store.rs`) has no SQL; it calls the `codebot_db::messaging`
+  catalogue and composites, so Rust app and TS bridge share `crates/db/src/messaging.rs`.
+- NEW: TS-recorded parity. `src/main/rust-bridge/db-messaging-parity.test.ts` records every catalogue statement of
+  both stores as `db:messaging.q {op, args}` with the raw TS result, the composites with the exact parameters the
+  store sends to Rust (capture pass, nothing written, same ids and clock) and `historyRecent` pages with the rows of
+  the store's own TS query; `crates/db/tests/slices_msg.rs` replays them (results and table dumps). Event rows are
+  compared without `occurred_at`. Fixture `crates/db/tests/slices_msg/fixtures.json` (stable over two writes).
+- Migrations: none added. Every shipped messaging schema is covered by the schema parity cases
+  (`crates/db/tests/parity`: releases at schema 44 and 69, built at 32/46/63 with messaging rows; 63 has sender rows
+  before `0069-messaging-sender-mode`).
+- Not mine, open: `memory-store.ts` (generic `MemoryStore`, also `projection_messaging_memories` through
+  `MessagingMemoryStore`) uses `.connection` with no route (area 5, DB-A/P4-DB). CRM stays out (own route exists).
+
+### Agent delete hook (for AGENT-STORE)
+`crates/messaging-app/src/agent_removal.rs`: `MessagingApp::agent_thread_ids`, `delete_agent` (Err stops the removal,
+like the TS throw; `MessagingStore::delete_for_agent` now returns `Result`), `restore_orchestrator`. Order and scope in
+the module doc (history and WhatsApp state are per connection and stay, as in TS). Test
+`an_agent_removal_removes_its_conversations_and_gives_the_role_back_on_failure` over the real `codebot.db`; the SQL
+is the recorded `deleteForAgent` of `slices_msg`. Wiring: AGENT-STORE adds an agent-host port (proposed
+`AgentMessaging` + `AgentHost::set_messaging`) in place of `seam("messaging.deleteForAgent")` in
+`lifecycle/removal.rs`; MSG-DB then sets it in `crates/core/src/channels/messaging.rs`.

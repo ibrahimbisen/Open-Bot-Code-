@@ -291,6 +291,31 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
 - `delivery.rs`: the `relayed` option of a send (TS `sendMessage(input, sender, { relayed })`) as a new field of
   `SendMessageInput` (keep the signature of `send_message`, AGENT-TASKS calls it).
 
+### RT-WIRE3-B handoff (2026-12-10 05:55, in progress)
+- Done in the working tree (tests below; committed when a cargo lane ran them):
+  - Live voice: the host slot `live_voice::service(host)` (kept per host in `live_voice.rs`, `host.rs` has no
+    field), `record_relayed` called by `delivery::send_user_message` right after the delivery is read back (TS 7327),
+    `SendMessageInput::relayed` (never read from a renderer input), the built-in `send` hook (`delivery::send_message`
+    with `relayed`; no delivery id: `error.voice.live.disconnected`), `this.#liveVoice.dispose()` in `startup::stop`,
+    and the `start_live_voice` / `stop_live_voice` forwards in `service.rs`. A start stays not ready until AGENT-PROV
+    sets the 3 provider seams (`LiveVoiceSeams`: `relay`, `summarize`, `other_accounts`).
+  - `service.rs`: `turn_answer` (application-services.ts `turnAnswer`: stored assistant messages only),
+    `stop_workflow_delivery` (`stopHandoff`), `refresh_agent_runtime` (CATALOG).
+  - `agent:get-analytics` (`analytics.rs`): the input parsers, `readUsageReport` (`read_usage_report`, also ready for
+    `host:get-analytics`), `AgentUsage.read` (`read_agent_report`), `getAnalytics` (`error.team.agentNotFound`).
+- Tests: `heavy.sh cargo test -p codebot-agent-host --offline --lib --test analytics --test live_voice_parity --
+  live_voice service:: analytics delivery::`. `tests/analytics.rs` replays `tests/fixtures/analytics.json`
+  (`heavy.sh node_modules/.bin/tsx crates/agent-host/tools/record-analytics.ts`: 4 scenarios, 32 calls on a real
+  `CodeBotDatabase`: time zones with 30 and 45 minute offsets, a clock change, a lowercase zone name, stored and
+  estimated costs, incomplete tokens, skill loads, the input errors).
+- Blocked (asks in integration-health.md, RT-WIRE3-B 05:31): `agent:get-usage`, `agent:ask-side-question`, the live
+  voice start, the workflow model/text/media methods (AGENT-PROV profile clients and usage); the 9 `agent:channels:*`
+  rows (AGENT-TASKS' channel service, in progress); session settings (AGENT-PROV client calls, AGENT-ENGINES
+  `ensureThread` / `applyPendingRuntimeRefresh`); `agent:save-skill-suggestion` (memory review, RT-WIRE3 TO DO); the
+  AUTH-B and MSG3 trait methods (`app-services/src/agents.rs` has CORE3-B's uncommitted edits).
+- Agreed with AGENT-STORE: it writes `create`, `duplicate`, the profile rows, `set-message-reaction` and
+  `withdraw-feedback` end to end; I add their core lines and `service.rs` forwards when it asks.
+
 ## Attention (AGENT-ATTN)
 - `attention.rs`: the `AttentionRegistry` of the runtime (RT-A2) in the host. Each use is one step (`attention::step`)
   on the agent thread: the clock moves to now and the due timers fire, the operation runs, then the events go out in
@@ -386,13 +411,20 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   redaction, the mailbox reads and the queue (`emitQueue`, `scheduleDrain`), waits (`handleTool`, `countByAgent`),
   pins, memories (`handleTool`), the turn hooks (`listAgents`, `runsTurn`, `turnActivity`, `turnUnfinished`,
   `startedTask`, `requestNoUpdate`, `reportRoutineFailure`, `requestNewChat`, the Codex subagent parent) and the host
-  service's `crmAgentVisibleToMembers`, `personCanAdminister` and `remotePerson` (SRV2 trait methods, not-ready
-  defaults until SRV2 implements them). `HostEnv::detached(host)` is the same without a client (the engine's ports).
+  service's `crmAgentVisibleToMembers`, `personCanAdminister` and `remotePerson` (SRV2 trait methods), and
+  `linkForThread` (the stored messaging link, `codebot_db::messaging` `linkForThread`, decoded as `decodeLink`).
+  `HostEnv::detached(host)` is the same without a client (the engine's ports).
   Each other method fails as a not-ready app (`error.app.notReady`, with a warning log that names the part).
 - `channelForThread` and the `ids.channels` port read AGENT-TASKS's channel store (`channels::store::store(host)`).
-- Answers with a stand-in until the owner's part lands (same answer as the TS for a host without that part):
-  - no external chat on any thread (`linkForThread` is `None`): MSG3 (messaging links);
-  - `redactMcpForAgent` masks no MCP value (`redact_secrets` only): AGENT-ATTN (`service_parts::mcp`).
+- Rule: a stand-in never allows what the TS refuses (fail closed). The stand-ins now, each with the owner that flips it
+  (test: `tests/tools_engine_host.rs` `the_stand_ins_refuse`, and the `host::tests` of `crates/app-services`):
+  - `HostService::agent_visible_to_members` is true (the CRM and Velm guards refuse): SRV2 flips this.
+  - `HostService::channel_person_is_remote` is true for every person, even the signed-out `local` (a person's
+    message is refused the CRM, Velm, workflow and channel changes): SRV2 flips this.
+  - `HostService::person_can_administer` is false for every person: SRV2 flips this.
+  - `redactMcpForAgent` fails as a not-ready app, and so do the memory tools and the `hooks.redactMcpForAgent` port
+    (no MCP gateway: an unmasked MCP value must not reach an answer or a memory): AGENT-ATTN flips this with
+    `service_parts::mcp` (its binding line is already in the working tree, uncommitted).
 - Not ready yet (part, then owner):
   - channels (`tool`, `handoffTargets`, `handoff`, `requestedByLocalPerson`, `routineRunPart`): AGENT-TASKS.
   - routines (`handleTool`, `listFor`, `resumeAfterRunPause`, `notePausedByRun`): REV-BD. Tables (`tables.*`
@@ -436,13 +468,6 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
     recorded TS replay: the other bindings are not host-tested yet). The engine's Velm, sidebar and `ids.channels`
     ports answer from the host.
   - Open problems:
-    - Fail-open stand-ins (they allow where a not-ready part used to refuse): `linkForThread` answers "no external
-      chat", and the `HostService::agent_visible_to_members` default is false (a real host service that does not
-      override it inherits that silently). They feed the Velm guard, the CRM guard and the messaging gates. This is
-      the TS answer for a host with no messaging links and no team members; it is wrong once either exists.
-    - Until SRV2 implements them, the `HostService` defaults treat a signed-in local person (`local-user:<id>`) as
-      remote: the CRM and Velm guards refuse a turn from that person's message, and `person_can_administer` is
-      false for them.
     - The router asks the Rust route before `#handleCodeBotTool` (`tools/call.rs`, as the TS), so a tool that moves
       to the engine skips the gates that the TS runs before it there. Checked in `codebot-tool-router.ts`:
       `web_search`, `read_video`, `suggest_marketplace_app` and `send_feedback` have no earlier gate that applies to
@@ -620,6 +645,22 @@ Done in the third session (committed):
     createAgentProfile, a refused profile, reactions, the messaging port, the restore after a failed delete,
     withdraw-feedback, and save-profile with its replay. The parsers have lib tests. Clippy is clean for AGENT-STORE's
     files. This commit passed the pre-commit hook (no `--no-verify`).
+- FOLLOWUP_SHA: the withdraw-feedback write now goes through `ports::database::persist_conversation_changes`, which
+  gives each write its own command id and activity id. Before this, a second removal was replayed and nothing was
+  written. The test now checks two removals in the database. New tests: a failed save of a new agent leaves nothing
+  behind, and `agent:list-installed-skills` (`lifecycle::list_installed_skills`) gets its skills from CATALOG's skill
+  service. `feedback::mark_withdrawn` is `pub` for the tool router's `mark_feedback_withdrawn` hook.
+- Not verified:
+  - No test runs `create_agent` to its end: the first message needs a running provider.
+  - The reply send of `set_message_reaction`, and the reaction coming back after a failed send, have no test.
+  - None of the new channels has a TS-recorded parity test yet. They follow the TS code line by line.
+- Known deviation: `withProfileAssignment` is split into steps. During a new agent's save, other sidebar writes can
+  land between the steps (TS queues them). If that save then fails, the rollback writes the layout from before, so
+  such a write is lost. A fix: roll back only when the revision is still the one the assign wrote; otherwise only
+  remove the agent from the layout.
+- Process note: at 06:10 a retry loop around `partial-commit.sh` committed the integration-health entry four times
+  (`b6fe3ca70`, `6cc0cb724`, `48dfeee86`, `033cb92ae`). MUSE-CLIENT's whole-file commit `5ed46f020` came on top, so
+  HEAD has the entry once. The helper no longer fails after a commit that is already in.
 
 Done in the second session (committed):
 - `ab0f81bd2`: the store parity replay is green. The recorder `tools/record-store.ts` writes
@@ -669,14 +710,17 @@ Seams: they log at debug level and have no effect until the owner's part lands. 
 integration-health.md, AGENT-STORE 03:55, 04:23 and 06:10. New in 06:10: CATALOG `prepareAgentWorkspace`, REV-BD
 `routines.duplicate` / `stateChanged` / `arm`, and the team API's `copyAgentAccess`.
 
-Next steps, in order:
-1. Put `agent:create` into `METHODS` once `SendMessageInput` has `welcome` (RT-WIRE3). Its handler: `startup::ready`,
+Next steps, in order. The manager's list is not finished; the TS-recorded parity is not started.
+1. TS-recorded parity, not started: first message delete (the smallest), then clear-context and delete. Use a bun
+   recorder over the real `AgentStore`, database and `ConversationRuntime` with the glue copied, like
+   `tools/record-agent-update.ts`, plus a Rust replay. After that: duplicate, save-profile, withdraw-feedback and
+   set-message-reaction.
+2. Fix the known deviation of the profile save's layout rollback (above).
+3. Put `agent:create` into `METHODS` once `SendMessageInput` has `welcome` (RT-WIRE3). Its handler: `startup::ready`,
    `identity::conversation_sender`, then `create::create_agent(host, &input, None, None, sender, true)`. Replace the
    `sendUserMessage.welcome` seam in `create.rs` with the field.
-2. `agent:generate-profile`: it needs AGENT-PROV's profile client (request 06:10).
-3. TS-recorded parity for delete, clear-context and message delete (a bun recorder over a real `AgentService`, like
-   `tools/record-agent-update.ts`), then for duplicate and save-profile.
-4. A test for `agent:list-installed-skills` (a fake skill service in `AppServices`).
+4. `agent:generate-profile`: it needs AGENT-PROV's profile client (request 06:10; the host has none, see
+   `providers/host_hooks.rs`).
 5. The delete's `#folderHeld` (`providers().is_ready()`, `keeps_shared_process`), `heldFoldersReleased` and
    `#deleteReleasedFolders`.
 6. RP-020: clear the channel contexts in the delete when MSG3 offers them.
