@@ -120,6 +120,24 @@ function rustTroubleLines(): Map<string, number> {
   return counts;
 }
 
+const RUST_STOP_TROUBLE = /The Rust sidecar did not (exit after|stop cleanly)/u;
+
+function rustStopLines(label: string): string[] {
+  let text = "";
+  try {
+    text = readFileSync(join(outDir, `app-${label}.log`), "utf8");
+  } catch {
+    return [];
+  }
+  const lines = text.split("\n");
+  const quitAt = lines.findLastIndex((line) => line.includes("[main] Quitting:"));
+  if (quitAt < 0) return [];
+  return lines
+    .slice(quitAt + 1)
+    .filter((line) => RUST_STOP_TROUBLE.test(line))
+    .map((line) => line.replace(/^\S+ /u, "").slice(0, 240));
+}
+
 function logSize(path: string): number {
   try {
     return statSync(path).size;
@@ -330,18 +348,30 @@ function wanted(scenario: Scenario): boolean {
   return only === null || only.has(scenario.id);
 }
 
-function shutdownScenario(id: string, phase: ScenarioPhase, quitResult: QuitResult | null): void {
+function shutdownScenario(id: string, phase: ScenarioPhase, quitResult: QuitResult | null, label: string): void {
   if (!quitResult) return;
   const leftovers = quitResult.leftovers.map((row) => row.command.slice(0, 160));
   const clean = quitResult.exited && quitResult.signal === null && quitResult.exitCode === 0;
   const ok = clean && quitResult.leftovers.length === 0;
+  const stopLines = rustStopLines(label);
   result.scenarios.push({
     id,
     phase,
     status: ok ? "pass" : "fail",
     ms: quitResult.ms,
-    outcome: { exited: quitResult.exited, cleanExit: clean, leftoverProcesses: leftovers.length },
-    evidence: { exitCode: quitResult.exitCode, signal: quitResult.signal, leftovers, quitError: quitResult.quitError },
+    outcome: {
+      exited: quitResult.exited,
+      cleanExit: clean,
+      leftoverProcesses: leftovers.length,
+      rustSidecarsStoppedOnRequest: stopLines.length === 0,
+    },
+    evidence: {
+      exitCode: quitResult.exitCode,
+      signal: quitResult.signal,
+      leftovers,
+      quitError: quitResult.quitError,
+      ...(stopLines.length > 0 ? { rustStopLines: stopLines } : {}),
+    },
     ...(ok
       ? {}
       : {
@@ -500,7 +530,7 @@ try {
     }
     const firstQuit = await quit("A");
     if (firstQuit) state.set("quitFirst", JSON.stringify({ exited: firstQuit.exited, ms: firstQuit.ms }));
-    shutdownScenario("shutdown", "first", firstQuit);
+    shutdownScenario("shutdown", "first", firstQuit, "A");
 
     const second = await launch("B");
     if (!second) {
@@ -528,7 +558,7 @@ try {
           for (const scenario of SCENARIOS.filter((entry) => entry.phase === "crash" && wanted(entry))) {
             await runScenario(scenario, third, join(outDir, "app-C.log"));
           }
-          shutdownScenario("shutdown-after-crash", "crash", await quit("C"));
+          shutdownScenario("shutdown-after-crash", "crash", await quit("C"), "C");
         }
       } else {
         await quit("B");

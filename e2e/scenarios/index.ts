@@ -54,6 +54,18 @@ interface BrowserTab {
   title: string;
   url: string;
   loading: boolean;
+  hosted?: true;
+  shown?: true;
+  sleeping?: true;
+}
+
+function messageList(snapshot: Conversation): Json[] {
+  return snapshot.messages.map((message) => ({
+    author: message.author,
+    turnId: message.turnId ?? null,
+    status: message.status,
+    text: message.text.slice(0, 60),
+  }));
 }
 
 function agentId(context: ScenarioContext): string {
@@ -243,12 +255,7 @@ const turn: Scenario = {
         ms,
         threadId: snapshot.threadId,
         replyAuthor: reply.author,
-        messages: snapshot.messages.map((message) => ({
-          author: message.author,
-          turnId: message.turnId ?? null,
-          status: message.status,
-          text: message.text.slice(0, 60),
-        })),
+        messages: messageList(snapshot),
       },
     };
   },
@@ -427,7 +434,16 @@ const browser: Scenario = {
       60_000,
       500,
     ).catch((error: unknown) => {
-      const seen = last ? JSON.stringify(last).slice(0, 400) : "the tab is not in the list";
+      const seen = last
+        ? JSON.stringify({
+            title: last.title,
+            url: last.url,
+            loading: last.loading,
+            hosted: last.hosted ?? false,
+            shown: last.shown ?? false,
+            sleeping: last.sleeping ?? false,
+          })
+        : "the tab is not in the list";
       throw new Error(
         `The tab never showed the page title "${PAGE_TITLE}" within 60 s (the page was fetched: ${context.mocks.web.requests.slice(before).some((line) => line.includes("/page"))}). The tab: ${seen}`,
         { cause: error },
@@ -449,7 +465,7 @@ const browser: Scenario = {
         closed: !after.some((entry) => entry.id === tab.id),
         mockPageFetched: context.mocks.web.requests.slice(before).some((line) => line.includes("/page")),
       },
-      evidence: { url: shown?.url ?? null, sidecars: rustSidecars(context.app.tree()) },
+      evidence: { url: shown?.url ?? null, hosted: shown?.hosted ?? false, sidecars: rustSidecars(context.app.tree()) },
     };
   },
 };
@@ -672,7 +688,11 @@ const restart: Scenario = {
         memoryKept: memories.some((memory) => memory.text.includes(MEMORY_MARKER)),
         newTurn: reply.status,
       },
-      evidence: { messages: snapshot.messages.length, quit: context.state.get("quitFirst") ?? null },
+      evidence: {
+        messages: snapshot.messages.length,
+        list: messageList(snapshot),
+        quit: context.state.get("quitFirst") ?? null,
+      },
     };
   },
 };

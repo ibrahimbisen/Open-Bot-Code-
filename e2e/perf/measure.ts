@@ -29,6 +29,8 @@ const { values } = parseArgs({
     out: { type: "string" },
     "idle-min": { type: "string", default: "10" },
     "hidden-runs": { type: "string", default: "0" },
+    "first-rep": { type: "string", default: "1" },
+    sequential: { type: "boolean", default: false },
   },
 });
 const OUT = resolve(values.out ?? join(REPO, ".codebot-build", "perf", "runs", new Date().toISOString().replace(/[:.]/gu, "-")));
@@ -715,13 +717,17 @@ writeFileSync(
   `${JSON.stringify({ plan: PLAN, runs: RUNS, idleMs: IDLE_MS, hiddenRuns: HIDDEN_RUNS, electron: electronPath, bFlags: B_FLAGS, bBins: B_BINS, startedAt: new Date().toISOString() }, null, 2)}\n`,
 );
 const tails: Array<Promise<void>> = [];
-for (let rep = 1; rep <= RUNS; rep += 1) {
+// Tauri sessions must not overlap: the shell is single-instance (tauri-plugin-single-instance), so a second shell hands
+// its arguments to the first one and exits. Use --sequential for C and V.
+const FIRST_REP = Number(values["first-rep"]);
+for (let rep = FIRST_REP; rep < FIRST_REP + RUNS; rep += 1) {
   for (const variant of PLAN) {
     const session =
       variant === "C" || variant === "V"
         ? await tauriSession(rep, variant === "V" ? "velm" : "base")
         : await electronSession(variant, rep, "transparent");
     tails.push(session.tail);
+    if (values.sequential) await session.tail;
   }
 }
 for (let rep = 1; rep <= HIDDEN_RUNS; rep += 1) tails.push((await electronSession("H", rep, "hidden")).tail);

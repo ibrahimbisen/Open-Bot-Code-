@@ -208,12 +208,21 @@ try {
       });
       return waitForAnswer(id, prompt);
     };
-    const checkTurns = (snapshot: Awaited<ReturnType<typeof conversationOf>>, prompts: string[]) => {
+    const checkTurns = (snapshot: Awaited<ReturnType<typeof conversationOf>>, prompts: string[], step: string) => {
       const users = snapshot.messages.filter((message) => message.author === "user");
+      const outline = snapshot.messages.map((message) => ({
+        id: message.id,
+        author: message.author,
+        turnId: message.turnId ?? null,
+        createdAt: message.createdAt,
+        status: message.status,
+        delivery: message.delivery?.status ?? null,
+        text: message.text.slice(0, 40),
+      }));
       assert.deepEqual(
         users.map((message) => message.text),
         prompts,
-        "the conversation keeps every user message",
+        `the conversation keeps every user message (${step}): ${JSON.stringify({ revision: snapshot.revision, messages: outline }, null, 1)}`,
       );
       for (const message of users) {
         assert.ok(message.turnId, `the user message "${message.text}" has its turn`);
@@ -238,13 +247,13 @@ try {
       provider: "codex" as const,
       model: FAKE_CODEX_MODEL,
     });
-    await waitForAnswer(created.id, firstPrompt);
+    checkTurns(await waitForAnswer(created.id, firstPrompt), [firstPrompt], "after the first answer");
     const followUp = "Tell me one more thing.";
-    checkTurns(await sendAndWait(created.id, followUp), [firstPrompt, followUp]);
+    checkTurns(await sendAndWait(created.id, followUp), [firstPrompt, followUp], "after the second answer");
     const prompts = ["Say hello from the Rust turn engine.", "Say it once more, please."];
     await sendAndWait(agentId, prompts[0] ?? "");
     const finished = await sendAndWait(agentId, prompts[1] ?? "");
-    checkTurns(finished, prompts);
+    checkTurns(finished, prompts, "in the project chat");
     const reply = finished.messages.filter(fromAgent).at(-1);
     assert.ok(reply, "the agent answered");
     assert.equal(reply.status, "completed", "the answer completed");
