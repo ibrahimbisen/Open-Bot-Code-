@@ -11,6 +11,7 @@ pub(crate) mod parse;
 mod library;
 #[cfg(test)]
 mod parity;
+mod library_channels;
 mod library_service;
 mod usage;
 use super::{Context, Group};
@@ -52,12 +53,18 @@ pub const GROUP: Group = Group {
         "storage:open-location",
         "storage:get-removable-runtimes",
         "storage:remove-removable-runtimes",
+        "storage:open-file",
+        "storage:get-library-folders",
+        "storage:change-library-folders",
     ],
     remote: &[
         "storage:get-usage",
         "storage:get-disk",
         "storage:delete-file",
         "storage:clear",
+        "storage:open-file",
+        "storage:get-library-folders",
+        "storage:change-library-folders",
     ],
     events: &[],
     register,
@@ -163,6 +170,7 @@ fn register(registry: &mut Registry, context: &Context) {
     scoped_channel!("storage:get-usage", get_usage);
     scoped_channel!("storage:delete-file", delete_file);
     scoped_channel!("storage:clear", clear);
+    library_channels::register(registry, context);
     register_rest(registry, context);
 }
 

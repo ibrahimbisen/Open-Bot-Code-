@@ -547,6 +547,32 @@ fn copy_regular(source: &Path, target: &Path) -> Result<(), Failure> {
     std::fs::set_permissions(target, permissions).map_err(io)
 }
 
+/// `SAVE_NAME_ATTEMPTS`.
+const SAVE_NAME_ATTEMPTS: usize = 1000;
+
+/// `copyFile(source, target, COPYFILE_EXCL)`: fails with `AlreadyExists` when the target is there.
+fn copy_exclusive(source: &Path, target: &Path) -> std::io::Result<()> {
+    let other = |failure: Failure| std::io::Error::other(failure.message);
+    let mut file = open_regular(source, usize::MAX, "error.attachment.fileTooLarge").map_err(other)?;
+    let permissions = file.metadata()?.permissions();
+    let mut copy = std::fs::OpenOptions::new().write(true).create_new(true).open(target)?;
+    std::io::copy(&mut file, &mut copy)?;
+    std::fs::set_permissions(target, permissions)
+}
+
+/// `writeFile(path, bytes, { mode: 0o600, flag: "wx" })`.
+fn write_new_private(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(target)?.write_all(bytes)
+}
+
 /// Runs [`copy_regular`] off the async threads.
 async fn copy_file(source: PathBuf, target: PathBuf) -> Result<(), Failure> {
     tokio::task::spawn_blocking(move || copy_regular(&source, &target))
@@ -898,6 +924,57 @@ impl AttachmentChannels {
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| format!("attachment-{id}"));
         self.deliver_remote("remote-attachments", &format!("{server}:{id}"), &name, bytes, action).await
+    }
+
+    /// `openAttachmentForServer` as `storage:open-file` calls it: the four actions, `save` too (the file goes to the
+    /// Downloads folder without a dialog, under a free name).
+    pub async fn open_stored_file(&self, server: &str, id: &str, action: &str) -> Result<Value, Failure> {
+        if action != "save" {
+            return self.open_attachment(server, &json!({ "attachmentId": id, "action": action })).await;
+        }
+        if server == LOCAL_SERVER_ID {
+            let attachment = self.services.agents().resolve_attachment(id).await.map_err(service_error)?;
+            let attachment = attachment.ok_or_else(|| Failure::plain(source_text("error.attachment.unavailable", &[])))?;
+            let source = PathBuf::from(attachment["path"].as_str().unwrap_or_default());
+            let name = attachment["name"].as_str().unwrap_or_default().to_owned();
+            self.save_in_downloads(&name, move |target| copy_exclusive(&source, target)).await?;
+            return Ok(Value::Null);
+        }
+        let downloaded = self.services.servers().download_attachment(id, server, json!({ "preview": false })).await?;
+        let bytes = downloaded_bytes(&downloaded)?;
+        let name = Some(basename(downloaded["name"].as_str().unwrap_or_default()))
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| format!("attachment-{id}"));
+        self.save_in_downloads(&name, move |target| write_new_private(target, &bytes)).await?;
+        Ok(Value::Null)
+    }
+
+    /// `saveInDownloads(name, write)`: `name`, then `stem (2).ext`, `stem (3).ext` ... while the file exists.
+    async fn save_in_downloads(
+        &self,
+        name: &str,
+        write: impl Fn(&Path) -> std::io::Result<()> + Send + 'static,
+    ) -> Result<(), Failure> {
+        let folder = self.shell().downloads_folder().ok_or_else(|| Failure::plain("Downloads folder is unavailable."))?;
+        let safe = Some(safe_file_name(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| "attachment".to_owned());
+        blocking(move || {
+            let (stem, extension) = match Path::new(&safe).extension() {
+                Some(extension) => {
+                    let extension = format!(".{}", extension.to_string_lossy());
+                    (safe[..safe.len() - extension.len()].to_owned(), extension)
+                }
+                None => (safe.clone(), String::new()),
+            };
+            for attempt in 1..=SAVE_NAME_ATTEMPTS {
+                let file = if attempt == 1 { safe.clone() } else { format!("{stem} ({attempt}){extension}") };
+                match write(&folder.join(file)) {
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt < SAVE_NAME_ATTEMPTS => {}
+                    other => return other,
+                }
+            }
+            Ok(())
+        })
+        .await
     }
 
     /// The preview of a resolved local file (`{ path, name, size }`).

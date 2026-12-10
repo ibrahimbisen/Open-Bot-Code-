@@ -1,0 +1,610 @@
+{
+  "open": [
+    {
+      "label": "save",
+      "ok": null,
+      "downloads": {
+        "a.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save again",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save third",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save no extension",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "notes": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save no extension again",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "notes": "hello",
+        "notes (2)": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save unsafe name",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save empty name",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "save unknown attachment",
+      "error": "This file is no longer available.",
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "open text",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [["openPath", "<root>/a.txt"]]
+    },
+    {
+      "label": "open html",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [["openPath", "<root>/page.html"]]
+    },
+    {
+      "label": "open unknown type",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [["reveal", "<root>/x.bin"]]
+    },
+    {
+      "label": "reveal",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [["reveal", "<root>/a.txt"]]
+    },
+    {
+      "label": "download canceled",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [
+        [
+          "save",
+          {
+            "defaultPath": "<root>/Downloads/a.txt",
+            "filters": [
+              {
+                "name": "dialog.filter.attachment",
+                "extensions": ["txt"]
+              }
+            ],
+            "showsTagField": false
+          }
+        ]
+      ]
+    },
+    {
+      "label": "download chosen",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [
+        [
+          "save",
+          {
+            "defaultPath": "<root>/Downloads/a.txt",
+            "filters": [
+              {
+                "name": "dialog.filter.attachment",
+                "extensions": ["txt"]
+              }
+            ],
+            "showsTagField": false
+          }
+        ]
+      ]
+    },
+    {
+      "label": "remote save",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "r.txt": "remote",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "remote save again",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "r (2).txt": "again",
+        "r.txt": "remote",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "remote save empty name",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "attachment-att2": "remote",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "r (2).txt": "again",
+        "r.txt": "remote",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": []
+    },
+    {
+      "label": "remote download",
+      "ok": null,
+      "downloads": {
+        "a (2).txt": "hello",
+        "a (3).txt": "hello",
+        "a.txt": "hello",
+        "attachment": "hello",
+        "attachment-att2": "remote",
+        "notes": "hello",
+        "notes (2)": "hello",
+        "r (2).txt": "again",
+        "r.txt": "remote",
+        "we-ird--name-.txt": "hello"
+      },
+      "calls": [
+        [
+          "save",
+          {
+            "defaultPath": "<root>/Downloads/r.txt",
+            "filters": [
+              {
+                "name": "dialog.filter.attachment",
+                "extensions": ["txt"]
+              }
+            ],
+            "showsTagField": false
+          }
+        ]
+      ]
+    }
+  ],
+  "library": {
+    "actions": [
+      {
+        "input": {
+          "type": "create",
+          "id": "f1",
+          "agentId": "a1",
+          "name": "  Docs  "
+        },
+        "ok": {
+          "type": "create",
+          "id": "f1",
+          "agentId": "a1",
+          "name": "  Docs  "
+        }
+      },
+      {
+        "input": {
+          "type": "create",
+          "id": "f2",
+          "agentId": "a1",
+          "name": "Sub",
+          "parentId": "f1",
+          "fileIds": ["x", "y"]
+        },
+        "ok": {
+          "type": "create",
+          "id": "f2",
+          "agentId": "a1",
+          "name": "Sub",
+          "parentId": "f1",
+          "fileIds": ["x", "y"]
+        }
+      },
+      {
+        "input": {
+          "type": "create",
+          "id": "f2",
+          "agentId": "a1",
+          "name": "Sub",
+          "extra": 1
+        },
+        "error": "Invalid library folder action."
+      },
+      {
+        "input": {
+          "type": "create",
+          "id": "",
+          "agentId": "a1",
+          "name": "Sub"
+        },
+        "error": "Invalid library folder."
+      },
+      {
+        "input": {
+          "type": "rename",
+          "folderId": "f1",
+          "name": "New"
+        },
+        "ok": {
+          "type": "rename",
+          "folderId": "f1",
+          "name": "New"
+        }
+      },
+      {
+        "input": {
+          "type": "delete",
+          "folderId": "f1"
+        },
+        "ok": {
+          "type": "delete",
+          "folderId": "f1"
+        }
+      },
+      {
+        "input": {
+          "type": "move",
+          "folderId": "f1",
+          "parentId": null,
+          "beforeFolderId": "f2"
+        },
+        "ok": {
+          "type": "move",
+          "folderId": "f1",
+          "parentId": null,
+          "beforeFolderId": "f2"
+        }
+      },
+      {
+        "input": {
+          "type": "move",
+          "folderId": "f1",
+          "parentId": "f3",
+          "beforeFolderId": null
+        },
+        "ok": {
+          "type": "move",
+          "folderId": "f1",
+          "parentId": "f3",
+          "beforeFolderId": null
+        }
+      },
+      {
+        "input": {
+          "type": "place",
+          "fileIds": ["x", "y"],
+          "folderId": null
+        },
+        "ok": {
+          "type": "place",
+          "fileIds": ["x", "y"],
+          "folderId": null
+        }
+      },
+      {
+        "input": {
+          "type": "place",
+          "fileIds": ["x", "x"],
+          "folderId": "f1"
+        },
+        "ok": {
+          "type": "place",
+          "fileIds": ["x", "x"],
+          "folderId": "f1"
+        }
+      },
+      {
+        "input": {
+          "type": "restore",
+          "folders": [
+            {
+              "index": 0,
+              "folder": {
+                "id": "f1",
+                "agentId": "a1",
+                "name": "Docs"
+              }
+            },
+            {
+              "index": 2,
+              "folder": {
+                "id": "f2",
+                "agentId": "a1",
+                "name": "Docs",
+                "parentId": "f1"
+              }
+            }
+          ],
+          "placement": {
+            "x": "f1"
+          }
+        },
+        "ok": {
+          "type": "restore",
+          "folders": [
+            {
+              "index": 0,
+              "folder": {
+                "id": "f1",
+                "agentId": "a1",
+                "name": "Docs"
+              }
+            },
+            {
+              "index": 2,
+              "folder": {
+                "id": "f2",
+                "agentId": "a1",
+                "name": "Docs",
+                "parentId": "f1"
+              }
+            }
+          ],
+          "placement": {
+            "x": "f1"
+          }
+        }
+      },
+      {
+        "input": {
+          "type": "restore",
+          "folders": [
+            {
+              "index": -1,
+              "folder": {
+                "id": "f1",
+                "agentId": "a1",
+                "name": "Docs"
+              }
+            }
+          ],
+          "placement": {}
+        },
+        "error": "Invalid library folder position."
+      },
+      {
+        "input": {
+          "type": "nope"
+        },
+        "error": "Invalid library folder action."
+      },
+      {
+        "input": [],
+        "error": "Invalid library folder action."
+      },
+      {
+        "input": null,
+        "error": "Invalid library folder action."
+      }
+    ],
+    "snapshots": [
+      {
+        "input": {
+          "revision": 0,
+          "folders": [],
+          "placement": {}
+        },
+        "ok": {
+          "revision": 0,
+          "folders": [],
+          "placement": {}
+        }
+      },
+      {
+        "input": {
+          "revision": 3,
+          "folders": [
+            {
+              "id": "f1",
+              "agentId": "a1",
+              "name": "Docs"
+            },
+            {
+              "id": "f2",
+              "agentId": "a1",
+              "name": "Sub",
+              "parentId": "f1"
+            }
+          ],
+          "placement": {
+            "x": "f2"
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "folders": [
+            {
+              "id": "f1",
+              "agentId": "a1",
+              "name": "Docs"
+            },
+            {
+              "id": "f2",
+              "agentId": "a1",
+              "name": "Sub",
+              "parentId": "f1"
+            }
+          ],
+          "placement": {
+            "x": "f2"
+          }
+        }
+      },
+      {
+        "input": {
+          "revision": 3,
+          "folders": [
+            {
+              "id": "f1",
+              "agentId": "a1",
+              "name": "Docs"
+            }
+          ],
+          "placement": {
+            "x": "gone"
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "folders": [
+            {
+              "id": "f1",
+              "agentId": "a1",
+              "name": "Docs"
+            }
+          ],
+          "placement": {}
+        }
+      },
+      {
+        "input": {
+          "revision": -1,
+          "folders": [],
+          "placement": {}
+        },
+        "error": "Invalid library folders revision."
+      },
+      {
+        "input": {
+          "revision": 1,
+          "folders": "no",
+          "placement": {}
+        },
+        "error": "Invalid library folders."
+      },
+      {
+        "input": {
+          "revision": 1,
+          "folders": [],
+          "placement": []
+        },
+        "error": "Invalid library folder files."
+      },
+      {
+        "input": [],
+        "error": "Invalid library folders."
+      },
+      {
+        "input": null,
+        "error": "Invalid library folders."
+      }
+    ]
+  }
+}
