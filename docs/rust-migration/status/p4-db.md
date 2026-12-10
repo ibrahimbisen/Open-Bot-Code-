@@ -177,6 +177,8 @@ Done (compiles, tests in `cargo test -p codebot-core --lib`: all REV-BD tests pa
 - Attachments: `agent_groups/attachments.rs` (10 channels: import, import data, choose, discard draft, stop download, list workspace folder, preview shared/workspace file, release/add preview page; local and remote) and `agent_groups/preview_pages.rs` (`FilePreviewPages`, `channels::agent_attachments::preview_pages(context)` for the `codebot-visual://preview` protocol).
 - Parity (`cargo test -p codebot-core --test agent_groups_parity`): steps 1-83 (all calls) match. Step 84 (table dump) differs: `orchestration_command_receipts.result_json` of a saved memory has `agentId` in Rust, not in TS (db crate `memory.rs`, asked of its owner). The harness puts run-time id ties in creation order and corrects `usedBytes` for id length.
 
+Earlier (still true): db `MainDb` lease, the stores `channel_memory.rs` and `agent_tables.rs`, agent-host `memories.rs` (`host.memories()`), app-services `automation_run_command`.
+
 Not committed by me (CORE3 files, also hold other streams' edits): `crates/core/src/lib.rs` (AgentGroups block removed), `domain_endpoints.rs` (14 names out), `crates/core/Cargo.toml` (`codebot-mcp`, `url`, `tokio-util`; dev tokio `test-util`). See integration-health 04:00.
 
 Next, in order:
