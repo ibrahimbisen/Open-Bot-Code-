@@ -1,0 +1,986 @@
+{
+  "values": [
+    null,
+    [],
+    "x",
+    1,
+    {},
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": false
+    },
+    {
+      "agentIds": ["a", "b"],
+      "includeFiles": false,
+      "includeSettings": true,
+      "includeHistory": true,
+      "extra": 1
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": true,
+      "includeHistory": false,
+      "includeChannelMessages": false
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": true,
+      "includeChannelMessages": true,
+      "includeServerPreferences": true
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": true,
+      "includeServerPreferences": false
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": true,
+      "includeHistory": null
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true,
+      "includeSettings": true,
+      "includeServerPreferences": 1
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": 1,
+      "includeSettings": true
+    },
+    {
+      "agentIds": ["a"],
+      "includeFiles": true
+    },
+    {
+      "agentIds": [],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": ["a", "a"],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [""],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      ],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      ],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [
+        "a0",
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "a5",
+        "a6",
+        "a7",
+        "a8",
+        "a9",
+        "a10",
+        "a11",
+        "a12",
+        "a13",
+        "a14",
+        "a15",
+        "a16",
+        "a17",
+        "a18",
+        "a19",
+        "a20",
+        "a21",
+        "a22",
+        "a23",
+        "a24",
+        "a25",
+        "a26",
+        "a27",
+        "a28",
+        "a29",
+        "a30",
+        "a31",
+        "a32",
+        "a33",
+        "a34",
+        "a35",
+        "a36",
+        "a37",
+        "a38",
+        "a39",
+        "a40",
+        "a41",
+        "a42",
+        "a43",
+        "a44",
+        "a45",
+        "a46",
+        "a47",
+        "a48",
+        "a49",
+        "a50",
+        "a51",
+        "a52",
+        "a53",
+        "a54",
+        "a55",
+        "a56",
+        "a57",
+        "a58",
+        "a59",
+        "a60",
+        "a61",
+        "a62",
+        "a63",
+        "a64",
+        "a65",
+        "a66",
+        "a67",
+        "a68",
+        "a69",
+        "a70",
+        "a71",
+        "a72",
+        "a73",
+        "a74",
+        "a75",
+        "a76",
+        "a77",
+        "a78",
+        "a79",
+        "a80",
+        "a81",
+        "a82",
+        "a83",
+        "a84",
+        "a85",
+        "a86",
+        "a87",
+        "a88",
+        "a89",
+        "a90",
+        "a91",
+        "a92",
+        "a93",
+        "a94",
+        "a95",
+        "a96",
+        "a97",
+        "a98",
+        "a99",
+        "a100"
+      ],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": [
+        "a0",
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "a5",
+        "a6",
+        "a7",
+        "a8",
+        "a9",
+        "a10",
+        "a11",
+        "a12",
+        "a13",
+        "a14",
+        "a15",
+        "a16",
+        "a17",
+        "a18",
+        "a19",
+        "a20",
+        "a21",
+        "a22",
+        "a23",
+        "a24",
+        "a25",
+        "a26",
+        "a27",
+        "a28",
+        "a29",
+        "a30",
+        "a31",
+        "a32",
+        "a33",
+        "a34",
+        "a35",
+        "a36",
+        "a37",
+        "a38",
+        "a39",
+        "a40",
+        "a41",
+        "a42",
+        "a43",
+        "a44",
+        "a45",
+        "a46",
+        "a47",
+        "a48",
+        "a49",
+        "a50",
+        "a51",
+        "a52",
+        "a53",
+        "a54",
+        "a55",
+        "a56",
+        "a57",
+        "a58",
+        "a59",
+        "a60",
+        "a61",
+        "a62",
+        "a63",
+        "a64",
+        "a65",
+        "a66",
+        "a67",
+        "a68",
+        "a69",
+        "a70",
+        "a71",
+        "a72",
+        "a73",
+        "a74",
+        "a75",
+        "a76",
+        "a77",
+        "a78",
+        "a79",
+        "a80",
+        "a81",
+        "a82",
+        "a83",
+        "a84",
+        "a85",
+        "a86",
+        "a87",
+        "a88",
+        "a89",
+        "a90",
+        "a91",
+        "a92",
+        "a93",
+        "a94",
+        "a95",
+        "a96",
+        "a97",
+        "a98",
+        "a99"
+      ],
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "agentIds": "a",
+      "includeFiles": true,
+      "includeSettings": true
+    },
+    {
+      "token": "t1",
+      "keys": ["alpha"],
+      "includeSettings": false
+    },
+    {
+      "token": "t1",
+      "keys": [],
+      "includeSettings": true,
+      "extra": 1
+    },
+    {
+      "token": "t1",
+      "keys": [],
+      "includeSettings": false
+    },
+    {
+      "token": "t1",
+      "keys": [],
+      "includeSettings": false,
+      "includeServerPreferences": true
+    },
+    {
+      "token": "t1",
+      "keys": [],
+      "includeSettings": false,
+      "includeServerPreferences": false
+    },
+    {
+      "token": "t1",
+      "keys": ["alpha"],
+      "includeSettings": true,
+      "includeServerPreferences": "yes"
+    },
+    {
+      "token": "t1",
+      "keys": ["Alpha"],
+      "includeSettings": true
+    },
+    {
+      "token": "t1",
+      "keys": ["alpha", "alpha"],
+      "includeSettings": true
+    },
+    {
+      "token": "t1",
+      "keys": ["alpha"],
+      "includeSettings": 0
+    },
+    {
+      "token": "",
+      "keys": ["alpha"],
+      "includeSettings": true
+    },
+    {
+      "token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "keys": ["alpha"],
+      "includeSettings": true
+    },
+    {
+      "token": 5,
+      "keys": ["alpha"],
+      "includeSettings": true
+    },
+    {
+      "token": "t1",
+      "keys": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+      "includeSettings": true
+    },
+    {
+      "fromServerId": "local",
+      "agentIds": ["a"]
+    },
+    {
+      "fromServerId": "",
+      "agentIds": ["a"]
+    },
+    {
+      "fromServerId": "s",
+      "agentIds": []
+    },
+    {
+      "fromServerId": "s",
+      "agentIds": ["a", "a"],
+      "extra": true
+    },
+    {
+      "fromServerId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "agentIds": ["a"]
+    }
+  ],
+  "results": {
+    "export": [
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "value": {
+          "agentIds": ["a"],
+          "includeFiles": true,
+          "includeSettings": false
+        }
+      },
+      {
+        "value": {
+          "agentIds": ["a", "b"],
+          "includeFiles": false,
+          "includeSettings": true,
+          "includeHistory": true
+        }
+      },
+      {
+        "value": {
+          "agentIds": ["a"],
+          "includeFiles": true,
+          "includeSettings": true,
+          "includeChannelMessages": false
+        }
+      },
+      {
+        "value": {
+          "agentIds": ["a"],
+          "includeFiles": true,
+          "includeSettings": true,
+          "includeChannelMessages": true,
+          "includeServerPreferences": true
+        }
+      },
+      {
+        "value": {
+          "agentIds": ["a"],
+          "includeFiles": true,
+          "includeSettings": true
+        }
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "value": {
+          "agentIds": [
+            "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          ],
+          "includeFiles": true,
+          "includeSettings": true
+        }
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "value": {
+          "agentIds": [
+            "a0",
+            "a1",
+            "a2",
+            "a3",
+            "a4",
+            "a5",
+            "a6",
+            "a7",
+            "a8",
+            "a9",
+            "a10",
+            "a11",
+            "a12",
+            "a13",
+            "a14",
+            "a15",
+            "a16",
+            "a17",
+            "a18",
+            "a19",
+            "a20",
+            "a21",
+            "a22",
+            "a23",
+            "a24",
+            "a25",
+            "a26",
+            "a27",
+            "a28",
+            "a29",
+            "a30",
+            "a31",
+            "a32",
+            "a33",
+            "a34",
+            "a35",
+            "a36",
+            "a37",
+            "a38",
+            "a39",
+            "a40",
+            "a41",
+            "a42",
+            "a43",
+            "a44",
+            "a45",
+            "a46",
+            "a47",
+            "a48",
+            "a49",
+            "a50",
+            "a51",
+            "a52",
+            "a53",
+            "a54",
+            "a55",
+            "a56",
+            "a57",
+            "a58",
+            "a59",
+            "a60",
+            "a61",
+            "a62",
+            "a63",
+            "a64",
+            "a65",
+            "a66",
+            "a67",
+            "a68",
+            "a69",
+            "a70",
+            "a71",
+            "a72",
+            "a73",
+            "a74",
+            "a75",
+            "a76",
+            "a77",
+            "a78",
+            "a79",
+            "a80",
+            "a81",
+            "a82",
+            "a83",
+            "a84",
+            "a85",
+            "a86",
+            "a87",
+            "a88",
+            "a89",
+            "a90",
+            "a91",
+            "a92",
+            "a93",
+            "a94",
+            "a95",
+            "a96",
+            "a97",
+            "a98",
+            "a99"
+          ],
+          "includeFiles": true,
+          "includeSettings": true
+        }
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid export request."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid export request."
+      }
+    ],
+    "apply": [
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "value": {
+          "token": "t1",
+          "keys": ["alpha"],
+          "includeSettings": false
+        }
+      },
+      {
+        "value": {
+          "token": "t1",
+          "keys": [],
+          "includeSettings": true
+        }
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "value": {
+          "token": "t1",
+          "keys": [],
+          "includeSettings": false,
+          "includeServerPreferences": true
+        }
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid import request."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      },
+      {
+        "error": "Invalid import token."
+      }
+    ],
+    "copy": [
+      {
+        "error": "Invalid copy request."
+      },
+      {
+        "error": "Invalid copy request."
+      },
+      {
+        "error": "Invalid copy request."
+      },
+      {
+        "error": "Invalid copy request."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "value": {
+          "fromServerId": "local",
+          "agentIds": ["a"]
+        }
+      },
+      {
+        "error": "Invalid source server."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid agent selection."
+      },
+      {
+        "error": "Invalid source server."
+      }
+    ]
+  },
+  "tokens": [
+    "t",
+    "",
+    "   ",
+    "﻿",
+    " x",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    1,
+    null,
+    {}
+  ],
+  "tokenResults": [
+    {
+      "value": "t"
+    },
+    {
+      "error": "token is required."
+    },
+    {
+      "error": "token is required."
+    },
+    {
+      "error": "token is required."
+    },
+    {
+      "value": " x"
+    },
+    {
+      "error": "token is too long."
+    },
+    {
+      "value": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    {
+      "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "error": "token is too long."
+    },
+    {
+      "error": "token is required."
+    },
+    {
+      "error": "token is required."
+    },
+    {
+      "error": "token is required."
+    }
+  ]
+}

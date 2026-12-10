@@ -1,0 +1,152 @@
+{
+  "calls": [
+    {
+      "kind": "url",
+      "owner": "a",
+      "value": "",
+      "result": ""
+    },
+    {
+      "kind": "url",
+      "owner": "a",
+      "value": "https://example.com/v1",
+      "result": "https://example.com/v1"
+    },
+    {
+      "kind": "url",
+      "owner": "b",
+      "value": "https://user:pw@example.com/v1?key=1#top",
+      "result": "https://example.com/v1"
+    },
+    {
+      "kind": "url",
+      "owner": "c",
+      "value": "https://example.com/v1?",
+      "result": "https://example.com/v1?"
+    },
+    {
+      "kind": "url",
+      "owner": "c",
+      "value": "https://example.com/v1#",
+      "result": "https://example.com/v1#"
+    },
+    {
+      "kind": "url",
+      "owner": "d",
+      "value": "not a url",
+      "result": "not a url"
+    },
+    {
+      "kind": "url",
+      "owner": "d",
+      "value": "HTTPS://Example.COM:443/a/../b?x",
+      "result": "https://example.com/b"
+    },
+    {
+      "kind": "url",
+      "owner": "e",
+      "value": "file:///tmp/a?x",
+      "result": "file:///tmp/a"
+    },
+    {
+      "kind": "url",
+      "owner": "e",
+      "value": "mailto:me@example.com?subject=x",
+      "result": "mailto:me@example.com"
+    },
+    {
+      "kind": "url",
+      "owner": "e",
+      "value": "http://[::1]:8080/?q",
+      "result": "http://[::1]:8080/"
+    },
+    {
+      "kind": "url",
+      "owner": "e",
+      "value": "http://bücher.de/?q",
+      "result": "http://xn--bcher-kva.de/"
+    },
+    {
+      "kind": "origin",
+      "owner": "f",
+      "value": "",
+      "result": ""
+    },
+    {
+      "kind": "origin",
+      "owner": "f",
+      "value": "https://example.com",
+      "result": "https://example.com"
+    },
+    {
+      "kind": "origin",
+      "owner": "f",
+      "value": "https://example.com/",
+      "result": "https://example.com/"
+    },
+    {
+      "kind": "origin",
+      "owner": "g",
+      "value": "https://example.com/mcp",
+      "result": "https://example.com"
+    },
+    {
+      "kind": "origin",
+      "owner": "g",
+      "value": "https://example.com:8443/?token=1",
+      "result": "https://example.com:8443"
+    },
+    {
+      "kind": "origin",
+      "owner": "h",
+      "value": "custom:thing",
+      "result": "null"
+    },
+    {
+      "kind": "origin",
+      "owner": "h",
+      "value": "nope",
+      "result": "nope"
+    },
+    {
+      "kind": "origin",
+      "owner": "h",
+      "value": "http://localhost:80/",
+      "result": "http://localhost:80/"
+    },
+    {
+      "kind": "args",
+      "owner": "i",
+      "value": ["--token", "abc", "--port", "8080", "API_KEY=1", "x:y", "--auth=1", "-k", "v", "--Secret", "-x"],
+      "result": ["--token", "", "--port", "8080", "API_KEY=", "x:y", "--auth=", "-k", "v", "--Secret", "-x"]
+    },
+    {
+      "kind": "args",
+      "owner": "j",
+      "value": [
+        "--url=https://u:p@h/x?q",
+        "https://h/?a",
+        "=x",
+        "MY_PASSWORD:",
+        "plain",
+        "--access-key",
+        "--private_key",
+        "z"
+      ],
+      "result": ["--url=https://h/x", "https://h/", "=x", "MY_PASSWORD:", "plain", "--access-key", "--private_key", ""]
+    },
+    {
+      "kind": "args",
+      "owner": "k",
+      "value": ["Bearer", "--header", "X", "--apikey", "sſecret", "--ſecret", "1", "--name:token", "q"],
+      "result": ["Bearer", "--header", "X", "--apikey", "", "--ſecret", "", "--name:token", "q"]
+    },
+    {
+      "kind": "args",
+      "owner": "l",
+      "value": [],
+      "result": []
+    }
+  ],
+  "cleared": ["b", "d", "e", "g", "h", "i", "j", "k"]
+}

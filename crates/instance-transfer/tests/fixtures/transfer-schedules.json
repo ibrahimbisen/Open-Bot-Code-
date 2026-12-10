@@ -1,0 +1,381 @@
+[
+  [null, false],
+  [[], false],
+  [{}, false],
+  [
+    {
+      "kind": 1
+    },
+    false
+  ],
+  [
+    {
+      "kind": "never"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "hourly",
+      "minute": 0
+    },
+    true
+  ],
+  [
+    {
+      "kind": "hourly",
+      "minute": 59
+    },
+    true
+  ],
+  [
+    {
+      "kind": "hourly",
+      "minute": 60
+    },
+    false
+  ],
+  [
+    {
+      "kind": "hourly",
+      "minute": 1.5
+    },
+    false
+  ],
+  [
+    {
+      "kind": "hourly",
+      "minute": "1"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "00:00"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "23:59"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "24:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "9:30"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "09:60"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "weekdays",
+      "time": "19:05"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "daily",
+      "time": "09:30\n"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "weekly",
+      "weekday": 6,
+      "time": "10:00"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "weekly",
+      "weekday": 7,
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "monthly",
+      "day": 31,
+      "time": "10:00"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "monthly",
+      "day": 0,
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "interval",
+      "amount": 3,
+      "unit": "minutes",
+      "anchorAt": "2026-01-01T00:00:00Z"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "interval",
+      "amount": 100001,
+      "unit": "days",
+      "anchorAt": "2026-01-01"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "interval",
+      "amount": 1,
+      "unit": "weeks",
+      "anchorAt": "2026-01-01"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "interval",
+      "amount": 1,
+      "unit": "days",
+      "anchorAt": "soon"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "interval",
+      "amount": 1,
+      "unit": "hours",
+      "anchorAt": "Jan 1 2026"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [1, 12],
+      "days": {
+        "kind": "every-day"
+      },
+      "time": {
+        "kind": "at-time",
+        "time": "08:00"
+      }
+    },
+    true
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [],
+      "days": {
+        "kind": "every-day"
+      },
+      "time": {
+        "kind": "at-time",
+        "time": "08:00"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [13],
+      "days": {
+        "kind": "every-day"
+      },
+      "time": {
+        "kind": "at-time",
+        "time": "08:00"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [2],
+      "days": {
+        "kind": "days-of-week",
+        "days": [0, 6]
+      },
+      "time": {
+        "kind": "every",
+        "amount": 5,
+        "unit": "minutes"
+      }
+    },
+    true
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [2],
+      "days": {
+        "kind": "days-of-week",
+        "days": []
+      },
+      "time": {
+        "kind": "every",
+        "amount": 5,
+        "unit": "minutes"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [2],
+      "days": {
+        "kind": "days-of-month",
+        "days": [31]
+      },
+      "time": {
+        "kind": "every",
+        "amount": 5,
+        "unit": "days"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [2],
+      "days": {
+        "kind": "days-of-month",
+        "days": [32]
+      },
+      "time": {
+        "kind": "at-time",
+        "time": "08:00"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "advanced",
+      "months": [2],
+      "days": {
+        "kind": "weird",
+        "days": [1]
+      },
+      "time": {
+        "kind": "at-time",
+        "time": "08:00"
+      }
+    },
+    false
+  ],
+  [
+    {
+      "kind": "custom",
+      "expression": "* * * * *"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "custom",
+      "expression": ""
+    },
+    false
+  ],
+  [
+    {
+      "kind": "custom",
+      "expression": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "custom",
+      "expression": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "custom",
+      "expression": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "2028-02-29",
+      "time": "10:00"
+    },
+    true
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "2027-02-29",
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "2026-13-01",
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "0000-01-01",
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "2026-1-01",
+      "time": "10:00"
+    },
+    false
+  ],
+  [
+    {
+      "kind": "once",
+      "date": "2026-04-31",
+      "time": "10:00"
+    },
+    false
+  ]
+]

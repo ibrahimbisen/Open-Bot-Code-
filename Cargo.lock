@@ -1257,6 +1257,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "codebot-instance-transfer"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "codebot-agent-host",
+ "codebot-app-catalog",
+ "codebot-catalog",
+ "codebot-cloud-sync",
+ "codebot-services",
+ "icu_collator",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "codebot-line-json"
 version = "0.1.0"
 dependencies = [

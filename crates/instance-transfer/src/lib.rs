@@ -1,0 +1,14 @@
+//! The instance transfer (`src/main/instance-transfer-*.ts`): one file that moves agents with their skills,
+//! routines, memories and files, the channels and the app settings to another install. The user data in it must
+//! come back exactly, so every step is checked against outputs recorded from the TypeScript app
+//! (`tools/transfer-fixtures.ts`).
+pub mod manifest;
+pub mod copy;
+pub mod inputs;
+pub mod zip;
+pub mod redaction;
+pub mod runs;
+pub mod schedule;
+pub mod ports;
+pub mod preferences;
+pub mod workspace;

@@ -1,0 +1,36 @@
+[package]
+name = "codebot-instance-transfer"
+description = "The instance transfer of the app (`src/main/instance-transfer-*.ts`): the transfer file, its export and its import. Owner AUTH-B."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# `sourceText` of the transfer errors and `isAgentImportKey` (the agent import is CATALOG's).
+codebot-app-catalog = { path = "../app-catalog" }
+# The guards of `@codebot/contracts/ipc`: providers, reasoning effort, avatar hue, busy mode, task limit.
+codebot-agent-host = { path = "../agent-host" }
+# `isUnsafeArchivePath`.
+codebot-catalog = { path = "../catalog" }
+# V8 `Date.parse` (AUTH-B's port).
+codebot-cloud-sync = { path = "../cloud-sync" }
+# `JSON.stringify(value, null, 2)` with the JS number text and key order.
+codebot-services = { path = "../services" }
+# `createRedaction`: secret-looking names and WHATWG links.
+regex = "1"
+url = "2"
+# The ports to the app (async, as the agent service).
+async-trait = "0.1"
+# `localeCompare` (ICU root collation) for the order of the exported files.
+icu_collator = "2.4"
+# The local time of the zip entries.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+tempfile = "3"

@@ -1,0 +1,550 @@
+{
+  "reads": [
+    {
+      "agent": {
+        "id": "agent-1",
+        "name": "Ada"
+      },
+      "state": {},
+      "preferences": {
+        "autoApprove": false
+      }
+    },
+    {
+      "agent": {
+        "id": "agent-1",
+        "name": "Ada",
+        "access": "workspace",
+        "computerUse": false,
+        "allowAutomation": true,
+        "allowNewChat": false,
+        "quickAcknowledgement": true,
+        "memory": false,
+        "fastMode": true,
+        "ultrafast": true,
+        "backupModels": {
+          "automatic": true,
+          "order": []
+        },
+        "hiddenAt": "2026-01-01T00:00:00.000Z",
+        "additionalFolders": ["/a", "/b"]
+      },
+      "state": {
+        "level": "needs-me",
+        "pinned": true,
+        "autoApproves": true,
+        "apiKeyNames": [
+          "K0",
+          "K1",
+          "K2",
+          "K3",
+          "K4",
+          "K5",
+          "K6",
+          "K7",
+          "K8",
+          "K9",
+          "K10",
+          "K11",
+          "K12",
+          "K13",
+          "K14",
+          "K15",
+          "K16",
+          "K17",
+          "K18",
+          "K19",
+          "K20",
+          "K21",
+          "K22",
+          "K23",
+          "K24",
+          "K25",
+          "K26",
+          "K27",
+          "K28",
+          "K29",
+          "K30",
+          "K31",
+          "K32",
+          "K33",
+          "K34",
+          "K35",
+          "K36",
+          "K37",
+          "K38",
+          "K39",
+          "K40",
+          "K41",
+          "K42",
+          "K43",
+          "K44",
+          "K45",
+          "K46",
+          "K47",
+          "K48",
+          "K49",
+          "K50",
+          "K51",
+          "K52",
+          "K53",
+          "K54",
+          "K55",
+          "K56",
+          "K57",
+          "K58",
+          "K59",
+          "K60",
+          "K61",
+          "K62",
+          "K63",
+          "K64",
+          "K65",
+          "K66",
+          "K67",
+          "K68",
+          "K69"
+        ]
+      },
+      "preferences": {
+        "access": "workspace",
+        "computerUse": false,
+        "allowAutomation": true,
+        "allowNewChat": false,
+        "quickAcknowledgement": true,
+        "memory": false,
+        "fastMode": true,
+        "ultrafast": true,
+        "backupModels": {
+          "automatic": true,
+          "order": []
+        },
+        "hidden": true,
+        "hiddenWorks": true,
+        "notificationLevel": "needs-me",
+        "pinned": true,
+        "autoApprove": true,
+        "apiKeyNames": [
+          "K0",
+          "K1",
+          "K2",
+          "K3",
+          "K4",
+          "K5",
+          "K6",
+          "K7",
+          "K8",
+          "K9",
+          "K10",
+          "K11",
+          "K12",
+          "K13",
+          "K14",
+          "K15",
+          "K16",
+          "K17",
+          "K18",
+          "K19",
+          "K20",
+          "K21",
+          "K22",
+          "K23",
+          "K24",
+          "K25",
+          "K26",
+          "K27",
+          "K28",
+          "K29",
+          "K30",
+          "K31",
+          "K32",
+          "K33",
+          "K34",
+          "K35",
+          "K36",
+          "K37",
+          "K38",
+          "K39",
+          "K40",
+          "K41",
+          "K42",
+          "K43",
+          "K44",
+          "K45",
+          "K46",
+          "K47",
+          "K48",
+          "K49",
+          "K50",
+          "K51",
+          "K52",
+          "K53",
+          "K54",
+          "K55",
+          "K56",
+          "K57",
+          "K58",
+          "K59",
+          "K60",
+          "K61",
+          "K62",
+          "K63"
+        ],
+        "folderCount": 2
+      }
+    },
+    {
+      "agent": {
+        "id": "agent-1",
+        "name": "Ada",
+        "access": "",
+        "memory": true,
+        "ultrafast": false,
+        "hiddenAt": null,
+        "additionalFolders": [],
+        "computerUse": null
+      },
+      "state": {
+        "level": "",
+        "apiKeyNames": "fail"
+      },
+      "preferences": {
+        "computerUse": null,
+        "autoApprove": false
+      }
+    }
+  ],
+  "applies": [
+    {
+      "value": null,
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [],
+      "warnings": []
+    },
+    {
+      "value": {},
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [],
+      "warnings": []
+    },
+    {
+      "value": {
+        "computerUse": false,
+        "quickAcknowledgement": false,
+        "memory": false,
+        "fastMode": true,
+        "ultrafast": true,
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "backupModels": {
+          "automatic": false,
+          "order": []
+        },
+        "access": "workspace",
+        "hidden": true,
+        "notificationLevel": "all",
+        "pinned": true,
+        "autoApprove": false,
+        "apiKeyNames": ["A", 1, "B"],
+        "folderCount": 3
+      },
+      "state": {
+        "autoApproves": true
+      },
+      "owner": true,
+      "withPort": true,
+      "calls": [
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "computerUse": false,
+            "quickAcknowledgement": false,
+            "memory": false,
+            "fastMode": true,
+            "ultrafast": true,
+            "allowAutomation": false,
+            "allowNewChat": false,
+            "backupModels": {
+              "automatic": false,
+              "order": []
+            }
+          }
+        ],
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "access": "workspace"
+          }
+        ],
+        [
+          "setAgentHidden",
+          {
+            "agentId": "agent-1",
+            "hidden": true
+          }
+        ],
+        ["setNotificationLevel", "agent-1", "all"],
+        ["pin", "agent-1"],
+        ["setAutoApprove", "agent-1", false]
+      ],
+      "warnings": [
+        "Ada: enter the values of A, B again in Settings.",
+        "Ada: it used 3 folders outside its workspace. Add them again in its settings, in Folders."
+      ]
+    },
+    {
+      "value": {
+        "computerUse": true,
+        "fastMode": false,
+        "ultrafast": true,
+        "allowAutomation": true,
+        "allowNewChat": true,
+        "backupModels": {
+          "order": []
+        },
+        "access": "full",
+        "autoApprove": true,
+        "folderCount": 1.5
+      },
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "fastMode": false
+          }
+        ]
+      ],
+      "warnings": [
+        "Ada: “Local scripts” was on for this agent. Turn it on again in its settings if you trust the file.",
+        "Ada: “Agent starts new chats” was on for this agent. Turn it on again in its settings if you trust the file.",
+        "Ada: you always allowed this agent on the other computer. Here it asks first until you allow it again."
+      ]
+    },
+    {
+      "value": {
+        "notificationLevel": "loud",
+        "pinned": true,
+        "autoApprove": true
+      },
+      "state": {
+        "autoApproves": true
+      },
+      "owner": false,
+      "withPort": true,
+      "calls": [],
+      "warnings": []
+    },
+    {
+      "value": {
+        "notificationLevel": "nothing",
+        "pinned": true,
+        "autoApprove": false
+      },
+      "state": {
+        "autoApproves": true
+      },
+      "owner": true,
+      "withPort": false,
+      "calls": [],
+      "warnings": []
+    },
+    {
+      "value": {
+        "memory": false,
+        "access": "workspace",
+        "hidden": true,
+        "notificationLevel": "all",
+        "pinned": true,
+        "autoApprove": false
+      },
+      "state": {
+        "autoApproves": true,
+        "fail": {
+          "updateAgent": "error",
+          "setAgentHidden": "cause",
+          "setNotificationLevel": "plain",
+          "pin": "error",
+          "setAutoApprove": "cause"
+        }
+      },
+      "owner": true,
+      "withPort": true,
+      "calls": [
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "memory": false
+          }
+        ],
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "access": "workspace"
+          }
+        ],
+        [
+          "setAgentHidden",
+          {
+            "agentId": "agent-1",
+            "hidden": true
+          }
+        ],
+        ["setNotificationLevel", "agent-1", "all"],
+        ["pin", "agent-1"],
+        ["setAutoApprove", "agent-1", false]
+      ],
+      "warnings": [
+        "Ada: a setting of the agent is not applied. It broke.",
+        "Ada: a setting of the agent is not applied. It broke.",
+        "Ada: a setting of the agent is not applied. inner xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "Ada: a setting of the agent is not applied. This server did not save it.",
+        "Ada: a setting of the agent is not applied. It broke.",
+        "Ada: a setting of the agent is not applied. inner xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    {
+      "value": {
+        "apiKeyNames": [
+          "K0",
+          "K1",
+          "K2",
+          "K3",
+          "K4",
+          "K5",
+          "K6",
+          "K7",
+          "K8",
+          "K9",
+          "K10",
+          "K11",
+          "K12",
+          "K13",
+          "K14",
+          "K15",
+          "K16",
+          "K17",
+          "K18",
+          "K19",
+          "K20",
+          "K21",
+          "K22",
+          "K23",
+          "K24",
+          "K25",
+          "K26",
+          "K27",
+          "K28",
+          "K29",
+          "K30",
+          "K31",
+          "K32",
+          "K33",
+          "K34",
+          "K35",
+          "K36",
+          "K37",
+          "K38",
+          "K39",
+          "K40",
+          "K41",
+          "K42",
+          "K43",
+          "K44",
+          "K45",
+          "K46",
+          "K47",
+          "K48",
+          "K49",
+          "K50",
+          "K51",
+          "K52",
+          "K53",
+          "K54",
+          "K55",
+          "K56",
+          "K57",
+          "K58",
+          "K59",
+          "K60",
+          "K61",
+          "K62",
+          "K63",
+          "K64",
+          "K65",
+          "K66",
+          "K67",
+          "K68",
+          "K69"
+        ],
+        "folderCount": 0
+      },
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [],
+      "warnings": [
+        "Ada: enter the values of K0, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K20, K21, K22, K23, K24, K25, K26, K27, K28, K29, K30, K31, K32, K33, K34, K35, K36, K37, K38, K39, K40, K41, K42, K43, K44, K45, K46, K47, K48, K49, K50, K51, K52, K53, K54, K55, K56, K57, K58, K59, K60, K61, K62, K63 again in Settings."
+      ]
+    },
+    {
+      "value": {
+        "folderCount": 9007199254740992
+      },
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [],
+      "warnings": []
+    },
+    {
+      "value": [1],
+      "state": {},
+      "owner": true,
+      "withPort": true,
+      "calls": [],
+      "warnings": []
+    }
+  ],
+  "stopped": [
+    [null, false],
+    [{}, false],
+    [
+      {
+        "hidden": true
+      },
+      true
+    ],
+    [
+      {
+        "hidden": true,
+        "hiddenWorks": true
+      },
+      false
+    ],
+    [
+      {
+        "hidden": true,
+        "hiddenWorks": 1
+      },
+      true
+    ],
+    [
+      {
+        "hidden": 1
+      },
+      false
+    ]
+  ]
+}
