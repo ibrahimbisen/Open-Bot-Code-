@@ -854,3 +854,29 @@ Rust (`cargo test --workspace --offline --locked --no-fail-fast`): 3844 pass, 12
   `tests/zone.rs`. Likely one cause: the Rust tz rules disagree with the recordings for Casablanca (Ramadan offsets).
 TS: `typecheck:node`, `typecheck:renderer`, `typecheck:contracts`, `typecheck:i18n` clean; `src/main/rust-bridge` vitest 463 pass, 306 skipped, 0 fail.
 IPC coverage (`ipc-coverage.ts --write`, commit `307d8137e`): 1001 of 1003 channels TAURI (99.8%), 2 PORT, 0 SHELL-FEAT.
+
+## QA-ALL-3 (2026-12-10, runs qa3, qa3b, qa3boot, qa3q; shell built 20:15Z, `9d64d5158cd0`)
+
+Final retest, same steps as QA-ALL-2. Shell rebuilt fresh (`e2e/build-shell.sh --web`; the tree had an uncommitted `crates/tauri-shell/src/main.rs` edit from another stream),
+`QA_FULLSCREEN` unset, loopback sandbox, `boot-main` alone. Logs: `$OBC/logs/qa-all3/`. 23 Tauri scenario runs vs Electron flags off: 21 same, 2 differ, 0 fail
+(1 skipped: `explorer`). Velm Electron 10/10 (7b/7c skipped: full screen), Velm Tauri 18/18, headless `smoke.sh` (`SMOKE_REAL=1`) pass (READY, Team API 426, exit 0).
+
+| run | scenario | result |
+|---|---|---|
+| `qa3` | port-prefs, port-projects, port-auth, port-servers, port-messaging, port-provider-admin, port-voice, port-connectors, port-catalog, browser | same (QA-ALL-2: projects and provider-admin differed) |
+| `qa3` | explorer | skipped (needs the `agent` scenario) |
+| `qa3b` | browser | same, 6/6 |
+| `qa3boot` | boot-main | differs (6): Tauri has one more button, `Claude usage unavailable. Open usage` (55 vs 54), which shifts `buttonLabels[20..]` |
+| `qa3q` | qab-host-admin, qab-host, qab-servers, qab-voice, qab-live-pages, qab-vault, qab-storage, qab-auth-sign-in, qab-client-b | same |
+| `qa3q` | qab-provider-admin | differs (3): `hermes` phase/progress and `revision` (Electron `ready`/100/11, Tauri `not-downloaded`/null/12) |
+
+Comparison with QA-ALL-2: fixed since: `projects` default agent runtime (diff 1), refused-download wording and `opencode` row (diff 2, 5), `events:list-activity`
+text (diff 3), `localModelServers.test` text (diff 4), `qab-host`, `qab-client-b`. New: `boot-main` (was same 5/5) now shows a "Claude usage unavailable"
+button on Tauri only (renderer/usage pill; likely area: Claude usage channel `claude-usage:*` answering unavailable on Tauri, hidden on Electron flags off).
+`hermes` row is inverted from QA-ALL (Electron `ready` here, Tauri `not-downloaded`): Electron flags-off side starting the runtime on this Mac, PROV-ADMIN status order; minor.
+
+Rust (`cargo test --workspace --offline --locked --no-fail-fast`): 3862 pass, 1 fail, 17 ignored (QA-ALL-2: 3844 pass, 12 fail in 9 files). The 11 Casablanca
+time-zone failures, `send_turn` stop and `app_chrome` tabs are all gone. Remaining: `codebot-claude` `tests/agent_client.rs:375`
+`replays_the_typescript_client_against_the_fake_cli` (wire env differs). Rerun alone 3 of 3 pass: flaky in the workspace run (env-dependent), not real.
+TS: `typecheck:node`, `typecheck:renderer`, `typecheck:contracts`, `typecheck:i18n` clean; `src/main/rust-bridge` vitest 463 pass, 306 skipped, 0 fail (same as QA-ALL-2).
+IPC coverage (`ipc-coverage.ts --write`): 1003 of 1003 channels TAURI (100%), 0 PORT, 0 SHELL-FEAT (QA-ALL-2: 1001, 2 PORT); table unchanged.
