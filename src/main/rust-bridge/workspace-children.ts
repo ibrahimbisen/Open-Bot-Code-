@@ -8,8 +8,9 @@
 // `workspace:local-server-process.spawn` and returns a `ChildProcess` whose output lines, control input, stop signals
 // and end go over the bridge. Everything else of `LocalServers` (ready line, member and marketplace relays, account
 // publishing, restarts) runs as before. When the core is not ready at spawn time, the process starts in Node as
-// before. On Windows the child reads its control lines from file descriptor 3, which the core does not create, so
-// there the processes always start in Node.
+// before. The control lines go where `LocalServers` asks for them with Node's `stdio`: stdin
+// (`["pipe", "pipe", "pipe"]`), or on Windows descriptor 3 (`["ignore", "pipe", "pipe", "pipe"]`, `stdio[3]` here),
+// which the core passes to the child exactly like Node does (crate codebot-os, `node_spawn`).
 import { ChildProcess, type SpawnOptions, spawn as spawnProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
@@ -73,6 +74,25 @@ function environment(env: NodeJS.ProcessEnv | undefined): Record<string, string>
   return Object.fromEntries(entries);
 }
 
+/**
+ * The descriptor of the control lines for Node's `stdio` option: 0 (stdin) for pipes on 0 to 2, 3 for
+ * `["ignore", "pipe", "pipe", "pipe"]` (LocalServers on Windows), null for every other layout (the core does not start
+ * those). Missing entries count like in Node: pipes for 0 to 2, `"ignore"` above.
+ */
+export function controlDescriptor(stdio: SpawnOptions["stdio"]): 0 | 3 | null {
+  if (stdio === undefined || stdio === "pipe") return 0;
+  if (!Array.isArray(stdio)) return null;
+  const layout = Array.from(
+    { length: Math.max(stdio.length, 3) },
+    (_, fd) => stdio[fd] ?? (fd < 3 ? "pipe" : "ignore"),
+  );
+  const ignoredFrom = (fd: number) => layout.slice(fd).every((entry) => entry === "ignore");
+  if (layout[0] === "pipe" && layout[1] === "pipe" && layout[2] === "pipe" && ignoredFrom(3)) return 0;
+  if (layout[0] === "ignore" && layout[1] === "pipe" && layout[2] === "pipe" && layout[3] === "pipe" && ignoredFrom(4))
+    return 3;
+  return null;
+}
+
 function stopSignal(signal: NodeJS.Signals | number | undefined): "SIGTERM" | "SIGKILL" | null {
   if (signal === undefined || signal === "SIGTERM" || signal === 15) return "SIGTERM";
   if (signal === "SIGKILL" || signal === 9) return "SIGKILL";
@@ -80,16 +100,17 @@ function stopSignal(signal: NodeJS.Signals | number | undefined): "SIGTERM" | "S
 }
 
 /**
- * A process of the Rust core seen as a Node `ChildProcess`: `stdout` gives its output lines, `stdin` writes its
- * control input, `kill` sends SIGTERM or SIGKILL, and `exit` (then `close`) comes when it ends, or with no code when
- * the core stops. `error` comes instead when it cannot start.
+ * A process of the Rust core seen as a Node `ChildProcess`: `stdout` gives its output lines, `stdin` (or `stdio[3]`
+ * when `stdio` asks for the control lines on descriptor 3) writes its control input, `kill` sends SIGTERM or SIGKILL,
+ * and `exit` (then `close`) comes when it ends, or with no code when the core stops. `error` comes instead when it
+ * cannot start.
  */
 export class RustLocalServerProcess extends ChildProcess {
   readonly #id = randomUUID();
   readonly #rpc: LocalServerProcessRpc;
   readonly #stdout = new PassThrough();
   readonly #stderr = new PassThrough();
-  readonly #stdin: Writable;
+  readonly #control: Writable;
   readonly #started: Promise<boolean>;
   /** Writes, the end of the input and signals reach the core in the order they were made, after the start. */
   #queue: Promise<unknown> = Promise.resolve();
@@ -100,7 +121,8 @@ export class RustLocalServerProcess extends ChildProcess {
   constructor(rpc: LocalServerProcessRpc, command: string, args: readonly string[], options: SpawnOptions = {}) {
     super();
     this.#rpc = rpc;
-    this.#stdin = new Writable({
+    const controlFd = controlDescriptor(options.stdio);
+    this.#control = new Writable({
       decodeStrings: false,
       write: (chunk: string | Buffer, _encoding, done) => {
         const data = typeof chunk === "string" ? chunk : chunk.toString("utf8");
@@ -117,11 +139,16 @@ export class RustLocalServerProcess extends ChildProcess {
       },
     });
     // Like the pipe of a Node child, a write after the end fails; nobody has to listen for that.
-    this.#stdin.on("error", () => undefined);
-    this.stdin = this.#stdin;
+    this.#control.on("error", () => undefined);
     this.stdout = this.#stdout;
     this.stderr = this.#stderr;
-    this.stdio = [this.#stdin, this.#stdout, this.#stderr, undefined, undefined];
+    if (controlFd === 3) {
+      this.stdin = null;
+      this.stdio = [null, this.#stdout, this.#stderr, this.#control, undefined];
+    } else {
+      this.stdin = this.#control;
+      this.stdio = [this.#control, this.#stdout, this.#stderr, undefined, undefined];
+    }
 
     const stopEvents = rpc.onEvent((event, payload) => {
       if (event === LOCAL_SERVER_PROCESS.line) {
@@ -141,25 +168,29 @@ export class RustLocalServerProcess extends ChildProcess {
       stopStatus();
     };
 
-    this.#started = rpc
-      .request<{ pid: number | null }>(LOCAL_SERVER_PROCESS.spawn, {
-        id: this.#id,
-        executable: command,
-        args: [...args],
-        env: environment(options.env),
-        ...(typeof options.cwd === "string" ? { cwd: options.cwd } : {}),
-      })
-      .then(
-        (result) => {
-          if (typeof result?.pid === "number") Reflect.set(this, "pid", result.pid);
-          if (!this.#ended) this.emit("spawn");
-          return true;
-        },
-        (error: unknown) => {
-          this.#failed(error instanceof Error ? error : new Error(String(error)));
-          return false;
-        },
-      );
+    const started: Promise<{ pid: number | null } | undefined> =
+      controlFd === null
+        ? Promise.reject(new Error("The core starts a server process only with the stdio of LocalServers."))
+        : rpc.request<{ pid: number | null }>(LOCAL_SERVER_PROCESS.spawn, {
+            id: this.#id,
+            executable: command,
+            args: [...args],
+            env: environment(options.env),
+            ...(typeof options.cwd === "string" ? { cwd: options.cwd } : {}),
+            controlFd,
+            windowsHide: options.windowsHide === true,
+          });
+    this.#started = started.then(
+      (result) => {
+        if (typeof result?.pid === "number") Reflect.set(this, "pid", result.pid);
+        if (!this.#ended) this.emit("spawn");
+        return true;
+      },
+      (error: unknown) => {
+        this.#failed(error instanceof Error ? error : new Error(String(error)));
+        return false;
+      },
+    );
   }
 
   /** The id of the process in the core. */
@@ -209,8 +240,7 @@ export class RustLocalServerProcess extends ChildProcess {
 
 export interface RustLocalServerSpawnOptions {
   env?: Readonly<Record<string, string | undefined>>;
-  platform?: NodeJS.Platform;
-  /** Used when the core is not ready. */
+  /** Used when the core is not ready, and for a `stdio` that LocalServers does not use. */
   fallback?: SpawnChild;
 }
 
@@ -223,16 +253,19 @@ export function rustLocalServersEnabled(env: Readonly<Record<string, string | un
 }
 
 /**
- * The `spawn` of `LocalServers` when `rustLocalServersEnabled`, or null (off, or Windows). `bridge` gives the core
- * connection while it is ready (`readyRustBridge`); without one the process starts in Node.
+ * The `spawn` of `LocalServers` when `rustLocalServersEnabled`, or null (off). `bridge` gives the core connection
+ * while it is ready (`readyRustBridge`); without one, or for a `stdio` that `controlDescriptor` does not take, the
+ * process starts in Node.
  */
 export function rustLocalServerSpawn(
   bridge: () => LocalServerProcessRpc | undefined,
-  { env = process.env, platform = process.platform, fallback = spawnProcess }: RustLocalServerSpawnOptions = {},
+  { env = process.env, fallback = spawnProcess }: RustLocalServerSpawnOptions = {},
 ): SpawnChild | null {
-  if (!rustLocalServersEnabled(env) || platform === "win32") return null;
+  if (!rustLocalServersEnabled(env)) return null;
   return (command, args, options) => {
     const rpc = bridge();
-    return rpc ? new RustLocalServerProcess(rpc, command, args, options) : fallback(command, args, options);
+    return rpc && controlDescriptor(options.stdio) !== null
+      ? new RustLocalServerProcess(rpc, command, args, options)
+      : fallback(command, args, options);
   };
 }

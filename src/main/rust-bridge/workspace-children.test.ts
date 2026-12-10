@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { Writable } from "node:stream";
 import type { ServerSummary } from "@codebot/contracts/ipc";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,6 +14,7 @@ import { LocalServers, type LocalServersOptions, type SpawnChild } from "../loca
 import type { LocalServerAttachInput } from "../remote-server-manager";
 import { RustBridgeClient, RustBridgeUnavailableError } from "./client";
 import {
+  controlDescriptor,
   LOCAL_SERVER_PROCESS,
   type LocalServerProcessRpc,
   RustLocalServerProcess,
@@ -38,6 +40,8 @@ interface CallParams {
   args?: string[];
   env?: Record<string, string>;
   cwd?: string;
+  controlFd?: number;
+  windowsHide?: boolean;
   data?: string;
   signal?: string;
 }
@@ -65,6 +69,8 @@ function callParams(params: unknown): CallParams {
     ...("args" in params && Array.isArray(params.args) && params.args.every(isText) ? { args: params.args } : {}),
     ...("env" in params && isTextRecord(params.env) ? { env: params.env } : {}),
     ...("cwd" in params && isText(params.cwd) ? { cwd: params.cwd } : {}),
+    ...("controlFd" in params && typeof params.controlFd === "number" ? { controlFd: params.controlFd } : {}),
+    ...("windowsHide" in params && typeof params.windowsHide === "boolean" ? { windowsHide: params.windowsHide } : {}),
     ...("data" in params && isText(params.data) ? { data: params.data } : {}),
     ...("signal" in params && isText(params.signal) ? { signal: params.signal } : {}),
   };
@@ -155,25 +161,50 @@ describe("rustLocalServerSpawn", () => {
     // A group is routed only while the core is on.
     expect(rustLocalServersEnabled({ CODEBOT_RUST_GROUPS: "localServers" })).toBe(false);
     const routed = { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_GROUPS: "localServers" };
-    expect(rustLocalServerSpawn(() => new FakeCore(), { env: routed, platform: "darwin" })).toBeTypeOf("function");
+    expect(rustLocalServerSpawn(() => new FakeCore(), { env: routed })).toBeTypeOf("function");
   });
 
-  it("is off by default and on Windows, and starts in Node while the core is not ready", () => {
+  it("is off by default, and starts in Node while the core is not ready or for a stdio LocalServers does not use", () => {
     const core = new FakeCore();
     expect(rustLocalServerSpawn(() => core, { env: {} })).toBeNull();
-    expect(rustLocalServerSpawn(() => core, { env: FLAG_ON, platform: "win32" })).toBeNull();
     const nodeChild = new ChildProcess();
     const fallbackCalls: unknown[] = [];
     const fallback: SpawnChild = (command, args) => {
       fallbackCalls.push([command, args]);
       return nodeChild;
     };
-    const spawn = rustLocalServerSpawn(() => undefined, { env: FLAG_ON, platform: "darwin", fallback });
+    const spawn = rustLocalServerSpawn(() => undefined, { env: FLAG_ON, fallback });
     expect(spawn?.("/app", ["--x"], {})).toBe(nodeChild);
     expect(fallbackCalls).toEqual([["/app", ["--x"]]]);
-    const viaCore = rustLocalServerSpawn(() => core, { env: FLAG_ON, platform: "linux", fallback })?.("/app", [], {});
-    expect(viaCore).toBeInstanceOf(RustLocalServerProcess);
+    const viaCore = rustLocalServerSpawn(() => core, { env: FLAG_ON, fallback });
+    expect(viaCore?.("/app", [], {})).toBeInstanceOf(RustLocalServerProcess);
+    expect(viaCore?.("C:\\app.exe", [], { stdio: ["ignore", "pipe", "pipe", "pipe"] })).toBeInstanceOf(
+      RustLocalServerProcess,
+    );
     expect(fallbackCalls).toHaveLength(1);
+    expect(viaCore?.("/app", ["--inherit"], { stdio: "inherit" })).toBe(nodeChild);
+    expect(fallbackCalls).toEqual([
+      ["/app", ["--x"]],
+      ["/app", ["--inherit"]],
+    ]);
+    expect(core.of(LOCAL_SERVER_PROCESS.spawn)).toHaveLength(0);
+  });
+
+  it("takes the control descriptor from Node's stdio like Node fills it in", () => {
+    expect(controlDescriptor(undefined)).toBe(0);
+    expect(controlDescriptor("pipe")).toBe(0);
+    expect(controlDescriptor(["pipe", "pipe", "pipe"])).toBe(0);
+    expect(controlDescriptor([])).toBe(0);
+    expect(controlDescriptor([undefined, null, "pipe", "ignore"])).toBe(0);
+    expect(controlDescriptor(["ignore", "pipe", "pipe", "pipe"])).toBe(3);
+    expect(controlDescriptor(["ignore", undefined, undefined, "pipe", null])).toBe(3);
+    expect(controlDescriptor(["ignore", "pipe", "pipe"])).toBeNull();
+    expect(controlDescriptor(["pipe", "pipe", "pipe", "pipe"])).toBeNull();
+    expect(controlDescriptor(["ignore", "pipe", "pipe", "pipe", "pipe"])).toBeNull();
+    expect(controlDescriptor(["pipe", "inherit", "pipe"])).toBeNull();
+    expect(controlDescriptor(["pipe", "pipe", "pipe", "ipc"])).toBeNull();
+    expect(controlDescriptor("ignore")).toBeNull();
+    expect(controlDescriptor("overlapped")).toBeNull();
   });
 });
 
@@ -195,6 +226,8 @@ describe("RustLocalServerProcess", () => {
           executable: "/app/CodeBot",
           args: ["--user-data-dir=/data"],
           env: { PATH: "/usr/bin", CODEBOT_LOCAL_SERVER_SECRET: "s" },
+          controlFd: 0,
+          windowsHide: false,
         },
       },
     ]);
@@ -229,6 +262,39 @@ describe("RustLocalServerProcess", () => {
     core.exit(child.processId, 0, null);
     expect(exits).toHaveLength(1);
     expect(core.events.size + core.statuses.size).toBe(0);
+  });
+
+  it("writes the control lines to descriptor 3 when stdio asks for it (LocalServers on Windows)", async () => {
+    const core = new FakeCore();
+    const options: SpawnOptions = { stdio: ["ignore", "pipe", "pipe", "pipe"], windowsHide: true, env: {} };
+    const child = new RustLocalServerProcess(core, "C:\\CodeBot\\CodeBot.exe", [], options);
+    await settle();
+    expect(core.of(LOCAL_SERVER_PROCESS.spawn).map((call) => [call.params.controlFd, call.params.windowsHide])).toEqual(
+      [[3, true]],
+    );
+    expect(child.stdin).toBeNull();
+    expect(child.stdio[0]).toBeNull();
+    const control = child.stdio[3];
+    if (!(control instanceof Writable)) throw new Error("stdio[3] is the control pipe");
+    expect(child.stdio[1]).toBe(child.stdout);
+    control.write('{"type":"unpublish"}\n');
+    await new Promise<void>((resolve) => control.end(resolve));
+    await settle();
+    expect(core.calls.slice(1).map((call) => [call.method, call.params.data])).toEqual([
+      [LOCAL_SERVER_PROCESS.write, '{"type":"unpublish"}\n'],
+      [LOCAL_SERVER_PROCESS.endInput, undefined],
+    ]);
+    // Node on Windows: after a kill, `exit` has the signal and no code.
+    core.exit(child.processId, null, "SIGKILL");
+    expect([child.exitCode, child.signalCode]).toEqual([null, "SIGKILL"]);
+  });
+
+  it("refuses a stdio that LocalServers does not use, without asking the core", async () => {
+    const core = new FakeCore();
+    const child = new RustLocalServerProcess(core, "/app", [], { stdio: ["pipe", "pipe", "pipe", "pipe"] });
+    const error = await new Promise<Error>((resolve) => child.once("error", resolve));
+    expect(error.message).toContain("stdio");
+    expect(core.calls).toEqual([]);
   });
 
   it("reports a process that cannot start as an error, like Node", async () => {
@@ -315,7 +381,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function localServers(spawn: SpawnChild, command: LocalServersOptions["command"], warnings: string[]): LocalServers {
+function localServers(
+  spawn: SpawnChild,
+  command: LocalServersOptions["command"],
+  warnings: string[],
+  platform: NodeJS.Platform = "darwin",
+): LocalServers {
   return new LocalServers({
     registryPath: join(root, "codebot-local-servers-v1.json"),
     userDataRoot: join(root, "local-servers"),
@@ -344,7 +415,7 @@ function localServers(spawn: SpawnChild, command: LocalServersOptions["command"]
     command,
     trash: () => Promise.resolve(),
     log: { info: () => undefined, warn: (message) => warnings.push(message) },
-    platform: "darwin",
+    platform,
     spawn,
   });
 }
@@ -355,7 +426,7 @@ describe("LocalServers over the core", () => {
     core.onSpawn = (id) => core.line(id, formatLocalServerReady(READY).trimEnd());
     // Like a real process, it ends a moment after the signal.
     core.onKill = (id, signal) => setTimeout(() => core.exit(id, null, signal), 20);
-    const spawn = rustLocalServerSpawn(() => core, { env: FLAG_ON, platform: "darwin" });
+    const spawn = rustLocalServerSpawn(() => core, { env: FLAG_ON });
     if (!spawn) throw new Error("the flag is on");
     const warnings: string[] = [];
     const servers = localServers(
@@ -382,6 +453,37 @@ describe("LocalServers over the core", () => {
     expect([...servers.pids()]).toEqual([]);
     expect(warnings).toEqual([]);
   });
+
+  it("on Windows, sends the control lines to descriptor 3 and stops a server by ending them", async () => {
+    const core = new FakeCore();
+    core.onSpawn = (id) => core.line(id, formatLocalServerReady(READY).trimEnd());
+    // Like the real child, it quits when its control input ends.
+    core.onEndInput = (id) => setTimeout(() => core.exit(id, 0, null), 20);
+    const spawn = rustLocalServerSpawn(() => core, { env: FLAG_ON });
+    if (!spawn) throw new Error("the flag is on");
+    const warnings: string[] = [];
+    const servers = localServers(
+      spawn,
+      { executable: "C:\\Program Files\\CodeBot\\CodeBot.exe", args: [] },
+      warnings,
+      "win32",
+    );
+    await Effect.runPromise(servers.load());
+    await Effect.runPromise(servers.initialize());
+    await Effect.runPromise(servers.create(READY.serverName, "device"));
+    expect(servers.list().servers).toEqual([{ serverId: READY.serverId, name: READY.serverName, published: true }]);
+    const [started] = core.of(LOCAL_SERVER_PROCESS.spawn);
+    expect([started?.params.controlFd, started?.params.windowsHide]).toEqual([3, true]);
+    const written = core.of(LOCAL_SERVER_PROCESS.write).map((call) => String(call.params.data));
+    expect(written.join("")).toContain(MACHINE_TOKEN);
+
+    await Effect.runPromise(servers.stop());
+    // `terminate` on Windows: no SIGTERM (it would end the process at once); the child quits when its input ends.
+    expect(core.of(LOCAL_SERVER_PROCESS.kill)).toEqual([]);
+    expect(core.of(LOCAL_SERVER_PROCESS.endInput)).toHaveLength(1);
+    expect([...servers.pids()]).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
 });
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
@@ -389,20 +491,33 @@ const binary = join(target, "debug", process.platform === "win32" ? "codebot-cor
 const built = target !== "" && existsSync(binary);
 
 describe("LocalServers over the real codebot-core", () => {
-  it.skipIf(!built || process.platform === "win32")(
+  it.skipIf(!built)(
     "runs a server process in the core: ready line, control input, end on stop",
     async () => {
       const client = new RustBridgeClient({ command: binary });
       await client.start();
       try {
-        const spawn = rustLocalServerSpawn(() => client, { env: FLAG_ON, platform: process.platform });
+        const spawn = rustLocalServerSpawn(() => client, { env: FLAG_ON });
         if (!spawn) throw new Error("the flag is on");
         const control = join(root, "control.log");
-        // A stand-in server: prints the ready line, keeps every control line, and quits when its input ends (like
-        // the app in server mode).
-        const script = `printf '%s\\n' '${formatLocalServerReady(READY).trimEnd()}'; while IFS= read -r line; do printf '%s\\n' "$line" >> '${control}'; done; exit 0`;
+        // A stand-in server in Node: prints the ready line, keeps every control line, and quits when they end. It
+        // opens the control lines like the app in server mode (`openLocalServerControl`): stdin, or descriptor 3 on
+        // Windows.
+        const script = [
+          'const { appendFileSync } = require("node:fs");',
+          'const { Socket } = require("node:net");',
+          `process.stdout.write(${JSON.stringify(formatLocalServerReady(READY))});`,
+          'const input = process.platform === "win32" ? new Socket({ fd: 3, readable: true, writable: false }) : process.stdin;',
+          `require("node:readline").createInterface({ input }).on("line", (line) => appendFileSync(${JSON.stringify(control)}, line + "\\n"));`,
+          'input.once("end", () => process.exit(0));',
+        ].join("\n");
         const warnings: string[] = [];
-        const servers = localServers(spawn, { executable: "/bin/sh", args: ["-c", script] }, warnings);
+        const servers = localServers(
+          spawn,
+          { executable: process.execPath, args: ["-e", script, "--"] },
+          warnings,
+          process.platform,
+        );
         await Effect.runPromise(servers.load());
         await Effect.runPromise(servers.initialize());
         await Effect.runPromise(servers.create(READY.serverName, "device"));

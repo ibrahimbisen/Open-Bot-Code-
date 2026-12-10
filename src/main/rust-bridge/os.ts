@@ -15,9 +15,7 @@ export function resolveOsHostBinary(env: NodeJS.ProcessEnv = process.env): strin
   const resources = (process as { resourcesPath?: string }).resourcesPath;
   const candidates = [
     ...(resources ? [join(resources, "bin", name)] : []),
-    ...(env.CARGO_TARGET_DIR
-      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
-      : []),
+    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
