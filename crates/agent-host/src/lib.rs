@@ -20,25 +20,42 @@ pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
 pub mod channels;
+pub mod client_reader;
 pub mod contracts;
 pub mod conversation;
 pub mod delivery;
+pub mod engine_routes;
 pub mod engines;
 pub mod error;
+pub mod file_history;
 pub mod files;
 pub mod host;
 pub mod identity;
+pub mod idle_sessions;
+pub mod instructions;
 pub mod lifecycle;
+pub mod memories;
+pub mod pins;
+// AGENT-MAILBOX: behind `mailbox-wip` until it compiles; then always on.
+#[cfg(feature = "mailbox-wip")]
+pub mod mailbox;
 pub mod ports;
 pub mod profile;
+pub mod providers;
 pub mod reads;
 pub mod request;
 pub mod service;
+pub mod service_hooks;
 pub mod service_parts;
 pub mod status;
 pub mod store;
 pub mod texts;
 pub mod threads;
+pub mod tools;
+pub mod turns;
+pub mod usage_limits;
+pub mod waits;
+pub mod workspace_files;
 
 pub use host::{AgentHost, AgentHostConfig};
 
@@ -58,6 +75,8 @@ const MODULES: &[&[&str]] = &[
     background_processes::METHODS,
     threads::METHODS,
     channels::METHODS,
+    waits::METHODS,
+    pins::METHODS,
     reads::METHODS,
     admin::METHODS,
 ];
@@ -93,6 +112,32 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
         ports.set_live_snapshots(scope, Arc::new(conversation::HostLiveSnapshots::new(host)));
         ports.take_copies(scope, &["conversation.emitConversation"]);
     }
+    // The engines' `conversation.*` ports (the turn loop here; AGENT-ENGINES adds drain, boot and threads).
+    conversation::ports::register_ports(host, turns::SCOPE);
+    file_history::register_ports(host, turns::SCOPE);
+    service_hooks::register_ports(host, turns::SCOPE);
+    instructions::register_ports(host, turns::SCOPE);
+    host.usage_limits().start(host);
+    usage_limits::register_ports(host, turns::SCOPE);
+    // `AgentMemories.#stateChanged`: a memory change unloads the agent's provider threads (REV-BD).
+    memories::install(host);
+    // `hooks.bindClient`: each new provider client gets its reader.
+    host.providers().set_bind_client(Box::new(client_reader::bind));
+    // The provider requests of the readers (`CodeBotToolRouter.handle`) and the ports of the Rust tools engine.
+    tools::install(host);
+    // The attention ports of the turn engine (`attention.clearForTurn`, `hasAttentionFor`, `hasAttentionForTurn`,
+    // `browser.endControl`).
+    attention::register_ports(host, "turns");
+    // The stages of `#emit` (`channels.event`, `messaging.event`, `tasks.event`), the task hook of the turn route and
+    // the task, channel, lane and wait ports of the turn engine (AGENT-TASKS).
+    threads::install(host);
+    threads::register_ports(host, "turns");
+    // The agent store's ports (`store.*`) and `hooks.listAgents` of the turn engine (AGENT-STORE).
+    lifecycle::register_ports(host, turns::SCOPE);
+    // The drain, boot and thread routes (their scopes and their `turns` ports).
+    engine_routes::install(host);
+    // Last: the turn engine starts after every part has set its hooks and its `turns` ports.
+    turns::install(host);
 }
 
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
@@ -105,6 +150,8 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     background_processes::register(registry, host);
     threads::register(registry, host);
     channels::register(registry, host);
+    waits::register(registry, host);
+    pins::register(registry, host);
     reads::register(registry, host);
     admin::register(registry, host);
 }

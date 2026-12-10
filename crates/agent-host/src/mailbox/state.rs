@@ -656,7 +656,12 @@ pub fn read_stored_mailbox_state(stored: &Value) -> Result<(StoredState, Vec<Ski
         return Err(corrupt());
     }
     let mut skipped: Vec<SkippedRow> = Vec::new();
-    let mut keep = |kind: &'static str, rows: &[Value], readable: &dyn Fn(&Value) -> bool| -> Vec<Value> {
+    fn keep(
+        skipped: &mut Vec<SkippedRow>,
+        kind: &'static str,
+        rows: &[Value],
+        readable: &dyn Fn(&Value) -> bool,
+    ) -> Vec<Value> {
         rows.iter()
             .filter(|row| {
                 if readable(row) {
@@ -668,16 +673,16 @@ pub fn read_stored_mailbox_state(stored: &Value) -> Result<(StoredState, Vec<Ski
             .cloned()
             .collect()
     };
-    let kept_messages = keep("message", messages, &is_stored_message);
+    let kept_messages = keep(&mut skipped, "message", messages, &is_stored_message);
     let skipped_messages: std::collections::HashSet<String> = skipped.iter().filter_map(|row| row.id.clone()).collect();
-    let kept_deliveries = keep("delivery", deliveries, &|row| {
+    let kept_deliveries = keep(&mut skipped, "delivery", deliveries, &|row| {
         is_stored_delivery(row) && !skipped_messages.contains(s(row, "messageId"))
     });
-    let kept_drafts = keep("draft", drafts, &is_stored_draft);
+    let kept_drafts = keep(&mut skipped, "draft", drafts, &is_stored_draft);
     let generated: &[Value] = value.get("generatedAttachments").and_then(Value::as_array).map_or(&[], Vec::as_slice);
-    let kept_generated = keep("generated-attachment", generated, &is_stored_generated_attachment);
+    let kept_generated = keep(&mut skipped, "generated-attachment", generated, &is_stored_generated_attachment);
     let kept_paused: Vec<String> =
-        keep("paused-agent", paused, &Value::is_string).into_iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+        keep(&mut skipped, "paused-agent", paused, &Value::is_string).into_iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
     let mut kept_idempotency = Obj::new();
     for key in js_keys(idempotency) {
         let entry = &idempotency[key.as_str()];
@@ -687,7 +692,7 @@ pub fn read_stored_mailbox_state(stored: &Value) -> Result<(StoredState, Vec<Ski
             skipped.push(SkippedRow { kind: "idempotency", id: None });
         }
     }
-    let kept_reactions = keep("reaction", reactions, &is_stored_reaction);
+    let kept_reactions = keep(&mut skipped, "reaction", reactions, &is_stored_reaction);
     Ok((
         StoredState {
             messages: kept_messages,

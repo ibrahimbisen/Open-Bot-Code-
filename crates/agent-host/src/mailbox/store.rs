@@ -134,6 +134,9 @@ pub type Probe = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 /// `Date.now()` (a test may give its own).
 pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
+/// `redactText` of the app (the secrets that the app registered).
+pub type Redact = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct EditHold {
     pub edit_id: String,
@@ -158,6 +161,7 @@ pub struct MailboxStore {
     pub(super) initialized: bool,
     uses_messaging_lane: Probe,
     task_runs_in_provider: Probe,
+    redact: Redact,
     /// The identity of the idempotency object (a new object: a new identity) and `#idempotencyRevision`.
     idempotency_identity: u64,
     idempotency_revision: u64,
@@ -188,7 +192,7 @@ pub fn queue_save_hash(text: &str, keep: &[String], drafts: &[String]) -> String
 }
 
 /// `recordFinishedQueueEdit(delivery, editId, outcome)`.
-fn record_finished_queue_edit(delivery: &mut Value, edit_id: &str, outcome: Value) {
+pub(super) fn record_finished_queue_edit(delivery: &mut Value, edit_id: &str, outcome: Value) {
     let mut outcomes = delivery.get("finishedEditOutcomes").and_then(Value::as_object).cloned().unwrap_or_default();
     outcomes.insert(edit_id.to_string(), outcome);
     set(delivery, "finishedEditOutcomes", Value::Object(outcomes));
@@ -216,6 +220,7 @@ impl MailboxStore {
             initialized: false,
             uses_messaging_lane: Arc::new(|_, _| true),
             task_runs_in_provider: Arc::new(|_, _| false),
+            redact: Arc::new(codebot_runtime::redaction::redact_text),
             idempotency_identity: 0,
             idempotency_revision: 0,
             saved_idempotency: None,
@@ -366,6 +371,11 @@ impl MailboxStore {
     /// `useTaskRunsInProvider(probe)`.
     pub fn use_task_runs_in_provider(&mut self, probe: Probe) {
         self.task_runs_in_provider = probe;
+    }
+
+    /// The `redactText` of the app (the host's redaction registry). It must not call the mailbox.
+    pub fn use_redactor(&mut self, redact: Redact) {
+        self.redact = redact;
     }
 
     /// `taskRunsInProvider(agentId, taskId)`.
@@ -805,7 +815,7 @@ impl MailboxStore {
     pub fn mark_terminal(&mut self, delivery_id: &str, next: &str, error: Option<&str>) -> AgentResult<()> {
         let answered = next != "completed" && self.answered_request(delivery_id);
         let error = match error {
-            Some(error) if !answered => json!(codebot_runtime::redaction::redact_text(error)),
+            Some(error) if !answered => json!((self.redact)(error)),
             _ => Value::Null,
         };
         let patch = json!({ "status": if answered { "completed" } else { next }, "error": error });
@@ -1137,7 +1147,7 @@ impl MailboxStore {
 
     /// `recoverAsInterrupted(deliveryId, reason)`.
     pub fn recover_as_interrupted(&mut self, delivery_id: &str, reason: &str) -> AgentResult<()> {
-        let patch = json!({ "status": "interrupted", "error": codebot_runtime::redaction::redact_text(reason) });
+        let patch = json!({ "status": "interrupted", "error": (self.redact)(reason) });
         self.update_delivery(delivery_id, &["starting", "running"], object(patch))
     }
 

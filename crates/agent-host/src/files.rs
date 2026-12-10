@@ -153,7 +153,32 @@ pub fn is_empty_stored_file(contents: &str) -> bool {
 /// not JSON (the `SyntaxError`).
 pub fn parse_json(contents: &str, strip_bom: bool) -> Option<Value> {
     let text = if strip_bom { contents.strip_prefix('\u{feff}').unwrap_or(contents) } else { contents };
-    serde_json::from_str(text).ok()
+    js_json_parse(text).ok()
+}
+
+/// `String.prototype.localeCompare` with no locale and no options: the ICU root collation, as V8 compares with the
+/// default locale (the root order for English and the other locales that do not tailor Latin text).
+pub fn locale_compare(left: &str, right: &str) -> std::cmp::Ordering {
+    use icu_collator::options::CollatorOptions;
+    use icu_collator::{Collator, CollatorBorrowed};
+    static ROOT: std::sync::LazyLock<Option<CollatorBorrowed<'static>>> =
+        std::sync::LazyLock::new(|| Collator::try_new(Default::default(), CollatorOptions::default()).ok());
+    match ROOT.as_ref() {
+        Some(collator) => collator.compare(left, right),
+        None => left.encode_utf16().cmp(right.encode_utf16()),
+    }
+}
+
+/// `JSON.parse(text)` of a text that `JSON.stringify` wrote. A JS string can hold a lone UTF-16 surrogate (text cut
+/// inside an emoji with `.slice`, as the agent preview is): `JSON.stringify` writes it as the escape `\udXXX`, which
+/// `JSON.parse` reads back and serde_json refuses. A refused text is read again with U+FFFD in place of each lone
+/// surrogate escape (`codebot_db::line_json`), the nearest Rust string; the error is that of the first read.
+pub fn js_json_parse(text: &str) -> Result<Value, serde_json::Error> {
+    serde_json::from_str(text).or_else(|first| {
+        codebot_db::line_json::replace_lone_surrogates(text)
+            .and_then(|fixed| serde_json::from_str(&fixed).ok())
+            .ok_or(first)
+    })
 }
 
 /// `parseStoredJson(path, contents, decode)`: the JSON value (a byte order mark first is skipped) given to `decode`,

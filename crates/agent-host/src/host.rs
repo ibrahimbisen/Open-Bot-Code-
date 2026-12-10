@@ -13,7 +13,7 @@ use codebot_db::store::CodeBotDb;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::future::Future;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 /// The app event of the agent service (`IPC_ENDPOINTS.agent.scopedEvent`, payload `ScopedAgentEvent`).
 pub const AGENT_EVENT: &str = "agent:event";
@@ -50,17 +50,48 @@ pub type CloseChatNotifications = Box<dyn Fn(&str, &NotificationChat) + Send + S
 /// `teamStore.configured ? teamStore.getOwnerMemberId() : null`.
 pub type OwnerMemberId = Box<dyn Fn() -> Option<String> + Send + Sync>;
 
-/// Calls from the host into the app shell. The defaults do nothing (tests, and a shell without the feature).
+/// Calls from the host into the app shell, and the settings that the service reads once at its start. The defaults
+/// do nothing (tests, and a shell without the feature).
 pub struct HostHooks {
     pub close_chat_notifications: CloseChatNotifications,
     /// The owner of the team, for the events of one member (default: no team).
     pub owner_member_id: OwnerMemberId,
+    /// The provider settings at the start (`offProviders`, `installedCliProviders`, the preferred provider and model,
+    /// the request timeouts) of the provider runtime.
+    pub providers: crate::providers::runtime::ProviderRuntimeOptions,
 }
 
 impl Default for HostHooks {
     fn default() -> Self {
-        Self { close_chat_notifications: Box::new(|_, _| {}), owner_member_id: Box::new(|| None) }
+        Self {
+            close_chat_notifications: Box::new(|_, _| {}),
+            owner_member_id: Box::new(|| None),
+            providers: crate::providers::runtime::ProviderRuntimeOptions::default(),
+        }
     }
+}
+
+/// Where the provider runtime sends its agent events and failures: the host's `#emit` and the service's `failure`
+/// event.
+struct HostProviderSink(Weak<AgentHost>);
+
+impl crate::providers::ProviderSink for HostProviderSink {
+    fn emit(&self, event: Value) {
+        if let Some(host) = self.0.upgrade() {
+            host.emit(event);
+        }
+    }
+
+    fn failure(&self, record: Value) {
+        if let Some(host) = self.0.upgrade() {
+            host.config.services.agent_events().publish(FAILURE_EVENT, &json!([record]));
+        }
+    }
+}
+
+/// The spawner of the provider runtime: its jobs run on the agent thread, in order.
+fn provider_spawner(host: Weak<AgentHost>) -> crate::providers::Spawner {
+    Arc::new(move |job| host.upgrade().is_some_and(|host| host.spawn(move |_| job)))
 }
 
 /// `OWNER_LEFTOVER_KEY` (`src/main/leftover-limits/leftover-host.ts`).
@@ -97,17 +128,54 @@ pub struct AgentHost {
     conversation: crate::conversation::Conversation,
     /// The prompts, approvals and browser takeovers (AGENT-ATTN, [`crate::attention`]).
     attention: crate::attention::Attention,
+    /// The task threads (AGENT-TASKS, [`crate::threads`]).
+    threads: crate::threads::Threads,
+    /// The channels (AGENT-TASKS, [`crate::channels`]).
+    channels: crate::channels::Channels,
     /// The redaction registry and the MCP probe and sign-in state (AGENT-ATTN, [`crate::service_parts`]).
     parts: crate::service_parts::Parts,
     /// The agent store (AGENT-STORE, [`crate::store`]): made here, started at its first use ([`AgentHost::store`]).
     store: Arc<crate::store::AgentStore>,
+    /// The duplication and removal state of the agent lifecycle (AGENT-STORE, [`crate::lifecycle`]).
+    lifecycle: crate::lifecycle::Lifecycle,
     /// The runtime engines (RT-WIRE3, [`crate::engines`]): made at their first use.
     engines: crate::engines::HostEngines,
     /// `#stopping`: the service is stopping (`stop()` started).
     stopping: std::sync::atomic::AtomicBool,
     /// `#mcp.redact` (`redactMcpValues` with the MCP gateway's secret values): the MCP part sets it.
-    mcp_redactor: std::sync::OnceLock<Box<dyn Fn(&str) -> String + Send + Sync>>,
+    mcp_redactor: std::sync::OnceLock<McpRedactor>,
+    /// The turn route (RT-WIRE3, [`crate::turns`]).
+    turns: crate::turns::TurnRoute,
+    /// The drain, boot and thread routes (AGENT-ENGINES, [`crate::engine_routes`]).
+    engine_routes: crate::engine_routes::EngineRoutes,
+    /// The provider runtime (AGENT-PROV, [`crate::providers`]): the provider CLIs, their status and their clients.
+    providers: Arc<crate::providers::runtime::ProviderRuntime>,
+    /// The readers of the provider clients (RT-WIRE3, [`crate::client_reader`]).
+    client_readers: crate::client_reader::ClientReaders,
+    /// The idle Codex sessions (RT-WIRE3, [`crate::idle_sessions`]).
+    idle_sessions: crate::idle_sessions::IdleSessions,
+    /// The file history of the provider threads (RT-WIRE3, [`crate::file_history`]).
+    file_history: crate::file_history::FileHistory,
+    /// The changes of the instructions files during turns (RT-WIRE3, [`crate::instructions`]).
+    instructions: crate::instructions::InstructionsChanges,
+    /// The usage-limit gate (RT-WIRE3, [`crate::usage_limits`]).
+    usage_limits: crate::usage_limits::UsageLimits,
+    /// `#drain.scheduleDrain(agentId)`, set by the drain route (AGENT-ENGINES).
+    schedule_drain: OnceLock<ScheduleDrain>,
+    /// The host itself, for code that has only `&self` (the `AgentService` methods).
+    me: Weak<AgentHost>,
+    /// The server requests of the providers and the agent tools (AGENT-TOOLS, [`crate::tools`]).
+    tools: crate::tools::Tools,
+    /// The mailbox: messages, deliveries, queues and attachment files (AGENT-MAILBOX, [`crate::mailbox`]).
+    #[cfg(feature = "mailbox-wip")]
+    mailbox: crate::mailbox::Mailbox,
 }
+
+/// `#mcp.redact`: a text with the MCP gateway's secret values hidden.
+/// `#drain.scheduleDrain(agentId)` ([`AgentHost::set_schedule_drain`]).
+pub type ScheduleDrain = Arc<dyn Fn(&Arc<AgentHost>, &str) + Send + Sync>;
+
+pub type McpRedactor = Box<dyn Fn(&str) -> String + Send + Sync>;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -118,7 +186,7 @@ impl AgentHost {
         Self::with_hooks(config, HostHooks::default())
     }
 
-    pub fn with_hooks(config: AgentHostConfig, hooks: HostHooks) -> Arc<Self> {
+    pub fn with_hooks(config: AgentHostConfig, mut hooks: HostHooks) -> Arc<Self> {
         let events: Arc<Mutex<Option<EventSink>>> = Arc::default();
         let (outbox, sent) = tokio::sync::mpsc::unbounded_channel();
         let thread = AgentThread::start();
@@ -130,7 +198,20 @@ impl AgentHost {
             app_version: config.app_version.clone(),
             db: Arc::clone(&config.db),
         }));
-        let host = Arc::new(Self {
+        #[cfg(feature = "mailbox-wip")]
+        let mailbox = crate::mailbox::Mailbox::new(
+            &config.user_data,
+            store.shared_root(),
+            crate::store::StoreDb::new(Arc::clone(&config.db), &config.user_data, &config.app_version),
+        );
+        let provider_options = std::mem::take(&mut hooks.providers);
+        let host = Arc::new_cyclic(|me: &Weak<AgentHost>| Self {
+            me: me.clone(),
+            providers: crate::providers::runtime::ProviderRuntime::new(
+                provider_options,
+                Arc::new(HostProviderSink(me.clone())),
+                provider_spawner(me.clone()),
+            ),
             config,
             hooks,
             events,
@@ -140,12 +221,27 @@ impl AgentHost {
             thread,
             conversation: crate::conversation::Conversation::default(),
             attention: crate::attention::Attention::default(),
+            threads: Default::default(),
+            channels: Default::default(),
             parts: crate::service_parts::Parts::default(),
             store,
+            lifecycle: crate::lifecycle::Lifecycle::default(),
             engines: crate::engines::HostEngines::new(),
             stopping: std::sync::atomic::AtomicBool::new(false),
             mcp_redactor: std::sync::OnceLock::new(),
+            turns: crate::turns::TurnRoute::default(),
+            engine_routes: crate::engine_routes::EngineRoutes::default(),
+            client_readers: crate::client_reader::ClientReaders::default(),
+            idle_sessions: crate::idle_sessions::IdleSessions::default(),
+            file_history: crate::file_history::FileHistory::default(),
+            instructions: crate::instructions::InstructionsChanges::default(),
+            usage_limits: crate::usage_limits::UsageLimits::default(),
+            schedule_drain: OnceLock::new(),
+            tools: crate::tools::Tools::default(),
+            #[cfg(feature = "mailbox-wip")]
+            mailbox,
         });
+        host.providers.attach_host(&host);
         crate::install_parts(&host);
         host
     }
@@ -176,7 +272,7 @@ impl AgentHost {
     }
 
     /// Sets `#mcp.redact` (once, at the host setup, by the MCP part).
-    pub fn set_mcp_redactor(&self, redact: Box<dyn Fn(&str) -> String + Send + Sync>) {
+    pub fn set_mcp_redactor(&self, redact: McpRedactor) {
         if self.mcp_redactor.set(redact).is_err() {
             tracing::warn!("The MCP redaction was already set.");
         }
@@ -260,6 +356,16 @@ impl AgentHost {
         &self.attention
     }
 
+    /// The task threads (AGENT-TASKS).
+    pub fn threads(&self) -> &crate::threads::Threads {
+        &self.threads
+    }
+
+    /// The channels (AGENT-TASKS).
+    pub fn channels(&self) -> &crate::channels::Channels {
+        &self.channels
+    }
+
     /// The agent store, started: `initialize` runs at the first call (call it on the agent thread) and its outcome
     /// stays, as at the TypeScript app's start.
     pub fn store(&self) -> AgentResult<Arc<crate::store::AgentStore>> {
@@ -270,6 +376,11 @@ impl AgentHost {
     /// The agent store before its start, for the parts that connect to it at the host setup ([`crate::install_parts`]).
     pub(crate) fn unstarted_store(&self) -> &Arc<crate::store::AgentStore> {
         &self.store
+    }
+
+    /// The duplication and removal state of the agent lifecycle (AGENT-STORE).
+    pub fn lifecycle(&self) -> &crate::lifecycle::Lifecycle {
+        &self.lifecycle
     }
 
     /// The state of AGENT-ATTN's AgentService parts.
@@ -321,6 +432,11 @@ impl AgentHost {
         self.thread.spawn(move || work(host))
     }
 
+    /// The tokio runtime of the agent thread ([`crate::agent_thread::AgentThread::runtime`]).
+    pub fn agent_runtime(&self) -> Option<&tokio::runtime::Handle> {
+        self.thread.runtime()
+    }
+
     /// True on the agent thread.
     pub fn on_agent_thread(&self) -> bool {
         self.thread.is_current()
@@ -330,6 +446,12 @@ impl AgentHost {
     /// agent thread by [`AgentPorts`].
     pub fn native_host(self: &Arc<Self>) -> Arc<dyn NativeHost> {
         Arc::new(HostPorts(Arc::downgrade(self)))
+    }
+
+    /// The mailbox (`MailboxStore`): run a change with [`crate::mailbox::Mailbox::with`] on the agent thread.
+    #[cfg(feature = "mailbox-wip")]
+    pub fn mailbox(&self) -> &crate::mailbox::Mailbox {
+        &self.mailbox
     }
 
     /// The live conversation snapshots (`ConversationRuntime`).
@@ -359,6 +481,72 @@ impl AgentHost {
     /// The shared app database handle.
     pub fn main_db(&self) -> &Arc<MainDb> {
         &self.config.db
+    }
+
+    /// The provider runtime ([`crate::providers`]).
+    pub fn providers(&self) -> &Arc<crate::providers::runtime::ProviderRuntime> {
+        &self.providers
+    }
+
+    /// The readers of the provider clients ([`crate::client_reader`]).
+    pub fn client_readers(&self) -> &crate::client_reader::ClientReaders {
+        &self.client_readers
+    }
+
+    /// The tool router's state ([`crate::tools`]).
+    pub fn tools(&self) -> &crate::tools::Tools {
+        &self.tools
+    }
+
+    /// The host as an `Arc` (`None` while it is dropped), for code that has only `&self`.
+    pub fn arc(&self) -> Option<Arc<AgentHost>> {
+        self.me.upgrade()
+    }
+
+    /// The usage-limit gate ([`crate::usage_limits`]).
+    pub fn usage_limits(&self) -> &crate::usage_limits::UsageLimits {
+        &self.usage_limits
+    }
+
+    /// Sets `#drain.scheduleDrain` (the drain route, once).
+    pub fn set_schedule_drain(&self, hook: ScheduleDrain) {
+        if self.schedule_drain.set(hook).is_err() {
+            tracing::warn!("The drain hook of the host was already set.");
+        }
+    }
+
+    /// `#drain.scheduleDrain(agentId)`: the drain scheduler looks at the agent's queue soon. Before the drain route
+    /// is set, nothing drains (no engine runs).
+    pub fn schedule_drain(self: &Arc<Self>, agent_id: &str) {
+        match self.schedule_drain.get() {
+            Some(schedule) => schedule(self, agent_id),
+            None => tracing::debug!(agent_id, "A drain was asked for before the drain route was set."),
+        }
+    }
+
+    /// The changes of the instructions files during turns ([`crate::instructions`]).
+    pub fn instructions(&self) -> &crate::instructions::InstructionsChanges {
+        &self.instructions
+    }
+
+    /// The file history of the provider threads ([`crate::file_history`]).
+    pub fn file_history(&self) -> &crate::file_history::FileHistory {
+        &self.file_history
+    }
+
+    /// The idle Codex sessions ([`crate::idle_sessions`]).
+    pub fn idle_sessions(&self) -> &crate::idle_sessions::IdleSessions {
+        &self.idle_sessions
+    }
+
+    /// The turn route: every provider event of a turn and every turn operation ([`crate::turns`]).
+    pub fn turns(&self) -> &crate::turns::TurnRoute {
+        &self.turns
+    }
+
+    /// The drain, boot and thread routes (AGENT-ENGINES).
+    pub fn engine_routes(&self) -> &crate::engine_routes::EngineRoutes {
+        &self.engine_routes
     }
 
     /// The shared services of the app.
@@ -439,6 +627,12 @@ impl AgentHost {
             || member_id.is_none_or(|member| {
                 member == OWNER_LEFTOVER_KEY || Some(member) == (self.hooks.owner_member_id)().as_deref()
             })
+    }
+
+    /// `forwardAgentEvent("local", event)` of the main process: the event goes to the window only (the sidebar layout
+    /// and pin events), with no stages and no service listeners. `false` when there is no window link.
+    pub fn forward_agent_event(&self, event: Value) -> bool {
+        lock(&self.events).is_some() && self.outbox.send(json!({ "serverId": LOCAL_SERVER_ID, "event": event })).is_ok()
     }
 
     /// [`AgentHost::emit_event`] with no member.

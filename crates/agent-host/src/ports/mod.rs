@@ -212,6 +212,17 @@ pub struct AgentPorts {
     serving: std::sync::atomic::AtomicUsize,
 }
 
+tokio::task_local! {
+    /// Set while a port answer that waits runs (see [`answering`]).
+    static ANSWERING: ();
+}
+
+/// True inside a port answer that waits. Such an answer must not wait for the queue of an engine whose request it may
+/// answer (the request ends only after the answer).
+pub fn answering() -> bool {
+    ANSWERING.try_with(|()| ()).is_ok()
+}
+
 /// Counts one port call as served until it is dropped.
 struct Serving<'a>(&'a std::sync::atomic::AtomicUsize);
 
@@ -486,6 +497,11 @@ impl AgentPorts {
         lock(&self.clients).get(id).map(Some).ok_or_else(|| format!("The client {id} is gone."))
     }
 
+    /// The id of a client (`#clients.idOf(client)`): the same id for the same client, a new one for a new client.
+    pub fn client_id(&self, client: &SharedClient) -> String {
+        lock(&self.clients).id_of(client)
+    }
+
     /// The client of the id that an engine reply names.
     pub fn client_of_id(&self, id: &str) -> Option<SharedClient> {
         lock(&self.clients).get(id)
@@ -551,7 +567,7 @@ impl AgentPorts {
         match self.begin(call) {
             Begun::Done(result) => result,
             Begun::Waiting(waiting) => {
-                let result = waiting.future.await;
+                let result = ANSWERING.scope((), waiting.future).await;
                 self.finish(call.scope, call.ctx.as_deref(), waiting.snapshots, result)
             }
         }

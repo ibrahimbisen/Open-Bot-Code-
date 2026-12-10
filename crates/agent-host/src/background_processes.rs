@@ -609,7 +609,7 @@ pub async fn list_background_processes(
             (root.started_at, process)
         })
         .collect();
-    processes.sort_by(|left, right| right.0.cmp(&left.0));
+    processes.sort_by_key(|(started_at, _)| std::cmp::Reverse(*started_at));
     Ok(Some(processes.into_iter().map(|(_, process)| process).collect()))
 }
 
@@ -912,6 +912,8 @@ mod tests {
         assert_eq!(parse_lstart("Thu Dec 10 01:43:45 2026", &chicago), Some(1_796_888_625_000));
         assert_eq!(parse_lstart("Mon Feb 30 00:00:00 2026", &jiff::tz::TimeZone::UTC), parse_lstart("x Mar 2 00:00:00 2026", &jiff::tz::TimeZone::UTC));
         assert_eq!(parse_lstart("Thu Dek 10 01:43:45 2026", &chicago), None);
+        // `TZ=America/Chicago node -e 'Date.parse("Mon Feb 30 00:00:00 2026")'`: the day overflows into March.
+        assert_eq!(parse_lstart("Mon Feb 30 00:00:00 2026", &chicago), Some(1_772_431_200_000));
     }
 
     #[test]

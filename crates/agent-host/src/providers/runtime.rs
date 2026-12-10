@@ -10,7 +10,7 @@
 //! model source of Codex (`modelSource`).
 use super::catalog::{self, ModelCatalog};
 use super::cli::{self, CliError, CliInfo, CliSource, PassedOver};
-use super::client::{ClientFailure, ClientHandle, ClientWait, RuntimeEvent};
+use super::client::{ClientFailure, ClientHandle, ClientWait, ReaderEvent, RuntimeClient, RuntimeEvent};
 use super::diagnostics::{self as diag, ExitPattern, exit_pattern, is_auth_user_error};
 use super::drivers;
 use super::source_match::matching_source_keys;
@@ -132,6 +132,9 @@ pub struct ProviderRuntimeOptions {
     pub preferred_model: Option<String>,
     pub request_timeout: Duration,
     pub long_start_timeout: Duration,
+    /// The runtime of the client process I/O and of the engines' blocking client calls (`None`: the multi-thread
+    /// runtime of the caller of [`ProviderRuntime::new`], else a shared one; see [`super::client::io_handle`]).
+    pub io: Option<tokio::runtime::Handle>,
 }
 
 impl Default for ProviderRuntimeOptions {
@@ -143,6 +146,7 @@ impl Default for ProviderRuntimeOptions {
             preferred_model: None,
             request_timeout: Duration::from_millis(30_000),
             long_start_timeout: LONG_START_TIMEOUT,
+            io: None,
         }
     }
 }
@@ -476,12 +480,13 @@ pub struct ProviderRuntime {
     state: Mutex<State>,
     hooks: RwLock<Arc<dyn ProviderHooks>>,
     context: RwLock<Arc<dyn ProviderContext>>,
+    visibility: RwLock<Arc<dyn super::ModelVisibility>>,
     factory: RwLock<Arc<dyn ClientFactory>>,
     bind: RwLock<Option<Arc<BindClient>>>,
     host: RwLock<Weak<AgentHost>>,
     sink: Arc<dyn ProviderSink>,
     spawner: Spawner,
-    io: Option<tokio::runtime::Handle>,
+    io: tokio::runtime::Handle,
     request_timeout: Duration,
     long_start_timeout: Duration,
     /// `#providerActivation` (a semaphore of one).
@@ -547,12 +552,13 @@ impl ProviderRuntime {
             }),
             hooks: RwLock::new(Arc::new(IdleHooks)),
             context: RwLock::new(Arc::new(EmptyContext)),
+            visibility: RwLock::new(Arc::new(super::AllModelsVisible)),
             factory: RwLock::new(Arc::new(DriverFactory)),
             bind: RwLock::new(None),
             host: RwLock::new(Weak::new()),
             sink,
             spawner,
-            io: tokio::runtime::Handle::try_current().ok(),
+            io: super::client::io_handle(options.io.clone()),
             request_timeout: options.request_timeout,
             long_start_timeout: options.long_start_timeout,
             activation: tokio::sync::Mutex::new(()),
@@ -565,6 +571,15 @@ impl ProviderRuntime {
 
     pub fn set_context(&self, context: Arc<dyn ProviderContext>) {
         *self.context.write().unwrap_or_else(PoisonError::into_inner) = context;
+    }
+
+    /// The model visibility of the host settings (PROV-ADMIN's `ModelVisibility`; default: every model shows).
+    pub fn set_model_visibility(&self, visibility: Arc<dyn super::ModelVisibility>) {
+        *self.visibility.write().unwrap_or_else(PoisonError::into_inner) = visibility;
+    }
+
+    pub fn model_visibility(&self) -> Arc<dyn super::ModelVisibility> {
+        Arc::clone(&self.visibility.read().unwrap_or_else(PoisonError::into_inner))
     }
 
     pub fn set_client_factory(&self, factory: Arc<dyn ClientFactory>) {
@@ -789,6 +804,27 @@ impl ProviderRuntime {
             .into_iter()
             .filter(|model| !model.get("provider").and_then(Value::as_str).is_some_and(|provider| state.off.contains(provider)))
             .collect()
+    }
+
+    /// `accountModels(provider, accountId)`: the models of a person account (no account here, so none).
+    pub fn account_models(&self, _provider: &str) -> Vec<Value> {
+        Vec::new()
+    }
+
+    /// `accountPool(provider)`: the account pool of a provider. The accounts (`ProviderAccounts`) are not in the Rust
+    /// runtime yet: no provider has a pool.
+    pub fn account_pool(&self, _provider: &str) -> Option<Value> {
+        None
+    }
+
+    /// The account ids of `poolMembers(provider, model, personPool)`: none, as [`ProviderRuntime::account_pool`].
+    pub fn pool_members(&self, _provider: &str) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `hasProviderAccount(provider, accountId)`: no added account is known yet.
+    pub fn has_provider_account(&self, _provider: &str, _account_id: &str) -> bool {
+        false
     }
 
     /// `configRevision(client)`.
@@ -1867,7 +1903,7 @@ impl ProviderRuntime {
             let created = read(&self.factory)
                 .create(provider, &resolved, self.request_timeout, &*self.context())
                 .map_err(ProviderError::Other)?;
-            let candidate = ClientHandle::new(created, self.io.clone());
+            let candidate = ClientHandle::new(created, Some(self.io.clone()));
             client = Some(Arc::clone(&candidate));
             self.bind_client(&candidate);
             candidate.start().map_err(ProviderError::Other)?;
@@ -2873,20 +2909,36 @@ impl ProviderRuntime {
             }
             handle.close();
         };
-        match &self.io {
-            Some(io) => drop(io.spawn(task)),
-            None => drop(tokio::spawn(task)),
-        }
+        drop(self.io.spawn(task));
+    }
+
+    /// The handle of a bound client (also one that is no longer current but still lives).
+    fn bound_handle(&self, client: &SharedClient) -> Option<Arc<ClientHandle>> {
+        let state = self.state();
+        state
+            .bound
+            .iter()
+            .filter_map(|(_, bound)| bound.upgrade())
+            .find(|bound| bound.is(client))
+            .or_else(|| self.handle_of(&state, client))
+    }
+
+    /// The next item of a bound client's stream for the host's reader: the engine's events and the request
+    /// cancellations in the order the provider produced them ([`super::client::ClientHandle::next_reader_event`]).
+    pub fn next_reader_event(&self, client: &SharedClient) -> Option<ReaderEvent> {
+        self.bound_handle(client)?.next_reader_event()
+    }
+
+    /// The async client under an engine client: for the `client.*` ports on the agent thread, which must not block on
+    /// the engine client (its calls wait for the answer on the caller's thread).
+    pub fn runtime_client(&self, client: &SharedClient) -> Option<Arc<dyn RuntimeClient>> {
+        self.bound_handle(client).map(|handle| Arc::clone(&handle.client))
     }
 
     /// The runtime's listeners for one event of a bound client, called by the host's reader after the service's own
     /// listeners (the TS order of `#bindClient`). Server requests are not the runtime's.
     pub fn client_event(&self, client: &SharedClient, event: &ClientEvent) {
-        let handle = {
-            let state = self.state();
-            state.bound.iter().filter_map(|(_, bound)| bound.upgrade()).find(|bound| bound.is(client))
-        };
-        let Some(handle) = handle else { return };
+        let Some(handle) = self.bound_handle(client) else { return };
         let event = match event {
             ClientEvent::Notification(notification) => {
                 RuntimeEvent::Notification { method: notification.method.clone(), params: notification.params.clone() }
@@ -2907,11 +2959,7 @@ impl ProviderRuntime {
 
     /// Waits on the caller's thread for the next event of a bound client's engine stream (for the host's reader).
     pub fn wait_client_event(&self, client: &SharedClient, timeout: Duration) -> ClientWait {
-        let handle = {
-            let state = self.state();
-            state.bound.iter().filter_map(|(_, bound)| bound.upgrade()).find(|bound| bound.is(client))
-        };
-        match handle {
+        match self.bound_handle(client) {
             Some(handle) => handle.wait_event(timeout),
             None => ClientWait::Closed,
         }
@@ -3125,7 +3173,7 @@ impl ProviderRuntime {
         let created = read(&self.factory)
             .create(provider, cli, self.request_timeout, &*self.context())
             .map_err(|message| self.with_exit_detail(ProviderError::Other(message)))?;
-        let client = ClientHandle::new(created, self.io.clone());
+        let client = ClientHandle::new(created, Some(self.io.clone()));
         let result: Result<Map<String, Value>, ProviderError> = async {
             self.bind_client(&client);
             client.start().map_err(ProviderError::Other)?;

@@ -82,7 +82,7 @@ pub fn request_id(value: &Value) -> RequestId {
 
 impl ApprovalPorts for HostPorts<'_> {
     fn agent_for_thread(&mut self, thread_id: &str) -> Option<String> {
-        stand_in::agent_for_thread(self.host, thread_id)
+        crate::conversation::agent_for_thread(self.host, thread_id)
     }
 
     fn public_thread_id(&mut self, agent_id: &str, thread_id: &str) -> String {
@@ -442,14 +442,6 @@ pub mod stand_in {
     /// A port of an optional dependency that the app does not have (never called: the registry options say so).
     pub fn unavailable(part: &str) -> PortError {
         PortError::plain(format!("The app has no {part}."))
-    }
-
-    /// `conversation.agentForThread(threadId)`.
-    pub fn agent_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> Option<String> {
-        host.conversation()
-            .with(host, |runtime| runtime.registry.agent_for_thread(thread_id).map(str::to_string))
-            .ok()
-            .flatten()
     }
 
     /// `conversation.publicThreadId(agentId, threadId)`.

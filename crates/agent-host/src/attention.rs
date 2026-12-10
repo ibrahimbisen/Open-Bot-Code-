@@ -32,7 +32,7 @@ use crate::request::scoped_payload;
 use codebot_bridge::server::Registry;
 use codebot_runtime::agent_client::{RequestId, ServerRequest};
 use codebot_runtime::attention_approvals::registry::{
-    AttentionOptions, AttentionPorts, AttentionRegistry, PromptResponder,
+    AttentionOptions, AttentionPorts, AttentionRegistry, PromptResponder, SurfacedUiBlock,
 };
 use codebot_runtime::attention_approvals::{ApprovalFailure, AwaitOptions, Decision, ToolAnswer};
 use codebot_runtime::tools::net::browser::attention::{AttentionCell, CardFills, RegistryAttention};
@@ -397,6 +397,45 @@ pub fn surface_dynamic_prompt(
     })
 }
 
+/// A `SurfacedUiBlock` from its JSON: `{ blockId, spec, apiKey?: { name, vault? }, vault?: { kind }, location?: true }`.
+pub fn ui_block(value: &Value) -> SurfacedUiBlock {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    SurfacedUiBlock {
+        block_id: text(&value["blockId"]),
+        spec: value.get("spec").cloned().unwrap_or(Value::Null),
+        api_key: value
+            .get("apiKey")
+            .filter(|key| key.is_object())
+            .map(|key| (text(&key["name"]), key["vault"].as_bool() == Some(true))),
+        vault_kind: value.get("vault").filter(|vault| vault.is_object()).map(|vault| text(&vault["kind"])),
+        location: value["location"].as_bool() == Some(true),
+    }
+}
+
+/// `surfaceUiBlock(client, request, block, autoAnswer?)`: `block` as [`ui_block`] reads it, `auto_answer` is
+/// `{ actionId, afterMs }`.
+pub fn surface_ui_block(
+    host: &Arc<AgentHost>,
+    client: &SharedClient,
+    request: &ServerRequest,
+    block: &Value,
+    auto_answer: Option<&Value>,
+) -> Result<(), String> {
+    let block = ui_block(block);
+    let auto_answer = auto_answer.map(|answer| {
+        (answer["actionId"].as_str().unwrap_or_default().to_string(), answer["afterMs"].as_f64().unwrap_or(0.0))
+    });
+    surface(host, client, request, |registry, ports, client, request| {
+        let auto_answer = auto_answer.as_ref().map(|(action, after)| (action.as_str(), *after));
+        registry.surface_ui_block(ports, client, request, block, auto_answer)
+    })
+}
+
+/// `waitsFor(agentId)`: what the agent waits for (`approval`, `answer`, `browser`).
+pub fn waits_for(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Vec<&'static str>> {
+    step(host, |registry, _| registry.waits_for(agent_id))
+}
+
 /// `cancelRequest(client, requestId, providerStoppedWaiting)` (a request with a running call that holds a cancel token
 /// uses [`RegistryAttention::abort_request`] of [`browser`] instead: it cancels the token in the same step).
 pub fn cancel_request(
@@ -528,12 +567,13 @@ pub fn respond_to_browser_takeover(host: &Arc<AgentHost>, input: &TakeoverRespon
     .map_err(|failure| failure_error(&failure))
 }
 
-/// The turn engine's ports of the registry (`turns` scope).
-pub fn register_ports(host: &Arc<AgentHost>) {
+/// The engine ports of the registry in `scope` (the turn engine calls them in `turns`): `attention.clearForTurn`,
+/// `attention.hasAttentionFor`, `attention.hasAttentionForTurn` and `browser.endControl`.
+pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
     let weak = Arc::downgrade(host);
     let alive = move || weak.upgrade().ok_or_else(|| AgentError::text("error.app.notReady").message);
     let host_of = alive.clone();
-    host.ports().answer("turns", "attention.clearForTurn", move |req| {
+    host.ports().answer(scope, "attention.clearForTurn", move |req| {
         let host = host_of()?;
         let thread_id = req.str_arg(0)?.to_string();
         let turn_id = req.str_arg(1)?.to_string();
@@ -543,14 +583,14 @@ pub fn register_ports(host: &Arc<AgentHost>) {
         Ok(Value::Null)
     });
     let host_of = alive.clone();
-    host.ports().answer("turns", "attention.hasAttentionFor", move |req| {
+    host.ports().answer(scope, "attention.hasAttentionFor", move |req| {
         let host = host_of()?;
         let agent_id = req.str_arg(0)?.to_string();
         let has = step(&host, |registry, _| registry.has_attention_for(&agent_id)).map_err(|error| error.message)?;
         Ok(Value::Bool(has))
     });
     let host_of = alive.clone();
-    host.ports().answer("turns", "attention.hasAttentionForTurn", move |req| {
+    host.ports().answer(scope, "attention.hasAttentionForTurn", move |req| {
         let host = host_of()?;
         let thread_id = req.str_arg(0)?.to_string();
         let turn_id = req.str_arg(1)?.to_string();
@@ -559,7 +599,7 @@ pub fn register_ports(host: &Arc<AgentHost>) {
         Ok(Value::Bool(has))
     });
     let host_of = alive;
-    host.ports().answer("turns", "browser.endControl", move |req| {
+    host.ports().answer(scope, "browser.endControl", move |req| {
         let host = host_of()?;
         let thread_id = req.str_arg(0)?.to_string();
         let turn_id = req.str_arg(1)?.to_string();
@@ -568,13 +608,16 @@ pub fn register_ports(host: &Arc<AgentHost>) {
     });
 }
 
+/// The work of a channel on the agent thread.
+type ChannelWork<T> = fn(Arc<AgentHost>, T) -> std::pin::Pin<Box<dyn std::future::Future<Output = AgentResult<Value>>>>;
+
 /// Registers one channel: the renderer connection is kept, the payload decoded, and the work runs on the agent thread.
 fn channel<T: Send + 'static>(
     registry: &mut Registry,
     host: &Arc<AgentHost>,
     method: &'static str,
     decode: fn(&Value) -> AgentResult<T>,
-    work: fn(Arc<AgentHost>, T) -> std::pin::Pin<Box<dyn std::future::Future<Output = AgentResult<Value>>>>,
+    work: ChannelWork<T>,
 ) {
     let host = Arc::clone(host);
     registry.register(method, move |call| {

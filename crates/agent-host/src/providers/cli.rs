@@ -307,7 +307,8 @@ async fn run_in_login_shell(script: &str) -> Result<String, String> {
 
 /// `loginSearchPath()`: the login shell's `PATH` and the app's own `PATH`, without repeats, kept for 60 seconds.
 pub async fn login_search_path() -> Vec<String> {
-    static KEPT: OnceLock<tokio::sync::Mutex<Option<(Instant, Vec<String>)>>> = OnceLock::new();
+    type Kept = tokio::sync::Mutex<Option<(Instant, Vec<String>)>>;
+    static KEPT: OnceLock<Kept> = OnceLock::new();
     let kept = KEPT.get_or_init(|| tokio::sync::Mutex::new(None));
     let mut kept = kept.lock().await;
     if let Some((read_at, path)) = kept.as_ref()
@@ -421,7 +422,8 @@ fn slow_version_reads() -> &'static Mutex<std::collections::HashSet<String>> {
 
 enum VersionReadFailure {
     Timeout(CliError),
-    Start(String),
+    /// The CLI did not run or did not answer (`Command failed`, a spawn error, too much output).
+    Start,
 }
 
 fn version_read_env(provider: &str) -> &'static [(&'static str, &'static str)] {
@@ -466,7 +468,7 @@ async fn read_cli_version(
     };
     match tokio::time::timeout(timeout, run).await {
         Ok(Ok(stdout)) => Ok((stdout, launch_path)),
-        Ok(Err(message)) => Err(VersionReadFailure::Start(message)),
+        Ok(Err(_)) => Err(VersionReadFailure::Start),
         Err(_) => {
             let mut reads = slow_version_reads().lock().unwrap_or_else(PoisonError::into_inner);
             if slow {
@@ -520,7 +522,8 @@ enum Rules {
     Claude,
     Grok,
     Opencode,
-    ClineKimi { minimum: [u64; 3], outdated: &'static str, not_started: &'static str, missing: &'static str },
+    /// The outdated check of `cline` and `kimi` is in `version_check`.
+    ClineKimi { not_started: &'static str, missing: &'static str },
     Native,
 }
 
@@ -531,14 +534,10 @@ fn rules(provider: &str) -> Option<Rules> {
         "grok" => Rules::Grok,
         "opencode" => Rules::Opencode,
         "cline" => Rules::ClineKimi {
-            minimum: MINIMUM_CLINE_VERSION,
-            outdated: "error.provider.clineOutdated",
             not_started: "error.provider.clineNotStarted",
             missing: "error.provider.clineMissing",
         },
         "kimi" => Rules::ClineKimi {
-            minimum: MINIMUM_KIMI_VERSION,
-            outdated: "error.provider.kimiOutdated",
             not_started: "error.provider.kimiNotStarted",
             missing: "error.provider.kimiMissing",
         },
@@ -613,7 +612,7 @@ pub async fn resolve_cli(
                 }
                 return Err(error);
             }
-            Err(VersionReadFailure::Start(_)) => Err(CliError::new(String::new(), "start")),
+            Err(VersionReadFailure::Start) => Err(CliError::new(String::new(), "start")),
         };
         match attempt {
             Ok(cli) => {

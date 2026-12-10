@@ -11,6 +11,7 @@
 //! - Never call [`Conversation::with`] inside the work of another call: the runtime is locked during the work.
 //!
 //! Owner: RT-WIRE3.
+use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
 use crate::ports::LiveSnapshots;
 use codebot_bridge::server::Registry;
@@ -20,7 +21,12 @@ use codebot_runtime::conversation_runtime::{AgentThreadInfo, ConversationRuntime
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
+pub mod ports;
+
 pub const METHODS: &[&str] = &[];
+
+/// `conversation.threadBound`: a provider thread was bound to an agent (the slash commands set it).
+pub type ThreadBound = Arc<dyn Fn(&Arc<AgentHost>, &str) + Send + Sync>;
 
 pub fn register(_registry: &mut Registry, _host: &Arc<AgentHost>) {}
 
@@ -102,17 +108,43 @@ impl ConversationStore for HostConversationStore {
         self.db(|db| Ok(!db.connection().is_autocommit())).unwrap_or(false)
     }
 
-    /// `withTransaction` (`src/backend/database/sqlite-transaction.ts`).
+    /// `withTransaction` (`src/backend/database/sqlite-transaction.ts`). The transaction holds a lease of the shared
+    /// connection ([`codebot_db::endpoints::MainDb::begin_lease`]) until its commit or rollback, so no statement of
+    /// another thread runs inside it. The runtime opens and ends a transaction in one call on the agent thread.
     fn begin_transaction(&mut self, nested: bool) -> Res<()> {
-        self.exec(if nested { "SAVEPOINT codebot_savepoint" } else { "BEGIN IMMEDIATE" })
+        let host = self.host.upgrade().ok_or_else(|| STOPPED.to_string())?;
+        host.main_db().begin_lease();
+        let begun = self.exec(if nested { "SAVEPOINT codebot_savepoint" } else { "BEGIN IMMEDIATE" });
+        if begun.is_err() {
+            host.main_db().end_lease();
+        }
+        begun
     }
 
+    /// `COMMIT` or `RELEASE`; when it fails, the transaction is rolled back, as `withTransaction` does.
     fn commit_transaction(&mut self, nested: bool) -> Res<()> {
-        self.exec(if nested { "RELEASE codebot_savepoint" } else { "COMMIT" })
+        let committed = self.exec(if nested { "RELEASE codebot_savepoint" } else { "COMMIT" });
+        if committed.is_err() {
+            self.roll_back(nested);
+        }
+        if let Some(host) = self.host.upgrade() {
+            host.main_db().end_lease();
+        }
+        committed
     }
 
     /// `rollback(db, nested)`: nothing when no transaction is open.
     fn rollback_transaction(&mut self, nested: bool) {
+        self.roll_back(nested);
+        if let Some(host) = self.host.upgrade() {
+            host.main_db().end_lease();
+        }
+    }
+}
+
+impl HostConversationStore {
+    /// `rollback(db, nested)` with no change to the lease.
+    fn roll_back(&self, nested: bool) {
         let rolled = self.db(|db| {
             let connection = db.connection();
             if connection.is_autocommit() {
@@ -132,6 +164,7 @@ impl ConversationStore for HostConversationStore {
 #[derive(Default)]
 pub struct Conversation {
     identity: OnceLock<Arc<dyn ThreadIdentity>>,
+    thread_bound: OnceLock<ThreadBound>,
     runtime: Mutex<Option<ConversationRuntime<HostConversationStore>>>,
 }
 
@@ -145,6 +178,20 @@ fn now_ms() -> u64 {
 const NOT_READY: &str = "The agent store is not ready.";
 
 impl Conversation {
+    /// Sets `threadBound` (once, at the host setup).
+    pub fn set_thread_bound(&self, hook: ThreadBound) {
+        if self.thread_bound.set(hook).is_err() {
+            tracing::warn!("The thread-bound hook of the conversation was already set.");
+        }
+    }
+
+    /// `this.threadBound?.(externalThreadId)`: call it after `bindThread`, outside [`Conversation::with`].
+    pub fn thread_bound(&self, host: &Arc<AgentHost>, external_thread_id: &str) {
+        if let Some(hook) = self.thread_bound.get() {
+            hook(host, external_thread_id);
+        }
+    }
+
     /// The thread identity of the agent store (once, at the host setup).
     pub fn set_identity(&self, identity: Arc<dyn ThreadIdentity>) {
         if self.identity.set(identity).is_err() {
@@ -178,6 +225,73 @@ impl Conversation {
         }
         Ok(result)
     }
+}
+
+/// `conversation.agentForThread(externalThreadId)`.
+pub fn agent_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> Option<String> {
+    host.conversation()
+        .with(host, |runtime| runtime.registry.agent_for_thread(thread_id).map(str::to_string))
+        .ok()
+        .flatten()
+}
+
+/// `isAnswer(message)` (`src/backend/messaging/messaging-threads.ts`): an assistant message with text that is not
+/// commentary, a question, a plan or a subagent list.
+pub fn is_answer(message: &Value) -> bool {
+    use codebot_runtime::turn_lifecycle::subagents::{CONVERSATION_PLAN_ITEM_TYPE, CONVERSATION_SUBAGENTS_ITEM_TYPE};
+    let item_type = message.get("itemType").and_then(Value::as_str);
+    message.get("author").and_then(Value::as_str) == Some("assistant")
+        && !matches!(
+            item_type,
+            Some("commentary" | "question_prompt" | CONVERSATION_PLAN_ITEM_TYPE | CONVERSATION_SUBAGENTS_ITEM_TYPE)
+        )
+        && !codebot_runtime::js_text::js_trim(message.get("text").and_then(Value::as_str).unwrap_or_default()).is_empty()
+}
+
+/// `#turnAnswer(agentId, turnId, threadId?)`: the text of the last answer of a turn, from the loaded snapshot (of the
+/// execution thread when `thread_id` is given), else from the database.
+pub fn turn_answer(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    turn_id: &str,
+    thread_id: Option<&str>,
+) -> AgentResult<Option<String>> {
+    let of_turn = |messages: &[Value]| -> Vec<Value> {
+        messages.iter().filter(|message| message.get("turnId").and_then(Value::as_str) == Some(turn_id)).cloned().collect()
+    };
+    let loaded = host
+        .conversation()
+        .with(host, |runtime| {
+            let snapshot = match thread_id {
+                Some(thread_id) => runtime.loaded_execution_snapshot(thread_id),
+                None => runtime.loaded_snapshot(agent_id),
+            };
+            snapshot.and_then(|snapshot| snapshot.get("messages")).and_then(Value::as_array).map(|messages| of_turn(messages))
+        })
+        .map_err(AgentError::new)?
+        .unwrap_or_default();
+    let messages = if loaded.is_empty() {
+        host.with_db(|db| conversation_queries::read_turn_assistant_messages(db.connection(), agent_id, turn_id))?
+            .map_err(|error| AgentError::new(error.to_string()))?
+    } else {
+        loaded
+    };
+    Ok(messages
+        .iter()
+        .rev()
+        .find(|message| is_answer(message))
+        .and_then(|message| message.get("text"))
+        .and_then(Value::as_str)
+        .map(str::to_string))
+}
+
+/// `turnActive(agentId, threadId)` of the tasks and the memory review: the thread has an active turn in the database
+/// (`database.readActiveTurnId(agentId, threadId) !== null`).
+pub fn turn_active(host: &Arc<AgentHost>, agent_id: &str, thread_id: Option<&str>) -> AgentResult<bool> {
+    let active = host
+        .with_db(|db| conversation_queries::read_active_turn_id(db.connection(), agent_id, thread_id))?
+        .map_err(|error| AgentError::new(error.to_string()))?;
+    Ok(active.is_some())
 }
 
 /// The text when the host has stopped.

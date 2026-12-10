@@ -1,11 +1,227 @@
 //! Sidebar layout and pins, hidden agents, notification levels, session settings.
 //!
-//! Owner: REV-THREADS. Each channel is added to [`METHODS`] when its handler is registered here (the Tauri shell passes
-//! only these names to the core).
+//! Owner: AGENT-STORE (REV-THREADS' part while it is away). Each channel is added to [`METHODS`] when its handler is
+//! registered here (the Tauri shell passes only these names to the core).
+//!
+//! The sidebar layout (`SidebarLayoutStore`) and the pins (`SidebarPinStore`) are opened at their first use, as the
+//! TypeScript app opens them at its start; the layout is then reconciled with the chats (`reconcileAgents` of
+//! `application-services.ts`). Their changes go to the renderer with `forwardAgentEvent("local", ...)` (index.ts), not
+//! through the service's `#emit`.
+pub mod inputs;
+pub mod js_object;
+pub mod sidebar_layout;
+pub mod sidebar_pins;
+
+use crate::error::AgentResult;
 use crate::host::AgentHost;
+use crate::request::scoped_payload;
 use codebot_bridge::server::Registry;
-use std::sync::Arc;
+use serde_json::{Value, json};
+use sidebar_layout::SidebarLayoutStore;
+use sidebar_pins::{OWNER_PIN_KEY, SidebarPinStore};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-pub const METHODS: &[&str] = &[];
+const GET_SIDEBAR_LAYOUT: &str = "agent:get-sidebar-layout";
+const MUTATE_SIDEBAR_LAYOUT: &str = "agent:mutate-sidebar-layout";
+const GET_SIDEBAR_PINS: &str = "agent:sidebar-pins:get";
+const SET_SIDEBAR_PINS: &str = "agent:sidebar-pins:set";
+const SEED_SIDEBAR_PINS: &str = "agent:sidebar-pins:seed";
+const LIST_HIDDEN: &str = "agent:hidden:list";
+const SET_HIDDEN: &str = "agent:hidden:set";
 
-pub fn register(_registry: &mut Registry, _host: &Arc<AgentHost>) {}
+pub const METHODS: &[&str] = &[
+    GET_SIDEBAR_LAYOUT,
+    MUTATE_SIDEBAR_LAYOUT,
+    GET_SIDEBAR_PINS,
+    SET_SIDEBAR_PINS,
+    SEED_SIDEBAR_PINS,
+    LIST_HIDDEN,
+    SET_HIDDEN,
+];
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The admin stores of the host, opened at their first use.
+#[derive(Default)]
+pub struct Admin {
+    layout: Mutex<Option<SidebarLayoutStore>>,
+    pins: Mutex<Option<SidebarPinStore>>,
+}
+
+/// Runs `work` with the sidebar layout (opened and reconciled at the first call). Do not call the layout again inside.
+pub fn with_layout<T>(host: &Arc<AgentHost>, work: impl FnOnce(&mut SidebarLayoutStore) -> AgentResult<T>) -> AgentResult<T> {
+    let mut slot = lock(&host.lifecycle().admin().layout);
+    if slot.is_none() {
+        let mut store = SidebarLayoutStore::open(host.user_data())?;
+        let chats = crate::lifecycle::sidebar_chat_ids(host)?;
+        let (layout, changed) = store.reconcile_agents(&chats)?;
+        *slot = Some(store);
+        if changed {
+            layout_changed(host, &layout);
+        }
+    }
+    work(slot.as_mut().expect("the sidebar layout is open"))
+}
+
+/// Runs `work` with the pins (loaded at the first call).
+pub fn with_pins<T>(host: &AgentHost, work: impl FnOnce(&mut SidebarPinStore) -> AgentResult<T>) -> AgentResult<T> {
+    let mut slot = lock(&host.lifecycle().admin().pins);
+    if slot.is_none() {
+        *slot = Some(SidebarPinStore::load(host.user_data())?);
+    }
+    work(slot.as_mut().expect("the pins are loaded"))
+}
+
+/// `sidebarLayout.on("changed", layout => forwardAgentEvent("local", { type: "sidebar-layout-changed", layout }))`.
+fn layout_changed(host: &AgentHost, layout: &Value) {
+    host.forward_agent_event(json!({ "type": "sidebar-layout-changed", "layout": layout }));
+}
+
+/// `sidebarLayout.mutate(action, service.sidebarChatIds())`.
+pub fn mutate_sidebar_layout(host: &Arc<AgentHost>, action: &sidebar_layout::Action) -> AgentResult<Value> {
+    let chats = crate::lifecycle::sidebar_chat_ids(host)?;
+    let (layout, changed) = with_layout(host, |store| store.mutate(action, &chats))?;
+    if changed {
+        layout_changed(host, &layout);
+    }
+    Ok(layout)
+}
+
+/// `sidebarLayout.removeAgent(agentId)`.
+pub fn remove_agent_from_layout(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
+    let (layout, changed) = with_layout(host, |store| store.remove_agent(agent_id))?;
+    if changed {
+        layout_changed(host, &layout);
+    }
+    Ok(layout)
+}
+
+/// `sidebarLayout.placeDuplicateAfter(sourceAgentId, duplicateAgentId, orderedAgentIds)`.
+pub fn place_duplicate_after(
+    host: &Arc<AgentHost>,
+    source_agent_id: &str,
+    duplicate_agent_id: &str,
+    ordered_agent_ids: &[String],
+) -> AgentResult<Value> {
+    let (layout, changed) =
+        with_layout(host, |store| store.place_duplicate_after(source_agent_id, duplicate_agent_id, ordered_agent_ids))?;
+    if changed {
+        layout_changed(host, &layout);
+    }
+    Ok(layout)
+}
+
+/// The pins listener: `forwardAgentEvent("local", { type: "sidebar-pins-changed", ...snapshot("owner") })` when the
+/// owner's pins changed.
+fn pins_changed(host: &AgentHost, key: &str) -> AgentResult<()> {
+    if key != OWNER_PIN_KEY {
+        return Ok(());
+    }
+    let snapshot = with_pins(host, |pins| Ok(pins.snapshot(OWNER_PIN_KEY, &HashSet::new())))?;
+    let mut event = serde_json::Map::new();
+    event.insert("type".into(), json!("sidebar-pins-changed"));
+    if let Value::Object(fields) = snapshot {
+        event.extend(fields);
+    }
+    host.forward_agent_event(Value::Object(event));
+    Ok(())
+}
+
+/// `sidebarPins.set(OWNER_PIN_KEY, items)` (`seed` when `seed`): the owner's pins.
+fn save_owner_pins(host: &AgentHost, items: &[sidebar_pins::Pin], seed: bool) -> AgentResult<Value> {
+    let none = HashSet::new();
+    let changed = with_pins(host, |pins| if seed { pins.seed(OWNER_PIN_KEY, items, &none) } else { pins.set(OWNER_PIN_KEY, items, &none) })?;
+    if changed {
+        pins_changed(host, OWNER_PIN_KEY)?;
+    }
+    with_pins(host, |pins| Ok(pins.snapshot(OWNER_PIN_KEY, &none)))
+}
+
+/// `AgentService.listHiddenAgents()`: the hidden agents by `hiddenAt`, then id (`localeCompare`).
+pub fn list_hidden_agents(host: &AgentHost) -> AgentResult<Value> {
+    let mut hidden: Vec<(String, String)> = crate::lifecycle::list_agents(host)?
+        .iter()
+        .filter_map(|agent| {
+            let hidden_at = agent.get("hiddenAt")?.as_str()?;
+            Some((crate::store::agent::id(agent).to_string(), hidden_at.to_string()))
+        })
+        .collect();
+    hidden.sort_by(|(left_id, left_at), (right_id, right_at)| {
+        crate::files::locale_compare(left_at, right_at).then_with(|| crate::files::locale_compare(left_id, right_id))
+    });
+    let agents: Vec<Value> = hidden.into_iter().map(|(agent_id, hidden_at)| json!({ "agentId": agent_id, "hiddenAt": hidden_at })).collect();
+    Ok(json!({ "agents": agents }))
+}
+
+/// `AgentService.setAgentHidden(input)`: `hidden-agents-changed` and `agents-changed` when it changed.
+pub fn set_agent_hidden(host: &Arc<AgentHost>, input: &inputs::SetAgentHidden) -> AgentResult<Value> {
+    let store = host.store()?;
+    let listed = crate::lifecycle::list_agents(host)?.iter().any(|agent| crate::store::agent::id(agent) == input.agent_id);
+    if !listed {
+        return Err(crate::error::AgentError::new(crate::texts::text_with(
+            "error.agent.unknown",
+            &[("id", crate::texts::Param::Text(&input.agent_id))],
+        )));
+    }
+    let changed = store.is_hidden(&input.agent_id) != input.hidden;
+    if changed {
+        let hidden_at = input.hidden.then(codebot_db::schema::now_iso);
+        store.set_hidden(&input.agent_id, hidden_at.as_deref())?;
+    }
+    let snapshot = list_hidden_agents(host)?;
+    if !changed {
+        return Ok(snapshot);
+    }
+    host.emit(json!({ "type": "hidden-agents-changed", "agents": snapshot["agents"] }));
+    crate::lifecycle::emit_agents_changed(host)?;
+    Ok(snapshot)
+}
+
+/// The work of a channel on the agent thread.
+type ChannelWork<T> = fn(Arc<AgentHost>, T) -> std::pin::Pin<Box<dyn std::future::Future<Output = AgentResult<Value>>>>;
+
+/// Registers one channel: the renderer connection is kept, the payload decoded, and the work runs on the agent thread.
+fn channel<T: Send + 'static>(
+    registry: &mut Registry,
+    host: &Arc<AgentHost>,
+    method: &'static str,
+    decode: fn(&Value) -> AgentResult<T>,
+    work: ChannelWork<T>,
+) {
+    let host = Arc::clone(host);
+    registry.register(method, move |call| {
+        let host = Arc::clone(&host);
+        async move {
+            host.remember(&call);
+            let payload = scoped_payload(&call.params)?;
+            let input = decode(&payload)?;
+            Ok(host.run(move |host| work(host, input)).await??)
+        }
+    });
+}
+
+pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    // `scopedQueryHandler`: the payload is not read.
+    channel(registry, host, GET_SIDEBAR_LAYOUT, |_| Ok(()), |host, ()| {
+        Box::pin(async move { with_layout(&host, |store| Ok(store.snapshot())) })
+    });
+    channel(registry, host, MUTATE_SIDEBAR_LAYOUT, inputs::parse_sidebar_folder_action, |host, action| {
+        Box::pin(async move { mutate_sidebar_layout(&host, &action) })
+    });
+    channel(registry, host, GET_SIDEBAR_PINS, |_| Ok(()), |host, ()| {
+        Box::pin(async move { with_pins(&host, |pins| Ok(pins.snapshot(OWNER_PIN_KEY, &HashSet::new()))) })
+    });
+    channel(registry, host, SET_SIDEBAR_PINS, sidebar_pins::parse_set_sidebar_pins_input, |host, items| {
+        Box::pin(async move { save_owner_pins(&host, &items, false) })
+    });
+    channel(registry, host, SEED_SIDEBAR_PINS, sidebar_pins::parse_set_sidebar_pins_input, |host, items| {
+        Box::pin(async move { save_owner_pins(&host, &items, true) })
+    });
+    channel(registry, host, LIST_HIDDEN, |_| Ok(()), |host, ()| Box::pin(async move { list_hidden_agents(&host) }));
+    channel(registry, host, SET_HIDDEN, inputs::parse_set_agent_hidden, |host, input| {
+        Box::pin(async move { set_agent_hidden(&host, &input) })
+    });
+}

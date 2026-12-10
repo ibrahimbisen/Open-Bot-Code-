@@ -27,6 +27,7 @@ type Job = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
 pub struct AgentThread {
     jobs: mpsc::UnboundedSender<Job>,
     thread: OnceLock<ThreadId>,
+    runtime: OnceLock<tokio::runtime::Handle>,
 }
 
 /// The error when the agent thread is gone (the app is quitting): `error.app.notReady`.
@@ -38,8 +39,8 @@ impl AgentThread {
     /// Starts the thread (`codebot-agents`).
     pub fn start() -> Self {
         let (jobs, mut queue) = mpsc::unbounded_channel::<Job>();
-        let thread = OnceLock::new();
-        let this = Self { jobs, thread };
+        let (thread, runtime) = (OnceLock::new(), OnceLock::new());
+        let this = Self { jobs, thread, runtime };
         let (ready, started) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new().name("codebot-agents".into()).spawn(move || {
             let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -49,7 +50,7 @@ impl AgentThread {
                     return;
                 }
             };
-            let _ = ready.send(std::thread::current().id());
+            let _ = ready.send((std::thread::current().id(), runtime.handle().clone()));
             let local = tokio::task::LocalSet::new();
             local.block_on(&runtime, async move {
                 while let Some(job) = queue.recv().await {
@@ -61,8 +62,9 @@ impl AgentThread {
         });
         match spawned {
             Ok(_) => {
-                if let Ok(id) = started.recv() {
+                if let Ok((id, handle)) = started.recv() {
                     let _ = this.thread.set(id);
+                    let _ = this.runtime.set(handle);
                 }
             }
             Err(error) => tracing::error!(%error, "The agent thread could not start."),
@@ -73,6 +75,12 @@ impl AgentThread {
     /// True on the agent thread.
     pub fn is_current(&self) -> bool {
         self.thread.get() == Some(&std::thread::current().id())
+    }
+
+    /// The tokio runtime of the agent thread, for the services whose `Send` tasks and timers run there (their state
+    /// changes then stay on the agent thread, as in the TypeScript event loop). `None` when the thread did not start.
+    pub fn runtime(&self) -> Option<&tokio::runtime::Handle> {
+        self.runtime.get()
     }
 
     /// Runs `work` on the agent thread and gives its result. The future may wait; other jobs run meanwhile.

@@ -3,21 +3,28 @@
 //! and the sync `AgentClient` of the turn engine ([`SharedClient`]) on the same client and the same ordered events.
 use crate::ports::SharedClient;
 use async_trait::async_trait;
-use codebot_runtime::agent_client::{self as engine, Capabilities, ClientEvent, Notification, RequestId, ServerRequest};
+use codebot_runtime::agent_client::{
+    self as engine, Capabilities, ClientEvent, ClientMembers, Notification, RequestId, ServerRequest,
+};
 use serde_json::{Value, json};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
+use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 
 /// One item of a client's ordered stream (`notification`, `request`, `diagnostic`, `exit` listeners of TS).
 #[derive(Debug, Clone, PartialEq)]
 pub enum RuntimeEvent {
     Notification { method: String, params: Value },
     Request { id: Value, method: String, params: Value },
-    RequestCancelled { id: Value },
+    /// The `abort` of a server request's `signal`: the provider stopped waiting for the answer
+    /// (`provider_stopped_waiting`: the reason is `PROVIDER_STOPPED_WAITING`). A request that is already aborted when
+    /// it comes has its cancellation first.
+    RequestCancelled { id: Value, provider_stopped_waiting: bool },
     Diagnostic { message: String, during_stop: bool, stderr: bool },
     /// `exit`: the error text and, for `AgentProcessExitError`, the crash record (`detail`).
     Exit { message: String, detail: Option<String>, process_exit: bool },
@@ -71,6 +78,11 @@ pub trait RuntimeClient: Send + Sync {
     async fn stop(&self);
     /// The event stream; the runtime takes it once, when it binds the client.
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>>;
+    /// Which optional members the client has (`contextWindow`, `wakesAfterBackgroundWork`, `wakeAfterLostWork`,
+    /// `readHistory`).
+    fn members(&self) -> ClientMembers {
+        ClientMembers::default()
+    }
     /// `canReleaseProcess?.()`: `None` when the client has no such method.
     fn can_release_process(&self) -> Option<bool> {
         None
@@ -109,17 +121,52 @@ pub trait RuntimeClient: Send + Sync {
     }
 }
 
+/// One item of a bound client's stream as the host's reader takes it ([`ClientHandle::next_reader_event`]): an event
+/// of the engine's stream, or the cancellation of a server request, in the order the provider produced them.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReaderEvent {
+    Event(ClientEvent),
+    RequestCancelled { id: RequestId, provider_stopped_waiting: bool },
+}
+
+/// The name of the agent thread (`AgentThread::start`): a blocking client call there stops every agent job.
+const AGENT_THREAD_NAME: &str = "codebot-agents";
+
+/// The runtime of the client process I/O and of the engines' blocking client calls when the host gives none and the
+/// caller has no multi-thread runtime: two worker threads for the life of the process.
+fn shared_io() -> Handle {
+    static IO: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    IO.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("codebot-provider-io")
+            .enable_all()
+            .build()
+            .expect("the provider I/O runtime starts")
+    })
+    .handle()
+    .clone()
+}
+
+/// The I/O runtime of the clients: `given`, else the caller's runtime when it is a multi-thread one, else
+/// [`shared_io`]. Never a single-thread runtime that the caller did not give (the agent thread is one).
+pub fn io_handle(given: Option<Handle>) -> Handle {
+    given
+        .or_else(|| Handle::try_current().ok().filter(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread))
+        .unwrap_or_else(shared_io)
+}
+
 /// The runtime's handle of one client.
 pub struct ClientHandle {
     pub id: u64,
     pub client: Arc<dyn RuntimeClient>,
-    queue: Arc<Mutex<VecDeque<ClientEvent>>>,
+    queue: Arc<Mutex<VecDeque<ReaderEvent>>>,
     /// Wakes a reader of the engine's stream ([`ClientHandle::wait_event`]).
     ready: Condvar,
     /// The client's stream ended (no event comes after the ones in the queue).
     closed: AtomicBool,
     shared: SharedClient,
-    io: Option<tokio::runtime::Handle>,
+    io: Handle,
 }
 
 /// What [`ClientHandle::wait_event`] found.
@@ -138,10 +185,12 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl ClientHandle {
-    /// `io`: the runtime that runs the client's process I/O and the engine's calls (not the agent thread).
-    pub fn new(client: Arc<dyn RuntimeClient>, io: Option<tokio::runtime::Handle>) -> Arc<Self> {
+    /// `io`: the runtime that runs the client's process I/O and the engine's calls (not the agent thread; `None`: see
+    /// [`io_handle`]).
+    pub fn new(client: Arc<dyn RuntimeClient>, io: Option<Handle>) -> Arc<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        let queue: Arc<Mutex<VecDeque<ClientEvent>>> = Arc::default();
+        let io = io_handle(io);
+        let queue: Arc<Mutex<VecDeque<ReaderEvent>>> = Arc::default();
         let adapter = EngineClient {
             capabilities: client.capabilities(),
             client: Arc::clone(&client),
@@ -176,39 +225,54 @@ impl ClientHandle {
 
     /// `client.start()`, with the process I/O on the I/O runtime.
     pub fn start(&self) -> Result<(), String> {
-        let _io = self.io.as_ref().map(tokio::runtime::Handle::enter);
+        let _io = self.io.enter();
         self.client.start()
     }
 
     /// The client's event stream, read on the I/O runtime.
     pub fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
-        let _io = self.io.as_ref().map(tokio::runtime::Handle::enter);
+        let _io = self.io.enter();
         self.client.take_events()
+    }
+
+    /// The I/O runtime of the client.
+    pub fn io(&self) -> &Handle {
+        &self.io
     }
 
     /// Hands one event to the engine's stream (the `hooks.bindClient` listeners come first in TS).
     pub fn forward(&self, event: &RuntimeEvent) {
         let item = match event {
-            RuntimeEvent::Notification { method, params } => {
-                ClientEvent::Notification(Notification { method: method.clone(), params: params.clone() })
-            }
-            RuntimeEvent::Request { id, method, params } => ClientEvent::Request(ServerRequest {
+            RuntimeEvent::Notification { method, params } => ReaderEvent::Event(ClientEvent::Notification(Notification {
+                method: method.clone(),
+                params: params.clone(),
+            })),
+            RuntimeEvent::Request { id, method, params } => ReaderEvent::Event(ClientEvent::Request(ServerRequest {
                 method: method.clone(),
                 id: request_id(id),
                 params: params.clone(),
                 detach_after_ms: None,
                 subagent: false,
                 answer_before_ms: None,
-            }),
-            RuntimeEvent::RequestCancelled { .. } => return,
-            RuntimeEvent::Diagnostic { message, during_stop, stderr } => ClientEvent::Diagnostic {
+            })),
+            RuntimeEvent::RequestCancelled { id, provider_stopped_waiting } => ReaderEvent::RequestCancelled {
+                id: request_id(id),
+                provider_stopped_waiting: *provider_stopped_waiting,
+            },
+            RuntimeEvent::Diagnostic { message, during_stop, stderr } => ReaderEvent::Event(ClientEvent::Diagnostic {
                 message: message.clone(),
                 origin: Some(engine::DiagnosticOrigin { during_stop: *during_stop, stderr: *stderr }),
-            },
-            RuntimeEvent::Exit { message, .. } => ClientEvent::Exit { error: message.clone() },
+            }),
+            RuntimeEvent::Exit { message, .. } => ReaderEvent::Event(ClientEvent::Exit { error: message.clone() }),
         };
         lock(&self.queue).push_back(item);
         self.ready.notify_all();
+    }
+
+    /// The next item of the stream for the host's reader: the engine's events and the request cancellations in one
+    /// order. Use it or `next_event` of the engine client, not both.
+    pub fn next_reader_event(&self) -> Option<ReaderEvent> {
+        lock(&self.queue).pop_front()
     }
 
     /// The client's stream ended: a reader that finds the queue empty stops.
@@ -253,34 +317,40 @@ fn request_id_value(id: &RequestId) -> Value {
     }
 }
 
+/// The text of a blocking client call that would never end: the caller's thread runs the runtime of the call.
+pub const BLOCKED_CALL: &str = "A provider call was made on a thread that must not wait for it.";
+
 /// Runs `work` to its end from sync code (the engines call from blocking threads), on the client's I/O runtime.
-fn wait_for<F>(handle: Option<&tokio::runtime::Handle>, work: F) -> F::Output
+///
+/// A call on the agent thread, or on any single-thread runtime, stops that runtime until the answer comes. It is a
+/// bug of the caller (use the async client, [`super::ProviderRuntime::runtime_client`]): it is logged, and when the
+/// I/O runtime is a single-thread one too (the same runtime, or one that may need this thread), the call fails with
+/// [`BLOCKED_CALL`] at once instead of a deadlock.
+fn wait_for<T, F>(handle: &Handle, work: F) -> Result<T, ClientFailure>
 where
-    F: Future + Send + 'static,
-    F::Output: Send + 'static,
+    T: Send + 'static,
+    F: Future<Output = Result<T, ClientFailure>> + Send + 'static,
 {
-    let handle = handle.cloned().or_else(|| tokio::runtime::Handle::try_current().ok());
-    match handle {
-        Some(handle) => {
-            let (sender, receiver) = std::sync::mpsc::channel();
-            handle.spawn(async move {
-                let _ = sender.send(work.await);
-            });
-            receiver.recv().expect("the client call ended")
+    let on_agent_thread = std::thread::current().name() == Some(AGENT_THREAD_NAME);
+    let single = Handle::try_current().is_ok_and(|current| current.runtime_flavor() == RuntimeFlavor::CurrentThread);
+    if on_agent_thread || single {
+        tracing::error!(on_agent_thread, "A blocking provider client call was made on a single-thread runtime.");
+        if handle.runtime_flavor() != RuntimeFlavor::MultiThread {
+            return Err(ClientFailure::Other(BLOCKED_CALL.into()));
         }
-        None => tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a runtime for a client call")
-            .block_on(work),
     }
+    let (sender, receiver) = std::sync::mpsc::channel();
+    handle.spawn(async move {
+        let _ = sender.send(work.await);
+    });
+    receiver.recv().unwrap_or_else(|_| Err(ClientFailure::Stopped("The provider client call ended without an answer.".into())))
 }
 
 struct EngineClient {
     capabilities: Capabilities,
     client: Arc<dyn RuntimeClient>,
-    queue: Arc<Mutex<VecDeque<ClientEvent>>>,
-    handle: Option<tokio::runtime::Handle>,
+    queue: Arc<Mutex<VecDeque<ReaderEvent>>>,
+    handle: Handle,
 }
 
 fn engine_error(provider: &str, failure: ClientFailure) -> engine::ClientError {
@@ -301,7 +371,7 @@ impl EngineClient {
         Fut: Future<Output = Result<T, ClientFailure>> + Send + 'static,
     {
         let future = work(Arc::clone(&self.client));
-        wait_for(self.handle.as_ref(), future).map_err(|failure| engine_error(self.client.provider(), failure))
+        wait_for(&self.handle, future).map_err(|failure| engine_error(self.client.provider(), failure))
     }
 }
 
@@ -310,12 +380,16 @@ impl engine::AgentClient for EngineClient {
         &self.capabilities
     }
 
+    fn members(&self) -> ClientMembers {
+        self.client.members()
+    }
+
     fn running(&self) -> bool {
         self.client.running()
     }
 
     fn start(&mut self) {
-        let _io = self.handle.as_ref().map(tokio::runtime::Handle::enter);
+        let _io = self.handle.enter();
         let _ = self.client.start();
     }
 
@@ -343,8 +417,15 @@ impl engine::AgentClient for EngineClient {
         self.client.respond_error(&request_id_value(id), error.code, &error.message, error.data);
     }
 
+    /// The engine's stream: the request cancellations are the host reader's ([`ClientHandle::next_reader_event`]).
     fn next_event(&mut self) -> Option<ClientEvent> {
-        lock(&self.queue).pop_front()
+        let mut queue = lock(&self.queue);
+        while let Some(item) = queue.pop_front() {
+            if let ReaderEvent::Event(event) = item {
+                return Some(event);
+            }
+        }
+        None
     }
 
     fn image_input(&self, external_thread_id: &str) -> bool {
@@ -390,12 +471,51 @@ pub struct CodexRuntimeClient {
     client: codebot_providers::codex::CodexClient,
     events: Mutex<Option<mpsc::UnboundedReceiver<codebot_providers::codex::Event>>>,
     stopping: Arc<AtomicBool>,
+    /// The server requests answered since the stream last looked ([`watch_cancellations`]).
+    answered: Arc<Mutex<HashSet<String>>>,
 }
 
 impl CodexRuntimeClient {
     pub fn new(config: codebot_providers::codex::CodexConfig) -> Self {
         let (client, events) = codebot_providers::codex::CodexClient::new(config);
-        Self { client, events: Mutex::new(Some(events)), stopping: Arc::default() }
+        Self { client, events: Mutex::new(Some(events)), stopping: Arc::default(), answered: Arc::default() }
+    }
+}
+
+/// The tool requests whose `signal` can still abort (`#toolRequests` of `app-server-client.ts`), in the order they
+/// came.
+#[derive(Default)]
+struct Cancellable {
+    waiting: Vec<(String, CancellationToken)>,
+}
+
+impl Cancellable {
+    /// Sends the cancellation of each waiting request whose token the client cancelled, in the order the requests
+    /// came, and forgets the answered ones (an answer ends the wait: `#takeServerRequestId`). False when the stream
+    /// is gone.
+    fn sweep(&mut self, answered: &Mutex<HashSet<String>>, sender: &mpsc::UnboundedSender<RuntimeEvent>) -> bool {
+        let answered = std::mem::take(&mut *lock(answered));
+        let mut open = true;
+        self.waiting.retain(|(id, token)| {
+            if answered.contains(id) {
+                return false;
+            }
+            if !token.is_cancelled() {
+                return true;
+            }
+            let cancelled = RuntimeEvent::RequestCancelled { id: Value::from(id.clone()), provider_stopped_waiting: false };
+            open &= sender.send(cancelled).is_ok();
+            false
+        });
+        open
+    }
+
+    /// Ends when a waiting request's token is cancelled (never when none waits).
+    async fn cancelled(&self) {
+        if self.waiting.is_empty() {
+            return std::future::pending().await;
+        }
+        futures_util::future::select_all(self.waiting.iter().map(|(_, token)| Box::pin(token.cancelled()))).await;
     }
 }
 
@@ -457,10 +577,12 @@ impl RuntimeClient for CodexRuntimeClient {
     }
 
     fn respond(&self, id: &Value, result: Value) {
+        lock(&self.answered).insert(id_text(id));
         let _ = self.client.respond(&id_text(id), result);
     }
 
     fn respond_error(&self, id: &Value, code: i64, message: &str, _data: Option<Value>) {
+        lock(&self.answered).insert(id_text(id));
         let _ = self.client.respond_error(&id_text(id), code, message);
     }
 
@@ -473,16 +595,60 @@ impl RuntimeClient for CodexRuntimeClient {
         true
     }
 
+    fn members(&self) -> ClientMembers {
+        ClientMembers {
+            read_history: true,
+            release_thread: true,
+            name_thread: true,
+            holds_background_work: true,
+            archive_thread: true,
+            newest_turn_id: true,
+            ..ClientMembers::default()
+        }
+    }
+
+    /// The client's events, with the aborts of the `item/tool/call` signals in their place: the client cancels a
+    /// request's token before it sends the event that follows the abort (`turn/completed`), so each event goes out
+    /// after the cancellations that came before it; a cancellation with no event after it goes out when it comes.
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
         let mut source = lock(&self.events).take()?;
         let stopping = Arc::clone(&self.stopping);
+        let answered = Arc::clone(&self.answered);
         let (sender, receiver) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             use codebot_providers::codex::Event;
-            while let Some(event) = source.recv().await {
+            let mut cancellable = Cancellable::default();
+            loop {
+                let event = tokio::select! {
+                    event = source.recv() => event,
+                    () = cancellable.cancelled() => {
+                        if cancellable.sweep(&answered, &sender) {
+                            continue;
+                        }
+                        break;
+                    }
+                };
+                let Some(event) = event else { break };
+                if !cancellable.sweep(&answered, &sender) {
+                    break;
+                }
                 let mapped = match event {
                     Event::Notification { method, params } => RuntimeEvent::Notification { method, params },
-                    Event::Request { id, method, params, .. } => {
+                    Event::Request { id, method, params, cancel } => {
+                        if let Some(token) = cancel {
+                            if token.is_cancelled() {
+                                // `if (request.signal?.aborted) return;`: the abort comes before the request.
+                                let cancelled = RuntimeEvent::RequestCancelled {
+                                    id: Value::from(id.clone()),
+                                    provider_stopped_waiting: false,
+                                };
+                                if sender.send(cancelled).is_err() {
+                                    break;
+                                }
+                            } else {
+                                cancellable.waiting.push((id.clone(), token));
+                            }
+                        }
                         RuntimeEvent::Request { id: Value::from(id), method, params }
                     }
                     Event::Diagnostic(message) => {
@@ -494,6 +660,7 @@ impl RuntimeClient for CodexRuntimeClient {
                     break;
                 }
             }
+            cancellable.sweep(&answered, &sender);
         });
         Some(receiver)
     }

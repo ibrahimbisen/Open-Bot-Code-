@@ -8,7 +8,7 @@
 //! - [`drivers`]: the built-in drivers as the runtime reads them.
 //! - [`client`]: the provider clients ([`client::RuntimeClient`]) and the engine's view of them.
 //! - [`catalog`]: the model catalog.
-//! - [`source_match`]: `matchingSourceKeys`.
+//! - [`source_match`]: the port of `matchingSourceKeys`.
 //! - [`diagnostics`]: the provider stderr classifiers and the crash patterns.
 //!
 //! The parts of the agent service that the runtime calls (`ProviderHooks` of TS) are [`ProviderHooks`]; the provider
@@ -20,14 +20,17 @@ pub mod cli;
 pub mod client;
 pub mod diagnostics;
 pub mod drivers;
+pub mod failover;
+pub mod ports;
 pub mod runtime;
 pub mod source_match;
 pub mod status;
 
-pub use client::ClientWait;
+pub use client::{ClientWait, ReaderEvent, RuntimeClient};
+pub use ports::register_ports;
 pub use runtime::{BindClient, ProviderError, ProviderFailed, ProviderRuntime, ProviderRuntimeOptions};
 
-use client::{ClientHandle, RuntimeClient};
+use client::ClientHandle;
 use serde_json::Value;
 use std::future::Future;
 use std::path::PathBuf;
@@ -175,6 +178,38 @@ pub struct McpStartupFailure {
 pub struct EmptyContext;
 
 impl ProviderContext for EmptyContext {}
+
+/// A future of the model visibility (it reads the catalog).
+pub type VisibilityFuture = Pin<Box<dyn Future<Output = Vec<Value>> + Send>>;
+
+/// The model visibility of the host settings (`ModelVisibility` of `src/main/model-visibility.ts`, PROV-ADMIN's
+/// `codebot-host-admin`), as `agent:list-models` and the starting models of a new agent use it. The core sets it
+/// ([`ProviderRuntime::set_model_visibility`]).
+pub trait ModelVisibility: Send + Sync {
+    /// `modelVisibility.picker(models)`: the models of the picker, with their `listing`.
+    fn picker(&self, models: Vec<Value>) -> VisibilityFuture;
+    /// `modelVisibility.named(models)`: the models with the names that the user gave.
+    fn named(&self, models: Vec<Value>) -> Vec<Value>;
+    /// `modelVisibility.hiddenIn(provider)`: the ids of the hidden models of `provider`.
+    fn hidden_in(&self, provider: &str) -> Option<std::collections::HashSet<String>>;
+}
+
+/// The visibility of an app with no model settings: every model shows, with its own name.
+pub struct AllModelsVisible;
+
+impl ModelVisibility for AllModelsVisible {
+    fn picker(&self, models: Vec<Value>) -> VisibilityFuture {
+        Box::pin(async move { models })
+    }
+
+    fn named(&self, models: Vec<Value>) -> Vec<Value> {
+        models
+    }
+
+    fn hidden_in(&self, _provider: &str) -> Option<std::collections::HashSet<String>> {
+        None
+    }
+}
 
 /// `driver.createClient(cli, requestTimeoutMs, context)` (or the `clientFactory` of the tests).
 pub trait ClientFactory: Send + Sync {

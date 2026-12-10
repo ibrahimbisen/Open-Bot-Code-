@@ -97,7 +97,7 @@ pub fn provider_rows(status: &Map<String, Value>) -> Vec<Value> {
     status.get("providers").and_then(Value::as_array).cloned().unwrap_or_default()
 }
 
-pub fn row_state<'a>(row: &'a Map<String, Value>) -> Option<&'a str> {
+pub fn row_state(row: &Map<String, Value>) -> Option<&str> {
     row.get("state").and_then(Value::as_str)
 }
 

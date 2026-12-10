@@ -8,6 +8,7 @@ use crate::error::AgentError;
 use crate::host::AgentHost;
 use async_trait::async_trait;
 use codebot_app_services::{AgentService, ServiceError};
+use serde_json::Value;
 
 impl From<AgentError> for ServiceError {
     /// The text and the reference of the Electron error. The tagged name is not part of a service error: the dependent
@@ -18,7 +19,71 @@ impl From<AgentError> for ServiceError {
 }
 
 #[async_trait]
-impl AgentService for AgentHost {}
+impl AgentService for AgentHost {
+    // ---------- turns (RT-WIRE3) ----------
+
+    fn instructions_saving(&self, agent_id: &str, text: &str) -> Box<dyn FnOnce(bool) + Send> {
+        self.instructions().saving(agent_id, text)
+    }
+
+    // ---------- workspace files (AGENT-ATTN, `crate::workspace_files`) ----------
+
+    async fn list_local_workspace_directory(&self, agent_id: &str, path: &str) -> Result<Value, ServiceError> {
+        Ok(crate::workspace_files::local_workspace_directory(self, agent_id, path).await?)
+    }
+
+    async fn resolve_local_workspace_file(
+        &self,
+        agent_id: &str,
+        path: &str,
+        exact_path: bool,
+    ) -> Result<Value, ServiceError> {
+        Ok(crate::workspace_files::local_workspace_file(self, agent_id, path, exact_path).await?)
+    }
+
+    async fn resolve_shared_file(
+        &self,
+        path: &str,
+        allow_directory: bool,
+        follow_links: bool,
+    ) -> Result<Value, ServiceError> {
+        Ok(crate::workspace_files::shared_file(self, path, allow_directory, follow_links).await?)
+    }
+
+    // ---------- tasks (AGENT-TASKS, `crate::threads::service`) ----------
+
+    async fn list_tasks(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        Ok(crate::threads::service::service_list_tasks(self, agent_id).await?)
+    }
+
+    async fn start_task(&self, input: Value, sender: Value, timezone: Option<&str>) -> Result<Value, ServiceError> {
+        Ok(crate::threads::service::service_start_task(self, input, sender, timezone).await?)
+    }
+
+    async fn close_task(&self, input: Value) -> Result<(), ServiceError> {
+        Ok(crate::threads::service::service_close_task(self, input).await?)
+    }
+
+    async fn reopen_task(&self, input: Value) -> Result<(), ServiceError> {
+        Ok(crate::threads::service::service_reopen_task(self, input).await?)
+    }
+
+    async fn read_task(&self, agent_id: &str, task_id: &str) -> Result<Value, ServiceError> {
+        Ok(crate::threads::service::service_read_task(self, agent_id, task_id).await?)
+    }
+
+    async fn branch_task(&self, input: Value, reader_id: &str) -> Result<Value, ServiceError> {
+        Ok(crate::threads::service::service_branch_task(self, input, reader_id).await?)
+    }
+
+    async fn list_task_reads(&self, agent_id: &str, member_id: &str, options: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::threads::service::service_list_task_reads(self, agent_id, member_id, options).await?)
+    }
+
+    async fn mark_task_read(&self, input: Value, member_id: &str, options: Value) -> Result<Value, ServiceError> {
+        Ok(crate::threads::service::service_mark_task_read(self, input, member_id, options).await?)
+    }
+}
 
 #[cfg(test)]
 mod tests {

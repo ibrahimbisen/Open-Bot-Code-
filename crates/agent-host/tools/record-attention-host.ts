@@ -13,7 +13,7 @@
 //
 // Faked in this process only: `Date` and `setTimeout` (a fake clock; "advance" fires the due timers in due order) and
 // `randomUUID` (h1, h2, ...).
-// Run from the repo root:  bun crates/agent-host/tools/record-attention-host.ts
+// Run from the repo root:  ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/agent-host/tools/record-attention-host.ts
 import { mock } from "bun:test";
 import * as realCrypto from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";

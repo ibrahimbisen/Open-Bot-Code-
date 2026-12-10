@@ -639,6 +639,128 @@ impl SidebarLayoutStore {
         Ok((self.snapshot(), true))
     }
 
+    /// `withProfileAssignment(sectionId, operation)`: checks the section, runs `operation` with an `assign` step (the
+    /// agent goes into the section), and when `operation` fails after the layout changed, writes the layout of before
+    /// with the next revision (the TS rollback). Gives the operation's result.
+    pub fn with_profile_assignment<T>(
+        &mut self,
+        section_id: Option<&str>,
+        operation: impl FnOnce(&mut dyn FnMut(&str) -> AgentResult<Value>) -> AgentResult<T>,
+    ) -> AgentResult<T> {
+        if let Some(section_id) = section_id {
+            require_custom_section(&self.layout, section_id)?;
+        }
+        let previous = self.layout.clone();
+        let result = {
+            let mut assign = |agent_id: &str| -> AgentResult<Value> {
+                let action = Action::Assign { agent_id: agent_id.to_string(), section_id: section_id.map(str::to_string) };
+                if let Some(next) = apply(&self.layout, &action, &[agent_id.to_string()], &mut self.new_id)? {
+                    self.commit(next)?;
+                }
+                Ok(self.snapshot())
+            };
+            operation(&mut assign)
+        };
+        if result.is_err() && self.layout.revision != previous.revision {
+            let revision = self.layout.revision + 1.0;
+            self.commit(Layout { revision, ..previous })?;
+        }
+        result
+    }
+
+    /// `removeAgent(agentId)`: the agent leaves its section and the order (no write when it has neither).
+    pub fn remove_agent(&mut self, agent_id: &str) -> AgentResult<(Value, bool)> {
+        if !self.layout.agent_assignments.contains_key(agent_id) && !self.layout.agent_order.iter().any(|id| id == agent_id) {
+            return Ok((self.snapshot(), false));
+        }
+        let mut next = self.layout.clone();
+        next.revision += 1.0;
+        next.agent_assignments.remove(agent_id);
+        next.agent_order.retain(|candidate| candidate != agent_id);
+        self.commit(next)?;
+        Ok((self.snapshot(), true))
+    }
+
+    /// `placeDuplicateAfter(sourceAgentId, duplicateAgentId, orderedAgentIds)`: the copy goes into the source's section,
+    /// before the next chat of that section after the source.
+    pub fn place_duplicate_after(
+        &mut self,
+        source_agent_id: &str,
+        duplicate_agent_id: &str,
+        ordered_agent_ids: &[String],
+    ) -> AgentResult<(Value, bool)> {
+        let known = |id: &str| ordered_agent_ids.iter().any(|candidate| candidate == id);
+        if !known(source_agent_id) || !known(duplicate_agent_id) {
+            return Err(AgentError::new("Unknown agent."));
+        }
+        let section_id = self.layout.assignment(source_agent_id).map(str::to_string);
+        let mut unique = ordered_agent_ids.to_vec();
+        let mut seen = HashSet::new();
+        unique.retain(|id| seen.insert(id.clone()));
+        let order: Vec<String> = normalized_agent_order(&self.layout.agent_order, &unique)
+            .into_iter()
+            .filter(|id| id != duplicate_agent_id)
+            .collect();
+        let Some(source_index) = order.iter().position(|id| id == source_agent_id) else {
+            return Err(AgentError::new("Unknown source agent order."));
+        };
+        let before_agent_id = order[source_index + 1..]
+            .iter()
+            .find(|id| self.layout.assignment(id).map(str::to_string) == section_id)
+            .cloned();
+        let action = Action::MoveAgent { agent_id: duplicate_agent_id.to_string(), section_id, before_agent_id };
+        let Some(next) = apply(&self.layout, &action, &unique, &mut self.new_id)? else {
+            return Ok((self.snapshot(), false));
+        };
+        self.commit(next)?;
+        Ok((self.snapshot(), true))
+    }
+
+    /// `reconcileAgents(agentIds)`: assignments and order keep only known agents; a `bot-` id of a known agent takes
+    /// that agent's id (unless the agent has its own entry).
+    pub fn reconcile_agents(&mut self, agent_ids: &[String]) -> AgentResult<(Value, bool)> {
+        let known: HashSet<&str> = agent_ids.iter().map(String::as_str).collect();
+        let mut renamed_from: HashMap<String, String> = HashMap::new();
+        for agent_id in agent_ids {
+            let legacy = crate::contracts::legacy_agent_id(agent_id);
+            if legacy != *agent_id {
+                renamed_from.insert(legacy, agent_id.clone());
+            }
+        }
+        let current_id = |agent_id: &str| -> String {
+            if known.contains(agent_id) {
+                agent_id.to_string()
+            } else {
+                renamed_from.get(agent_id).cloned().unwrap_or_else(|| agent_id.to_string())
+            }
+        };
+        let mut agent_assignments = JsObject::new();
+        for (agent_id, section_id) in self.layout.agent_assignments.iter() {
+            let id = current_id(agent_id);
+            if !known.contains(id.as_str()) || (id != *agent_id && self.layout.agent_assignments.contains_key(&id)) {
+                continue;
+            }
+            agent_assignments.insert(id, section_id.clone());
+        }
+        let mut agent_order: Vec<String> = Vec::new();
+        for entry in &self.layout.agent_order {
+            let agent_id = current_id(entry);
+            if known.contains(agent_id.as_str()) && !agent_order.contains(&agent_id) {
+                agent_order.push(agent_id);
+            }
+        }
+        let current = &self.layout;
+        if agent_assignments.len() == current.agent_assignments.len()
+            && agent_assignments.iter().all(|(agent_id, _)| current.agent_assignments.contains_key(agent_id))
+            && agent_order == current.agent_order
+        {
+            return Ok((self.snapshot(), false));
+        }
+        let next = Layout { revision: current.revision + 1.0, agent_assignments, agent_order, ..current.clone() };
+        self.commit(next)?;
+        Ok((self.snapshot(), true))
+    }
+
     /// `#commit`: the file first, then the layout.
     fn commit(&mut self, next: Layout) -> AgentResult<()> {
         files::write_file_atomically(&self.write_path, next.stored_text().as_bytes(), false).map_err(files::io_failure)?;

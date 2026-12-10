@@ -613,7 +613,7 @@ impl AttachmentFiles {
         owner_thread_id: Option<&Option<String>>,
     ) -> FileResult<Vec<Value>> {
         if sources.is_empty() || sources.len() > MAX_ATTACHMENTS {
-            return Err(AgentError::new(text_with("error.backend.attachBetween", &[("limit", Param::from(MAX_ATTACHMENTS))])));
+            return Err(AgentError::new(text_with("error.backend.attachBetween", &[("limit", Param::Number(MAX_ATTACHMENTS as f64))])));
         }
         let mut sized = Vec::new();
         for source in sources {

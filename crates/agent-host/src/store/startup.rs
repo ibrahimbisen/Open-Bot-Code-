@@ -32,7 +32,7 @@ pub(super) fn begin_profile_creation(paths: &StorePaths, agent_id: &str, operati
 
 /// `JSON.parse` of a stored text, in JavaScript's key order.
 fn parse_stored(text: &str) -> AgentResult<Value> {
-    serde_json::from_str::<Value>(text).map(agent::js_value).map_err(|error| AgentError::tagged(error.to_string(), "SyntaxError"))
+    crate::files::js_json_parse(text).map(agent::js_value).map_err(|error| AgentError::tagged(error.to_string(), "SyntaxError"))
 }
 
 fn unreadable_profile_message(field: &str, id: Option<&str>) -> String {
@@ -212,7 +212,7 @@ impl AgentStore {
         let now = now_iso();
         let readable: Vec<Agent> = replayed
             .iter()
-            .filter_map(|text| serde_json::from_str::<Value>(text).ok().map(agent::js_value))
+            .filter_map(|text| crate::files::js_json_parse(text).ok().map(agent::js_value))
             .filter_map(|value| match agent::read_stored_agent(&value, &now) {
                 StoredRead::Read { agent, .. } => Some(agent::normalize_stored_agent(agent)),
                 StoredRead::Unreadable { .. } => None,
@@ -430,7 +430,7 @@ impl AgentStore {
     /// be read.
     pub(super) fn read_duplication_marker(&self, agents: &[Agent], id: &str) -> Option<(String, String)> {
         let contents = fsx::read_text(&self.duplication_marker_path(id)).ok()?;
-        let value: Value = serde_json::from_str(&contents).ok()?;
+        let value: Value = crate::files::js_json_parse(&contents).ok()?;
         let marker = value.as_object()?;
         let operation = marker.get("operationId").and_then(Value::as_str).filter(|operation| c::is_uuid_v4(operation))?;
         let source = match marker.get("sourceAgentId") {
@@ -500,7 +500,7 @@ impl AgentStore {
                 let receipt = db.command_result(&format!("agent-profile:{operation_id}"))?;
                 let listed = AgentRoster::new(db).list_agents()?;
                 let exists = listed.iter().any(|text| {
-                    serde_json::from_str::<Value>(text).ok().and_then(|value| value.get("id").cloned()) == Some(json!(agent_id))
+                    crate::files::js_json_parse(text).ok().and_then(|value| value.get("id").cloned()) == Some(json!(agent_id))
                 });
                 Ok((receipt, exists))
             })?;

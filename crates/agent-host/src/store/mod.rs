@@ -298,6 +298,24 @@ pub struct AgentStore {
     agents: Mutex<Vec<Agent>>,
     /// `#creationQueue`: create, duplicate and `getOrCreate` run one at a time.
     creation: tokio::sync::Mutex<()>,
+    /// `#agentDefaults`: the agent defaults of the app (the core's agent defaults preference); until it is set,
+    /// [`default_agent_defaults`] (`DEFAULT_AGENT_DEFAULTS`, the TypeScript constructor's default).
+    agent_defaults: std::sync::RwLock<Option<AgentDefaultsSource>>,
+}
+
+/// The source of `agentDefaults()`: the `AgentDefaults` JSON now.
+pub type AgentDefaultsSource = Arc<dyn Fn() -> Value + Send + Sync>;
+
+/// `DEFAULT_AGENT_DEFAULTS` (`packages/contracts/src/ipc-agents.ts`).
+pub fn default_agent_defaults() -> Value {
+    json!({
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "quickAcknowledgement": false,
+        "planStartAfterMs": 10_000,
+        "automationRunsPerHour": 30,
+        "commitCoAuthor": true,
+    })
 }
 
 impl AgentStore {
@@ -308,7 +326,19 @@ impl AgentStore {
             ready: std::sync::OnceLock::new(),
             agents: Mutex::new(Vec::new()),
             creation: tokio::sync::Mutex::new(()),
+            agent_defaults: std::sync::RwLock::default(),
         }
+    }
+
+    /// Sets the source of [`AgentStore::agent_defaults`] (the core, from its agent defaults preference).
+    pub fn set_agent_defaults_source(&self, source: AgentDefaultsSource) {
+        *self.agent_defaults.write().unwrap_or_else(PoisonError::into_inner) = Some(source);
+    }
+
+    /// `agentDefaults()`.
+    pub fn agent_defaults(&self) -> Value {
+        let source = self.agent_defaults.read().unwrap_or_else(PoisonError::into_inner).clone();
+        source.map_or_else(default_agent_defaults, |source| source())
     }
 
     /// The store, started: [`AgentStore::initialize`] runs at the first call (on the agent thread) and its outcome
