@@ -44,18 +44,23 @@ Picture rows stay the overlays' (ISLAND-DOCK).
   for an option with no label (macOS: the TS failure text), clicks with Meta (macOS) / Control for a multi-select, and
   the result check ("Native select interaction did not produce the requested selection ..."). It still answers the
   selected values (`{selected}` of the host method). Tests `tests/select_keys.rs` (fixture `29-select.html`) and the
-  older `tests/browser.rs` select case.
+  older `tests/browser.rs` select case. Electron side with the new host binary: `CARGO_TARGET_DIR=<target> vitest run
+  src/main/rust-bridge/browser-{actions,card,secret,views}-chrome.test.ts` 18 pass (4 files).
 - `crate::browser::visible(app)` (WS hidden reload) and `BrowserApp::visible()`.
 - Handoff (2026-12-10, BROWSER-PORT on the new Mac). Done: the stack fix, the select keyboard path, `visible`, the
-  `check:ui` fix of `BrowserLiveView.tsx` (the IME field is the `@codebot/ui` `Textarea`; not committed while the
+  `check:ui` fix of `BrowserLiveView.tsx` (the IME field is the `@codebot/ui` `Textarea` without its typing sound (`data-cuelume-type`),
+  test `live-view-ime.test.tsx` 5 pass; not committed while the
   hook fails on other streams' test files, see integration-health.md). `cargo test -p codebot-browser --offline
-  --no-fail-fast`: 207 pass and 1 fail (the first `select_keys` swap fixture used `onfocus`, which a background
-  headless tab does not fire; now it swaps on `change`): `--test select_keys` 2 pass; `cargo clippy -p codebot-browser
+  --no-fail-fast`: 207 pass and 1 fail (the first `select_keys` fixture replaced the select on `focus` and the
+  replacement never appeared; the cause was not looked into, and TS sends the same CDP calls; the fixture now replaces it
+  on `change`): `--test select_keys` 2 pass; `cargo clippy -p codebot-browser
   --tests --no-deps -- -D warnings` clean. Blocks of the S3 row,
   state for the Tauri app:
   - Sign-in windows: the local sign-in window is for remote servers only (`browser:local-sign-in-open` refuses on the
     local server in Electron too); Tauri has the local server only, so it answers as Electron does. HTTP sign-in is in
-    the app (`tab.httpSignIn`, `browser:http-sign-in-answer`). Nothing open.
+    the app (`tab.httpSignIn`, `browser:http-sign-in-answer`); the host side is tested (`tests/signin.rs`, Basic over
+    HTTP), the app side only for its refusal (`app_chrome`): the app takes HTTPS prompts only, so an app test needs a
+    local HTTPS site (open).
   - DbStores: done for Electron (BR round). The Tauri app has no per-agent profiles or proxies yet (agent browsing is
     not wired), so it does not read the stores; when agent tabs come, build `db_call::stores_over(main_db)` in the core.
   - Team computer proxy: p4-team (the serving end of the computer exit and the mux); not in my scope.
