@@ -477,6 +477,11 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   Read, no bug: the upgrade refusals and their order (426 without the v1 protocol, 401 for a bad or long token, 404)
   match TS (`api_server.rs:494`-`:533` = `team-api-server.ts:715`-`:765`); the tests and the recorder use loopback
   only.
+  06:24: SRV2 `6344d5e8d` adds the agent view for routes (`host/src/api_routes/agent_view.rs`): `level` gives
+  `manage` without the store, `#blockedAgentIds` skips admins, `require_level` answers 404 for `none` and 403 otherwise;
+  all = `team-api-server.ts:2839`-`:2858` and `request-helpers.ts:278`-`:290`. The app's adapter that reads the real
+  levels (`core/src/channels/host/team_routes.rs:78`-`:91`) is uncommitted. `/v1/events` still has no store
+  (`api_events.rs:7`-`:9`), so W-20 stays open for typing and for agent events when they land.
 - W-19 (for SHELL-FEAT; 2026-12-10 04:50, SECURITY, low; read of the uncommitted `tauri-shell/src/features/protocols.rs`):
   the headers match Electron (`Content-Security-Policy: sandbox` for `text/html`, `application/xhtml+xml`,
   `image/svg+xml` as `chat-visual-protocol.ts:37`; `nosniff`; inline `Content-Disposition`; ranges 206/416). One
