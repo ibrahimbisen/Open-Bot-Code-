@@ -97,6 +97,42 @@ fn icu_only_names_and_system_v_rules() {
     }
 }
 
+/// ICU's SystemV zones over their whole history: `tests/fixtures/system-v.json` (`tests/ts/record-system-v.cjs`, Node
+/// 24, ICU 78.3) has every change from 1890 to 2040 to the second, and far years. Standard time before 1902, the 1974
+/// and 1975 dates, and no change V8 does not make (the offset is compared on every day of the range too).
+#[test]
+fn system_v_zones_match_icu_over_their_history() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/system-v.json")).unwrap();
+    let table: Value = serde_json::from_str(&text).unwrap();
+    let (from, to) = (table["from"].as_i64().unwrap(), table["to"].as_i64().unwrap());
+    let zones = table["zones"].as_object().unwrap();
+    assert_eq!(zones.len(), 13);
+    let mut wrong = Vec::new();
+    for (name, entry) in zones {
+        let zone = Zone::resolve(name).unwrap_or_else(|| panic!("{name}"));
+        let minutes = |at: i64| i64::from(zone.offset_seconds(at)) / 60;
+        let changes: Vec<(i64, i64)> =
+            entry["changes"].as_array().unwrap().iter().map(|c| (c[0].as_i64().unwrap(), c[1].as_i64().unwrap())).collect();
+        let v8 = |at: i64| changes.iter().take_while(|(when, _)| *when <= at).last().map_or(entry["start"].as_i64().unwrap(), |c| c.1);
+        let mut probes: Vec<i64> = (0..).map(|day| from + day * 86_400_000).take_while(|t| *t <= to).collect();
+        for (when, _) in &changes {
+            probes.extend([when - 1000, *when]);
+        }
+        for at in probes {
+            if minutes(at) != v8(at) {
+                wrong.push(format!("{name} at {}: {} (V8 {})", to_iso(at), minutes(at), v8(at)));
+            }
+        }
+        for far in entry["far"].as_array().unwrap() {
+            let (at, want) = (far[0].as_i64().unwrap(), far[1].as_i64().unwrap());
+            if minutes(at) != want {
+                wrong.push(format!("{name} at {at}: {} (V8 {want})", minutes(at)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ from V8:\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+}
+
 /// The schedule follows the current rules: Casablanca stays on +00 after Ramadan 2026 and Vancouver keeps -07 (tzdata
 /// 2026a and later), where chrono-tz 0.10.4 gave +01 and -08.
 #[test]

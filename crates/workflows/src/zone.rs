@@ -9,8 +9,9 @@
 //! on Windows, so they stay as current as the operating system. The chrono-tz rules this crate used before were compiled
 //! in and went stale (tzdata 2025b: Casablanca, Vancouver, Edmonton, Winnipeg and Chisinau came out an hour off in
 //! 2026). A listed name the database does not know is looked up again by the name ICU resolves it to (`ACT` is
-//! `Australia/Darwin`). The `SystemV/` zones are not in tzdata: they get ICU's rule (daylight time from the last Sunday
-//! of April to the last Sunday of October at 02:00, the rule ICU uses from 1976 on).
+//! `Australia/Darwin`). The `SystemV/` zones are not in tzdata: they get ICU's rules (the old tzdata `systemv` file:
+//! daylight time from the last Sunday of April to the last Sunday of October at 02:00, with 1974 and 1975 apart, from
+//! ICU's first stored change in 1902 on; standard time before it). See [`system_v_zone`].
 //!
 //! jiff covers the years -9999 to 9999; a JS `Date` reaches ±275,760. Past jiff's range an instant is moved by whole
 //! 400-year Gregorian cycles (the calendar and the tzdata rules for the far future repeat with that period; the far
@@ -34,7 +35,7 @@ pub const MAX_DATE_MS: i64 = 8_640_000_000_000_000;
 /// docs/rust-migration/status/qa-workflows-team-services.md, notes from REV-WT).
 const REFUSED: &[&str] = &["factory"];
 
-/// The `SystemV/` zones of ICU as POSIX TZ rules.
+/// The `SystemV/` zones of ICU as POSIX TZ rules (for the zones with daylight time: the rule from 1976 on).
 const SYSTEM_V: &[(&str, &str)] = &[
     ("systemv/ast4", "AST4"),
     ("systemv/ast4adt", "AST4ADT,M4.5.0,M10.5.0"),
@@ -121,7 +122,7 @@ impl Zone {
         let key = name.to_ascii_lowercase();
         let (spelled, canonical) = *names().get(&key)?;
         if let Some((_, rule)) = SYSTEM_V.iter().find(|(id, _)| *id == key) {
-            return Some(Zone { tz: TimeZone::posix(rule).ok()? });
+            return Some(Zone { tz: system_v_zone(spelled, rule)? });
         }
         if canonical.eq_ignore_ascii_case("utc") {
             return Some(Zone::utc());
@@ -178,6 +179,91 @@ impl Zone {
             None => local_ms - i64::from(self.offset_seconds(local_ms)) * 1000,
         }
     }
+}
+
+/// A `SystemV/` zone as ICU has it (ICU 78, the old tzdata `systemv` file):
+///
+/// ```text
+/// Rule SystemV min  1973 - Apr lastSun 2:00 1:00 D
+/// Rule SystemV min  1973 - Oct lastSun 2:00 0    S
+/// Rule SystemV 1974 only - Jan 6       2:00 1:00 D
+/// Rule SystemV 1974 only - Nov lastSun 2:00 0    S
+/// Rule SystemV 1975 only - Feb 23      2:00 1:00 D
+/// Rule SystemV 1975 only - Oct lastSun 2:00 0    S
+/// Rule SystemV 1976 max  - Apr lastSun 2:00 1:00 D
+/// Rule SystemV 1976 max  - Oct lastSun 2:00 0    S
+/// ```
+///
+/// ICU stores the changes from 1902-04-27 (the first after the 32-bit limit of 1901-12-13) and gives standard time
+/// before the first one. A POSIX rule alone would put daylight time into every summer and miss 1974 and 1975, so the
+/// zones with daylight time are built as TZif data: the changes of 1902 to 1975, then the POSIX rule (`rule`).
+fn system_v_zone(name: &str, rule: &str) -> Option<TimeZone> {
+    let Some((head, _)) = rule.split_once(',') else { return TimeZone::posix(rule).ok() };
+    // `EST5EDT`: standard name, hours west of UTC, daylight name (one hour ahead).
+    let digits = head.find(|c: char| c.is_ascii_digit())?;
+    let after = head[digits..].find(|c: char| !c.is_ascii_digit())? + digits;
+    let (standard_name, daylight_name) = (&head[..digits], &head[after..]);
+    let standard: i32 = -head[digits..after].parse::<i32>().ok()? * 3600;
+    let daylight = standard + 3600;
+    let mut changes: Vec<(i64, u8)> = Vec::new();
+    for year in 1902..=1975 {
+        let (start, end) = match year {
+            1974 => ((1, 6), (11, last_sunday(1974, 11))),
+            1975 => ((2, 23), (10, last_sunday(1975, 10))),
+            _ => ((4, last_sunday(year, 4)), (10, last_sunday(year, 10))),
+        };
+        // 02:00 local time: standard time at the start, daylight time at the end.
+        changes.push((days_from_civil(year, start.0, start.1) * 86_400 + 7200 - i64::from(standard), 1));
+        changes.push((days_from_civil(year, end.0, end.1) * 86_400 + 7200 - i64::from(daylight), 0));
+    }
+    let designations = format!("{standard_name}\0{daylight_name}\0").into_bytes();
+    let types = [(standard, 0u8, 0u8), (daylight, 1, (standard_name.len() + 1) as u8)];
+    let block = |wide: bool| {
+        let mut out = Vec::new();
+        out.extend_from_slice(b"TZif2");
+        out.extend_from_slice(&[0; 15]);
+        // isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt
+        for count in [0, 0, 0, changes.len(), types.len(), designations.len()] {
+            out.extend_from_slice(&(count as u32).to_be_bytes());
+        }
+        for (at, _) in &changes {
+            if wide {
+                out.extend_from_slice(&at.to_be_bytes());
+            } else {
+                out.extend_from_slice(&(*at as i32).to_be_bytes());
+            }
+        }
+        out.extend(changes.iter().map(|(_, kind)| *kind));
+        for (offset, is_dst, index) in types {
+            out.extend_from_slice(&offset.to_be_bytes());
+            out.extend_from_slice(&[is_dst, index]);
+        }
+        out.extend_from_slice(&designations);
+        out
+    };
+    let mut data = block(false);
+    data.extend(block(true));
+    data.extend_from_slice(format!("\n{rule}\n").as_bytes());
+    TimeZone::tzif(name, &data).ok()
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The day of the month of the last Sunday of `month` (1 to 12).
+fn last_sunday(year: i64, month: i64) -> i64 {
+    let next = if month == 12 { days_from_civil(year + 1, 1, 1) } else { days_from_civil(year, month + 1, 1) };
+    let last = next - 1;
+    // 1970-01-01 was a Thursday (Sunday = 0).
+    let weekday = (last + 4).rem_euclid(7);
+    let (_, _, day) = civil_from_days(last - weekday);
+    day
 }
 
 /// `ms` moved by whole 400-year cycles into the range jiff covers, and the amount it was moved by (add it back).
@@ -248,6 +334,46 @@ mod tests {
         let system_v = Zone::resolve("SystemV/EST5EDT").unwrap();
         assert_eq!(system_v.offset_seconds(1_776_686_400_000), -5 * 3600);
         assert_eq!(system_v.offset_seconds(1_782_907_200_000), -4 * 3600);
+    }
+
+    /// ICU's SystemV history (values printed by Node 24, ICU 78.3): standard time before 1902-04-27T07:00Z, the 1974
+    /// and 1975 dates, and the same rule in every year after.
+    #[test]
+    fn system_v_history_like_icu() {
+        let at = |text: &str| text.parse::<Timestamp>().unwrap().as_millisecond();
+        let est = Zone::resolve("SystemV/EST5EDT").unwrap();
+        let cases = [
+            ("1901-07-01T12:00:00Z", -300),
+            ("1902-04-27T06:59:59Z", -300),
+            ("1902-04-27T07:00:00Z", -240),
+            ("1902-10-26T05:59:59Z", -240),
+            ("1902-10-26T06:00:00Z", -300),
+            ("1974-01-06T06:59:59Z", -300),
+            ("1974-01-06T07:00:00Z", -240),
+            ("1974-11-24T05:59:59Z", -240),
+            ("1974-11-24T06:00:00Z", -300),
+            ("1975-02-23T07:00:00Z", -240),
+            ("1975-10-26T06:00:00Z", -300),
+            ("1976-04-25T06:59:59Z", -300),
+            ("1976-04-25T07:00:00Z", -240),
+            ("2026-07-01T12:00:00Z", -240),
+            ("-000100-06-01T12:00:00Z", -300),
+        ];
+        for (text, minutes) in cases {
+            assert_eq!(est.offset_seconds(at(text)), minutes * 60, "{text}");
+        }
+        let pst = Zone::resolve("systemv/pst8pdt").unwrap();
+        assert_eq!(pst.offset_seconds(at("1902-04-27T10:00:00Z")), -7 * 3600);
+        assert_eq!(pst.offset_seconds(at("1902-04-27T09:59:59Z")), -8 * 3600);
+        // Far past (moved by 400-year cycles into jiff's range): standard time; far future: the rule.
+        assert_eq!(est.offset_seconds(-8_639_000_000_000_000), -5 * 3600);
+        assert_eq!(est.offset_seconds(8_634_000_000_000_000), -4 * 3600);
+        // A summer wall time before 1902 is standard time both ways.
+        let local = est.local_ms(at("1850-07-01T17:00:00Z"));
+        assert_eq!(est.utc_from_local(local), at("1850-07-01T17:00:00Z"));
+        assert_eq!(days_from_civil(1902, 4, 27) * DAY_MS, at("1902-04-27T00:00:00Z"));
+        assert_eq!(days_from_civil(2000, 2, 29) * DAY_MS, at("2000-02-29T00:00:00Z"));
+        assert_eq!((last_sunday(1974, 11), last_sunday(1975, 10), last_sunday(2026, 12)), (24, 26, 27));
     }
 
     #[test]

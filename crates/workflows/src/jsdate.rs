@@ -113,7 +113,10 @@ struct Scanner {
 
 impl Scanner {
     fn new(text: &str) -> Scanner {
-        let mut s = Scanner { text: text.encode_utf16().collect(), pos: 0, peeked: Tok::End };
+        // V8's `InputReader` marks the end of the input with the character 0, so a NUL ends the text: everything after
+        // it is never read (`Date.parse("2026-12-09T10:00:00Z\0junk")` is a date; `Date.parse("\0x")` is NaN).
+        let text = text.encode_utf16().take_while(|unit| *unit != 0).collect();
+        let mut s = Scanner { text, pos: 0, peeked: Tok::End };
         s.peeked = s.scan();
         s
     }
@@ -640,6 +643,23 @@ mod tests {
         assert_eq!(parse_in("2026-12-08T10:00:00Z ", &new_york), None);
         assert_eq!(parse_in("+002026-12-08T10:00:00Z", &new_york), Some(1_796_724_000_000));
         assert_eq!(parse("Tue, 08 Dec 2026 10:00:00 GMT"), Some(1_796_724_000_000.0));
+    }
+
+    /// V8 reads up to the first NUL (its input reader uses 0 as the end mark). Values printed by Node 24 (V8 13.6).
+    #[test]
+    fn a_nul_ends_the_text() {
+        let new_york = Rules::resolve("America/New_York").unwrap();
+        assert_eq!(parse("2026-12-09T10:00:00Z\0"), Some(1_796_810_400_000.0));
+        assert_eq!(parse("2026-12-09T10:00:00Z\0\0"), Some(1_796_810_400_000.0));
+        assert_eq!(parse("2026-12-09T10:00:00+01:00\0"), Some(1_796_806_800_000.0));
+        assert_eq!(parse("2026-12-09\0xyz"), Some(1_796_774_400_000.0));
+        assert_eq!(parse("Tue, 09 Dec 2026 10:00:00 GMT\0x"), Some(1_796_810_400_000.0));
+        assert_eq!(parse("2026-12-09T10:00:00.5\0Z"), Some(1_796_810_400_500.0));
+        // Cut at the NUL, the zone after it is not read: local time.
+        assert_eq!(parse_in("2026-12-09T10:00:00\0Z", &new_york), Some(1_796_828_400_000));
+        assert_eq!(parse_in("Dec 9 2026 10:00\0+0500", &new_york), Some(1_796_828_400_000));
+        assert!(parse("\0").is_none());
+        assert!(parse("\0Dec 9 2026").is_none());
     }
 
     #[test]
