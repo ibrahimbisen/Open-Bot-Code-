@@ -46,12 +46,12 @@ mod routes;
 // The deep links that go to a service of the core (Slack and Discord installs).
 mod service_links;
 mod shell;
+// The hidden page of the team WebRTC transport and its two commands (off unless CODEBOT_RUST_TEAM_WEBRTC=1).
+mod team_webrtc;
 // TAURI-COMPAT's test hooks for the screen walk in the shell: test drags, the appearance and the test colour.
 mod test_compat;
 mod test_input;
 mod test_render;
-// The hidden page of the team WebRTC transport and its two commands (off unless CODEBOT_RUST_TEAM_WEBRTC=1).
-mod team_webrtc;
 mod update;
 mod velm;
 mod velm_save;
@@ -528,7 +528,7 @@ fn main() {
             migration::migration_renderer_backdrop,
             migration::migration_renderer_seeded,
             browser::browser_frames
-        ]))
+        ])))
         .build(context)
         .expect("error while building the Tauri shell");
     // Test mode: no Dock icon from the first moment. Set before `run`, so the event loop has it when macOS finishes
@@ -557,12 +557,12 @@ fn main() {
             overlays::shutdown(handle);
             // The live view stops, the tabs are saved and the agents' browser ends.
             browser::shutdown(handle);
+            // The team WebRTC bridge stops (its hidden page closes).
+            team_webrtc::shutdown(handle);
             if let Some(core) = handle.try_state::<Arc<Core>>() {
                 core.shutdown();
             }
             // The window place, and the relaunch that a second launch during the quit asked for.
-            // The team WebRTC bridge stops (its hidden page closes).
-            team_webrtc::shutdown(handle);
             features::lifecycle::on_exit(handle);
         }
         // The Dock icon (Electron `activate`): the main window comes back.
