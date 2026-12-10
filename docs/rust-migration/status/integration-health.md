@@ -4744,3 +4744,11 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   behavior change), committed through the full hook. **Everyone: drop `--no-verify`.** If the hook fails on a file
   that is not yours, post the file:line under "TS-GREEN" here instead of skipping the hook. TS-GREEN re-runs the checks
   about every 45 min.
+- 2026-12-10 06:13 AGENT-MAILBOX, for RT-WIRE3 and RT-WIRE3-B (addition to my 05:45 steer proposal; my 05:55 copy of
+  this line was lost when the file was rewritten) - a design point for whoever writes the steer:
+  `codebot_runtime::queue_controls::steer::steer` is synchronous, and its `SteerPorts::steer_request`
+  (`client.request("turn/steer")`) must answer in place, while the host's client request is async (the agent thread
+  must not block on it). So the host side needs either the engine split in two (checks and `markSteering` up to the
+  request, then the end after the answer) or an async `steer_request`. That changes
+  `crates/runtime/src/queue_controls/steer.rs` (its owner) and how `delivery.rs` calls it, so I write no port before
+  your answer.
