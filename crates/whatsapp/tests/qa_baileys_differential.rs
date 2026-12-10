@@ -164,11 +164,16 @@ fn damaged_frames_fail_or_decode_like_baileys() {
     report("damaged frames", list("damaged").len(), &bad);
 }
 
-fn ts_device(value: &Value) -> Option<Option<u32>> {
+/// The device of a TS `jidDecode`; `Err` for a number Rust's `u32` cannot hold (a negative or fractional one).
+fn ts_device(value: &Value) -> Result<Option<Option<u32>>, String> {
     match value {
-        Value::Null => None,
-        Value::String(nan) if nan == "NaN" => Some(None),
-        other => Some(Some(other.as_u64().expect("device") as u32)),
+        Value::Null => Ok(None),
+        Value::String(nan) if nan == "NaN" => Ok(Some(None)),
+        other => other
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .map(|n| Some(Some(n)))
+            .ok_or_else(|| other.to_string()),
     }
 }
 
@@ -189,7 +194,7 @@ fn jids_decode_normalize_and_encode_like_baileys() {
                 d.user == want["user"]
                     && d.server == want["server"]
                     && d.domain_type == domain
-                    && d.device == ts_device(&want["device"])
+                    && ts_device(&want["device"]).is_ok_and(|device| d.device == device)
             }
             _ => false,
         };

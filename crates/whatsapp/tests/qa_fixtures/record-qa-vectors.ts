@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import {
   type BinaryNode,
-  DOUBLE_BYTE_TOKENS,
   decodeBinaryNode,
   encodeBinaryNode,
   encryptedStream,
@@ -19,9 +18,9 @@ import {
   jidEncode,
   jidNormalizedUser,
   proto,
-  SINGLE_BYTE_TOKENS,
   unpadRandomMax16,
 } from "../../../../packages/whatsapp/vendor/baileys/src/index";
+import { DOUBLE_BYTE_TOKENS, SINGLE_BYTE_TOKENS } from "../../../../packages/whatsapp/vendor/baileys/src/WABinary/constants";
 import {
   maskedNumber,
   userPart,
