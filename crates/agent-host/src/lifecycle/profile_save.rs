@@ -37,8 +37,8 @@ fn text<'a>(value: &'a Map<String, Value>, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-/// `isBoundedProfileDraft(value) && name.trim() && description.trim()` (`isAgentProfileDraft`).
-fn is_agent_profile_draft(value: Option<&Value>) -> bool {
+/// `isBoundedProfileDraft(value)`.
+pub(crate) fn is_bounded_profile_draft(value: Option<&Value>) -> bool {
     let Some(draft) = value.and_then(Value::as_object) else { return false };
     let hue = draft.get("avatarHue");
     let section = draft.get("sectionId");
@@ -48,8 +48,20 @@ fn is_agent_profile_draft(value: Option<&Value>) -> bool {
         && is_avatar_seed(draft.get("avatarSeed"))
         && (hue == Some(&Value::Null) || is_avatar_hue(hue))
         && (section == Some(&Value::Null) || is_identifier(section))
+}
+
+/// `isBoundedProfileDraft(value) && name.trim() && description.trim()` (`isAgentProfileDraft`).
+fn is_agent_profile_draft(value: Option<&Value>) -> bool {
+    let Some(draft) = value.and_then(Value::as_object) else { return false };
+    is_bounded_profile_draft(value)
         && !js_trim(text(draft, "name")).is_empty()
         && !js_trim(text(draft, "description")).is_empty()
+}
+
+/// `decodeAgentProfileDraft(value)` of an unchecked value: `None` when `isAgentProfileDraft` fails.
+pub(crate) fn decode_profile_draft(value: &Map<String, Value>) -> Option<Map<String, Value>> {
+    let value = Value::Object(value.clone());
+    is_agent_profile_draft(Some(&value)).then(|| decode_draft(value.as_object().unwrap_or(&Map::new())))
 }
 
 /// `decodeAgentProfileDraft(value)` of a checked draft: the texts trimmed, the keys in the contract's order.
