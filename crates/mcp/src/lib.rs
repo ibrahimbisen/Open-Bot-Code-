@@ -12,12 +12,28 @@
 use std::future::Future;
 use std::pin::Pin;
 
-// Written but not yet compile-checked (gated off at the pause; add back one by one with `cargo check`):
-// `schema`, `sse`, `client`, `stdio`, `http`, `net`.
+// AGENT-ATTN: modules not yet clean behind the off-by-default feature `mcp-wip` (each loses its cfg once it compiles
+// without warnings).
+#[cfg(feature = "mcp-wip")]
+pub mod client;
 pub mod fetch;
+#[cfg(feature = "mcp-wip")]
+pub mod http;
 pub mod js;
+#[cfg(feature = "mcp-wip")]
+pub mod net;
+#[cfg(feature = "mcp-wip")]
+pub mod probe;
 pub mod redaction;
+#[cfg(feature = "mcp-wip")]
+pub mod schema;
 pub mod shapes;
+#[cfg(feature = "mcp-wip")]
+pub mod sse;
+#[cfg(feature = "mcp-wip")]
+pub mod stdio;
+#[cfg(feature = "mcp-wip")]
+pub mod store;
 pub mod texts;
 
 /// A boxed future that can move between threads.
