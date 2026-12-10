@@ -1,0 +1,3571 @@
+{
+ "steps": [
+  {
+   "kind": "clock",
+   "now": "2026-06-01T10:00:00.000Z"
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, 'Do it.', 1, 'UTC', '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z', 0)",
+   "params": [
+    "r1",
+    "a1",
+    "Morning report"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, 'Do it.', 1, 'UTC', '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z', 0)",
+   "params": [
+    "r2",
+    "a1",
+    "Evening; report"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, 'Do it.', 1, 'UTC', '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z', 0)",
+   "params": [
+    "r3",
+    "a2",
+    "Weekly"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_messaging_connections (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)\n     VALUES (?, ?, ?, ?, ?, ?, ?)",
+   "params": [
+    "c-slack",
+    "slack",
+    "ws-c-slack",
+    "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+    1,
+    "2026-05-01T00:00:00.000Z",
+    "2026-05-01T00:00:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_messaging_connections (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)\n     VALUES (?, ?, ?, ?, ?, ?, ?)",
+   "params": [
+    "c-discord",
+    "discord",
+    "ws-c-discord",
+    "Guild",
+    1,
+    "2026-05-02T00:00:00.000Z",
+    "2026-05-02T00:00:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_messaging_connections (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)\n     VALUES (?, ?, ?, ?, ?, ?, ?)",
+   "params": [
+    "c-off",
+    "telegram",
+    "ws-c-off",
+    "Off bot",
+    0,
+    "2026-05-03T00:00:00.000Z",
+    "2026-05-03T00:00:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_messaging_connections (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)\n     VALUES (?, ?, ?, ?, ?, ?, ?)",
+   "params": [
+    "c-matrix",
+    "matrix",
+    "ws-c-matrix",
+    "Other platform",
+    1,
+    "2026-05-04T00:00:00.000Z",
+    "2026-05-04T00:00:00.000Z"
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "local"
+   },
+   "result": [
+    {
+     "connectionId": "c-slack",
+     "platform": "slack",
+     "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+     "places": [],
+     "placesFailed": true
+    },
+    {
+     "connectionId": "c-discord",
+     "platform": "discord",
+     "connectionName": "Guild",
+     "places": [],
+     "placesFailed": true
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {},
+   "error": {
+    "message": "serverId is required.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": [],
+   "error": {
+    "message": "Invalid agent request.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": " "
+   },
+   "error": {
+    "message": "serverId is required.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "error": {
+    "message": "serverId is too long.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": ""
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a2",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "This routine no longer exists.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r-missing"
+    }
+   },
+   "error": {
+    "message": "This routine no longer exists.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "result": null,
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result destination.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-slack",
+      "placeId": "p1"
+     }
+    }
+   },
+   "error": {
+    "message": "Invalid routine result destination.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-slack",
+      "placeId": "p1",
+      "placeName": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+     }
+    }
+   },
+   "error": {
+    "message": "Invalid routine result destination.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-off",
+      "placeId": "p1",
+      "placeName": "x"
+     }
+    }
+   },
+   "error": {
+    "message": "This messaging connection is off or removed. Choose another place.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-gone",
+      "placeId": "p1",
+      "placeName": "x"
+     }
+    }
+   },
+   "error": {
+    "message": "This messaging connection is off or removed. Choose another place.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a2",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-slack",
+      "placeId": "p1",
+      "placeName": "x"
+     }
+    }
+   },
+   "error": {
+    "message": "This routine no longer exists.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1"
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a2",
+    "routineId": "r1"
+   },
+   "error": {
+    "message": "This routine no longer exists.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1",
+    "routineId": "r1"
+   },
+   "result": [],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:resend",
+   "payload": {
+    "agentId": "a1"
+   },
+   "error": {
+    "message": "Invalid routine result delivery.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:resend",
+   "payload": {
+    "agentId": "a1",
+    "runId": "run-missing"
+   },
+   "error": {
+    "message": "This run has no answer to send again.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "remote",
+   "remote": {
+    "capabilities": {
+     "srv-new": [
+      "routine-results-v1"
+     ],
+     "srv-old": [
+      "projects-v1"
+     ]
+    },
+    "answers": [
+     {
+      "connections": [
+       {
+        "connectionId": "c1",
+        "platform": "slack",
+        "connectionName": "Acme",
+        "places": [
+         {
+          "id": "P1",
+          "name": "#a"
+         }
+        ],
+        "placesFailed": false,
+        "more": 1
+       }
+      ],
+      "extra": true
+     },
+     {
+      "connections": [
+       {
+        "connectionId": "c1",
+        "platform": "matrix",
+        "connectionName": "M",
+        "places": [],
+        "placesFailed": false
+       }
+      ]
+     },
+     {
+      "connections": "none"
+     },
+     {
+      "destination": null
+     },
+     {
+      "destination": {
+       "connectionId": "c1",
+       "platform": "discord",
+       "connectionName": "G",
+       "placeId": "D1",
+       "placeName": "news"
+      }
+     },
+     {},
+     [],
+     {
+      "destination": {
+       "connectionId": "c1",
+       "platform": "slack",
+       "connectionName": "G",
+       "placeId": "",
+       "placeName": "x"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "srv-old"
+   },
+   "error": {
+    "message": "Routine destinations are not supported by this connection.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "Local"
+   },
+   "error": {
+    "message": "Routine destinations are not supported by this connection.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "ignored": true
+    }
+   },
+   "result": [
+    {
+     "connectionId": "c1",
+     "platform": "slack",
+     "connectionName": "Acme",
+     "places": [
+      {
+       "id": "P1",
+       "name": "#a"
+      }
+     ],
+     "placesFailed": false,
+     "more": 1
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/options",
+     "method": "POST",
+     "body": {}
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "srv-new"
+   },
+   "error": {
+    "message": "The host returned data that this app could not safely use.",
+    "reference": "code/protocol_error"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/options",
+     "method": "POST",
+     "body": {}
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "srv-new"
+   },
+   "error": {
+    "message": "The host returned data that this app could not safely use.",
+    "reference": "code/protocol_error"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/options",
+     "method": "POST",
+     "body": {}
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "srv-old",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "Routine destinations are not supported by this connection.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r-remote",
+     "extra": 1
+    }
+   },
+   "result": null,
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/destination",
+     "method": "POST",
+     "body": {
+      "agentId": "a1",
+      "routineId": "r-remote"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r-remote",
+     "destination": {
+      "connectionId": "c1",
+      "placeId": "D1",
+      "placeName": "news",
+      "x": 1
+     }
+    }
+   },
+   "result": {
+    "connectionId": "c1",
+    "platform": "discord",
+    "connectionName": "G",
+    "placeId": "D1",
+    "placeName": "news"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/destination/update",
+     "method": "POST",
+     "body": {
+      "agentId": "a1",
+      "routineId": "r-remote",
+      "destination": {
+       "connectionId": "c1",
+       "placeId": "D1",
+       "placeName": "news"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "The host returned data that this app could not safely use.",
+    "reference": "code/protocol_error"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/destination",
+     "method": "POST",
+     "body": {
+      "agentId": "a1",
+      "routineId": "r1"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": null
+    }
+   },
+   "error": {
+    "message": "The host returned data that this app could not safely use.",
+    "reference": "code/protocol_error"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/destination/update",
+     "method": "POST",
+     "body": {
+      "agentId": "a1",
+      "routineId": "r1",
+      "destination": null
+     }
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "The host returned data that this app could not safely use.",
+    "reference": "code/protocol_error"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": [
+    {
+     "serverId": "srv-new",
+     "path": "/v1/admin/routine-results/destination",
+     "method": "POST",
+     "body": {
+      "agentId": "a1",
+      "routineId": "r1"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "serverId": "srv-new",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "error": {
+    "message": "Invalid routine result routine.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T10:01:00.000Z"
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": {
+      "connectionId": "c-slack",
+      "placeId": "C01",
+      "placeName": "#general",
+      "extra": true
+     },
+     "more": 1
+    }
+   },
+   "result": {
+    "connectionId": "c-slack",
+    "platform": "slack",
+    "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+    "placeId": "C01",
+    "placeName": "#general"
+   },
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r2",
+     "destination": {
+      "connectionId": "c-discord",
+      "placeId": "D01",
+      "placeName": "news"
+     }
+    }
+   },
+   "result": {
+    "connectionId": "c-discord",
+    "platform": "discord",
+    "connectionName": "Guild",
+    "placeId": "D01",
+    "placeName": "news"
+   },
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a2",
+     "routineId": "r3",
+     "destination": {
+      "connectionId": "c-slack",
+      "placeId": "C02",
+      "placeName": "#weekly"
+     }
+    }
+   },
+   "result": {
+    "connectionId": "c-slack",
+    "platform": "slack",
+    "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+    "placeId": "C02",
+    "placeName": "#weekly"
+   },
+   "changed": [
+    [
+     "a2"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "result": {
+    "connectionId": "c-slack",
+    "platform": "slack",
+    "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+    "placeId": "C01",
+    "placeName": "#general"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "outbound",
+   "outbound": {
+    "places": {
+     "c-slack": [
+      {
+       "id": "C01",
+       "name": "#general"
+      },
+      {
+       "id": "C02",
+       "name": "#wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+      }
+     ],
+     "c-discord": "fail"
+    },
+    "answers": []
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:options",
+   "payload": {
+    "serverId": "local"
+   },
+   "result": [
+    {
+     "connectionId": "c-slack",
+     "platform": "slack",
+     "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+     "places": [
+      {
+       "id": "C01",
+       "name": "#general"
+      },
+      {
+       "id": "C02",
+       "name": "#wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+      }
+     ],
+     "placesFailed": false
+    },
+    {
+     "connectionId": "c-discord",
+     "platform": "discord",
+     "connectionName": "Guild",
+     "places": [],
+     "placesFailed": true
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "outbound",
+   "outbound": null
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": []
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T11:00:00.000Z"
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-1",
+    "r1",
+    "a1",
+    "2026-06-01T10:30:00.000Z",
+    "r1",
+    "d-1",
+    "succeeded",
+    "2026-06-01T10:30:00.000Z",
+    "2026-06-01T10:30:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-1",
+   "value": {
+    "turnIds": [
+     "t-1a",
+     "t-1b"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-1a",
+   "text": ""
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-1b",
+   "text": "The report is ready."
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-2",
+    "r2",
+    "a1",
+    "2026-06-01T10:31:00.000Z",
+    "r2",
+    "d-2",
+    "succeeded",
+    "2026-06-01T10:31:00.000Z",
+    "2026-06-01T10:31:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-2",
+   "value": {
+    "turnIds": [
+     "t-2"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-2",
+   "text": "  [[no-update]] "
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-3",
+    "r3",
+    "a2",
+    "2026-06-01T10:32:00.000Z",
+    "r3",
+    "d-3",
+    "succeeded",
+    "2026-06-01T10:32:00.000Z",
+    "2026-06-01T10:32:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-3",
+   "value": {
+    "turnIds": [
+     "t-3"
+    ],
+    "waiting": true
+   }
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-4",
+    "r1",
+    "a1",
+    "2026-06-01T10:33:00.000Z",
+    "r1",
+    "d-4",
+    "failed",
+    "2026-06-01T10:33:00.000Z",
+    "2026-06-01T10:33:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT OR IGNORE INTO projection_mailbox_messages (message_id, sender_kind, sender_agent_id, text, reply_to_message_id, created_at, message_json, last_event_sequence)\n     VALUES (?, 'user', NULL, 'Run the routine.', NULL, '2026-06-01T00:00:00.000Z', '{}', 0)",
+   "params": [
+    "message-d-4"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_deliveries (delivery_id, message_id, recipient_agent_id, status, turn_id, error, created_at, delivery_json, last_event_sequence)\n     VALUES (?, ?, ?, ?, NULL, NULL, '2026-06-01T00:00:00.000Z', '{}', 0)",
+   "params": [
+    "d-4",
+    "message-d-4",
+    "a1",
+    "completed"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-4",
+   "value": {
+    "turnIds": [
+     "t-4"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-4",
+   "text": "[SILENT]"
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-5",
+    "r1",
+    "a1",
+    "2026-06-01T10:34:00.000Z",
+    "r1",
+    "d-5",
+    "failed",
+    "2026-06-01T10:34:00.000Z",
+    "2026-06-01T10:34:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT OR IGNORE INTO projection_mailbox_messages (message_id, sender_kind, sender_agent_id, text, reply_to_message_id, created_at, message_json, last_event_sequence)\n     VALUES (?, 'user', NULL, 'Run the routine.', NULL, '2026-06-01T00:00:00.000Z', '{}', 0)",
+   "params": [
+    "message-d-5"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_deliveries (delivery_id, message_id, recipient_agent_id, status, turn_id, error, created_at, delivery_json, last_event_sequence)\n     VALUES (?, ?, ?, ?, NULL, NULL, '2026-06-01T00:00:00.000Z', '{}', 0)",
+   "params": [
+    "d-5",
+    "message-d-5",
+    "a1",
+    "failed"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-6",
+    "r1",
+    "a1",
+    "2026-06-01T10:35:00.000Z",
+    "r1",
+    null,
+    "running",
+    "2026-06-01T10:35:00.000Z",
+    "2026-06-01T10:35:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-7",
+    "r1",
+    "a1",
+    "2026-05-20T10:00:00.000Z",
+    "r1",
+    null,
+    "succeeded",
+    "2026-05-20T10:00:00.000Z",
+    "2026-05-20T10:00:00.000Z"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-8",
+    "r1",
+    "a1",
+    "2026-06-01T10:36:00.000Z",
+    "r1",
+    null,
+    "succeeded",
+    "2026-06-01T10:36:00.000Z",
+    "2026-06-01T10:36:00.000Z"
+   ]
+  },
+  {
+   "kind": "sweep",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "pending",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": "2026-06-01T11:01:00.000Z",
+      "expires_at": "2026-06-02T11:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1",
+    "routineId": "r1"
+   },
+   "result": [
+    {
+     "runId": "run-1",
+     "status": "pending",
+     "reason": null,
+     "attempts": 1,
+     "destination": {
+      "connectionId": "c-slack",
+      "platform": "slack",
+      "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "placeId": "C01",
+      "placeName": "#general"
+     },
+     "updatedAt": "2026-06-01T11:00:00.000Z",
+     "sentAt": null
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1",
+    "routineId": "r2"
+   },
+   "result": [],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T11:02:00.000Z"
+  },
+  {
+   "kind": "sweep",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "pending",
+      "reason": null,
+      "attempts": 2,
+      "next_attempt_at": "2026-06-01T11:04:00.000Z",
+      "expires_at": "2026-06-02T11:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:02:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "outbound",
+   "outbound": {
+    "places": {},
+    "answers": [
+     "not-running",
+     "refused"
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T11:04:00.000Z"
+  },
+  {
+   "kind": "sweep",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [
+    {
+     "connectionId": "c-slack",
+     "placeId": "C01",
+     "markdown": "**Morning report**\n\nThe report is ready."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "pending",
+      "reason": null,
+      "attempts": 3,
+      "next_attempt_at": "2026-06-01T11:08:00.000Z",
+      "expires_at": "2026-06-02T11:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:04:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T11:10:00.000Z"
+  },
+  {
+   "kind": "sweep",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [
+    {
+     "connectionId": "c-slack",
+     "placeId": "C01",
+     "markdown": "**Morning report**\n\nThe report is ready."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "failed",
+      "reason": "refused",
+      "attempts": 4,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:resend",
+   "payload": {
+    "agentId": "a2",
+    "runId": "run-1"
+   },
+   "error": {
+    "message": "This run has no answer to send again.",
+    "reference": null
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:resend",
+   "payload": {
+    "agentId": "a1",
+    "runId": "run-1"
+   },
+   "result": null,
+   "changed": [
+    [
+     "a1"
+    ],
+    [
+     "a1"
+    ]
+   ],
+   "posts": [
+    {
+     "connectionId": "c-slack",
+     "placeId": "C01",
+     "markdown": "**Morning report**\n\nThe report is ready."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1",
+    "routineId": "r1"
+   },
+   "result": [
+    {
+     "runId": "run-1",
+     "status": "sent",
+     "reason": null,
+     "attempts": 1,
+     "destination": {
+      "connectionId": "c-slack",
+      "platform": "slack",
+      "connectionName": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "placeId": "C01",
+      "placeName": "#general"
+     },
+     "updatedAt": "2026-06-01T11:10:00.000Z",
+     "sentAt": "2026-06-01T11:10:00.000Z"
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T12:00:00.000Z"
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-3",
+   "value": {
+    "turnIds": [
+     "t-3"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a2",
+   "turnId": "t-3",
+   "text": "Weekly numbers."
+  },
+  {
+   "kind": "outbound",
+   "outbound": {
+    "places": {},
+    "answers": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "kind": "notice",
+   "event": {
+    "type": "thread-turn-completed",
+    "agentId": "a2"
+   },
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "notice",
+   "event": {
+    "type": "turn-completed",
+    "agentId": "a2",
+    "turnId": "t-3"
+   },
+   "changed": [
+    [
+     "a2"
+    ]
+   ],
+   "posts": [
+    {
+     "connectionId": "c-slack",
+     "placeId": "C02",
+     "markdown": "**Weekly**\n\nWeekly numbers."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T12:10:00.000Z"
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-9",
+    "r2",
+    "a1",
+    "2026-06-01T12:05:00.000Z",
+    "r2",
+    "d-9",
+    "succeeded",
+    "2026-06-01T12:05:00.000Z",
+    "2026-06-01T12:05:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-9",
+   "value": {
+    "turnIds": [
+     "t-9"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-9",
+   "text": "Evening numbers."
+  },
+  {
+   "kind": "sql",
+   "sql": "UPDATE projection_messaging_connections SET enabled = 0 WHERE connection_id = ?",
+   "params": [
+    "c-discord"
+   ]
+  },
+  {
+   "kind": "notice",
+   "event": {
+    "type": "queue-changed",
+    "agentId": "a1"
+   },
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "failed",
+      "reason": "connection-gone",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-01T12:10:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "sql",
+   "sql": "UPDATE projection_messaging_connections SET enabled = 1 WHERE connection_id = ?",
+   "params": [
+    "c-discord"
+   ]
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-10",
+    "r2",
+    "a1",
+    "2026-06-01T12:11:00.000Z",
+    "r2",
+    "d-10",
+    "succeeded",
+    "2026-06-01T12:11:00.000Z",
+    "2026-06-01T12:11:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-10",
+   "value": {
+    "turnIds": [
+     "t-10"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-10",
+   "text": "Late numbers."
+  },
+  {
+   "kind": "outbound",
+   "outbound": {
+    "places": {},
+    "answers": [
+     "die",
+     "posted"
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-01T12:12:00.000Z"
+  },
+  {
+   "kind": "notice",
+   "event": {
+    "type": "routines-changed",
+    "agentId": "a1"
+   },
+   "changed": [],
+   "posts": [
+    {
+     "connectionId": "c-discord",
+     "placeId": "D01",
+     "markdown": "**Evening; report**\n\nLate numbers."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-10",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nLate numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:12:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:12:00.000Z",
+      "updated_at": "2026-06-01T12:12:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "failed",
+      "reason": "connection-gone",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-01T12:10:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-03T12:12:00.000Z"
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:resend",
+   "payload": {
+    "agentId": "a1",
+    "runId": "run-10"
+   },
+   "result": null,
+   "changed": [
+    [
+     "a1"
+    ],
+    [
+     "a1"
+    ]
+   ],
+   "posts": [
+    {
+     "connectionId": "c-discord",
+     "placeId": "D01",
+     "markdown": "**Evening; report**\n\nLate numbers."
+    }
+   ],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-10",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nLate numbers.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T12:12:00.000Z",
+      "sent_at": "2026-06-03T12:12:00.000Z",
+      "created_at": "2026-06-01T12:12:00.000Z",
+      "updated_at": "2026-06-03T12:12:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "failed",
+      "reason": "connection-gone",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-01T12:10:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "clock",
+   "now": "2026-06-03T13:00:00.000Z"
+  },
+  {
+   "kind": "outbound",
+   "outbound": null
+  },
+  {
+   "kind": "sql",
+   "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence)\n     VALUES (?, ?, ?, NULL, 'manual', ?, (SELECT name FROM projection_agent_routines WHERE routine_id = ?), 'Do it.', ?, ?, NULL, ?, ?, 0)",
+   "params": [
+    "run-11",
+    "r1",
+    "a1",
+    "2026-06-03T12:59:00.000Z",
+    "r1",
+    "d-11",
+    "succeeded",
+    "2026-06-03T12:59:00.000Z",
+    "2026-06-03T12:59:00.000Z"
+   ]
+  },
+  {
+   "kind": "turns",
+   "deliveryId": "d-11",
+   "value": {
+    "turnIds": [
+     "t-11"
+    ],
+    "waiting": false
+   }
+  },
+  {
+   "kind": "answer",
+   "agentId": "a1",
+   "turnId": "t-11",
+   "text": "Pending one."
+  },
+  {
+   "kind": "sweep",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-10",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nLate numbers.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T12:12:00.000Z",
+      "sent_at": "2026-06-03T12:12:00.000Z",
+      "created_at": "2026-06-01T12:12:00.000Z",
+      "updated_at": "2026-06-03T12:12:00.000Z"
+     },
+     {
+      "run_id": "run-11",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nPending one.",
+      "status": "pending",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": "2026-06-03T13:01:00.000Z",
+      "expires_at": "2026-06-04T13:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-03T13:00:00.000Z",
+      "updated_at": "2026-06-03T13:00:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "failed",
+      "reason": "connection-gone",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-01T12:10:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:set-destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1",
+     "destination": null
+    }
+   },
+   "result": null,
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-10",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nLate numbers.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T12:12:00.000Z",
+      "sent_at": "2026-06-03T12:12:00.000Z",
+      "created_at": "2026-06-01T12:12:00.000Z",
+      "updated_at": "2026-06-03T12:12:00.000Z"
+     },
+     {
+      "run_id": "run-11",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nPending one.",
+      "status": "failed",
+      "reason": "stopped",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T13:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-03T13:00:00.000Z",
+      "updated_at": "2026-06-03T13:00:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "failed",
+      "reason": "connection-gone",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-01T12:10:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:destination",
+   "payload": {
+    "serverId": "local",
+    "payload": {
+     "agentId": "a1",
+     "routineId": "r1"
+    }
+   },
+   "result": null,
+   "changed": [],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "sql",
+   "sql": "UPDATE routine_result_deliveries SET status = 'sending' WHERE run_id = ?",
+   "params": [
+    "run-9"
+   ]
+  },
+  {
+   "kind": "restart"
+  },
+  {
+   "kind": "recover",
+   "changed": [
+    [
+     "a1"
+    ]
+   ],
+   "posts": [],
+   "requests": []
+  },
+  {
+   "kind": "dump",
+   "tables": {
+    "routine_result_destinations": [
+     {
+      "routine_id": "r2",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     },
+     {
+      "routine_id": "r3",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "updated_at": "2026-06-01T10:01:00.000Z"
+     }
+    ],
+    "routine_result_deliveries": [
+     {
+      "run_id": "run-1",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nThe report is ready.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T11:10:00.000Z",
+      "sent_at": "2026-06-01T11:10:00.000Z",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:10:00.000Z"
+     },
+     {
+      "run_id": "run-10",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nLate numbers.",
+      "status": "sent",
+      "reason": null,
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T12:12:00.000Z",
+      "sent_at": "2026-06-03T12:12:00.000Z",
+      "created_at": "2026-06-01T12:12:00.000Z",
+      "updated_at": "2026-06-03T12:12:00.000Z"
+     },
+     {
+      "run_id": "run-11",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": "**Morning report**\n\nPending one.",
+      "status": "failed",
+      "reason": "stopped",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-04T13:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-03T13:00:00.000Z",
+      "updated_at": "2026-06-03T13:00:00.000Z"
+     },
+     {
+      "run_id": "run-2",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-3",
+      "routine_id": "r3",
+      "agent_id": "a2",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C02",
+      "place_name": "#weekly",
+      "text": "**Weekly**\n\nWeekly numbers.",
+      "status": "uncertain",
+      "reason": "send-failed",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:00:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:00:00.000Z",
+      "updated_at": "2026-06-01T12:00:00.000Z"
+     },
+     {
+      "run_id": "run-4",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-8",
+      "routine_id": "r1",
+      "agent_id": "a1",
+      "connection_id": "c-slack",
+      "platform": "slack",
+      "connection_name": "Acmes 🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+      "place_id": "C01",
+      "place_name": "#general",
+      "text": null,
+      "status": "quiet",
+      "reason": null,
+      "attempts": 0,
+      "next_attempt_at": null,
+      "expires_at": null,
+      "sent_at": null,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z"
+     },
+     {
+      "run_id": "run-9",
+      "routine_id": "r2",
+      "agent_id": "a1",
+      "connection_id": "c-discord",
+      "platform": "discord",
+      "connection_name": "Guild",
+      "place_id": "D01",
+      "place_name": "news",
+      "text": "**Evening; report**\n\nEvening numbers.",
+      "status": "uncertain",
+      "reason": "restart",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "expires_at": "2026-06-02T12:10:00.000Z",
+      "sent_at": null,
+      "created_at": "2026-06-01T12:10:00.000Z",
+      "updated_at": "2026-06-03T13:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "kind": "call",
+   "channel": "routine-results:deliveries",
+   "payload": {
+    "agentId": "a1",
+    "routineId": "r2"
+   },
+   "result": [
+    {
+     "runId": "run-10",
+     "status": "sent",
+     "reason": null,
+     "attempts": 1,
+     "destination": {
+      "connectionId": "c-discord",
+      "platform": "discord",
+      "connectionName": "Guild",
+      "placeId": "D01",
+      "placeName": "news"
+     },
+     "updatedAt": "2026-06-03T12:12:00.000Z",
+     "sentAt": "2026-06-03T12:12:00.000Z"
+    },
+    {
+     "runId": "run-9",
+     "status": "uncertain",
+     "reason": "restart",
+     "attempts": 1,
+     "destination": {
+      "connectionId": "c-discord",
+      "platform": "discord",
+      "connectionName": "Guild",
+      "placeId": "D01",
+      "placeName": "news"
+     },
+     "updatedAt": "2026-06-03T13:00:00.000Z",
+     "sentAt": null
+    }
+   ],
+   "changed": [],
+   "posts": [],
+   "requests": []
+  }
+ ]
+}

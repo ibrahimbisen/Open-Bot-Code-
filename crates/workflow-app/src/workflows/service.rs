@@ -7,7 +7,7 @@
 //! ([`Workflows::set_timezone`], `serverTimezone.effective()`) and the GitHub side ([`Workflows::set_github`]).
 use super::folders::{Action, FolderStore};
 use super::runs::{Run, Runs, Step, StepEnd};
-use super::store::{Store, StoreOptions, missing, node_timezone, store_error};
+use super::store::{Store, StoreOptions, missing, missing_error, node_timezone, refused_error};
 use super::text::text;
 use crate::db::Database;
 use crate::fail::{Failure, Outcome};
@@ -62,7 +62,7 @@ pub fn system_timezone() -> String {
         .unwrap_or_else(|| "UTC".to_owned())
 }
 
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
@@ -78,16 +78,16 @@ pub struct WorkflowsConfig {
 }
 
 pub struct Workflows {
-    db: Database,
-    services: AppServices,
-    emit: Emit,
-    folders: FolderStore,
-    timezone: RwLock<Timezone>,
-    github: RwLock<Arc<dyn WorkflowGitHub>>,
+    pub(super) db: Database,
+    pub(super) services: AppServices,
+    pub(super) emit: Emit,
+    pub(super) folders: FolderStore,
+    pub(super) timezone: RwLock<Timezone>,
+    pub(super) github: RwLock<Arc<dyn WorkflowGitHub>>,
     /// `queuedSteps`: agent steps shown as waiting in their agent's queue.
-    queued_steps: Mutex<HashSet<String>>,
+    pub(super) queued_steps: Mutex<HashSet<String>>,
     /// `lock`: one engine change at a time (`locked`).
-    lock: tokio::sync::Mutex<()>,
+    pub(super) lock: tokio::sync::Mutex<()>,
 }
 
 impl Workflows {
@@ -119,12 +119,12 @@ impl Workflows {
         self.db.user_data()
     }
 
-    fn zone(&self) -> String {
+    pub(super) fn zone(&self) -> String {
         read(&self.timezone)()
     }
 
     /// Runs `work` on the database, on a blocking thread.
-    async fn blocking<T: Send + 'static>(
+    pub(super) async fn blocking<T: Send + 'static>(
         self: &Arc<Self>,
         work: impl FnOnce(&Workflows, &CodeBotDb) -> Outcome<T> + Send + 'static,
     ) -> Outcome<T> {
@@ -134,16 +134,16 @@ impl Workflows {
             .unwrap_or_else(|_| Err(Failure::text(text("error.app.notReady"))))
     }
 
-    fn store<'a>(&'a self, db: &'a CodeBotDb, zone: &'a dyn Fn() -> String) -> Store<'a> {
+    pub(super) fn store<'a>(&'a self, db: &'a CodeBotDb, zone: &'a dyn Fn() -> String) -> Store<'a> {
         Store::new(db, StoreOptions { create_id: &new_id, timezone: zone })
     }
 
-    fn with_store<T>(&self, db: &CodeBotDb, work: impl FnOnce(&Store<'_>) -> Outcome<T>) -> Outcome<T> {
+    pub(super) fn with_store<T>(&self, db: &CodeBotDb, work: impl FnOnce(&Store<'_>) -> Outcome<T>) -> Outcome<T> {
         let zone = || self.zone();
         work(&self.store(db, &zone))
     }
 
-    fn runs<'a>(db: &'a CodeBotDb) -> Runs<'a> {
+    pub(super) fn runs<'a>(db: &'a CodeBotDb) -> Runs<'a> {
         Runs::new(db, &new_id)
     }
 
@@ -158,14 +158,14 @@ impl Workflows {
         self.agent_event(event);
     }
 
-    fn agent_event(&self, event: Value) {
+    pub(super) fn agent_event(&self, event: Value) {
         if !self.services.agents().emit_event(event.clone(), None) {
             (self.emit)("agent:event", json!({ "serverId": "local", "event": event }));
         }
     }
 
     /// `rearm()`: `armRoutines()`.
-    fn rearm(&self) {
+    pub(super) fn rearm(&self) {
         self.services.agents().arm_routines();
     }
 
@@ -194,7 +194,7 @@ impl Workflows {
     }
 
     /// `watchGitHub()`: a failed read is logged.
-    fn watch_github(&self, db: &CodeBotDb) {
+    pub(super) fn watch_github(&self, db: &CodeBotDb) {
         let github = read(&self.github);
         match self.watched_repositories(db) {
             Ok(repositories) => github.watch(repositories),
@@ -203,7 +203,7 @@ impl Workflows {
     }
 
     /// `changed`, `rearm()` and `watchGitHub()` after a change of a workflow's triggers.
-    fn announce(&self, db: &CodeBotDb, workflow_id: &str, agent_id: Option<&str>) {
+    pub(super) fn announce(&self, db: &CodeBotDb, workflow_id: &str, agent_id: Option<&str>) {
         self.changed(workflow_id, agent_id);
         self.rearm();
         self.watch_github(db);
@@ -211,7 +211,7 @@ impl Workflows {
 
     /// `prepareGraph(graph)`: the schedules normalized and checked (`prepareWorkflowSchedules`), then the GitHub
     /// repositories that are no longer chosen dropped (`withoutStaleGitHubRepositories`).
-    fn prepare_graph(&self, graph: &Value, now_ms: i64) -> Outcome<Value> {
+    pub(super) fn prepare_graph(&self, graph: &Value, now_ms: i64) -> Outcome<Value> {
         let timezone = self.zone();
         let mut graph = graph.clone();
         let scheduled = |node: &Value| node.get("schedule").is_some_and(|schedule| !schedule.is_null());
@@ -229,7 +229,7 @@ impl Workflows {
     }
 
     /// `settle(step, end)`: true when an open step ended.
-    fn settle(&self, db: &CodeBotDb, step: &Step, end: &StepEnd) -> Outcome<bool> {
+    pub(super) fn settle(&self, db: &CodeBotDb, step: &Step, end: &StepEnd) -> Outcome<bool> {
         self.queued_steps.lock().unwrap_or_else(PoisonError::into_inner).remove(&step.id);
         let ended = Self::runs(db).settle_step(&step.id, end, js::now_ms())?;
         if ended {
@@ -239,7 +239,7 @@ impl Workflows {
     }
 
     /// `stopNow(step)`: the step's delivery stopped (a failure is logged), the step stopped.
-    async fn stop_now(self: &Arc<Self>, step: Step) -> Outcome<()> {
+    pub(super) async fn stop_now(self: &Arc<Self>, step: Step) -> Outcome<()> {
         if let (Some(delivery_id), Some(agent_id)) = (&step.delivery_id, &step.agent_id)
             && let Err(failure) = self.services.agents().stop_workflow_delivery(agent_id, delivery_id).await
         {
@@ -249,7 +249,7 @@ impl Workflows {
     }
 
     /// The ids of the steps that `shownStep` shows as waiting: agent steps whose delivery is still queued.
-    async fn queued_ids<'a>(&self, steps: impl Iterator<Item = &'a Step>) -> HashSet<String> {
+    pub(super) async fn queued_ids<'a>(&self, steps: impl Iterator<Item = &'a Step>) -> HashSet<String> {
         let agents = self.services.agents();
         let mut queued = HashSet::new();
         for step in steps {
@@ -265,7 +265,7 @@ impl Workflows {
     }
 
     /// `shownStep(step)`.
-    fn shown(&self, step: &Step, queued: &HashSet<String>) -> Value {
+    pub(super) fn shown(&self, step: &Step, queued: &HashSet<String>) -> Value {
         let mut shown = step.public();
         if queued.contains(&step.id) {
             self.queued_steps.lock().unwrap_or_else(PoisonError::into_inner).insert(step.id.clone());
@@ -275,7 +275,7 @@ impl Workflows {
     }
 
     /// `runDetail(run)` from the run and its steps.
-    async fn run_detail(&self, run: &Run, steps: &[Step]) -> Value {
+    pub(super) async fn run_detail(&self, run: &Run, steps: &[Step]) -> Value {
         let queued = self.queued_ids(steps.iter()).await;
         let steps: Vec<Value> = steps.iter().map(|step| self.shown(step, &queued)).collect();
         json!({ "run": run.public(), "steps": steps })
@@ -383,7 +383,7 @@ impl Workflows {
             let workflow_id = input["workflowId"].as_str().unwrap_or_default();
             let version_id = input["versionId"].as_str().unwrap_or_default();
             this.with_store(db, |store| store.version_graph(workflow_id, version_id))?
-                .ok_or_else(|| store_error(text("error.workflow.versionMissing")))
+                .ok_or_else(|| missing_error("error.workflow.versionMissing"))
         })
         .await
     }
@@ -420,7 +420,7 @@ impl Workflows {
             .blocking(move |_, db| {
                 let runs = Self::runs(db);
                 let Some(run) = runs.run(&run_id)? else {
-                    return Err(store_error(text("error.workflow.runMissing")));
+                    return Err(missing_error("error.workflow.runMissing"));
                 };
                 let steps = runs.steps(&run.id)?;
                 Ok((run, steps))
@@ -432,7 +432,7 @@ impl Workflows {
     /// `stepSettings(stepId)`: `{ settings, sources }`.
     pub async fn step_settings(self: &Arc<Self>, step_id: String) -> Outcome<Value> {
         self.blocking(move |_, db| {
-            let step = Self::runs(db).step(&step_id)?.ok_or_else(|| store_error(text("error.workflow.stepMissing")))?;
+            let step = Self::runs(db).step(&step_id)?.ok_or_else(|| missing_error("error.workflow.stepMissing"))?;
             Ok(json!({ "settings": step.settings, "sources": step.sources }))
         })
         .await
@@ -451,8 +451,8 @@ impl Workflows {
     pub async fn keep_picture(&self, draft_id: String) -> Outcome<Value> {
         let kept = self.services.agents().keep_workflow_picture(&draft_id, PICTURE_TYPES).await?;
         match kept.as_str() {
-            "missing" => Err(store_error(text("error.workflow.pictureMissing"))),
-            "type" => Err(store_error(text("error.workflow.pictureType"))),
+            "missing" => Err(missing_error("error.workflow.pictureMissing")),
+            "type" => Err(refused_error("error.workflow.pictureType")),
             _ => Ok(Value::String(kept)),
         }
     }

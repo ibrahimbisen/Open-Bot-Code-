@@ -232,12 +232,12 @@ impl Replay {
 
     fn file(&mut self) -> Value {
         let Ok(text) = std::fs::read_to_string(&self.path) else { return Value::Null };
-        let Ok(parsed) = serde_json::from_str::<Value>(&text) else { return json!({ "text": text }) };
+        let Ok(parsed) = serde_json::from_str::<Value>(&text) else { return json!({ "text": self.labelled(&text) }) };
         if parsed["version"] != 1 || !parsed["token"].is_string() || !parsed["port"].is_number() {
-            return json!({ "text": text });
+            return json!({ "text": self.labelled(&text) });
         }
         let sealed = node_base64(parsed["token"].as_str().unwrap());
-        let token = TestCipher.decrypt(&sealed).unwrap();
+        let Ok(token) = TestCipher.decrypt(&sealed) else { return json!({ "text": self.labelled(&text) }) };
         let standard = {
             use base64::Engine;
             base64::engine::general_purpose::STANDARD.encode(&sealed) == parsed["token"].as_str().unwrap()
@@ -287,6 +287,23 @@ impl Replay {
                 })
             }
         }
+    }
+
+    /// The recorder's `labelled`: a known port after `"port":` is its label.
+    fn labelled(&self, text: &str) -> String {
+        regex::Regex::new(r#""port":(\s*)(\d+)"#)
+            .unwrap()
+            .replace_all(text, |captures: &regex::Captures| {
+                let label = captures[2]
+                    .parse::<u16>()
+                    .ok()
+                    .and_then(|port| self.ports.iter().find(|(known, _)| *known == port).map(|(_, label)| label));
+                match label {
+                    Some(label) => format!("\"port\":{}\"<{label}>\"", &captures[1]),
+                    None => captures[0].to_owned(),
+                }
+            })
+            .into_owned()
     }
 
     fn unlabelled(&self, text: &str) -> String {

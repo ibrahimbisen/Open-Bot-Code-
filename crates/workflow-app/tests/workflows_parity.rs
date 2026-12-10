@@ -20,7 +20,10 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
-static TS_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"uuid-[0-9]{6}").expect("pattern"));
+/// The Electron ids: the recorder's counted ids, and the store's own `randomUUID` ids.
+static TS_ID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"uuid-[0-9]{6}|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").expect("pattern")
+});
 static RUST_ID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").expect("pattern")
 });
@@ -252,7 +255,7 @@ impl WorkflowGitHub for GitHub {
     async fn options(&self, repository: &str) -> Outcome<Value> {
         self.0.note(json!({ "call": "githubOptions", "repository": repository }));
         if repository == "octo/gone" {
-            return Err(store_error("GitHub has no such repository."));
+            return Err(store_error("refused", "GitHub has no such repository."));
         }
         Ok(json!({ "labels": ["bug"], "assignees": [], "branches": ["main"] }))
     }

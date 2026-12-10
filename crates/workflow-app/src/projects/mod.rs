@@ -1,13 +1,14 @@
 //! The `projects` channels (src/main/ipc/project-handlers.ts, local server) and the project service behind them.
 //!
-//! Each scoped channel gets `{ serverId, payload }`; the Tauri shell answers other servers before the core is asked
-//! (`contract::require_local_server`), so only the local branch is here. `projects:choose-folder` ([`CHOOSE_FOLDER`])
+//! Each scoped channel gets `{ serverId, payload }`: the local server is answered here, another server through
+//! [`remote`] (`routeToServer`). `projects:choose-folder` ([`CHOOSE_FOLDER`])
 //! opens the system folder dialog of the shell (`codebot_app_services::ShellEffects`) between [`FOLDER_DIALOG`] and
 //! [`CHECK_FOLDER`].
 pub mod inputs;
 pub mod instructions;
 pub mod provider_use;
 pub mod queries;
+pub mod remote;
 pub mod service;
 pub mod store;
 
@@ -87,31 +88,37 @@ pub fn remote_project_event(server_id: &str, event: &Value) -> Option<(&'static 
 
 /// `LOCAL_SERVER_ID`.
 pub const LOCAL_SERVER_ID: &str = "local";
-/// The text of a call for another server (`error.remote.serverNotFound`; the Tauri shell refuses it before as well).
+/// The text of a call for another server without a server connection (`error.remote.serverNotFound`).
 pub const REMOTE_SERVER_NOT_FOUND: &str = "Remote server not found.";
 
-/// Runs one project request on the service: [`check`], then [`run`].
+/// Runs one project request of the local server on the service: [`check`], then [`run`].
 pub fn call(service: &mut ProjectService, channel: &str, params: &Value) -> Outcome<Value> {
     let parsed = check(channel, params)?;
     run(service, channel, parsed)
 }
 
-/// Checks a request before the service sees it. `params` is the renderer's argument (`{ serverId, payload }`): the
-/// request is checked (`agentRequest`), then the payload, then the server is chosen (`routeToServer`).
+/// [`route`] for the local server only: a request for another server fails with [`REMOTE_SERVER_NOT_FOUND`].
 pub fn check(channel: &str, params: &Value) -> Outcome<Parsed> {
+    match route(channel, params)? {
+        (None, parsed) => Ok(parsed),
+        (Some(_), _) => Err(Failure::text(REMOTE_SERVER_NOT_FOUND)),
+    }
+}
+
+/// Checks a request before the service sees it. `params` is the renderer's argument (`{ serverId, payload }`): the
+/// request is checked (`agentRequest`), then the payload, then the server is chosen (`routeToServer`): `None` for the
+/// local server, else the server for [`remote::call`].
+pub fn route(channel: &str, params: &Value) -> Outcome<(Option<String>, Parsed)> {
     if channel == FOLDER_DIALOG || channel == CHECK_FOLDER {
-        return Ok(Parsed::Input(params.clone()));
+        return Ok((None, Parsed::Input(params.clone())));
     }
     if !params.is_object() {
         return Err(Failure::text("Invalid agent request."));
     }
-    inputs::require_string(params.get("serverId"), "serverId", crate::contracts::limits::IDENTIFIER)?;
+    let server_id = inputs::require_string(params.get("serverId"), "serverId", crate::contracts::limits::IDENTIFIER)?;
     let payload = params.get("payload").unwrap_or(&Value::Null);
     let parsed = parse(channel, payload)?;
-    if params["serverId"] != LOCAL_SERVER_ID {
-        return Err(Failure::text(REMOTE_SERVER_NOT_FOUND));
-    }
-    Ok(parsed)
+    Ok(((server_id != LOCAL_SERVER_ID).then_some(server_id), parsed))
 }
 
 /// A checked payload.

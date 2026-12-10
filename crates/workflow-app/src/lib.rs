@@ -311,9 +311,14 @@ pub fn register(registry: &mut Registry, app: &Arc<WorkflowApp>) {
 }
 
 impl WorkflowApp {
-    /// One project request in its turn; its events go to the caller's sink.
+    /// One project request: for the local server in its turn (its events go to the caller's sink), for another
+    /// server through the remote servers (`routeToServer`).
     async fn project_call(self: &Arc<Self>, channel: &str, params: &Value, events: &EventSink) -> CallResult {
-        let parsed = projects::check(channel, params).map_err(RpcError::from)?;
+        let (server_id, parsed) = projects::route(channel, params).map_err(RpcError::from)?;
+        if let Some(server_id) = server_id {
+            let servers = self.services.servers();
+            return projects::remote::call(&*servers, &server_id, channel, &parsed).await.map_err(RpcError::from);
+        }
         let _turn = self.turn.lock().await;
         let (result, emitted) = self.answer_in_turn(channel, parsed).await;
         for (name, payload) in emitted {

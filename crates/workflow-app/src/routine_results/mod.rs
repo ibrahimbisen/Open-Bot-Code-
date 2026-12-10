@@ -14,7 +14,6 @@ use crate::fail::{Failure, Outcome};
 use crate::js;
 use crate::text::text;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use store::{Outgoing, RoutineResultStore};
@@ -78,6 +77,13 @@ pub trait ResultLinks: Send + Sync {
 pub fn is_no_update_answer(answer: &str) -> bool {
     let answer = js::trim(answer);
     answer == "[[no-update]]" || js::lower(answer) == "[silent]"
+}
+
+/// `Set.add`: the agents in the order they first changed.
+fn add(agents: &mut Vec<String>, agent_id: &str) {
+    if !agents.iter().any(|known| known == agent_id) {
+        agents.push(agent_id.to_owned());
+    }
 }
 
 /// `resultText(routineName, answer)`.
@@ -337,17 +343,17 @@ impl RoutineResults {
         let mut changed = self.record_answers(&js::iso(at - SWEEP_WINDOW_MS), &js::iso(at))?;
         for item in self.store.due(&js::iso(at))? {
             self.send(&item)?;
-            changed.insert(item.agent_id.clone());
+            add(&mut changed, &item.agent_id);
         }
         if !changed.is_empty() {
-            self.links.changed(&changed.into_iter().collect::<Vec<_>>());
+            self.links.changed(&changed);
         }
         Ok(())
     }
 
     /// `recordAnswers(since, at)`.
-    fn record_answers(&self, since: &str, at: &str) -> Outcome<BTreeSet<String>> {
-        let mut changed = BTreeSet::new();
+    fn record_answers(&self, since: &str, at: &str) -> Outcome<Vec<String>> {
+        let mut changed = Vec::new();
         let at_ms = codebot_db::schema::parse_iso_millis(at).unwrap_or_else(js::now_ms);
         let waited_since = js::iso(at_ms - TEAMMATE_ANSWER_WAIT_MS);
         self.sweep.lock().unwrap_or_else(PoisonError::into_inner).wait_ends_at = None;
@@ -386,7 +392,7 @@ impl RoutineResults {
             let text = answer.as_deref().map(|answer| result_text(&run.routine_name, answer));
             self.store.create_delivery(&run, text.as_deref(), at)?;
             if answer.is_some() {
-                changed.insert(run.agent_id.clone());
+                add(&mut changed, &run.agent_id);
             }
         }
         Ok(changed)
@@ -471,10 +477,19 @@ impl RoutineResults {
 pub fn register(registry: &mut codebot_bridge::server::Registry, results: &Arc<RoutineResults>, services: &codebot_app_services::AppServices) {
     for method in METHODS {
         let results = Arc::clone(results);
+        let services = services.clone();
         registry.register(method, move |call: codebot_bridge::server::Call| {
             let results = Arc::clone(&results);
+            let services = services.clone();
             async move {
-                let input = check(&call.method, &call.params).map_err(codebot_bridge::protocol::RpcError::from)?;
+                let (server_id, input) =
+                    route(&call.method, &call.params).map_err(codebot_bridge::protocol::RpcError::from)?;
+                if let Some(server_id) = server_id {
+                    let servers = services.servers();
+                    return remote(&*servers, &server_id, &call.method, &input)
+                        .await
+                        .map_err(codebot_bridge::protocol::RpcError::from);
+                }
                 let channel = call.method.clone();
                 tokio::task::spawn_blocking(move || run(&results, &channel, &input))
                     .await
@@ -497,21 +512,29 @@ pub fn register(registry: &mut codebot_bridge::server::Registry, results: &Arc<R
         .keep();
 }
 
-/// Checks a request before the service sees it: the request (`agentRequest` for the scoped channels), the payload,
-/// then the server.
+/// [`route`] for the local server only: a request for another server fails with `Remote server not found.`.
 pub fn check(channel: &str, params: &Value) -> Outcome<Value> {
+    match route(channel, params)? {
+        (None, input) => Ok(input),
+        (Some(_), _) => Err(Failure::text(crate::projects::REMOTE_SERVER_NOT_FOUND)),
+    }
+}
+
+/// Checks a request before the service sees it: the request (`agentRequest` for the scoped channels), the payload,
+/// then the server (`routeToServer`): `None` for the local server, else the server for [`remote`].
+pub fn route(channel: &str, params: &Value) -> Outcome<(Option<String>, Value)> {
     let scoped = matches!(
         channel,
         "routine-results:options" | "routine-results:destination" | "routine-results:set-destination"
     );
-    let payload = if scoped {
+    let (server_id, payload) = if scoped {
         if !params.is_object() {
             return Err(Failure::text("Invalid agent request."));
         }
-        crate::projects::inputs::require_string(params.get("serverId"), "serverId", IDENTIFIER_LIMIT)?;
-        params.get("payload").unwrap_or(&Value::Null)
+        let server_id = crate::projects::inputs::require_string(params.get("serverId"), "serverId", IDENTIFIER_LIMIT)?;
+        (Some(server_id), params.get("payload").unwrap_or(&Value::Null))
     } else {
-        params
+        (None, params)
     };
     let parsed = match channel {
         "routine-results:options" => Value::Null,
@@ -520,10 +543,84 @@ pub fn check(channel: &str, params: &Value) -> Outcome<Value> {
         "routine-results:resend" => parse_resend(payload)?,
         other => return Err(Failure::text(format!("Unknown routine result channel {other}"))),
     };
-    if scoped && params["serverId"] != crate::projects::LOCAL_SERVER_ID {
-        return Err(Failure::text(crate::projects::REMOTE_SERVER_NOT_FOUND));
+    Ok((server_id.filter(|server_id| server_id != crate::projects::LOCAL_SERVER_ID), parsed))
+}
+
+/// `ROUTINE_RESULTS_CAPABILITY`.
+pub const ROUTINE_RESULTS_CAPABILITY: &str = "routine-results-v1";
+
+/// The other-server branch of a checked scoped request (`remote(serverId, path, body, decoder)` of
+/// routine-result-handlers.ts): the server must have [`ROUTINE_RESULTS_CAPABILITY`], then a POST of the input (`{}`
+/// for the options) to the route of `ROUTINE_RESULTS_ROUTES`.
+pub async fn remote(
+    servers: &dyn codebot_app_services::RemoteServers,
+    server_id: &str,
+    channel: &str,
+    input: &Value,
+) -> Outcome<Value> {
+    let (path, body, decoder): (_, _, codebot_app_services::Decoder) = match channel {
+        "routine-results:options" => ("/v1/admin/routine-results/options", json!({}), decode_connection_options),
+        "routine-results:destination" => ("/v1/admin/routine-results/destination", input.clone(), decode_destination_answer),
+        "routine-results:set-destination" => {
+            ("/v1/admin/routine-results/destination/update", input.clone(), decode_destination_answer)
+        }
+        other => return Err(Failure::text(format!("Unknown routine result channel {other}"))),
+    };
+    if !servers.supports_capability(server_id, ROUTINE_RESULTS_CAPABILITY).await {
+        return Err(Failure::text(text("error.team.routineResultsUnsupported")));
     }
-    Ok(parsed)
+    servers
+        .request_decoded(server_id, path, codebot_app_services::RemoteRequestInit::post(body), decoder)
+        .await
+        .map_err(Failure::from)
+}
+
+fn is_place_name(value: &Value) -> bool {
+    js::bounded(value, NAME_LIMIT)
+}
+
+fn is_platform(value: &Value) -> bool {
+    value.as_str().is_some_and(|platform| store::MESSAGING_PLATFORMS.contains(&platform))
+}
+
+/// `isRoutineResultDestination`.
+fn is_destination(value: &Value) -> bool {
+    value.is_object()
+        && js::identifier(&value["connectionId"])
+        && is_platform(&value["platform"])
+        && is_place_name(&value["connectionName"])
+        && js::identifier(&value["placeId"])
+        && is_place_name(&value["placeName"])
+}
+
+/// `isRoutineResultConnectionOption`.
+fn is_connection_option(value: &Value) -> bool {
+    value.is_object()
+        && js::identifier(&value["connectionId"])
+        && is_platform(&value["platform"])
+        && is_place_name(&value["connectionName"])
+        && value["places"].as_array().is_some_and(|places| {
+            places.iter().all(|place| place.is_object() && js::identifier(&place["id"]) && is_place_name(&place["name"]))
+        })
+        && value["placesFailed"].is_boolean()
+}
+
+/// `decodeRoutineResultConnectionOptions`: the `connections` of the answer.
+fn decode_connection_options(value: &Value) -> Result<Value, String> {
+    match value.get("connections").and_then(Value::as_array) {
+        Some(options) if value.is_object() && options.iter().all(is_connection_option) => Ok(Value::Array(options.clone())),
+        _ => Err("Invalid routine result connections.".to_owned()),
+    }
+}
+
+/// `decodeRoutineResultDestinationAnswer`: the `destination` of the answer (`null`: none).
+fn decode_destination_answer(value: &Value) -> Result<Value, String> {
+    match value.get("destination") {
+        Some(destination) if value.is_object() && (destination.is_null() || is_destination(destination)) => {
+            Ok(destination.clone())
+        }
+        _ => Err("Invalid routine result destination.".to_owned()),
+    }
 }
 
 /// Runs a checked request. Blocks: runs on a blocking thread.

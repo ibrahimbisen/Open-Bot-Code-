@@ -21,20 +21,30 @@ use std::collections::{HashMap, HashSet};
 /// `STORED_TRIGGER_KINDS`.
 const STORED_TRIGGER_KINDS: &[&str] = &["manual", "schedule", "webhook"];
 
-/// A `WorkflowStoreError` (`code` "missing" or "refused"): the message, and the reference `errorReference` gives a
-/// tagged error (`error/WorkflowStoreError`) when the text names none.
-pub fn store_error(message: impl Into<String>) -> Failure {
+/// A `WorkflowStoreError` (`code` "missing" or "refused"): the message, and the reference `errorReference` gives it:
+/// the one the text names, else `code/<code>`.
+pub fn store_error(code: &str, message: impl Into<String>) -> Failure {
     let message = message.into();
-    let reference = message_reference(&message).unwrap_or_else(|| "error/WorkflowStoreError".to_owned());
+    let reference = message_reference(&message).unwrap_or_else(|| format!("code/{code}"));
     Failure { message, reference: Some(reference) }
 }
 
+/// `refuse("missing", sourceText(key))`.
+pub fn missing_error(key: &str) -> Failure {
+    store_error("missing", text(key))
+}
+
+/// `refuse("refused", sourceText(key))`.
+pub fn refused_error(key: &str) -> Failure {
+    store_error("refused", text(key))
+}
+
 pub fn missing() -> Failure {
-    store_error(text("error.workflow.missing"))
+    missing_error("error.workflow.missing")
 }
 
 fn newer_steps() -> Failure {
-    store_error(text("error.workflow.newerSteps"))
+    refused_error("error.workflow.newerSteps")
 }
 
 /// `databaseRows`.
@@ -425,7 +435,7 @@ impl<'a> Store<'a> {
             "saveGraph",
             &json!({
                 "workflowId": workflow_id,
-                "baseRevision": base_revision,
+                "baseRevision": js_number_value(base_revision),
                 "plan": self.plan(graph, now_ms),
                 "now": to_iso(now_ms),
                 "versionId": (self.options.create_id)(),
@@ -462,7 +472,7 @@ impl<'a> Store<'a> {
         loop {
             let Some(row) = self.row("versionGraph", &json!({ "workflowId": workflow_id, "versionId": version_id }))?
             else {
-                return Err(store_error(text("error.workflow.versionMissing")));
+                return Err(missing_error("error.workflow.versionMissing"));
             };
             let graph = stored_graph(&required_string(&row, "graph_json")?)?;
             assert_runnable(&graph)?;
@@ -680,7 +690,7 @@ fn by_workflow(rows: Vec<Value>) -> Outcome<HashMap<String, Vec<Value>>> {
 /// `assertRunnable`.
 pub fn assert_runnable(graph: &Value) -> Outcome<()> {
     match graph_problem(graph) {
-        Some(problem) => Err(store_error(text(problem_key(problem)))),
+        Some(problem) => Err(refused_error(problem_key(problem))),
         None => Ok(()),
     }
 }
@@ -706,7 +716,7 @@ fn assert_known_values(graph: &Value, saved: impl FnOnce() -> Outcome<Vec<Value>
         })
     });
     if changed {
-        return Err(store_error(text("error.workflow.unknownValue")));
+        return Err(refused_error("error.workflow.unknownValue"));
     }
     Ok(())
 }
@@ -755,6 +765,6 @@ mod tests {
         let mut bad = row.clone();
         bad["title"] = json!(3);
         assert_eq!(to_summary(&bad).unwrap_err().message, "Invalid SQLite column title.");
-        assert_eq!(store_error("x").reference.as_deref(), Some("error/WorkflowStoreError"));
+        assert_eq!(store_error("missing", "x").reference.as_deref(), Some("code/missing"));
     }
 }

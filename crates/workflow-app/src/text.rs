@@ -47,6 +47,8 @@ const TEXTS: &[(&str, &str)] = &[
     ("project.dialog.chooseMainFolder", "Choose the main folder of the project"),
     ("project.dialog.addFolder", "Add a folder to {project}"),
     ("error.backend.channelNotFound", "Channel not found."),
+    ("error.project.serverTooOld", "This server does not support projects. Update OpenBot Code on the computer that runs it."),
+    ("error.team.routineResultsUnsupported", "Routine destinations are not supported by this connection."),
     ("error.backend.routineGone", "This routine no longer exists."),
     ("error.backend.routineResultConnectionOff", "This messaging connection is off or removed. Choose another place."),
     ("error.backend.routineResultNoDelivery", "This run has no answer to send again."),

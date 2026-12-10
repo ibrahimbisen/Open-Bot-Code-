@@ -8757,7 +8757,13 @@
      "ownerId": "member-1",
      "createdAt": "2026-11-01T09:01:00.000Z",
      "updatedAt": "2026-11-01T12:00:00.000Z",
-     "archivedAt": null
+     "archivedAt": null,
+     "providerUse": {
+      "providers": {
+       "claude": "off"
+      },
+      "offAccounts": {}
+     }
     },
     "agents": [
      {
@@ -8893,7 +8899,13 @@
         "ownerId": "member-1",
         "createdAt": "2026-11-01T09:01:00.000Z",
         "updatedAt": "2026-11-01T12:00:00.000Z",
-        "archivedAt": null
+        "archivedAt": null,
+        "providerUse": {
+         "providers": {
+          "claude": "off"
+         },
+         "offAccounts": {}
+        }
        }
       ]
      }
