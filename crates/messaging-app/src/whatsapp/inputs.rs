@@ -26,7 +26,7 @@ fn workspace(input: &Map<String, Value>) -> AppResult<String> {
 }
 
 /// The boolean field of a record (`isObject(value) && isBoolean(value[field])`).
-fn flag(value: &Value, field: &str) -> AppResult<(bool, &Map<String, Value>)> {
+fn flag<'a>(value: &'a Value, field: &str) -> AppResult<(bool, &'a Map<String, Value>)> {
     let input = record(value)?;
     let on = input.get(field).and_then(Value::as_bool).ok_or_else(invalid)?;
     Ok((on, input))

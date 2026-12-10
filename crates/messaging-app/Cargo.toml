@@ -14,11 +14,15 @@ name = "codebot_messaging_app"
 path = "src/lib.rs"
 
 [dependencies]
+codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
 codebot-db = { path = "../db" }
 codebot-messaging = { path = "../messaging", features = ["db"] }
+# `Redactor` (`redactPostText`, `redactText`, `registerSecretValue`) for what the loop posts.
+codebot-runtime = { path = "../runtime" }
 codebot-services = { path = "../services" }
 codebot-whatsapp = { path = "../whatsapp" }
+futures-util = "0.3"
 # P-256 key agreement, HKDF-SHA256 and AES-256-GCM of the host grants (`host-grant.ts`); already in Cargo.lock and
 # built through rustls. `ring` cannot import a PKCS#8 key for key agreement (the queue key is kept as one).
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "alloc"] }

@@ -110,9 +110,9 @@ impl Bindings {
 
     /// The sidebar layout store (`getSnapshot`, `mutate`, `removeAgent` of `sidebar-layout-store.ts`). Not in the
     /// registry yet: none, as a TypeScript service without `sidebar`.
-    pub(crate) fn sidebar(&self) -> Option<&SidebarStore> {
+    pub(crate) fn sidebar(&self) -> Option<std::sync::Arc<SidebarStore>> {
         #[cfg(test)]
-        if let Some(sidebar) = self.test.sidebar.as_deref() {
+        if let Some(sidebar) = self.test.sidebar.lock().unwrap().clone() {
             return Some(sidebar);
         }
         None
@@ -277,7 +277,7 @@ pub(crate) mod test {
     pub(crate) struct Doubles {
         pub deletable: Mutex<HashMap<String, AppResult<()>>>,
         pub chat_ids: Mutex<Option<HashSet<String>>>,
-        pub sidebar: Option<Arc<FakeSidebar>>,
+        pub sidebar: Mutex<Option<Arc<FakeSidebar>>>,
         pub authorize: Mutex<Option<Arc<dyn Fn(&str, &Value) -> AppResult<String> + Send + Sync>>>,
         pub routes: Mutex<Option<Answer<Value>>>,
         pub unlinks: Mutex<Option<Arc<dyn Fn(&str, &str, &str) -> AppResult<()> + Send + Sync>>>,

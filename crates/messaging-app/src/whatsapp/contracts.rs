@@ -318,7 +318,6 @@ fn with_read_only(overview: &mut Value, settings: Option<&Value>) {
         let Some(read_only) = account.get("workspaceId").and_then(Value::as_str).and_then(|id| values.get(id)) else {
             return;
         };
-        let read_only = read_only.clone();
         if let Some(senders) = account.get_mut("allowedSenders").and_then(Value::as_array_mut) {
             for sender in senders.iter_mut().filter_map(Value::as_object_mut) {
                 let on = sender.get("id").and_then(Value::as_str).is_some_and(|id| read_only.contains(id));

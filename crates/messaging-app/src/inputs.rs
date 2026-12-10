@@ -127,6 +127,15 @@ pub(crate) enum TelegramPlace {
     Direct,
 }
 
+impl TelegramPlace {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            TelegramPlace::Group => "group",
+            TelegramPlace::Direct => "direct",
+        }
+    }
+}
+
 fn telegram_place(value: Option<&Value>) -> Option<TelegramPlace> {
     match value.and_then(Value::as_str) {
         Some("group") => Some(TelegramPlace::Group),

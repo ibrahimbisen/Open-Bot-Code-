@@ -12,14 +12,12 @@ use super::contracts::{
 use super::inputs::{AnswerInput, ReadOnlyInput};
 use crate::bindings::service_error;
 use crate::error::{AppError, AppResult};
+use crate::texts;
 use codebot_whatsapp::app::connect::{LinkMethod, StartLinkInput, WhatsAppSender};
 
 /// `error.team.connectorsUnsupported`.
-pub(crate) const CONNECTORS_UNSUPPORTED: &str =
-    "This server cannot manage its connections from here. Update OpenBot Code on the host.";
-
 fn unsupported() -> AppError {
-    AppError::new(CONNECTORS_UNSUPPORTED)
+    AppError::new(texts::CONNECTORS_UNSUPPORTED)
 }
 
 /// A remote server, as the handlers of one call use it.

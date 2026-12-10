@@ -6,7 +6,7 @@
 //! What the loop calls back (`ServicePorts`) is in `ports.rs`; the relay account of the one relay socket is in
 //! `relay.rs`; the other owners' services are in `bindings.rs`.
 use codebot_app_services::{AppServices, Subscription};
-use codebot_messaging::ingress::{Ingress as _, Release};
+use codebot_messaging::ingress::{Ingress, Release};
 use codebot_db::endpoints::MainDb;
 use codebot_messaging::db_store::{DbHistoryStore, DbMessagingStore, SharedDb};
 use codebot_messaging::history::MessagingHistoryStore;
@@ -27,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 use crate::bindings::Bindings;
 use crate::connect::{PendingInstalls, RelayedInstalls};
 use crate::credentials::{CREDENTIAL_FILE, CredentialState, CredentialStore, SecretSink, SharedCipher};
+use crate::direct::{DirectPort, HostDirect};
 use crate::error::{AppError, AppResult};
 use crate::grant::{DISCORD_GUILD, SLACK_WORKSPACE};
 use crate::ports::AppPorts;
@@ -92,6 +93,11 @@ pub struct MessagingApp {
     pub(crate) telegram_lease: Mutex<Option<crate::telegram::LinkLease>>,
     pub(crate) whatsapp: Option<Arc<WhatsAppPart>>,
     pub(crate) redactor: Arc<RwLock<Redactor>>,
+    /// `options.direct`: direct mode (the core's messaging host; tests put in their own).
+    direct: RwLock<Arc<dyn DirectPort>>,
+    /// `options.ingress` as the Telegram link and `#reconnectIngress` use it: the relay socket (tests put in their
+    /// own).
+    ingress: RwLock<Arc<dyn Ingress>>,
     run: Mutex<Run>,
 }
 
@@ -131,13 +137,9 @@ impl MessagingApp {
             AppRelayAccount::new(Arc::clone(&bindings), user_data.clone(), Arc::clone(&cipher), Some(secrets));
         let relay = RelayIngress::new(Arc::new(account));
         host.use_relay(Some(&relay));
+        let ingress: Arc<dyn Ingress> = Arc::new(relay.clone());
         Arc::new_cyclic(|me: &Weak<MessagingApp>| {
-            let ports = Arc::new(AppPorts::new(
-                Arc::clone(&bindings),
-                Arc::clone(&credentials),
-                Arc::clone(&redactor),
-                me.clone(),
-            ));
+            let ports = Arc::new(AppPorts::new(Arc::clone(&bindings), Arc::clone(&credentials), Arc::clone(&redactor)));
             let engine = MessagingService::new(ServiceOptions {
                 store: Arc::new(LoopOver(Arc::clone(&store))) as Arc<dyn LoopStore>,
                 ports,
@@ -171,7 +173,6 @@ impl MessagingApp {
                 store,
                 history,
                 credentials,
-                host,
                 engine,
                 relay,
                 slack_installs: PendingInstalls::new(SLACK_WORKSPACE),
@@ -180,6 +181,9 @@ impl MessagingApp {
                 telegram_lease: Mutex::default(),
                 whatsapp,
                 redactor,
+                direct: RwLock::new(Arc::new(HostDirect(Arc::clone(&host))) as Arc<dyn DirectPort>),
+                ingress: RwLock::new(ingress),
+                host,
                 run: Mutex::default(),
             }
         })
@@ -191,6 +195,28 @@ impl MessagingApp {
         &self.store
     }
 
+    /// The direct-mode port.
+    pub(crate) fn direct(&self) -> Arc<dyn DirectPort> {
+        Arc::clone(&self.direct.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Tests: another direct-mode port (the recorder's fake one).
+    #[cfg(test)]
+    pub(crate) fn set_direct(&self, port: Arc<dyn DirectPort>) {
+        *self.direct.write().unwrap_or_else(PoisonError::into_inner) = port;
+    }
+
+    /// The ingress of the Telegram link and of `#reconnectIngress`.
+    pub(crate) fn ingress(&self) -> Arc<dyn Ingress> {
+        Arc::clone(&self.ingress.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Tests: another ingress (the recorder's fake one).
+    #[cfg(test)]
+    pub(crate) fn set_ingress(&self, ingress: Arc<dyn Ingress>) {
+        *self.ingress.write().unwrap_or_else(PoisonError::into_inner) = ingress;
+    }
+
     pub(crate) fn history(&self) -> &Arc<dyn MessagingHistoryStore> {
         &self.history
     }
@@ -199,8 +225,23 @@ impl MessagingApp {
         &self.credentials
     }
 
-    pub(crate) fn engine(&self) -> &MessagingService {
+    /// The service loop of every connection. The agent service's messaging threads read and post through it
+    /// (`setContextSource`, `setHistorySource` and `setOutbound` of the TypeScript service): `places`, `history`,
+    /// `post`, `send`, `prompt_context` and `recent_messages`.
+    pub fn engine(&self) -> &MessagingService {
         &self.engine
+    }
+
+    /// `keysUnreadable` of the outbound source: the connection's tokens cannot be read.
+    pub fn keys_unreadable(&self, connection_id: &str) -> bool {
+        self.store
+            .connection(connection_id)
+            .is_some_and(|record| self.summary(&record)["state"] == "secret_storage_unavailable")
+    }
+
+    /// `setOwnerPostSource`: on the owner's own WhatsApp number, a post to another chat than the own one.
+    pub fn posts_as_owner(&self, connection_id: &str, platform_channel_id: &str) -> bool {
+        self.whatsapp.as_ref().is_some_and(|whatsapp| whatsapp.posts_as_owner(connection_id, platform_channel_id))
     }
 
     pub(crate) fn bindings(&self) -> &Bindings {
@@ -414,6 +455,9 @@ impl MessagingApp {
         drop(releases);
         self.handle_relay(false);
         self.end_telegram_lease();
+        if let Some(whatsapp) = &self.whatsapp {
+            whatsapp.cancel_link().await;
+        }
         self.engine.stop().await;
         if let Some(whatsapp) = &self.whatsapp {
             whatsapp.stop().await;
@@ -442,7 +486,7 @@ impl MessagingApp {
 
     /// `#reconnectIngress`: new routes, so the socket opens again with their tickets.
     pub(crate) fn reconnect_ingress(&self) {
-        self.relay.reconnect();
+        self.ingress().reconnect();
     }
 
     // The connections.

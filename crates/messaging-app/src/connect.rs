@@ -80,6 +80,25 @@ pub enum RelayedPlatform {
     Discord,
 }
 
+impl RelayedPlatform {
+    /// `slack` or `discord`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Slack => "slack",
+            Self::Discord => "discord",
+        }
+    }
+
+    /// The platform of a deep link or a request (`slack`, `discord`).
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "slack" => Some(Self::Slack),
+            "discord" => Some(Self::Discord),
+            _ => None,
+        }
+    }
+}
+
 /// `RelayedMessagingInstalls`: which server an install that this computer opened for another server belongs to.
 #[derive(Default)]
 pub struct RelayedInstalls {

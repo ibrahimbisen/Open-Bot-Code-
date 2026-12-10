@@ -8,16 +8,17 @@
 // after it. src/whatsapp/tests.rs replays the same steps against the Rust channels.
 //   ~/Developer/heavy-lock.sh ~/.bun/bin/bun --preload ./crates/messaging-app/tools/record-whatsapp-stub.ts \
 //     crates/messaging-app/tools/record-whatsapp-ipc.ts
+//   ~/Developer/heavy-lock.sh ./node_modules/.bin/biome format --write crates/messaging-app/tests/fixtures/whatsapp-ipc.json
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { IPC_ENDPOINTS } from "@codebot/contracts/ipc";
+import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { MessagingService } from "../../../src/backend/messaging/messaging-service";
 import { messagingIpcHandlers } from "../../../src/main/ipc/messaging-handlers";
 import { RemoteProtocolError, RemoteRequestError } from "../../../src/main/remote-server-errors";
 import { RemoteWorkflowError } from "../../../src/main/remote-service-effects";
-import { sourceText } from "@codebot/i18n/source";
 
 type Json = any;
 
@@ -70,7 +71,9 @@ function environment(setup: Setup) {
       return record ? { ...record } : null;
     },
     connectionForWorkspace: (platform: string, workspaceId: string) => {
-      const record = records.find((candidate) => candidate.platform === platform && candidate.workspaceId === workspaceId);
+      const record = records.find(
+        (candidate) => candidate.platform === platform && candidate.workspaceId === workspaceId,
+      );
       return record ? { ...record } : null;
     },
     ensureConnection: () => {
@@ -83,15 +86,30 @@ function environment(setup: Setup) {
     allowedSenders: (connectionId: string) =>
       senders
         .filter((sender) => sender.connectionId === connectionId)
-        .sort((a, b) => a.at - b.at || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .sort(
+          (a, b) =>
+            a.at - b.at || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        )
         .map(({ id, kind, name, readOnly }) => ({ id, kind, name, readOnly })),
     addAllowedSender: (connectionId: string, sender: Json) => {
-      const existing = senders.find((candidate) => candidate.connectionId === connectionId && candidate.id === sender.id);
+      const existing = senders.find(
+        (candidate) => candidate.connectionId === connectionId && candidate.id === sender.id,
+      );
       if (existing) existing.name = sender.name;
-      else senders.push({ connectionId, id: sender.id, kind: sender.kind, name: sender.name, readOnly: false, at: ++clock });
+      else
+        senders.push({
+          connectionId,
+          id: sender.id,
+          kind: sender.kind,
+          name: sender.name,
+          readOnly: false,
+          at: ++clock,
+        });
     },
     removeAllowedSender: (connectionId: string, senderId: string) => {
-      const index = senders.findIndex((candidate) => candidate.connectionId === connectionId && candidate.id === senderId);
+      const index = senders.findIndex(
+        (candidate) => candidate.connectionId === connectionId && candidate.id === senderId,
+      );
       if (index >= 0) senders.splice(index, 1);
     },
     setAllowedSenderReadOnly: (connectionId: string, senderId: string, readOnly: boolean) => {
@@ -249,7 +267,8 @@ function resolve(value: Json): Json {
     for (const [code, name] of codes) if (name === value) return code;
   }
   if (Array.isArray(value)) return value.map(resolve);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]));
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]));
   return value;
 }
 
@@ -339,13 +358,9 @@ const decodeCorpus: Json[] = [
   ...[null, { workspaceId: NUMBER }, { workspaceId: NUMBER, enabled: "true" }, { enabled: true }].map((payload) =>
     local("messaging:set-whatsapp-enabled", payload),
   ),
-  ...[
-    null,
-    { provider: "nope" },
-    { model: 5 },
-    { reasoningEffort: "extreme" },
-    { model: "" },
-  ].map((payload) => local("messaging:add-whatsapp-orchestrator", payload)),
+  ...[null, { provider: "nope" }, { model: 5 }, { reasoningEffort: "extreme" }, { model: "" }].map((payload) =>
+    local("messaging:add-whatsapp-orchestrator", payload),
+  ),
   ...[
     null,
     W(),
@@ -381,9 +396,13 @@ const decodeCorpus: Json[] = [
   ...[null, W(), W({ statusReactions: 0 }), { statusReactions: true }].map((payload) =>
     local("messaging:set-whatsapp-status-reactions", payload),
   ),
-  ...[null, W({ readOnly: true }), W({ senderId: "1" }), W({ senderId: "", readOnly: true }), { senderId: "1", readOnly: true }].map(
-    (payload) => local("messaging:set-whatsapp-sender-read-only", payload),
-  ),
+  ...[
+    null,
+    W({ readOnly: true }),
+    W({ senderId: "1" }),
+    W({ senderId: "", readOnly: true }),
+    { senderId: "1", readOnly: true },
+  ].map((payload) => local("messaging:set-whatsapp-sender-read-only", payload)),
   ...[null, {}, W({ extra: 1 }), { workspaceId: null }].map((payload) =>
     local("messaging:list-whatsapp-groups", payload),
   ),
@@ -428,8 +447,14 @@ const settingsSteps: Json[] = [
   local("messaging:add-whatsapp-sender", W({ sender: { id: GROUP_ID, kind: "group", name: "   " } })),
   local("messaging:add-whatsapp-sender", W({ sender: { id: "15550004444", kind: "contact", name: "" } })),
   local("messaging:add-whatsapp-sender", W({ sender: { id: "15550003333", kind: "contact", name: "Bea B" } })),
-  local("messaging:add-whatsapp-sender", { workspaceId: "15550009999", sender: { id: "15550003333", kind: "contact", name: "x" } }),
-  local("messaging:add-whatsapp-sender", { workspaceId: OTHER, sender: { id: "15550003333", kind: "contact", name: "x" } }),
+  local("messaging:add-whatsapp-sender", {
+    workspaceId: "15550009999",
+    sender: { id: "15550003333", kind: "contact", name: "x" },
+  }),
+  local("messaging:add-whatsapp-sender", {
+    workspaceId: OTHER,
+    sender: { id: "15550003333", kind: "contact", name: "x" },
+  }),
   host("messaging:host-add-whatsapp-sender", W({ sender: { id: "5511987654321", kind: "contact", name: "Rio" } })),
   local("messaging:set-whatsapp-sender-read-only", W({ senderId: "15550003333", readOnly: true })),
   local("messaging:set-whatsapp-sender-read-only", W({ senderId: "15550000000", readOnly: true })),
@@ -579,13 +604,21 @@ const RS = "remote-1";
 const remoteCases: Json[] = [
   // Overview: the connector capability is needed; the others add their lists.
   { setup: { capabilities: [] }, step: host("messaging:host-get-whatsapp-overview", null, RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.overview]: goodOverview } }, step: host("messaging:host-get-whatsapp-overview", null, RS) },
+  {
+    setup: { capabilities: [CAP.connector], answers: { [R.overview]: goodOverview } },
+    step: host("messaging:host-get-whatsapp-overview", null, RS),
+  },
   {
     setup: {
       capabilities: ALL_CAPS,
       answers: {
         [R.overview]: goodOverview,
-        [R.workingList]: { numbers: [{ workspaceId: NUMBER, workingMessage: false }, { workspaceId: "999", workingMessage: true }] },
+        [R.workingList]: {
+          numbers: [
+            { workspaceId: NUMBER, workingMessage: false },
+            { workspaceId: "999", workingMessage: true },
+          ],
+        },
         [R.reactionsList]: { numbers: [{ workspaceId: OTHER, statusReactions: false }] },
         [R.readOnlyList]: { numbers: [{ workspaceId: NUMBER, readOnly: [GROUP_ID, "nobody"] }] },
       },
@@ -593,7 +626,10 @@ const remoteCases: Json[] = [
     step: host("messaging:host-get-whatsapp-overview", null, RS),
   },
   {
-    setup: { capabilities: [CAP.connector, CAP.readOnly], answers: { [R.overview]: goodOverview, [R.readOnlyList]: { numbers: [{ workspaceId: NUMBER, readOnly: [] }] } } },
+    setup: {
+      capabilities: [CAP.connector, CAP.readOnly],
+      answers: { [R.overview]: goodOverview, [R.readOnlyList]: { numbers: [{ workspaceId: NUMBER, readOnly: [] }] } },
+    },
     step: host("messaging:host-get-whatsapp-overview", null, RS),
   },
   {
@@ -601,7 +637,13 @@ const remoteCases: Json[] = [
     step: host("messaging:host-get-whatsapp-overview", null, RS),
   },
   {
-    setup: { capabilities: ALL_CAPS, answers: { [R.overview]: goodOverview, [R.reactionsList]: { $fail: { status: 403, message: "Forbidden here.", code: "forbidden" } } } },
+    setup: {
+      capabilities: ALL_CAPS,
+      answers: {
+        [R.overview]: goodOverview,
+        [R.reactionsList]: { $fail: { status: 403, message: "Forbidden here.", code: "forbidden" } },
+      },
+    },
     step: host("messaging:host-get-whatsapp-overview", null, RS),
   },
   ...[
@@ -619,12 +661,31 @@ const remoteCases: Json[] = [
     { connections: [], accounts: [remoteAccount({ ownNumber: "no" })] },
     { connections: [], accounts: [remoteAccount({ workingMessage: "yes" })] },
     { connections: [], accounts: [remoteAccount({ allowedSenders: [{ id: "12", kind: "contact", name: "x" }] })] },
-    { connections: [], accounts: [remoteAccount({ allowedSenders: [{ id: GROUP_ID, kind: "group", name: "x", readOnly: true }] })] },
-    { connections: [], accounts: [remoteAccount({ pendingRequests: [{ code: "abc123", senderId: "15550005555", name: "Cy", expiresAt: "t" }] })] },
-    { connections: [], accounts: [remoteAccount({ pendingRequests: Array.from({ length: 4 }, () => remoteAccount().pendingRequests[0]) })] },
-  ].map((answer) => ({ setup: { capabilities: [CAP.connector], answers: { [R.overview]: answer } }, step: host("messaging:host-get-whatsapp-overview", null, RS) })),
+    {
+      connections: [],
+      accounts: [remoteAccount({ allowedSenders: [{ id: GROUP_ID, kind: "group", name: "x", readOnly: true }] })],
+    },
+    {
+      connections: [],
+      accounts: [
+        remoteAccount({ pendingRequests: [{ code: "abc123", senderId: "15550005555", name: "Cy", expiresAt: "t" }] }),
+      ],
+    },
+    {
+      connections: [],
+      accounts: [
+        remoteAccount({ pendingRequests: Array.from({ length: 4 }, () => remoteAccount().pendingRequests[0]) }),
+      ],
+    },
+  ].map((answer) => ({
+    setup: { capabilities: [CAP.connector], answers: { [R.overview]: answer } },
+    step: host("messaging:host-get-whatsapp-overview", null, RS),
+  })),
   // Link.
-  { setup: { capabilities: [] }, step: host("messaging:host-start-whatsapp-link", { method: "qr", ownNumber: true }, RS) },
+  {
+    setup: { capabilities: [] },
+    step: host("messaging:host-start-whatsapp-link", { method: "qr", ownNumber: true }, RS),
+  },
   ...[
     goodLink,
     { ...goodLink, status: "failed", error: "weird" },
@@ -637,21 +698,58 @@ const remoteCases: Json[] = [
     null,
   ].map((answer) => ({
     setup: { capabilities: [CAP.connector], answers: { [R.linkStart]: answer } },
-    step: host("messaging:host-start-whatsapp-link", { method: "code", phoneNumber: "+1 555 000 1111", ownNumber: true }, RS),
+    step: host(
+      "messaging:host-start-whatsapp-link",
+      { method: "code", phoneNumber: "+1 555 000 1111", ownNumber: true },
+      RS,
+    ),
   })),
-  { setup: { capabilities: [CAP.connector], answers: { [R.linkState]: { ...goodLink, status: "linked", workspaceId: NUMBER } } }, step: host("messaging:host-get-whatsapp-link-state", null, RS) },
+  {
+    setup: {
+      capabilities: [CAP.connector],
+      answers: { [R.linkState]: { ...goodLink, status: "linked", workspaceId: NUMBER } },
+    },
+    step: host("messaging:host-get-whatsapp-link-state", null, RS),
+  },
   { setup: { capabilities: [] }, step: host("messaging:host-get-whatsapp-link-state", null, RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.linkCancel]: { anything: true } } }, step: host("messaging:host-cancel-whatsapp-link", null, RS) },
+  {
+    setup: { capabilities: [CAP.connector], answers: { [R.linkCancel]: { anything: true } } },
+    step: host("messaging:host-cancel-whatsapp-link", null, RS),
+  },
   { setup: { capabilities: [] }, step: host("messaging:host-cancel-whatsapp-link", null, RS) },
   // The number's routes.
-  { setup: { capabilities: [CAP.connector], answers: { [R.disconnect]: {} } }, step: host("messaging:host-disconnect-whatsapp-number", W(), RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.disconnect]: { $fail: { status: 500, message: "Host failed." } } } }, step: host("messaging:host-disconnect-whatsapp-number", W(), RS) },
+  {
+    setup: { capabilities: [CAP.connector], answers: { [R.disconnect]: {} } },
+    step: host("messaging:host-disconnect-whatsapp-number", W(), RS),
+  },
+  {
+    setup: {
+      capabilities: [CAP.connector],
+      answers: { [R.disconnect]: { $fail: { status: 500, message: "Host failed." } } },
+    },
+    step: host("messaging:host-disconnect-whatsapp-number", W(), RS),
+  },
   { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-reconnect-whatsapp-number", W(), RS) },
   { setup: { capabilities: [] }, step: host("messaging:host-reconnect-whatsapp-number", W(), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-set-whatsapp-enabled", W({ enabled: false }), RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.orchestrator]: { agentId: "agent-1", sectionId: null } } }, step: host("messaging:host-add-whatsapp-orchestrator", null, RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.orchestrator]: { agentId: "agent-1", sectionId: "s".repeat(129) } } }, step: host("messaging:host-add-whatsapp-orchestrator", null, RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.orchestrator]: { agentId: "agent-1" } } }, step: host("messaging:host-add-whatsapp-orchestrator", null, RS) },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-set-whatsapp-enabled", W({ enabled: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector], answers: { [R.orchestrator]: { agentId: "agent-1", sectionId: null } } },
+    step: host("messaging:host-add-whatsapp-orchestrator", null, RS),
+  },
+  {
+    setup: {
+      capabilities: [CAP.connector],
+      answers: { [R.orchestrator]: { agentId: "agent-1", sectionId: "s".repeat(129) } },
+    },
+    step: host("messaging:host-add-whatsapp-orchestrator", null, RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector], answers: { [R.orchestrator]: { agentId: "agent-1" } } },
+    step: host("messaging:host-add-whatsapp-orchestrator", null, RS),
+  },
   ...[
     { groups: [{ id: GROUP_ID, name: "Team" }] },
     { groups: [] },
@@ -659,21 +757,77 @@ const remoteCases: Json[] = [
     { groups: [{ id: GROUP_ID, name: "x".repeat(257) }] },
     { groups: "none" },
     {},
-  ].map((answer) => ({ setup: { capabilities: [CAP.connector], answers: { [R.groups]: answer } }, step: host("messaging:host-list-whatsapp-groups", W(), RS) })),
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-add-whatsapp-sender", W({ sender: { id: "+1 (555) 000-3333", kind: "contact", name: "  " } }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-add-whatsapp-sender", W({ sender: { id: GROUP_ID, kind: "group", name: "Team", readOnly: true } }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-remove-whatsapp-sender", W({ senderId: "15550003333" }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-answer-whatsapp-request", W({ code: " abc123 ", approve: false }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-set-whatsapp-own-number", W({ ownNumber: true }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: false }), RS) },
-  { setup: { capabilities: [CAP.connector, CAP.working] }, step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: false }), RS) },
-  { setup: { capabilities: [CAP.working] }, step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: true }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-set-whatsapp-status-reactions", W({ statusReactions: false }), RS) },
-  { setup: { capabilities: [CAP.connector, CAP.reactions] }, step: host("messaging:host-set-whatsapp-status-reactions", W({ statusReactions: false }), RS) },
-  { setup: { capabilities: [CAP.connector] }, step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: true }), RS) },
-  { setup: { capabilities: [CAP.connector, CAP.readOnly] }, step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: true }), RS) },
-  { setup: { capabilities: [CAP.readOnly] }, step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: false }), RS) },
-  { setup: { capabilities: [CAP.connector], answers: { [R.ownNumber]: { $fail: { status: 404, message: "Not found.", code: "not_found" } } } }, step: host("messaging:host-set-whatsapp-own-number", W({ ownNumber: false }), RS) },
+  ].map((answer) => ({
+    setup: { capabilities: [CAP.connector], answers: { [R.groups]: answer } },
+    step: host("messaging:host-list-whatsapp-groups", W(), RS),
+  })),
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host(
+      "messaging:host-add-whatsapp-sender",
+      W({ sender: { id: "+1 (555) 000-3333", kind: "contact", name: "  " } }),
+      RS,
+    ),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host(
+      "messaging:host-add-whatsapp-sender",
+      W({ sender: { id: GROUP_ID, kind: "group", name: "Team", readOnly: true } }),
+      RS,
+    ),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-remove-whatsapp-sender", W({ senderId: "15550003333" }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-answer-whatsapp-request", W({ code: " abc123 ", approve: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-set-whatsapp-own-number", W({ ownNumber: true }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector, CAP.working] },
+    step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.working] },
+    step: host("messaging:host-set-whatsapp-working-message", W({ workingMessage: true }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-set-whatsapp-status-reactions", W({ statusReactions: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector, CAP.reactions] },
+    step: host("messaging:host-set-whatsapp-status-reactions", W({ statusReactions: false }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector] },
+    step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: true }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.connector, CAP.readOnly] },
+    step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: true }), RS),
+  },
+  {
+    setup: { capabilities: [CAP.readOnly] },
+    step: host("messaging:host-set-whatsapp-sender-read-only", W({ senderId: GROUP_ID, readOnly: false }), RS),
+  },
+  {
+    setup: {
+      capabilities: [CAP.connector],
+      answers: { [R.ownNumber]: { $fail: { status: 404, message: "Not found.", code: "not_found" } } },
+    },
+    step: host("messaging:host-set-whatsapp-own-number", W({ ownNumber: false }), RS),
+  },
 ];
 
 const scenarios: Json[] = [];
@@ -696,7 +850,13 @@ scenarios.push(
       ...base,
       connections: [
         ...(base.connections ?? []),
-        { connectionId: "messaging-wa-3", platform: "whatsapp", workspaceId: "15550007000", workspaceName: "Gone", lastErrorCode: "removed" },
+        {
+          connectionId: "messaging-wa-3",
+          platform: "whatsapp",
+          workspaceId: "15550007000",
+          workspaceName: "Gone",
+          lastErrorCode: "removed",
+        },
       ],
     },
     enabledSteps,
@@ -704,16 +864,12 @@ scenarios.push(
 );
 scenarios.push(await scenario("disconnect", base, disconnectSteps));
 scenarios.push(
-  await scenario(
-    "no numbers",
-    { connections: [base.connections?.[0]], credentials: { [CONN_TG]: { botId: "1" } } },
-    [
-      local("messaging:add-whatsapp-orchestrator", {}),
-      host("messaging:host-add-whatsapp-orchestrator", null),
-      local("messaging:get-whatsapp-overview"),
-      local("messaging:set-whatsapp-own-number", W({ ownNumber: true })),
-    ],
-  ),
+  await scenario("no numbers", { connections: [base.connections?.[0]], credentials: { [CONN_TG]: { botId: "1" } } }, [
+    local("messaging:add-whatsapp-orchestrator", {}),
+    host("messaging:host-add-whatsapp-orchestrator", null),
+    local("messaging:get-whatsapp-overview"),
+    local("messaging:set-whatsapp-own-number", W({ ownNumber: true })),
+  ]),
 );
 scenarios.push(
   await scenario(
@@ -722,9 +878,27 @@ scenarios.push(
       ...base,
       agents: ["agent-wa", "agent-shared"],
       connections: [
-        { connectionId: CONN, platform: "whatsapp", workspaceId: NUMBER, workspaceName: "Ann", orchestratorAgentId: "agent-wa" },
-        { connectionId: CONN_OTHER, platform: "whatsapp", workspaceId: OTHER, workspaceName: "Bob", orchestratorAgentId: "agent-shared" },
-        { connectionId: "messaging-wa-4", platform: "whatsapp", workspaceId: "15550004000", workspaceName: "Cy", orchestratorAgentId: "agent-shared" },
+        {
+          connectionId: CONN,
+          platform: "whatsapp",
+          workspaceId: NUMBER,
+          workspaceName: "Ann",
+          orchestratorAgentId: "agent-wa",
+        },
+        {
+          connectionId: CONN_OTHER,
+          platform: "whatsapp",
+          workspaceId: OTHER,
+          workspaceName: "Bob",
+          orchestratorAgentId: "agent-shared",
+        },
+        {
+          connectionId: "messaging-wa-4",
+          platform: "whatsapp",
+          workspaceId: "15550004000",
+          workspaceName: "Cy",
+          orchestratorAgentId: "agent-shared",
+        },
       ],
       credentials: {
         [CONN]: base.credentials?.[CONN] ?? {},
