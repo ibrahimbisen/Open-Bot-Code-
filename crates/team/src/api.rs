@@ -95,7 +95,9 @@ async fn route(state: &TeamApiState, request: Request<Body>) -> Result<Response<
         return Err(HttpError::new(400, MSG_SERVER_AUDIT_UNSUPPORTED));
     };
     let bytes = to_bytes(body, JSON_LIMIT).await.map_err(|_| HttpError::new(413, MSG_REQUEST_TOO_LARGE))?;
-    let value: Value = serde_json::from_slice(&bytes).map_err(|_| HttpError::new(400, MSG_JSON_REQUIRED))?;
+    // `JSON.parse(body.toString("utf8"))` (TS `readJson`), as in `TeamHost`: bytes that are not UTF-8 and lone
+    // surrogate escapes read as U+FFFD instead of failing.
+    let value: Value = codebot_line_json::parse_value(&bytes).map_err(|_| HttpError::new(400, MSG_JSON_REQUIRED))?;
     decode_audit_request(&value).map_err(|_| HttpError::new(400, MSG_JSON_REQUIRED))?;
     let entries = state.audit.read().map_err(|_| HttpError::new(500, MSG_REQUEST_FAILED))?.read(server_id);
     let answer = serde_json::json!({ "entries": entries });

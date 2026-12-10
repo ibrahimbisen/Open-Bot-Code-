@@ -2,13 +2,19 @@
 //! differential of the codecs (`src/main/rust-bridge/qa-team-codec-fuzz.test.ts`) and the HTTP differential with
 //! CODEBOT_RUST_TEAM off and on (`src/main/rust-bridge/qa-team-http.test.ts`). The expected values are what the
 //! TypeScript code does on Node 24. See docs/rust-migration/status/qa-workflows-team-services.md (#13, #14).
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, RwLock};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use codebot_team::api::{TeamApiState, router};
+use codebot_team::auth::{AuditLog, MemorySessionStore, TeamMember, TeamRole};
 use codebot_team::framing::{FileChunk, decode_file_chunk, encode_file_chunk};
 use codebot_team::host::{HostConfig, HostRequest, Outcome, TeamHost};
 use codebot_team::store::{MemoryIo, SharedTeamStore, TeamStore};
+use http_body_util::BodyExt;
 use serde_json::{Value, json};
+use tower::ServiceExt;
 
 const START: i64 = 1_800_000_000_000;
 const PASSWORD: &str = "a long enough password";
@@ -91,4 +97,42 @@ fn request_bodies_are_read_like_json_parse_of_the_utf8_text() {
     for bad in [&b"{"[..], b"not json", b"\xEF\xBB\xBF{}", b""] {
         assert_eq!(login_body(&host, "5.5.5.5", bad), (400, json!({ "error": "A valid JSON object is required." })));
     }
+}
+
+/// QA bug #14, second reader: the axum audit route (`api.rs`, `POST /v1/admin/host/audit`) read its body with
+/// `serde_json::from_slice` as well. TS `routeServerAudit` calls the same `readJson`. (The app serves Team routes through
+/// `TeamHost`; this router is not on its path yet.)
+#[tokio::test]
+async fn the_audit_route_reads_its_body_like_json_parse() {
+    const TOKEN: &str = "owner-token-0123456789abcdef";
+    let mut store = MemorySessionStore::new(|| START);
+    store.members =
+        vec![TeamMember { id: "o".into(), username: "o".into(), name: Some("o".into()), role: TeamRole::Owner, disabled: false }];
+    store.add_session(TOKEN, "o", "2030-01-01T00:00:00.000Z");
+    let app = router(TeamApiState {
+        sessions: Arc::new(store),
+        server_id: Some("server-1".into()),
+        audit: Arc::new(RwLock::new(AuditLog::default())),
+    });
+    let call = |body: &'static [u8]| {
+        let app = app.clone();
+        async move {
+            let request = Request::builder()
+                .method("POST")
+                .uri("/v1/admin/host/audit")
+                .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                .header("CodeBot-Capabilities", "server-audit-v1")
+                .header("CodeBot-Protocol-Version", "9")
+                .body(Body::from(body))
+                .unwrap();
+            let response = app.oneshot(request).await.unwrap();
+            let status = response.status();
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            (status, serde_json::from_slice::<Value>(&bytes).unwrap())
+        }
+    };
+    assert_eq!(call(br#"{}"#).await, (StatusCode::OK, json!({ "entries": [] })));
+    assert_eq!(call(br#"{"note":"Plan \ud83c"}"#).await, (StatusCode::OK, json!({ "entries": [] })));
+    assert_eq!(call(b"{\"note\":\"\xFF\"}").await, (StatusCode::OK, json!({ "entries": [] })));
+    assert_eq!(call(b"{").await, (StatusCode::BAD_REQUEST, json!({ "error": "A valid JSON object is required." })));
 }
