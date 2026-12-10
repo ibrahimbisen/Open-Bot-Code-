@@ -7,13 +7,15 @@
 // gets the path from this table. The File body stays empty: the preload only reads bytes when the path is empty.
 // Tauri sends a drag to the window it happens in; the listeners have this webview's label as their target, so a drag
 // over another window never lands here (tauri-global.ts). WKWebView and WebKitGTK give the position in CSS pixels,
-// WebView2 in device pixels.
+// WebView2 in device pixels. Before the drop, the shell tells folders from files (`shell_drop_path_kinds`), and
+// `webkitGetAsEntry()` of a dropped item answers with that, as it does in Electron.
 
 import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 import { webviewLabel } from "./tauri-global";
 import { isWebKitEngine } from "./webkit-engine";
 
 export const droppedPaths = new WeakMap<File, string>();
+export const droppedFolders = new WeakMap<File, boolean>();
 
 interface DragPoint {
   x: number;
@@ -26,6 +28,7 @@ interface DropPayload extends DragPoint {
 
 interface DragSession {
   paths: string[];
+  files: File[];
   transfer: DataTransfer;
   target: Element;
 }
@@ -69,10 +72,40 @@ export function filesForPaths(paths: readonly string[]): File[] {
   });
 }
 
-function transferFor(paths: readonly string[]): DataTransfer {
+function transferFor(files: readonly File[]): DataTransfer {
   const transfer = new DataTransfer();
-  for (const file of filesForPaths(paths)) transfer.items.add(file);
+  for (const file of files) transfer.items.add(file);
   return transfer;
+}
+
+export function pathKinds(value: unknown, count: number): boolean[] | null {
+  if (!Array.isArray(value) || value.length !== count) return null;
+  const kinds = value.filter((kind): kind is boolean => typeof kind === "boolean");
+  return kinds.length === count ? kinds : null;
+}
+
+function droppedEntry(file: File, folder: boolean) {
+  return {
+    name: file.name,
+    fullPath: `/${file.name}`,
+    isFile: !folder,
+    isDirectory: folder,
+    filesystem: null,
+    getParent: () => undefined,
+  };
+}
+
+function answerFolderEntries(): void {
+  const original = DataTransferItem.prototype.webkitGetAsEntry;
+  Object.defineProperty(DataTransferItem.prototype, "webkitGetAsEntry", {
+    configurable: true,
+    writable: true,
+    value(this: DataTransferItem) {
+      const file = this.kind === "file" ? this.getAsFile() : null;
+      const folder = file ? droppedFolders.get(file) : undefined;
+      return file && folder !== undefined ? droppedEntry(file, folder) : original.call(this);
+    },
+  });
 }
 
 function samePaths(a: readonly string[], b: readonly string[]): boolean {
@@ -98,6 +131,7 @@ export function installDropPaths(): void {
   const label = webviewLabel();
   if (!tauri || !label) return;
   const scale = dragPointScale();
+  if (typeof DataTransferItem === "function") answerFolderEntries();
   let session: DragSession | null = null;
   const inPage = (at: DragPoint): DragPoint => ({ x: at.x / scale, y: at.y / scale });
   const hit = (at: DragPoint): Element => document.elementFromPoint(at.x, at.y) ?? document.body;
@@ -110,9 +144,9 @@ export function installDropPaths(): void {
     }
     dispatchDrag("dragover", target, current.transfer, at, null);
   };
-  const enter = (paths: string[], at: DragPoint): DragSession => {
+  const enter = (paths: string[], at: DragPoint, files = filesForPaths(paths)): DragSession => {
     const target = hit(at);
-    const started: DragSession = { paths, transfer: transferFor(paths), target };
+    const started: DragSession = { paths, files, transfer: transferFor(files), target };
     dispatchDrag("dragenter", target, started.transfer, at, null);
     dispatchDrag("dragover", target, started.transfer, at, null);
     return started;
@@ -120,6 +154,14 @@ export function installDropPaths(): void {
   const end = (): void => {
     if (session) dispatchDrag("dragleave", session.target, session.transfer, { x: 0, y: 0 }, null);
     session = null;
+  };
+  const markFolders = async (paths: string[], files: readonly File[]): Promise<void> => {
+    const answer = await tauri.core.invoke("shell_drop_path_kinds", { paths }).catch(() => null);
+    const kinds = pathKinds(answer, files.length);
+    kinds?.forEach((folder, index) => {
+      const file = files[index];
+      if (file) droppedFolders.set(file, folder);
+    });
   };
   const on = (name: string, handle: (payload: unknown) => void) =>
     void tauri.event.listen(name, (event) => handle(event.payload), { target: label });
@@ -141,13 +183,15 @@ export function installDropPaths(): void {
       return;
     }
     const at = inPage(drop);
-    let current = session;
+    const previous = session;
     session = null;
-    if (current && samePaths(current.paths, drop.paths)) move(current, at);
-    else {
-      if (current) dispatchDrag("dragleave", current.target, current.transfer, at, null);
-      current = enter(drop.paths, at);
-    }
-    dispatchDrag("drop", current.target, current.transfer, at, null);
+    const kept = previous && samePaths(previous.paths, drop.paths) ? previous : null;
+    if (previous && !kept) dispatchDrag("dragleave", previous.target, previous.transfer, at, null);
+    const files = kept?.files ?? filesForPaths(drop.paths);
+    void markFolders(drop.paths, files).then(() => {
+      const current = kept ?? enter(drop.paths, at, files);
+      if (kept) move(kept, at);
+      dispatchDrag("drop", current.target, current.transfer, at, null);
+    });
   });
 }

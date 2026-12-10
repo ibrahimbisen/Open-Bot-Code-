@@ -6,11 +6,13 @@
 import { render } from "@solidjs/web";
 
 import { installDropPaths } from "./drop-paths";
+import { installEyeDropper } from "./eye-dropper";
 // Overlay windows (Dynamic Island, agent dock, Picture in Picture) when the shell has them on.
 import { overlayGroups, useOverlayGroups } from "./overlays/groups";
 import { isOverlaySurface, startOverlaySurface } from "./overlays/surface";
 import { markWebKitEngine } from "./webkit-engine";
 import { installImeKeyNormalization } from "./webkit-keys";
+import { installScrollFloor } from "./webkit-scroll-floor";
 import { installWindowDrag } from "./window-drag";
 
 // requestIdleCallback is guarded in the renderer now (completion-sound.ts), so no polyfill here.
@@ -18,6 +20,8 @@ markWebKitEngine();
 installImeKeyNormalization();
 installWindowDrag();
 installDropPaths();
+installScrollFloor();
+installEyeDropper();
 
 const params = new URLSearchParams(location.search);
 const mode = params.get("mode") ?? "mock";

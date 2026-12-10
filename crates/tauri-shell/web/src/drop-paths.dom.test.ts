@@ -1,6 +1,14 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test reads the File objects that filesForPaths returns as plain Files and passes minimal fakes where the DOM types are expected.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dragPoint, dragPointScale, dropPayload, droppedPaths, filesForPaths, installDropPaths } from "./drop-paths";
+import {
+  dragPoint,
+  dragPointScale,
+  dropPayload,
+  droppedPaths,
+  filesForPaths,
+  installDropPaths,
+  pathKinds,
+} from "./drop-paths";
 import { webUtils } from "./electron-shim";
 
 function installTauri(label: string | null) {
@@ -64,6 +72,12 @@ describe("dropped file paths in the Tauri shell", () => {
     ]) {
       expect(dropPayload(value)).toBeNull();
     }
+  });
+
+  it("reads the shell's folder answer only when it has one flag per dropped path", () => {
+    expect(pathKinds([true, false], 2)).toEqual([true, false]);
+    for (const value of [null, "x", [true], [true, false, true], [true, "false"], [1, 0], { 0: true, length: 1 }])
+      expect(pathKinds(value, 2)).toBeNull();
   });
 
   it("does not listen for drops without the webview label or outside Tauri", () => {
