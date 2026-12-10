@@ -332,6 +332,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   profile with `CODEBOT_RUST_CORE` / `CODEBOT_RUST_RUNTIME` on this Mac. Repro by reading: `sidecarArguments
   ({systemKeyStore: true})` is `["--system-key-store"]` (`src/main/rust-bridge/app-wiring.test.ts:50`) and both
   call sites pass `true` without a condition.
+  Update 04:00: QA-E2E stopped the risk on this Mac (`1512f86f4`, `e2e/run.ts`: a Rust-flag Electron profile is refused
+  while `OBC` is set, unless `CODEBOT_E2E_RUST_PROFILES_OK=1`); the Tauri runs were already safe
+  (`e2e/harness/tauri-session.ts:182`-`:188`: own `HOME`, `CODEBOT_SHELL_TEST=1`). The CORE3 fix (1) stays open.
 - W-14 (for CORE3, every stream that runs the shell, and the manager; 2026-12-10 03:48, TEST SAFETY): a debug shell
   started without `CODEBOT_SHELL_TEST` opens the user's real key store. Outside the test mode `main` calls
   `use_system_keys()` (`tauri-shell/src/main.rs:357`-`:360`), the core gets `with_system_key_store(!test_mode)`
@@ -533,6 +536,21 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:00 migration safety (`crates/migrate`, committed): every write is inside `<data>/migration/`
+  (journal, report, renderer exports `renderer.rs:111`/`:197`/`:294` with fixed names `NN.bin`, snapshot
+  `electron-snapshot`); the only renames are a damaged journal (`engine.rs:229`, kept as `.damaged-<ms>`) and the
+  user's restore (`engine.rs:1121`, moves the current files aside, never deletes). Keys: tests use `KeySource::Given`
+  or `Unavailable` (`tests/common/mod.rs:155`, `failures.rs:328`); the shell's test mode uses `Skip`
+  (`tauri-shell/src/migration.rs:147`); `KeySource::System` reaches the Keychain only through
+  `safe_storage/keychain.rs:71`-`:84`, which checks the W-11 permission. Gap noted under W-14 only (a manual
+  shell run outside test mode reads the real item, read only).
+- 04:00 `0d9939403` (AUTH, avatar bytes): only `{"$bytes"}` is bytes now, as Electron's `instanceof Uint8Array`
+  (a list or an index-key object is refused with `TEAM_LOGO_INVALID`); the relay route calls default to
+  `error.auth.hostCredentialUnavailable`. Test transport is a fake with `example.com` (no network).
+- 04:00 `f41601c4b` (HEADLESS, `crates/local-server/tools/smoke.sh`): runs in `<root>/run-<pid>` with a fake-services
+  probe; the probe reads no `HOME` and no key store. Watch: the script passes the real `HOME` and `env -i` drops
+  `CODEBOT_SHELL_TEST`; when it runs the Tauri shell binary (its comment plans that), set `HOME=$RUN/home` and
+  `CODEBOT_SHELL_TEST=1` first (W-14).
 - 2026-12-10 03:48 `671bc315b` (CORE3, shim bytes, `tauri-shell/web/src/ipc-bytes.ts`): `encodeBytes` follows
   `JSON.stringify` (`toJSON`, boxed values, non-finite numbers to `null`, dropped `undefined`/functions, `BigInt` and
   cycles throw) with bytes as `{"$bytes"}`; `decodeBytes` keeps own `__proto__` keys. Same wire as before (Tauri's
