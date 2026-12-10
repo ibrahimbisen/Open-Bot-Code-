@@ -1,0 +1,74 @@
+//! The Team API account routes through `HostApp`: `redeemCentralTicket` is the shared account service's
+//! `redeem_team_auth_ticket` (AUTH), as `application-services.ts` wires `centralAuth.redeemTeamAuthTicket`.
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use codebot_app_services::{AppServices, CentralAuth, ServiceError};
+use codebot_host::app::{HostApp, open_team_store};
+use codebot_team::auth::TeamRole;
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+
+/// The account service: `good` is a user, `gone` is a 401 (`null`), anything else fails.
+struct Account;
+
+#[async_trait]
+impl CentralAuth for Account {
+    async fn redeem_team_auth_ticket(&self, ticket: &str, _server_id: &str) -> Result<Option<Value>, ServiceError> {
+        match ticket {
+            "good" => Ok(Some(json!({
+                "id": "acct-1", "email": "Ada@Example.test", "name": "Ada", "avatarUrl": null,
+            }))),
+            "gone" => Ok(None),
+            _ => Err(ServiceError::with_reference("Used.", "http/409/ticket_used")),
+        }
+    }
+}
+
+async fn post(port: u16, target: &str, body: &Value) -> (u16, Value) {
+    let body = body.to_string();
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
+    let request = format!(
+        "POST {target} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.expect("write");
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).await.expect("read");
+    let text = String::from_utf8_lossy(&answer).to_string();
+    let status = text.split(' ').nth(1).and_then(|code| code.parse().ok()).unwrap_or(0);
+    let json = text.split("\r\n\r\n").nth(1).and_then(|body| serde_json::from_str(body.trim()).ok()).unwrap_or(Value::Null);
+    (status, json)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn account_routes_redeem_through_the_shared_account() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let invite = {
+        let store = open_team_store(folder.path());
+        let mut store = store.lock();
+        store.configure("Studio", "owner", "correct horse battery").expect("configure");
+        store.create_invite(TeamRole::Member, None, false).expect("an invitation").token
+    };
+    let services = AppServices::not_ready();
+    services.install_account(Arc::new(Account));
+    let app = HostApp::new(folder.path(), services, None);
+    let status = app.service.start_loopback_only().await.expect("the loopback host starts");
+    let url = status["apiUrl"].as_str().expect("an API address").to_string();
+    let port: u16 = url.rsplit(':').next().and_then(|port| port.parse().ok()).expect("a port");
+
+    let (code, joined) = post(port, "/v1/join/account", &json!({ "inviteToken": invite, "accountTicket": "good" })).await;
+    assert_eq!(code, 201, "{joined}");
+    assert_eq!(joined["member"]["username"], "ada@example.test");
+    assert!(joined["sessionToken"].as_str().is_some_and(|token| !token.is_empty()));
+
+    let (code, signed_in) = post(port, "/v1/auth/account", &json!({ "accountTicket": "good" })).await;
+    assert_eq!(code, 200, "{signed_in}");
+    assert_eq!(signed_in["member"]["id"], joined["member"]["id"]);
+
+    let (code, refused) = post(port, "/v1/auth/account", &json!({ "accountTicket": "gone" })).await;
+    assert_eq!(code, 401, "{refused}");
+    let (code, failed) = post(port, "/v1/auth/account", &json!({ "accountTicket": "used" })).await;
+    assert_eq!((code, &failed["error"]), (500, &json!("Request failed.")));
+}

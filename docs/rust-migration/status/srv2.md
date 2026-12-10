@@ -48,8 +48,8 @@ Owner: SRV2. Groups: `host` (21 requests and the event `host:event`) and `events
 2. Remote desktop runtime: no sessions; `ready` is false; locked-screen access is `unsupported`.
 3. Team API server: served are the base protocol (compatibility, identity, invitations, join, sign in, me,
    presence, members, sessions, leave, sign out, password, logo), direct messages (`/v1/direct/*`, capability
-   `direct-messages`), the account routes (`/v1/join/account`, `/v1/auth/account`; they need AUTH's
-   `redeem_team_auth_ticket`, until then its not-ready text), and the `/v1/events` socket. The socket carries
+   `direct-messages`), the account routes (`/v1/join/account`, `/v1/auth/account`; through AUTH's
+   `redeem_team_auth_ticket` of the shared account, `c9ee8e8a6`; `tests/app_account.rs` drives them through `HostApp`), and the `/v1/events` socket. The socket carries
    presence (per the client's protocol encoder, v1 or v4..v8), direct messages and typing, agent typing (no agent
    access store: every agent is open, as TS without `agentAccess`), chat colors (members only) and host appearance.
    Not on the socket yet: runtime snapshots, agent events, agent colors, host restart, browser and machine alert
