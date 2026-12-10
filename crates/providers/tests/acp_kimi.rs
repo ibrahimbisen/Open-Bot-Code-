@@ -250,7 +250,8 @@ fn scenario(name: &'static str, updated_at: &'static [&'static str], allowed: us
 fn normalize(value: &Value) -> Value {
     let uuid = Regex::new(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
     let mut known: Vec<String> = Vec::new();
-    let text = uuid.replace_all(&value.to_string(), |found: &Captures| {
+    let serialized = value.to_string();
+    let text = uuid.replace_all(&serialized, |found: &Captures| {
         let id = found[0].to_string();
         let at = known.iter().position(|seen| *seen == id).unwrap_or_else(|| {
             known.push(id);
