@@ -49,6 +49,7 @@ import {
   createRustAcpClient,
   createRustAcpFacadeClient,
   RustCodexClient,
+  type RustFacadeExtras,
   rustAcpFacadeEnabled,
   rustProvidersEnabled,
   sharedProviderHost,
@@ -696,9 +697,9 @@ function piProfileClient(
 }
 
 /** Builds an ACP client. With CODEBOT_RUST_PROVIDERS the agent process runs in the Rust provider host. */
-function acpClient(cli: AgentCliInfo, timeout: number, options: AcpProviderOptions): AcpAgentClient {
-  if (rustAcpFacadeEnabled() && options.provider === "acp") {
-    const facade = createRustAcpFacadeClient(sharedProviderHost(), cli, timeout, options);
+function acpClient(cli: AgentCliInfo, timeout: number, options: AcpProviderOptions, rust: RustFacadeExtras = {}): AcpAgentClient {
+  if (rustAcpFacadeEnabled() && (options.provider === "acp" || options.provider === "kimi")) {
+    const facade = createRustAcpFacadeClient(sharedProviderHost(), cli, timeout, options, rust);
     // The facade serves the turn path only (see RustAcpFacadeClient); it has the same call surface.
     if (facade) return facade as unknown as AcpAgentClient;
   }
@@ -1289,7 +1290,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         ...(isPythonKimiCli(cli)
           ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
           : {}),
-      }),
+      }, { kimi: { python: isPythonKimiCli(cli), agentEnvironment: () => context.agentEnvironment?.() } }),
     createProfileClient: (cli, timeout, context) =>
       acpClient(cli, timeout, {
         provider: "kimi",
