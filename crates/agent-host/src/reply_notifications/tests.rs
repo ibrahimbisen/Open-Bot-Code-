@@ -178,7 +178,7 @@ async fn without_a_preview_or_an_answer_the_catalog_text_says_it() {
     assert_eq!(no_preview.body, text::FINISHED);
     let failed = run(&WORLD, &turn("failed"), &ports(true, true, false)).await.unwrap();
     assert_eq!(failed.body, text::FAILED);
-    let silent = World { answer: "NO_UPDATE", ..WORLD };
+    let silent = World { answer: "[[no-update]]", ..WORLD };
     assert_eq!(run(&silent, &turn("completed"), &ports(true, true, false)).await.unwrap().body, text::FINISHED);
 }
 
