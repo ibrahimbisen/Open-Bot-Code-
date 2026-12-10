@@ -37,6 +37,14 @@ use unicode_normalization::UnicodeNormalization;
 use crate::auth::{AuthenticatedSession, SessionStore, TeamMember, TeamRole, hash_token, safe_text_equal};
 use crate::js::js_trim;
 
+mod account;
+mod legacy;
+
+pub use account::{
+    AvatarImage, CentralUser, LogoFile, MemberAccount, RemoteDirectoryMember, avatar_file_extension,
+    host_key_handover_statement, is_valid_avatar_image, normalize_avatar_url, normalize_name,
+};
+
 pub const TEAM_STORE_FILE: &str = "codebot-team-server-v2.json";
 const INVITE_TTL_MS: i64 = 24 * 60 * 60 * 1_000;
 const SESSION_TTL_MS: i64 = 30 * 24 * 60 * 60 * 1_000;
@@ -76,12 +84,54 @@ pub const MSG_INVALID_INVITE_ROLE: &str = "Invalid invite role.";
 pub const MSG_INVALID_ROLE: &str = "Invalid role.";
 
 /// The text of a failure. Operations answer with the English text of the TS error, the host shows it as is.
+/// [`StoreError::kind`] tells which error TypeScript throws for it (the app's error reference depends on it).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoreError(pub String);
+pub struct StoreError(pub String, StoreErrorKind);
+
+/// The TypeScript error behind a [`StoreError`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreErrorKind {
+    /// `TeamStoreError` (and the plain `Error`s of the store's checks).
+    Team,
+    /// A Node file system error with its `code` (`EACCES`, `ENOSPC`, ...).
+    Io(&'static str),
+    /// A `TypeError` (`new URL(text)` of a text that is not a URL).
+    Type,
+}
 
 impl StoreError {
     fn new(text: impl Into<String>) -> Self {
-        Self(text.into())
+        Self(text.into(), StoreErrorKind::Team)
+    }
+
+    /// A failed file read or write, with Node's code and text (`EACCES: permission denied`).
+    pub fn io(error: &std::io::Error) -> Self {
+        let (code, description) = node_errno(error);
+        Self(format!("{code}: {description}"), StoreErrorKind::Io(code))
+    }
+
+    fn type_error(text: impl Into<String>) -> Self {
+        Self(text.into(), StoreErrorKind::Type)
+    }
+
+    pub fn kind(&self) -> StoreErrorKind {
+        self.1
+    }
+}
+
+/// The Node error code and description (libuv texts) of an I/O error.
+pub fn node_errno(error: &std::io::Error) -> (&'static str, &'static str) {
+    use std::io::ErrorKind;
+    match error.kind() {
+        ErrorKind::NotFound => ("ENOENT", "no such file or directory"),
+        ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
+        ErrorKind::AlreadyExists => ("EEXIST", "file already exists"),
+        ErrorKind::IsADirectory => ("EISDIR", "illegal operation on a directory"),
+        ErrorKind::NotADirectory => ("ENOTDIR", "not a directory"),
+        ErrorKind::StorageFull => ("ENOSPC", "no space left on device"),
+        ErrorKind::ReadOnlyFilesystem => ("EROFS", "read-only file system"),
+        ErrorKind::ResourceBusy => ("EBUSY", "resource busy or locked"),
+        _ => ("EIO", "i/o error"),
     }
 }
 
@@ -777,6 +827,22 @@ pub struct TeamStore {
     remote_sequence: u64,
     unreadable_file: bool,
     read_only: bool,
+    /// The logo folder and the version 1 file (`TeamStore(path, legacyPath)`); empty for a store without files.
+    assets: Assets,
+}
+
+/// The files next to the store file: `<file>.assets/logo` and the version 1 file with its own logo folder.
+#[derive(Default)]
+struct Assets {
+    logo_root: Option<PathBuf>,
+    legacy: Option<legacy::Legacy>,
+}
+
+/// `join(dirname(path), `${basename(path)}.assets`, "logo")`.
+fn logo_root_of(path: &Path) -> PathBuf {
+    let mut assets = path.file_name().map(std::ffi::OsStr::to_os_string).unwrap_or_default();
+    assets.push(".assets");
+    path.parent().unwrap_or(Path::new("")).join(assets).join("logo")
 }
 
 fn parse_loaded(path_hint: &str, text: &str) -> Result<Loaded> {
@@ -809,12 +875,33 @@ impl TeamStore {
             remote_sequence: 0,
             unreadable_file: false,
             read_only: false,
+            assets: Assets::default(),
         }
     }
 
     /// A store on the file at `path`, with the system clock.
     pub fn open(path: impl Into<PathBuf>) -> Self {
         Self::new(DiskIo::new(path), crate::store::system_clock)
+    }
+
+    /// The store of the app (`new TeamStore(path, legacyPath)`): the file at `path`, its logo folder, and the import of
+    /// the version 1 file at `legacy_path` when `initialize` runs.
+    pub fn open_app(path: impl Into<PathBuf>, legacy_path: Option<PathBuf>) -> Self {
+        let path = path.into();
+        let mut store = Self::open(path.clone());
+        store.assets.logo_root = Some(logo_root_of(&path));
+        store.assets.legacy = legacy_path.map(|legacy_path| legacy::Legacy {
+            logo_root: Some(logo_root_of(&legacy_path)),
+            io: Box::new(DiskIo::new(legacy_path)),
+        });
+        store
+    }
+
+    /// The same with another logo folder and version 1 file (tests, and hosts that keep the file elsewhere).
+    pub fn with_assets(mut self, logo_root: Option<PathBuf>, legacy: Option<(Box<dyn StoreIo>, Option<PathBuf>)>) -> Self {
+        self.assets.logo_root = logo_root;
+        self.assets.legacy = legacy.map(|(io, logo_root)| legacy::Legacy { io, logo_root });
+        self
     }
 
     fn now(&self) -> i64 {
@@ -854,7 +941,7 @@ impl TeamStore {
     /// `initialize`: read the file, migrate a single host file to version 2, pick the active host, drop what expired.
     pub fn initialize(&mut self) -> Result<()> {
         let mut migrated = false;
-        let loaded = match self.io.read().map_err(|error| StoreError::new(error.to_string()))? {
+        let loaded = match self.io.read().map_err(|error| StoreError::io(&error))? {
             None => Loaded::Missing,
             Some(text) if is_empty_stored_file(&text) => {
                 self.io.set_aside();
@@ -862,6 +949,7 @@ impl TeamStore {
             }
             Some(text) => parse_loaded(&self.io.describe(), &text)?,
         };
+        let found = !matches!(loaded, Loaded::Missing);
         match loaded {
             Loaded::Missing => {}
             Loaded::File(file) => self.file = file,
@@ -876,6 +964,7 @@ impl TeamStore {
             }
             Loaded::Unreadable => self.unreadable_file = true,
         }
+        migrated |= self.import_legacy(found)?;
         self.state = self.find_active();
         if migrated {
             self.persist_file()?;
@@ -885,6 +974,62 @@ impl TeamStore {
             self.persist_file()?;
         }
         Ok(())
+    }
+
+    /// The version 1 file of `initialize`: imported into an empty store, merged with the host it was imported into
+    /// when it changed since (`reconcileHost`), or kept aside (`replacedHosts`). True when the file changed.
+    fn import_legacy(&mut self, found: bool) -> Result<bool> {
+        let record = match (&self.assets.legacy, self.unreadable_file) {
+            (Some(legacy), false) => legacy::read_record(legacy)?,
+            _ => None,
+        };
+        let mut migrated = false;
+        if let Some((record, fingerprint)) = record {
+            let host: Option<StoredTeam> = serde_json::from_value(record.clone()).ok();
+            let import = json_import(&fingerprint, &record);
+            if !found {
+                if let Some(host) = host {
+                    self.file = StoredTeamFile {
+                        version: 2,
+                        active_account_id: owner_account_id(&host).map(str::to_string),
+                        hosts: vec![host],
+                        legacy_import: Some(import),
+                        ..StoredTeamFile::empty()
+                    };
+                    migrated = true;
+                }
+            } else if self.file.legacy_import.as_ref().and_then(|i| i.get("fingerprint")).and_then(Value::as_str)
+                != Some(fingerprint.as_str())
+                && let Some(host) = host
+            {
+                let baseline = self.file.legacy_import.as_ref().and_then(|import| import.get("record")).cloned();
+                let index = self.file.hosts.iter().position(|mine| mine.server_id == host.server_id);
+                let same_server = baseline
+                    .as_ref()
+                    .and_then(|baseline| baseline.get("serverId"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| id == host.server_id);
+                match (index, baseline) {
+                    (Some(index), Some(baseline)) if same_server => {
+                        let mine = legacy::host_value(&self.file.hosts[index]);
+                        let merged = legacy::reconcile_host(&baseline, &mine, &record);
+                        if let Ok(merged) = serde_json::from_value(merged) {
+                            self.file.hosts[index] = merged;
+                        }
+                    }
+                    (Some(_), _) => self.file.replaced_hosts = Some(vec![host]),
+                    (None, _) => self.file.hosts.push(host),
+                }
+                self.file.legacy_import = Some(import);
+                migrated = true;
+            }
+        }
+        let imported = self.file.legacy_import.as_ref().and_then(|i| i.pointer("/record/serverId")).and_then(Value::as_str);
+        if let Some(host) = imported.and_then(|id| self.file.hosts.iter().find(|host| host.server_id == id)) {
+            let legacy_root = self.assets.legacy.as_ref().and_then(|legacy| legacy.logo_root.as_deref());
+            legacy::adopt_logo(host, legacy_root, self.assets.logo_root.as_deref())?;
+        }
+        Ok(migrated)
     }
 
     fn drop_expired(&mut self) {
@@ -901,7 +1046,7 @@ impl TeamStore {
         }
         let text =
             format!("{}\n", serde_json::to_string(&self.file).map_err(|error| StoreError::new(error.to_string()))?);
-        self.io.write(&text).map_err(|error| StoreError::new(error.to_string()))
+        self.io.write(&text).map_err(|error| StoreError::io(&error))
     }
 
     /// Run a change; when the write fails the file state goes back to what it was.
@@ -1537,6 +1682,14 @@ impl TeamStore {
             host.sessions.iter().any(|session| session.id == session_id && session.member_id == owner)
         })
     }
+}
+
+/// `{ fingerprint, record: structuredClone(record) }` of `legacyImport`.
+fn json_import(fingerprint: &str, record: &Value) -> Value {
+    let mut import = Map::new();
+    import.insert("fingerprint".into(), Value::String(fingerprint.to_string()));
+    import.insert("record".into(), record.clone());
+    Value::Object(import)
 }
 
 /// `isEmptyStoredFile`: `contents.replaceAll("\0", "").trim() === ""` with JS trim (a lone U+FEFF is empty, U+0085
