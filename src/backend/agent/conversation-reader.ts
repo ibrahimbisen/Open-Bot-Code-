@@ -6,6 +6,7 @@ import type {
   ConversationReadState,
   ConversationSearchPage,
 } from "@codebot/contracts/ipc";
+import { createCodeBotLogger } from "@codebot/logging";
 import { Effect, Schema } from "effect";
 import type { AgentStore } from "../agent-store";
 import { type ConversationMarkerExclusions, ConversationReadStore } from "../conversation-read-store";
@@ -47,6 +48,12 @@ export class ConversationReader {
       const persisted = this.#store.database.readConversation(agentId, agent.threadId);
       const live = this.#conversation.snapshot(agentId);
       const snapshot = live?.activeTurnId ? mergeConversationSnapshots(persisted, live) : persisted;
+      createCodeBotLogger("conversation-reader").info("RTW3-DIAG read", {
+        liveActive: live?.activeTurnId ?? null,
+        persistedActive: persisted.activeTurnId,
+        liveN: live?.messages.length ?? null,
+        persistedN: persisted.messages.length,
+      });
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.setSnapshot(agentId, snapshot);
       return structuredClone(snapshot);

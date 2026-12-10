@@ -33,6 +33,28 @@ const UNSTORED_SENDS_WARNING_INTERVAL_MS = 60_000;
 
 const logger = createCodeBotLogger("conversation-runtime");
 
+function rtw3Id(value: object | undefined | null): number {
+  const g = globalThis as unknown as { __rtw3?: { ids: WeakMap<object, number>; next: number } };
+  g.__rtw3 ??= { ids: new WeakMap(), next: 1 };
+  if (!value) return 0;
+  let id = g.__rtw3.ids.get(value);
+  if (id === undefined) {
+    id = g.__rtw3.next++;
+    g.__rtw3.ids.set(value, id);
+  }
+  return id;
+}
+function rtw3Shape(snapshot: { activeTurnId?: unknown; messages?: unknown } | undefined | null) {
+  const messages = Array.isArray(snapshot?.messages) ? (snapshot?.messages as { id?: string }[]) : [];
+  return {
+    id: rtw3Id(snapshot as object),
+    active: snapshot?.activeTurnId ?? null,
+    n: messages.length,
+    tail: messages.slice(-3).map((m) => m.id),
+    notice: messages.some((m) => typeof m.id === "string" && m.id.endsWith(":memory-changes")),
+  };
+}
+
 const openTransactions = new WeakMap<CodeBotDatabase, TransactionScope>();
 
 export function withDatabaseTransaction<T>(
@@ -180,6 +202,13 @@ export class ConversationRuntime {
   #setSnapshot(agentId: string, snapshot: ConversationSnapshot, digests: MessageDigests): void {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
     const current = this.#snapshots.get(agentId);
+    logger.info("RTW3-DIAG setSnapshot", {
+      current: rtw3Shape(current),
+      next: rtw3Shape(snapshot),
+      copy: Boolean(current?.activeTurnId && current.activeTurnId === snapshot.activeTurnId),
+      execution: Boolean(snapshot.threadId && snapshot.threadId !== this.#store.get(agentId)?.threadId),
+      at: new Error().stack?.split("\n").slice(2, 7).map((l) => l.trim()).join(" | "),
+    });
     if (current?.activeTurnId && current.activeTurnId === snapshot.activeTurnId) {
       const bounded = boundedConversationSnapshot(snapshot, digests).snapshot;
       copySnapshotContents(current, bounded);
@@ -587,6 +616,13 @@ export class ConversationRuntime {
         cached.activeTurnId !== snapshot.activeTurnId ||
         turnEnd
       ) {
+        logger.info("RTW3-DIAG persist", {
+          eventType,
+          snapshot: rtw3Shape(snapshot),
+          cached: Boolean(cached),
+          changed: changedMessages.map((m) => m.id),
+          removed: removedMessageIds,
+        });
         snapshot.revision = this.#store.database.persistConversationChanges({
           agentId: snapshot.agentId,
           threadId: snapshot.threadId,
@@ -596,7 +632,10 @@ export class ConversationRuntime {
           eventType,
           detail,
         });
-      } else this.#countUnstoredSend(snapshot, snapshot.threadId);
+      } else {
+        logger.info("RTW3-DIAG unstored", { eventType, snapshot: rtw3Shape(snapshot) });
+        this.#countUnstoredSend(snapshot, snapshot.threadId);
+      }
     }
     const publishes = this.#publishes;
     const published = this.#publish(snapshot, signature);
