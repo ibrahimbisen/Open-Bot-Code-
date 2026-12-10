@@ -1,0 +1,200 @@
+//! `packages/contracts/src/invite-links.ts`: invitation links (`https://codebot.example/join?...` and
+//! `codebot://join?...`) and the API addresses they may name.
+use url::Url;
+
+pub const INVITE_ORIGIN: &str = "https://codebot.example";
+pub const INVITE_PATH: &str = "/join";
+pub const CONTROL_PLANE_ORIGIN: &str = "https://api.codebot.example";
+const INVITE_FIELDS: [&str; 4] = ["api", "fingerprint", "invite", "server"];
+const INVALID: &str = "The CodeBot invitation link is invalid.";
+
+/// `InviteLinkPayload`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InvitePayload {
+    pub api_url: String,
+    pub server_id: String,
+    pub fingerprint: String,
+    pub token: String,
+}
+
+/// `InviteLinkOptions`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InviteOptions {
+    pub allow_local_development_api_url: bool,
+    pub self_hosted_api_origin: Option<String>,
+}
+
+fn origin(url: &Url) -> String {
+    url.origin().ascii_serialization()
+}
+
+fn is_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 36
+        && bytes.iter().enumerate().all(|(index, byte)| match index {
+            8 | 13 | 18 | 23 => *byte == b'-',
+            14 => *byte == b'4',
+            19 => matches!(byte.to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b'),
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+/// `BASE64URL_SECRET_PATTERN`: `^[A-Za-z0-9_-]{32,64}$`.
+fn is_secret(value: &str) -> bool {
+    (32..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn is_domain_label(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    !bytes.is_empty()
+        && bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+        && bytes[0] != b'-'
+        && bytes[bytes.len() - 1] != b'-'
+}
+
+/// `isCodeBotTeamApiHostname`: `<slug>-<8 base32>-host.codebot.example`, the slug 6 to 44 characters, no `--`.
+pub fn is_team_api_hostname(value: &str) -> bool {
+    let Some(stem) = value.strip_suffix("-host.codebot.example") else { return false };
+    let Some((slug, code)) = stem.rsplit_once('-') else { return false };
+    let lower_label = slug.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    code.len() == 8
+        && code.bytes().all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
+        && lower_label
+        && is_domain_label(slug)
+        && !value.starts_with("vnc-")
+        && (6..=44).contains(&slug.len())
+        && !slug.contains("--")
+}
+
+fn is_try_cloudflare(host: &str) -> bool {
+    host.strip_suffix(".trycloudflare.com").is_some_and(|label| {
+        label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') && is_domain_label(label)
+    })
+}
+
+/// `isSelfHostedApiUrl(url, options)`.
+fn is_self_hosted(url: &Url, options: &InviteOptions) -> bool {
+    url.scheme() == "https" && options.self_hosted_api_origin.as_deref() == Some(origin(url).as_str())
+}
+
+fn empty_search(url: &Url) -> bool {
+    url.query().is_none_or(str::is_empty)
+}
+
+fn empty_hash(url: &Url) -> bool {
+    url.fragment().is_none_or(str::is_empty)
+}
+
+/// `isValidRemoteApiUrl(value, options)`.
+pub fn is_valid_remote_api_url(value: &str, options: &InviteOptions) -> bool {
+    let Ok(url) = Url::parse(value) else { return false };
+    let host = url.host_str().unwrap_or_default();
+    let local_development =
+        options.allow_local_development_api_url && url.scheme() == "http" && host == "localhost" && url.port().is_some();
+    url.username().is_empty()
+        && url.password().is_none_or(str::is_empty)
+        && url.path() == "/"
+        && empty_search(&url)
+        && empty_hash(&url)
+        && (local_development
+            || is_self_hosted(&url, options)
+            || (url.scheme() == "https"
+                && url.port().is_none()
+                && (origin(&url) == CONTROL_PLANE_ORIGIN || is_try_cloudflare(host) || is_team_api_hostname(host))))
+}
+
+/// `selfHostedApiOrigin(apiUrl)`.
+pub fn self_hosted_api_origin(api_url: Option<&str>) -> Option<String> {
+    let url = Url::parse(api_url.filter(|value| !value.is_empty())?).ok()?;
+    let origin = origin(&url);
+    (url.scheme() == "https" && origin != INVITE_ORIGIN && !is_valid_remote_api_url(&format!("{origin}/"), &InviteOptions::default()))
+        .then_some(origin)
+}
+
+fn validate(payload: &InvitePayload, options: &InviteOptions) -> Result<(), String> {
+    if !is_valid_remote_api_url(&payload.api_url, options)
+        || !is_uuid(&payload.server_id)
+        || !is_secret(&payload.fingerprint)
+        || !is_secret(&payload.token)
+    {
+        return Err(INVALID.into());
+    }
+    Ok(())
+}
+
+/// `parseInviteUrl(value, options)`.
+pub fn parse_invite_url(value: &str, options: &InviteOptions) -> Result<InvitePayload, String> {
+    let url = Url::parse(value).map_err(|_| "Enter a valid CodeBot invitation link.".to_string())?;
+    let canonical = url.scheme() == "https" && origin(&url) == INVITE_ORIGIN && url.path() == INVITE_PATH;
+    let custom = url.scheme() == "codebot" && url.host_str() == Some("join") && (url.path().is_empty() || url.path() == "/");
+    let pairs: Vec<(String, String)> = url.query_pairs().map(|(key, value)| (key.into_owned(), value.into_owned())).collect();
+    let mut keys: Vec<&str> = pairs.iter().map(|(key, _)| key.as_str()).collect();
+    keys.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
+    let only_fields = keys.len() == INVITE_FIELDS.len()
+        && INVITE_FIELDS.iter().enumerate().all(|(index, field)| {
+            keys[index] == *field && pairs.iter().filter(|(key, _)| key == field).count() == 1
+        });
+    if (!canonical && !custom)
+        || !url.username().is_empty()
+        || url.password().is_some_and(|password| !password.is_empty())
+        || url.port().is_some()
+        || !empty_hash(&url)
+        || !only_fields
+    {
+        return Err(INVALID.into());
+    }
+    let field = |name: &str| pairs.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone()).unwrap_or_default();
+    let payload =
+        InvitePayload { api_url: field("api"), server_id: field("server"), fingerprint: field("fingerprint"), token: field("invite") };
+    validate(&payload, options)?;
+    Ok(payload)
+}
+
+fn write_payload(mut url: Url, payload: &InvitePayload) -> String {
+    url.query_pairs_mut()
+        .append_pair("api", &payload.api_url)
+        .append_pair("server", &payload.server_id)
+        .append_pair("fingerprint", &payload.fingerprint)
+        .append_pair("invite", &payload.token);
+    url.to_string()
+}
+
+/// `createInviteUrl(payload, options)`.
+pub fn create_invite_url(payload: &InvitePayload, options: &InviteOptions) -> Result<String, String> {
+    validate(payload, options)?;
+    let api = Url::parse(&payload.api_url).map_err(|_| INVALID.to_string())?;
+    let base = if is_self_hosted(&api, options) { "codebot://join" } else { "https://codebot.example/join" };
+    Ok(write_payload(Url::parse(base).map_err(|_| INVALID.to_string())?, payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FINGERPRINT: &str = "abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-";
+    const TOKEN: &str = "ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210abcd";
+
+    fn link(api: &str) -> String {
+        format!(
+            "https://codebot.example/join?api={}&server=0b6f6d6e-1c1a-4b6f-9a3e-0e8c4c1f2a3b&fingerprint={FINGERPRINT}&invite={TOKEN}",
+            url::form_urlencoded::byte_serialize(api.as_bytes()).collect::<String>()
+        )
+    }
+
+    #[test]
+    fn parses_canonical_links() {
+        let payload = parse_invite_url(&link("https://team-abcdef-abcdefgh-host.codebot.example/"), &InviteOptions::default()).unwrap();
+        assert_eq!(payload.token, TOKEN);
+        assert_eq!(parse_invite_url("nope", &InviteOptions::default()).unwrap_err(), "Enter a valid CodeBot invitation link.");
+        assert_eq!(parse_invite_url(&link("http://localhost:3000/"), &InviteOptions::default()).unwrap_err(), INVALID);
+        let development = InviteOptions { allow_local_development_api_url: true, self_hosted_api_origin: None };
+        assert!(parse_invite_url(&link("http://localhost:3000/"), &development).is_ok());
+        assert!(parse_invite_url(&format!("{}&x=1", link("https://api.codebot.example/")), &InviteOptions::default()).is_err());
+    }
+
+    #[test]
+    fn creates_links_again() {
+        let payload = parse_invite_url(&link("https://api.codebot.example/"), &InviteOptions::default()).unwrap();
+        assert_eq!(create_invite_url(&payload, &InviteOptions::default()).unwrap(), link("https://api.codebot.example/"));
+    }
+}

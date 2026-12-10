@@ -1,0 +1,698 @@
+//! `remote-server-stored-shape.ts` and `remote-server-store.ts`: the list of joined servers in
+//! `codebot-remote-servers-v1.json` (file version 3; versions 1 and 2 are read too).
+//!
+//! The file is written as `JSON.stringify(value) + "\n"` (`writeJsonFileAtomically`, mode 0600) with the key order of
+//! the TypeScript objects. Entries this version cannot read are kept in their place and written back unchanged
+//! (`unreadableServers`). A server is a JSON object ([`StoredServer`]) so that every key keeps its place when the
+//! store changes it, as the object spreads of the TypeScript store do.
+//!
+//! [`StoreState`] is the state; the manager keeps it behind a lock and writes the file through [`StoreFile`] (one
+//! write at a time, `#writes` in TypeScript).
+use crate::error::{Failure, Outcome, reference_from};
+use crate::js;
+use crate::texts;
+use crate::LOCAL_SERVER_ID;
+use serde_json::{Map, Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// `TokenCipher` (`safeStorageCipher(...)` in Electron): seals the session token of a server.
+pub trait TokenCipher: Send + Sync {
+    fn encrypt(&self, value: &str) -> Outcome<Vec<u8>>;
+    fn decrypt(&self, value: &[u8]) -> Outcome<String>;
+}
+
+/// `ServerNotificationLevel`.
+pub const NOTIFICATION_LEVELS: [&str; 3] = ["all", "needs-me", "nothing"];
+const HOST_PLATFORMS: [&str; 3] = ["darwin", "win32", "linux"];
+const ROLES: [&str; 3] = ["owner", "admin", "member"];
+const APPEARANCE_SHAPES: [&str; 10] =
+    ["squircle", "cercle", "galet", "capsule", "carre", "losange", "triangle", "pentagone", "hexagone", "nuage"];
+
+/// `StoredRemoteServer`: one readable entry of the file, with the key order of `readStoredRemoteServer`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredServer(pub Map<String, Value>);
+
+impl StoredServer {
+    fn string(&self, key: &str) -> &str {
+        self.0.get(key).and_then(Value::as_str).unwrap_or_default()
+    }
+    pub fn id(&self) -> &str {
+        self.string("id")
+    }
+    pub fn name(&self) -> &str {
+        self.string("name")
+    }
+    pub fn api_url(&self) -> &str {
+        self.string("apiUrl")
+    }
+    pub fn fingerprint(&self) -> &str {
+        self.string("fingerprint")
+    }
+    pub fn public_key(&self) -> Option<&str> {
+        self.0.get("publicKey").and_then(Value::as_str)
+    }
+    pub fn username(&self) -> &str {
+        self.string("username")
+    }
+    pub fn encrypted_token(&self) -> &str {
+        self.string("encryptedToken")
+    }
+    pub fn remote_desktop_available(&self) -> bool {
+        self.0.get("remoteDesktopAvailable").and_then(Value::as_bool).unwrap_or(false)
+    }
+    pub fn host_platform(&self) -> Option<&str> {
+        self.0.get("hostPlatform").and_then(Value::as_str)
+    }
+    /// `logoVersion`: `None` when the key is absent, `Some(None)` for `null`.
+    pub fn logo_version(&self) -> Option<Option<&str>> {
+        self.0.get("logoVersion").map(Value::as_str)
+    }
+    /// `appearance`: `None` when absent.
+    pub fn appearance(&self) -> Option<&Value> {
+        self.0.get("appearance")
+    }
+    pub fn role(&self) -> &str {
+        self.string("role")
+    }
+    /// `transport === "webrtc-v2"`.
+    pub fn is_webrtc(&self) -> bool {
+        self.0.get("transport").and_then(Value::as_str) == Some("webrtc-v2")
+    }
+    pub fn member_limit(&self) -> Option<&Value> {
+        self.0.get("memberLimit")
+    }
+    pub fn to_value(&self) -> Value {
+        Value::Object(self.0.clone())
+    }
+
+    /// `{ ...current, ...patch }`: existing keys keep their place, new keys go last.
+    pub fn patched(&self, patch: &Map<String, Value>) -> Self {
+        let mut next = self.0.clone();
+        for (key, value) in patch {
+            js::set_key(&mut next, key, value.clone());
+        }
+        Self(next)
+    }
+
+    /// A new entry, as the TypeScript object literals of `join` and `attachLocalServer` build it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn joined(
+        id: &str,
+        name: &str,
+        api_url: &str,
+        fingerprint: &str,
+        public_key: &str,
+        username: &str,
+        encrypted_token: &str,
+        logo_version: Option<&str>,
+        role: &str,
+    ) -> Self {
+        let value = json!({
+            "id": id,
+            "name": name,
+            "apiUrl": api_url,
+            "fingerprint": fingerprint,
+            "publicKey": public_key,
+            "username": username,
+            "encryptedToken": encrypted_token,
+            "remoteDesktopAvailable": false,
+            "logoVersion": logo_version,
+            "role": role,
+        });
+        Self(value.as_object().cloned().unwrap_or_default())
+    }
+}
+
+/// An entry this version cannot read, kept before the readable server `before_id` (or at the end).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preserved {
+    pub before_id: Option<String>,
+    pub entry: Map<String, Value>,
+}
+
+/// `StoredServerNotifications`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Notifications {
+    pub level: Option<String>,
+    pub muted_until: Option<f64>,
+    /// The key order of the entry: `true` when `mutedUntil` comes before `level`.
+    pub muted_first: bool,
+}
+
+impl Notifications {
+    fn is_empty(&self) -> bool {
+        self.level.is_none() && self.muted_until.is_none()
+    }
+
+    fn to_value(&self) -> Value {
+        let mut map = Map::new();
+        let level = self.level.as_ref().map(|level| ("level", Value::String(level.clone())));
+        let muted = self.muted_until.map(|until| ("mutedUntil", number(until)));
+        let order = if self.muted_first { [muted, level] } else { [level, muted] };
+        for (key, value) in order.into_iter().flatten() {
+            map.insert(key.to_string(), value);
+        }
+        Value::Object(map)
+    }
+}
+
+fn number(value: f64) -> Value {
+    serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
+}
+
+/// `StoredRemoteServers`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoreState {
+    pub active_server_id: String,
+    pub servers: Vec<StoredServer>,
+    pub hidden_host_ids: Vec<String>,
+    pub muted_server_ids: Vec<String>,
+    /// `serverNotifications`, in the key order of the JavaScript object.
+    pub server_notifications: Vec<(String, Notifications)>,
+    pub browser_egress_server_ids: Vec<String>,
+    pub unreadable_servers: Vec<Preserved>,
+    pub unreadable_active_server_id: Option<String>,
+}
+
+impl Default for StoreState {
+    /// `emptyStoredRemoteServers()`.
+    fn default() -> Self {
+        Self {
+            active_server_id: LOCAL_SERVER_ID.to_string(),
+            servers: Vec::new(),
+            hidden_host_ids: Vec::new(),
+            muted_server_ids: Vec::new(),
+            server_notifications: Vec::new(),
+            browser_egress_server_ids: Vec::new(),
+            unreadable_servers: Vec::new(),
+            unreadable_active_server_id: None,
+        }
+    }
+}
+
+fn strings(value: Option<&Value>) -> Vec<String> {
+    value.and_then(Value::as_array).map_or_else(Vec::new, |items| {
+        items.iter().filter_map(Value::as_str).map(str::to_string).collect()
+    })
+}
+
+fn is_positive_integer(value: &Value) -> bool {
+    value.as_f64().is_some_and(|n| codebot_team::js::is_safe_integer(n) && n >= 1.0)
+}
+
+/// `serverAppearanceOrNull`.
+pub fn server_appearance_or_null(value: &Value) -> Option<Value> {
+    let record = value.as_object()?;
+    let shape = record.get("shape").and_then(Value::as_str).filter(|shape| APPEARANCE_SHAPES.contains(shape))?;
+    let color = record.get("color").unwrap_or(&Value::Null);
+    if !color.is_null() && !color.as_str().is_some_and(is_appearance_color) {
+        return None;
+    }
+    Some(json!({ "shape": shape, "color": color }))
+}
+
+/// `isServerAppearanceColor`: `^#[0-9a-f]{6}$`.
+pub fn is_appearance_color(value: &str) -> bool {
+    value.len() == 7 && value.starts_with('#') && value[1..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// `readStoredRemoteServer`.
+pub fn read_stored_server(value: &Value) -> Option<StoredServer> {
+    let record = value.as_object()?;
+    let string = |key: &str| record.get(key).and_then(Value::as_str);
+    let id = string("id")?;
+    let name = string("name")?;
+    let api_url = string("apiUrl")?;
+    let fingerprint = string("fingerprint")?;
+    let public_key = record.get("publicKey");
+    if public_key.is_some_and(|key| !key.is_string()) {
+        return None;
+    }
+    let username = string("username")?;
+    let encrypted_token = string("encryptedToken")?;
+    let remote_desktop = record.get("remoteDesktopAvailable");
+    if remote_desktop.is_some_and(|value| !value.is_boolean()) {
+        return None;
+    }
+    let logo_version = record.get("logoVersion");
+    if logo_version.is_some_and(|value| !value.is_null() && !value.is_string()) {
+        return None;
+    }
+    let transport = record.get("transport");
+    if transport.is_some_and(|value| value.as_str() != Some("webrtc-v2")) {
+        return None;
+    }
+    let role = string("role").filter(|role| ROLES.contains(role))?;
+    let mut out = Map::new();
+    out.insert("id".into(), json!(id));
+    out.insert("name".into(), json!(name));
+    out.insert("apiUrl".into(), json!(api_url));
+    out.insert("fingerprint".into(), json!(fingerprint));
+    if let Some(key) = public_key {
+        out.insert("publicKey".into(), key.clone());
+    }
+    out.insert("username".into(), json!(username));
+    out.insert("encryptedToken".into(), json!(encrypted_token));
+    out.insert("remoteDesktopAvailable".into(), json!(remote_desktop.and_then(Value::as_bool).unwrap_or(false)));
+    if let Some(platform) = string("hostPlatform").filter(|platform| HOST_PLATFORMS.contains(platform)) {
+        out.insert("hostPlatform".into(), json!(platform));
+    }
+    if let Some(version) = logo_version {
+        out.insert("logoVersion".into(), version.clone());
+    }
+    out.insert("role".into(), json!(role));
+    if let Some(transport) = transport {
+        out.insert("transport".into(), transport.clone());
+    }
+    for key in ["memberLimit"] {
+        if let Some(value) = record.get(key).filter(|value| is_positive_integer(value)) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    for key in ["licenseRaisesMemberLimit", "hosted", "restartAvailable"] {
+        if let Some(value) = record.get(key).filter(|value| value.is_boolean()) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    if let Some(value) = record.get("storageGb").filter(|value| is_positive_integer(value)) {
+        out.insert("storageGb".into(), value.clone());
+    }
+    // `optionalServerAppearanceField`.
+    match record.get("appearance") {
+        Some(Value::Null) => {
+            out.insert("appearance".into(), Value::Null);
+        }
+        Some(value) => {
+            if let Some(appearance) = server_appearance_or_null(value) {
+                out.insert("appearance".into(), appearance);
+            }
+        }
+        None => {}
+    }
+    Some(StoredServer(out))
+}
+
+fn read_server_notifications(value: Option<&Value>) -> Vec<(String, Notifications)> {
+    let Some(record) = value.and_then(Value::as_object) else { return Vec::new() };
+    record
+        .iter()
+        .filter_map(|(server_id, entry)| {
+            let entry = entry.as_object()?;
+            let level = entry.get("level").and_then(Value::as_str).filter(|level| NOTIFICATION_LEVELS.contains(level));
+            let muted_until = entry.get("mutedUntil").and_then(Value::as_f64);
+            let notifications =
+                Notifications { level: level.map(str::to_string), muted_until, muted_first: false };
+            (!notifications.is_empty()).then(|| (server_id.clone(), notifications))
+        })
+        .collect()
+}
+
+/// `readStoredRemoteServers`.
+pub fn read_stored_servers(value: &Value) -> Option<StoreState> {
+    let record = value.as_object()?;
+    let active = record.get("activeServerId").and_then(Value::as_str)?;
+    let servers_value = record.get("servers").and_then(Value::as_array)?;
+    let version = record.get("version").and_then(Value::as_f64);
+    if !matches!(version, Some(v) if v == 1.0 || v == 2.0 || v == 3.0) {
+        return None;
+    }
+    let mut servers: Vec<StoredServer> = Vec::new();
+    let mut unreadable: Vec<Preserved> = Vec::new();
+    let mut following: Option<String> = None;
+    for server_value in servers_value.iter().rev() {
+        if let Some(server) = read_stored_server(server_value) {
+            following = Some(server.id().to_string());
+            servers.insert(0, server);
+        } else if let Some(entry) = server_value.as_object() {
+            unreadable.insert(0, Preserved { before_id: following.clone(), entry: entry.clone() });
+        }
+    }
+    let selectable = active == LOCAL_SERVER_ID || servers.iter().any(|server| server.id() == active);
+    let preserved_active =
+        unreadable.iter().any(|preserved| preserved.entry.get("id").and_then(Value::as_str) == Some(active));
+    Some(StoreState {
+        active_server_id: if selectable { active.to_string() } else { LOCAL_SERVER_ID.to_string() },
+        servers,
+        hidden_host_ids: strings(record.get("hiddenHostIds")),
+        muted_server_ids: strings(record.get("mutedServerIds")),
+        server_notifications: read_server_notifications(record.get("serverNotifications")),
+        browser_egress_server_ids: strings(record.get("browserEgressServerIds")),
+        unreadable_servers: unreadable,
+        unreadable_active_server_id: (!selectable && preserved_active).then(|| active.to_string()),
+    })
+}
+
+/// `serializeStoredRemoteServers`.
+pub fn serialize_stored_servers(state: &StoreState) -> Value {
+    let id_of = |entry: &Map<String, Value>| entry.get("id").and_then(Value::as_str).map(str::to_string);
+    let readable: Vec<&str> = state.servers.iter().map(StoredServer::id).collect();
+    // `claims`: the first unreadable entry with the id of a readable server takes that server's place.
+    let mut claims: Vec<(String, usize)> = Vec::new();
+    for (index, preserved) in state.unreadable_servers.iter().enumerate() {
+        if let Some(id) = id_of(&preserved.entry)
+            && readable.contains(&id.as_str())
+            && !claims.iter().any(|(claimed, _)| *claimed == id)
+        {
+            claims.push((id, index));
+        }
+    }
+    let mut written: Vec<bool> = vec![false; state.unreadable_servers.len()];
+    for (_, index) in &claims {
+        written[*index] = true;
+    }
+    let mut servers: Vec<Value> = Vec::new();
+    for server in &state.servers {
+        for (index, preserved) in state.unreadable_servers.iter().enumerate() {
+            if preserved.before_id.as_deref() != Some(server.id()) || written[index] {
+                continue;
+            }
+            written[index] = true;
+            servers.push(Value::Object(preserved.entry.clone()));
+        }
+        match claims.iter().find(|(id, _)| id == server.id()) {
+            Some((_, index)) => servers.push(Value::Object(state.unreadable_servers[*index].entry.clone())),
+            None => servers.push(server.to_value()),
+        }
+    }
+    for (index, preserved) in state.unreadable_servers.iter().enumerate() {
+        if !written[index] {
+            servers.push(Value::Object(preserved.entry.clone()));
+        }
+    }
+    let mut notifications = Map::new();
+    for (server_id, entry) in &state.server_notifications {
+        js::set_key(&mut notifications, server_id, entry.to_value());
+    }
+    json!({
+        "version": 3,
+        "activeServerId": state.unreadable_active_server_id.as_deref().unwrap_or(&state.active_server_id),
+        "servers": servers,
+        "hiddenHostIds": state.hidden_host_ids,
+        "mutedServerIds": state.muted_server_ids,
+        "serverNotifications": Value::Object(notifications),
+        "browserEgressServerIds": state.browser_egress_server_ids,
+    })
+}
+
+/// `withServerEntry`: the entry of `server_id` is removed and, when it is not empty, added again at the end (array
+/// index keys keep their place, as in a JavaScript object).
+fn with_server_entry(entries: &[(String, Notifications)], server_id: &str, entry: Notifications) -> Vec<(String, Notifications)> {
+    let mut next: Vec<(String, Notifications)> = entries.iter().filter(|(id, _)| id != server_id).cloned().collect();
+    if !entry.is_empty() {
+        next.push((server_id.to_string(), entry));
+    }
+    next
+}
+
+/// The mute state of a server (`muteState`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MuteState {
+    pub muted: bool,
+    pub muted_until: Option<f64>,
+}
+
+/// The selection before a change (`ActiveSelection`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Selection {
+    pub active_server_id: String,
+    pub unreadable_active_server_id: Option<String>,
+}
+
+/// `PreservedHostIdentity`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreservedIdentity {
+    pub host_id: String,
+    pub public_key: Option<String>,
+    pub fingerprint: String,
+}
+
+impl StoreState {
+    pub fn find(&self, server_id: &str) -> Option<&StoredServer> {
+        self.servers.iter().find(|server| server.id() == server_id)
+    }
+
+    pub fn has(&self, server_id: &str) -> bool {
+        self.find(server_id).is_some()
+    }
+
+    /// `require`: `error.remote.serverNotFound`.
+    pub fn require(&self, server_id: &str) -> Outcome<StoredServer> {
+        self.find(server_id).cloned().ok_or_else(|| Failure::text("error.remote.serverNotFound"))
+    }
+
+    pub fn selection(&self) -> Selection {
+        Selection {
+            active_server_id: self.active_server_id.clone(),
+            unreadable_active_server_id: self.unreadable_active_server_id.clone(),
+        }
+    }
+
+    pub fn preserved_identities(&self) -> Vec<PreservedIdentity> {
+        self.unreadable_servers
+            .iter()
+            .filter_map(|preserved| {
+                let id = preserved.entry.get("id").and_then(Value::as_str)?;
+                Some(PreservedIdentity {
+                    host_id: id.to_string(),
+                    public_key: preserved.entry.get("publicKey").and_then(Value::as_str).map(str::to_string),
+                    fingerprint: preserved.entry.get("fingerprint").and_then(Value::as_str).unwrap_or_default().to_string(),
+                })
+            })
+            .collect()
+    }
+
+    pub fn is_hidden_host(&self, host_id: &str) -> bool {
+        self.hidden_host_ids.iter().any(|id| id == host_id)
+    }
+
+    /// `setActiveServerId` (without the revision, which the store keeps).
+    fn set_active(&mut self, server_id: &str) {
+        self.unreadable_active_server_id = None;
+        self.active_server_id = server_id.to_string();
+    }
+
+    /// `#forgetUnreadable`.
+    pub fn forget_unreadable(&mut self, server_id: &str) {
+        self.unreadable_servers.retain(|preserved| preserved.entry.get("id").and_then(Value::as_str) != Some(server_id));
+        if self.unreadable_active_server_id.as_deref() == Some(server_id) {
+            self.unreadable_active_server_id = None;
+        }
+    }
+
+    pub fn has_unreadable(&self, server_id: &str) -> bool {
+        self.unreadable_servers.iter().any(|preserved| preserved.entry.get("id").and_then(Value::as_str) == Some(server_id))
+    }
+
+    /// `muteState(serverId, now)`.
+    pub fn mute_state(&self, server_id: &str, now: f64) -> MuteState {
+        if self.muted_server_ids.iter().any(|id| id == server_id) {
+            return MuteState { muted: true, muted_until: None };
+        }
+        match self.notifications(server_id).and_then(|entry| entry.muted_until) {
+            Some(until) if until > now => MuteState { muted: true, muted_until: Some(until) },
+            _ => MuteState { muted: false, muted_until: None },
+        }
+    }
+
+    fn notifications(&self, server_id: &str) -> Option<&Notifications> {
+        self.server_notifications.iter().find(|(id, _)| id == server_id).map(|(_, entry)| entry)
+    }
+
+    /// `notificationLevel(serverId)`.
+    pub fn notification_level(&self, server_id: &str) -> String {
+        self.notifications(server_id).and_then(|entry| entry.level.clone()).unwrap_or_else(|| "all".to_string())
+    }
+
+    /// `nextMuteExpiry(now)`.
+    pub fn next_mute_expiry(&self, now: f64) -> Option<f64> {
+        self.server_notifications
+            .iter()
+            .filter_map(|(_, entry)| entry.muted_until)
+            .filter(|until| *until > now)
+            .fold(None, |least: Option<f64>, until| Some(least.map_or(until, |least| least.min(until))))
+    }
+
+    /// The `mutedServerIds` and `serverNotifications` after `setMuted(serverId, muted, until)`.
+    pub fn muted_change(&self, server_id: &str, muted: bool, until: Option<f64>) -> (Vec<String>, Vec<(String, Notifications)>) {
+        let mut muted_ids: Vec<String> = self.muted_server_ids.iter().filter(|id| *id != server_id).cloned().collect();
+        if muted && until.is_none() {
+            muted_ids.push(server_id.to_string());
+        }
+        // `const { mutedUntil: _previous, ...entry } = ...`: the rest keeps only `level`.
+        let level = self.notifications(server_id).and_then(|entry| entry.level.clone());
+        let entry = match (muted, until) {
+            (true, Some(until)) => Notifications { level, muted_until: Some(until), muted_first: false },
+            _ => Notifications { level, muted_until: None, muted_first: false },
+        };
+        (muted_ids, with_server_entry(&self.server_notifications, server_id, entry))
+    }
+
+    /// The `serverNotifications` after `setNotificationLevel(serverId, level)` ("all" is not stored).
+    pub fn level_change(&self, server_id: &str, level: &str) -> Vec<(String, Notifications)> {
+        let muted_until = self.notifications(server_id).and_then(|entry| entry.muted_until);
+        let entry = Notifications {
+            level: (level != "all").then(|| level.to_string()),
+            muted_until,
+            muted_first: muted_until.is_some(),
+        };
+        with_server_entry(&self.server_notifications, server_id, entry)
+    }
+
+    pub fn shares_browser_egress(&self, server_id: &str) -> bool {
+        self.browser_egress_server_ids.iter().any(|id| id == server_id)
+    }
+}
+
+/// The file text of a state: `JSON.stringify(serializeStoredRemoteServers(state)) + "\n"`.
+pub fn file_text(state: &StoreState) -> String {
+    format!("{}\n", js::stringify(&serialize_stored_servers(state)))
+}
+
+/// What `load` found.
+#[derive(Debug, PartialEq)]
+pub enum Loaded {
+    /// No file (`ENOENT`): the empty list.
+    Missing,
+    /// An empty file was set aside as `<file>.corrupt-<ms>`: the empty list.
+    SetAside,
+    State(StoreState),
+}
+
+/// `RemoteStore.load`: read and decode the file. A failure is the error that stops Electron's start
+/// (`error.remote.serverListUnreadable`, `error.storage.unreadableFile`, or a read error).
+pub fn load(path: &Path) -> Outcome<Loaded> {
+    let text = match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Loaded::Missing),
+        Err(error) => return Err(io_failure(&error)),
+    };
+    if text.replace('\0', "").trim_matches(codebot_team::js::is_js_space).is_empty() {
+        let aside = format!("{}.corrupt-{}", path.display(), js::now_ms() as u64);
+        let _ = std::fs::rename(path, aside);
+        return Ok(Loaded::SetAside);
+    }
+    let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let value = js::parse(body).ok_or_else(|| {
+        Failure::plain(texts::format_text("error.storage.unreadableFile", &[("path", &path.display().to_string())]))
+    })?;
+    read_stored_servers(&value).map(Loaded::State).ok_or_else(|| Failure::text("error.remote.serverListUnreadable"))
+}
+
+/// The error of a failed file operation: Node's `Error` with its `code` (`EACCES: permission denied`).
+pub fn io_failure(error: &std::io::Error) -> Failure {
+    match js::errno_code(error) {
+        Some(code) => Failure::Referenced {
+            message: format!("{code}: {}", errno_description(code)),
+            reference: reference_from(&["errno", code]),
+        },
+        None => Failure::plain(error.to_string()),
+    }
+}
+
+/// The libuv description of an error code (`uv_strerror`).
+fn errno_description(code: &str) -> &'static str {
+    match code {
+        "EPERM" => "operation not permitted",
+        "ENOENT" => "no such file or directory",
+        "EIO" => "i/o error",
+        "EBADF" => "bad file descriptor",
+        "EACCES" => "permission denied",
+        "EBUSY" => "resource busy or locked",
+        "EEXIST" => "file already exists",
+        "EXDEV" => "cross-device link not permitted",
+        "ENOTDIR" => "not a directory",
+        "EISDIR" => "illegal operation on a directory",
+        "EINVAL" => "invalid argument",
+        "EMFILE" => "too many open files",
+        "ENOSPC" => "no space left on device",
+        "EROFS" => "read-only file system",
+        _ => "unknown error",
+    }
+}
+
+/// The file of the store: one write at a time, in the order the writes were asked (`#writes`).
+pub struct StoreFile {
+    path: PathBuf,
+    writes: tokio::sync::Mutex<()>,
+    /// Set when the file could not be read at start. Electron does not start then; this app keeps the file as it is
+    /// and every write fails with that error, so a damaged or newer list is never overwritten.
+    blocked: std::sync::Mutex<Option<Failure>>,
+}
+
+impl StoreFile {
+    pub fn new(path: PathBuf) -> Arc<Self> {
+        Arc::new(Self { path, writes: tokio::sync::Mutex::new(()), blocked: std::sync::Mutex::new(None) })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn block(&self, failure: Failure) {
+        *self.blocked.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(failure);
+    }
+
+    /// Takes the write permit (`#writes.withPermit`).
+    pub async fn permit(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.writes.lock().await
+    }
+
+    /// Writes the text atomically (`writeJsonFileAtomically`). Call it with the permit held.
+    pub async fn write(&self, text: String) -> Outcome<()> {
+        if let Some(failure) = self.blocked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+            return Err(failure);
+        }
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || codebot_services::fsutil::write_atomically(&path, &text, false))
+            .await
+            .map_err(|error| Failure::plain(error.to_string()))?
+            .map_err(|error| io_failure(&error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server(id: &str) -> Value {
+        json!({"id": id, "name": "N", "apiUrl": "https://a", "fingerprint": "f", "username": "u",
+               "encryptedToken": "t", "role": "member"})
+    }
+
+    #[test]
+    fn reads_and_writes_the_same_file() {
+        let file = json!({"version": 3, "activeServerId": "b", "servers": [server("a"), {"id": "x", "bad": true}, server("b")],
+            "hiddenHostIds": ["h"], "mutedServerIds": [], "serverNotifications": {"a": {"mutedUntil": 5, "level": "nothing"}},
+            "browserEgressServerIds": []});
+        let state = read_stored_servers(&file).unwrap();
+        assert_eq!(state.servers.len(), 2);
+        assert_eq!(state.unreadable_servers[0].before_id.as_deref(), Some("b"));
+        let text = file_text(&state);
+        assert!(text.contains(r#""servers":[{"id":"a","name":"N","apiUrl":"https://a","fingerprint":"f","username":"u","encryptedToken":"t","remoteDesktopAvailable":false,"role":"member"},{"id":"x","bad":true},"#));
+        assert!(text.contains(r#""serverNotifications":{"a":{"level":"nothing","mutedUntil":5}}"#));
+    }
+
+    #[test]
+    fn an_unknown_version_is_not_read() {
+        assert!(read_stored_servers(&json!({"version": 4, "activeServerId": "local", "servers": []})).is_none());
+        assert!(read_stored_servers(&json!({"version": 1, "activeServerId": "local", "servers": []})).is_some());
+    }
+
+    #[test]
+    fn notification_entries_move_to_the_end() {
+        let mut state = StoreState::default();
+        state.servers.push(read_stored_server(&server("a")).unwrap());
+        state.servers.push(read_stored_server(&server("b")).unwrap());
+        state.server_notifications = state.level_change("a", "nothing");
+        state.server_notifications = state.level_change("b", "needs-me");
+        let (_, next) = state.muted_change("a", true, Some(10.0));
+        state.server_notifications = next;
+        let text = file_text(&state);
+        assert!(text.contains(r#""serverNotifications":{"b":{"level":"needs-me"},"a":{"level":"nothing","mutedUntil":10}}"#), "{text}");
+        state.server_notifications = state.level_change("a", "all");
+        assert!(file_text(&state).contains(r#""a":{"mutedUntil":10}"#));
+        state.server_notifications = state.level_change("a", "needs-me");
+        assert!(file_text(&state).contains(r#""a":{"mutedUntil":10,"level":"needs-me"}"#));
+    }
+}
