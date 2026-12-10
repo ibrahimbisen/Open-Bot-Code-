@@ -178,3 +178,42 @@ async fn wake_gives_an_owned_task_to_its_owner_and_interrupt_cancels_it() {
     .await
     .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_end_of_a_turn_completes_its_assignment() {
+    let (_folder, host) = new_host().await;
+    let log = Arc::new(Log::default());
+    codebot_agent_host::channels::set_hooks(&host, Arc::new(Hooks(Arc::clone(&log))));
+    let hooks = Arc::new(Dispatch { busy: true, ..Dispatch::default() });
+    set_dispatch_hooks(&host, hooks.clone());
+    host.run(|host| async move {
+        let channels = store(&host);
+        let draft = json!({ "name": "c", "title": "", "instructions": "", "members": [{ "agentId": "a1" }], "leadAgentId": "a1" });
+        let channel = channels.create("c1", &draft);
+        let mut task = unowned_task("do it");
+        task["ownerAgentId"] = json!("a1");
+        task["state"] = json!("running");
+        let assignment = json!({
+            "id": "as1", "channelId": "c1", "taskId": "t1", "agentId": "a1", "taskRevision": 0, "requestMessageId": "m1", "resources": [],
+            "pendingRevision": null, "pendingOutcome": null, "awaitedTaskIds": [], "throughSequence": 0, "summaryVersion": 0,
+            "deliveryId": null, "turnId": "turn-1", "state": "running"
+        });
+        channels.update(&channel, ChannelChange { tasks: vec![task], assignments: vec![assignment], ..ChannelChange::default() }, None).unwrap();
+        let thread_id = channels.context("c1", "a1").unwrap().thread_id;
+        // A turn of another thread does not touch the assignment; the turn of the channel's thread completes it.
+        let other = json!({ "type": "turn-completed", "agentId": "a1", "threadId": "elsewhere", "turnId": "turn-1", "status": "completed" });
+        assert!(!codebot_agent_host::channels::events::event(&host, &other));
+        let ended = json!({ "type": "turn-completed", "agentId": "a1", "threadId": thread_id, "turnId": "turn-1", "status": "completed" });
+        assert!(codebot_agent_host::channels::events::event(&host, &ended));
+        for _ in 0..50 {
+            if channels.assignments("c1").unwrap()[0]["state"] == "completed" {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(channels.assignments("c1").unwrap()[0]["state"], "completed");
+        assert_eq!(channels.task("c1", "t1").unwrap().unwrap()["state"], "completed");
+    })
+    .await
+    .unwrap();
+}

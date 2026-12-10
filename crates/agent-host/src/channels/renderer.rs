@@ -1,7 +1,7 @@
 //! The renderer channels of the channels (`agent:channels:*`, the `local` side of `src/main/ipc/agent-handlers.ts`).
 //! A channel keeps the renderer connection, decodes the payload as the TS parser does, and runs the work on the agent
 //! thread. Ported: `read`, `delete-message`, `set-image`, `clear-context`, `delete-history`. The others (`list`,
-//! `command`, `delete`, `compact-context`, `compact-availability`) come with the change side of the channels.
+//! `compact-context`, `compact-availability`) are in their own files.
 use crate::channels::contract::{is_identifier, is_sequence};
 use crate::channels::{commands, history, images, service};
 use crate::error::{AgentError, AgentResult};
@@ -19,8 +19,9 @@ pub const DELETE_HISTORY: &str = "agent:channels:delete-history";
 
 pub const DELETE: &str = "agent:channels:delete";
 pub const LIST: &str = "agent:channels:list";
+pub const COMMAND: &str = "agent:channels:command";
 
-pub const METHODS: &[&str] = &[READ, LIST, DELETE, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
+pub const METHODS: &[&str] = &[READ, LIST, COMMAND, DELETE, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
 
 /// `INPUT_LIMITS.identifier`.
 const IDENTIFIER_LIMIT: usize = 128;
@@ -110,6 +111,25 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
                 })
                 .await??;
             Ok(Value::Array(summaries))
+        }
+    });
+    // `service.channels.command(input, host.channelActor())`; a `read` first closes the channel's notifications.
+    let command_host = Arc::clone(host);
+    registry.register(COMMAND, move |call| {
+        let host = Arc::clone(&command_host);
+        async move {
+            host.remember(&call);
+            let input = super::apply::parse_command(&scoped_payload(&call.params)?)?;
+            if input["type"] == "read" {
+                host.close_chat_notifications(crate::host::LOCAL_SERVER_ID, &crate::host::NotificationChat::Channel(input["channelId"].as_str().unwrap_or_default().to_string()));
+            }
+            let channel = host
+                .run(move |host| async move {
+                    let person = crate::identity::channel_actor(&host).await?;
+                    super::apply::command(&host, input, person).await
+                })
+                .await??;
+            Ok(channel)
         }
     });
     let channel_delete_host = Arc::clone(host);

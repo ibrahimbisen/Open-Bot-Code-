@@ -26,6 +26,7 @@ use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, PoisonError};
 
+pub mod apply;
 pub mod assignment;
 pub mod builders;
 pub mod commands;

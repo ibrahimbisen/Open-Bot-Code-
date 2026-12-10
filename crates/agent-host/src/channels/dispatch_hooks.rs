@@ -43,6 +43,10 @@ pub trait DispatchHooks: Send + Sync {
     }
     /// `routingFailed({ channelId, taskId, lead, error })`.
     fn routing_failed(&self, _channel_id: &str, _task_id: &str, _lead: Option<&Value>, _error: &str) {}
+    /// `settleUnconfirmedStart(deliveryId)`.
+    fn settle_unconfirmed_start(&self, _delivery_id: &str) {}
+    /// `releaseQuestions(agentId, threadId, turnId)`.
+    fn release_questions(&self, _agent_id: &str, _thread_id: &str, _turn_id: &str) {}
     /// `interrupt(agentId, turnId, threadId)`.
     async fn interrupt(&self, agent_id: &str, turn_id: &str, thread_id: &str) -> AgentResult<()>;
     /// `awaitDrain(agentId)`: the drain requests sent so far have run.
@@ -118,6 +122,20 @@ impl DispatchHooks for ServiceDispatchHooks {
     fn channel_turn_limit(&self, agent_id: &str) -> Option<i64> {
         let host = self.host.upgrade()?;
         crate::engine_routes::drain::channel_turn_limit(&host, agent_id).ok()
+    }
+
+    fn settle_unconfirmed_start(&self, delivery_id: &str) {
+        if let Some(host) = self.host.upgrade() {
+            crate::engine_routes::drain::settle_unconfirmed_start(&host, delivery_id);
+        }
+    }
+
+    fn release_questions(&self, agent_id: &str, thread_id: &str, turn_id: &str) {
+        let Some(host) = self.host.upgrade() else { return };
+        let released = crate::attention::step(&host, |registry, ports| registry.release_for_user_message(ports, agent_id, thread_id, turn_id));
+        if let Err(error) = released {
+            tracing::warn!(agent_id, error = %error.message, "The questions of the turn were not released.");
+        }
     }
 
     fn skip_at_limit(&self, task: &Value) -> bool {
