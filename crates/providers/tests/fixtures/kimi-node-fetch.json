@@ -1,0 +1,239 @@
+{
+ "node": "v24.24.0",
+ "timeoutMs": 500,
+ "cases": [
+  {
+   "path": "/ok",
+   "readBody": true,
+   "status": 200,
+   "json": {
+    "authorization": "Bearer tok-node",
+    "accept": "application/json",
+    "agent": "node"
+   }
+  },
+  {
+   "path": "/ok",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/bom",
+   "readBody": true,
+   "status": 200,
+   "json": {
+    "a": 1
+   }
+  },
+  {
+   "path": "/bom",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/double-bom",
+   "readBody": true,
+   "status": 200,
+   "json": {
+    "a": 1
+   }
+  },
+  {
+   "path": "/double-bom",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/empty",
+   "readBody": true,
+   "status": 200,
+   "bodyError": {
+    "name": "SyntaxError",
+    "message": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "path": "/empty",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/spaces",
+   "readBody": true,
+   "status": 200,
+   "bodyError": {
+    "name": "SyntaxError",
+    "message": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "path": "/spaces",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/latin1",
+   "readBody": true,
+   "status": 200,
+   "json": "�"
+  },
+  {
+   "path": "/latin1",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/status-500",
+   "readBody": true,
+   "status": 500,
+   "bodyError": {
+    "name": "SyntaxError",
+    "message": "Unexpected token 'b', \"broken\" is not valid JSON"
+   }
+  },
+  {
+   "path": "/status-500",
+   "readBody": false,
+   "status": 500
+  },
+  {
+   "path": "/status-401",
+   "readBody": true,
+   "status": 401,
+   "bodyError": {
+    "name": "SyntaxError",
+    "message": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "path": "/status-401",
+   "readBody": false,
+   "status": 401
+  },
+  {
+   "path": "/redirect",
+   "readBody": true,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/redirect",
+   "readBody": false,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/redirect-no-location",
+   "readBody": true,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/redirect-no-location",
+   "readBody": false,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/redirect-301",
+   "readBody": true,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/redirect-301",
+   "readBody": false,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  },
+  {
+   "path": "/not-modified",
+   "readBody": true,
+   "status": 304,
+   "bodyError": {
+    "name": "SyntaxError",
+    "message": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "path": "/not-modified",
+   "readBody": false,
+   "status": 304
+  },
+  {
+   "path": "/multiple-choices",
+   "readBody": true,
+   "status": 300,
+   "json": {}
+  },
+  {
+   "path": "/multiple-choices",
+   "readBody": false,
+   "status": 300
+  },
+  {
+   "path": "/slow-head",
+   "readBody": true,
+   "error": {
+    "name": "TimeoutError",
+    "message": "The operation was aborted due to timeout"
+   }
+  },
+  {
+   "path": "/slow-head",
+   "readBody": false,
+   "error": {
+    "name": "TimeoutError",
+    "message": "The operation was aborted due to timeout"
+   }
+  },
+  {
+   "path": "/slow-body",
+   "readBody": true,
+   "status": 200,
+   "bodyError": {
+    "name": "TimeoutError",
+    "message": "The operation was aborted due to timeout"
+   }
+  },
+  {
+   "path": "/slow-body",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "/cut-body",
+   "readBody": true,
+   "status": 200,
+   "bodyError": {
+    "name": "TypeError",
+    "message": "terminated"
+   }
+  },
+  {
+   "path": "/cut-body",
+   "readBody": false,
+   "status": 200
+  },
+  {
+   "path": "closed",
+   "readBody": true,
+   "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+   }
+  }
+ ]
+}

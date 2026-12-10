@@ -10,7 +10,9 @@
 //!      events {historyId,fragment}, resolves when done), historyStop{historyId}, shutdown.
 //!      kind "acp-facade": the whole ACP facade in Rust (`AcpFacade`): open takes `flavor` (key), `label`,
 //!      `discoveryCwd`, `turnStallMs`, `mcpServers` (ACP form), `steerExtension`, `provider`, `allowNoModels`,
-//!      `noModelsWhenSignedOut`, `signInMessage`, `account` {email,planType}, `authenticate` (method id);
+//!      `noModelsWhenSignedOut`, `signInMessage`, `account` {email,planType}, `authenticate` (method id),
+//!      `profileGeneration` (permission requests are cancelled), `kimi` {python, signInCheck, agentEnvironment} (the
+//!      built-in Kimi account readers; a request may carry `codebotAgentEnvironment` to replace that environment);
 //!      `request{method,params}` serves initialize, account/read, account/rateLimits/read, plugin/list, model/list,
 //!      thread/start|resume|read (params may carry `model`, `effort`, `dynamicTools`, `codebotMcpServers`,
 //!      `codebotBridgeServers`), turn/start|steer|interrupt (Codex-shaped; input text, mention, localImage,
@@ -84,6 +86,17 @@ fn run_command_of(value: &Value) -> Option<RunCommand> {
 
 fn name_key_of(params: &Value) -> String {
     text(params, "client").to_owned()
+}
+
+/// The `kimi` open option: the Kimi account readers of the built-in Kimi provider.
+fn kimi_account_of(kimi: &Value) -> codebot_providers::kimi::KimiAccount {
+    let env = kimi
+        .get("agentEnvironment")
+        .and_then(Value::as_object)
+        .map(|env| env.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_owned()))).collect())
+        .unwrap_or_default();
+    let flag = |key: &str| kimi.get(key).and_then(Value::as_bool).unwrap_or(false);
+    codebot_providers::kimi::KimiAccount::new(flag("python"), flag("signInCheck"), env)
 }
 
 fn timeout_of(params: &Value, default: Duration) -> Duration {
@@ -205,6 +218,8 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 request_timeout: timeout,
                 idle_release: params.get("idleReleaseMs").and_then(Value::as_u64).map(Duration::from_millis).unwrap_or(FacadeOptions::default().idle_release),
                 lost_turns_command: params.get("lostTurnsCommand").and_then(run_command_of),
+                kimi: params.get("kimi").filter(|kimi| kimi.is_object()).map(kimi_account_of),
+                profile_generation: params.get("profileGeneration").and_then(Value::as_bool).unwrap_or(false),
                 label,
                 ..FacadeOptions::default()
             };
@@ -317,7 +332,10 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
             let timeout = timeout_of(&params, Duration::from_secs(30));
             c.request_with_timeout(text(&params, "method"), params["params"].clone(), timeout).await.map_err(e)
         }
-        ("request", Handle::Facade(f)) => f.request(text(&params, "method"), &params["params"]).await.map_err(e),
+        ("request", Handle::Facade(f)) => {
+            let timeout = params.get("timeoutMs").and_then(Value::as_u64).map(Duration::from_millis);
+            f.request_with_timeout(text(&params, "method"), &params["params"], timeout).await.map_err(e)
+        }
         ("respond", Handle::Facade(f)) => f.respond(text(&params, "requestId"), &params["result"]).map(|()| Value::Null).map_err(e),
         ("cancel", Handle::Facade(f)) => f.turn_interrupt(text(&params, "sessionId"), None).map(|_| Value::Null).map_err(e),
         ("notify", Handle::Codex(c)) => c.notify(text(&params, "method"), params["params"].clone()).map(|()| Value::Null).map_err(e),

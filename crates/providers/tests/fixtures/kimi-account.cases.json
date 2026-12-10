@@ -1,0 +1,3435 @@
+{
+ "cases": [
+  {
+   "name": "usage without config",
+   "defaultHome": false,
+   "files": {},
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "usage without credential file",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "usage weekly detail and rolling limit",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":\"100\",\"used\":\"25\",\"remaining\":\"75\",\"resetTime\":\"2026-12-17T00:00:00Z\"},\"limits\":[{\"window\":{\"duration\":300,\"timeUnit\":\"TIME_UNIT_MINUTE\"},\"detail\":{\"limit\":\"50\",\"remaining\":\"10\",\"resetTime\":\"2026-12-10T15:00:00Z\"}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 80,
+         "windowDurationMins": 300,
+         "resetsAt": 1796914800
+        },
+        "secondary": {
+         "usedPercent": 25,
+         "windowDurationMins": 10080,
+         "resetsAt": 1797465600
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage ratios with monthly binding",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_5h\":{\"used_ratio\":0.5,\"reset_time\":\"2026-12-10T12:00:00+08:00\"},\"limit_7d\":{\"used_ratio\":\"0.2\",\"reset_time\":\"2026-12-14\"},\"limit_month_total\":{\"used_ratio\":0.9,\"reset_time\":\"Thu, 31 Dec 2026 16:00:00 GMT\"}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 50,
+         "windowDurationMins": 300,
+         "resetsAt": 1796875200
+        },
+        "secondary": {
+         "usedPercent": 90,
+         "windowDurationMins": 43200,
+         "resetsAt": 1798732800
+        }
+       },
+       "tertiary": {
+        "usedPercent": 20,
+        "windowDurationMins": 10080,
+        "resetsAt": 1797206400
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage weekly binds when higher",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.95},\"limit_month_total\":{\"used_ratio\":0.3,\"reset_time\":\"2026-12-31T00:00:00Z\"}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 95,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "tertiary": {
+        "usedPercent": 30,
+        "windowDurationMins": 43200,
+        "resetsAt": 1798675200
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage both full monthly resets later",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":1,\"reset_time\":\"2026-12-14T00:00:00Z\"},\"limit_month_total\":{\"used_ratio\":1.2,\"reset_time\":\"2026-12-31T00:00:00Z\"}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 100,
+         "windowDurationMins": 43200,
+         "resetsAt": 1798675200
+        }
+       },
+       "tertiary": {
+        "usedPercent": 100,
+        "windowDurationMins": 10080,
+        "resetsAt": 1797206400
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage both full weekly resets later",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":1,\"reset_time\":\"2027-01-14T00:00:00Z\"},\"limit_month_total\":{\"used_ratio\":1,\"reset_time\":\"2026-12-31T00:00:00Z\"}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 100,
+         "windowDurationMins": 10080,
+         "resetsAt": 1799884800
+        }
+       },
+       "tertiary": {
+        "usedPercent": 100,
+        "windowDurationMins": 43200,
+        "resetsAt": 1798675200
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage both full without reset times",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":1},\"limit_month_total\":{\"used_ratio\":1}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 100,
+         "windowDurationMins": 43200,
+         "resetsAt": null
+        }
+       },
+       "tertiary": {
+        "usedPercent": 100,
+        "windowDurationMins": 10080,
+        "resetsAt": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage only monthly",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_month_total\":{\"used_ratio\":\"0.25\"}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 25,
+         "windowDurationMins": 43200,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage shortest of many windows",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"limits\":[{\"window\":{\"duration\":1,\"timeUnit\":\"TIME_UNIT_DAY\"},\"detail\":{\"limit\":10,\"used\":1}},{\"window\":{\"duration\":5,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":2}},{\"window\":{\"duration\":2,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":3}},{\"window\":{\"duration\":3,\"timeUnit\":\"TIME_UNIT_WEEK\"},\"detail\":{\"limit\":10,\"used\":4}},{\"limit\":10,\"used\":5}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 30,
+         "windowDurationMins": 120,
+         "resetsAt": null
+        },
+        "secondary": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage window with unknown unit first",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"limits\":[{\"window\":{\"duration\":3,\"timeUnit\":\"TIME_UNIT_WEEK\"},\"detail\":{\"limit\":10,\"used\":4}},{\"window\":{\"duration\":2,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":3}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 30,
+         "windowDurationMins": 120,
+         "resetsAt": null
+        },
+        "secondary": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage window with object property unit",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"limits\":[{\"window\":{\"duration\":3,\"timeUnit\":\"constructor\"},\"detail\":{\"limit\":10,\"used\":4}},{\"window\":{\"duration\":2,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":3}},{\"window\":{\"duration\":1,\"timeUnit\":\"__proto__\"},\"detail\":{\"limit\":10,\"used\":6}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 40,
+         "windowDurationMins": null,
+         "resetsAt": null
+        },
+        "secondary": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage window without detail record",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"limits\":[{\"window\":{\"duration\":4,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"limit\":\"8\",\"remaining\":\"2\",\"resetTime\":\"bad date\"}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 75,
+         "windowDurationMins": 240,
+         "resetsAt": null
+        },
+        "secondary": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage detail counts as text",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":\" 0x10 \",\"used\":\"\",\"resetTime\":\"\"},\"limits\":[{\"window\":{\"duration\":\"60\",\"timeUnit\":\"TIME_UNIT_MINUTE\"},\"detail\":{\"limit\":\"1e1\",\"used\":\"+2.5\"}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 25,
+         "windowDurationMins": 60,
+         "resetsAt": null
+        },
+        "secondary": {
+         "usedPercent": 0,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage detail counts that are not numbers",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":\"ten\",\"used\":1},\"limits\":[{\"window\":{\"duration\":1,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":null,\"used\":1}},{\"window\":{\"duration\":2,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":true}},{\"window\":{\"duration\":3,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":\"Infinity\",\"used\":1}},{\"window\":{\"duration\":4,\"timeUnit\":\"TIME_UNIT_HOUR\"},\"detail\":{\"limit\":10,\"used\":1,\"resetTime\":5}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage limit zero or below",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":0,\"used\":1},\"limits\":[{\"detail\":{\"limit\":-5,\"used\":1}}],\"usages\":{\"limit_7d\":{\"used_ratio\":0.1}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 10,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage spent from remaining and clamped",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":10,\"remaining\":15},\"limits\":[{\"detail\":{\"limit\":10,\"used\":30}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 100,
+         "windowDurationMins": null,
+         "resetsAt": null
+        },
+        "secondary": {
+         "usedPercent": 0,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage spent missing",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":{\"limit\":10},\"limits\":[{\"detail\":{\"limit\":10,\"remaining\":\"x\"}}]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage ratio missing or bad",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_5h\":{\"reset_time\":\"2026-12-10T12:00:00Z\"},\"limit_7d\":{\"used_ratio\":\"0.5\",\"reset_time\":7},\"limit_month_total\":[]}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage records that are arrays",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usage\":[],\"usages\":[],\"limits\":[[],5,\"x\",null]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage empty object",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage json null",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "null"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage json array",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "[1,2]"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage json text",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "\"text\""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage refused 401",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 401,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage refused 403",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 403,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage missing 404",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 404,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage server error",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 500,
+     "body": "oops"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "Kimi usage returned HTTP 500."
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage teapot",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 418,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "Kimi usage returned HTTP 418."
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage created",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 201,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.1}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 10,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage fetch fails on default address",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "throws": "fetch failed"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "fetch failed"
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage times out",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "throws": "The operation was aborted due to timeout"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "The operation was aborted due to timeout"
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage expired token",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"expires_at\":1}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.1}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "The Kimi sign-in token has expired."
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "usage own address falls back after 404",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1/\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/usages": {
+     "status": 404,
+     "body": ""
+    },
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.3}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 30,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      },
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage own address falls back after failure",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/usages": {
+     "status": 500,
+     "body": ""
+    },
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.3}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 30,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      },
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage own address falls back after null",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/usages": {
+     "status": 200,
+     "body": "null"
+    },
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 404,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": null,
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      },
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage own address answers",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_5h\":{\"used_ratio\":0.7}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": {
+         "usedPercent": 70,
+         "windowDurationMins": 300,
+         "resetsAt": null
+        },
+        "secondary": null
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage fallback fails",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/usages": {
+     "throws": "fetch failed"
+    },
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 502,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "error": "Kimi usage returned HTTP 502."
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      },
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage address from environment",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share",
+    "KIMI_CODE_BASE_URL": "  https://proxy.example.com:8443/kimi//  "
+   },
+   "responses": {
+    "https://proxy.example.com:8443/kimi/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.6}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 60,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://proxy.example.com:8443/kimi/usages",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage kimi code home",
+   "defaultHome": false,
+   "files": {
+    "code/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "code/credentials/kimi-code.json": "{\"access_token\":\"tok-code\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_CODE_HOME": "<home>/code"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.15}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": false,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 15,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-code",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "usage default homes",
+   "defaultHome": true,
+   "files": {
+    ".kimi/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    ".kimi/credentials/kimi-code.json": "{\"access_token\":\"tok-py\"}",
+    ".kimi-code/config.toml": "",
+    ".kimi-code/credentials/kimi-code.json": "{\"access_token\":\"tok-code\"}"
+   },
+   "env": {},
+   "responses": {
+    "https://api.kimi.com/coding/v1/usages": {
+     "status": 200,
+     "body": "{\"usages\":{\"limit_7d\":{\"used_ratio\":0.15}}}"
+    }
+   },
+   "steps": [
+    {
+     "op": "usage",
+     "python": true,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 15,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-py",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "usage",
+     "python": false,
+     "result": {
+      "ok": {
+       "rateLimits": {
+        "limitId": "kimi",
+        "primary": null,
+        "secondary": {
+         "usedPercent": 15,
+         "windowDurationMins": 10080,
+         "resetsAt": null
+        }
+       },
+       "rateLimitsByLimitId": null
+      }
+     },
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/usages",
+       "authorization": "Bearer tok-code",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/.kimi/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-py",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    },
+    {
+     "op": "signIn",
+     "python": false,
+     "result": {
+      "managed": false,
+      "path": "<home>/.kimi-code/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-code",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in managed",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in unmanaged default name",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"x\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in single quoted headers",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.'managed:kimi-code'] # managed\nbase_url = 'https://api.kimi.ai/coding/v1'\n[ providers.'managed:kimi-code'.oauth ]\nkey = 'oauth/other'\n",
+    "share/credentials/other.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/other.json",
+      "apiUrl": "https://api.kimi.ai/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in inline oauth key",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\noauth = { storage = \"file\", key = \"oauth/inline\" }\n",
+    "share/credentials/inline.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/inline.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key without prefix",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"plain\"\n",
+    "share/credentials/plain.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/plain.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key with slash",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"oauth/a/b\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key with backslash",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"oauth/a\\\\b\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key hidden",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"oauth/.secret\"\n",
+    "share/credentials/.secret.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key empty",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in key only oauth prefix",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\".oauth]\nkey = \"oauth/\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in first values win",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://one.example.com/v1\"\nbase_url = \"https://two.example.com/v1\"\n[providers.\"managed:kimi-code\".oauth]\nkey = \"oauth/first\"\nkey = \"oauth/second\"\n",
+    "share/credentials/first.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/first.json",
+      "apiUrl": "https://one.example.com/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in values outside the sections",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "base_url = \"https://top.example.com/v1\"\n[other]\nkey = \"oauth/other\"\n[providers.\"managed:kimi-code\".oauthx]\nkey = \"oauth/x\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in crlf and byte order mark",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "﻿[providers.\"managed:kimi-code\"]\r\nbase_url = \"https://crlf.example.com/v2/\"\r\n[providers.\"managed:kimi-code\".oauth]\r\nkey = \"oauth/crlf\"\r\n",
+    "share/credentials/crlf.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/crlf.json",
+      "apiUrl": "https://crlf.example.com/v2",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in header with trailing text",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"] extra\nbase_url = \"https://x.example.com/v1\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in empty base url",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in http address",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"http://api.kimi.com/coding/v1\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address with user",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://me:pw@api.kimi.com/coding/v1\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address with query",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.com/coding/v1?x=1\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address with empty query and hash",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://API.Kimi.com:443/coding/v1/?#\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address with fragment",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.com/coding/v1#top\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address not a url",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"api.kimi.com\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in address with path dots",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.com/a/../coding/./v1///\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": false,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token without refresh",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4f66a4283f8bc9768c3cb97fd06d267b79315aee941c9c1727b9354509242ffe",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token with null refresh",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":null}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4f66a4283f8bc9768c3cb97fd06d267b79315aee941c9c1727b9354509242ffe",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token with empty refresh",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4f66a4283f8bc9768c3cb97fd06d267b79315aee941c9c1727b9354509242ffe",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token with number refresh",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":5}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token empty access",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token expiry text",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"expires_at\":\"1\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token expiry null",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"expires_at\":null}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token expiry fraction",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"expires_at\":1.5}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": null,
+      "expiresAt": 1.5
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4f66a4283f8bc9768c3cb97fd06d267b79315aee941c9c1727b9354509242ffe",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token extra fields",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"scope\":\"x\",\"token_type\":\"Bearer\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": null,
+      "expiresAt": null
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4f66a4283f8bc9768c3cb97fd06d267b79315aee941c9c1727b9354509242ffe",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token not json",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{access_token: tok}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token array",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "[]"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in token with byte order mark",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "﻿{\"access_token\":\"tok-a\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "sign-in environment trims share dir",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "  <home>/share  "
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "signIn",
+     "python": true,
+     "result": {
+      "managed": true,
+      "path": "<home>/share/credentials/kimi-code.json",
+      "apiUrl": "https://api.kimi.com/coding/v1",
+      "accessToken": "tok-a",
+      "refreshToken": "ref-a",
+      "expiresAt": 4102444800
+     },
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "d8b85cf28e9743fe6abc53d28753a832f037530e484455cdff76f473d69b5433",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check model not managed",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-k2",
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check no model",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": null,
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check no sign-in",
+   "defaultHome": false,
+   "files": {},
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check unmanaged sign-in",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\"}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check server accepts",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": null,
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/models",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check server forbids",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 403,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": null,
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/models",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "check fetch fails",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "throws": "fetch failed"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": null,
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/models",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check expired token refused for the turn",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":1}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": "turn",
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/models",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check lasting refusal until a new sign-in",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.com/coding/v1/models": {
+     "status": 401,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "steps": [
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    },
+    {
+     "op": "after",
+     "model": "kimi-code/kimi-for-coding",
+     "result": "lasting",
+     "calls": [
+      {
+       "url": "https://api.kimi.com/coding/v1/models",
+       "authorization": "Bearer tok-a",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "start",
+     "result": true,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": true,
+     "calls": []
+    },
+    {
+     "op": "write",
+     "files": {
+      "share/credentials/kimi-code.json": "{\"access_token\":\"tok-b\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+     },
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": true,
+     "calls": []
+    },
+    {
+     "op": "write",
+     "files": {
+      "share/credentials/kimi-code.json": "{\"access_token\":\"tok-b\",\"refresh_token\":\"ref-b\",\"expires_at\":4102444800}"
+     },
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    },
+    {
+     "op": "write",
+     "files": {
+      "share/credentials/kimi-code.json": "{\"access_token\":\"tok-a\",\"refresh_token\":\"ref-a\",\"expires_at\":4102444800}"
+     },
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "start",
+     "result": false,
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "check refusal hashes the access token without refresh",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+    "share/credentials/kimi-code.json": "{\"access_token\":\"tok-only\",\"expires_at\":4102444800}"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {
+    "https://api.kimi.ai/coding/v1/models": {
+     "status": 401,
+     "body": ""
+    }
+   },
+   "steps": [
+    {
+     "op": "write",
+     "files": {
+      "share/config.toml": "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n"
+     },
+     "result": null,
+     "calls": []
+    },
+    {
+     "op": "after",
+     "model": "kimi-code/k2",
+     "result": "lasting",
+     "calls": [
+      {
+       "url": "https://api.kimi.ai/coding/v1/models",
+       "authorization": "Bearer tok-only",
+       "accept": "application/json",
+       "redirect": "error"
+      }
+     ]
+    },
+    {
+     "op": "start",
+     "result": true,
+     "calls": []
+    },
+    {
+     "op": "version",
+     "python": true,
+     "result": "4e9cc0293fb06d7f82e5ebeda58901b10db8ab6645f68f30a65b2e1c909ad6e5",
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region without config",
+   "defaultHome": false,
+   "files": {},
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {},
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region global",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "base_url = \"https://api.kimi.ai/coding/v1\"\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {
+      "KIMI_CODE_OAUTH_HOST": "https://auth.kimi.ai",
+      "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1"
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region global single quoted with spaces",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "[x]\n \t base_url='https://api.kimi.ai/'\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {
+      "KIMI_CODE_OAUTH_HOST": "https://auth.kimi.ai",
+      "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1"
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region mainland",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "base_url = \"https://api.kimi.com/coding/v1\"\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {},
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region needs line start",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "xbase_url = \"https://api.kimi.ai/coding/v1\"\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {},
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region after carriage return",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "a = 1\rbase_url = \"https://api.kimi.ai/v1\""
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {
+      "KIMI_CODE_OAUTH_HOST": "https://auth.kimi.ai",
+      "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1"
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region after line separator",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "a = 1 base_url = \"https://api.kimi.ai/v1\""
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {
+      "KIMI_CODE_OAUTH_HOST": "https://auth.kimi.ai",
+      "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1"
+     },
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region needs the slash",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "base_url = \"https://api.kimi.ai\"\n"
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {},
+     "calls": []
+    }
+   ]
+  },
+  {
+   "name": "region blank lines before",
+   "defaultHome": false,
+   "files": {
+    "share/config.toml": "\n\n   base_url = \"https://api.kimi.ai/x\""
+   },
+   "env": {
+    "KIMI_SHARE_DIR": "<home>/share"
+   },
+   "responses": {},
+   "steps": [
+    {
+     "op": "region",
+     "result": {
+      "KIMI_CODE_OAUTH_HOST": "https://auth.kimi.ai",
+      "KIMI_CODE_BASE_URL": "https://api.kimi.ai/coding/v1"
+     },
+     "calls": []
+    }
+   ]
+  }
+ ],
+ "python": [
+  {
+   "version": "0.9.1",
+   "python": true
+  },
+  {
+   "version": "1.2.3",
+   "python": true
+  },
+  {
+   "version": "2.0.0",
+   "python": false
+  },
+  {
+   "version": "10.1",
+   "python": false
+  },
+  {
+   "version": "",
+   "python": false
+  },
+  {
+   "version": "v1",
+   "python": false
+  },
+  {
+   "version": "-1",
+   "python": true
+  },
+  {
+   "version": " 1",
+   "python": true
+  },
+  {
+   "version": "1e5",
+   "python": true
+  },
+  {
+   "version": "+1",
+   "python": true
+  },
+  {
+   "version": "abc",
+   "python": false
+  },
+  {
+   "version": "1.9",
+   "python": true
+  },
+  {
+   "version": "2",
+   "python": false
+  },
+  {
+   "version": "01",
+   "python": true
+  },
+  {
+   "version": "0x10",
+   "python": true
+  },
+  {
+   "version": " 1",
+   "python": true
+  }
+ ]
+}

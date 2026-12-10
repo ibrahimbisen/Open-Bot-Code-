@@ -126,6 +126,7 @@ pub struct TurnMapper {
     unprompted: bool,
     abandoned: bool,
     subagents: Option<SubagentHook>,
+    usage_taken: bool,
 }
 
 impl TurnMapper {
@@ -163,6 +164,7 @@ impl TurnMapper {
             unprompted: false,
             abandoned: false,
             subagents: None,
+            usage_taken: false,
         }
     }
 
@@ -733,7 +735,9 @@ impl TurnMapper {
         if self.completing {
             return out;
         }
-        self.report_prompt_usage(response, &mut out);
+        if !self.usage_taken {
+            self.report_prompt_usage(response, &mut out);
+        }
         let stop = response.get("stopReason").and_then(Value::as_str).unwrap_or("").to_string();
         if stop == "end_turn" && !self.received_output && !self.options.answer_optional && !self.stopped {
             let failure = empty_answer_failure(
@@ -758,6 +762,45 @@ impl TurnMapper {
         };
         let error = (status == "failed").then(|| TurnError::Text(self.provider_error.clone().unwrap_or(stop)));
         self.complete_turn(status, error, &mut out);
+        out
+    }
+
+    /// `emptyAnswerFailure`: the text the turn fails with when the agent ended it with no answer.
+    pub fn empty_answer_failure(&self, response: &Value) -> Option<String> {
+        let stop = response.get("stopReason").and_then(Value::as_str).unwrap_or("");
+        if stop != "end_turn" || self.received_output || self.options.answer_optional || self.stopped {
+            return None;
+        }
+        empty_answer_failure(self.options.flavor, self.reasoned, self.answered, self.showed_plan_or_compaction, &self.options.label)
+    }
+
+    /// `#reportPromptUsage` before the turn ends; [`Self::finish_response`] then does not report it again.
+    pub fn take_prompt_usage(&mut self, response: &Value) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if !self.usage_taken && !self.completing {
+            self.usage_taken = true;
+            self.report_prompt_usage(response, &mut out);
+        }
+        out
+    }
+
+    /// The agent ended the turn with no answer (`emptyAnswerFailure` decided before a sign-in check).
+    pub fn finish_empty_answer(&mut self, message: String) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if !self.completing {
+            self.failure_cause = Some("empty_answer");
+            self.complete_turn("failed", Some(TurnError::Text(message)), &mut out);
+        }
+        out
+    }
+
+    /// The agent's server refused the saved sign-in (`savedSignInCheck`): the turn fails with the sign-in text.
+    pub fn finish_signed_out(&mut self, message: String) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if !self.completing {
+            self.failure_cause = Some("authentication");
+            self.complete_turn("failed", Some(TurnError::Text(message)), &mut out);
+        }
         out
     }
 

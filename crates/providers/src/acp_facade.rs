@@ -112,6 +112,10 @@ pub struct FacadeOptions {
     pub background_watch: Duration,
     pub stop_grace: Duration,
     pub lost_turns_command: Option<RunCommand>,
+    /// `readRateLimits` and `savedSignInCheck` of the built-in Kimi provider.
+    pub kimi: Option<crate::kimi::KimiAccount>,
+    /// `profileGeneration`: a client for tool-less profile turns; it cancels every permission request.
+    pub profile_generation: bool,
 }
 
 impl Default for FacadeOptions {
@@ -141,6 +145,8 @@ impl Default for FacadeOptions {
             background_watch: Duration::from_secs(30 * 60),
             stop_grace: Duration::from_secs(10),
             lost_turns_command: None,
+            kimi: None,
+            profile_generation: false,
         }
     }
 }
@@ -625,7 +631,7 @@ impl AcpFacade {
         match method {
             "session/request_permission" => {
                 let session = params.get("sessionId").and_then(Value::as_str).unwrap_or("").to_string();
-                if self.inner.replays.lock().unwrap().contains_key(&session) {
+                if self.inner.options.profile_generation || self.inner.replays.lock().unwrap().contains_key(&session) {
                     let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
                     return;
                 }
@@ -822,8 +828,58 @@ impl AcpFacade {
         if empty && !self.inner.options.allow_no_models {
             return Err(message_error(after_retry.unwrap_or(text::NO_MODELS)));
         }
+        if let Some(kimi) = self.inner.options.kimi.clone().filter(|kimi| kimi.sign_in_check) {
+            let refused = tokio::task::spawn_blocking(move || crate::kimi::refused_at_start(&kimi.env(), &crate::kimi::home_directory())).await;
+            if refused.unwrap_or(false) {
+                self.inner.models.lock().unwrap().clear();
+                *self.inner.signed_in.lock().unwrap() = false;
+                return Ok(());
+            }
+        }
         *self.inner.signed_in.lock().unwrap() = true;
         Ok(())
+    }
+
+    /// `readRateLimits` of the Kimi provider (`readKimiUsage`), within `timeout`.
+    async fn kimi_rate_limits(&self, kimi: crate::kimi::KimiAccount, timeout: Duration) -> Result<Value, ClientError> {
+        let read = tokio::task::spawn_blocking(move || {
+            crate::kimi::read_kimi_usage(kimi.python, &kimi.env(), &crate::kimi::home_directory(), kimi.http.as_ref())
+        });
+        match tokio::time::timeout(timeout, read).await {
+            Err(_) => Err(ClientError::Rpc(crate::rpc::RpcError::Timeout { provider: self.inner.label.clone(), method: "account/rateLimits/read".into() })),
+            Ok(Err(stopped)) => Err(message_error(stopped.to_string())),
+            Ok(Ok(read)) => read.map_err(message_error),
+        }
+    }
+
+    /// `savedSignInCheck.refusedAfterEmptyAnswer`: when the turn ends with no answer, ask the agent's server whether it
+    /// still takes the saved sign-in. The usage goes out first. `None`: no check (not an empty answer, or no checker).
+    async fn check_saved_sign_in(&self, thread: &Arc<Mutex<Thread>>, serial: u64, response: &Value) -> Option<(String, Option<crate::kimi::Refusal>)> {
+        let kimi = self.inner.options.kimi.clone().filter(|kimi| kimi.sign_in_check)?;
+        let (failure, model, usage) = {
+            let mut guard = thread.lock().unwrap();
+            if guard.turn_serial != serial {
+                return None;
+            }
+            let model = guard.current_model.clone();
+            let mapper = guard.mapper.as_mut().filter(|mapper| !mapper.is_completing())?;
+            let failure = mapper.empty_answer_failure(response)?;
+            (failure, model, mapper.take_prompt_usage(response))
+        };
+        self.emit_all(usage);
+        let refusal = tokio::task::spawn_blocking(move || {
+            crate::kimi::refused_after_empty_answer(model.as_deref(), &kimi.env(), &crate::kimi::home_directory(), kimi.http.as_ref())
+        })
+        .await
+        .unwrap_or(None);
+        Some((failure, refusal))
+    }
+
+    /// `#endAgentProcess`: tell the app the agent ended with `message`, then stop the client.
+    fn end_agent_process(&self, message: String) {
+        self.emit(FacadeEvent::Exit { message, detail: None });
+        let facade = self.clone();
+        tokio::spawn(async move { facade.stop().await });
     }
 
     fn is_signed_in(&self) -> bool {
@@ -1671,15 +1727,31 @@ impl AcpFacade {
             }
             result = again;
         }
+        let checked = match &result {
+            Ok(response) => self.check_saved_sign_in(&thread, serial, response).await,
+            Err(_) => None,
+        };
+        let mut refused = None;
         let notes = {
             let mut guard = thread.lock().unwrap();
             if guard.turn_serial != serial {
                 return;
             }
             let Some(mut mapper) = guard.mapper.take() else { return };
-            let notes = match result {
-                Ok(response) => mapper.finish_response(&response),
-                Err(error) => match request_error(&error) {
+            if checked.is_some() && mapper.is_completing() {
+                guard.mapper = Some(mapper);
+                return;
+            }
+            let notes = match (checked, result) {
+                (Some((failure, refusal)), _) if !mapper.is_stopped() => match refusal {
+                    Some(refusal) => {
+                        refused = Some(refusal);
+                        mapper.finish_signed_out(self.inner.options.sign_in_message.clone())
+                    }
+                    None => mapper.finish_empty_answer(failure),
+                },
+                (_, Ok(response)) => mapper.finish_response(&response),
+                (_, Err(error)) => match request_error(&error) {
                     Some(error) => mapper.finish_error(error),
                     None => mapper.finish_failure(&error.to_string()),
                 },
@@ -1691,11 +1763,11 @@ impl AcpFacade {
             (notes, mapper.sign_in_lost())
         };
         self.emit_thread(&session, notes.0);
-        if notes.1 {
-            // `#endAgentProcess`: the agent lost its sign-in; the process ends and the app starts it again.
-            self.emit(FacadeEvent::Exit { message: text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label), detail: None });
-            let facade = self.clone();
-            tokio::spawn(async move { facade.stop().await });
+        if refused == Some(crate::kimi::Refusal::Lasting) {
+            *self.inner.signed_in.lock().unwrap() = false;
+            self.end_agent_process(self.inner.options.sign_in_message.clone());
+        } else if notes.1 {
+            self.end_agent_process(text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label));
         } else {
             self.mark_idle(&session);
         }
@@ -1759,8 +1831,17 @@ impl AcpFacade {
     /// `model/list`, `thread/start`, `thread/resume`, `thread/read`, `turn/start`, `turn/steer`,
     /// `turn/interrupt`. Other methods are refused with an error so the caller can use its own client.
     pub async fn request(&self, method: &str, params: &Value) -> Result<Value, ClientError> {
+        self.request_with_timeout(method, params, None).await
+    }
+
+    /// [`Self::request`] with the app's time limit for the request (`timeoutMs`). `codebotAgentEnvironment` in the
+    /// params replaces the agent environment of the Kimi readers.
+    pub async fn request_with_timeout(&self, method: &str, params: &Value, timeout: Option<Duration>) -> Result<Value, ClientError> {
         if !self.inner.client.is_running() {
             return Err(ClientError::NotRunning("ACP client is not running.".into()));
+        }
+        if let (Some(kimi), Some(env)) = (&self.inner.options.kimi, params.get("codebotAgentEnvironment").and_then(Value::as_object)) {
+            kimi.set_agent_env(env.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect());
         }
         let text_of = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_string);
         let required = |key: &str| text_of(key).ok_or_else(|| message_error(format!("{method} needs {key}.")));
@@ -1791,7 +1872,10 @@ impl AcpFacade {
             "account/read" => Ok(self.account_read()),
             "account/rateLimits/read" => {
                 self.initialize().await?;
-                Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null}))
+                match self.inner.options.kimi.clone().filter(|_| self.is_signed_in()) {
+                    Some(kimi) => self.kimi_rate_limits(kimi, timeout.unwrap_or(self.inner.options.request_timeout)).await,
+                    None => Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null})),
+                }
             }
             "plugin/list" => Ok(json!({"marketplaces": []})),
             "codebot/capabilities" => Ok(json!({
