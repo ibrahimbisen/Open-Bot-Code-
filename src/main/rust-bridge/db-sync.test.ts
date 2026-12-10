@@ -114,6 +114,21 @@ describe.skipIf(process.platform === "win32")("db-sync worker and time-outs", ()
     }
   });
 
+  it("a sync call made while callAsync waits leaves the async reply for it", async () => {
+    const { script } = standIn();
+    const db = createSyncRustDb({ binary: script, timeoutMs: 5_000 });
+    try {
+      // The worker runs, so callAsync sends its request at once (before its first await).
+      db.call("ping");
+      const init = db.callAsync("init", { delayMs: 200 });
+      // Blocks past the time the async reply arrives, and takes both replies off the port.
+      expect(db.call("read", { delayMs: 400 })).toEqual({ echo: "read", text: null });
+      expect(await init).toEqual({ echo: "init", text: null });
+    } finally {
+      db.close();
+    }
+  });
+
   it("a worker that never runs fails the calls instead of holding up the thread", async () => {
     workers.fake = true;
     try {

@@ -322,6 +322,67 @@ export type DrainMethod =
   | "hasStartingDeliveries"
   | "stats";
 
+export type ThreadMethod =
+  | "addRoutineDigest"
+  | "applyPendingRuntimeRefresh"
+  | "approvalPolicy"
+  | "buildProviderHandoff"
+  | "capturedWorkSteps"
+  | "closeRoutineThread"
+  | "consumePendingHandoff"
+  | "deletePendingHandoff"
+  | "deleteProviderSessionFiles"
+  | "dispose"
+  | "dropRefusedProviderSession"
+  | "endThreadContext"
+  | "ensureThread"
+  | "holdRuntimeRefresh"
+  | "loadSessionForCompaction"
+  | "logRecovery"
+  | "mainContextBusy"
+  | "mainRunsBackgroundWork"
+  | "providerContextBusy"
+  | "readWorkSteps"
+  | "reconcileProviderSessionFiles"
+  | "refreshAgentRuntime"
+  | "refreshAllAgentRuntimes"
+  | "releaseAgentSessions"
+  | "releaseDeletedSession"
+  | "releaseIdleSession"
+  | "releaseRuntimeRefresh"
+  | "requestWithArchivedThreadRecovery"
+  | "resumeThread"
+  | "retireProviderSession"
+  | "rotateProviderSession"
+  | "rotatesSession"
+  | "runtimeRefreshPending"
+  | "saveWorkSteps"
+  | "setPendingHandoff"
+  | "startProviderThread"
+  | "startRoutineThread"
+  | "threadParams";
+
+export interface ThreadConfig {
+  userDataPath: string;
+  sharedRoot: string;
+  platform: NodeJS.Platform;
+  codexDirectOnlyNamespaces?: readonly string[];
+  serverHost?: boolean;
+  agentCursorDrawn?: boolean;
+  computerUseOnWayland?: boolean;
+  computerUseForegroundInput?: boolean;
+}
+
+export interface ThreadError {
+  kind: string;
+  message: string;
+  [key: string]: unknown;
+}
+
+export type ThreadReply<Result = unknown> =
+  | (EngineReply<Result> & { status: "ok" | "unsupported" })
+  | { status: "failed"; message: string; error: ThreadError; defect: boolean; quietFailures?: string[] };
+
 export interface DataInit {
   userData: string;
   appVersion: string;
@@ -545,18 +606,13 @@ export class RustRuntime {
   };
 
   readonly threads = {
-    call: <Result = unknown>(
-      method:
-        | "consumePendingHandoff"
-        | "setPendingHandoff"
-        | "deletePendingHandoff"
-        | "rotatesSession"
-        | "retireProviderSession"
-        | "rotateProviderSession"
-        | "dropRefusedProviderSession"
-        | "buildProviderHandoff",
-      params: Record<string, unknown>,
-    ): Promise<EngineReply<Result>> => this.#call(`threads.${method}`, params),
+    init: (config: ThreadConfig): Promise<EngineReply<null>> => this.#call("threads.init", { ...config }),
+    call: <Result = unknown>(method: ThreadMethod, params: Record<string, unknown>): Promise<ThreadReply<Result>> =>
+      this.#call(`threads.${method}`, params),
+    stats: () =>
+      this.#call<EngineReply<{ requests: number; failed: number; defects: number; hostCalls: number }>>(
+        "threads.stats",
+      ),
   };
 
   readonly data = {

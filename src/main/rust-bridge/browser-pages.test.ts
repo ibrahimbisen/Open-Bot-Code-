@@ -119,6 +119,7 @@ function setup(hosted: string | null = "h1") {
       return Effect.void;
     },
     revealsCardValue: (...values: Array<string | undefined>) => values.includes("4242424242424242"),
+    scrubText: (text: string) => text,
     forContents: () => inner,
     label: "inner",
   };

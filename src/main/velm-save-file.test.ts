@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VelmSaveFileInput } from "@codebot/contracts/ipc";
@@ -105,6 +105,20 @@ describe("saving a Velm export", () => {
     const seams = seamsChoosing(join(folder, "notes"));
     await saveVelmFile({ name: "notes", mime: "text/plain", bytes: new Uint8Array([1]) }, seams);
     expect(seams.asked[0]?.filters).toBeUndefined();
+  });
+
+  it("fails with the system's reason when the folder may not be written, and leaves nothing there", async () => {
+    const locked = join(folder, "locked");
+    await mkdir(locked);
+    await chmod(locked, 0o555);
+    try {
+      const failure = saveVelmFile(PNG, seamsChoosing(join(locked, "Plan.png")));
+      await expect(failure).rejects.toMatchObject({ code: "EACCES" });
+      await expect(failure).rejects.toThrow(/^EACCES: permission denied/u);
+      expect(await readdir(locked)).toEqual([]);
+    } finally {
+      await chmod(locked, 0o755);
+    }
   });
 
   it("writes nothing when the person cancels", async () => {

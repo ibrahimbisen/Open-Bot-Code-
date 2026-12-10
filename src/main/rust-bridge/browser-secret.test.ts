@@ -124,6 +124,7 @@ function engineWith(host: RustPageHostPort, extra: Partial<RustPageRoute> = {}, 
   const remembered: string[] = [];
   const stub = {
     forContents: () => stub,
+    scrubText: (text: string) => text,
     rememberDocumentSecret: (secret: string, shown: boolean) => remembered.push(`${shown}:${secret.length}`),
     dialog: { id: "electron", type: "alert", message: "from electron", agent: false },
   };

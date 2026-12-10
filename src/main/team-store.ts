@@ -71,6 +71,8 @@ class TeamStoreFiles extends Context.Service<
 }
 
 const scrypt = promisify(scryptCallback);
+/** How often a sign-in or password change checks the password again when the data changed during the check. */
+const CHANGED_DATA_TRIES = 3;
 export const TEAM_STORE_FILE = "codebot-team-server-v2.json";
 export const LEGACY_TEAM_STORE_FILE = "codebot-team-server-v1.json";
 const INVITE_TTL_MS = 24 * 60 * 60 * 1_000;
@@ -86,6 +88,21 @@ interface StoredMember extends TeamMemberSummary {
   accountId?: string;
   passwordSalt?: string;
   passwordHash?: string;
+}
+
+type PasswordCredentials = Pick<StoredMember, "passwordSalt" | "passwordHash">;
+
+function credentialsOf(member: StoredMember): PasswordCredentials {
+  return { passwordSalt: member.passwordSalt, passwordHash: member.passwordHash };
+}
+
+/** True when `member` still has the credentials a password was already found to match (no second hash needed). */
+function sameCredentials(member: StoredMember, matched: PasswordCredentials | undefined): boolean {
+  return (
+    matched !== undefined &&
+    member.passwordSalt === matched.passwordSalt &&
+    member.passwordHash === matched.passwordHash
+  );
 }
 
 interface StoredInvite {
@@ -1285,22 +1302,24 @@ export class TeamStore {
     ): Effect.fn.Return<AuthenticatedMember, RemoteWorkflowError, TeamStoreFiles> {
       yield* remoteDecode(() => validateUsername(username));
       yield* remoteDecode(() => validatePassword(password));
-      const state = yield* remoteDecode(() => this.#requireState());
+      const before = yield* remoteDecode(() => this.#requireState());
       const normalizedUsername = username.trim().toLowerCase();
-      const requireJoin = () => {
-        if (state.members.some((member) => member.username === normalizedUsername)) {
+      const requireJoin = (host: StoredTeam) => {
+        if (host.members.some((member) => member.username === normalizedUsername)) {
           throw new TeamStoreError(sourceText("error.team.usernameTaken"));
         }
         const invite = this.#findUsableInvite(token);
         if (!invite) throw new TeamStoreError(sourceText("error.team.inviteInvalid"));
         if (invite.email) throw new TeamStoreError(sourceText("error.team.inviteRequiresAccount"));
-        requireNewMemberSeat(state);
+        requireNewMemberSeat(host);
         return invite;
       };
-      requireJoin();
+      requireJoin(before);
       const credentials = yield* hashPasswordEffect(password);
-      yield* remoteDecode(() => this.#requireUnchangedState(state));
-      const invite = requireJoin();
+      // The Rust front may have saved a change during the hash: check the join again on the data of now. Nothing waits
+      // between this check and the change below, so one new read is enough.
+      const state = yield* remoteDecode(() => this.#sameServerState(before));
+      const invite = requireJoin(state);
       const member: StoredMember = {
         id: randomUUID(),
         username: normalizedUsername,
@@ -1328,17 +1347,21 @@ export class TeamStore {
       username: string,
       password: string,
     ): Effect.fn.Return<AuthenticatedMember, RemoteWorkflowError, TeamStoreFiles> {
-      const state = yield* remoteDecode(() => this.#requireState());
-      const member = state.members.find(
-        (candidate) => candidate.username === username.trim().toLowerCase() && !candidate.disabled,
-      );
-      if (!member || !(yield* verifyPasswordEffect(password, member))) {
-        return yield* new RemoteWorkflowError({ cause: new TeamStoreError(sourceText("error.team.loginIncorrect")) });
+      let matched: PasswordCredentials | undefined;
+      for (let attempt = 1; ; attempt += 1) {
+        const state = yield* remoteDecode(() => this.#requireState());
+        const member = state.members.find(
+          (candidate) => candidate.username === username.trim().toLowerCase() && !candidate.disabled,
+        );
+        if (!member || !(sameCredentials(member, matched) || (yield* verifyPasswordEffect(password, member)))) {
+          return yield* new RemoteWorkflowError({ cause: new TeamStoreError(sourceText("error.team.loginIncorrect")) });
+        }
+        matched = credentialsOf(member);
+        if (yield* remoteDecode(() => this.#readAgainAfterChange(state, attempt))) continue;
+        const result = yield* remoteDecode(() => this.#createSession(member));
+        yield* this.#persistEffect();
+        return result;
       }
-      yield* remoteDecode(() => this.#requireUnchangedState(state));
-      const result = yield* remoteDecode(() => this.#createSession(member));
-      yield* this.#persistEffect();
-      return result;
     },
     Effect.provide(TeamStoreFiles.layer),
     Effect.uninterruptible,
@@ -1380,18 +1403,25 @@ export class TeamStore {
   readonly changePassword = Effect.fn("TeamStore.changePassword")(
     function* (this: TeamStore, memberId: string, currentPassword: string, nextPassword: string) {
       yield* remoteDecode(() => validatePassword(nextPassword));
-      const state = yield* remoteDecode(() => this.#requireState());
-      const member = state.members.find((candidate) => candidate.id === memberId);
-      if (!member || !(yield* verifyPasswordEffect(currentPassword, member))) {
-        return yield* new RemoteWorkflowError({
-          cause: new TeamStoreError(sourceText("error.team.currentPasswordIncorrect")),
-        });
+      let matched: PasswordCredentials | undefined;
+      let credentials: PasswordCredentials | undefined;
+      for (let attempt = 1; ; attempt += 1) {
+        const state = yield* remoteDecode(() => this.#requireState());
+        const member = state.members.find((candidate) => candidate.id === memberId);
+        if (!member || !(sameCredentials(member, matched) || (yield* verifyPasswordEffect(currentPassword, member)))) {
+          return yield* new RemoteWorkflowError({
+            cause: new TeamStoreError(sourceText("error.team.currentPasswordIncorrect")),
+          });
+        }
+        matched = credentialsOf(member);
+        // The new password's hash does not depend on the data, so a second try keeps it.
+        if (!credentials) credentials = yield* hashPasswordEffect(nextPassword);
+        if (yield* remoteDecode(() => this.#readAgainAfterChange(state, attempt))) continue;
+        Object.assign(member, credentials);
+        state.sessions = state.sessions.filter((session) => session.memberId !== memberId);
+        yield* this.#persistEffect();
+        return;
       }
-      const credentials = yield* hashPasswordEffect(nextPassword);
-      yield* remoteDecode(() => this.#requireUnchangedState(state));
-      Object.assign(member, credentials);
-      state.sessions = state.sessions.filter((session) => session.memberId !== memberId);
-      yield* this.#persistEffect();
     },
     Effect.provide(TeamStoreFiles.layer),
     Effect.uninterruptible,
@@ -1551,10 +1581,27 @@ export class TeamStore {
     return this.#state;
   }
 
-  #requireUnchangedState(state: StoredTeam): void {
-    if (this.#state !== state) {
-      throw new TeamStoreError(sourceText("error.team.accountChangedDuringRequest"));
-    }
+  /**
+   * The data of now for a flow that read `state` and then waited (a password hash). The Rust front can adopt a changed
+   * file meanwhile (`adoptFileText` puts a new state object in place); that is still the same server, and the flow goes
+   * on with the new object. Another server (the signed-in account changed) or none gives `accountChangedDuringRequest`.
+   */
+  #sameServerState(state: StoredTeam): StoredTeam {
+    const current = this.#state;
+    if (current && (current === state || current.serverId === state.serverId)) return current;
+    throw new TeamStoreError(sourceText("error.team.accountChangedDuringRequest"));
+  }
+
+  /**
+   * For a flow that checked a password on `state`: false when the data did not change meanwhile. When the Rust front
+   * saved a change of the same server, true: read the data again and check once more, up to
+   * `CHANGED_DATA_TRIES` tries in all, so the user does not see `accountChangedDuringRequest` for it.
+   */
+  #readAgainAfterChange(state: StoredTeam, attempt: number): boolean {
+    if (this.#state === state) return false;
+    this.#sameServerState(state);
+    if (attempt < CHANGED_DATA_TRIES) return true;
+    throw new TeamStoreError(sourceText("error.team.accountChangedDuringRequest"));
   }
 
   #assertNoHostFor(accountId: string, email: string): void {

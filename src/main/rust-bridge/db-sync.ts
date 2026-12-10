@@ -130,6 +130,8 @@ port.on("message", (message) => {
       const old = current;
       current = null;
       old.alive = false;
+      // The timed-out call no longer waits; any other request it had is answered now.
+      for (const id of old.waiting) failure(id, "The database helper was stopped: a call to it did not answer.");
       old.waiting.clear();
       old.helper.kill();
     }
@@ -278,18 +280,34 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
     const locale = caseLocale();
     // Serialized here, as before the worker existed: JSON rules for every value (`toJSON`, dropped functions).
     const line = JSON.stringify({ id, method, params: params ?? null, ...(locale ? { caseLocale: locale } : {}) });
+    waiting.add(id);
     port.postMessage({ id, method, line });
     return id;
   };
-  /** The reply of `id` if it has arrived (other replies are late ones nobody waits for). */
-  const take = (id: number): { line: string } | undefined => {
+  // Ids still waited for, and replies taken from the port for another of them (a sync call made while `callAsync`
+  // waits takes every reply off the port). Replies of other ids are late ones nobody waits for: dropped.
+  const waiting = new Set<number>();
+  const stash = new Map<number, string>();
+  /** The reply of `id` if it has arrived. */
+  const take = (id: number): string | undefined => {
+    const kept = stash.get(id);
+    if (kept !== undefined) {
+      stash.delete(id);
+      waiting.delete(id);
+      return kept;
+    }
     for (let received = receiveMessageOnPort(port); received; received = receiveMessageOnPort(port)) {
       const reply = received.message as { id: unknown; line: string };
-      if (reply.id === id) return reply;
+      if (reply.id === id) {
+        waiting.delete(id);
+        return reply.line;
+      }
+      if (typeof reply.id === "number" && waiting.has(reply.id)) stash.set(reply.id, reply.line);
     }
     return undefined;
   };
-  const timedOut = (method: string, ms: number): Error => {
+  const timedOut = (id: number, method: string, ms: number): Error => {
+    waiting.delete(id);
     timeouts += 1;
     if (timeouts >= 2) stopFor(HELPER_TIMED_OUT);
     else port.postMessage({ replace: true });
@@ -311,9 +329,9 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
       for (;;) {
         const seen = Atomics.load(signal, REPLIES);
         const reply = take(id);
-        if (reply) return decode<T>(reply.line, onGone);
+        if (reply !== undefined) return decode<T>(reply, onGone);
         const left = deadline - Date.now();
-        if (left <= 0) throw timedOut(method, timeoutMs);
+        if (left <= 0) throw timedOut(id, method, timeoutMs);
         Atomics.wait(signal, REPLIES, seen, left);
       }
     },
@@ -332,8 +350,13 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
       const deadline = Date.now() + ms;
       for (;;) {
         const reply = take(id);
-        if (reply) return decode<T>(reply.line, onGone);
-        if (Date.now() >= deadline) throw timedOut(method, ms);
+        if (reply !== undefined) return decode<T>(reply, onGone);
+        // Closed or stopped meanwhile (a sync call timed out twice): this reply will not come.
+        if (closed || gone !== null) {
+          waiting.delete(id);
+          check();
+        }
+        if (Date.now() >= deadline) throw timedOut(id, method, ms);
         await pause();
       }
     },

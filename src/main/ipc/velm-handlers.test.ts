@@ -168,6 +168,9 @@ describe("velm IPC handlers", () => {
     expect(saveFile.mock.calls.map(([input]) => input)).toEqual(EXPORTS.map((file) => ({ ...file })));
     saveFile.mockResolvedValueOnce({ saved: false });
     expect(await call("velm:save-file", EXPORTS[0])).toEqual({ saved: false });
+    const denied = Object.assign(new Error("EACCES: permission denied, open '/Locked/Plan.png'"), { code: "EACCES" });
+    saveFile.mockRejectedValueOnce(denied);
+    await expect(async () => call("velm:save-file", EXPORTS[0])).rejects.toBe(denied);
   });
 
   it("refuse a file to save that names a folder, has no usable name or type, or is too large", () => {

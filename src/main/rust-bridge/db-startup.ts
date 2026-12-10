@@ -43,17 +43,22 @@ export async function startRustMainDb(options: {
   const env = options.env ?? process.env;
   if (!anyRustDbArea(env)) return null;
   let db: SyncRustDb | null = null;
+  // Until `db:init` answered, a failure is reported once, below ("did not start"), not by `onGone`.
+  let started = false;
   try {
     db = createSyncRustDb({
       binary: resolveMainDbBinary(env),
       env: { CODEBOT_USER_DATA: options.userData, ...rustDbAreaEnv(env) },
       // A helper that dies is restarted (db-sync.ts); this runs only when it died or timed out too often to go on.
-      onGone: () =>
+      onGone: () => {
+        if (!started) return;
         options.logger?.warn(
           "The Rust database helper stopped too often (or did not answer) and is not used any more: calls of the Rust database areas fail until the app restarts.",
-        ),
+        );
+      },
     });
     await db.callAsync("db:init", { userData: options.userData, appVersion: options.appVersion }, INIT_TIMEOUT_MS);
+    started = true;
   } catch (error) {
     options.logger?.warn(
       `A CODEBOT_RUST_DB_* switch is on, but the Rust database helper did not start (${error instanceof Error ? error.message : String(error)}). The database stays on TypeScript.`,
@@ -61,7 +66,7 @@ export async function startRustMainDb(options: {
     db?.close();
     return null;
   }
-  const started = db;
+  const helper = db;
   const areas = (
     [
       "memory",
@@ -80,20 +85,20 @@ export async function startRustMainDb(options: {
       "mailbox",
     ] as const
   ).filter((area) => rustDbAreaEnabled(area, env));
-  if (areas.includes("memory")) useRustMemoryBackend(started);
-  if (areas.includes("roster")) useRustRosterBackend(started);
-  if (areas.includes("usage")) useRustUsageBackend(started);
-  if (areas.includes("threads")) useRustThreadsBackend(started);
-  if (areas.includes("routines")) useRustRoutinesBackend(started);
-  if (areas.includes("mcp")) useRustMcpBackend(started);
-  if (areas.includes("workflows")) useRustWorkflowsBackend(started);
-  if (areas.includes("channels")) useRustChannelsBackend(started);
-  if (areas.includes("agentstate")) useRustAgentStateBackend(started);
-  if (areas.includes("browser")) useRustBrowserBackend(started);
-  if (areas.includes("messaging")) useRustMessagingBackend(started);
-  if (areas.includes("projects")) useRustProjectsBackend(started);
-  if (areas.includes("routineextras")) useRustRoutineExtrasBackend(started);
-  if (areas.includes("mailbox")) useRustMailboxBackend(started);
+  if (areas.includes("memory")) useRustMemoryBackend(helper);
+  if (areas.includes("roster")) useRustRosterBackend(helper);
+  if (areas.includes("usage")) useRustUsageBackend(helper);
+  if (areas.includes("threads")) useRustThreadsBackend(helper);
+  if (areas.includes("routines")) useRustRoutinesBackend(helper);
+  if (areas.includes("mcp")) useRustMcpBackend(helper);
+  if (areas.includes("workflows")) useRustWorkflowsBackend(helper);
+  if (areas.includes("channels")) useRustChannelsBackend(helper);
+  if (areas.includes("agentstate")) useRustAgentStateBackend(helper);
+  if (areas.includes("browser")) useRustBrowserBackend(helper);
+  if (areas.includes("messaging")) useRustMessagingBackend(helper);
+  if (areas.includes("projects")) useRustProjectsBackend(helper);
+  if (areas.includes("routineextras")) useRustRoutineExtrasBackend(helper);
+  if (areas.includes("mailbox")) useRustMailboxBackend(helper);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
-  return { db: started, areas, close: () => started.close() };
+  return { db: helper, areas, close: () => helper.close() };
 }

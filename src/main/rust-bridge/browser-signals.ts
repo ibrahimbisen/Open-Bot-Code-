@@ -112,12 +112,13 @@ async function electronBrowserDownloadQuestion(): Promise<boolean> {
 }
 
 /** When the person last said "Not now" (ms), from `file`; 0 when never. */
+/** When the download was last declined; minus infinity when never (or the file is unreadable). */
 function declinedAt(file: string): number {
   try {
     const found = /"declinedAt":\s*(\d+)/u.exec(readFileSync(file, "utf8"));
-    return found?.[1] === undefined ? 0 : Number(found[1]);
+    return found?.[1] === undefined ? Number.NEGATIVE_INFINITY : Number(found[1]);
   } catch {
-    return 0;
+    return Number.NEGATIVE_INFINITY;
   }
 }
 

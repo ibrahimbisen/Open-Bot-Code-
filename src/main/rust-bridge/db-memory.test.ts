@@ -122,13 +122,13 @@ describe.skipIf(!available)("memory callers on the Rust database (CODEBOT_RUST_D
 });
 
 describe("startRustMainDb", () => {
-  it("does nothing while every switch is off", () => {
-    expect(startRustMainDb({ userData: "/nonexistent", appVersion: "1", env: {} })).toBeNull();
+  it("does nothing while every switch is off", async () => {
+    expect(await startRustMainDb({ userData: "/nonexistent", appVersion: "1", env: {} })).toBeNull();
   });
 
-  it("falls back (returns null) when the helper cannot start", () => {
+  it("falls back (returns null) when the helper cannot start", async () => {
     const warnings: string[] = [];
-    const handle = startRustMainDb({
+    const handle = await startRustMainDb({
       userData: "/nonexistent",
       appVersion: "1",
       env: { CODEBOT_RUST_DB_MEMORY: "1", CODEBOT_MAIN_DB_BIN: "/nonexistent/codebot-main-db" },
