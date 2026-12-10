@@ -116,6 +116,15 @@ pub fn number_text(value: usize) -> String {
     value.to_string()
 }
 
+/// A JavaScript number as JSON: a whole number is written without `.0` (`JSON.stringify(1)` is `1`), `NaN` is `null`.
+pub fn number(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 9.007_199_254_740_992e15 {
+        Value::from(value as i64)
+    } else {
+        serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

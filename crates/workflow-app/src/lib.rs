@@ -89,7 +89,16 @@ pub struct WorkflowApp {
     stopped: AtomicBool,
     /// A folder dialog is open (`picking` of folder-dialog.ts).
     picking: Arc<AtomicBool>,
+    /// The app's one folder dialog (`pickFolder`), when the core shares it with other groups.
+    picker: RwLock<Option<PickFolder>>,
 }
+
+/// `pickFolder(mainWindow, options)` of the app: the chosen folder, or `None` when the user cancelled or another folder
+/// dialog of the app is open. The core gives the one picker of the app (`codebot_workspace_app::ports::FolderPicker`).
+pub type PickFolder = Arc<dyn Fn(Value) -> PickFuture + Send + Sync>;
+/// The answer of a [`PickFolder`].
+pub type PickFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<Option<String>, codebot_app_services::ServiceError>> + Send>>;
 
 /// Ends a folder dialog when its call ends, also when the call stops before the answer.
 struct Picking(Arc<AtomicBool>);
@@ -161,6 +170,7 @@ impl WorkflowApp {
             manual_wakes: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             picking: Arc::new(AtomicBool::new(false)),
+            picker: RwLock::new(None),
         });
         let weak = Arc::downgrade(&app);
         app.agents.set_wake(Arc::new(move || {
@@ -169,6 +179,11 @@ impl WorkflowApp {
             }
         }));
         app
+    }
+
+    /// Uses the app's one folder dialog for `projects:choose-folder` (one folder dialog of the app at a time).
+    pub fn set_folder_picker(&self, picker: PickFolder) {
+        *self.picker.write().unwrap_or_else(PoisonError::into_inner) = Some(picker);
     }
 
     pub fn project_contexts(&self) -> ProjectContexts {
@@ -331,10 +346,6 @@ impl WorkflowApp {
     /// at a time; `cancelled` while another is open), then `checkFolder` of the chosen folder.
     async fn choose_folder(self: &Arc<Self>, call: &Call) -> CallResult {
         let options = self.project_call(projects::FOLDER_DIALOG, &call.params, &call.events).await?;
-        if self.picking.swap(true, Ordering::SeqCst) {
-            return Ok(serde_json::json!({ "outcome": "cancelled" }));
-        }
-        let picking = Picking(Arc::clone(&self.picking));
         let mut dialog = serde_json::json!({
             "title": options["title"],
             "properties": ["openDirectory", "createDirectory"],
@@ -342,6 +353,16 @@ impl WorkflowApp {
         if !options["defaultPath"].is_null() {
             dialog["defaultPath"] = options["defaultPath"].clone();
         }
+        let picker = self.picker.read().unwrap_or_else(PoisonError::into_inner).clone();
+        if let Some(pick) = picker {
+            let picked = pick(dialog).await.map_err(|error| RpcError::from(Failure::from(error)))?;
+            let Some(path) = picked else { return Ok(serde_json::json!({ "outcome": "cancelled" })) };
+            return self.project_call(projects::CHECK_FOLDER, &serde_json::json!({ "path": path }), &call.events).await;
+        }
+        if self.picking.swap(true, Ordering::SeqCst) {
+            return Ok(serde_json::json!({ "outcome": "cancelled" }));
+        }
+        let picking = Picking(Arc::clone(&self.picking));
         let shell = self.services.shell();
         let answer = shell.show_open_dialog(dialog).await;
         drop(picking);

@@ -90,7 +90,7 @@ fn to_delivery(row: &Value) -> Value {
         "runId": string(&row["run_id"]),
         "status": status,
         "reason": reason,
-        "attempts": row["attempts"].as_f64().unwrap_or(f64::NAN),
+        "attempts": crate::js::number(row["attempts"].as_f64().unwrap_or(f64::NAN)),
         "destination": to_destination(row),
         "updatedAt": string(&row["updated_at"]),
         "sentAt": nullable_string(&row["sent_at"]),

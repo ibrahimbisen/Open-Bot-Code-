@@ -233,7 +233,8 @@ impl Replay {
     fn file(&mut self) -> Value {
         let Ok(text) = std::fs::read_to_string(&self.path) else { return Value::Null };
         let Ok(parsed) = serde_json::from_str::<Value>(&text) else { return json!({ "text": self.labelled(&text) }) };
-        if parsed["version"] != 1 || !parsed["token"].is_string() || !parsed["port"].is_number() {
+        // JavaScript numbers: `1.0 === 1`.
+        if parsed["version"].as_f64() != Some(1.0) || !parsed["token"].is_string() || !parsed["port"].is_number() {
             return json!({ "text": self.labelled(&text) });
         }
         let sealed = node_base64(parsed["token"].as_str().unwrap());
@@ -245,10 +246,10 @@ impl Replay {
         let keys: Vec<&String> = parsed.as_object().unwrap().keys().collect();
         json!({
             "keys": keys,
-            "version": parsed["version"],
+            "version": 1,
             "token": self.token_label(&token),
             "sealedIsStandardBase64": standard,
-            "port": self.port_label(parsed["port"].as_u64().unwrap() as u16),
+            "port": self.port_label(parsed["port"].as_f64().unwrap() as u16),
             "newline": text.ends_with("}\n"),
         })
     }
@@ -364,7 +365,12 @@ async fn the_feed_server_answers_as_electron() {
     for step in server_fixture["steps"].as_array().unwrap() {
         let made = match step["kind"].as_str().unwrap() {
             "open" => {
-                replay.open(step["path"].as_str().unwrap());
+                let path = step["path"].as_str().unwrap();
+                // The recorder makes `<root>/blocked` a file before it opens a feed inside it.
+                if path.starts_with("<root>/blocked/") {
+                    std::fs::write(root.join("blocked"), "not a folder").unwrap();
+                }
+                replay.open(path);
                 step.clone()
             }
             "start" => {

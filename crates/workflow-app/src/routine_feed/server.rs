@@ -2,7 +2,8 @@
 //! URL. The file `codebot-routine-feed-v1.json` keeps the token (encrypted with the app's secret cipher) and the port,
 //! so the URL stays the same after a restart.
 //!
-//! The token is not given to a log redactor (`registerSecretValue`): no log line of this module contains it.
+//! Each token that the feed uses goes to the app's log redactor (`registerSecretValue(token)` of `#open`) through
+//! [`FeedCipher::register_secret`] (RP-017).
 use super::calendar::DocumentFailure;
 use crate::fail::{Failure, Outcome, node_error_code};
 use crate::files::{FileFailure, write_json_atomic};
@@ -29,6 +30,8 @@ const HEADERS_TIMEOUT: Duration = Duration::from_secs(60);
 pub trait FeedCipher: Send + Sync {
     fn encrypt(&self, plain: &str) -> Outcome<Vec<u8>>;
     fn decrypt(&self, sealed: &[u8]) -> Outcome<String>;
+    /// `registerSecretValue(token)`: the app's log redactor hides the token from now on. Default: nothing.
+    fn register_secret(&self, _token: &str) {}
 }
 
 /// `document(agentId)`: the feed of one agent, or of every agent and open channel. Blocks: it runs on a blocking
@@ -272,6 +275,7 @@ impl RoutineFeedServer {
 
     /// `#open(token, port)`: listens when not yet listening (on a free port when `port` is taken), then uses `token`.
     async fn open(&self, state: &mut Option<Listening>, token: &str, port: u16) -> Outcome<()> {
+        self.cipher.register_secret(token);
         if state.is_none() {
             let listener = match TcpListener::bind(("127.0.0.1", port)).await {
                 Ok(listener) => listener,
@@ -397,6 +401,13 @@ impl RoutineFeedServer {
 
 /// `rm(path, { force: true })`.
 fn remove_file(path: &Path) -> Outcome<()> {
+    // `validateRmOptions`: a directory without `recursive` is refused before anything is removed.
+    if std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
+        return Err(Failure::with_reference(
+            format!("Path is a directory: rm returned EISDIR (is a directory) {}", path.display()),
+            "errno/ERR_FS_EISDIR",
+        ));
+    }
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -427,6 +438,37 @@ mod tests {
         assert_eq!(decode_stored(&json!({ "version": 1, "token": "x", "port": 65_536 })), None);
         assert_eq!(decode_stored(&json!({ "version": 1, "token": "x", "port": 80.5 })), None);
         assert_eq!(decode_stored(&json!([1])), None);
+    }
+
+    /// RP-017: `#open` gives each token it uses to `registerSecretValue`, on create and on start.
+    #[tokio::test]
+    async fn every_token_in_use_goes_to_the_redactor() {
+        struct Plain(std::sync::Mutex<Vec<String>>);
+        impl FeedCipher for Plain {
+            fn encrypt(&self, plain: &str) -> Outcome<Vec<u8>> {
+                Ok(plain.as_bytes().to_vec())
+            }
+            fn decrypt(&self, sealed: &[u8]) -> Outcome<String> {
+                Ok(String::from_utf8_lossy(sealed).into_owned())
+            }
+            fn register_secret(&self, token: &str) {
+                self.0.lock().unwrap().push(token.to_owned());
+            }
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(FEED_FILE);
+        let document: FeedDocument = Arc::new(|_| Ok(String::new()));
+        let cipher = Arc::new(Plain(std::sync::Mutex::new(Vec::new())));
+        let server = RoutineFeedServer::new(path.clone(), Arc::clone(&cipher) as _, Arc::clone(&document));
+        let url = server.create().await.unwrap()["url"].as_str().unwrap().to_owned();
+        let token = url.rsplit_once("/routines/").unwrap().1.strip_suffix(".ics").unwrap().to_owned();
+        assert_eq!(*cipher.0.lock().unwrap(), vec![token.clone()]);
+        server.stop().await;
+        let restarted = Arc::new(Plain(std::sync::Mutex::new(Vec::new())));
+        let again = RoutineFeedServer::new(path, Arc::clone(&restarted) as _, document);
+        again.start().await;
+        assert_eq!(*restarted.0.lock().unwrap(), vec![token]);
+        again.stop().await;
     }
 
     #[test]
