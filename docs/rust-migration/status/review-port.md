@@ -468,6 +468,12 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   blocks the runtime downloads by making `<user data>/provider-runtimes/.downloads` a file (`tauri-session.ts`). That
   run is then kept in only by the egress proxy: the other `.no_proxy()` clients (GitHub, voice, MCP fetch) are not
   blocked, and I did not check whether the test Chrome's own traffic goes through the proxy (not verified).
+  05:13: HEADLESS `a28ef12e3` commits `smoke.sh` `SMOKE_REAL=1` (test mode, test keys, `HOME` in the run folder: the
+  W-14 part is done) but does not sandbox the child. The child is a full core with an app version
+  (`tauri-shell/src/main.rs` `run_local_server_child`, `7a6a241ed`), so it should start the provider runtimes and the
+  Bun download like the app. HEADLESS's own 05:12 run used no sandbox (`headless.md`); QA-E2E-B wraps it in
+  `sandbox-exec`. Not verified that this run reached npm. Ask (HEADLESS): on macOS, `smoke.sh` runs the real child under
+  the loopback-only profile itself.
 
 - W-17 (for the manager and the user; 2026-12-10 04:45, SECURITY, trust boundary, high; not a parity bug: TS and
   Rust do the same): channels take file paths from the renderer, and the main side reads, uploads, grants or runs them.
