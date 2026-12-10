@@ -73,6 +73,8 @@ jobs:
   build-macos:
     name: Build macOS
     needs: create-release
+    # The Tauri job below replaces this one when the repository variable CODEBOT_TAURI_RELEASE is 'true'.
+    if: ${{ vars.CODEBOT_TAURI_RELEASE != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 120
     permissions:
@@ -218,6 +220,184 @@ jobs:
         run: |
           shopt -s nullglob
           files=(dist/*.dmg dist/*.dmg.blockmap dist/*.zip dist/*.zip.blockmap dist/latest-mac.yml)
+          gh release upload "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+  # Off unless the repository variable CODEBOT_TAURI_RELEASE is 'true'. Then it replaces `build-macos` (Electron): the
+  # all-Rust Tauri app, signed with the same Developer ID certificate (same Team ID), so that the installed Electron
+  # app can update to it. It publishes latest-mac.yml + a ZIP (for electron-updater) and tauri-latest.json +
+  # .app.tar.gz + .sig (for the Tauri updater of the next versions). Secrets: the existing CSC_* and APPLE_*, and
+  # TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD). The updater public key is the repository
+  # variable CODEBOT_UPDATER_PUBKEY (a public key, not a secret).
+  build-macos-tauri:
+    name: Build macOS (Tauri)
+    needs: create-release
+    if: ${{ vars.CODEBOT_TAURI_RELEASE == 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.create-release.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check the secrets and the updater key
+        env:
+          CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_PUBKEY: ${{ vars.CODEBOT_UPDATER_PUBKEY }}
+        run: |
+          missing=""
+          for name in CSC_LINK_BASE64 CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY UPDATER_PUBKEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::The Tauri release needs these secrets or variables, and they are empty:$missing (UPDATER_PUBKEY is the variable CODEBOT_UPDATER_PUBKEY)."
+            exit 1
+          fi
+
+      - name: Install the Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Set up Bun and install dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Set the release version
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: test "$(bun scripts/codebot/ci-version.ts "$BUILD_NUMBER" --write)" = "$VERSION"
+
+      - name: Import the signing certificate
+        env:
+          CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/codebot-signing.keychain-db"
+          certificate="$RUNNER_TEMP/codebot-signing.p12"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CSC_LINK_BASE64" | base64 --decode > "$certificate"
+          security import "$certificate" -P "$CSC_KEY_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$certificate"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | grep 'Developer ID Application' | head -n 1 | sed -E 's/.*"(.*)".*/\1/')"
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate has no Developer ID Application identity."
+            exit 1
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build the page of the shell
+        run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
+
+      - name: Install the Tauri command line tool
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Prepare the voice runtime
+        run: |
+          bun scripts/prepare-voice.ts --runtime-only
+          bun crates/tauri-shell/tools/stage-voice-runtime.ts
+          bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
+
+      - name: Check the Velm commit
+        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' && vars.VELM_REF == '' }}
+        run: |
+          echo "::error::CODEBOT_VELM_RELEASE is 1 and VELM_REF is empty. Set VELM_REF to a Velm commit that has web/embed.js."
+          exit 1
+
+      - name: Check out Velm
+        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ibrahimbisen/Velm
+          ref: ${{ vars.VELM_REF }}
+          path: velm
+          persist-credentials: false
+
+      - name: Build and stage Velm
+        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
+        run: |
+          (
+            cd velm
+            rustup target add wasm32-unknown-unknown
+            version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
+            cargo install --locked wasm-bindgen-cli --version "$version"
+            scripts/build-web.sh
+            cargo build --release -p velmd
+          )
+          bun scripts/stage-velm-web.ts --source velm/web/dist --require
+          bun scripts/stage-rust-binaries.ts --profile release --velmd velm/target/release/velmd --tauri
+
+      - name: Build, sign and notarize the app
+        working-directory: crates/tauri-shell
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CODEBOT_UPDATER_PUBKEY: ${{ vars.CODEBOT_UPDATER_PUBKEY }}
+          VELM_RELEASE: ${{ vars.CODEBOT_VELM_RELEASE }}
+        run: |
+          jq -n --arg key "$CODEBOT_UPDATER_PUBKEY" '{plugins: {updater: {pubkey: $key}}}' > "$RUNNER_TEMP/updater-key.json"
+          configs=(--config tauri.release.conf.json --config tauri.updater.conf.json --config "$RUNNER_TEMP/updater-key.json")
+          if [ "$VELM_RELEASE" = "1" ]; then configs+=(--config tauri.velm.conf.json); fi
+          cargo tauri build "${configs[@]}" --target aarch64-apple-darwin --bundles app
+
+      - name: Check the signature, the notarization and the identity
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          app="target/aarch64-apple-darwin/release/bundle/macos/OpenBot Code.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+          xcrun stapler validate "$app"
+          details="$(codesign -dvv "$app" 2>&1)"
+          echo "$details"
+          echo "$details" | grep -q "TeamIdentifier=$APPLE_TEAM_ID"
+          echo "$details" | grep -q "Identifier=app.codebot.desktop"
+
+      - name: Package the update files
+        run: |
+          bundle="target/aarch64-apple-darwin/release/bundle/macos"
+          bun scripts/package-tauri-mac.ts \
+            --app "$bundle/OpenBot Code.app" \
+            --updater-archive "$bundle/OpenBot Code.app.tar.gz" \
+            --version "$VERSION" \
+            --notes "OpenBot Code v$VERSION" \
+            --out dist-tauri
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-macos-tauri
+          path: |
+            dist-tauri/latest-mac.yml
+            dist-tauri/tauri-latest.json
+            dist-tauri/*.zip
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload the macOS files to the draft release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist-tauri/*.zip dist-tauri/latest-mac.yml dist-tauri/tauri-latest.json dist-tauri/*.app.tar.gz dist-tauri/*.app.tar.gz.sig)
           gh release upload "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
   build-windows:
@@ -421,8 +601,10 @@ jobs:
 
   publish-release:
     name: Publish release
-    needs: [create-release, build-macos, build-windows, build-linux]
-    if: ${{ !inputs.dry_run }}
+    needs: [create-release, build-macos, build-macos-tauri, build-windows, build-linux]
+    # One of the two macOS jobs is skipped (CODEBOT_TAURI_RELEASE), so a skipped job must not stop the release; a
+    # failed or cancelled job and a release without a macOS build still do.
+    if: ${{ !inputs.dry_run && !cancelled() && !contains(needs.*.result, 'failure') && (needs.build-macos.result == 'success' || needs.build-macos-tauri.result == 'success') && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
