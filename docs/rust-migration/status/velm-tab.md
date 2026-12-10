@@ -77,9 +77,11 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     the name is cleaned again (no folder, no character a system refuses, no control character, no leading or
     trailing dot, not a Windows device name, at most 200 characters, never cut inside an emoji), the type is a bare
     MIME type, the bytes an `ArrayBuffer` of at most 512 MiB; then `velm:save-file` over IPC (`{name, mime, bytes}`
-    -> `{saved}`), one save at a time, and `velm:file-saved {id, saved}` back: `false` when the person cancelled,
-    the file was unusable, or the write failed (then a toast says "<name> was not saved." with the reason). Every
-    request with a usable id is answered, so Velm never waits. Electron: `src/main/velm-save-file.ts` shows the save
+    -> `{saved}`), one save at a time, and `velm:file-saved {id, saved, error?}` back: `saved: false` without
+    `error` when the person cancelled; with `error` (one line, at most 300 characters, in the app's words through
+    `userErrorMessage`, for example the permission sentence for EACCES) when the write failed or the file was
+    unusable; Velm then says "Could not save X: <error>." Every request with a usable id is answered, so Velm never
+    waits. Electron: `src/main/velm-save-file.ts` shows the save
     panel on the main window (Downloads, the file's name, one filter for its type: PNG image, PDF document, SVG image,
     CSV files, Velm board backup), writes a temporary file beside the target and renames it, so a failed write
     leaves no half file and keeps the old one. Main frame of the main window only. Tauri: CORE3's request.
@@ -151,6 +153,25 @@ iframe, the embed handshake, and the actions that open a board from other parts 
    `src/renderer/public/velm/` to the root `.gitignore`). knip 6.42 does not read the stage's own `.gitignore`
    (it walks only into workspace folders and their parents), so a local `knip:check` after a stage reports
    `src/renderer/public/velm/tokens.css` as an unused file. CI is not affected: it does not stage before knip.
+7. **VP-VIEW (Velm) → REV-VOBC, 2026-12-09: Velm's settings, presentation and commands** (Velm
+   `docs/embed/protocol.md` §9; all optional, and Velm works without them). (a) **Settings section:** send
+   `settings: "host"` in every `velm:init`. Velm then sends `velm:settings {schema, values, revision, error?}`
+   after `velm:ready` and on every change. Draw `schema` as a "Velm" section of OBC's settings page: three
+   boolean rows, *Align objects*, *Snap to grid* and *Fetch link previews*, with the label and description
+   strings given. On a toggle send `velm:set-setting {key, value}`. On `velm:open-settings {section: "velm"}`
+   (the person chose Settings… or ⌘, in Velm) open that page at the section. `velm:get-settings` asks again.
+   The values live in velmd's `library.json`, not in OBC storage. Off, *Fetch link previews* means velmd makes
+   no network request for any card. (b) **Presentation:** on `velm:presentation {active: true, board}`, make
+   the Velm tab fill the window: hide OBC's chrome, or put the window in full screen. Put it back on
+   `{active: false}`. When the person leaves full screen with the window's own control, or hides the Velm
+   tab, send `velm:end-presentation`. Velm never calls `requestFullscreen` inside a host. (c) **Optional menu
+   items:** `velm:run-command {id}` runs a command from Velm's table, for example `CommandPalette`,
+   `KeyboardShortcuts`, `Documentation`, `About`, `OpenSettings` or `PresentationMode`. (d) The Documentation
+   links already arrive as `velm:open-link`. (e) **Keys:** while the Velm frame has focus, ⌘K, ⌘, (comma),
+   ⇧⌘P, ⌥⌘M and ⌥⌘P are Velm's (Commands…, Settings…, Presentation mode, Minimap, Properties panel). If an OBC
+   menu accelerator claims one of these before the page sees it, please either pass it to the focused Velm
+   frame or map it to `velm:run-command` while the Velm tab is in front. Checked here only against a test
+   host (`web/tests/vp_view.e2e.mjs` in the Velm repo), not against OBC.
 
 ## Not verified yet (needs the real app; no builds on this computer)
 - Chromium Local Network Access (Electron 45): if a fetch from the `codebot-app://app` iframe to
@@ -163,7 +184,7 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   to CORE2).
 - File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save below
   fixes it once CORE3 wires the shell side (integration-health.md, "Requests to CORE3"); until then a Tauri export
-  says "<name> was not saved." instead of the false "Exported".
+  ends in Velm's "Could not save X: ..." instead of the false "Exported".
 
 ## Security notes
 - The token travels only in `velm:init` by `postMessage` to the exact own origin. It is never in a URL, in storage
@@ -192,10 +213,12 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - REV-VOBC added: the clock in `velm:init` and `velm:set-theme` (also when only the clock changes, and left out when
   unknown), flush before a reload and before a velmd stop while the page shows an error, the busy reload button,
   and the host save (QA-2): decoding and name cleaning (`velm-embed-protocol.test.ts`), the bridge's answers and
-  origin checks (`velm-frame.dom.test.ts`), all five formats through the session, a failed save, one save at a time,
+  origin checks (`velm-frame.dom.test.ts`), all five formats through the session, the `error` of a failed save
+  (Electron-style and Tauri-style rejections, a full disk, a bug, an unreadable file) and none on a cancel, one save at a time,
   no `files` without a save call (`velm-session.test.tsx`), the port (`velm-port.test.ts`); Electron:
   `src/main/velm-save-file.test.ts` (five formats written byte for byte to a real temp folder, cancel, replace, a
-  failed write keeps the old file and leaves no partial file, the Electron panel), `src/main/ipc/velm-handlers.test.ts`
+  folder without write permission rejects with EACCES and stays empty, a failed write keeps the old file and leaves no
+  partial file, the Electron panel), `src/main/ipc/velm-handlers.test.ts`
   (five formats routed, bad names, types and sizes refused, main window only), `src/preload/velm-decoding.test.ts`.
 - Run: `bun run test:desktop -- src/renderer/src/features/velm scripts/stage-velm-web.test.ts` (Node 24 first on
   PATH). Last run: see the end of this file.

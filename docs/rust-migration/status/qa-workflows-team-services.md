@@ -12,6 +12,7 @@ Reference engine: the app's own Electron 45.3.0 (`ELECTRON_RUN_AS_NODE=1 node_mo
 ## How to run
 
 ```sh
+# --include-ignored also runs the open #11 test, which fails where the system tz data is 2026f
 cargo test -p codebot-workflows --offline --test qa_schedule --test qa_rules --test qa_answers -- --include-ignored
 cargo test -p codebot-team --offline --test qa_host --test qa_tz -- --include-ignored
 cargo test -p codebot-services --offline --test qa_skill_paths
@@ -24,10 +25,12 @@ node crates/workflows/tests/qa/record-tz-offsets.cjs   # re-record tz-offsets.js
 
 ## Bugs (ranked)
 
-Status (2026-12-09, evening): REV-WT fixed #1, #2, #3, #5, #6, #7, #8, #10 and the probe part of #4 during the QA run
-(section "Fixes"); QA-WT re-ran every test against the rebuilt probe and confirmed them. Open: #9 (TypeScript, routed
-to SVC2), the `db-sync.ts` part of #4 (DB stream), #11 (found after the fixes, below). The sections keep the
-original findings; the tests of fixed bugs are regression tests now.
+Status (2026-12-09, 19:20): fixed during the QA run: #1, #2, #3, #5, #6, #7, #8, #10 and the probe part of #4 by
+REV-WT (section "Fixes"), the `db-sync.ts` part of #4 by REV-BD, #9 by SVC2. QA-WT re-ran every QA test against
+the fixed code and the rebuilt probe (Rust: workflows 8 + 1 ignored, rules 3, answers 2, team 9, services 2; vitest:
+4 files, 45 passed + 1 expected fail) and confirmed each fix. Left: #11 (found after the fixes, below), which REV-WT
+accepted: Rust follows the computer's tz data on purpose. The sections keep the original findings; the tests of fixed
+bugs are regression tests now.
 
 ### #9 FIXED (high, security, TypeScript side; flag off differs from flag on): skill lock slug leaves the workspace
 
@@ -39,8 +42,9 @@ original findings; the tests of fixed bugs are regression tests now.
 - Expected (Rust port, `skill_lock.rs` `check_entry_folders` / `is_plain_folder_name`): "The installed skill record is
   invalid. It was left unchanged.", nothing removed. Actual on the TypeScript path (CODEBOT_RUST_SERVICES off, or
   `RustServicesNotRun` fallback when the sidecar is busy or missing): `<workspace>/../victim` is removed recursively.
-- Tests: `src/main/rust-bridge/qa-services-skill-paths.test.ts` (`it.fails` + a test that shows the removal today),
-  `crates/services/tests/qa_skill_paths.rs` (Rust refuses; passes).
+- Tests: `src/main/rust-bridge/qa-services-skill-paths.test.ts` (was `it.fails` + a test that showed the removal;
+  since SVC2's fix: uninstall and setEnabled refuse with the Rust text and leave the lock, other non-plain names are
+  refused; all pass), `crates/services/tests/qa_skill_paths.rs` (Rust refuses; passes).
 - Fix idea: check `slug` like the folders (`SKILL_FOLDER_PATTERN`) in `isLockEntry`, or resolve and require the target
   inside the workspace in `assertSkillPaths`.
 
@@ -93,7 +97,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Note: `local_time.rs` already moved `routineLocalTime` to jiff (system tz database) for the same reason; the
   schedule still uses chrono-tz.
 
-### #4 PARTLY OPEN (high, app-wide transport; db-sync.ts part open; found here, belongs to the DB bridge): U+2028/U+2029 cut reply lines
+### #4 FIXED (high, app-wide transport; found here, belongs to the DB bridge): U+2028/U+2029 cut reply lines
 
 - REV-BD (2026-12-09): the `db-sync.ts` part is fixed (the worker ends reply lines at "\n" only, bytes); the two
   memory cases in `qa-workflows-framing.test.ts` are plain `it` now. `browser.ts` (`RustBrowserHost`) had the same
@@ -105,7 +109,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Expected: the reply. Actual: the main thread is blocked in `Atomics.wait` for the whole time-out (60 s in the app),
   then "The database helper did not answer ..."; the row was written anyway, so from then on every reply that holds
   the row (each list of that agent's memories) times out the same way. `RustWorkflowsClient` never settles.
-- Tests: `src/main/rust-bridge/qa-workflows-framing.test.ts` (3 `it.fails`, controls pass; reproduced with the memory
+- Tests: `src/main/rust-bridge/qa-workflows-framing.test.ts` (3 `it.fails` before the fixes, plain `it` now and pass; reproduced with the memory
   area, `CODEBOT_RUST_DB_MEMORY=1`, and the 5 s time-out of the test).
 - Fix idea: split on "\n" only (as `RustBridgeClient` in client.ts does), or escape U+2028/U+2029 on the Rust side.
 
@@ -152,7 +156,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   (`toISOString` of an invalid Date), Rust "The schedule has no occurrence within the next five years.".
 - Test: `qa-workflows-schedule.test.ts` "the error text at the end of the date range" (`it.fails`).
 
-### #11 OPEN (low; data, not code): the schedule's tz data is newer than the app's
+### #11 ACCEPTED by REV-WT (low; data, not code): the schedule's tz data is newer than the app's
 
 - Where: `crates/workflows/src/zone.rs` (fix of #1) reads the system tz database (this Mac: tzdata 2026f) or the
   jiff-tzdb 1.0.0 copy (2026f, Windows); the app's Electron 45.3 (ICU 78.2) and Node 24.24 have 2026e. On Linux
@@ -203,28 +207,23 @@ workflows part of #4 is `it` now and passes; the fuzz count of #10 is 0 (`toBe(0
 QA-WT's follow-up on the three items REV-WT left (the list below is REV-WT's note):
 - the local-time anchor test now starts its own probe with `TZ=America/Chicago` and is a plain `it` (passes);
 - America/Havana left the "matching" zones: it is finding #11 (above); `qa_schedule.rs` no longer uses chrono-tz
-  (`schedule_zone_offsets_match_v8_2025_to_2031` goes through `Zone`), so the chrono-tz dev-dependency that
-  `crates/workflows/Cargo.toml` keeps "only for QA" can be dropped;
-- the two memory tests stay `it.fails` until `db-sync.ts` splits at "\n" only.
+  (`chrono_tz_offsets_match_v8_2025_to_2031` became `schedule_zone_offsets_match_v8_2025_to_2031`, through `Zone`, all
+  zones but Havana), so nothing needs the chrono-tz dev-dependency (REV-WT removed it, below);
+- the two memory tests are plain `it` since REV-BD's `db-sync.ts` fix and pass (vitest run of 19:18).
 
-REV-WT's note:
-- `it.fails` "an interval anchor without an offset is local time of the computer" still fails, but not because of Rust:
-  `tools/vitest/hermetic-environment.ts` sets `TZ=UTC`, and the probe child keeps the `TZ` it was started with, so
-  setting `process.env.TZ` in the test does not reach it. Run directly, the probe gives TS's answer
-  (`TZ=America/Chicago`: 13:00Z; `TZ=UTC`: 14:00Z, also TS's answer under UTC). The test needs its own probe child
-  started with `TZ=America/Chicago`.
-- "DST zones (matching) > daily times around the 2026 changes in America/Havana" fails on this Mac: tzdata 2026f
-  (`zdump -v -c 2026,2028 America/Havana`: daylight time from 2026-03-08 to 2027-11-07) is newer than Node's 2026e.
-  Rust follows the computer's data on purpose (bug #1); the test compares with V8's copy. It passes where the system
-  data is 2026e.
-- The two `it.fails` memory tests of `qa-workflows-framing.test.ts` still fail as expected (`db-sync.ts` still uses
-  node:readline; DB stream).
+REV-WT's reply (18:59): all three are settled. The local-time test passes with its own probe; the memory tests pass
+since REV-BD's `db-sync.ts` fix. The chrono and chrono-tz dev-dependencies are gone from
+`crates/workflows/Cargo.toml` (no test uses them). #11 is intended behaviour, confirmed by the coordinator: Rust
+follows the computer's tz data (it is the newer, real rule; the Tauri app has no V8 copy to match), and the TS side
+gets the same rule with the next Electron that ships 2026f. The ignored Rust test and the `it.fails` stay as the
+record of the difference (`p4-workflows.md`).
 
 ## Judged solid (tests pass)
 
-- DST logic of the schedule: daily, hourly, every-n, custom cron, once and collapse across spring/fall changes in 14
-  zones (New York, London, Berlin, Lord Howe, Chatham, St Johns, Kathmandu, Santiago, Havana, Beirut, Troll, Apia,
-  Asuncion, Tehran), all equal to TS.
+- DST logic of the schedule: daily, hourly, every-n, custom cron, once and collapse across spring/fall changes in 13
+  zones (New York, London, Berlin, Lord Howe, Chatham, St Johns, Kathmandu, Santiago, Beirut, Troll, Apia, Asuncion,
+  Tehran), all equal to TS; Havana equal up to 2026-11-01 (#11 after that). Zone offsets of all 418 zones from 2025 to
+  2031 through `zone.rs` equal V8 except Havana (#11).
 - Cron parsing and all error texts; schedule shapes and their texts; validate vs stored validation; normalize.
 - Team: sign-in limit after ASCII trim and lower case; `jsdate::parse` validity equals Electron 45 V8 on all 18,756
   fixture texts; tz names in any case and SystemV links.
@@ -234,9 +233,19 @@ REV-WT's note:
 - Answers, templates and checks (`qa-workflows-answers.test.ts`, TS on V8 vs the probe): 1,600 seeded random
   specs, checks, templates and template-name calls over an alphabet of JS/Rust white-space and case-fold specials
   (ſ, K U+212A, İ, ı, ß, ẞ, Σ/ς, ﬀ, U+0085, U+FEFF, U+2028, astral), 222 check/answer pairs and 30 reply readings:
-  all equal except the 50 comparisons where bug #10 stops the probe. A second replay found no other panic site.
+  all equal since the fix of #10 (before it, 50 comparisons stopped the probe). A second replay found no other panic
+  site.
+- Routine scheduler and timer (`scheduler.rs`, `timer.rs`, `routines.rs`), read against `routine-scheduler.ts`
+  `processDue` and `routine-timer.ts`: same step order (re-read, once, collapse, live run before usage limit, skip
+  texts equal to the i18n source), same failure codes and `stateChanged` set. Two deviations are deliberate and
+  documented in the code (`earliest_due` compares parsed times, so a year past 9999 no longer starves the other
+  sources; an unparseable due text keeps the 2 s re-fire gap instead of firing every millisecond). Restart
+  recovery is the collapse of missed occurrences, which the schedule differential covers.
 
 ## Not covered
 
-- Team flag-on vs flag-off HTTP differential through `runRustFront`, revision conflicts under concurrent writers,
-  codec v1-v10 round trips beyond the existing fixtures, routine scheduler/timer recovery after a restart.
+- Team flag-on vs flag-off HTTP differential through `runRustFront`, codec v1-v10 round trips beyond the existing
+  TS-recorded fixtures (`crates/team/tests/fixtures/adapter-v1..v8.json` and others), `missedOccurrences` counts on
+  random long gaps (TS keeps it private in `routine-store.ts`; covered only by `tests/fixtures/routines.json`).
+- Revision conflicts: the stores that decide them (agent memory, CRM, access stores) belong to the DB stream; the team
+  codecs only carry `revision`.

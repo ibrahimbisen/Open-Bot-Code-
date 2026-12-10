@@ -98,12 +98,12 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   TypeScript loop with their last state (`adoptTurn`, counted as `engineFailed`). Before, the late calls of the engine
   still wrote (for example a second `mailbox.markTerminal`), and the TypeScript loop completed a turn that it did not
   know.
-- The QA tests of these bugs are now plain tests (`qa-runtime-turn-route.test.ts`); their "as it is today" twins are
-  gone. The other QA bugs are in other streams' code (see "Requests").
 - Bug #11: `backgroundWork()` gives at most the last 100 entries (`INPUT_LIMITS.agents`), as the TypeScript loop
   does. Before, more than 100 waiting task threads made the runtime snapshot fail its check in the preload.
+- The QA tests of these bugs are now plain tests (`qa-runtime-turn-route.test.ts`); their "as it is today" twins are
+  gone. The other QA bugs are in other streams' code (see "Requests").
 - QA-E2E run `full-3` (`.codebot-build/e2e/runs/full-3`, before the fixes below): with `runtime-turns` and
-  `runtime-data`, 16 of 17 scenarios match the flags-off run, and the Rust engine ran the turns (5 in launch A, 2 in
+  `runtime-data`, 17 of 18 scenarios match the flags-off run, and the Rust engine ran the turns (5 in launch A, 2 in
   B, 1 in C). The `turn` scenario differs: the conversation has 1 user message where the flags-off run has 2. The app
   logs show a failed port call on each item event: `conversation.emitConversation` with a null event type
   (`NOT NULL constraint failed: orchestration_events.event_type`), so these conversation writes did not happen.
@@ -167,7 +167,12 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 - The UI helpers of `scripts/app-e2e-support.ts` look for a "Project list" that the current window does not have, so
   the script does not use them for these steps. The app removes `Electron/` from its user agent
   (`browser-host.ts`), so the script gives the app's process to the CDP client (`ownerPid`).
-- Last result: SMOKE_RESULT
+- Last result (2026-12-09 18:30, macOS): both runs passed (`--parts=1,turns,channels` and
+  `--parts=1,turns,channels,data`), with the earlier flow of one project agent and two messages: 2 turns ran on the
+  Rust turn engine, the route wrote no warning, no port call failed, and the data run opened the app database. The
+  flow of the e2e scenarios (`agent.createAgent` with a first message) and the checks of the turn and delivery state
+  of each user message came after the fixes of the port audit. They did not run yet: free disk space fell below 3 GB,
+  so this stream stopped its heavy jobs (see "Last run").
 
 ## Tests (how to run)
 - Rust, each through the heavy lock:
@@ -188,7 +193,19 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 - tsc: `node_modules/.bin/tsc --noEmit -p tsconfig.node.json` and `-p tsconfig.rust-bridge.json`.
 
 ## Last run (2026-12-09, macOS)
-LAST_RUN
+- Rust (18:40, the tree after RT-C2's `thread_lifecycle` split): all pass. `codebot-runtime --features rpc`: lib 94,
+  `host_wire` 8, `host_wire_drain` 2, `host_wire_data` 2, `velm_catalog` 1 (1 ignored), `boot_recovery` 1,
+  `thread_lifecycle` 1, `drain_scheduler` 1, `turn_lifecycle` 2. `codebot-core`: `registry` 5, `runtime_data_wire` 1,
+  `velm_tools_wire` 1. This stream changed no Rust code after this run.
+- Vitest (about 18:25): `rust-turn-route`, `rust-host-ports`, `runtime` and `qa-runtime-turn-route`: 78 pass and 1 expected
+  failure (QA bug #11, fixed after this run). tsc (`tsconfig.node.json`, `tsconfig.rust-bridge.json`): no errors.
+- Biome: no findings in `rust-turn-route.ts`, `rust-host-ports.ts`, their tests and `scripts/rust-runtime-smoke.ts`
+  after the last edits.
+- Not run after the last edits (the port adapters, the sync-port answers, the null mapping of `hooks.emitError` and
+  `instructions.finishTurn`, bug #11, their tests, the new smoke flow): vitest, tsc and the smoke run. Commit
+  `c2279208f` (18:55) has these edits. At 18:55 the disk had 2.5 GB free and at 18:58 1.9 GB (the limit is 3 GB), so
+  this stream stopped its queued jobs. Run the vitest and tsc commands above, then the two smoke runs, when the disk
+  has space again.
 
 ## Decision: no part-by-part TypeScript switch for boot, threads and drain
 These three engines have endpoints and wire tests, but the app does not call them yet. A switch for one of them alone
@@ -239,6 +256,7 @@ is not safe:
 - QA bugs of `qa-runtime.md` that are not in this stream's code: #3, #4 and #9 (time and ISO date parsing, RT-A2 and
   RT-C2), #6 (a request line with a lone surrogate gets no answer with its id: the bridge line reader, p4-core), #7
   (the busy-session wait overflows after 50 refusals: drain scheduler, RT-C2), #8 (`Retry-After` dates: RT-NET).
-  QA-RT: `qa-runtime-turn-route.test.ts:120` does not type-check (TS2339 `id`), as `integration-health.md` says.
+- QA-E2E: run the flag sets `runtime-turns` and `runtime-data` again after the fixes of the port audit. In run
+  `full-3`, their `turn` scenario had 1 user message where the flags-off run has 2.
 - Served: the CI test step runs `-p codebot-velm-tools` (`integration-health.md`, VE and CORE2).
 - Fixed: the `turn_lifecycle` test target compiles and passes again (`integration-health.md`, 15:38 entry).

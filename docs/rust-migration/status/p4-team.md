@@ -240,10 +240,27 @@ found. Nothing is committed. Flag-off paths are unchanged.
   again after a conflict, `rateLimitSource`, the new effect), `team-store-file.test.ts` (`remoteSessionSnapshot`),
   `rust-front.integration.test.ts` (a real WebRTC session listed, revoked and closed through the real core).
 
-### Known limits (unchanged by design)
-- A TS flow that hashes a password (a WebRTC peer's password change, ~100 ms) fails with
-  `error.team.accountChangedDuringRequest` if a Rust change is adopted meanwhile (`adoptFileText` replaces the state
-  object). Safe (nothing is lost); rare.
+### Password flows during a Rust save (fixed after the review)
+- The TS flows that wait on a password hash (`changePassword`, `login`, `acceptInvite` in `team-store.ts`; a WebRTC
+  peer's password change, the TS fallback, the local development client) failed with
+  `error.team.accountChangedDuringRequest` when the Rust front adopted a change during the hash (`adoptFileText` puts
+  a new state object in place). Now they read the data again and check once more, at most 3 tries in all
+  (`CHANGED_DATA_TRIES`): the member is found again, the password is checked again only if that member's credentials
+  changed, and the new password's hash is kept. `acceptInvite` checks the join again on the new data (no wait follows,
+  so one read is enough). The error stays only when the data belongs to another server now (the signed-in account
+  changed) or every one of the 3 tries met another change.
+- Tests (`src/main/team-store-file.test.ts`, a real store and file; the hash is held at its end while a Rust save
+  runs): password change on the new data with the Rust change kept and no second hash; a second check when the change
+  gave the member other credentials; the bound (3 checks, 1 hash, then the error); a change that makes the current
+  password wrong; another server; sign-in and joining on the new data; a join whose username the change took.
+
+### Known limits
 - Reviewed with no change: egress mux limits (window, credit, 256 streams, role checks), the public-address connector
   in core, atomic file writes (temp file, fsync, rename, 0600), codec fixtures (no TS codec change since they were
   recorded, except the browser-view `ime` input, which the team crate does not port).
+
+### Verification (18:40-19:05)
+`cargo test -p codebot-team` green (host, service, store, egress_link, qa_host, qa_tz and the rest; QA's tests have no
+ignore left), clippy `--all-targets` clean. Vitest with the real `codebot-core`: `rust-front.test.ts`,
+`rust-front.integration.test.ts` (sign-in, member routes, a WebRTC session listed, revoked and closed), and
+`team-store-file.test.ts` pass.

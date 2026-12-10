@@ -14,12 +14,17 @@ Reference code: `crates/bridge/src/runtime.rs` and `crates/bridge/src/server.rs`
 
 ## Shutdown order (codebot-core)
 
-1. Stop reading input (client sent `shutdown`, stdin closed, or SIGTERM/Ctrl+C).
+1. Stop reading input: the client sent `shutdown`, stdin closed, or a stop signal came (`StopSignals`: SIGTERM, SIGINT,
+   SIGHUP; on Windows Ctrl+C, Ctrl+Break, console close, log off, system shutdown). A signal cancels the root token
+   (`stop_on_signal`); the signals are caught before `$/ready` is sent.
 2. Cancel running requests (they answer `CANCELLED`).
 3. Wait for request tasks, with a time limit. Abort the rest.
 4. Drop the output queue and flush the writer.
-5. `Supervisor::shutdown`: stop services in reverse order (signals handler last started, stopped first).
-6. `process::exit`. The watchdog ends the process if any step hangs.
+5. Arm the watchdog (8 s, exit code 70), then run the sidecar's cleanup (3 s limit: watchers, child processes).
+6. `Supervisor::shutdown`: stop services in reverse order of start.
+7. `process::exit` (0; 1 when stdin could not be read). Each way of stopping takes the same steps. Tests:
+   `crates/bridge/tests/sidecar_signals.rs` and `sidecar_signals.rs` of `codebot-core`, `claude-host` and
+   `catalog-probe`.
 
 ## Other rules
 

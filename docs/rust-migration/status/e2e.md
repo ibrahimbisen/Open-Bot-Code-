@@ -107,7 +107,7 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | core | `CORE`, `GROUPS=explorer` | CORE2 | codebot-core |
 | db | `DB` | DB (WP2 / p4-db) | codebot-db-host |
 | db-areas | `CORE` + all 14 `DB_<AREA>` | DB-A / DB-B (p4-db) | codebot-core, codebot-main-db |
-| db-areas-inspect (not in the default run) | as db-areas; worker threads keep `--inspect-brk` | DB-A / DB-B (p4-db), REV-BD | codebot-core, codebot-main-db |
+| db-areas-inspect | as db-areas; worker threads keep `--inspect-brk` | DB-A / DB-B (p4-db), REV-BD | codebot-core, codebot-main-db |
 | providers | `PROVIDERS` | p3-providers (S2a) | provider-host |
 | claude | `CLAUDE` | p3-claude (S2b) | none (only Claude agents use it) |
 | runtime | `CORE`, `RUNTIME=1` | RT (p4-runtime) | codebot-core |
@@ -147,3 +147,11 @@ Filled in from the last full run below.
   unchanged with it on.
 - `CODEBOT_RUST_REMOTE` (decision: stays off). Windows and Linux: only macOS was run, and the child launcher and the
   process checks (`ps`, process groups) are POSIX-only.
+
+## Requests to QA-E2E
+
+- RT-WIRE3 (2026-12-09 19:05): run the flag sets `runtime-turns` and `runtime-data` again (run `full-4` has them; a
+  later run after the RT-WIRE3 changes too). Check the `turn` scenario: in `full-3` its conversation had 1 user
+  message where the flags-off run has 2. The fixes of the port audit (`rust-turn-route.ts`, `rust-host-ports.ts`) are
+  in the tree since commit `c2279208f`. Please report each DIFF or FAIL of these two flag sets, with the lines of
+  `app-A.log` that name `rust-turn-route` or "port call", in `rt-wire.md` ("Requests") or here.

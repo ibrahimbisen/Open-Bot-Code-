@@ -37,6 +37,30 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   `effectiveAgentFolders`; `codebot_workspace::channel_folders`).
 - Messaging test switch for the end-to-end harness: `CODEBOT_MESSAGING_TEST_ORIGIN=http://127.0.0.1:<port>` (or
   `[::1]`), debug builds only. All direct-mode platforms then use that mock and tokens stay in memory.
+- Bitwarden host (SVC2): `domain_endpoints::register_bitwarden` registers the eight `services:bw.host.*` names
+  (`codebot_services::bw_host::METHODS`). Each call runs `bw_host::call` on a blocking thread of its own: one call can
+  block for minutes (CLI runs, a first unlock can download the CLI), and a `disconnect` must run while another call
+  blocks. The hosts send `services:bw.changed`, `services:bw.log` and `services:bw.keyFileMade` at any time, also from
+  their own threads and with a lock held, so the emitter only puts the event in an unbounded queue; one task sends it
+  to the event sink of the newest call. After each call a mark goes through the same queue and the reply waits for
+  it, so the events of a call reach the client before its reply. Main process only (not in `RENDERER_EVENTS`). Tests:
+  `registry.rs` `every_bitwarden_host_method_is_registered_and_hidden`, `bitwarden_wire.rs` (the status of a new host,
+  `dispose`, a `services:bw.log` event before the reply of its `load`, invalid params).
+
+### Bridge: stop signals (CAT's report)
+- Before: `sidecar::run` caught SIGTERM and Ctrl+C, but the signal cancelled only the token of its own `signals`
+  service, never the root token. So `codebot-core`, `claude-host` and `catalog-probe` ignored `kill <pid>` (tokio
+  keeps its handler, so every later SIGTERM too); only a `shutdown` request or a closed stdin stopped them.
+- Now: `StopSignals` (`crates/bridge/src/runtime.rs`) catches SIGTERM, SIGINT and SIGHUP; on Windows Ctrl+C,
+  Ctrl+Break, console close, log off and system shutdown (`tokio::signal::windows`). `run` starts to catch them before
+  `serve` sends `$/ready`, and `stop_on_signal` cancels the root token. The stop is the same as for a `shutdown`
+  request: running requests answer `CANCELLED`, stdout is flushed, the cleanup runs, exit code 0. `cancel_on_signal`
+  uses the same signals. `docs/rust-migration/runtime-pattern.md` has the order.
+- Tests: `crates/bridge/tests/sidecar_signals.rs` (SIGTERM, SIGINT and SIGHUP while a request runs: its `CANCELLED`
+  reply is written, the cleanup runs, exit 0 within 5 s; SIGTERM while idle), and `tests/sidecar_signals.rs` of
+  `codebot-core`, `codebot-claude` (`claude-host`) and `codebot-catalog` (`catalog-probe`): SIGTERM and SIGINT each stop
+  the real binary with exit 0 within 5 s. The Windows code is compiled (`cargo check --target x86_64-pc-windows-msvc
+  -p codebot-bridge`), not run.
 
 ### velm-host (owned by CORE3 for the start race)
 - A start waits until the app gives its folders (first `velm:configure`), unless `CODEBOT_USER_DATA` or
@@ -58,10 +82,29 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   and `frame-src 'self'` (test `the_velm_pages_load_in_the_shell`). Tauri's asset server gives `.wasm`
   `application/wasm` (content check) and `.json` `application/json` (tauri-utils `mime_type.rs`).
 - Test mode for the end-to-end harness: `CODEBOT_SHELL_TEST=1`. Hidden and unfocused windows, no `show`/`set_focus`,
-  no tray, `ActivationPolicy::Accessory` on macOS, and `SPIKE_EVAL_FILE` runs one time when the main page has loaded.
+  no tray, and `SPIKE_EVAL_FILE` runs one time when the main page has loaded. On macOS the app is built with
+  `activate_ignoring_other_apps(false)`, and the policy `Accessory` and a hidden Dock icon are set on the built app
+  before `run` (QA-E2E (3)): `setup` runs at `RunEvent::Ready`, after tao's `launched()` has activated the app, so a
+  policy set there came too late.
   Note: a hidden WKWebView can stop `requestAnimationFrame`, so in mock mode the `first-paint` report can stay away;
   the eval script must not wait for it.
 - The shim test covers the `velm:*` calls and events (`electron-shim.dom.test.ts`).
+- `velm:save-file` (REV-VOBC, Velm QA-2: wry cancels each download of the Velm iframe): the shell answers it itself
+  (command `velm_save_file`, `velm_save.rs`; not a core method). Main window only (`velm::check_caller`) and only
+  while Velm is on. The shim sends the bytes as the raw body and the name (percent-encoded) and MIME type in the
+  headers `x-velm-name` and `x-velm-mime` (`ipc_invoke` would make a JSON object of a `Uint8Array`); Rust checks name,
+  type and size (512 MiB) again with the `isVelmSaveFileName` rules. The native save panel (main window) starts in
+  Downloads with the name and one filter of its type (the `dialog.filter.*` texts; a test compares them with the
+  English catalog). The bytes go to a hidden temporary file beside the chosen path, then a rename puts it over the
+  path; a failed write removes the temporary file and keeps the old one. `{saved: true}`, `{saved: false}` on cancel,
+  else a rejection with the OS error text. Tests: `velm_save::tests` (12, among them the five formats byte for byte,
+  cancel, a failed write), `velm::tests::only_the_main_window_calls_velm_and_gets_its_events`,
+  `electron-shim.dom.test.ts` (raw body and headers, bad inputs, a failed save rejects like Electron).
+- Events go only to their own window (Velm QA-5): the shim and the drop listener listen with `target: <own webview
+  label>` (`tauri-global.ts` `webviewLabel`). Tauri 2 gives a listener without a target every event, also an
+  `emit_to` for another window, so before this a chat window also got the main window's Velm events and drops.
+  Tests: `electron-shim.dom.test.ts` "listens with its own webview as the target..." and "does not listen at all when
+  the webview label is missing", `drop-paths.dom.test.ts` "takes only the drops of its own window...".
 
 ### Electron app (Velm)
 - IPC group `velm` (contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`,
@@ -296,5 +339,5 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 ```
 
 ## Commits
-The manager committed the tree at 17:44 (WIP checkpoint commits). CORE3's later changes are not committed (the
+The manager committed the tree at 17:44 and 18:55 (WIP checkpoint commits). CORE3's later changes are not committed (the
 permission layer denies `git commit`). New files are staged with explicit paths. No co-author trailer.

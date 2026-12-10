@@ -45,6 +45,27 @@ With this contract, the host does not need the TS `ThreadLifecycle` for the `thr
 11. **One call at a time.** The TS semaphores and the wait for an idle release in progress have no Rust counterpart: the engine lock keeps the calls in sequence. `releaseAgentSessions` releases the sessions one after the other (TS: at the same time).
 12. **`host_ports/engines.rs` (RT-WIRE2).** `consumePendingHandoff`, `setPendingHandoff`, `deletePendingHandoff`, `rotatesSession`, `retireProviderSession`, `dropRefusedProviderSession` and `buildProviderHandoff` work as before. `rotate_provider_session(agentId, clientProvider, externalThreadId)` now fails (a defect) before the first port call: a rotation starts a new session, so it needs the client and the redactor. Do this: in `threads_call`, send each method that is not in the list above to `tl.call(&mut ports, redactor, &name, &p)`, and send `rotateProviderSession` there too (parameters `{agentId, client, externalThreadId}`). Set the `Config` before the first call (for example with a new `runtime:threads.init` request that the app sends). Note: `threads_call` reads `externalThreadId` for the two pending-handoff methods; the contract uses the TS name `threadId`.
 
+## Polish (REV-RT): QA-RT bugs #3, #4, #6, #7, #9, #10
+- **Busy-session wait (#7).** `drain_scheduler/start.rs` `busy_retry_delay_ms(refusals)`: `min(15000 * 2^(n-1), 120000)`
+  with checked maths, so an overflow is the 120 s cap (TS float maths) and never a panic, a negative wait or a tight
+  loop; `SessionRetry.refusals` saturates at `u32::MAX`. `channel_turn_limit` uses `saturating_sub`.
+- **Timestamps (#9).** `turn_lifecycle::util::{parse_iso, parse_any_iso}` are `util::date_parse` =
+  `codebot_workflows::jsdate::parse_local` (the V8 `Date.parse` port): fractions truncate to ms (`.123456Z` is 123 ms),
+  `23:59:60`, month 13, `24:00:00.001` and `+24:00` are NaN (`None`), and a date-time without a zone is local time in
+  the system zone, as in the main process (this needs the host's `TZ` to be the app's zone). `util::iso` writes
+  expanded years (`+010000`, `-000001`) like `toISOString`.
+- **Local-time line (#3, #4, #10).** `delivery/local_time.rs` re-exports `codebot_workflows::local_time` (V8 date
+  reading, ICU zone list, era years, the full `Date` range). The runtime depends on `codebot-workflows`.
+- **Host wire (#6).** See `qa-runtime.md`: the bridge and every other JS-peer line reader use `codebot-line-json`.
+- Review of the rest of `drain_scheduler` and `turn_lifecycle::util` (overflow, time, Unicode): the other counters and
+  waits are bounded, `number()` writes NaN, Infinity and -0 as `JSON.stringify` does, and `expectInput` lengths are
+  UTF-16. No other difference found.
+- Tests: `tests/date_parse.rs` with recorder `tools/record-date-parse.mjs` (Node 24) and `tests/fixtures/date-parse.json`
+  (386 `Date.parse` texts in 3 zones, 17 `toISOString`, 1874 `routineLocalTime`); the QA bug tests in
+  `qa_drain_scheduler.rs`, `qa_host_wire.rs` and `qa_local_time.rs` are plain tests. Re-record:
+  `PATH=$HOME/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH node crates/runtime/tools/record-date-parse.mjs`
+  (Node 24, not bun).
+
 ## Done
 
 Every item has a recorder that runs the REAL TS class with logging fakes for all its dependencies. The Rust code must make the same calls (name, arguments, order) from the recorded answers. The replay tests compare every call, the final conversation snapshots and the probes.

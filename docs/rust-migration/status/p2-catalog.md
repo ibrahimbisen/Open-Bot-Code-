@@ -122,10 +122,18 @@ zero fallbacks (the flag-on replay in `catalog.test.ts`).
   no gain).
 
 ## Findings
-- Six plugin detail files in `resources/plugin-catalog` (honcho, hindsight, mem0, paper, apple-apps, trypost) do not
-  hash to their `detailSha256` in `catalog.json` (checked again 2026-12-09 with `catalog:plugins.validate` and with
-  Node `crypto`). No app code reads `detailSha256`; `bun run marketplace:build:plugins -- --check` reports it. Owner:
-  the plugin catalog data.
+- Plugin hashes (fixed 2026-12-09 19:00): six detail files in `resources/plugin-catalog` (honcho, hindsight, mem0,
+  paper, apple-apps, trypost) did not hash to their `detailSha256`. Cause: old hashes. It was not a TS and Rust hash
+  difference and not damaged data. Two commits of this fork changed `marketplace/plugin-catalog/plugins/*/plugin.json`
+  and the generated detail files but did not run the generator again: `f19bc8aaa` (OpenBot to CodeBot: honcho,
+  hindsight, mem0, paper, apple-apps) and `3ceae66c7` (TryPost icon URL removed). The old hashes are the hashes of
+  the files before these commits. At `f19bc8aaa^` (upstream data) all 256 hashes agree. TS gave the same result:
+  `bun scripts/build-plugin-catalog.ts --check` stopped with "Generated plugin catalog is stale:
+  apps/auth-api/src/lib/plugin-catalog.generated.ts, resources/plugin-catalog/catalog.json". Fix: the TS generator
+  output for the current source (made in a scratch folder, then copied): only the six `detailSha256` values change,
+  in `resources/plugin-catalog/catalog.json` and `apps/auth-api/src/lib/plugin-catalog.generated.ts`. Now `--check`
+  passes, and `behavior.rs` `plugin_catalog_validates_and_loads` expects zero problems, so a hand edit without the
+  generator fails `cargo test -p codebot-catalog`. CI does not run `--check` (`plans/015`).
 - Bridge signal bug (reported in `integration-health.md`, Open problems): `sidecar::run` ignores SIGTERM and Ctrl+C.
   `catalog-sync.ts` closes the stdin of its helper before it kills it, so the helper always stops.
 - e2e run `full-3` (QA-E2E harness, code before the fix above): in profile `catalog` the sync helper worker did not
@@ -145,8 +153,9 @@ zero fallbacks (the flag-on replay in `catalog.test.ts`).
 - Served by CORE2/CORE3 (`integration-health.md`, "Served"): core registers `codebot_catalog::endpoints::register`,
   `catalog-probe` is staged (`RUST_SIDECARS`), `useRustCatalog(readyRustBridge)` and `stopRustCatalog()` are wired in
   `application-services.ts`, and the lock keeps the `codebot-catalog` edges.
-- CORE3, text only: the doc comments in `crates/core/src/lib.rs` and `crates/core/tests/registry.rs` say "39 sync
-  functions"; there are 40 (42 methods with the two runners). The test counts from the constants, so it is correct.
+- Done by CORE3 (`e907b802c`): the doc comments in `crates/core/src/lib.rs` and `crates/core/tests/registry.rs` no
+  longer give a count (they said "39 sync functions"; there are 40 sync and 2 async methods). The registry test counts
+  from `dispatch::METHODS` and `endpoints::ASYNC_METHODS`.
 
 ## Run tests
 ```

@@ -158,8 +158,15 @@ found. Nothing is committed; new files are `git add`ed. Flag-off paths are uncha
 - `schedule.rs`: `to_iso` writes years outside 0..9999 as ±6 digits; `zoned_parts` answers "Invalid time value" past
   8.64e15 like `toISOString`.
 - Tests: `tests/zone.rs` (offsets of all zones 2025-2031 against QA's V8 table, every listed name, SystemV rules,
-  schedules with the 2026 rules), jsdate unit tests with values from Electron. `chrono`/`chrono-tz` are dev-dependencies
-  only (for QA's test of the chrono-tz crate itself).
+  schedules with the 2026 rules), jsdate unit tests with values from Electron. `chrono`/`chrono-tz` left the crate,
+  dev-dependencies included (QA's tests go through `Zone` now).
+- QA #11 (tz data, not code): intended behaviour, confirmed by the coordinator (2026-12-09). The schedule takes its
+  time zone rules from the computer (macOS and Linux: the system tz database; Windows: jiff's bundled copy), not from
+  a copy compiled into the app, so it follows the rules the computer has. This Mac has tzdata 2026f, V8 in Electron 45
+  has 2026e; only America/Havana differs (2026f keeps Cuba on -04 until 2027-11-07, so a Havana routine runs an hour
+  apart with the flag on and off until then). Rust has the newer, real rule; the Tauri app has no V8 copy to match,
+  and TS gets the rule with the next Electron that ships 2026f. QA's ignored `havana_daily_routine_like_electron_45`
+  and the `it.fails` Havana test stay as the record of the difference.
 
 ### Other fixes
 - QA #10: `answers.rs` `unquote` no longer slices inside a multi-byte character (a check such as `title = café`
@@ -177,3 +184,10 @@ found. Nothing is committed; new files are `git add`ed. Flag-off paths are uncha
 Missed runs after sleep (the 60 s cap on a monotonic sleep, like Node's timers; `collapse_missed` handles the gap),
 the scheduler pass against `RoutineScheduler.processDue` (order, skip reasons, errors, once routines), regexes (all
 compiled once except the per-bot GitHub mention), answers/templates (QA's 1,600-case fuzz is equal after #10).
+
+### Verification (18:40-19:05)
+`cargo test -p codebot-workflows` and `-p codebot-team` green (QA's tests included; only `havana_daily_routine_like_electron_45`
+stays ignored, #11), clippy `--all-targets` clean for both. Vitest: `qa-workflows-schedule/answers/framing` 54 passed and
+1 expected fail (#11); team front (`rust-front` unit and integration, `team-store-file`), `workflows.test.ts`,
+`team.test.ts`, `src/backend/workflows`, `project-service-rust.test.ts` all pass. `tsc -p tsconfig.node.json`: no error in
+these files (one in `qa-runtime-turn-route.test.ts`, another stream's).

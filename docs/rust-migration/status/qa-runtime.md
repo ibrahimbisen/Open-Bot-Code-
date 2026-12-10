@@ -1,8 +1,8 @@
 # QA-RT: independent tests of the runtime ports (turn loop, boot recovery, drain start, TS route, net tools)
 
-QA-RT did not write the code under test. Every finding below has a test that reproduces it. A bug test is
-`#[ignore = "QA bug #n"]` (Rust) or `it.fails` (vitest): it states the right behavior and fails today. Next to it,
-a passing "as it is today" test pins the current wrong behavior, so the bug test cannot pass for a wrong reason.
+QA-RT did not write the code under test. Every finding below has a test that reproduces it. A bug test was
+`#[ignore = "QA bug #n"]` (Rust) or `it.fails` (vitest): it states the right behavior. Next to it, an "as it is
+today" test pinned the wrong behavior until the fix. All eleven bugs are fixed now; the bug tests are plain tests.
 
 ## Tests added (all new files)
 
@@ -21,7 +21,7 @@ a passing "as it is today" test pins the current wrong behavior, so the bug test
 
 How to run:
 ```
-~/Developer/heavy-lock.sh cargo test -p codebot-runtime --features rpc --offline --test qa_turn_lifecycle --test qa_boot_recovery --test qa_local_time --test qa_drain_scheduler --test qa_host_wire --test qa_net_tools            # add `-- --include-ignored` to see the bugs fail
+~/Developer/heavy-lock.sh cargo test -p codebot-runtime --features rpc --offline --test qa_turn_lifecycle --test qa_boot_recovery --test qa_local_time --test qa_drain_scheduler --test qa_host_wire --test qa_net_tools --test date_parse
 PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH ~/Developer/heavy-lock.sh node_modules/.bin/vitest run src/main/rust-bridge/qa-runtime-turn-route.test.ts src/main/rust-bridge/qa-runtime-local-time.test.ts
 ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/runtime/tests/qa_record_whole_turn.ts      # re-record (real TS loop)
 ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/runtime/tests/qa_record_boot_recovery.ts
@@ -30,75 +30,48 @@ QA_RECORD=1 ~/Developer/heavy-lock.sh node_modules/.bin/vitest run src/main/rust
 
 ## Bugs (most serious first)
 
-Open bugs are listed first; the bugs that RT-WIRE and RT-NET2 fixed are at the end.
-
-### #7 (high): the busy-session wait overflows after 50 refusals in a row. Owner: RT-C (drain scheduler)
-- Where: `crates/runtime/src/drain_scheduler/start.rs:1196`,
-  `(PROVIDER_SESSION_BUSY_RETRY_MS * 2_i64.pow(entry.refusals - 1)).min(PROVIDER_SESSION_BUSY_RETRY_MAX_MS)`.
-- Scenario: a provider session answers "busy" to 51 starts in a row (each wait is 2 min after the 4th, so this is
-  about 1.6 hours of one stuck session).
-- Expected (TS `src/backend/agent/drain-scheduler.ts:538-541`, float math): the wait stays 120 000 ms for ever.
-- Actual: `15000 * 2^50` overflows i64. Debug builds panic ("attempt to multiply with overflow"), which takes down
-  the scheduler. Release builds wrap: refusal 51 gives a negative wait, and from refusal 64 on the wait is 0. A 0 or
-  negative wait becomes 1 ms in `service_clock::timer_delay_ms`, so the scheduler retries the busy session in a
-  tight loop. After 2^32 refusals `entry.refusals` (u32) also overflows.
-- Fix idea: clamp the exponent (`refusals.min(4)`) or use `checked_pow`/`saturating_mul`.
-- Tests: `qa_drain_scheduler.rs` `qa_bug_7_busy_session_backoff_stays_two_minutes_after_fifty_refusals` (ignored)
-  and `qa_bug_7_release_arithmetic_of_the_busy_wait` (pins the wrapping values).
-
-### #6 (medium): a request line with a lone UTF-16 surrogate gets an answer without its id. Owner: bridge (p4-core / S0)
-- Where: `crates/bridge/src/protocol.rs:77` `parse_incoming` (serde_json refuses `\ud83c` that is not followed by a
-  low surrogate), and the TS side `src/main/rust-bridge/client.ts:320` (an answer without a numeric id is dropped).
-- Scenario: TS text cut with `.slice()` in the middle of an emoji (for example `clampText` in
-  `packages/contracts/src/ipc-conversation-plan.ts`) is sent in a request or in a `runtime:host.reply`.
-  `JSON.stringify` writes the lone half as `\ud83c`.
-- Expected: an answer with the request's id (the text read with U+FFFD, as `String::from_utf16_lossy` does, or an
-  error for that id).
-- Actual: `{"id":null,"error":{"code":-32700,"message":"Cannot read the request: unexpected end of hex escape ..."}}`.
-  The TS request is never settled and waits for its time limit (30 s; host replies 120 s). A dropped
-  `runtime:host.reply` leaves the engine's port call waiting.
-- Tests: `qa_host_wire.rs` `qa_bug_6_a_frame_with_a_lone_surrogate_is_answered_with_its_id` (ignored) and
-  `qa_bug_6_today_a_lone_surrogate_makes_an_answer_without_id`.
-
-### #9 (medium): `turn_lifecycle::util::parse_iso` reads more than three fraction digits wrongly, and both ISO readers there accept dates V8 refuses. Owner: RT-C
-- Where: `crates/runtime/src/turn_lifecycle/util.rs:57-65`: the fraction is `f * 10^(3 - digits)` with a saturating
-  subtraction, so `.123456Z` adds 123 456 ms (about 2 minutes) instead of 123 ms.
-- Scenario: a delivery `createdAt` or another timestamp with microseconds or nanoseconds (written by a provider,
-  SQLite or a Rust `chrono` value, not by `toISOString`).
-- Expected (V8 `Date.parse`): the first three digits count, the rest are dropped.
-- Actual: `2026-12-09T10:00:00.123456Z` is 123 456 ms late, `.999999999Z` is about 11.6 days late. The queue wait and
-  any time computed from it are wrong.
-- Also: `parse_iso` and `parse_any_iso` give a time for `2026-12-09T24:00:00.001Z`, `2026-12-09T23:59:60Z`,
-  `2026-13-01T00:00:00Z` (`parse_iso`) and an offset `+24:00` (`parse_any_iso`), where V8 answers NaN and TS treats
-  the value as missing.
-- Tests: `qa_local_time.rs` `qa_bug_9_narrow_date_parsers_never_give_a_wrong_value` (ignored) and
-  `qa_bug_9_today_fractions_and_invalid_dates_differ`. The same test checks `parse_any_iso` and `routine_timer::parse_iso`
-  against V8 (`dateParses` of the fixture): `routine_timer::parse_iso` gives no wrong value.
-
-### #3 (low): an offset time zone written with U+2212 MINUS SIGN gives no local-time line. Owner: RT-A2
-- Where: `crates/runtime/src/delivery/local_time.rs:119` `offset_zone` (only `+` and `-`).
-- Expected: Intl (V8, ECMA-402) reads `−05:00` as `-05:00`, so TS `routineLocalTime` adds the line.
-- Actual: no line.
-- Test: `qa_local_time.rs` `qa_bug_3_unicode_minus_offset_zone` (ignored).
-
-### #4 (low): `routineLocalTime` with date strings that are not ISO, or with years before 1. Owner: RT-A2
-- Where: `crates/runtime/src/delivery/local_time.rs` `parse_date` (ISO forms only) and the year printing.
-- Expected (V8 `new Date(text)` + Intl): `Wed, 09 Dec 2026 10:00:00 GMT` and `2026-12-09T10:00:00+0100` give a line;
-  year 0 prints as `1` and year -1 as `2` (Intl prints the era year).
-- Actual: no line for the first two; `0-01-01` and `-1-01-01` for the others.
-- The app writes `toISOString()`, so this only matters for values from elsewhere.
-- Test: `qa_local_time.rs` `qa_bug_4_date_spellings_v8_reads` (ignored).
-
-### #10 (low): range and zone-name edges of `routineLocalTime`. Owner: RT-A2
-- Where: `crates/runtime/src/delivery/local_time.rs` `local_parts` (jiff).
-- Expected (V8): a line for every `Date` up to `+275760-09-13T00:00:00Z` (8.64e15 ms); no line for the tz file names
-  `posixrules` and `Factory`, which Intl rejects.
-- Actual: no line for years after 9999 (jiff's range); a line for `posixrules` (as New York) and `Factory`.
-- Test: `qa_local_time.rs` `qa_bug_10_range_and_zone_name_edges` (ignored).
+No bug is open. #3, #4, #6, #7, #9 and #10 were fixed by REV-RT; #1, #2, #5 and #11 by RT-WIRE; #8 by RT-NET2 (below).
 
 Not a bug: `America/Havana` differs around 2026-11-01 and 2027-03-14 because jiff reads the system zone database
 (tz 2026f on this Mac, where Cuba stays on daylight time until 2027-11-07), while Node 24 has tz 2026e. RT-A2 chose
 the system database on purpose. `qa_havana_follows_the_system_database` checks that only those dates differ.
+
+### Fixed by REV-RT (the `#[ignore]` marks are removed; every QA bug test is a plain test now)
+- #7 (high): the busy-session wait overflowed i64 at 51 refusals in a row (debug: panic; release: a negative wait,
+  then 0 from refusal 64, so a tight retry loop). `drain_scheduler/start.rs` `busy_retry_delay_ms` is now
+  `min(15000 * 2^(n-1), 120000)` with `checked_pow`/`checked_mul` (an overflow is the 120 s cap, as in the TS float
+  maths), and `refusals` uses `saturating_add`. Tests: `qa_bug_7_busy_session_backoff_stays_two_minutes_after_fifty_refusals`;
+  unit tests `busy_wait_is_the_js_float_maths_for_every_count` (counts 1 to 2000 and up to `u32::MAX` against the f64
+  formula) and `refusal_count_saturates_and_the_wait_stays_two_minutes` (three busy refusals from `u32::MAX - 1`).
+  Also `drain_scheduler.rs` `channel_turn_limit`: `saturating_sub`.
+- #6 (medium): a request line with a lone surrogate escape got an answer with `id: null`. New crate
+  `crates/line-json` (`codebot-line-json`): a line serde_json refuses is read again with U+FFFD for each lone surrogate
+  escape (REV-BD's algorithm from the db and browser hosts, the same text as `String::from_utf16_lossy`), and
+  `leading_id` reads the id of a line that is still bad. `bridge` `parse_incoming` returns `BadFrame {id, error}`: a
+  parse error, a missing or wrong `method` and a too-long frame (`framing.rs` keeps its first 64 bytes) are answered
+  with the request's id. Tests: `qa_bug_6_a_frame_with_a_lone_surrogate_is_answered_with_its_id` (the "as it is today"
+  test is removed), `bridge/tests/server.rs` `lone_surrogates_and_bad_frames_keep_their_id` and the oversized-frame
+  test (id kept), `protocol.rs` and `line-json` unit tests. The same bug was in the other JS-peer line readers; they
+  use the crate now, each with a lone-surrogate test: `os` and `remote` sidecars (a bad line is answered with its id),
+  `providers` `rpc.rs` (one such line closed the whole ACP or Codex session), `provider-host`, `pipe.rs` (it stopped
+  at the first non-UTF-8 byte), `claude` `protocol.rs` `parse_line`, `client.rs` and the transcript readers in
+  `sessions.rs`/`slash.rs`, and `workspace/src/local_server.rs` (ready and working lines).
+- #9 (medium): `turn_lifecycle::util::{parse_iso, parse_any_iso}` added `.123456` as 123 456 ms and accepted
+  `23:59:60`, month 13, `T24:00:00.001` and `+24:00`. Both now are `util::date_parse` = `codebot_workflows::jsdate::parse_local`,
+  the V8 `Date.parse` port (fractions truncated to ms, V8's range checks, the legacy forms, a date-time without a zone
+  read in the system zone, a date alone in UTC). `util::iso` writes `+010000` / `-000001` years like `toISOString`.
+  Tests: `qa_bug_9_narrow_date_parsers_never_give_a_wrong_value`, `qa_bug_9_turn_loop_parsers_equal_v8_for_every_spelling`
+  (replaces the "as it is today" test) and the new `tests/date_parse.rs`: recorder `tools/record-date-parse.mjs`
+  (Node 24, the real `routineLocalTime` from `delivery-content.ts`), fixture `tests/fixtures/date-parse.json`: 386
+  `Date.parse` texts in UTC, Asia/Kolkata and America/New_York (fractions, leap seconds, month 13, `24:00`, offsets,
+  expanded years, RFC and legacy forms), 17 `toISOString` values and 1874 `routineLocalTime` cases.
+- #3, #4, #10 (low): `delivery/local_time.rs` now re-exports `codebot_workflows::local_time::{parse_date,
+  routine_local_time}`, which reads dates with the V8 `Date.parse` port and zones with the ICU zone list
+  (`codebot_workflows::zone`: U+2212 offsets accepted, `posixrules`/`Factory`/`localtime` refused, instants past
+  jiff's range moved by 400-year cycles). `workflows/src/local_time.rs` now prints the era year for years before 1
+  (year 0 as `1`, -1 as `2`, as Intl does). Tests: `qa_bug_3_unicode_minus_offset_zone`,
+  `qa_bug_4_date_spellings_v8_reads`, `qa_bug_10_range_and_zone_name_edges` and `date_parse.rs`
+  `routine_local_time_matches_v8`.
 
 ### Fixed by RT-WIRE (the QA tests are now plain tests in `qa-runtime-turn-route.test.ts`)
 - #1: the closing `codebot/background-work` of a thread whose Rust turn had ended went to the TypeScript loop, which

@@ -33,18 +33,24 @@ request with tests, and moves it to "Served" with the files it changed and the t
      extension (`png` "PNG image", `pdf` "PDF document", `svg` "SVG image", `csv` "CSV files", `velm` "Velm board
      backup"; the same i18n keys `dialog.filter.*` as Electron). Write to a temporary file beside the chosen path,
      then rename it over the path, so a failed write leaves no half file and keeps the old one. Answer `{saved: true}`;
-     `{saved: false}` on cancel; reject with the OS error text when the write fails (the renderer then shows
-     "<name> was not saved." and answers Velm `saved: false`).
+     `{saved: false}` on cancel (Velm then says nothing); when the write fails, reject with the system's reason,
+     starting with the errno name as Node does (`io::ErrorKind::PermissionDenied` -> "EACCES: permission denied",
+     `StorageFull` -> "ENOSPC: ...", `ReadOnlyFilesystem` -> "EROFS: ...", `NotFound` -> "ENOENT: ..."). The
+     renderer turns that into the app's own sentence (`userErrorMessage`) and answers Velm
+     `{saved: false, error: "<that sentence>"}` (protocol.md, VA's `error` field), which the board shows as
+     "Could not save X: <error>."; any other text is passed on as one line of at most 300 characters.
   2. Do not send the bytes through JSON: `ipc_invoke` serializes its args, and a `Uint8Array` becomes an object with
      one key per byte. In the shim, send `velm:save-file` as a raw body, for example
      `invoke("velm_save_file", input.bytes, { headers: { "x-velm-name": encodeURIComponent(input.name), "x-velm-mime": input.mime } })`,
      read `tauri::ipc::InvokeBody::Raw` in the command, and check name, type and size again in Rust (the
      `isVelmSaveFileName` rules: no folder, no `\ / : * ? " < > |`, no control character, no leading or trailing dot
      or space, not a Windows device name, at most 200 characters).
-  3. Tests for the five formats (png, pdf, svg, csv, velm: written byte for byte), cancel, a failed write that keeps
-     the old file, the main-window check, and the shim's raw call. The renderer side and its tests are in
+  3. Tests for the five formats (png, pdf, svg, csv, velm: written byte for byte), cancel (`saved: false`, no
+     error), a folder that may not be written (rejects with "EACCES: ..." and leaves no file), a failed write that
+     keeps the old file, the main-window check, and the shim's raw call. The renderer already tests a Tauri-style
+     string rejection (`velm-session.test.tsx` "tells Velm why a save failed..."). The renderer side and its tests are in
      `src/renderer/src/features/velm/` (`velm-session.test.tsx` "saves each of the five export formats...").
-  Until this is in, a Tauri export fails with a toast and Velm says "not saved" (no longer the false "Exported").
+  Until this is in, a Tauri export ends in Velm's "Could not save X: ..." (no longer the false "Exported").
 - 2026-12-09 SVC2: **register the Bitwarden host methods with an event sink.** `codebot_services::bw_host::METHODS`
   (8 names, `services:bw.host.load`, `status`, `connect`, `connectWithApiKey`, `disconnect`, `dispose`, `loginsFor`,
   `secretFor`) are not in `dispatch::METHODS`, because they send events. Please register them like `register_os`:
@@ -75,6 +81,26 @@ request with tests, and moves it to "Served" with the files it changed and the t
   RT-C, RT-NET and WA have no request to CORE3.
 
 ### Served
+- 2026-12-09 WA2 (no written request; `codebot_whatsapp::host` says its methods are the core's, and
+  `rustWhatsAppForApp` calls them on the core connection): core registers every `whatsapp:*` name
+  (`codebot_whatsapp::host::register`) and keeps the host in `Background::whatsapp`; `Background::shutdown` stops it
+  beside the messaging host. `whatsapp:` is in `MAIN_ONLY_PREFIXES`, and `whatsapp:host` and `whatsapp:conn` never
+  reach a renderer. The WhatsApp host and the direct-mode host share one history store
+  (`messaging_endpoints::app_history`). Before this, every call with `CODEBOT_RUST_WHATSAPP=1` failed with
+  "method not found". Files: `crates/core/Cargo.toml`, `src/lib.rs`, `src/domain_endpoints.rs`,
+  `src/messaging_endpoints.rs`, `crates/tauri-shell/src/core.rs` (tests), Cargo.lock. Tests:
+  `crates/core/tests/whatsapp_wire.rs` `whatsapp_methods_are_registered_and_hidden_from_the_renderer`,
+  `whatsapp_host_answers_over_the_sidecar_protocol` (init, `not_ready`, `other_root`, a store opens in the app's
+  folder, `opened` and `closed` events reach the caller, unknown handle, shutdown within 3 s);
+  `crates/tauri-shell/src/core.rs` `lists_real_files_through_the_in_process_bridge`,
+  `internal_core_events_never_reach_the_renderer`.
+- 2026-12-09 CAT, text only: the core doc comments no longer give a count of catalog functions
+  (`crates/core/src/lib.rs`, `tests/registry.rs`); the test counts from the crate's lists.
+- 2026-12-09 VD follow-up (release): `VELM_REF` has no default now. Velm's `origin/main` (06ee2815) has no
+  `web/embed.js` and no velmd `--sidecar` mode; the embed commits are only on the local branch `velm-embed`. A step
+  stops the release when `CODEBOT_VELM_RELEASE` is `1` and `VELM_REF` is empty. Test: `scripts/stage-rust-binaries.test.ts`
+  "stages the Velm web bundle in a release only when CODEBOT_VELM_RELEASE is set, from VELM_REF, before the renderer
+  build".
 - 2026-12-09 QA-E2E (1) shell test mode: `CODEBOT_SHELL_TEST=1` (also `true`, `on`, `yes`; off by default). All windows
   are made hidden and unfocused, `present` does not show or focus a window, no tray icon, `ActivationPolicy::Accessory`
   on macOS, and `SPIKE_EVAL_FILE` runs one time when the main page has finished loading (Tauri
@@ -162,6 +188,25 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 19:20 (SVC2) - `crates/bridge/src/framing.rs:121` does not compile since 18:56 (E0765, unterminated
+  byte string: `input.extend_from_slice(b""}` with real line breaks after it; the escapes of `b"\"}\nnext\n"` look
+  lost in an edit). Every crate that depends on `codebot-bridge` fails to build (also `codebot-catalog`, so
+  `codebot-services`). Owner: the bridge crate (REV-RT's framing change, see the 19:20 note).
+
+- 2026-12-09 19:20 (REV-RT, note for CORE3 and the crate owners; nothing to do unless you object) - New crate
+  `crates/line-json` (`codebot-line-json`, serde_json only): reads a JSON line the way `JSON.parse` does. ES2019
+  `JSON.stringify` writes a lone UTF-16 surrogate (text cut inside an emoji) as `\udXXX`, which serde_json refuses;
+  it is now read as U+FFFD (REV-BD's algorithm from `db/src/line_json.rs`), and `leading_id` reads the id of a line that
+  is still bad, so the TS caller is answered at once (QA-RT bug #6). Cargo.lock gains the crate and its edges from
+  bridge, os, providers and remote (CORE3 owns the lock; the edges are path crates, no download). Readers switched:
+  `bridge` (`protocol.rs` `parse_incoming` now returns `BadFrame {id, error}`; `framing.rs` keeps the first 64 bytes
+  of a too-long line so its id is answered), `os/src/main.rs` and `remote/src/main.rs` (CORE3 path: parse leniently,
+  answer a bad line with its id), `providers` (`rpc.rs`, `bin/provider-host.rs`, `pipe.rs` no longer stops at a
+  non-UTF-8 byte), `claude` (`protocol.rs` `parse_line`, `client.rs`, transcript readers in `sessions.rs`/`slash.rs`)
+  and `workspace/src/local_server.rs` (ready and working lines). Each has a lone-surrogate test. Also edited:
+  `workflows/src/local_time.rs` (era year for years < 1, as Intl prints) because `runtime::delivery::local_time` now
+  re-exports the V8-checked workflows version; the runtime uses the `codebot-workflows` dependency RT-NET2 added.
+
 - 2026-12-09 18:50 (CAT) - A `worker_threads` Worker in the Electron main process does not start when the app runs
   under the e2e harness (`--inspect-brk` with an attached session, and Playwright over CDP). The Worker inherits
   `--inspect-brk` and waits for a debugger. With `execArgv: []` in the Worker options it starts at once (reproduced
@@ -201,8 +246,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `qa-services-skill-paths.test.ts` now expects that (`it.fails` and the "today" test are replaced; uninstall and
   disable, and the names `..`, `.`, `a/b`, `a\b` and the empty name).
 - 2026-12-09 18:50 (REV-WT) - `qa-workflows-framing.test.ts`: the template case is fixed (workflows probe and
-  `RustWorkflowsClient`) and is a plain `it` now. The two memory cases still fail as `it.fails` expects:
-  `src/main/rust-bridge/db-sync.ts` still splits lines with node:readline (U+2028/U+2029 end a line there). Owner: DB.
+  `RustWorkflowsClient`); REV-BD fixed the two `db-sync.ts` memory cases. All framing cases pass (verbose run 18:58).
 - 2026-12-09 18:20 (REV-WT, for CORE3, lock owner) - `codebot-team` depends on `codebot-workflows` now (`tz.rs` and
   `jsdate` are shared: one V8 time zone list and one `Date.parse`); `chrono` and `chrono-tz` left both crates'
   `[dependencies]` (`codebot-workflows` keeps them as dev-dependencies for QA's `qa_schedule.rs`). Cargo.lock changes
