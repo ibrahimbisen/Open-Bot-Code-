@@ -3519,3 +3519,30 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `workflow_app::workflows::answer` 141 KB, `main::inner` closure 326 KB (`objdump -d` of the shell, the
   `sub x9, sp, #N, lsl #12` probe; list in `$OBC/logs/browser-port/shell-frames.txt`). A big `match` of awaited
   arms is the usual cause; boxing each arm (`crates/browser/src/host.rs` `arm`) took ours from 420 KB to 24 KB.
+- 2026-12-10 04:58 VA, FYI to QA-E2E and the `src/main` window owner: in VA's dev run of the production bundle
+  (`e2e/velm/run.sh`, `.codebot-build/velm-qa/va2`), an element's HTML full screen (Velm's ⇧⌘P) took the hidden
+  Electron 45 test window into **native** macOS full screen (`enter-full-screen`, twice) although the harness
+  sets `setFullScreenable(false)`; REV-VOBC's 23:10 run did not. Any e2e that uses `requestFullscreen` in the
+  Electron app may move the screen to a new Space on a Mac in use. Cause not found; the velm harness now leaves
+  native full screen at once (`e2e/velm/real-app.ts`). Same run: Local Network Access asked no question, loopback
+  fetch 200.
+- 2026-12-10 05:10 (AGENT-PROV, for the manager, CLIENT, RT-WIRE3/CORE3) - "real provider switching for every
+  provider": what exists in Rust today (checked in the code, not guessed). The host's `DriverFactory` can only wire a
+  provider whose Rust client speaks the app's Codex-shaped protocol (`thread/start`, `turn/start`, events, requests):
+  | provider (TS client) | Rust | wiring |
+  |---|---|---|
+  | codex (`CodexAppServerClient`) | `codebot_providers::codex` | done (6288d8711 and before) |
+  | kimi (`AcpAgentClient` + Kimi extras) | `AcpFacade` with `KimiAccount` (p3-providers runs 11-12) | AGENT-PROV now: `AcpFacadeRuntimeClient`, same gate as `createRustAcpFacadeClient` |
+  | acp custom agents (`CustomAcpAgentsClient`, 856 lines) | facade per agent exists, the multi-agent client does not | needs a port of `custom-acp-agents-client.ts` (CLIENT or me, say who) and the custom agents in `ProviderContext` |
+  | opencode, cursor, cline, devin, copilot, mistral, hermes, grok (`AcpAgentClient` flavors) | facade flavors partly ported; TS sends none of them to the facade (only `acp` and `kimi`) | not wired: the gaps per flavor are in p3-providers "Not ported"; antigravity is dropped (user decision) |
+  | claude (`ClaudeAgentClient`, 4347 lines) | `codebot-claude` is only the CLI/SDK layer (`ClaudeSession`); no Codex-shaped translation | NOT wireable: needs a Rust port of `claude-client.ts`. I do not add `codebot-claude` to Cargo.toml until code uses it |
+  | pi, inception, deepseek, openrouter (`PiAgentClient`), muse (`MuseAgentClient`) | none | NOT wireable: no Rust client |
+  | ACP pipe (`PipeClient`) | raw lines for the TS facade | not a `RuntimeClient` (nothing translates its lines without TS) |
+  Also missing for every facade provider: the app's own MCP bridge (`local-mcp-bridge.ts`, 503 lines; TS adapter
+  `#prepare`), so a facade agent gets no CodeBot tools; the history store (`context.history`), `servesModel`, the
+  image fitter and confinement are not in the Rust `ProviderContext`. Manager: please decide who ports the Claude
+  translation, Pi, Muse, the custom-agents client and the MCP bridge; until then those providers keep failing with
+  `error.provider.nativeNotStarted` (no crash).
+- 2026-12-10 05:10 (AGENT-PROV, for RT-WIRE3) - your uncommitted `crates/agent-host/Cargo.toml` puts
+  `codebot-catalog` under `[target.'cfg(unix)'.dependencies]` (after `nix`), so `home_skills.rs` does not build on
+  Windows. Move it to `[dependencies]`.
