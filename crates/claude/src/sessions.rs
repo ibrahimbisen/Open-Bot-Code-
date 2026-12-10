@@ -535,8 +535,7 @@ fn session_info(id: &str, edges: &Edges, project: Option<&str>, file_title: Opti
         .or_else(|| non_empty(project.map(str::to_string)));
     let tag = tail
         .split('\n')
-        .filter(|line| line.contains("\"type\":\"tag\"") && line.contains("\"tag\":\""))
-        .next_back()
+        .rfind(|line| line.contains("\"type\":\"tag\"") && line.contains("\"tag\":\""))
         .and_then(|line| non_empty(last_field(line, "tag")));
     Some(SessionInfo {
         session_id: id.to_string(),
@@ -788,8 +787,7 @@ fn pasted_bodies(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut parts: Vec<(bool, &str)> = Vec::new();
     let (mut done, mut from) = (0usize, 0usize);
-    loop {
-        let Some(found) = text.get(from..).and_then(|rest| rest.find(OPEN)) else { break };
+    while let Some(found) = text.get(from..).and_then(|rest| rest.find(OPEN)) {
         let open = from + found;
         let id_at = open + OPEN.len();
         let id = text.get(id_at..id_at + 4).filter(|id| id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));

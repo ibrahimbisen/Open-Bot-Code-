@@ -95,10 +95,11 @@ fn alias_names(value: Option<&Value>, name: &str) -> Vec<String> {
     let Some(Value::Array(items)) = value else { return Vec::new() };
     let mut out: Vec<String> = Vec::new();
     for item in items {
-        if let Some(alias) = command_name(Some(item)) {
-            if alias != name && !out.contains(&alias) {
-                out.push(alias);
-            }
+        if let Some(alias) = command_name(Some(item))
+            && alias != name
+            && !out.contains(&alias)
+        {
+            out.push(alias);
         }
         if out.len() == LIMIT_ALIASES {
             break;
@@ -153,10 +154,10 @@ pub fn claude_slash_command_names(value: Option<&Value>) -> Vec<String> {
     let Some(Value::Array(items)) = value else { return Vec::new() };
     let mut out: Vec<String> = Vec::new();
     for item in items {
-        if let Some(n) = command_name(Some(item)) {
-            if !out.contains(&n) {
-                out.push(n);
-            }
+        if let Some(n) = command_name(Some(item))
+            && !out.contains(&n)
+        {
+            out.push(n);
         }
     }
     out
@@ -361,21 +362,21 @@ fn match_front_matter(text: &str) -> Option<(&str, usize)> {
             } else {
                 None
             };
-            if let Some(nl) = nl {
-                if text[p + nl..].starts_with("---") {
-                    let after = p + nl + 3;
-                    let end = if text[after..].starts_with("\r\n") {
-                        Some(after + 2)
-                    } else if text[after..].starts_with('\n') {
-                        Some(after + 1)
-                    } else if after == text.len() {
-                        Some(after)
-                    } else {
-                        None
-                    };
-                    if let Some(end) = end {
-                        return Some((&text[block_start..p], end));
-                    }
+            if let Some(nl) = nl
+                && text[p + nl..].starts_with("---")
+            {
+                let after = p + nl + 3;
+                let end = if text[after..].starts_with("\r\n") {
+                    Some(after + 2)
+                } else if text[after..].starts_with('\n') {
+                    Some(after + 1)
+                } else if after == text.len() {
+                    Some(after)
+                } else {
+                    None
+                };
+                if let Some(end) = end {
+                    return Some((&text[block_start..p], end));
                 }
             }
         }
@@ -764,14 +765,12 @@ fn read_session_file(folder: &Path, name: &str) -> Option<ClaudeSessionSummary> 
                     title = Some(t);
                 }
             }
-            Some("summary" | "ai-title") => {
-                if title.is_none() {
-                    let v = match record.get("summary") {
-                        Some(Value::Null) | None => record.get("aiTitle"),
-                        s => s,
-                    };
-                    title = short_text(v);
-                }
+            Some("summary" | "ai-title") if title.is_none() => {
+                let v = match record.get("summary") {
+                    Some(Value::Null) | None => record.get("aiTitle"),
+                    s => s,
+                };
+                title = short_text(v);
             }
             _ => {}
         }

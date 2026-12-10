@@ -260,10 +260,8 @@ pub fn history_fragments(messages: &[SessionMessage<'_>], include_items: bool) -
             frag.items.push(json!({"id": message.uuid, "type": "agentMessage", "text": answer}));
             answer_item = Some(frag.items.len() - 1);
         }
-        if ends_step {
-            if let Some(a) = answer_item.take() {
-                frag.items[a]["phase"] = json!("commentary");
-            }
+        if ends_step && let Some(a) = answer_item.take() {
+            frag.items[a]["phase"] = json!("commentary");
         }
     }
     fragments
