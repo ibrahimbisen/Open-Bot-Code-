@@ -2360,11 +2360,13 @@ html.ui-textarea-resizing {
   box-shadow:
     0 0 0 1px var(--codebot-border-strong),
     var(--codebot-shadow-raised);
-  padding: var(--codebot-space-1-5) var(--codebot-space-2);
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--codebot-space-1) var(--codebot-space-2);
   color: var(--codebot-text-primary);
-  font-size: var(--codebot-text-sm);
-  font-weight: var(--codebot-weight-semibold);
-  line-height: var(--codebot-leading-sm);
+  font-size: var(--codebot-text-xs);
+  font-weight: var(--codebot-weight-medium);
+  line-height: var(--codebot-leading-xs);
+  overflow-wrap: anywhere;
   opacity: 1;
   pointer-events: none;
   transform: translateY(0) scale(1);

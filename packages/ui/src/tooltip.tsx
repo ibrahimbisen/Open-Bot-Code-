@@ -39,6 +39,9 @@ export function LabelTooltip(props: LabelTooltipProps): JSX.Element {
         }}
         placement={props.placement ?? "top"}
         gutter={8}
+        flip
+        shift={8}
+        overflowPadding={8}
         openDelay={250}
         closeDelay={75}
         disabled={props.disabled ?? false}
