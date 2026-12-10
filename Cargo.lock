@@ -898,6 +898,8 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "unicode-normalization",
+ "url",
  "uuid",
 ]
 
@@ -1088,6 +1090,7 @@ name = "codebot-connectors"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "bytes",
  "codebot-app-services",
  "codebot-bridge",
  "codebot-catalog",
@@ -1095,13 +1098,22 @@ dependencies = [
  "codebot-runtime",
  "codebot-services",
  "hmac 0.12.1",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "icu_collator",
+ "icu_locale_core",
  "nix 0.30.1",
  "rand 0.8.8",
  "regex",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "subtle",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -1109,6 +1121,7 @@ dependencies = [
  "ureq",
  "url",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -1137,6 +1150,7 @@ dependencies = [
  "codebot-host-admin",
  "codebot-messaging",
  "codebot-os",
+ "codebot-provider-admin",
  "codebot-runtime",
  "codebot-servers",
  "codebot-services",
@@ -1233,15 +1247,25 @@ dependencies = [
 name = "codebot-mcp"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "bytes",
  "codebot-runtime",
+ "futures-util",
+ "hyper",
  "nix 0.30.1",
+ "rand 0.9.5",
  "regex",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
  "url",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -1437,6 +1461,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "codebot-account",
  "codebot-app-services",
  "codebot-bridge",
  "codebot-services",
@@ -3268,6 +3293,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
