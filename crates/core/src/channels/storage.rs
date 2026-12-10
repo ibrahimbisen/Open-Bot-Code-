@@ -54,7 +54,7 @@ async fn open_location(services: AppServices, params: Value) -> Result<Value, Rp
         .find(|agent| agent["id"].as_str() == Some(agent_id.as_str()))
         .and_then(|agent| agent["workspacePath"].as_str())
         .ok_or_else(|| RpcError::from(Failure::plain(AGENT_MISSING.to_owned())))?;
-    let error = services.shell().open_path(Path::new(folder))?;
+    let error = services.shell().open_path(Path::new(folder)).await?;
     if error.is_empty() { Ok(Value::Null) } else { Err(RpcError::from(Failure::plain(error))) }
 }
 
