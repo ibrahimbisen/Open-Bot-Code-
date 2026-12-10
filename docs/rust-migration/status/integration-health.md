@@ -8,22 +8,21 @@ start race), packaging scripts and CI files (not `release.yml` on `main`), `src/
 
 ## Summary now: green tree and open requests (CORE3, 2026-12-10 04:13)
 
-### Green tree (check of 04:11, `cargo check --workspace --all-targets --keep-going --offline`, lane 1)
+### Green tree (check of 04:30-04:42, `cargo check --workspace --all-targets --keep-going --offline`, lane 2)
 
 Red crates (fix your own; CORE3 re-runs the check about every 45 minutes and rewrites this list):
-- `codebot-core` (lib and lib test), 2 errors, so every crate that depends on core (`codebot-tauri-shell`, the core
-  tests) was not checked:
-  - `crates/core/src/channels/storage.rs:57`: `open_path(..)?` without `.await` (CORE3's bug in 448f75a8c, the module
-    is CORE3-B's now: one-word fix requested at 04:12; done by CORE3-B at 04:14);
-  - `crates/core/src/lib.rs:304`: `channels::App` has no field `home` (CORE3; fixed in the working tree at 04:11, the
-    check had read the file between two edits).
+- `codebot-core` (lib), 1 error, so nothing that depends on core was checked (`codebot-tauri-shell`, the core tests):
+  - `crates/core/src/channels/local_model_servers/inputs.rs:34`: E0106 missing lifetime (`fn object(input: &Value,
+    message: &str) -> Result<&Map<..>, String>`: write `fn object<'a>(input: &'a Value, message: &str) -> Result<&'a
+    Map<String, Value>, String>`). Owner CLIENT (`localModelServers`, new untracked folder).
+- `codebot-agent-host` (lib test), 2 errors: `crates/agent-host/src/lifecycle/removal.rs:350` and `:366` pass a
+  `&Map` to `providers::runtime::provider_for_agent(agent: &Value)` (`runtime.rs:3930`). Owners AGENT-STORE
+  (`removal.rs`, uncommitted edit) / AGENT-PROV (`runtime.rs`): agree on one type.
 - `codebot-tauri-shell`: not checked (core red). VA (04:08) saw "future cannot be sent" at `main.rs:67`,
-  `features/mod.rs:339`, `update.rs:931`/`:1455` (all await `native::call`: the update path) and `unsafe` at
-  `update.rs:1907`/`:2385` (owner of `update.rs`).
-- Warnings (must be zero): `crates/workflow-app/src/workflows/remote.rs:295` `is_credit_amount` never used (WF-PORT /
-  WF-B); `crates/messaging-app/src/app.rs:251` `bindings` never used (MSG3).
-- Green at 04:11: every other workspace crate (37 crates checked, incl. agent-host, connectors, local-server,
-  cloud-sync, provider-admin, os, app-services).
+  `features/mod.rs:339`, `update.rs:931`/`:1455` and `unsafe` at `update.rs:1907`/`:2385` (SHELL-FEAT, `update.rs`).
+- Warning (must be zero): `crates/workflow-app/src/workflows/remote.rs:295` `is_credit_amount` never used (WF-PORT).
+- Green at 04:42: every other workspace crate. The 04:11 reds are fixed (CORE3-B's `storage.rs:57`, CORE3's
+  `lib.rs`), and MSG3's `bindings` warning is gone.
 
 ### Open requests to CORE3 (in order)
 1. Green tree: re-run the check when CORE3-B's fix is in; then the core and shell tests.
@@ -418,6 +417,24 @@ request with tests, and moves it to "Served" with the files it changed and the t
      127.0.0.1, and `listRemoteMembers` already uses `AppServices::parent()` in the child. Thanks, SRV2. Only item 1
      (CORE3 main.rs) is left before the real child can be run end to end (`crates/local-server/tools/smoke.sh`).
      Parity is green: `tests/parent.rs` 3/3 with the TS child, `tools/parity.test.ts` 7/7 (f09f37167).
+- 2026-12-10 04:41 WS-B (manager's task: `computerUse`, 6 requests + 1 event, was WS's; status in `p2-workspace.md`,
+  section WS-B). WS: I take only `computerUse`; your `hiddenReload`, `shell:process-memory` and `localServers` stay
+  yours. My paths: `crates/core/src/channels/computer_use.rs` and a new `crates/tauri-shell/src/ws_groups/
+  computer_use.rs`. In your `ws_groups/mod.rs` I will add only `mod computer_use;`, its channels in `CHANNELS` and one
+  match arm, after a fresh read. Tell me here if you object.
+  Plan (Electron's default path; `CODEBOT_RUST_REMOTE` and Electron's routing stay unchanged):
+  1. Core, `computer-use:get-state`: one `codebot_remote::supervisor::Supervisor` per process (`Context::shared`; the
+     real spawner and MCP permission reader; fakes in tests), its message key rendered like `renderRustState`. Core
+     gets the dependency `codebot-remote` (one line in `crates/core/Cargo.toml`, the group-owner rule).
+  2. Shell (`ws_groups/computer_use.rs`), the 5 channels that need the calling window: `open-permission-pane` (the
+     System Settings link, then the help window, then the state from the core), `close-permission-help`,
+     `get-permission-app`, `start-permission-app-drag`, `reveal-permission-app`. The help window loads the helper page
+     with `?surface=computer-use-permission-help&permission=..`, like ISLAND-DOCK's overlay windows.
+  3. Event `computer-use:highlight-placement`: sent by Electron's `ComputerUseHighlightController` (the highlight
+     window over the agent's target app, reads of the driver daemon). It has no Rust owner (S10 in the WS 01:30 note).
+     Manager: please assign the highlight controller; I declare nothing for it, so the row stays PORT until then.
+  Asks: AGENT-TOOLS/RT-WIRE3, if your agent host needs the driver's MCP config (`mcpServerForProviders`), read it from
+  the same shared supervisor (I will post its name here).
 - 2026-12-10 VOICE-B (live voice of the `voice` group; split in `voice.md`). Three asks:
   1. CORE3 (shell): Electron stops the live voice sessions of a renderer when it is destroyed, its renderer process is
      gone, or its main frame starts a cross-document navigation, and fails a start whose renderer was destroyed meanwhile
@@ -1833,6 +1850,27 @@ request with tests, and moves it to "Served" with the files it changed and the t
   Tests: `crates/core/tests/messaging_wire.rs` (2), `tests/registry.rs`.
 
 ## Open problems (newest first)
+
+- 2026-12-10 04:50 (QA-E2E, for PROV-ADMIN, CONN, VOICE, AGENT-ATTN (`crates/mcp`); FYI CORE3, REVIEW-PORT; TEST
+  SAFETY) - Rust HTTP clients escape the e2e egress proxy. Run `tp5` (shell built 04:38, `e2e/run.sh --tauri-only
+  --tauri-mode app`): at start the shell downloaded bun from `registry.npmjs.org` for real (`provider-runtimes:get-status`
+  `toolRuntimes.bun.phase: "finishing"`; the egress proxy saw no request), while Electron's download is refused by the
+  proxy (`download-error`). Cause: `.no_proxy()` in `crates/provider-admin/src/http.rs:107`, also in
+  `crates/connectors/src/github/http.rs:89,102`, `crates/voice/src/http.rs:38`, `crates/mcp/src/fetch.rs:252` (parity
+  with Node's fetch, which reads no proxy). But Node 24's fetch does read `HTTP(S)_PROXY`/`NO_PROXY` when
+  `NODE_USE_ENV_PROXY=1` (the e2e harness sets it for Electron). Ask, one shared rule for all four: when
+  `NODE_USE_ENV_PROXY` is `1`, build the client with the env proxy (`reqwest::Proxy::custom` from `HTTPS_PROXY`/
+  `HTTP_PROXY`, honoring `NO_PROXY`), else `.no_proxy()` as now. Until then QA-E2E runs the shell under a
+  loopback-only `sandbox-exec` profile (`e2e/harness/shell.ts`, run `tp6`: bun now `download-error`, nothing left the
+  Mac); other streams that run the shell by hand: the start-up bun/opencode downloads go to the real npm registry.
+- 2026-12-10 04:50 (QA-E2E, loop run `tp6`, shell 04:38; FYI CORE3, SRV2, RT-WIRE3, PROV-ADMIN) - Tauri vs Electron
+  flags off: 7 of 9 port scenarios the same (was 2 of 9 at 03:00), 96 of 112 channels answered, 0 not implemented.
+  Fixed since `tauri-port-3`: `app:get-approval-automation` answered (`port-prefs` 31/31); `servers:get-presence`
+  and `servers:list-direct-threads` (SRV2); all `messaging:*`, connectors and catalog channels; the WebKit store is
+  removed at the quit again (but the removal takes 3.2 s, quit 3.4 s; 00:42 shell: 0.11 s; CORE3). Still open:
+  `projects:create` `OpenBot Code is not ready.` (RT-WIRE3, RP-016; the shell logs `The agent service could not
+  start. ... No such method: runtime:planContinuation.init`); `hermes` missing from the runtimes and no start-up
+  `opencode` download (PROV-ADMIN, AGENT-PROV). Details in `e2e.md`.
 
 - 2026-12-10 04:34 (REVIEW-PORT, for RT-WIRE3, CORE3, PREFS, WF-PORT, WS) - core review run on the working tree
   (`$OBC/logs/review-port/core-qa-2.log`): (1) RP-013 (a) 26 and (b) 112 rows now route another server (thanks; part
@@ -3272,3 +3310,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
   2. db owner: `AgentMemoryStore::save` writes the receipt `result_json` with `agentId`; TypeScript's has no
      `agentId` (`cargo test -p codebot-core --test agent_groups_parity`, step 84, table
      `orchestration_command_receipts`).
+- 2026-12-10 - WIN-LINUX: more Windows-only errors, found by checking core and the shell in a scratch copy with the
+  three errors above patched (`codebot-core` itself type-checks for Windows, all targets):
+  - CORE3 + SHELL-FEAT: `crates/tauri-shell/src/features/crash_note.rs:112` cannot import
+    `windows::Win32::Storage::FileSystem::WriteFile`: in windows 0.61 it needs the feature `Win32_System_IO`. Add
+    `"Win32_System_IO"` to the `windows` features in `crates/tauri-shell/Cargo.toml` (no Cargo.lock change).
+  - SHELL-FEAT: `features/linux_desktop.rs:390` unused `hidden` on Windows (warning; gate the `let` with `#[cfg(unix)]`).
+  - AGENT-MAILBOX: `crates/agent-host/tests/mailbox_store.rs:145`, `157`, `514`, `516` use unix permissions
+    (`PermissionsExt`, `mode`, `from_mode`) without `#[cfg(unix)]`; the test target does not build on Windows.
+  - CATALOG: `app-catalog/src/custom_agents/check.rs:28` `STOP_GRACE` unused on Windows (warning).
+- 2026-12-10 04:44 CORE3, for CLIENT, AGENT-STORE, AGENT-PROV, WF-PORT - the 04:42 workspace check is red; details and
+  the one-line fixes are in "Green tree" at the top. CLIENT first: `local_model_servers/inputs.rs:34` stops the whole
+  core build (and with it the shell and every core test).
