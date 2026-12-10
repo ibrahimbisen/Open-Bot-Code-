@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SPEECH_MODEL, VOICE_MODELS } from "../../../packages/contracts/src/ipc-voice";
 import {
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
@@ -10,7 +11,6 @@ import {
   SUPERTONIC_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_FILES,
 } from "../../../packages/contracts/src/speech-models";
-import { SPEECH_MODEL, VOICE_MODELS } from "../../../packages/contracts/src/ipc-voice";
 import { en } from "../../../packages/i18n/src/messages/en/index";
 import { source } from "../../../packages/i18n/src/messages/en/source";
 
@@ -57,7 +57,10 @@ function filesIn(text: string, listName: string): { directory: string; files: Mo
   const constants = new Map<string, string>();
   for (const found of text.matchAll(/const ([A-Z_]+) = "([^"]+)";/gu)) constants.set(found[1], found[2]);
   for (const found of text.matchAll(/const ([A-Z_]+) = `([^`]+)`;/gu))
-    constants.set(found[1], found[2].replaceAll(/\$\{([A-Z_]+)\}/gu, (_all, name) => constants.get(name) ?? "?"));
+    constants.set(
+      found[1],
+      found[2].replaceAll(/\$\{([A-Z_]+)\}/gu, (_all, name) => constants.get(name) ?? "?"),
+    );
   const start = text.indexOf(`const ${listName}: readonly VoiceModelFile[] = [`);
   if (start < 0) throw new Error(`no list ${listName}`);
   const body = text.slice(start, text.indexOf("];", start));
@@ -67,7 +70,12 @@ function filesIn(text: string, listName: string): { directory: string; files: Mo
   )) {
     const base = constants.get(found[2]);
     if (!base) throw new Error(`no base ${found[2]}`);
-    files.push({ name: found[1], url: `${base}/${found[3]}`, bytes: Number(found[4].replaceAll("_", "")), sha256: found[5] });
+    files.push({
+      name: found[1],
+      url: `${base}/${found[3]}`,
+      bytes: Number(found[4].replaceAll("_", "")),
+      sha256: found[5],
+    });
   }
   const directoryName = `${listName.replace(/_FILES$/u, "")}_DIRECTORY`;
   const directory = constants.get(directoryName);

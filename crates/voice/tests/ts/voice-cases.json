@@ -1,0 +1,1259 @@
+{
+  "inputs": {
+    "voiceTranscription": [
+      {
+        "audio": {
+          "$bytes": "UklGRi4AAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQoAAAAAAGQAnP//fwCA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRg=="
+        }
+      },
+      null,
+      "x",
+      {
+        "audio": [1, 2, 3]
+      },
+      {},
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAIAgD4AAAD6AAAEABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAIA+AAABAAgAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAADAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBIAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGWCgAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZYZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAATElTVAQAAAABAAIA"
+        }
+      }
+    ],
+    "voiceRecording": [
+      {
+        "audio": {
+          "$bytes": "GkXfowEC"
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "GkXfow=="
+        }
+      },
+      {
+        "audio": {
+          "$bytes": "GkXfpAA="
+        }
+      },
+      {
+        "audio": {
+          "$bytes": ""
+        }
+      },
+      {},
+      null
+    ],
+    "voiceModelRequest": [
+      {
+        "modelId": "whisper-turbo"
+      },
+      {
+        "modelId": "groq-whisper-large-v3"
+      },
+      {
+        "modelId": "nope"
+      },
+      {},
+      null,
+      [],
+      {
+        "modelId": 1
+      }
+    ],
+    "voiceSettings": [
+      {
+        "modelId": "whisper-turbo",
+        "language": "de"
+      },
+      {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      },
+      {
+        "modelId": "whisper-turbo",
+        "language": "xx"
+      },
+      {
+        "modelId": "x",
+        "language": "en"
+      },
+      {
+        "modelId": "parakeet-tdt-0.6b-v3"
+      },
+      null,
+      {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "en",
+        "extra": 1
+      }
+    ],
+    "voiceApiKey": [
+      {
+        "provider": "groq",
+        "key": "  gsk_abc  "
+      },
+      {
+        "provider": "groq",
+        "key": null
+      },
+      {
+        "provider": "groq",
+        "key": ""
+      },
+      {
+        "provider": "groq",
+        "key": "   "
+      },
+      {
+        "provider": "groq",
+        "key": "a b"
+      },
+      {
+        "provider": "groq",
+        "key": "ключ"
+      },
+      {
+        "provider": "groq",
+        "key": {
+          "$repeat": ["x", 512]
+        }
+      },
+      {
+        "provider": "groq",
+        "key": {
+          "$repeat": ["x", 513]
+        }
+      },
+      {
+        "provider": "groq",
+        "key": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx "
+      },
+      {
+        "provider": "groq"
+      },
+      {
+        "provider": "groq",
+        "key": 5
+      },
+      {
+        "provider": "xai",
+        "key": "k"
+      },
+      {
+        "provider": "elevenlabs",
+        "key": "k"
+      },
+      {
+        "key": "k"
+      },
+      null
+    ],
+    "speechApiKey": [
+      {
+        "provider": "groq",
+        "key": "  gsk_abc  "
+      },
+      {
+        "provider": "groq",
+        "key": null
+      },
+      {
+        "provider": "groq",
+        "key": ""
+      },
+      {
+        "provider": "groq",
+        "key": "   "
+      },
+      {
+        "provider": "groq",
+        "key": "a b"
+      },
+      {
+        "provider": "groq",
+        "key": "ключ"
+      },
+      {
+        "provider": "groq",
+        "key": {
+          "$repeat": ["x", 512]
+        }
+      },
+      {
+        "provider": "groq",
+        "key": {
+          "$repeat": ["x", 513]
+        }
+      },
+      {
+        "provider": "groq",
+        "key": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx "
+      },
+      {
+        "provider": "groq"
+      },
+      {
+        "provider": "groq",
+        "key": 5
+      },
+      {
+        "provider": "xai",
+        "key": "k"
+      },
+      {
+        "provider": "elevenlabs",
+        "key": "k"
+      },
+      {
+        "key": "k"
+      },
+      null
+    ],
+    "voiceStream": [
+      {
+        "streamId": "a"
+      },
+      {
+        "streamId": ""
+      },
+      {
+        "streamId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "streamId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "streamId": 1
+      },
+      null,
+      {
+        "streamId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      {
+        "streamId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    ],
+    "voiceStreamAudio": [
+      {
+        "streamId": "a",
+        "pcm": {
+          "$bytes": "AAE="
+        }
+      },
+      {
+        "streamId": "a",
+        "pcm": {
+          "$bytes": "AA=="
+        }
+      },
+      {
+        "streamId": "a",
+        "pcm": {
+          "$bytes": ""
+        }
+      },
+      {
+        "streamId": "a"
+      },
+      {
+        "pcm": {
+          "$bytes": "AAE="
+        }
+      },
+      {
+        "streamId": "a",
+        "pcm": {
+          "$zeros": 160000
+        }
+      },
+      {
+        "streamId": "a",
+        "pcm": {
+          "$zeros": 160002
+        }
+      }
+    ],
+    "speechSettings": [
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.1,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": "1",
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 1000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": "juniper",
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": "nope",
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "xai-tts",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "x",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "Z",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "eve",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "alice",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": 1,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": null,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      },
+      {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "turnPauseMs": 2000
+      },
+      null
+    ],
+    "voiceLiveStart": [
+      {
+        "serverId": "local",
+        "payload": {
+          "agentId": "a",
+          "sdp": "v=0"
+        }
+      },
+      {
+        "serverId": "local",
+        "payload": {
+          "agentId": "",
+          "sdp": "v=0"
+        }
+      },
+      {
+        "serverId": "local",
+        "payload": {
+          "agentId": "a",
+          "sdp": {
+            "$repeat": ["x", 65536]
+          }
+        }
+      },
+      {
+        "serverId": "local",
+        "payload": {
+          "agentId": "a",
+          "sdp": {
+            "$repeat": ["x", 65537]
+          }
+        }
+      },
+      {
+        "serverId": "",
+        "payload": {
+          "agentId": "a",
+          "sdp": "v"
+        }
+      },
+      {
+        "serverId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "payload": {
+          "agentId": "a",
+          "sdp": "v"
+        }
+      },
+      {
+        "payload": {
+          "agentId": "a",
+          "sdp": "v"
+        }
+      },
+      null,
+      {
+        "serverId": "local"
+      }
+    ],
+    "voiceLiveStop": [
+      {
+        "sessionId": "s"
+      },
+      {
+        "sessionId": ""
+      },
+      {},
+      null
+    ],
+    "speechInput": [
+      {
+        "text": "Hi",
+        "language": "en"
+      },
+      {
+        "text": "Hi",
+        "language": null
+      },
+      {
+        "text": "  ",
+        "language": "en"
+      },
+      {
+        "text": "Hi",
+        "language": "xx"
+      },
+      {
+        "text": "Hi"
+      },
+      {
+        "text": {
+          "$repeat": ["x", 1000]
+        },
+        "language": "de"
+      },
+      {
+        "text": {
+          "$repeat": ["x", 1001]
+        },
+        "language": "de"
+      },
+      {
+        "text": {
+          "$repeat": ["😀", 500]
+        },
+        "language": "de"
+      },
+      {
+        "text": {
+          "$repeat": ["😀", 501]
+        },
+        "language": "de"
+      },
+      null
+    ],
+    "voiceServerConnection": [
+      {
+        "address": "http://localhost:8000/v1",
+        "apiKey": null
+      },
+      {
+        "address": "http://localhost:8000/v1/",
+        "apiKey": " key "
+      },
+      {
+        "address": "https://example.com",
+        "apiKey": "  "
+      },
+      {
+        "address": "ftp://x",
+        "apiKey": null
+      },
+      {
+        "address": "http://user:pw@x.com",
+        "apiKey": null
+      },
+      {
+        "address": "not a url"
+      },
+      {
+        "address": "http://x.com",
+        "apiKey": 5
+      },
+      {
+        "address": "http://x.com",
+        "apiKey": "a b"
+      },
+      {
+        "address": "http://x.com",
+        "apiKey": {
+          "$repeat": ["k", 512]
+        }
+      },
+      {
+        "address": "http://x.com",
+        "apiKey": {
+          "$repeat": ["k", 513]
+        }
+      },
+      {},
+      null,
+      {
+        "address": "  http://x.com/path?q=1#h  "
+      }
+    ],
+    "voiceServerSave": [
+      {
+        "server": null
+      },
+      {
+        "server": {
+          "address": "http://x.com/v1",
+          "apiKey": "k",
+          "routes": {
+            "dictation": true,
+            "speech": true,
+            "transcriptionModel": "whisper-1",
+            "speechModel": "tts-1",
+            "voice": "alloy"
+          }
+        }
+      },
+      {
+        "server": {
+          "address": "http://x.com/v1",
+          "routes": {
+            "dictation": true,
+            "speech": false,
+            "transcriptionModel": "whisper-1",
+            "speechModel": null,
+            "voice": null
+          }
+        }
+      },
+      {
+        "server": {
+          "address": "http://x.com",
+          "routes": {
+            "dictation": "yes",
+            "speech": true,
+            "transcriptionModel": "whisper-1",
+            "speechModel": "tts-1",
+            "voice": "alloy"
+          }
+        }
+      },
+      {
+        "server": {
+          "address": "http://x.com"
+        }
+      },
+      {},
+      null,
+      {
+        "server": {
+          "address": "bad",
+          "routes": {
+            "dictation": true,
+            "speech": true,
+            "transcriptionModel": "whisper-1",
+            "speechModel": "tts-1",
+            "voice": "alloy"
+          }
+        }
+      }
+    ]
+  },
+  "signals": [
+    {
+      "name": "short-speech",
+      "seed": 7,
+      "noise": 0.001,
+      "segments": [
+        {
+          "seconds": 0.5,
+          "kind": "noise"
+        },
+        {
+          "seconds": 2,
+          "kind": "tone",
+          "amplitude": 0.3,
+          "period": 80
+        },
+        {
+          "seconds": 0.5,
+          "kind": "noise"
+        }
+      ]
+    },
+    {
+      "name": "digital-silence",
+      "seed": 1,
+      "noise": 0,
+      "segments": [
+        {
+          "seconds": 1,
+          "kind": "zero"
+        }
+      ]
+    },
+    {
+      "name": "noise-only",
+      "seed": 3,
+      "noise": 0.01,
+      "segments": [
+        {
+          "seconds": 2,
+          "kind": "noise"
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "seed": 3,
+      "noise": 0.01,
+      "segments": []
+    },
+    {
+      "name": "long-windowed",
+      "seed": 11,
+      "noise": 0.002,
+      "segments": [
+        {
+          "seconds": 1,
+          "kind": "noise"
+        },
+        {
+          "seconds": 24.3,
+          "kind": "tone",
+          "amplitude": 0.4,
+          "period": 64
+        },
+        {
+          "seconds": 0.2,
+          "kind": "noise"
+        },
+        {
+          "seconds": 9,
+          "kind": "tone",
+          "amplitude": 0.2,
+          "period": 100
+        },
+        {
+          "seconds": 1,
+          "kind": "noise"
+        }
+      ]
+    },
+    {
+      "name": "long-transducer",
+      "seed": 13,
+      "noise": 0.003,
+      "segments": [
+        {
+          "seconds": 75,
+          "kind": "tone",
+          "amplitude": 0.3,
+          "period": 90
+        },
+        {
+          "seconds": 0.3,
+          "kind": "zero"
+        },
+        {
+          "seconds": 30,
+          "kind": "tone",
+          "amplitude": 0.5,
+          "period": 50
+        }
+      ]
+    },
+    {
+      "name": "exact-limit",
+      "seed": 5,
+      "noise": 0.005,
+      "segments": [
+        {
+          "seconds": 28,
+          "kind": "tone",
+          "amplitude": 0.2,
+          "period": 70
+        }
+      ]
+    },
+    {
+      "name": "just-over",
+      "seed": 5,
+      "noise": 0.005,
+      "segments": [
+        {
+          "seconds": 28.0001,
+          "kind": "tone",
+          "amplitude": 0.2,
+          "period": 70
+        }
+      ]
+    },
+    {
+      "name": "quiet-then-loud",
+      "seed": 17,
+      "noise": 0.0001,
+      "segments": [
+        {
+          "seconds": 3,
+          "kind": "noise"
+        },
+        {
+          "seconds": 0.05,
+          "kind": "tone",
+          "amplitude": 0.9,
+          "period": 40
+        },
+        {
+          "seconds": 3,
+          "kind": "noise"
+        }
+      ]
+    },
+    {
+      "name": "zeros-with-burst",
+      "seed": 19,
+      "noise": 0.2,
+      "segments": [
+        {
+          "seconds": 1,
+          "kind": "zero"
+        },
+        {
+          "seconds": 0.5,
+          "kind": "tone",
+          "amplitude": 0.5,
+          "period": 32
+        },
+        {
+          "seconds": 1,
+          "kind": "zero"
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "bytes": 10,
+      "seed": 1,
+      "leadingSilence": 0
+    },
+    {
+      "bytes": 9,
+      "seed": 2,
+      "leadingSilence": 3
+    },
+    {
+      "bytes": 0,
+      "seed": 2,
+      "leadingSilence": 4
+    },
+    {
+      "bytes": 64,
+      "seed": 9,
+      "leadingSilence": 16000
+    }
+  ],
+  "pcm": [
+    [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 1e-5, -1e-5, 0.25, -0.25],
+    [
+      1.5259254737998596e-5, -1.52587890625e-5, 0.00010681478316599017, -0.0001068115234375, 7.629627368999298e-5,
+      -7.62939453125e-5
+    ],
+    []
+  ],
+  "joins": [
+    ["", "b"],
+    ["a", ""],
+    ["", ""],
+    ["hello", "world"],
+    ["你好", "世界"],
+    ["你好", "world"],
+    ["hi", "世界"],
+    ["สวัสดี", "ครับ"],
+    ["こんにちは", "カタカナ"],
+    ["a😀", "b"],
+    ["𠀀", "𠀁"],
+    ["ລາວ", "ຂ"],
+    ["ខ្មែរ", "ក"],
+    ["မြန်", "မာ"],
+    ["한국", "어"]
+  ],
+  "locales": [
+    "en-US",
+    "de-DE",
+    "de",
+    "zh-CN",
+    "zh-TW",
+    "ja",
+    "pt-BR",
+    "fr-CA",
+    "",
+    "xx",
+    "EN-us",
+    "es_ES",
+    "he",
+    "ar-EG",
+    "ko-KR",
+    "nl",
+    "pl",
+    "ru",
+    "tr",
+    "it-IT",
+    "system"
+  ],
+  "languages": ["automatic", "en", "de", "ja", "zh", "he", "ar", "pl", "uk", "vi"],
+  "liveVoices": [
+    {},
+    {
+      "codexLiveVoice": "marin"
+    },
+    {
+      "voice": "M2"
+    },
+    {
+      "modelId": "xai-tts",
+      "xaiVoice": "rex"
+    },
+    {
+      "modelId": "xai-tts",
+      "xaiVoice": "sal"
+    },
+    {
+      "modelId": "elevenlabs-v3",
+      "elevenLabsVoice": "sarah"
+    },
+    {
+      "modelId": "elevenlabs-v3",
+      "elevenLabsVoice": "eric"
+    }
+  ],
+  "modelLists": [
+    {
+      "data": [
+        {
+          "id": "whisper-1"
+        },
+        {
+          "id": "tts-1"
+        },
+        {
+          "id": "gpt-4o-mini-tts"
+        },
+        {
+          "id": "gpt-4o-realtime-preview"
+        },
+        {
+          "id": "gpt-4o"
+        }
+      ]
+    },
+    {
+      "data": []
+    },
+    {
+      "data": "x"
+    },
+    {},
+    null,
+    [],
+    {
+      "data": [
+        {
+          "id": "openai/gpt-4o-transcribe"
+        },
+        {
+          "id": "kokoro"
+        },
+        {
+          "id": "Systran/faster-whisper-small"
+        },
+        {
+          "id": "gpt-live-1"
+        },
+        {
+          "id": "x/gpt-realtime"
+        },
+        {
+          "id": 5
+        },
+        {
+          "x": 1
+        }
+      ]
+    },
+    {
+      "models": [
+        {
+          "id": "whisper-large"
+        }
+      ]
+    }
+  ],
+  "voiceNames": [
+    {
+      "voices": ["a", "b"]
+    },
+    {
+      "voices": [
+        {
+          "name": "x"
+        },
+        {
+          "id": "y"
+        },
+        {
+          "voice_id": "z"
+        }
+      ]
+    },
+    {
+      "data": [
+        {
+          "id": "q"
+        }
+      ]
+    },
+    ["r", "s"],
+    {},
+    null,
+    {
+      "voices": [1, null, "", "dup", "dup"]
+    }
+  ],
+  "shortModels": [
+    "whisper-1",
+    "openai/gpt-4o-transcribe",
+    "Systran/faster-whisper-small",
+    "a/b/c",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "hosts": [
+    "http://localhost:8000/v1",
+    "https://user@example.com:443/x",
+    "http://[::1]:9000",
+    "http://192.168.1.2",
+    "not a url",
+    "https://Example.COM/"
+  ],
+  "wavs": [
+    "UklGRioAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQYAAAABAAIAAwA=",
+    "UklGRiwAAABXQVZFZm10IBAAAAABAAIAwF0AAAB3AQAEABAAZGF0YQgAAAABAP7/AwAEAA==",
+    "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=",
+    "UklGRgAA",
+    "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAIA+AAABAAgAZGF0YQQAAAABAAIA"
+  ],
+  "encodedWavs": [
+    {
+      "pcm": "AQD+/ywB",
+      "sampleRate": 24000
+    },
+    {
+      "pcm": "",
+      "sampleRate": 16000
+    }
+  ],
+  "stores": [
+    {
+      "store": "voice",
+      "file": null,
+      "locale": "de-DE",
+      "set": {
+        "modelId": "whisper-turbo",
+        "language": "de"
+      }
+    },
+    {
+      "store": "voice",
+      "file": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}"
+    },
+    {
+      "store": "voice",
+      "file": "{\"version\":2,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}",
+      "locale": "fr-FR"
+    },
+    {
+      "store": "voice",
+      "file": "{\"version\":1,\"modelId\":\"nope\",\"language\":\"ja\"}"
+    },
+    {
+      "store": "voice",
+      "file": "not json"
+    },
+    {
+      "store": "voice",
+      "file": "﻿{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}"
+    },
+    {
+      "store": "voice",
+      "file": "{\"version\":1.0,\"modelId\":\"whisper-turbo\",\"language\":\"en\"}"
+    },
+    {
+      "store": "speech",
+      "file": null,
+      "set": {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      }
+    },
+    {
+      "store": "speech",
+      "file": "{\"readReplies\": true, \"modelId\": \"zzz\", \"voice\": \"F1\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 3, \"codexLive\": 1, \"codexLiveVoice\": \"juniper\", \"turnPauseMs\": 1500, \"version\": 1}"
+    },
+    {
+      "store": "speech",
+      "file": "{\"readReplies\": true, \"modelId\": \"supertonic-3\", \"voice\": \"nope\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 1.25, \"codexLive\": false, \"codexLiveVoice\": null, \"turnPauseMs\": 2000, \"version\": 1}"
+    },
+    {
+      "store": "speech",
+      "file": "{\"version\": 1, \"readReplies\": false, \"voice\": \"M3\"}"
+    },
+    {
+      "store": "speech",
+      "file": "{\"readReplies\": true, \"modelId\": \"supertonic-3\", \"voice\": \"F1\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 1.25, \"codexLive\": false, \"codexLiveVoice\": null, \"turnPauseMs\": 2000, \"version\": 1}",
+      "set": {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 2,
+        "codexLive": false,
+        "codexLiveVoice": "cove",
+        "turnPauseMs": 5000
+      }
+    },
+    {
+      "store": "server",
+      "file": null,
+      "set": {
+        "server": {
+          "address": "http://x.com/v1",
+          "routes": {
+            "dictation": true,
+            "speech": true,
+            "transcriptionModel": "whisper-1",
+            "speechModel": "tts-1",
+            "voice": "alloy"
+          }
+        }
+      }
+    },
+    {
+      "store": "server",
+      "file": "{\"version\": 1, \"server\": {\"address\": \"http://x.com/v1\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": \"alloy\"}}}",
+      "set": {
+        "server": null
+      }
+    },
+    {
+      "store": "server",
+      "file": "{\"version\": 1, \"server\": {\"address\": \"http://x.com/v1\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": 5}}}"
+    },
+    {
+      "store": "server",
+      "file": "{\"version\": 1, \"server\": {\"address\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": \"alloy\"}}}"
+    },
+    {
+      "store": "server",
+      "file": "{\"version\": 1, \"server\": null}"
+    },
+    {
+      "store": "key",
+      "file": null,
+      "set": "gsk_secret"
+    },
+    {
+      "store": "key",
+      "file": null,
+      "set": "gsk_secret",
+      "persist": false
+    },
+    {
+      "store": "key",
+      "file": "{\"version\": 1, \"key\": \"ZW5jOnRlcmNlcw==\"}",
+      "set": null
+    },
+    {
+      "store": "key",
+      "file": "{\"version\": 1, \"key\": \"Z2FyYmFnZQ==\"}"
+    },
+    {
+      "store": "key",
+      "file": "{\"version\": 1, \"key\": \"ZW5jOg==\"}"
+    },
+    {
+      "store": "key",
+      "file": "{\"version\": 1, \"key\": 5}"
+    },
+    {
+      "store": "key",
+      "file": null,
+      "set": null
+    }
+  ]
+}

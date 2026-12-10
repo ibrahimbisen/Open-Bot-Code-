@@ -7,6 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 pub static TLS: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| Arc::new(tls_config()));
 
+#[allow(deprecated)]
 fn tls_config() -> rustls::ClientConfig {
     use rustls_platform_verifier::BuilderVerifierExt;
     let provider = Arc::new(rustls::crypto::ring::default_provider());

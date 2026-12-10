@@ -111,9 +111,7 @@
         "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
       }
     ],
-    "retired": [
-      "turbo-decoder.int8.onnx"
-    ]
+    "retired": ["turbo-decoder.int8.onnx"]
   },
   "cohere-transcribe-03-2026": {
     "directory": "cohere-transcribe-14-lang-int8",

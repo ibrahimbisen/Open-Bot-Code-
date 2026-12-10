@@ -427,13 +427,19 @@ unsafe fn open(path: &Path) -> Result<libloading::Library, libloading::Error> {
     unsafe { libloading::Library::new(path) }
 }
 
+/// A C string as the addon makes one from a JavaScript string: it ends at the first NUL.
+pub fn c_string(text: &str) -> CString {
+    let end = text.find('\0').unwrap_or(text.len());
+    CString::new(&text[..end]).unwrap_or_default()
+}
+
 /// Owned C strings that live as long as the config that points to them.
 #[derive(Default)]
 pub struct Strings(Vec<CString>);
 
 impl Strings {
     pub fn add(&mut self, text: &str) -> Text {
-        let owned = CString::new(text.replace('\0', "")).unwrap_or_default();
+        let owned = c_string(text);
         let pointer = owned.as_ptr();
         self.0.push(owned);
         pointer
@@ -548,7 +554,7 @@ impl<'a> Tts<'a> {
 
     /// `SherpaOnnxOfflineTtsGenerateWithConfig`: the samples and the sample rate, or `None`.
     pub fn generate(&self, text: &str, config: &GenerationConfig) -> Option<(Vec<f32>, i32)> {
-        let text = CString::new(text.replace('\0', "")).ok()?;
+        let text = c_string(text);
         // SAFETY: the TTS is live; `text` and `config` outlive the call; no progress callback.
         let audio = unsafe { (self.api.tts_generate)(self.handle, text.as_ptr(), config, None, ptr::null_mut()) };
         if audio.is_null() {

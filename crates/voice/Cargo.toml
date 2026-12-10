@@ -18,6 +18,7 @@ path = "src/bin/codebot-voice-host.rs"
 workspace = true
 
 [dependencies]
+codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
 codebot-services = { path = "../services" }
 serde = { version = "1", features = ["derive"] }

@@ -393,16 +393,16 @@ impl ModelService {
     pub async fn cancel(self: &Arc<Self>) -> VoiceResult<ModelStatus> {
         let preparation = {
             let mut inner = self.lock();
-            let Some((_, task)) = inner.preparation.clone() else {
-                drop(inner);
-                return self.get_status().await;
-            };
-            inner.cancelled = true;
-            if let Some(token) = &inner.abort {
-                token.cancel();
+            let task = inner.preparation.as_ref().map(|(_, task)| task.clone());
+            if task.is_some() {
+                inner.cancelled = true;
+                if let Some(token) = &inner.abort {
+                    token.cancel();
+                }
             }
             task
         };
+        let Some(preparation) = preparation else { return self.get_status().await };
         let _ = preparation.await;
         Ok(self.copy())
     }

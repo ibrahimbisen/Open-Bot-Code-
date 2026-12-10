@@ -220,7 +220,8 @@ impl VoiceServerPreferenceStore {
     }
 }
 
-pub type SharedCipher = Arc<Mutex<Box<dyn Cipher>>>;
+/// The app's secret cipher (`secretCipher` of the Electron app).
+pub type SharedCipher = Arc<dyn Cipher + Sync>;
 
 /// A sealed API key file (`{version: 1, key: <base64 of the sealed key>}`).
 pub struct ApiKeyStore {
@@ -230,9 +231,13 @@ pub struct ApiKeyStore {
     writes: tokio::sync::Mutex<()>,
 }
 
-/// Why a key could not be saved: `error.app.secretStorageUnavailable`, or the file error.
+/// Why a key could not be saved: a `PreferenceFileFailure` (`error.app.secretStorageUnavailable`, or the file
+/// error), which `savedKeyError` words, or an error of the cipher, which the TypeScript store throws as it is.
 #[derive(Debug, Clone)]
-pub struct KeySaveFailure(pub VoiceError);
+pub enum KeySaveFailure {
+    File(VoiceError),
+    Cipher(VoiceError),
+}
 
 impl ApiKeyStore {
     pub fn new(path: PathBuf, cipher: SharedCipher) -> Self {
@@ -245,7 +250,7 @@ impl ApiKeyStore {
             record.get("key").and_then(Value::as_str).map(str::to_owned)
         });
         let Some(sealed) = sealed else { return Ok(()) };
-        let decrypted = self.cipher.lock().unwrap_or_else(std::sync::PoisonError::into_inner).decrypt(&bytes::node_base64(&sealed));
+        let decrypted = self.cipher.decrypt(&bytes::node_base64(&sealed));
         *self.key.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = decrypted.ok().filter(|key| !key.is_empty());
         Ok(())
     }
@@ -262,17 +267,14 @@ impl ApiKeyStore {
                 codebot_services::fsutil::remove_file(&path).map_err(|error| VoiceError::io(&error, "rm", &path))
             })
             .await
-            .map_err(KeySaveFailure)?,
+            .map_err(KeySaveFailure::File)?,
             Some(key) => {
-                let sealed = {
-                    let cipher = self.cipher.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                    if !cipher.can_persist() {
-                        return Err(KeySaveFailure(VoiceError::text("error.app.secretStorageUnavailable")));
-                    }
-                    cipher.encrypt(key).map_err(|error| KeySaveFailure(VoiceError::new(error.message)))?
-                };
+                if !self.cipher.can_persist() {
+                    return Err(KeySaveFailure::File(VoiceError::text("error.app.secretStorageUnavailable")));
+                }
+                let sealed = self.cipher.encrypt(key).map_err(|error| KeySaveFailure::Cipher(VoiceError::new(error.message)))?;
                 let file = json!({ "version": 1, "key": STANDARD.encode(sealed) });
-                blocking(move || write_json(&path, &file)).await.map_err(KeySaveFailure)?;
+                blocking(move || write_json(&path, &file)).await.map_err(KeySaveFailure::File)?;
             }
         }
         *self.key.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = key;
@@ -282,8 +284,12 @@ impl ApiKeyStore {
 
 /// `savedKeyError(cause, provider)`.
 pub fn saved_key_error(failure: &KeySaveFailure, provider: &str) -> VoiceError {
+    let failure = match failure {
+        KeySaveFailure::Cipher(error) => return error.clone(),
+        KeySaveFailure::File(error) => error,
+    };
     let unavailable = crate::text::text("error.app.secretStorageUnavailable");
-    if failure.0.message == unavailable {
+    if failure.message == unavailable {
         return VoiceError::new(unavailable);
     }
     VoiceError::text_with("error.voice.cloud.keySaveFailed", &[("provider", contract::provider_name(provider))])

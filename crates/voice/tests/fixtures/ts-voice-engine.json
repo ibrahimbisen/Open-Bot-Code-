@@ -1,0 +1,120 @@
+{
+  "recordings": [
+    {
+      "name": "a-hello.wav",
+      "sha256": "e3c8812d52102f174bfecc25077c854aebae3c2d027194809f417b3d9f69cd63",
+      "speech": true,
+      "transcriptions": [
+        {
+          "language": "en",
+          "answer": {
+            "text": "Hello World, this is a short voice test."
+          }
+        },
+        {
+          "language": "",
+          "answer": {
+            "text": "Hello World, this is a short voice test."
+          }
+        }
+      ]
+    },
+    {
+      "name": "b-silence.wav",
+      "sha256": "20eaebffe1816e0ffa6f7f854f5ef4ea80d5349faaf0ce1fec1b713e7fde58fa",
+      "speech": false,
+      "transcriptions": [
+        {
+          "language": "en",
+          "answer": {
+            "text": ""
+          }
+        },
+        {
+          "language": "",
+          "answer": {
+            "text": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "c-long.wav",
+      "sha256": "80b65fbb2175e2536ca120c5cfa33d95cea51e8faa79d27c733e5db1062c9499",
+      "speech": true,
+      "transcriptions": [
+        {
+          "language": "en",
+          "answer": {
+            "text": "The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the sentin o slowly and clearly. The quick brown fox jumps over the lazy dog. Please read the sentin o slowly and clearly."
+          }
+        },
+        {
+          "language": "",
+          "answer": {
+            "text": "The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the Sentinel Slowly and Clearly. The Quick Brown Fox jumps over the Lazy Dog. Please read the sentin o slowly and clearly. The quick brown fox jumps over the lazy dog. Please read the sentin o slowly and clearly."
+          }
+        }
+      ]
+    }
+  ],
+  "voices": [
+    {
+      "text": "Hello from the voice test.",
+      "language": "en",
+      "speakerId": 0,
+      "runs": [
+        {
+          "sha256": "0ad99385c7c4c2f9861ce7b42136a97ff255a3a69b455adc3a295068d52c0b59",
+          "bytes": 184016,
+          "sampleRate": 44100
+        },
+        {
+          "sha256": "bd465523eb413e0ff90b1b98ecec8da535e03601fddd006403c03e8724c54383",
+          "bytes": 184016,
+          "sampleRate": 44100
+        }
+      ]
+    },
+    {
+      "text": "Guten Tag.",
+      "language": "de",
+      "speakerId": 6,
+      "runs": [
+        {
+          "sha256": "2487b8d2045562ad8ad8d5a3587473453a0bb55d709cb78b4ccbb1016201aa79",
+          "bytes": 120856,
+          "sampleRate": 44100
+        },
+        {
+          "sha256": "5ad776c0e6154c02b84812bebb28fe3919cb5a28539674d8546a55feb5c283b5",
+          "bytes": 120856,
+          "sampleRate": 44100
+        }
+      ]
+    },
+    {
+      "text": "Xin chào.",
+      "language": "vi",
+      "speakerId": 3,
+      "runs": [
+        {
+          "sha256": "20c4376575741161ef633fdaa1fbd43af8374fd3df12a82007d1386f87987cb3",
+          "bytes": 82660,
+          "sampleRate": 44100
+        },
+        {
+          "sha256": "2085874a3b9e1bca84bdb7bceacc2e948c80b172e83589d161d0525f45de85bb",
+          "bytes": 82660,
+          "sampleRate": 44100
+        }
+      ]
+    }
+  ],
+  "loadOnly": {
+    "bytes": 0,
+    "sampleRate": 0
+  },
+  "missingModel": "model-load-failed",
+  "missingRuntime": "runtime-unavailable"
+}
