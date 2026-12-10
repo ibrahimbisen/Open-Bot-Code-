@@ -4,10 +4,11 @@ mod common;
 
 use codebot_messaging::direct::driver::DirectClientOptions;
 use codebot_messaging::direct::vault::{MemoryVault, TokenVault};
-use codebot_messaging::direct::{DirectOrigins, DirectTokens};
+use codebot_messaging::direct::{DirectErrorCode, DirectOrigins, DirectTokens, probe};
 use codebot_messaging::host::{
     ADAPTER_FAILED, DIRECT_FAILED, HostEvent, MessagingHost, UNKNOWN_HANDLE,
 };
+use codebot_messaging::types::Platform;
 use common::{Mock, Reply, Request};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -656,4 +657,313 @@ async fn telegram_direct_bot_shares_one_poll_between_chats_and_reports_limits_an
         .unwrap();
     assert!(common::wait_for(|| log.polls.load(Ordering::SeqCst) > polls).await);
     host.shutdown().await;
+}
+
+/// Telegram lets one reader wait in `getUpdates`: a new call ends the waiting one with 409, and the connection that
+/// waited would show `error`. So a probe of a bot that a connection here polls reads no updates itself: it lists the
+/// chats that poll saw. Another bot, and the same bot once nothing polls it, is probed with `getUpdates` as before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_telegram_probe_reads_no_updates_of_a_bot_that_a_connection_here_polls() {
+    const OTHER_TOKEN: &str = "4343:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsbb";
+    let peeks: Arc<Mutex<HashMap<String, usize>>> = Arc::default();
+    let polls = Arc::new(AtomicUsize::new(0));
+    let (peeked, polled) = (Arc::clone(&peeks), Arc::clone(&polls));
+    let api = Mock::start(move |request| {
+        let ok = |result: Value| Reply::json(200, json!({"ok": true, "result": result}));
+        let update = |id: i64, chat: Value| {
+            json!({"update_id": id, "message": {"message_id": id, "date": 1, "chat": chat,
+                "from": {"id": 6, "first_name": "Bo"}, "text": "hello"}})
+        };
+        let Some((token, method)) = request
+            .path
+            .strip_prefix("/bot")
+            .and_then(|rest| rest.split_once('/'))
+        else {
+            return Reply::json(
+                404,
+                json!({"ok": false, "error_code": 404, "description": "Not Found"}),
+            );
+        };
+        let bot_id: i64 = token.split(':').next().unwrap().parse().unwrap();
+        match method {
+            "getMe" => {
+                ok(json!({"id": bot_id, "is_bot": true, "username": format!("bot_{bot_id}")}))
+            }
+            "getWebhookInfo" => ok(json!({"url": ""})),
+            "getChat" => ok(json!({"id": -100, "type": "supergroup", "title": "Team"})),
+            // the probe peeks without an offset
+            "getUpdates" if request.json().get("offset").is_none() => {
+                *peeked.lock().unwrap().entry(token.to_string()).or_default() += 1;
+                ok(json!([update(
+                    1,
+                    json!({"id": 5, "type": "private", "first_name": "Ann"})
+                )]))
+            }
+            // the connection's poll: an update of a chat without a connection, then a short wait for nothing
+            "getUpdates" => {
+                if polled.fetch_add(1, Ordering::SeqCst) == 0 {
+                    ok(json!([update(
+                        10,
+                        json!({"id": -300, "type": "group", "title": "Ops"})
+                    )]))
+                } else {
+                    std::thread::sleep(Duration::from_millis(20));
+                    ok(json!([]))
+                }
+            }
+            _ => ok(json!(true)),
+        }
+    })
+    .await;
+    let origins = DirectOrigins {
+        telegram_api: api.origin.clone(),
+        ..DirectOrigins::default()
+    };
+    let (host, mut events, vault) = host(origins);
+    let peeks_of = |token: &str| peeks.lock().unwrap().get(token).copied().unwrap_or(0);
+    let place_ids = |probe: &Value| -> Vec<String> {
+        probe["places"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|place| place["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let tokens = DirectTokens {
+        bot_token: TELEGRAM_TOKEN.into(),
+        app_token: None,
+    };
+    vault.set("tg-team", &tokens).await.unwrap();
+    let opened = host
+        .call(
+            "messaging:conn.open",
+            json!({"connectionId": "tg-team", "platform": "telegram", "credentials": {"chatId": "-100", "chatTitle": "Team", "botUsername": "bot_4242"}}),
+        )
+        .await
+        .unwrap();
+    let handle = opened["handle"].as_u64().unwrap();
+    let identity = host
+        .call("messaging:conn.identify", json!({"handle": handle}))
+        .await
+        .unwrap();
+    host.call(
+        "messaging:conn.start",
+        json!({"handle": handle, "identity": identity}),
+    )
+    .await
+    .unwrap();
+    events.until(state_is(handle, "connected")).await;
+    assert!(common::wait_for(|| polls.load(Ordering::SeqCst) >= 3).await);
+
+    // While the connection polls: no getUpdates of the probe; the chats come from the poll.
+    let probe = host
+        .call(
+            "messaging:direct.probe",
+            json!({"platform": "telegram", "botToken": TELEGRAM_TOKEN}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        peeks_of(TELEGRAM_TOKEN),
+        0,
+        "the probe read the updates of a polled bot"
+    );
+    assert_eq!(place_ids(&probe), vec!["-300"]);
+    // A chat asked for is checked with getChat, which does not disturb the poll.
+    let asked = host
+        .call(
+            "messaging:direct.probe",
+            json!({"platform": "telegram", "botToken": TELEGRAM_TOKEN, "place": "-100"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asked["place"]["id"], "-100");
+    assert_eq!(place_ids(&asked), vec!["-300", "-100"]);
+    assert_eq!(peeks_of(TELEGRAM_TOKEN), 0);
+    // Another bot on the same Bot API is not polled here: its probe peeks.
+    let other = host
+        .call(
+            "messaging:direct.probe",
+            json!({"platform": "telegram", "botToken": OTHER_TOKEN}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(peeks_of(OTHER_TOKEN), 1);
+    assert_eq!(place_ids(&other), vec!["5"]);
+
+    // Once the connection stopped, the probe of the bot peeks again (the chats seen before stay listed).
+    host.call("messaging:conn.stop", json!({"handle": handle}))
+        .await
+        .unwrap();
+    let probe = host
+        .call(
+            "messaging:direct.probe",
+            json!({"platform": "telegram", "botToken": TELEGRAM_TOKEN}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(peeks_of(TELEGRAM_TOKEN), 1);
+    assert_eq!(place_ids(&probe), vec!["5", "-300"]);
+    assert!(
+        !events.states(handle).contains(&"error".to_string()),
+        "{:?}",
+        events.states(handle)
+    );
+    host.shutdown().await;
+}
+
+/// A Discord API with `total` servers in pages of `limit` from `after`. `page` decides about a request first (a 429,
+/// or a page that ignores `after`); `None` answers the page.
+fn discord_servers(
+    total: u64,
+    page: impl Fn(u64) -> Option<Reply> + Send + Sync + 'static,
+) -> impl Fn(&Request) -> Reply + Send + Sync + 'static {
+    move |request| {
+        let (path, query) = request
+            .path
+            .split_once('?')
+            .unwrap_or((request.path.as_str(), ""));
+        let param = |name: &str| {
+            query
+                .split('&')
+                .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+                .map(str::to_string)
+        };
+        match path {
+            "/users/@me" => {
+                Reply::json(200, json!({"id": "9", "username": "home_bot", "bot": true}))
+            }
+            "/oauth2/applications/@me" => Reply::json(200, json!({"id": "77"})),
+            "/users/@me/guilds" => {
+                let after: u64 = param("after").map_or(0, |v| v.parse().unwrap());
+                if let Some(reply) = page(after) {
+                    return reply;
+                }
+                let limit: usize = param("limit").unwrap().parse().unwrap();
+                let guilds: Vec<Value> = (1..=total)
+                    .filter(|id| *id > after)
+                    .take(limit)
+                    .map(|id| json!({"id": id.to_string(), "name": format!("server {id}")}))
+                    .collect();
+                Reply::json(200, json!(guilds))
+            }
+            _ => Reply::json(404, json!({"message": "Unknown"})),
+        }
+    }
+}
+
+fn guild_requests(mock: &Mock) -> Vec<String> {
+    mock.requests()
+        .into_iter()
+        .filter(|r| r.path.starts_with("/users/@me/guilds"))
+        .map(|r| r.path)
+        .collect()
+}
+
+/// The probe reads the servers of a bot page by page (`after=<last id>`), waits out a short rate limit of a page, and
+/// stops at the page with the server asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_discord_probe_reads_the_servers_page_by_page() {
+    let limited = Arc::new(AtomicUsize::new(0));
+    let once = Arc::clone(&limited);
+    let api = Mock::start(discord_servers(450, move |after| {
+        // the second page is rate limited once, for 50 ms
+        (after == 200 && once.fetch_add(1, Ordering::SeqCst) == 0).then(|| {
+            Reply::json(429, json!({"message": "You are being rate limited.", "retry_after": 0.05, "global": false}))
+        })
+    }))
+    .await;
+    let origins = DirectOrigins {
+        discord_api: api.origin.clone(),
+        ..DirectOrigins::default()
+    };
+    let tokens = DirectTokens {
+        bot_token: DISCORD_TOKEN.into(),
+        app_token: None,
+    };
+    let all = probe(Platform::Discord, &tokens, None, &origins)
+        .await
+        .unwrap();
+    let ids: Vec<String> = all.places.iter().map(|p| p.id.clone()).collect();
+    assert_eq!(ids, (1..=450).map(|id| id.to_string()).collect::<Vec<_>>());
+    assert_eq!(all.places[449].name, "server 450");
+    assert_eq!(
+        guild_requests(&api),
+        vec![
+            "/users/@me/guilds?limit=200",
+            "/users/@me/guilds?limit=200&after=200",
+            "/users/@me/guilds?limit=200&after=200",
+            "/users/@me/guilds?limit=200&after=400",
+        ]
+    );
+
+    // a server on the second page: two pages, not three
+    let read = guild_requests(&api).len();
+    let found = probe(Platform::Discord, &tokens, Some("230"), &origins)
+        .await
+        .unwrap();
+    assert_eq!(found.place.unwrap().name, "server 230");
+    assert_eq!(guild_requests(&api).len(), read + 2);
+    // a server the bot is not in: every page, then `not_in_place`
+    let read = guild_requests(&api).len();
+    let missing = probe(Platform::Discord, &tokens, Some("451"), &origins)
+        .await
+        .unwrap_err();
+    assert_eq!(missing.code, DirectErrorCode::NotInPlace);
+    assert_eq!(guild_requests(&api).len(), read + 3);
+    // an id that is no snowflake names no server: no page is read for it
+    let read = guild_requests(&api).len();
+    for odd in ["abc", "1/../2", ""] {
+        let error = probe(Platform::Discord, &tokens, Some(odd), &origins)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, DirectErrorCode::NotInPlace, "{odd:?}");
+    }
+    assert_eq!(guild_requests(&api).len(), read);
+}
+
+/// A list that does not move on (an `after` that is ignored) ends the reading; a long rate limit fails the probe as
+/// `rate_limited` at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_discord_probe_stops_on_a_page_that_does_not_move_on_and_on_a_long_rate_limit() {
+    let tokens = DirectTokens {
+        bot_token: DISCORD_TOKEN.into(),
+        app_token: None,
+    };
+    // every page is the first one
+    let stuck = Mock::start(discord_servers(500, |after| {
+        (after > 0).then(|| {
+            let first: Vec<Value> = (1..=200u64)
+                .map(|id| json!({"id": id.to_string(), "name": format!("server {id}")}))
+                .collect();
+            Reply::json(200, json!(first))
+        })
+    }))
+    .await;
+    let origins = DirectOrigins {
+        discord_api: stuck.origin.clone(),
+        ..DirectOrigins::default()
+    };
+    let read = probe(Platform::Discord, &tokens, None, &origins)
+        .await
+        .unwrap();
+    assert_eq!(read.places.len(), 200);
+    assert_eq!(guild_requests(&stuck).len(), 2);
+
+    let limited = Mock::start(discord_servers(500, |after| {
+        (after > 0).then(|| Reply::json(429, json!({"message": "You are being rate limited.", "retry_after": 60.0, "global": false})))
+    }))
+    .await;
+    let origins = DirectOrigins {
+        discord_api: limited.origin.clone(),
+        ..DirectOrigins::default()
+    };
+    let started = std::time::Instant::now();
+    let error = probe(Platform::Discord, &tokens, Some("300"), &origins)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, DirectErrorCode::RateLimited);
+    assert!(error.message.contains("60 seconds"), "{}", error.message);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(guild_requests(&limited).len(), 2);
 }

@@ -31,7 +31,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -102,6 +102,55 @@ struct Parts {
 
 /// A Telegram poll and the connections that read from it.
 type HubEntry = (Arc<TelegramHub>, HashSet<String>);
+/// The Telegram hubs of this process by Bot API origin and bot token (every driver's).
+type PollingHubs = HashMap<(String, String), Vec<Weak<TelegramHub>>>;
+
+/// Telegram lets one reader at a time wait in `getUpdates`: a new call ends the one that waits with 409 ("terminated
+/// by other getUpdates request"), which a running connection shows as `error`. So whatever asks about a bot (the
+/// probe) first looks here whether this process polls it.
+fn polling_hubs() -> &'static Mutex<PollingHubs> {
+    static HUBS: OnceLock<Mutex<PollingHubs>> = OnceLock::new();
+    HUBS.get_or_init(Mutex::default)
+}
+
+fn hub_key(origin: &str, token: &str) -> (String, String) {
+    (origin.trim_end_matches('/').to_string(), token.to_string())
+}
+
+fn register_hub(origin: &str, token: &str, hub: &Arc<TelegramHub>) {
+    let mut hubs = polling_hubs().lock().unwrap();
+    hubs.retain(|_, known| {
+        known.retain(|weak| weak.strong_count() > 0);
+        !known.is_empty()
+    });
+    hubs.entry(hub_key(origin, token))
+        .or_default()
+        .push(Arc::downgrade(hub));
+}
+
+/// While a connection of this process polls the bot (`origin`, `token`): the chats its poll saw, newest first, in
+/// place of a `getUpdates` of the caller. `None` while nothing here polls it.
+pub(crate) fn telegram_polled_chats(origin: &str, token: &str) -> Option<Vec<super::DirectPlace>> {
+    let hubs: Vec<Arc<TelegramHub>> = polling_hubs()
+        .lock()
+        .unwrap()
+        .get(&hub_key(origin, token))
+        .into_iter()
+        .flatten()
+        .filter_map(Weak::upgrade)
+        .collect();
+    let mut chats: Option<Vec<super::DirectPlace>> = None;
+    for hub in hubs.iter().filter(|hub| hub.polls()) {
+        let known = chats.get_or_insert_with(Vec::new);
+        for place in hub.seen.lock().unwrap().iter() {
+            if !known.iter().any(|p| p.id == place.id) {
+                known.push(place.clone());
+            }
+        }
+    }
+    chats
+}
+
 /// The transport and sink of one chat of a shared Telegram poll.
 type Route = (Arc<dyn MessagingTransport>, Arc<DirectSink>);
 
@@ -231,6 +280,7 @@ impl DirectDriver {
             token.to_string(),
             (Arc::clone(&hub), HashSet::from([connection_id.to_string()])),
         );
+        register_hub(&self.origins.telegram_api, token, &hub);
         hub
     }
 
@@ -318,6 +368,7 @@ impl MessagingDriver for DirectDriver {
                             api_origin: self.origins.slack_api.clone(),
                             retry_delay: self.options.retry_delay,
                             max_retry_delay: self.options.max_retry_delay,
+                            ..SocketModeOptions::default()
                         },
                     },
                 )
@@ -630,6 +681,11 @@ impl MessagingTransport for HubRouter {
 }
 
 impl TelegramHub {
+    /// Its long poll runs (a chat of it is attached).
+    fn polls(&self) -> bool {
+        self.runner.lock().unwrap().cancel.is_some()
+    }
+
     fn sinks(&self) -> Vec<Arc<DirectSink>> {
         self.routes
             .lock()

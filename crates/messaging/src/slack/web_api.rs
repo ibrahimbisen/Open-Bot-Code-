@@ -49,6 +49,22 @@ fn transport(error: HttpError) -> AdapterError {
     AdapterError::other(error.to_string())
 }
 
+/// The transport failure (`transport`) behind an error of this client: Slack was not reached, or did not answer in
+/// time (offline, DNS, a refused connection, a proxy, a timeout), so nothing is known about the token. `None` for an
+/// answer of Slack.
+pub fn transport_failure(error: &AdapterError) -> Option<HttpError> {
+    let AdapterError::Other(detail) = error else {
+        return None;
+    };
+    if *detail == HttpError::Timeout.to_string() {
+        return Some(HttpError::Timeout);
+    }
+    let prefix = HttpError::Transport(String::new()).to_string();
+    detail
+        .strip_prefix(&prefix)
+        .map(|cause| HttpError::Transport(cause.to_string()))
+}
+
 impl SlackWebApi {
     pub fn new(
         token: &str,
@@ -281,6 +297,28 @@ mod tests {
                 ("e".to_string(), r#"[{"id":"F1"}]"#.to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn transport_failures_are_told_apart_from_answers_of_slack() {
+        assert_eq!(
+            transport_failure(&transport(HttpError::Timeout)),
+            Some(HttpError::Timeout)
+        );
+        let refused = HttpError::Transport("io: Connection refused (os error 61)".into());
+        assert_eq!(
+            transport_failure(&transport(refused.clone())),
+            Some(refused)
+        );
+        for answered in [
+            slack_error("auth.test", "invalid_auth"),
+            slack_error("auth.test", "http_502"),
+            AdapterError::Connection(ConnectionState::InvalidToken),
+            AdapterError::other("the request timed out later"),
+            AdapterError::other("unreachable"),
+        ] {
+            assert_eq!(transport_failure(&answered), None, "{answered:?}");
+        }
     }
 
     #[test]

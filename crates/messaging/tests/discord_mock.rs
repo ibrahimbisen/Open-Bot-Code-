@@ -2,7 +2,7 @@
 mod common;
 
 use codebot_messaging::discord::adapter::DiscordAdapter;
-use codebot_messaging::discord::api::DiscordApi;
+use codebot_messaging::discord::api::{DiscordApi, DiscordApiRequest, DiscordUploadFile};
 use codebot_messaging::discord::gateway::{DiscordGateway, GatewayOptions};
 use codebot_messaging::discord::rest::DiscordRest;
 use codebot_messaging::types::*;
@@ -326,6 +326,295 @@ async fn private_replies_use_the_interaction_token_and_uploads_are_multipart() {
             && text.contains("file body")
             && text.contains("note.txt"),
         "{text}"
+    );
+}
+
+fn refused_as_invalid(result: AdapterResult<Value>, op: &str, what: &str) {
+    match result {
+        Err(AdapterError::Discord {
+            op: failed, code, ..
+        }) => {
+            assert_eq!(
+                (failed.as_str(), code.as_str()),
+                (op, "invalid_request"),
+                "{what}"
+            )
+        }
+        other => panic!("{what}: {other:?}"),
+    }
+}
+
+fn upload_file() -> Option<DiscordUploadFile> {
+    Some(DiscordUploadFile {
+        bytes: b"file body".to_vec(),
+        mime_type: "text/plain".into(),
+    })
+}
+
+/// The ids of every request are checked as the relay checks them (snowflakes: 1 to 20 ASCII digits), and so are
+/// reactions, page sizes and file names, before any request: an id can never add a `/`, `..` or a query to the route
+/// after the guild check of the channel. Every value that does go into a path is percent-encoded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn values_that_could_change_the_route_are_refused_before_any_request() {
+    let mock = Mock::start(discord_server).await;
+    let (_, rest) = adapter(&mock);
+    let ok = || "100".to_string();
+    let bad_ids = [
+        "",
+        "1/../../200",
+        "9?x=",
+        "9#f",
+        "..",
+        "-1",
+        "1 2",
+        "%39",
+        "+9",
+        "\u{0661}\u{0662}",
+        "123456789012345678901",
+    ];
+    for bad in bad_ids {
+        let b = || bad.to_string();
+        let requests = [
+            DiscordApiRequest::CreateMessage {
+                guild_id: b(),
+                channel_id: ok(),
+                content: "x".into(),
+                reply_to: None,
+                buttons: vec![],
+                embeds: None,
+            },
+            DiscordApiRequest::CreateMessage {
+                guild_id: "1".into(),
+                channel_id: b(),
+                content: "x".into(),
+                reply_to: None,
+                buttons: vec![],
+                embeds: None,
+            },
+            DiscordApiRequest::CreateMessage {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                content: "x".into(),
+                reply_to: Some(b()),
+                buttons: vec![],
+                embeds: None,
+            },
+            DiscordApiRequest::EditMessage {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                message_id: b(),
+                content: "x".into(),
+                buttons: vec![],
+            },
+            DiscordApiRequest::DeleteMessage {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                message_id: b(),
+            },
+            DiscordApiRequest::React {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                message_id: b(),
+                emoji: "\u{1F44D}".into(),
+                on: true,
+            },
+            DiscordApiRequest::React {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                message_id: b(),
+                emoji: "\u{1F44D}".into(),
+                on: false,
+            },
+            DiscordApiRequest::ListMessages {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                after: b(),
+                limit: 100,
+            },
+            DiscordApiRequest::Member {
+                guild_id: "1".into(),
+                user_id: b(),
+            },
+            DiscordApiRequest::Channel {
+                guild_id: "1".into(),
+                channel_id: b(),
+            },
+            DiscordApiRequest::ListChannels { guild_id: b() },
+            DiscordApiRequest::ListRoles { guild_id: b() },
+            DiscordApiRequest::InteractionReply {
+                guild_id: "1".into(),
+                interaction_id: b(),
+                content: "x".into(),
+            },
+            DiscordApiRequest::Upload {
+                guild_id: "1".into(),
+                channel_id: b(),
+                reply_to: None,
+                filename: "a.txt".into(),
+                content: None,
+            },
+            DiscordApiRequest::Upload {
+                guild_id: "1".into(),
+                channel_id: ok(),
+                reply_to: Some(b()),
+                filename: "a.txt".into(),
+                content: None,
+            },
+        ];
+        for request in requests {
+            let op = request.op();
+            let file = matches!(request, DiscordApiRequest::Upload { .. })
+                .then(upload_file)
+                .flatten();
+            refused_as_invalid(
+                rest.call(request, file).await,
+                op,
+                &format!("{op} with {bad:?}"),
+            );
+        }
+    }
+    let react = |emoji: &str| DiscordApiRequest::React {
+        guild_id: "1".into(),
+        channel_id: ok(),
+        message_id: "555".into(),
+        emoji: emoji.into(),
+        on: true,
+    };
+    let list = |limit: usize| DiscordApiRequest::ListMessages {
+        guild_id: "1".into(),
+        channel_id: ok(),
+        after: "0".into(),
+        limit,
+    };
+    let upload = |name: &str| DiscordApiRequest::Upload {
+        guild_id: "1".into(),
+        channel_id: ok(),
+        reply_to: None,
+        filename: name.into(),
+        content: None,
+    };
+    // the relay's rules: a reaction of 1 to 64 UTF-16 units, a page of 1 to 100, a file name of 1 to 200 characters
+    // without `/`, `\` or a control character; `.` and `..` would be dot segments of the route
+    let long_emoji = "\u{1F600}".repeat(33);
+    for emoji in ["", ".", "..", &"x".repeat(65), &long_emoji] {
+        refused_as_invalid(
+            rest.call(react(emoji), None).await,
+            "react",
+            &format!("emoji {emoji:?}"),
+        );
+    }
+    for limit in [0, 101] {
+        refused_as_invalid(
+            rest.call(list(limit), None).await,
+            "listMessages",
+            &format!("limit {limit}"),
+        );
+    }
+    let long_name = "n".repeat(201);
+    for name in [
+        "",
+        "a/b.txt",
+        "a\\b.txt",
+        "a\u{7}b.txt",
+        "a\nb.txt",
+        &long_name,
+    ] {
+        refused_as_invalid(
+            rest.call(upload(name), upload_file()).await,
+            "upload",
+            &format!("file name {name:?}"),
+        );
+    }
+    // a button click: the interaction id is a snowflake, the token is not empty and no dot segment
+    for (id, token) in [
+        ("9/../1", "itok"),
+        ("x", "itok"),
+        ("9", ""),
+        ("9", ".."),
+        ("9", "."),
+    ] {
+        match rest.acknowledge(id, token).await {
+            Err(AdapterError::Discord { op, code, .. }) => {
+                assert_eq!(
+                    (op.as_str(), code.as_str()),
+                    ("interactionAck", "invalid_request")
+                )
+            }
+            other => panic!("ack {id:?} {token:?}: {other:?}"),
+        }
+    }
+    rest.remember_interaction("8", "..");
+    refused_as_invalid(
+        rest.call(
+            DiscordApiRequest::InteractionReply {
+                guild_id: "1".into(),
+                interaction_id: "8".into(),
+                content: "x".into(),
+            },
+            None,
+        )
+        .await,
+        "interactionReply",
+        "a stored token that is a dot segment",
+    );
+    let unchecked = DiscordRest::new(&mock.origin, "tok", "");
+    unchecked.remember_interaction("9", "itok");
+    refused_as_invalid(
+        unchecked
+            .call(
+                DiscordApiRequest::InteractionReply {
+                    guild_id: "1".into(),
+                    interaction_id: "9".into(),
+                    content: "x".into(),
+                },
+                None,
+            )
+            .await,
+        "interactionReply",
+        "an application id that is no snowflake",
+    );
+    assert!(mock.requests().is_empty(), "{:#?}", mock.requests());
+
+    // the largest values the relay takes go through, and every path segment is percent-encoded
+    let widest = "\u{1F600}".repeat(32);
+    rest.call(react(&widest), None).await.unwrap();
+    rest.call(react("a/b?c"), None).await.unwrap();
+    rest.call(upload(&"n".repeat(200)), upload_file())
+        .await
+        .unwrap();
+    rest.call(upload("\u{540D}\u{524D}.txt"), upload_file())
+        .await
+        .unwrap();
+    rest.call(list(1), None).await.unwrap();
+    let _ = rest.acknowledge("9", "a/b?c#d").await;
+    rest.remember_interaction("7", "t/k");
+    let _ = rest
+        .call(
+            DiscordApiRequest::InteractionReply {
+                guild_id: "1".into(),
+                interaction_id: "7".into(),
+                content: "x".into(),
+            },
+            None,
+        )
+        .await;
+    let paths: Vec<String> = mock
+        .requests()
+        .into_iter()
+        .filter(|r| r.method != "GET")
+        .map(|r| format!("{} {}", r.method, r.path))
+        .collect();
+    let encoded_widest: String = widest.bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(
+        paths,
+        vec![
+            format!("PUT /channels/100/messages/555/reactions/{encoded_widest}/@me"),
+            "PUT /channels/100/messages/555/reactions/a%2Fb%3Fc/@me".to_string(),
+            "POST /channels/100/messages".to_string(),
+            "POST /channels/100/messages".to_string(),
+            "POST /interactions/9/a%2Fb%3Fc%23d/callback".to_string(),
+            "POST /webhooks/77/t%2Fk".to_string(),
+        ]
     );
 }
 

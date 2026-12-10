@@ -3,6 +3,8 @@
 //! [`DiscordRest`] answers the relay-style [`DiscordApiRequest`]s of the adapter with REST calls and normalizes
 //! the answers. Every call that names a channel first checks that the channel belongs to the connection's
 //! guild, because the relay did this for the shipped app: an agent must not post in a server it was not linked to.
+//! Before that, the ids of a request are checked as the relay checks them (snowflakes: digits only), so no id can
+//! change the REST route (`/`, `..`, `?`) after the channel check; the path segments are percent-encoded as well.
 use super::api::*;
 use super::normalize::{display_name, history_message};
 use crate::http::{
@@ -42,6 +44,105 @@ pub struct DiscordRest {
     http: HttpClient,
     verified: Mutex<Verified>,
     interactions: Mutex<VecDeque<(String, String)>>,
+}
+
+/// A Discord id as the relay takes it (`snowflakeSchema` of `remote/api/src/discord-api.ts`: 1 to 20 digits).
+pub fn is_snowflake(id: &str) -> bool {
+    (1..=20).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// The longest reaction the relay takes (`emoji: z.string().min(1).max(64)`, UTF-16 units).
+const EMOJI_LIMIT: usize = 64;
+/// The longest file name the relay takes (`filename: /^[^/\\\p{Cc}]{1,200}$/u`, characters).
+const FILENAME_LIMIT: usize = 200;
+
+/// A path segment of its own would be a dot segment, which a URL parser on the way may resolve (`..` drops the
+/// segment before it).
+fn dot_segment(text: &str) -> bool {
+    matches!(text, "." | "..")
+}
+
+/// The relay's check of a request (`discordApiRequestSchema` of `remote/api/src/discord-api.ts`) for what goes into
+/// the route or the form: `invalid_request` before any call when an id is not a snowflake, a reaction is empty, too
+/// long or a dot segment, a page size is out of range, or a file name is empty, too long or has `/`, `\` or a
+/// control character. The texts are checked by Discord itself.
+fn check_request(request: &DiscordApiRequest) -> AdapterResult<()> {
+    let ids: Vec<&String> = match request {
+        DiscordApiRequest::CreateMessage {
+            guild_id,
+            channel_id,
+            reply_to,
+            ..
+        }
+        | DiscordApiRequest::Upload {
+            guild_id,
+            channel_id,
+            reply_to,
+            ..
+        } => [guild_id, channel_id].into_iter().chain(reply_to).collect(),
+        DiscordApiRequest::EditMessage {
+            guild_id,
+            channel_id,
+            message_id,
+            ..
+        }
+        | DiscordApiRequest::DeleteMessage {
+            guild_id,
+            channel_id,
+            message_id,
+        }
+        | DiscordApiRequest::React {
+            guild_id,
+            channel_id,
+            message_id,
+            ..
+        } => vec![guild_id, channel_id, message_id],
+        DiscordApiRequest::ListMessages {
+            guild_id,
+            channel_id,
+            after,
+            ..
+        } => vec![guild_id, channel_id, after],
+        DiscordApiRequest::Member { guild_id, user_id } => vec![guild_id, user_id],
+        DiscordApiRequest::Channel {
+            guild_id,
+            channel_id,
+        } => vec![guild_id, channel_id],
+        DiscordApiRequest::ListChannels { guild_id }
+        | DiscordApiRequest::ListRoles { guild_id } => {
+            vec![guild_id]
+        }
+        DiscordApiRequest::InteractionReply {
+            guild_id,
+            interaction_id,
+            ..
+        } => vec![guild_id, interaction_id],
+    };
+    let fits = match request {
+        DiscordApiRequest::React { emoji, .. } => {
+            (1..=EMOJI_LIMIT).contains(&emoji.encode_utf16().count()) && !dot_segment(emoji)
+        }
+        DiscordApiRequest::ListMessages { limit, .. } => {
+            (1..=DISCORD_LIST_MESSAGES_LIMIT).contains(limit)
+        }
+        DiscordApiRequest::Upload { filename, .. } => {
+            (1..=FILENAME_LIMIT).contains(&filename.chars().count())
+                && !filename
+                    .chars()
+                    .any(|c| c == '/' || c == '\\' || c.is_control())
+        }
+        _ => true,
+    };
+    if fits && ids.into_iter().all(|id| is_snowflake(id)) {
+        Ok(())
+    } else {
+        Err(error(request.op(), "invalid_request"))
+    }
+}
+
+/// A path segment: percent-encoded, so a value can never add a `/`, `..` or a query to the route.
+fn segment(text: &str) -> String {
+    percent_encode(text)
 }
 
 fn percent_encode(text: &str) -> String {
@@ -114,10 +215,13 @@ impl DiscordRest {
 
     /// Answers a button click with "no visible change", so Discord does not show "interaction failed".
     pub async fn acknowledge(&self, id: &str, token: &str) -> AdapterResult<()> {
+        if !is_snowflake(id) || token.is_empty() || dot_segment(token) {
+            return Err(error("interactionAck", "invalid_request"));
+        }
         self.send(
             "interactionAck",
             Method::Post,
-            &format!("/interactions/{id}/{token}/callback"),
+            &format!("/interactions/{}/{}/callback", segment(id), segment(token)),
             HttpBody::Json(json!({"type": 6})),
             false,
         )
@@ -192,7 +296,9 @@ impl DiscordRest {
         if self.verified.lock().unwrap().0.contains(&key) {
             return Ok(());
         }
-        let channel = self.get(op, &format!("/channels/{channel_id}")).await?;
+        let channel = self
+            .get(op, &format!("/channels/{}", segment(channel_id)))
+            .await?;
         if channel.get("guild_id").and_then(Value::as_str) != Some(guild_id) {
             return Err(error(op, "forbidden"));
         }
@@ -210,7 +316,7 @@ impl DiscordRest {
     async fn list_channels(&self, guild_id: &str) -> AdapterResult<Value> {
         let op = "listChannels";
         let all = self
-            .get(op, &format!("/guilds/{guild_id}/channels"))
+            .get(op, &format!("/guilds/{}/channels", segment(guild_id)))
             .await?;
         let mut channels: Vec<&Value> = all
             .as_array()
@@ -225,7 +331,7 @@ impl DiscordRest {
             .collect();
         channels.sort_by_key(|c| c.get("position").and_then(Value::as_i64).unwrap_or(0));
         let active = self
-            .get(op, &format!("/guilds/{guild_id}/threads/active"))
+            .get(op, &format!("/guilds/{}/threads/active", segment(guild_id)))
             .await?;
         let mut threads: Vec<&Value> = active
             .get("threads")
@@ -307,7 +413,7 @@ impl DiscordRest {
             .send(
                 "upload",
                 Method::Post,
-                &format!("/channels/{channel_id}/messages"),
+                &format!("/channels/{}/messages", segment(channel_id)),
                 HttpBody::Bytes {
                     data: bytes,
                     content_type,
@@ -334,6 +440,7 @@ impl DiscordApi for DiscordRest {
         file: Option<DiscordUploadFile>,
     ) -> AdapterResult<Value> {
         let op = request.op();
+        check_request(&request)?;
         let guild_id = request.guild_id().to_string();
         match &request {
             DiscordApiRequest::CreateMessage {
@@ -361,7 +468,7 @@ impl DiscordApi for DiscordRest {
                     .send(
                         op,
                         Method::Post,
-                        &format!("/channels/{channel_id}/messages"),
+                        &format!("/channels/{}/messages", segment(channel_id)),
                         HttpBody::Json(body),
                         true,
                     )
@@ -380,7 +487,7 @@ impl DiscordApi for DiscordRest {
                 self.send(
                     op,
                     Method::Patch,
-                    &format!("/channels/{channel_id}/messages/{id}"),
+                    &format!("/channels/{}/messages/{}", segment(channel_id), segment(id)),
                     HttpBody::Json(body),
                     true,
                 )
@@ -396,7 +503,7 @@ impl DiscordApi for DiscordRest {
                 self.send(
                     op,
                     Method::Delete,
-                    &format!("/channels/{channel_id}/messages/{id}"),
+                    &format!("/channels/{}/messages/{}", segment(channel_id), segment(id)),
                     HttpBody::Empty,
                     true,
                 )
@@ -412,8 +519,10 @@ impl DiscordApi for DiscordRest {
             } => {
                 self.check_channel(op, &guild_id, channel_id).await?;
                 let path = format!(
-                    "/channels/{channel_id}/messages/{id}/reactions/{}/@me",
-                    percent_encode(emoji)
+                    "/channels/{}/messages/{}/reactions/{}/@me",
+                    segment(channel_id),
+                    segment(id),
+                    segment(emoji)
                 );
                 let method = if *on { Method::Put } else { Method::Delete };
                 self.send(op, method, &path, HttpBody::Empty, true).await?;
@@ -428,7 +537,8 @@ impl DiscordApi for DiscordRest {
                 self.check_channel(op, &guild_id, channel_id).await?;
                 let limit = (*limit).clamp(1, DISCORD_LIST_MESSAGES_LIMIT);
                 let path = format!(
-                    "/channels/{channel_id}/messages?after={}&limit={limit}",
+                    "/channels/{}/messages?after={}&limit={limit}",
+                    segment(channel_id),
                     percent_encode(after)
                 );
                 let answer = self.get(op, &path).await?;
@@ -444,22 +554,33 @@ impl DiscordApi for DiscordRest {
             }
             DiscordApiRequest::Member { user_id, .. } => {
                 let member = self
-                    .get(op, &format!("/guilds/{guild_id}/members/{user_id}"))
+                    .get(
+                        op,
+                        &format!(
+                            "/guilds/{}/members/{}",
+                            segment(&guild_id),
+                            segment(user_id)
+                        ),
+                    )
                     .await;
                 let (author, member) = match member {
                     Ok(member) => (
                         member.get("user").cloned().unwrap_or(Value::Null),
                         Some(member),
                     ),
-                    Err(AdapterError::Discord { code, .. }) if code == "not_found" => {
-                        (self.get(op, &format!("/users/{user_id}")).await?, None)
-                    }
+                    Err(AdapterError::Discord { code, .. }) if code == "not_found" => (
+                        self.get(op, &format!("/users/{}", segment(user_id)))
+                            .await?,
+                        None,
+                    ),
                     Err(other) => return Err(other),
                 };
                 Ok(json!({"name": display_name(&author, member.as_ref())}))
             }
             DiscordApiRequest::Channel { channel_id, .. } => {
-                let channel = self.get(op, &format!("/channels/{channel_id}")).await?;
+                let channel = self
+                    .get(op, &format!("/channels/{}", segment(channel_id)))
+                    .await?;
                 if channel.get("guild_id").and_then(Value::as_str) != Some(guild_id.as_str()) {
                     return Err(error(op, "forbidden"));
                 }
@@ -470,7 +591,9 @@ impl DiscordApi for DiscordRest {
             }
             DiscordApiRequest::ListChannels { .. } => self.list_channels(&guild_id).await,
             DiscordApiRequest::ListRoles { .. } => {
-                let roles = self.get(op, &format!("/guilds/{guild_id}/roles")).await?;
+                let roles = self
+                    .get(op, &format!("/guilds/{}/roles", segment(&guild_id)))
+                    .await?;
                 let mut roles: Vec<&Value> = roles
                     .as_array()
                     .into_iter()
@@ -499,7 +622,14 @@ impl DiscordApi for DiscordRest {
                 let token = self
                     .interaction_token(interaction_id)
                     .ok_or_else(|| error(op, "not_found"))?;
-                let path = format!("/webhooks/{}/{token}", self.application_id);
+                if !is_snowflake(&self.application_id) || token.is_empty() || dot_segment(&token) {
+                    return Err(error(op, "invalid_request"));
+                }
+                let path = format!(
+                    "/webhooks/{}/{}",
+                    segment(&self.application_id),
+                    segment(&token)
+                );
                 let body =
                     json!({"content": content, "flags": 64, "allowed_mentions": {"parse": []}});
                 self.send(op, Method::Post, &path, HttpBody::Json(body), false)

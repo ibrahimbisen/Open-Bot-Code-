@@ -32,7 +32,6 @@ fn ok(extra: Value) -> Option<Reply> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "QA bug #1"]
 async fn a_probe_while_offline_says_unreachable_not_that_the_token_was_refused() {
     let origins = DirectOrigins {
         slack_api: format!("http://127.0.0.1:{}", free_port()),
@@ -235,6 +234,7 @@ async fn socket_mode_reconnects_after_disconnect_and_stops_when_the_app_token_is
             api_origin: api.origin.clone(),
             retry_delay: Duration::from_millis(20),
             max_retry_delay: Duration::from_millis(100),
+            ..SocketModeOptions::default()
         },
     );
     let ended = tokio::time::timeout(Duration::from_secs(10), client.run(CancellationToken::new()))
@@ -252,9 +252,8 @@ async fn socket_mode_reconnects_after_disconnect_and_stops_when_the_app_token_is
 /// The network under a Socket Mode connection goes away without a FIN (laptop sleep, NAT timeout, Wi-Fi switch):
 /// the server sends nothing more and answers no ping. Slack pings its clients every few seconds; a client that
 /// hears nothing for a minute must open a new connection, or the connection shows `connected` and loses every
-/// event. Takes about 70 s, so it is ignored by default anyway.
+/// event. With the default timings (a ping after 30 s, 10 s for its pong) this takes about 40 s.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "QA bug #5"]
 async fn socket_mode_replaces_a_connection_that_went_silent() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let ws_url = format!("ws://{}", listener.local_addr().unwrap());
@@ -289,6 +288,7 @@ async fn socket_mode_replaces_a_connection_that_went_silent() {
             api_origin: api.origin.clone(),
             retry_delay: Duration::from_millis(20),
             max_retry_delay: Duration::from_millis(100),
+            ..SocketModeOptions::default()
         },
     );
     let cancel = CancellationToken::new();

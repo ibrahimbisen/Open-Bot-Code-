@@ -823,7 +823,8 @@ impl MessagingHost {
                 let mut found = probe(platform, &tokens, place.as_deref(), &self.origins)
                     .await
                     .map_err(direct_failed)?;
-                // While a connection of this bot polls, getUpdates is busy: its router saw the chats instead.
+                // The chats this host's connections of the bot saw, also when its poll does not run now (the
+                // probe takes them while it runs, and then calls no getUpdates).
                 if platform == Platform::Telegram
                     && let Some(seen) = self
                         .driver(platform)?

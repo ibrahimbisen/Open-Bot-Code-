@@ -1,6 +1,7 @@
 //! The Slack adapter, events transport and Socket Mode client against local mock servers.
 mod common;
 
+use codebot_messaging::backoff::ClientEnd;
 use codebot_messaging::ingress::{Ingress, LocalIngress};
 use codebot_messaging::slack::adapter::SlackAdapter;
 use codebot_messaging::slack::socket_mode::{SlackSocketMode, SocketModeOptions};
@@ -12,6 +13,7 @@ use common::{Mock, RecordingSink, Reply, Request, wait_for};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -692,4 +694,140 @@ async fn socket_mode_acknowledges_envelopes_and_delivers_events() {
     )
     .await
     .expect("returns by itself");
+}
+
+/// A transport that drops what it gets.
+struct Dropped;
+
+#[async_trait::async_trait]
+impl MessagingTransport for Dropped {
+    fn start(&self, _sink: Arc<dyn TransportSink>) {}
+    async fn stop(&self) {}
+    async fn deliver(&self, _delivery: IngressDelivery) -> IngressAnswer {
+        IngressAnswer::OK
+    }
+}
+
+/// A Socket Mode connection is pinged; one whose pong does not come in time (a half-open link after sleep or a
+/// network change: nothing comes in and nothing goes out, and no close either) is replaced by a new connection,
+/// while one that answers is kept. As the app's relay socket (`signal-ingress.ts`), with short timings here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn socket_mode_replaces_a_connection_whose_pong_does_not_come() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ws_url = format!("ws://{}", listener.local_addr().unwrap());
+    let opens = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&opens);
+    let api = Mock::start(move |request| match request.path.as_str() {
+        "/api/apps.connections.open" => {
+            counted.fetch_add(1, Ordering::SeqCst);
+            ok(json!({"url": ws_url}))
+        }
+        _ => failed("unknown"),
+    })
+    .await;
+    // The opens when the first connection had answered three pings; the pings the second one answered.
+    let opens_while_answered = Arc::new(AtomicUsize::new(usize::MAX));
+    let second_pings = Arc::new(AtomicUsize::new(0));
+    let (seen_opens, answered, pings) = (
+        Arc::clone(&opens),
+        Arc::clone(&opens_while_answered),
+        Arc::clone(&second_pings),
+    );
+    let server = tokio::spawn(async move {
+        let mut silent = Vec::new();
+        for connection in 0..2 {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+            socket
+                .send(Message::text(json!({"type": "hello"}).to_string()))
+                .await
+                .unwrap();
+            if connection == 0 {
+                let mut answered_pings = 0;
+                while answered_pings < 3 {
+                    match socket.next().await {
+                        Some(Ok(Message::Ping(payload))) => {
+                            answered_pings += 1;
+                            socket.send(Message::Pong(payload)).await.unwrap();
+                        }
+                        Some(Ok(_)) => {}
+                        other => panic!("the first connection ended while it answered: {other:?}"),
+                    }
+                }
+                answered.store(seen_opens.load(Ordering::SeqCst), Ordering::SeqCst);
+                // silent from now on: never read, never write, keep the TCP connection open
+                silent.push(socket);
+            } else {
+                let pings = Arc::clone(&pings);
+                tokio::spawn(async move {
+                    while let Some(Ok(frame)) = socket.next().await {
+                        if let Message::Ping(payload) = frame {
+                            pings.fetch_add(1, Ordering::SeqCst);
+                            if socket.send(Message::Pong(payload)).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        silent
+    });
+    let states: Arc<Mutex<Vec<IngressState>>> = Arc::default();
+    let log = Arc::clone(&states);
+    let client = SlackSocketMode::new(
+        "xapp-1",
+        Arc::new(Dropped),
+        Arc::new(move |state| log.lock().unwrap().push(state)),
+        SocketModeOptions {
+            api_origin: api.origin.clone(),
+            retry_delay: Duration::from_millis(20),
+            max_retry_delay: Duration::from_millis(100),
+            ping_interval: Duration::from_millis(100),
+            pong_timeout: Duration::from_millis(150),
+        },
+    );
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let run = tokio::spawn(async move { client.run(cancel).await });
+    assert!(
+        wait_for(|| opens.load(Ordering::SeqCst) >= 2).await,
+        "a connection without pongs was kept"
+    );
+    assert_eq!(
+        opens_while_answered.load(Ordering::SeqCst),
+        1,
+        "a connection that answered its pings was replaced"
+    );
+    // The new connection answers: it is kept over several pings.
+    assert!(wait_for(|| second_pings.load(Ordering::SeqCst) >= 4).await);
+    assert_eq!(opens.load(Ordering::SeqCst), 2);
+    stop.cancel();
+    let ended = tokio::time::timeout(Duration::from_secs(5), run)
+        .await
+        .expect("the client stops when cancelled")
+        .unwrap();
+    assert_eq!(ended, ClientEnd::Cancelled);
+    server.abort();
+    assert_eq!(
+        states.lock().unwrap().clone(),
+        vec![
+            IngressState::Connecting,
+            IngressState::Online,
+            IngressState::Unavailable,
+            IngressState::Connecting,
+            IngressState::Online,
+            IngressState::Unavailable,
+        ]
+    );
+}
+
+/// The default timings are the relay socket's: a ping every 30 s, 10 s for its pong.
+#[test]
+fn socket_mode_pings_as_the_relay_socket_does() {
+    let options = SocketModeOptions::default();
+    assert_eq!(
+        (options.ping_interval, options.pong_timeout),
+        (Duration::from_secs(30), Duration::from_secs(10))
+    );
 }

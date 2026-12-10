@@ -127,7 +127,6 @@ async fn long_answers_are_split_under_2000_units_in_order_and_a_failed_edit_is_r
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "QA bug #2"]
 async fn ids_that_are_not_snowflakes_never_reach_the_rest_path() {
     let mock = AsyncMock::start(handler(|request| async move {
         let path = request.path.clone();
@@ -160,7 +159,6 @@ async fn ids_that_are_not_snowflakes_never_reach_the_rest_path() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "QA bug #4"]
 async fn the_probe_finds_a_server_after_the_first_200() {
     let mock = AsyncMock::start(handler(|request| async move {
         let (path, query) = request.path.split_once('?').unwrap_or((request.path.as_str(), ""));

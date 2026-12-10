@@ -403,7 +403,6 @@ fn one_reader_bot_api(conflicts: Arc<AtomicUsize>) -> qa_support::Handler {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "QA bug #3"]
 async fn probing_a_bot_that_already_polls_does_not_break_its_connections() {
     let conflicts = Arc::new(AtomicUsize::new(0));
     let mock = AsyncMock::start(one_reader_bot_api(Arc::clone(&conflicts))).await;

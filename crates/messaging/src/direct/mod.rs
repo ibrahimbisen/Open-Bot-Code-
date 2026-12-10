@@ -11,6 +11,7 @@ use crate::http::{HttpBody, HttpClient, HttpError, HttpRequest, Method};
 use crate::types::{AdapterError, ConnectionIdentity, MessagingAdapter, Platform};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,6 +19,14 @@ pub mod driver;
 pub mod vault;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Discord lists the servers of a bot in pages of at most 200 (`/users/@me/guilds?limit=200`, then `after=<last id>`).
+const DISCORD_GUILD_PAGE: usize = 200;
+/// The most pages the probe reads: 10 000 servers. (A bot that Discord has not verified is in 100 at most.)
+const DISCORD_GUILD_PAGES: usize = 50;
+/// A page that gets a 429 waits this long at most for Discord, three times per page; a longer wait fails as
+/// `rate_limited`.
+const DISCORD_PAGE_WAIT: Duration = Duration::from_secs(10);
+const DISCORD_PAGE_RETRIES: usize = 3;
 
 /// Where the direct clients connect. Production values by default; the tests point them at local mock servers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,7 +206,8 @@ pub struct DirectProbe {
     pub bot_user_id: String,
     pub bot_name: String,
     pub app_id: String,
-    /// The places the bot can work in. For Slack this is the one workspace of the token.
+    /// The places the bot can work in. For Slack this is the one workspace of the token. Discord: the servers of the
+    /// bot (up to 10 000; with a server asked for, the pages up to the one that has it).
     pub places: Vec<DirectPlace>,
     /// The place that was asked for (Discord server or Telegram chat), when one was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -279,15 +289,21 @@ async fn slack_identity(
             DirectErrorCode::InvalidToken,
             "Slack refused the bot token.",
         ),
-        AdapterError::Other(detail)
-            if detail.contains("unreachable") || detail.contains("timeout") =>
-        {
-            DirectError::new(DirectErrorCode::Unreachable, "Slack could not be reached.")
-        }
-        other => DirectError::new(
-            DirectErrorCode::PlatformError,
-            format!("Slack did not accept the bot token: {other}"),
-        ),
+        // Slack was not reached: the token may be fine (Telegram and Discord answer the same).
+        other => match crate::slack::web_api::transport_failure(&other) {
+            Some(failure) => http_failure("Slack", failure),
+            // An HTTP failure without an answer of Slack's API (a 5xx page, a proxy) says nothing about the token.
+            None if matches!(&other, AdapterError::Slack { code, .. } if code.starts_with("http_")) => {
+                DirectError::new(
+                    DirectErrorCode::PlatformError,
+                    format!("Slack did not answer the check: {other}"),
+                )
+            }
+            None => DirectError::new(
+                DirectErrorCode::PlatformError,
+                format!("Slack did not accept the bot token: {other}"),
+            ),
+        },
     })
 }
 
@@ -318,7 +334,16 @@ async fn probe_slack(
         .map_err(|e| http_failure("Slack", e))?;
     let payload = response.json().unwrap_or(Value::Null);
     if payload["ok"].as_bool() != Some(true) {
-        let code = payload["error"].as_str().unwrap_or("no_answer");
+        let Some(code) = payload["error"].as_str() else {
+            // No answer of Slack's API (a 5xx page, a proxy): nothing is known about the app token or Socket Mode.
+            return Err(DirectError::new(
+                DirectErrorCode::PlatformError,
+                format!(
+                    "Slack did not answer the Socket Mode check (HTTP {}).",
+                    response.status
+                ),
+            ));
+        };
         return Err(match code {
             "invalid_auth" | "not_authed" | "token_revoked" | "account_inactive"
             | "invalid_token" => DirectError::new(
@@ -360,6 +385,17 @@ async fn discord_get(
     token: &str,
     path: &str,
 ) -> Result<(u16, Value), DirectError> {
+    let (status, body) = discord_answer(http, origins, token, path).await?;
+    discord_checked(status, body)
+}
+
+/// A GET of the Discord API: its status and JSON body (`null` when it has none).
+async fn discord_answer(
+    http: &HttpClient,
+    origins: &DirectOrigins,
+    token: &str,
+    path: &str,
+) -> Result<(u16, Value), DirectError> {
     let request = HttpRequest::new(
         Method::Get,
         format!("{}{path}", origins.discord_api.trim_end_matches('/')),
@@ -370,9 +406,20 @@ async fn discord_get(
         .send(request)
         .await
         .map_err(|e| http_failure("Discord", e))?;
-    let body = response.json().unwrap_or(Value::Null);
-    match response.status {
-        200..=299 => Ok((response.status, body)),
+    Ok((response.status, response.json().unwrap_or(Value::Null)))
+}
+
+/// The seconds a 429 of Discord asks to wait (`retry_after`, 1 when it is missing).
+fn discord_retry_after(body: &Value) -> f64 {
+    body["retry_after"]
+        .as_f64()
+        .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+        .unwrap_or(1.0)
+}
+
+fn discord_checked(status: u16, body: Value) -> Result<(u16, Value), DirectError> {
+    match status {
+        200..=299 => Ok((status, body)),
         401 => Err(DirectError::new(
             DirectErrorCode::InvalidToken,
             "Discord refused the bot token.",
@@ -381,7 +428,7 @@ async fn discord_get(
             DirectErrorCode::RateLimited,
             format!(
                 "Discord asked to wait {} seconds.",
-                body["retry_after"].as_f64().unwrap_or(1.0).ceil()
+                discord_retry_after(&body).ceil()
             ),
         )),
         status => Ok((status, body)),
@@ -412,33 +459,26 @@ async fn probe_discord(
     } else {
         bot_user_id.clone()
     };
-    let (status, guilds) = discord_get(http, origins, token, "/users/@me/guilds?limit=200").await?;
-    if status >= 300 {
-        return Err(DirectError::new(
-            DirectErrorCode::PlatformError,
-            format!("Discord did not list the servers of the bot (HTTP {status})."),
-        ));
+    let not_in_place = || {
+        DirectError::new(
+            DirectErrorCode::NotInPlace,
+            "The bot is not in that Discord server. Invite it with the OAuth2 URL of the application first.",
+        )
+    };
+    // A server id is a snowflake: another value names no server, and the pages need not be read for it.
+    if place.is_some_and(|id| !crate::discord::rest::is_snowflake(id)) {
+        return Err(not_in_place());
     }
-    let places: Vec<DirectPlace> = guilds
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|guild| {
-            Some(DirectPlace {
-                id: guild["id"].as_str()?.to_string(),
-                name: guild["name"].as_str().unwrap_or("").to_string(),
-                kind: "server".into(),
-            })
-        })
-        .collect();
+    let places = discord_guilds(http, origins, token, place).await?;
     let place = match place {
         None => None,
-        Some(id) => Some(places.iter().find(|p| p.id == id).cloned().ok_or_else(|| {
-            DirectError::new(
-                DirectErrorCode::NotInPlace,
-                "The bot is not in that Discord server. Invite it with the OAuth2 URL of the application first.",
-            )
-        })?),
+        Some(id) => Some(
+            places
+                .iter()
+                .find(|p| p.id == id)
+                .cloned()
+                .ok_or_else(not_in_place)?,
+        ),
     };
     Ok(DirectProbe {
         platform: Platform::Discord,
@@ -450,6 +490,69 @@ async fn probe_discord(
         missing_scopes: Vec::new(),
         webhook_set: false,
     })
+}
+
+/// The servers of the bot, page by page. With `wanted`, the reading stops at the page that has it.
+async fn discord_guilds(
+    http: &HttpClient,
+    origins: &DirectOrigins,
+    token: &str,
+    wanted: Option<&str>,
+) -> Result<Vec<DirectPlace>, DirectError> {
+    let mut places: Vec<DirectPlace> = Vec::new();
+    let mut known: HashSet<String> = HashSet::new();
+    let mut after: Option<u64> = None;
+    for _ in 0..DISCORD_GUILD_PAGES {
+        let path = match after {
+            Some(id) => format!("/users/@me/guilds?limit={DISCORD_GUILD_PAGE}&after={id}"),
+            None => format!("/users/@me/guilds?limit={DISCORD_GUILD_PAGE}"),
+        };
+        let mut retries = 0;
+        let (status, guilds) = loop {
+            let (status, body) = discord_answer(http, origins, token, &path).await?;
+            // A short wait of the route's limit is waited out: a bot in many servers reads many pages in a row.
+            let wait = Duration::from_secs_f64(discord_retry_after(&body).min(3_600.0));
+            if status == 429 && retries < DISCORD_PAGE_RETRIES && wait <= DISCORD_PAGE_WAIT {
+                retries += 1;
+                tokio::time::sleep(wait).await;
+                continue;
+            }
+            break discord_checked(status, body)?;
+        };
+        if status >= 300 {
+            return Err(DirectError::new(
+                DirectErrorCode::PlatformError,
+                format!("Discord did not list the servers of the bot (HTTP {status})."),
+            ));
+        }
+        let page = guilds.as_array().map(Vec::as_slice).unwrap_or_default();
+        for guild in page {
+            if let Some(id) = guild["id"].as_str()
+                && known.insert(id.to_string())
+            {
+                places.push(DirectPlace {
+                    id: id.to_string(),
+                    name: guild["name"].as_str().unwrap_or("").to_string(),
+                    kind: "server".into(),
+                });
+            }
+        }
+        // The next page starts after the highest id of this one (Discord sorts by id).
+        let last = page
+            .iter()
+            .filter_map(|guild| guild["id"].as_str()?.parse::<u64>().ok())
+            .max();
+        let found = wanted.is_some_and(|id| known.contains(id));
+        match last {
+            Some(last)
+                if page.len() >= DISCORD_GUILD_PAGE && !found && after.is_none_or(|a| last > a) =>
+            {
+                after = Some(last);
+            }
+            _ => break,
+        }
+    }
+    Ok(places)
 }
 
 async fn telegram_call(
@@ -555,9 +658,13 @@ async fn probe_telegram(
         .and_then(|w| w["url"].as_str())
         .is_some_and(|url| !url.is_empty());
     // The chats that wrote to the bot lately. getUpdates without an offset confirms nothing, so the
-    // connection still gets these updates. It fails with 409 while a webhook is set or another program polls.
+    // connection still gets these updates. It fails with 409 while a webhook is set or another program polls. While
+    // a connection of this process polls the bot, a getUpdates here would end its long poll (Telegram allows one
+    // reader, and the running connection would show `error`): its poll saw the chats instead.
     let mut places: Vec<DirectPlace> = Vec::new();
-    if !webhook_set
+    if let Some(seen) = driver::telegram_polled_chats(&origins.telegram_api, token) {
+        places = seen;
+    } else if !webhook_set
         && let Ok(Value::Array(updates)) = telegram_call(
             http,
             origins,
