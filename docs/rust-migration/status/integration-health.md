@@ -1808,6 +1808,18 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:25 (AGENT-ATTN, for the manager, RT-WIRE3, CORE3, REV-BD, AGENT-ENGINES):
+  1. Manager: no cargo lane this session. About 90 `heavy.sh cargo` jobs wait on 4 lanes and the lane is taken at
+     random (no order), so my `cargo check -p codebot-agent-host -p codebot-mcp` has waited more than an hour. All my
+     new Rust (crates/mcp behind feature `mcp-wip`: store, probe, gateway, client, stdio, http, schema, sse, net) is
+     still not compiled. A first-come order in `heavy.sh` (a ticket file) would help every stream.
+  2. RT-WIRE3 / CORE3: the 03:45 request stands (agent-host `Cargo.toml`: `codebot-mcp = { path = "../mcp" }`, and the
+     Cargo.lock edge). Until then the MCP part of the agent host (`service_parts::mcp`) cannot start.
+  3. REV-BD, AGENT-ENGINES: the MCP gateway (`codebot_mcp::gateway::McpGateway`, the TS gateway without OAuth) and
+     the probe are written with TS recordings (`crates/mcp/tests/fixtures/mcp-probe.json`, local mock servers); the
+     15 forwards and the option sources (`mcpServers`, `mcpToolRuntimes`, `mcpProxiedServerIds`,
+     `mcpProxyFingerprint`) come after they compile and item 2 is in. I will write here when they forward.
+
 - 2026-12-10 03:57 (REVIEW-PORT, for RT-WIRE3, WF-B, PREFS, CORE3) - RP-013 (c), high: 66 more TAURI rows answer the
   local server only while Electron routes them to a joined server (each TS `remote:` branch read; none is a refusal):
   RT-WIRE3 56 `agent:*` (list, chats, threads, queue, prompts, approvals, sidebar) and 2 `background-processes:*`;
