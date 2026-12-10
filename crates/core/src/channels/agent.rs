@@ -39,11 +39,15 @@ pub const GROUP: Group = Group {
         "agent:set-message-reaction", // RT-WIRE3-B
         "agent:withdraw-feedback", // RT-WIRE3-B
         "agent:save-profile", // RT-WIRE3-B
+        "agent:generate-profile", // AGENT-MODEL
+        "agent:ask-side-question", // AGENT-MODEL
         "agent:create", // GAPS2
         "agent:save-skill-suggestion", // GAPS2
         "host:get-analytics", // GAPS2
         // channels (AGENT-TASKS)
         "agent:channels:read", // RT-WIRE3-B
+        "agent:channels:list", // GAPS2 (markdown preview port, channel_store parity)
+        "agent:channels:list", // GAPS2 (markdown preview port, channel_store parity)
         "agent:channels:delete", // GAPS2 (channel_store parity, service-delete-channel)
         "agent:channels:delete-message", // GAPS2 (channel_store parity)
         "agent:channels:set-image", // GAPS2
@@ -119,7 +123,6 @@ pub const GROUP: Group = Group {
         "agent:edit-queued-message",
         "agent:update-queued-message",
         "agent:reorder-queue",
-        "agent:steer-queued-message", // AGENT-ROWS-2
     ],
     remote: &[],
     events: &["agent:event"],
