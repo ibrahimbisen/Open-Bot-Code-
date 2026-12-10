@@ -6,8 +6,16 @@ switched TypeScript callers ask Rust first and use their own code when Rust cann
 
 Update 2026-12-10 (CATALOG, new Mac): the Tauri `skills` group (15) now uses this crate's skill code from
 `crates/app-catalog/src/skills/` (`inspect_archive`, `FolderProvider`, `locale_compare`); nothing in `crates/catalog`
-changed. Still not switched: `createPluginAppConfig` (renderer), `validate_catalog` (build script), the contract
-validator. Details, tests and next steps: `catalog-app.md`.
+changed. The three TS pieces that are not switched need no Rust port (checked 2026-12-10):
+- `createPluginAppConfig` (`marketplace-plugin-catalog.ts`) is renderer code: it runs in the web view, which stays
+  TypeScript in the Tauri app. No Node.
+- `validate_catalog` is used only by the build script `scripts/build-plugin-catalog.ts`
+  (`marketplace:build:plugins`): dev/build time, not in the app.
+- The contract validator `isReleasedRoutineSchedule` runs at runtime, but only in TS code that other streams port:
+  the team-api routes (`route-agent-routines.ts`, `route-routine-run-place.ts`, `route-routine-flows.ts`; SRV2/SRV3)
+  and `src/backend/channel-management.ts`. The Rust check exists: `codebot_catalog::agents::is_released_routine_schedule`
+  (also `codebot_team::conversation::released_schedule`); the Rust ports of those routes call it.
+Details, tests and next steps: `catalog-app.md`.
 
 State (2026-12-09 21:00): the crate compiles and clippy is clean for it (`--all-targets`). `cargo test -p
 codebot-catalog`: behavior 17, conformance 2 (256 fixtures), ports 11, sidecar_signals 2 (added by the bridge stream).

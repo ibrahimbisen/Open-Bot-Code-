@@ -106,7 +106,9 @@ function referenceOf(error: unknown): string | null {
 }
 
 function plain(value: unknown): Json {
-  return value === undefined ? null : (JSON.parse(JSON.stringify(value)) as Json);
+  if (value === undefined) return null;
+  const parsed: Json = JSON.parse(JSON.stringify(value));
+  return parsed;
 }
 
 async function until(check: () => boolean, label: string): Promise<void> {
@@ -238,17 +240,28 @@ const local = (payload?: Json): Json =>
   payload === undefined ? { serverId: "local" } : { serverId: "local", payload };
 const idOf = (outcome: Outcome): string => {
   if (!("result" in outcome)) throw new Error(`The step failed: ${JSON.stringify(outcome)}`);
-  const id = (outcome.result as { id?: unknown }).id;
+  const id = recordOf(outcome.result).id;
   if (typeof id !== "string") throw new Error(`No id: ${JSON.stringify(outcome)}`);
   return id;
 };
 const resultOf = (outcome: Outcome): Record<string, Json> => {
   if (!("result" in outcome)) throw new Error(`The step failed: ${JSON.stringify(outcome)}`);
-  return outcome.result as Record<string, Json>;
+  return recordOf(outcome.result);
 };
 
+/** The fields of an object answer (none for any other answer). */
+function recordOf(value: Json | undefined): { [key: string]: Json } {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+/** The `id` of each object in a list answer. */
+function idsOf(value: Json | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => recordOf(item).id).filter((id): id is string => typeof id === "string");
+}
+
 /** The answers of the fake remote server (`crm-server`), by route. */
-const remoteAnswers: Record<string, unknown> = {
+const remoteAnswers: { [route: string]: Json } = {
   "/v1/crm/overview": { statuses: [], tags: [], privateFields: [], agentIds: [], proposals: [], sources: [] },
   "/v1/crm/settings": { enabled: true },
   "/v1/crm/set-settings": { enabled: "yes" },
@@ -408,7 +421,7 @@ async function records(run: Run): Promise<void> {
   await run("crm:apply", local({ kind: "plan-end", planId: monthly, endsOn: "2025-12-31" }));
   await run("crm:apply", local({ kind: "plan-end", planId: monthly, endsOn: "2026-09-30" }));
   const open = resultOf(await run("crm:payments", local({ state: "open", customerId: acme })));
-  const openIds = (open.payments as { id: string }[]).map((payment) => payment.id);
+  const openIds = idsOf(open.payments);
   await run("crm:payments", local({ state: "open" }));
   const manual = idOf(
     await run(
@@ -513,15 +526,15 @@ async function pages(run: Run): Promise<void> {
     );
   }
   const first = resultOf(await run("crm:payments", local({ state: "open" })));
-  await run("crm:payments", local({ state: "open", after: first.next as string }));
+  await run("crm:payments", local({ state: "open", after: first.next ?? null }));
   await run("crm:payments", local({ state: "open", after: "bm90IGEgY3Vyc29y" }));
-  const ids = ((first.payments as { id: string }[]) ?? []).map((payment) => payment.id);
+  const ids = idsOf(first.payments);
   await run(
     "crm:apply",
     local({ kind: "payment-paid", paymentIds: ids.slice(0, 500), paidAt: "2026-06-01T10:00:00Z" }),
   );
   const paid = resultOf(await run("crm:payments", local({ state: "paid", customerId: customer })));
-  await run("crm:payments", local({ state: "paid", customerId: customer, after: paid.next as string }));
+  await run("crm:payments", local({ state: "paid", customerId: customer, after: paid.next ?? null }));
   for (let index = 0; index < 104; index += 1) {
     await run(
       "crm:apply",
@@ -534,7 +547,7 @@ async function pages(run: Run): Promise<void> {
     );
   }
   const activity = resultOf(await run("crm:activity", local({ customerId: customer })));
-  await run("crm:activity", local({ customerId: customer, after: activity.next as string }));
+  await run("crm:activity", local({ customerId: customer, after: activity.next ?? null }));
   await run("crm:activity", local({ customerId: customer, after: "WzEsMl0" }));
   for (let index = 0; index < 500; index += 1) {
     await run(
@@ -543,7 +556,7 @@ async function pages(run: Run): Promise<void> {
     );
   }
   const customers = resultOf(await run("crm:customers", local({})));
-  await run("crm:customers", local({ after: customers.next as number }));
+  await run("crm:customers", local({ after: customers.next ?? null }));
   await run("crm:customers", local({ after: 9_999 }));
 }
 
@@ -726,7 +739,7 @@ async function stripe(run: Run): Promise<void> {
     },
   });
   const overview = resultOf(await run("crm:overview", local()));
-  const source = (overview.sources as { id: string }[])[0]?.id ?? "missing";
+  const source = idsOf(overview.sources)[0] ?? "missing";
   await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_other" }), { stripe: probes(empty) });
   await run("crm:customers", local({}));
   await run("crm:payments", local({ state: "open" }));
@@ -794,7 +807,7 @@ describe("CRM channel fixtures", () => {
 
   for (const scenario of SCENARIOS) {
     it(`the ${scenario.name} fixture matches what the TypeScript code does now`, { timeout: 300_000 }, async () => {
-      const stored = JSON.parse(readFileSync(fileOf(scenario.name), "utf8")) as Fixture;
+      const stored: Fixture = JSON.parse(readFileSync(fileOf(scenario.name), "utf8"));
       expect(await record(scenario.name, scenario.clock, scenario.script)).toEqual(stored);
     });
   }
