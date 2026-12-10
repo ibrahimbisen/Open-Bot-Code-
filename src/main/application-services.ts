@@ -5,7 +5,6 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { homedir, hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@codebot/contracts/agent-providers";
 import { leadingAddress } from "@codebot/contracts/chat-tag-references";
@@ -497,6 +496,7 @@ import { HostScreencastHub } from "./rust-bridge/browser-screencast";
 import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
 import { stopRustCatalog, useRustCatalog } from "./rust-bridge/catalog";
 import { startRustMainDb } from "./rust-bridge/db-startup";
+import { onJsonLines } from "./rust-bridge/json-lines";
 import { rustMessagingDirectForApp } from "./rust-bridge/messaging-direct";
 import { rustServicesClient } from "./rust-bridge/services";
 import { useRustVelmTools } from "./rust-bridge/velm-tools";
@@ -4169,7 +4169,9 @@ export async function createApplicationServices({
         members: localServerMembers,
         marketplace: localServerMarketplace,
         readCommands: (onLine) => {
-          if (localServerControl) createInterface({ input: localServerControl }).on("line", onLine);
+          // Lines end at "\n" only: node:readline also ends one at U+2028/U+2029, which JSON.stringify keeps raw (a
+          // member's name, a marketplace listing).
+          if (localServerControl) onJsonLines(localServerControl, onLine);
         },
         publisher: {
           publish: (machineToken) =>

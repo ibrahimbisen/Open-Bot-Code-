@@ -39,6 +39,25 @@ describe("rust providers adapter", () => {
   const binary = resolveProviderHostBinary();
   const targetDir = process.env.CARGO_TARGET_DIR ?? "";
   const fake = join(targetDir, "debug", process.platform === "win32" ? "fake-codex.exe" : "fake-codex");
+  const fakeAcp = join(targetDir, "debug", process.platform === "win32" ? "fake-acp.exe" : "fake-acp");
+  it.skipIf(!existsSync(binary) || !existsSync(fakeAcp))("ends the host at once at app exit while an ACP facade turn runs", async () => {
+    const host = new RustProviderHost(process.env, binary);
+    const call = (op: string, params: Record<string, unknown>) => host.call(op, params) as Promise<Record<string, any>>;
+    try {
+      await call("open", { client: "f1", kind: "acp-facade", executable: fakeAcp, args: [], env: {}, label: "fake", discoveryCwd: tmpdir(), allowNoModels: true });
+      await call("request", { client: "f1", method: "initialize", params: { clientInfo: { name: "t", version: "0" } } });
+      const thread = await call("request", { client: "f1", method: "thread/start", params: { cwd: tmpdir() } });
+      const input = [{ type: "text", text: "hang", text_elements: [] }];
+      await call("request", { client: "f1", method: "turn/start", params: { threadId: thread.thread.id, input } });
+    } catch (error) {
+      await host.shutdown();
+      throw error;
+    }
+    const started = performance.now();
+    await host.shutdown();
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(host.running).toBe(false);
+  });
   it.skipIf(!existsSync(binary) || !existsSync(fake))("runs a turn with approval through provider-host", async () => {
     const host = new RustProviderHost(process.env, binary);
     const client = new RustCodexClient(host, { executable: fake, requestTimeoutMs: 5_000 });

@@ -14,7 +14,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startAcpAuthentication } from "../../backend/acp-sign-in";
 import type { AgentDatabaseHostMessage } from "../../backend/agent-data/agent-database-protocol";
-import { formatLocalServerReady } from "../local-server-child";
+import { formatLocalServerCommand, formatLocalServerReady, type LocalServerCommand } from "../local-server-child";
 import { LOCAL_SERVERS_FILE } from "../local-servers/local-server-registry";
 import { LocalServers } from "../local-servers/local-servers";
 import { resolveCatalogProbeBinary } from "./catalog";
@@ -75,6 +75,17 @@ describe.each([
     stream.write("two\n");
     await new Promise((done) => setImmediate(done));
     expect(seen).toEqual(["one"]);
+  });
+
+  it("reads a stream that gives strings (setEncoding) the same way", async () => {
+    const stream = new PassThrough();
+    stream.setEncoding("utf8");
+    const seen: string[] = [];
+    reader(stream, (line) => seen.push(line));
+    stream.write(Buffer.from('{"a":"x y"}\n{"b":10}\n{"c"', "utf8"));
+    stream.end();
+    await new Promise((done) => setImmediate(done));
+    expect(seen).toEqual(['{"a":"x y"}', '{"b":10}', '{"c"']);
   });
 });
 
@@ -409,5 +420,50 @@ describe("QA line framing: a server on this computer (src/main/local-servers/loc
       expect(list.map((server) => server.name)).toEqual([`Design${separator}studio`]);
     },
     20_000,
+  );
+});
+
+// The other way: the app writes commands to the child's control pipe (formatLocalServerCommand; JSON.stringify keeps
+// U+2028 raw): the account's members (names people typed) and marketplace answers (listing text from the account API).
+// The child (readCommands in src/main/application-services.ts) read them with node:readline: a command that held U+2028
+// or U+2029 was cut, neither half parsed (the child drops a line it cannot parse), so a members update was lost and a
+// marketplace read waited out its 60 s and failed. The child now reads them with onJsonLines.
+describe("QA line framing: commands to a server on this computer (readCommands, application-services.ts)", () => {
+  const commands = (separator: string): LocalServerCommand[] => [
+    { type: "members", members: [{ username: "ana", displayName: `Ana${separator}Lima` }] },
+    { type: "marketplace", id: "request-1", value: { name: `Notes${separator}helper` } },
+  ];
+  const read = async (reader: Reader, text: string) => {
+    const stream = new PassThrough();
+    const seen: string[] = [];
+    reader(stream, (line) => seen.push(line));
+    stream.end(Buffer.from(text, "utf8"));
+    await new Promise((done) => setImmediate(done));
+    return seen;
+  };
+  const readline: Reader = (stream, onLine) => {
+    const lines = createInterface({ input: stream });
+    lines.on("line", onLine);
+    return () => lines.close();
+  };
+
+  it.each(SEPARATOR_CASES)(
+    "node:readline (the reader before) cuts a command that holds %s",
+    async (_name, separator) => {
+      for (const command of commands(separator)) {
+        const lines = await read(readline, formatLocalServerCommand(command));
+        expect(lines).toHaveLength(2);
+        for (const line of lines) expect(() => JSON.parse(line)).toThrow();
+      }
+    },
+  );
+
+  it.each(SEPARATOR_CASES)(
+    "onJsonLines (the reader now) gives a command that holds %s whole",
+    async (_name, separator) => {
+      const sent = commands(separator);
+      const lines = await read(onJsonLines, sent.map(formatLocalServerCommand).join(""));
+      expect(lines.map((line) => JSON.parse(line))).toEqual(sent);
+    },
   );
 });

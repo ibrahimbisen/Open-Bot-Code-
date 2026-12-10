@@ -247,12 +247,23 @@ const canonical = (value: unknown): unknown =>
         )
       : value;
 
+/**
+ * Text that is not JSON: `JSON.parse` (V8: "Unexpected token ...", "... in JSON at position ...") and serde_json
+ * ("Unexpected JSON: ...") word it differently, and so does Bun, which recorded the fixtures ("JSON Parse error: ...").
+ * The callers wrap the error in their own text ("The client sent an invalid RPC frame."), so the parity case is that
+ * both sides refuse the text; the wording is not compared.
+ */
+const JSON_SYNTAX = "<JSON syntax error>";
+const syntax = (outcome: Outcome): Outcome =>
+  "err" in outcome && outcome.err.startsWith("Unexpected JSON: ") ? { err: JSON_SYNTAX } : outcome;
+
 /** The TypeScript answer: a JSON copy of the value (`text` answers stay exact text), or the error message. */
 function ts(fn: () => unknown, text = false): Outcome {
   try {
     const out = fn();
     return { ok: text ? out : canonical(JSON.parse(JSON.stringify(out === undefined ? null : out))) };
   } catch (error) {
+    if (error instanceof SyntaxError && error.message.includes("JSON")) return { err: JSON_SYNTAX };
     return { err: error instanceof Error ? error.message : String(error) };
   }
 }
@@ -295,7 +306,7 @@ async function differential(
     const expected = made.ts();
     batch.push(
       probe.call(method, made.params).then((answer) => {
-        const rust = compare(answer);
+        const rust = syntax(compare(answer));
         if (JSON.stringify(rust) === JSON.stringify(expected)) return;
         const kind = `${Object.keys(expected)[0]}/${Object.keys(rust)[0]}:${"err" in expected ? expected.err : ""}|${"err" in rust ? rust.err : ""}`;
         const seen = kinds.get(kind) ?? 0;
@@ -412,14 +423,33 @@ describe.skipIf(!built)("QA Team codecs: random inputs, TypeScript vs Rust", () 
       ...(data.encodes as Array<{ event: unknown }>).map((item) => item.event),
     ];
     const found: Mismatch[] = [];
+    // The encoders take an event: TS `JSON.stringify`s whatever it is given (its type admits only events, and every
+    // caller passes a decoded or built one), Rust takes the decoded event. So they are compared on what the decoder of
+    // the same form gives; the decoders get every value.
+    const any = (value: unknown) => ({ value });
+    const decoded = (decode: (value: unknown) => unknown) => (value: unknown) => {
+      try {
+        return { value: JSON.parse(JSON.stringify(decode(value))) as unknown };
+      } catch {
+        return undefined;
+      }
+    };
     const runs = [
-      ["team:clientEvent.decode", "wire", "value", (value: unknown) => decodeTeamProtocolV1ClientEvent(value), false],
+      [
+        "team:clientEvent.decode",
+        "wire",
+        "value",
+        (value: unknown) => decodeTeamProtocolV1ClientEvent(value),
+        false,
+        any,
+      ],
       [
         "team:clientEvent.decode",
         "current",
         "value",
         (value: unknown) => decodeTeamProtocolV1CurrentClientEvent(value),
         false,
+        any,
       ],
       [
         "team:clientEvent.encode",
@@ -427,6 +457,7 @@ describe.skipIf(!built)("QA Team codecs: random inputs, TypeScript vs Rust", () 
         "event",
         (value: unknown) => encodeTeamProtocolV1ClientEvent(value as never),
         true,
+        decoded(decodeTeamProtocolV1ClientEvent),
       ],
       [
         "team:clientEvent.encode",
@@ -434,9 +465,10 @@ describe.skipIf(!built)("QA Team codecs: random inputs, TypeScript vs Rust", () 
         "event",
         (value: unknown) => encodeTeamProtocolV1CurrentClientEvent(value as never),
         true,
+        decoded(decodeTeamProtocolV1CurrentClientEvent),
       ],
     ] as const;
-    for (const [index, [method, form, field, run, text]] of runs.entries()) {
+    for (const [index, [method, form, field, run, text, domain]] of runs.entries()) {
       found.push(
         ...(await differential(
           method,
@@ -445,7 +477,9 @@ describe.skipIf(!built)("QA Team codecs: random inputs, TypeScript vs Rust", () 
           (r) => {
             let value = r.pick(seeds);
             for (let step = 1 + r.int(3); step > 0; step -= 1) value = mutate(value, r);
-            const json = toText(value, r, true);
+            const input = domain(value);
+            if (!input) return undefined;
+            const json = toText(input.value, r, true);
             return {
               input: { form, json },
               params: `{"form":"${form}","${field}":${json}}`,

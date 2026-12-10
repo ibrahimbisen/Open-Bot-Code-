@@ -2,7 +2,6 @@ import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "nod
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
 import { type AgentSummary, isAgentSummary, LOCAL_SERVER_LIMIT, type ServerSummary } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
@@ -27,6 +26,7 @@ import type { LocalServerAttachInput, RemoteServerManager } from "../remote-serv
 import type { TokenCipher } from "../remote-server-store";
 import { isLocalDevelopmentApi } from "../remote-server-urls";
 import type { RemoteWorkflowError } from "../remote-service-effects";
+import { onJsonLines } from "../rust-bridge/json-lines";
 import { validateServerName } from "../team-store";
 import { LocalServerRegistry, type StoredLocalServer } from "./local-server-registry";
 
@@ -661,8 +661,10 @@ export class LocalServers {
     const running: RunningChild = { child, stopping: false };
     this.#running.set(entry.id, running);
     const ready = Deferred.makeUnsafe<LocalServerReady, LocalServerFailure>();
+    // Lines end at "\n" only: node:readline also ends one at U+2028/U+2029, which JSON.stringify keeps raw (a server
+    // name).
     if (child.stdout)
-      createInterface({ input: child.stdout }).on("line", (line) => {
+      onJsonLines(child.stdout, (line) => {
         if (line === LOCAL_SERVER_MEMBERS_REQUEST) {
           this.#readMembers(entry.id);
           return;

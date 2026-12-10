@@ -207,28 +207,29 @@ function steps(tag: string): Step[] {
       name: "login a rate limited name in capitals",
       req: post("/v1/auth/login", { username: ` RATE.${tag.toUpperCase()} `, password: "wrong" }),
     },
-    // Unicode around the user name: the `trim` and `toLowerCase` rules of JavaScript.
-    {
-      name: "unicode members (made in the store)",
-      setup: async (store, ctx) => {
-        for (const name of ["uni.bom", "uni.nel", "uni.ls", "uni.nbsp", "uni.zwsp", "uni.upper", "uni.mvs"])
-          await member(name)(store, ctx);
-      },
-    },
-    ...[
-      ["BOM before", "\uFEFFuni.bom"],
-      ["NEL before", "\u0085uni.nel"],
-      ["LS after", "uni.ls\u2028"],
-      ["NBSP and ideographic space", "\u00A0uni.nbsp\u3000"],
-      ["zero width space", "uni.zwsp\u200B"],
-      ["capitals", "UNI.UPPER"],
-      ["Mongolian vowel separator", "\u180Euni.mvs"],
-    ].map(
-      ([name, username]): Step => ({
+    // Unicode around the user name: the `trim` and `toLowerCase` rules of JavaScript. A host has at most 3 active
+    // members, so each one is made (in the store) for its sign-in and removed after it.
+    ...(
+      [
+        ["BOM before", "uni.bom", "\uFEFFuni.bom"],
+        ["NEL before", "uni.nel", "\u0085uni.nel"],
+        ["LS after", "uni.ls", "uni.ls\u2028"],
+        ["NBSP and ideographic space", "uni.nbsp", "\u00A0uni.nbsp\u3000"],
+        ["zero width space", "uni.zwsp", "uni.zwsp\u200B"],
+        ["capitals", "uni.upper", "UNI.UPPER"],
+        ["Mongolian vowel separator", "uni.mvs", "\u180Euni.mvs"],
+      ] as const
+    ).flatMap(([name, stored, username]): Step[] => [
+      {
         name: `login with ${name}`,
+        setup: member(stored),
         req: post("/v1/auth/login", { username, password: PASSWORD }),
-      }),
-    ),
+      },
+      {
+        name: `remove ${stored} (in the store)`,
+        setup: (store, ctx) => runCauseEffect(store.removeMember(ctx[`${stored}:id`] ?? "")),
+      },
+    ]),
     {
       name: "login owner (spaces and capitals)",
       req: post("/v1/auth/login", { username: "  Owner.One  ", password: PASSWORD }),

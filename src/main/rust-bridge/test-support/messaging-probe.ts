@@ -2,9 +2,9 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { RustBridgeRpcError, type RustBridgeStatus, type RustEventListener } from "../client";
+import { onJsonLines } from "../json-lines";
 import type { DirectBridge } from "../messaging-proxy";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -34,7 +34,8 @@ export class MessagingProbe implements DirectBridge {
   constructor(binary: string) {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.#child.stderr.resume();
-    createInterface({ input: this.#child.stdout }).on("line", (line) => {
+    // Lines end at "\n" only, like the core connection (node:readline would also end one at U+2028/U+2029).
+    onJsonLines(this.#child.stdout, (line) => {
       const reply = JSON.parse(line);
       if (typeof reply.event === "string") {
         for (const listener of [...this.#listeners]) listener(reply.event, reply.payload);
