@@ -127,6 +127,8 @@ pub struct TurnMapper {
     abandoned: bool,
     subagents: Option<SubagentHook>,
     usage_taken: bool,
+    opencode: Option<crate::acp_opencode::OpenCodeTurnFacts>,
+    diagnostics: Vec<String>,
 }
 
 impl TurnMapper {
@@ -165,6 +167,8 @@ impl TurnMapper {
             abandoned: false,
             subagents: None,
             usage_taken: false,
+            opencode: None,
+            diagnostics: Vec::new(),
         }
     }
 
@@ -753,6 +757,16 @@ impl TurnMapper {
                 return out;
             }
         }
+        if self.provider_error.is_none()
+            && !self.stopped
+            && !self.options.answer_optional
+            && stop == "end_turn"
+            && self.options.flavor == Flavor::OpenCode
+            && let Some(message) = crate::acp_opencode::text_tool_call_failure(&self.text)
+        {
+            self.failure_cause = Some("empty_answer");
+            self.provider_error = Some(message.into());
+        }
         let status = if self.stopped || stop == "cancelled" {
             "interrupted"
         } else if stop == "end_turn" {
@@ -763,6 +777,16 @@ impl TurnMapper {
         let error = (status == "failed").then(|| TurnError::Text(self.provider_error.clone().unwrap_or(stop)));
         self.complete_turn(status, error, &mut out);
         out
+    }
+
+    /// The OpenCode facts `turnFailure` reads at the end of the turn (model, custom endpoint, saved keys).
+    pub fn set_opencode_facts(&mut self, facts: crate::acp_opencode::OpenCodeTurnFacts) {
+        self.opencode = Some(facts);
+    }
+
+    /// The diagnostics the flavor wrote while it ended the turn (the client's `diagnostic` event; not yet redacted).
+    pub fn take_diagnostics(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.diagnostics)
     }
 
     /// `emptyAnswerFailure`: the text the turn fails with when the agent ended it with no answer.
@@ -875,7 +899,18 @@ impl TurnMapper {
         {
             let flavor_error = error.as_flavor_error();
             let detail = failure_text(&flavor_error);
-            let shown = turn_failure(self.options.flavor, &flavor_error, &detail, &self.options.label).unwrap_or(detail);
+            let shown = if self.options.flavor == Flavor::OpenCode {
+                let facts = self.opencode.clone().unwrap_or_default();
+                let (shown, notes) = crate::acp_opencode::turn_failure(&flavor_error, &detail, &|text| text.to_string(), &facts);
+                for note in notes {
+                    if let crate::acp_opencode::FailureNote::Diagnostic(text) = note {
+                        self.diagnostics.push(text);
+                    }
+                }
+                shown
+            } else {
+                turn_failure(self.options.flavor, &flavor_error, &detail, &self.options.label).unwrap_or(detail)
+            };
             let cause = self
                 .failure_cause
                 .unwrap_or_else(|| acp_failure_cause(&flavor_error, self.options.flavor, &shown, &answer));

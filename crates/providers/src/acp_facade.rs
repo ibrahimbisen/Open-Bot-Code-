@@ -189,6 +189,8 @@ pub struct TurnParams {
     pub answer_optional: bool,
     /// `clientTurnId` or `clientUserMessageId`.
     pub turn_id: Option<String>,
+    /// `codebotOpenCode`: what the OpenCode `turnFailure` reads from the app (custom endpoint, saved keys).
+    pub opencode: Option<crate::acp_opencode::OpenCodeTurnFacts>,
 }
 
 /// What the app receives.
@@ -1691,6 +1693,12 @@ impl AcpFacade {
                 answer_optional: params.answer_optional,
             })
             .with_subagents(self.subagent_hook());
+            let mut mapper = mapper;
+            if self.inner.flavor == Flavor::OpenCode {
+                let mut facts = params.opencode.clone().unwrap_or_default();
+                facts.model = facts.model.or_else(|| guard.current_model.clone());
+                mapper.set_opencode_facts(facts);
+            }
             let start = mapper.start();
             guard.started_at = self.next_started_at();
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
@@ -1819,8 +1827,11 @@ impl AcpFacade {
             guard.context_used = mapper.context_used();
             Self::note_turn_end(&mut guard, &notes);
             let notes = self.with_history(guard.started_at, &mapper, notes);
-            (notes, mapper.sign_in_lost())
+            (notes, mapper.sign_in_lost(), mapper.take_diagnostics())
         };
+        for text in notes.2 {
+            self.emit(FacadeEvent::Diagnostic(text));
+        }
         self.emit_turn_end(&session, Some(&thread), notes.0);
         if refused == Some(crate::kimi::Refusal::Lasting) {
             *self.inner.signed_in.lock().unwrap() = false;
@@ -1988,6 +1999,7 @@ impl AcpFacade {
                             session_settings: params.get("sessionSettings").and_then(Value::as_object).cloned(),
                             answer_optional: params.get("answerOptional").and_then(Value::as_bool) == Some(true),
                             turn_id: text_of("clientTurnId").or_else(|| text_of("clientUserMessageId")),
+                            opencode: params.get("codebotOpenCode").map(crate::acp_opencode::OpenCodeTurnFacts::from_json),
                         },
                     )
                     .await?;

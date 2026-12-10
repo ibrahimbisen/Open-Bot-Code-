@@ -1,0 +1,1974 @@
+{
+  "turnFailure": [
+    {
+      "name": "auth-endpoint-key",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": null,
+        "endpoint": {
+          "name": "My server",
+          "hasCredentials": true
+        },
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The endpoint \"My server\" refused the request. Its API key or headers can be wrong, or its account cannot use this model. Check them in Server settings → Providers, or choose another model. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The endpoint \"My server\" refused the request. Its API key or headers can be wrong, or its account cannot use this model. Check them in Server settings → Providers, or choose another model. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-endpoint-no-key",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": null,
+        "endpoint": {
+          "name": "My server",
+          "hasCredentials": false
+        },
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The endpoint \"My server\" needs an API key. Add the key in Server settings → Providers, then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The endpoint \"My server\" needs an API key. Add the key in Server settings → Providers, then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-free-model",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "opencode/beam-free",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-free-pickle",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "OpenCode/Big-Pickle",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-carefree",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "opencode/carefree",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode has no sign-in for the model provider \"opencode\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode has no sign-in for the model provider \"opencode\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-saved-403",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "opencode-go/kimi",
+        "endpoint": null,
+        "savedKey": true,
+        "providersWithKey": [],
+        "refusalStatus": 403,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-saved",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "opencode-go/kimi",
+        "endpoint": null,
+        "savedKey": true,
+        "providersWithKey": [],
+        "refusalStatus": 401,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode Go refused your saved API key. The key may have expired. Create a new key in OpenCode Console, paste it in the OpenCode settings, then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode Go refused your saved API key. The key may have expired. Create a new key in OpenCode Console, paste it in the OpenCode settings, then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-saved-shadowed",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "opencode-go/kimi",
+        "endpoint": null,
+        "savedKey": true,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": true
+      },
+      "local": {
+        "shown": "OpenCode did not use the key that you saved in OpenBot Code. It used a different OpenCode Go key that OpenCode keeps itself, and OpenCode Go refused that key. To remove that key, run `opencode auth logout opencode-go` in a terminal on the computer that runs the agent, and choose the key. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode did not use the key that you saved in OpenBot Code. It used a different OpenCode Go key that OpenCode keeps itself, and OpenCode Go refused that key. To remove that key, run `opencode auth logout opencode-go` in a terminal on the computer that runs the agent, and choose the key. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-no-model",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode has no sign-in for the provider of this model. Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode has no sign-in for the provider of this model. Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-model-no-provider",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "gpt",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode has no sign-in for the provider of this model. Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode has no sign-in for the provider of this model. Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-provider-stored",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "anthropic/claude",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": ["anthropic"],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider \"anthropic\" refused the request. OpenCode has a key for this provider, so the cause can be your network: some providers block VPNs, proxies or some countries. Turn off the VPN or use a different network, then try again. If the error continues, the key can be incorrect: run `opencode auth login` in a terminal and enter the key again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider \"anthropic\" refused the request. OpenCode has a key for this provider, so the cause can be your network: some providers block VPNs, proxies or some countries. Turn off the VPN or use a different network, then try again. If the error continues, the key can be incorrect: run `opencode auth login` in a terminal and enter the key again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-provider-not-stored",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "anthropic/claude",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": ["openai"],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode has no sign-in for the model provider \"anthropic\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode has no sign-in for the model provider \"anthropic\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "auth-go-stored",
+      "error": {
+        "kind": "request",
+        "code": -32000,
+        "message": "Authentication required"
+      },
+      "detail": "RequestError: Authentication required",
+      "facts": {
+        "model": "OpenCode-Go/x",
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": ["OpenCode-Go"],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode has no sign-in for the model provider \"OpenCode-Go\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode has no sign-in for the model provider \"OpenCode-Go\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "credentials",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: 401 Unauthorized"
+      },
+      "detail": "RequestError: Internal error: 401 Unauthorized: invalid api key",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider rejected the API key. Fix the OpenCode key in Settings, or the provider's key with `opencode auth login`. Then try again or choose another model.\n401 Unauthorized: invalid api key",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider rejected the API key. Fix the OpenCode key in Settings, or the provider's key with `opencode auth login`. Then try again or choose another model.\n401 Unauthorized: invalid api key",
+        "logs": []
+      }
+    },
+    {
+      "name": "credentials-long",
+      "error": {
+        "kind": "other",
+        "text": "x"
+      },
+      "detail": "Token refresh failed yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider rejected the API key. Fix the OpenCode key in Settings, or the provider's key with `opencode auth login`. Then try again or choose another model.\nToken refresh failed yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider rejected the API key. Fix the OpenCode key in Settings, or the provider's key with `opencode auth login`. Then try again or choose another model.\nToken refresh failed yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…",
+        "logs": []
+      }
+    },
+    {
+      "name": "service-failure",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "OpenCode service failure: boom"
+      },
+      "detail": "RequestError: OpenCode service failure: boom",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      }
+    },
+    {
+      "name": "internal-failure",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Internal service failure"
+      },
+      "detail": "RequestError: Internal error: Internal service failure",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      }
+    },
+    {
+      "name": "server-lost",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "ServerUnavailable"
+        }
+      },
+      "detail": "RequestError: x",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+        "logs": []
+      }
+    },
+    {
+      "name": "effort-endpoint",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: reasoning_effort is not supported by this model"
+      },
+      "detail": "RequestError: Internal error: reasoning_effort is not supported by this model",
+      "facts": {
+        "model": null,
+        "endpoint": {
+          "name": "E",
+          "hasCredentials": true
+        },
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The endpoint \"E\" refused the reasoning effort of this model. In Server settings → Providers, edit \"E\". Under Efforts, keep only the efforts that this model accepts, or select No reasoning. Then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The endpoint \"E\" refused the reasoning effort of this model. In Server settings → Providers, edit \"E\". Under Efforts, keep only the efforts that this model accepts, or select No reasoning. Then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "effort-no-endpoint",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: reasoning_effort is not supported by this model"
+      },
+      "detail": "RequestError: Internal error: reasoning_effort is not supported by this model",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: Internal error: reasoning_effort is not supported by this model",
+        "logs": []
+      },
+      "remote": {
+        "shown": "RequestError: Internal error: reasoning_effort is not supported by this model",
+        "logs": []
+      }
+    },
+    {
+      "name": "refusal",
+      "error": {
+        "kind": "refusal"
+      },
+      "detail": "refusal",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider blocked this message because of its safety rules. Send your request again with different words. If it also blocks your next messages, start a new chat or choose another model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider blocked this message because of its safety rules. Send your request again with different words. If it also blocks your next messages, start a new chat or choose another model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "nvidia-safety",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: input rejected by content safety screening"
+      },
+      "detail": "RequestError: Internal error: input rejected by content safety screening",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider blocked this message because of its safety rules. Send your request again with different words. If it also blocks your next messages, start a new chat or choose another model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider blocked this message because of its safety rules. Send your request again with different words. If it also blocks your next messages, start a new chat or choose another model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "other-error",
+      "error": {
+        "kind": "other",
+        "text": "plain failure"
+      },
+      "detail": "plain failure",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "plain failure",
+        "logs": []
+      },
+      "remote": {
+        "shown": "plain failure",
+        "logs": []
+      }
+    },
+    {
+      "name": "not-internal-code",
+      "error": {
+        "kind": "request",
+        "code": -32602,
+        "message": "rate limit"
+      },
+      "detail": "RequestError: rate limit",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: rate limit",
+        "logs": []
+      },
+      "remote": {
+        "shown": "RequestError: rate limit",
+        "logs": []
+      }
+    },
+    {
+      "name": "free-limit",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: free",
+        "data": {
+          "errorName": "provider.free-limit"
+        }
+      },
+      "detail": "RequestError: Internal error: free",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+        "logs": []
+      }
+    },
+    {
+      "name": "key-expired",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: x"
+      },
+      "detail": "Your API key has expired. Visit the OpenCode Console.",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "Your OpenCode API key expired. Create a new key in OpenCode Console, paste it in the OpenCode settings, then try again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "Your OpenCode API key expired. Create a new key in OpenCode Console, paste it in the OpenCode settings, then try again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "usage-limit",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: You exceeded your current quota, please check your plan"
+      },
+      "detail": "RequestError: Internal error: You exceeded your current quota, please check your plan",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "You exceeded your current quota, please check your plan",
+        "logs": []
+      },
+      "remote": {
+        "shown": "You exceeded your current quota, please check your plan",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-small",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: The image is too small for this model"
+      },
+      "detail": "RequestError: Internal error: The image is too small for this model",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The image is too small for this model",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The image is too small for this model",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-small-b",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Image height must be at least 28 pixels"
+      },
+      "detail": "RequestError: Internal error: Image height must be at least 28 pixels",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "Image height must be at least 28 pixels",
+        "logs": []
+      },
+      "remote": {
+        "shown": "Image height must be at least 28 pixels",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-large",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: image exceeds max allowed size"
+      },
+      "detail": "RequestError: Internal error: image exceeds max allowed size",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "image exceeds max allowed size",
+        "logs": []
+      },
+      "remote": {
+        "shown": "image exceeds max allowed size",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-count",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: At most 5 images may be provided in one request"
+      },
+      "detail": "RequestError: Internal error: At most 5 images may be provided in one request",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "At most 5 images may be provided in one request",
+        "logs": []
+      },
+      "remote": {
+        "shown": "At most 5 images may be provided in one request",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-count-bytes",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: 20 images exceed the maximum of 10 MB"
+      },
+      "detail": "RequestError: Internal error: 20 images exceed the maximum of 10 MB",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: Internal error: 20 images exceed the maximum of 10 MB",
+        "logs": []
+      },
+      "remote": {
+        "shown": "RequestError: Internal error: 20 images exceed the maximum of 10 MB",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-count-clause",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: no more than 4 images. Try again"
+      },
+      "detail": "RequestError: Internal error: no more than 4 images. Try again",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "no more than 4 images. Try again",
+        "logs": []
+      },
+      "remote": {
+        "shown": "no more than 4 images. Try again",
+        "logs": []
+      }
+    },
+    {
+      "name": "image-count-quota",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: no more than 4 images per minute"
+      },
+      "detail": "RequestError: Internal error: no more than 4 images per minute",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: Internal error: no more than 4 images per minute",
+        "logs": []
+      },
+      "remote": {
+        "shown": "RequestError: Internal error: no more than 4 images per minute",
+        "logs": []
+      }
+    },
+    {
+      "name": "unreadable",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: model is not a multimodal model"
+      },
+      "detail": "RequestError: Internal error: model is not a multimodal model",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "model is not a multimodal model",
+        "logs": ["OpenCode model refused the chat content: model is not a multimodal model"]
+      },
+      "remote": {
+        "shown": "model is not a multimodal model",
+        "logs": ["OpenCode model refused the chat content: model is not a multimodal model"]
+      }
+    },
+    {
+      "name": "invalid-output",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: bad json",
+        "data": {
+          "errorName": "provider.invalid-output"
+        }
+      },
+      "detail": "RequestError: Internal error: bad json",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model's reply was cut off or was not valid. Send your message again, or choose another model.\nbad json",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model's reply was cut off or was not valid. Send your message again, or choose another model.\nbad json",
+        "logs": []
+      }
+    },
+    {
+      "name": "output-limit",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: too long",
+        "data": {
+          "errorName": "output-limit"
+        }
+      },
+      "detail": "RequestError: Internal error: too long",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model's reply was longer than its output limit three times, so the turn stopped. Choose a lower effort or another model, then send your message again.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model's reply was longer than its output limit three times, so the turn stopped. Choose a lower effort or another model, then send your message again.",
+        "logs": []
+      }
+    },
+    {
+      "name": "output-limit-endpoint",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: too long",
+        "data": {
+          "errorName": "output-limit"
+        }
+      },
+      "detail": "RequestError: Internal error: too long",
+      "facts": {
+        "model": null,
+        "endpoint": {
+          "name": "E",
+          "hasCredentials": false
+        },
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model's reply was longer than its output limit three times, so the turn stopped. In Settings, open Custom provider, click Edit on this endpoint, and set a larger Max output for this model. Or choose a lower effort or another model.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model's reply was longer than its output limit three times, so the turn stopped. In Settings, open Custom provider, click Edit on this endpoint, and set a larger Max output for this model. Or choose a lower effort or another model.",
+        "logs": []
+      }
+    },
+    {
+      "name": "reasoning-overlap",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: reasoning start before end"
+      },
+      "detail": "RequestError: Internal error: reasoning start before end",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode could not read the reasoning of this model at this effort. Select a lower effort or another model, then send your message again.",
+        "logs": ["OpenCode could not read the model's reasoning stream: reasoning start before end"]
+      },
+      "remote": {
+        "shown": "OpenCode could not read the reasoning of this model at this effort. Select a lower effort or another model, then send your message again.",
+        "logs": ["OpenCode could not read the model's reasoning stream: reasoning start before end"]
+      }
+    },
+    {
+      "name": "oom",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: CUDA out of memory"
+      },
+      "detail": "RequestError: Internal error: CUDA out of memory",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model server ran out of memory for this chat. Start a new chat, or load the model with a smaller context length and enter the same window in its OpenBot Code provider settings.",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model server ran out of memory for this chat. Start a new chat, or load the model with a smaller context length and enter the same window in its OpenBot Code provider settings.",
+        "logs": []
+      }
+    },
+    {
+      "name": "context",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: prompt is longer than the context length"
+      },
+      "detail": "RequestError: Internal error: prompt is longer than the context length",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "This chat does not fit in the model's context window. In Ollama or LM Studio, load the model with a larger context length, and enter the same window in its OpenBot Code provider settings. Or choose a larger model.",
+        "logs": ["OpenCode request does not fit the model's context window: prompt is longer than the context length"]
+      },
+      "remote": {
+        "shown": "This chat does not fit in the model's context window. In Ollama or LM Studio, load the model with a larger context length, and enter the same window in its OpenBot Code provider settings. Or choose a larger model.",
+        "logs": ["OpenCode request does not fit the model's context window: prompt is longer than the context length"]
+      }
+    },
+    {
+      "name": "nvidia-not-served",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Function 'abc': Not found for account 'x'"
+      },
+      "detail": "RequestError: Internal error: Function 'abc': Not found for account 'x'",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider does not offer this model to your account now. Choose another model, then send your message again.",
+        "logs": [
+          "The model provider does not serve this model to the account: Function 'abc': Not found for account 'x'"
+        ]
+      },
+      "remote": {
+        "shown": "The model provider does not offer this model to your account now. Choose another model, then send your message again.",
+        "logs": [
+          "The model provider does not serve this model to the account: Function 'abc': Not found for account 'x'"
+        ]
+      }
+    },
+    {
+      "name": "nvidia-degraded",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: DEGRADED function cannot be invoked"
+      },
+      "detail": "RequestError: Internal error: DEGRADED function cannot be invoked",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nDEGRADED function cannot be invoked",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nDEGRADED function cannot be invoked",
+        "logs": []
+      }
+    },
+    {
+      "name": "billing",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Payment required"
+      },
+      "detail": "RequestError: Internal error: Payment required",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider refused the request because of the account's billing. Waiting does not fix this. Add a payment method or funds in the provider account, or choose another model.\nPayment required",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider refused the request because of the account's billing. Waiting does not fix this. Add a payment method or funds in the provider account, or choose another model.\nPayment required",
+        "logs": []
+      }
+    },
+    {
+      "name": "rate",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Rate_limit exceeded"
+      },
+      "detail": "RequestError: Internal error: Rate_limit exceeded",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nRate_limit exceeded",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nRate_limit exceeded",
+        "logs": []
+      }
+    },
+    {
+      "name": "upload",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: Invalid upload request"
+      },
+      "detail": "RequestError: Internal error: Invalid upload request",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode's model provider reported an invalid upload request. Choose another model and continue. Check saved routines before you create them again.\nInvalid upload request",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode's model provider reported an invalid upload request. Choose another model and continue. Check saved routines before you create them again.\nInvalid upload request",
+        "logs": []
+      }
+    },
+    {
+      "name": "model-not-found",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: model_not_found"
+      },
+      "detail": "RequestError: Internal error: model_not_found",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "This model is not available to you. Select a different model for this agent.\nmodel_not_found",
+        "logs": []
+      },
+      "remote": {
+        "shown": "This model is not available to you. Select a different model for this agent.\nmodel_not_found",
+        "logs": []
+      }
+    },
+    {
+      "name": "chinese",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: 不支持模型 x"
+      },
+      "detail": "RequestError: Internal error: 不支持模型 x",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "This model is not available to you. Select a different model for this agent.\n不支持模型 x",
+        "logs": []
+      },
+      "remote": {
+        "shown": "This model is not available to you. Select a different model for this agent.\n不支持模型 x",
+        "logs": []
+      }
+    },
+    {
+      "name": "provider-failed",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: 502 Bad Gateway"
+      },
+      "detail": "RequestError: Internal error: 502 Bad Gateway",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\n502 Bad Gateway",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\n502 Bad Gateway",
+        "logs": []
+      }
+    },
+    {
+      "name": "network",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: fetch failed: ECONNREFUSED"
+      },
+      "detail": "RequestError: Internal error: fetch failed: ECONNREFUSED",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "OpenCode could not connect to the model provider. Check the network connection of the computer that runs OpenBot Code, then try again.\nfetch failed: ECONNREFUSED",
+        "logs": []
+      },
+      "remote": {
+        "shown": "OpenCode could not connect to the model provider. Check the network connection of the computer that runs OpenBot Code, then try again.\nfetch failed: ECONNREFUSED",
+        "logs": []
+      }
+    },
+    {
+      "name": "table-order",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: rate limit: internal server error"
+      },
+      "detail": "RequestError: Internal error: rate limit: internal server error",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit: internal server error",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit: internal server error",
+        "logs": []
+      }
+    },
+    {
+      "name": "name-internal",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: weird",
+        "data": {
+          "errorName": "provider.internal"
+        }
+      },
+      "detail": "RequestError: Internal error: weird",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nweird",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nweird",
+        "logs": []
+      }
+    },
+    {
+      "name": "name-unknown",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: weird",
+        "data": {
+          "errorName": "provider.unknown"
+        }
+      },
+      "detail": "RequestError: Internal error: weird",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nweird",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\nweird",
+        "logs": []
+      }
+    },
+    {
+      "name": "name-no-route",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: weird",
+        "data": {
+          "errorName": "provider.no-route"
+        }
+      },
+      "detail": "RequestError: Internal error: weird",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "This model is not available to you. Select a different model for this agent.\nweird",
+        "logs": []
+      },
+      "remote": {
+        "shown": "This model is not available to you. Select a different model for this agent.\nweird",
+        "logs": []
+      }
+    },
+    {
+      "name": "unmatched",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: something else happened"
+      },
+      "detail": "RequestError: Internal error: something else happened",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: Internal error: something else happened",
+        "logs": []
+      },
+      "remote": {
+        "shown": "RequestError: Internal error: something else happened",
+        "logs": []
+      }
+    },
+    {
+      "name": "long-detail",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: rate limit zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      },
+      "detail": "RequestError: Internal error: rate limit zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…",
+        "logs": []
+      }
+    },
+    {
+      "name": "secret",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "Internal error: rate limit for key sk-SECRET"
+      },
+      "detail": "RequestError: Internal error: rate limit for key sk-SECRET",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit for key [redacted]",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\nrate limit for key [redacted]",
+        "logs": []
+      }
+    },
+    {
+      "name": "remote-lost",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "RemoteServerLost",
+          "message": "socket closed sk-SECRET"
+        }
+      },
+      "detail": "RequestError: x",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: x",
+        "logs": []
+      },
+      "remote": {
+        "shown": "CodeBot lost the connection to the OpenCode server. Check that the server runs and that this computer can reach it, then send the message again. (socket closed [redacted])",
+        "logs": []
+      }
+    },
+    {
+      "name": "remote-lost-no-message",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "RemoteServerLost"
+        }
+      },
+      "detail": "RequestError: x",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: x",
+        "logs": []
+      },
+      "remote": {
+        "shown": "CodeBot lost the connection to the OpenCode server. Check that the server runs and that this computer can reach it, then send the message again. ()",
+        "logs": []
+      }
+    },
+    {
+      "name": "remote-unauthorized",
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "RemoteUnauthorized"
+        }
+      },
+      "detail": "RequestError: x",
+      "facts": {
+        "model": null,
+        "endpoint": null,
+        "savedKey": false,
+        "providersWithKey": [],
+        "refusalStatus": null,
+        "savedKeyShadowed": false
+      },
+      "local": {
+        "shown": "RequestError: x",
+        "logs": []
+      },
+      "remote": {
+        "shown": "The OpenCode server refused the username or password. Use the value of OPENCODE_SERVER_PASSWORD on the server, and the username opencode unless the server sets another one.",
+        "logs": []
+      }
+    }
+  ],
+  "textToolCall": [
+    {
+      "answer": "plain answer",
+      "out": null
+    },
+    {
+      "answer": "Done.\n<function_calls><invoke name=\"x\">{}</invoke></function_calls>",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "Done.\n  <tool_call>{}</tool_call>\n",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "<ns.x:tool_calls a=1>…</ns.x:tool_calls>",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "text <function_calls>x</function_calls>",
+      "out": null
+    },
+    {
+      "answer": "x\n|DSML|function_calls>y</|DSML|function_calls>",
+      "out": null
+    },
+    {
+      "answer": "x\n<｜DSML｜invoke>y</｜DSML｜invoke>",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "x\n<｜tool▁calls▁begin｜>stuff<｜tool▁calls▁end｜>",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "x\n[Assistant tool call]: read_file({\"path\": 1})",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "x\n[Assistant tool call]: read_file({\"path\": 1}) more",
+      "out": null
+    },
+    {
+      "answer": "<execute>\nrun\n</execute>   ",
+      "out": "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model."
+    },
+    {
+      "answer": "<executes>x</executes>",
+      "out": null
+    }
+  ],
+  "restore": [
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "ServiceUnavailableError"
+        }
+      },
+      "method": "resume",
+      "local": "wait-for-start",
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "x",
+        "data": {
+          "errorName": "ServiceUnavailableError"
+        }
+      },
+      "method": "load",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "OpenCode service failure"
+      },
+      "method": "resume",
+      "local": "list-sessions",
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "OpenCode service failure"
+      },
+      "method": "load",
+      "local": "list-sessions",
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32602,
+        "message": "OpenCode service failure"
+      },
+      "method": "resume",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32602,
+        "message": "OpenCode service failure"
+      },
+      "method": "load",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "other"
+      },
+      "method": "resume",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "request",
+        "code": -32603,
+        "message": "other"
+      },
+      "method": "load",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "other",
+        "text": "OpenCode service failure"
+      },
+      "method": "resume",
+      "local": null,
+      "remote": null
+    },
+    {
+      "error": {
+        "kind": "other",
+        "text": "OpenCode service failure"
+      },
+      "method": "load",
+      "local": null,
+      "remote": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "text": "Image too small",
+      "small": true,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "image width must be at least 10 px",
+      "small": true,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "width must be at least 10 px",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "must be larger than factor 28",
+      "small": true,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "image length and width do not meet the model restrictions",
+      "small": true,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "Image exceeds the maximum dimensions",
+      "small": false,
+      "large": true,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "image exceed max allowed size",
+      "small": false,
+      "large": true,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "a maximum of 3 images may be provided",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "too many images in this request",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "12 images exceeds the maximum of 10",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "12 images exceed the maximum of 10MB",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "12 images exceeded maximum of 10 images",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "message contains more images than the limit of 8",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "maximum number of images",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "at most 2 image-x",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "at most 2 images",
+      "small": false,
+      "large": false,
+      "count": true,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "at most 2 images per day",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "quota: at most 2 images",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    },
+    {
+      "text": "[unsupported_content_type]",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "does not support media type image/png",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "doesn’t support image input",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "model accepts text-only",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "content.type is invalid, allowed values: ['text']",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "content.type is invalid, allowed values: [\\'text\\']",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": true,
+      "context": false
+    },
+    {
+      "text": "nothing to compact (session too small)",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": true
+    },
+    {
+      "text": "context_length_exceeded",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": true
+    },
+    {
+      "text": "leaves no room for generation",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": true
+    },
+    {
+      "text": "fine",
+      "small": false,
+      "large": false,
+      "count": false,
+      "unreadable": false,
+      "context": false
+    }
+  ],
+  "freeModels": [
+    {
+      "id": "opencode/big-pickle",
+      "name": "x",
+      "free": true
+    },
+    {
+      "id": " OpenCode/Big-Pickle ",
+      "name": "",
+      "free": true
+    },
+    {
+      "id": "a",
+      "name": "Beam Free",
+      "free": true
+    },
+    {
+      "id": "a",
+      "name": "beam-free ",
+      "free": true
+    },
+    {
+      "id": "a",
+      "name": "carefree",
+      "free": false
+    },
+    {
+      "id": "a",
+      "name": "FREE",
+      "free": true
+    },
+    {
+      "id": "a",
+      "name": "free model",
+      "free": false
+    },
+    {
+      "id": "a",
+      "name": "x_free",
+      "free": false
+    }
+  ]
+}

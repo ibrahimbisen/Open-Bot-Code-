@@ -27,6 +27,10 @@ pub type CredentialChange = Pin<Box<dyn Future<Output = Result<(), ServiceError>
 /// runtime as finishing and gives the path of the new executable.
 pub type ProviderCliInstall = Box<dyn FnOnce() -> PathBuf + Send>;
 
+/// TS `openExternal: (url: string) => Promise<void>`: opens a sign-in page in the browser.
+pub type OpenExternal =
+    std::sync::Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<(), ServiceError>> + Send>> + Send + Sync>;
+
 /// A future that ends when the caller cancels (the TS `AbortSignal`).
 pub type Cancelled = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -266,6 +270,109 @@ pub trait AgentService: Send + Sync {
 
     /// `removeProviderAccount(provider, accountId): AgentStatus` (also SRV1 `hostBorrow`).
     async fn remove_provider_account(&self, provider: &str, account_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // CLIENT `providers` (`src/main/ipc/provider-handlers.ts`). Not ready: every call fails with `error.app.notReady`.
+
+    /// `setProviderOn(provider, on): AgentStatus`.
+    async fn set_provider_on(&self, provider: &str, on: bool) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `connectProvider(provider, openExternal: (url) => Promise<void>, region: "global" | "mainland-cn"):
+    /// AgentStatus`. `open_external` opens the sign-in page (the caller checks the link first).
+    async fn connect_provider(
+        &self,
+        provider: &str,
+        open_external: OpenExternal,
+        region: &str,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `cancelProviderSignIn(provider): AgentStatus`.
+    async fn cancel_provider_sign_in(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `refreshProviders({ automatic }): AgentStatus`.
+    async fn refresh_providers(&self, automatic: bool) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `restartProvider(provider): AgentStatus`.
+    async fn restart_provider(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `cancelProviderRestart(provider): AgentStatus` (sync in TS).
+    async fn cancel_provider_restart(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `chooseInstalledCli(provider, installed): AgentStatus`.
+    async fn choose_installed_cli(&self, provider: &str, installed: bool) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `connectProviderAccount(provider, accountId: string | null, openExternal): AgentStatus`.
+    async fn connect_provider_account(
+        &self,
+        provider: &str,
+        account_id: Option<&str>,
+        open_external: OpenExternal,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `connectProviderAccountKey(provider, accountId: string | null, key): AgentStatus`.
+    async fn connect_provider_account_key(
+        &self,
+        provider: &str,
+        account_id: Option<&str>,
+        key: &str,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `renameProviderAccount(provider, accountId, label: string | null): AgentStatus`.
+    async fn rename_provider_account(
+        &self,
+        provider: &str,
+        account_id: &str,
+        label: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `setProviderAccountPool(provider, enabled, leftOut: string[]): AgentStatus`.
+    async fn set_provider_account_pool(
+        &self,
+        provider: &str,
+        enabled: bool,
+        left_out: Vec<String>,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `setLiveVoiceAccount(accountId: string | null): AgentStatus`.
+    async fn set_live_voice_account(&self, account_id: Option<&str>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `signOutProvider(provider): AgentStatus`.
+    async fn sign_out_provider(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `providerUsageResets(provider): ProviderUsageResets[]`.
+    async fn provider_usage_resets(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `resetProviderUsage(provider, accountId): ProviderUsageResetOutcome`.
+    async fn reset_provider_usage(&self, provider: &str, account_id: &str) -> Result<Value, ServiceError> {
         not_ready()
     }
 

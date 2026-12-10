@@ -284,3 +284,37 @@ Next steps, in order:
 Open requests and agreements:
 - AGENT-PROV: send them the `cli_env` signatures and `FacadeEvent::Exit.by_client` (= not `process_exit`); ask if they still need a `client` module or the Kimi/OpenCode spec builders (agent-host has its own `RuntimeClient`).
 - PROV-ADMIN owns `provider_admin.rs`, `provider_runtimes.rs`, `custom_providers.rs`. QA-E2E items "hermes runtime missing" and "no runtime download at start" are theirs (I told QA-E2E). Reuse their `codebot-provider-admin` APIs (`remote_status`, `relay`, `contract`, `remote`) in my channels.
+
+## Twelfth run: OpenCode flavor, OpenCode server setting, CLIENT IPC channels (HANDOFF)
+Flags `CODEBOT_RUST_PROVIDERS` and `CODEBOT_RUST_ACP_FACADE` stay off by default. The eleventh run's unverified edit
+(`warm_failure_patterns`) compiles and its tests pass.
+
+Done:
+- OpenCode flavor failures (`src/acp_opencode.rs`, from `acp-flavor-opencode.ts`): `turnFailure` (auth texts with
+  `customEndpoint`, `savedKey`, `providersWithKey`, `refusalStatus`, `savedKeyShadowed`; the request failure table;
+  remote server flavor), `textToolCallFailure`, `restoreFailure`, the diagnostics, `isFreeOpenCodeModel` (was wrong in
+  `models.rs`: `ends_with("free")` instead of `/\bfree$/i`). The facade uses it for `Flavor::OpenCode`: turn/start
+  param `codebotOpenCode` gives the facts; diagnostics go out as `FacadeEvent::Diagnostic`. Test `tests/acp_opencode.rs`
+  (recorder `tests/ts/record-opencode-failures.ts`).
+- OpenCode server setting (`src/opencode_server.rs`, from `opencode-server-store.ts` and the `app:*-opencode-server`
+  parsers): address rules, version check, saved file, password secret, server check (`/global/health`, legacy route).
+  Test `tests/opencode_server.rs` (recorder `tests/ts/record-opencode-server.ts`; a local Bun server, no real server).
+- Channels in `crates/core/src/channels/`: `providers` (all 27, work through new `AgentService` methods for RT-WIRE3
+  and PROV-ADMIN's `provider_admin`), `slash_commands` (3 requests + event, local and remote), `provider_detection`
+  (`get-settings`, `set-settings`, local store and remote), `acp_registry` (`installed`, `status`, local and remote).
+  Parity tests in the modules against `crates/core/tests/fixtures/client-channels.cases.json` (recorder
+  `crates/providers/tests/ts/record-client-channels.ts`).
+
+Not done / next:
+1. `provider-detection:scan-model-servers|scan-agents|discover-models` (model server probe, `scanAcpAgents`),
+   `acp-registry:search|install|cancel|remove` (catalog download and install), `localModelServers` (7 channels,
+   monitor), the Claude transcript scan (`claudeHistoryReader`).
+2. OpenCode on the facade from TS: `provider-drivers.ts` gate and the `codebotOpenCode` turn option; the OpenCode
+   usage readers, `childSessionUpdates`, the stdio MCP relay.
+3. `providers.test.ts` vitest (2 tests failed at 02:49) not run again: it needs the `provider-host` debug binary.
+4. The coverage table: `ipc-coverage.ts --write` stops at `channels/workflows.rs` (not mine), so it is not updated.
+5. `host_shutdown` "running ACP facade turn" took 521 ms once (limit 500 ms) while all 4 cargo lanes were busy.
+
+Shared files: `crates/core/Cargo.toml` (one line `codebot-providers`) and the `AgentService` methods in
+`crates/app-services/src/agents.rs` are not in my commits where other streams have uncommitted lines in the same file;
+see integration-health.md "CLIENT (2026-12-10, providers channels)".

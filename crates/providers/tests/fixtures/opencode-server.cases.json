@@ -1,0 +1,942 @@
+{
+  "urls": [
+    {
+      "value": "",
+      "out": null
+    },
+    {
+      "value": "  ",
+      "out": null
+    },
+    {
+      "value": "localhost:4096",
+      "out": "http://localhost:4096"
+    },
+    {
+      "value": "http://192.168.1.20:4096/",
+      "out": "http://192.168.1.20:4096"
+    },
+    {
+      "value": "https://example.com/base///",
+      "out": "https://example.com/base"
+    },
+    {
+      "value": "HTTP://Example.COM:80/x/",
+      "out": "http://example.com/x"
+    },
+    {
+      "value": "ftp://x",
+      "out": null
+    },
+    {
+      "value": "http://user:pw@x",
+      "out": null
+    },
+    {
+      "value": "http://x/?a=1",
+      "out": null
+    },
+    {
+      "value": "http://x/#h",
+      "out": null
+    },
+    {
+      "value": "http://x/?",
+      "out": "http://x"
+    },
+    {
+      "value": "x y",
+      "out": null
+    },
+    {
+      "value": "http://",
+      "out": null
+    },
+    {
+      "value": "[::1]:4096",
+      "out": "http://[::1]:4096"
+    },
+    {
+      "value": "http://x/a b",
+      "out": "http://x/a%20b"
+    },
+    {
+      "value": "mailto:a@b",
+      "out": null
+    },
+    {
+      "value": "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": null
+    },
+    {
+      "value": "https://example.com:443",
+      "out": "https://example.com"
+    },
+    {
+      "value": "http://ünïcode.com/p",
+      "out": "http://xn--ncode-cta3g.com/p"
+    }
+  ],
+  "versions": [
+    {
+      "value": "2.0.0",
+      "out": true
+    },
+    {
+      "value": "v2.1",
+      "out": true
+    },
+    {
+      "value": "V3",
+      "out": true
+    },
+    {
+      "value": "1.9.9",
+      "out": false
+    },
+    {
+      "value": "10",
+      "out": true
+    },
+    {
+      "value": "abc",
+      "out": false
+    },
+    {
+      "value": "",
+      "out": false
+    },
+    {
+      "value": " 2",
+      "out": true
+    },
+    {
+      "value": "-3",
+      "out": false
+    },
+    {
+      "value": "+2",
+      "out": true
+    },
+    {
+      "value": "2x",
+      "out": true
+    },
+    {
+      "value": "v",
+      "out": false
+    },
+    {
+      "value": "1e3",
+      "out": false
+    }
+  ],
+  "parsers": {
+    "update": [
+      {
+        "input": null,
+        "out": {
+          "error": "The OpenCode server settings are not valid."
+        }
+      },
+      {
+        "input": 5,
+        "out": {
+          "error": "The OpenCode server settings are not valid."
+        }
+      },
+      {
+        "input": {},
+        "out": {
+          "error": "The OpenCode server settings are not valid."
+        }
+      },
+      {
+        "input": {
+          "mode": "x"
+        },
+        "out": {
+          "error": "The OpenCode server settings are not valid."
+        }
+      },
+      {
+        "input": {
+          "mode": "local"
+        },
+        "out": {
+          "error": "url must be text."
+        }
+      },
+      {
+        "input": {
+          "mode": "local",
+          "url": "",
+          "username": "",
+          "folder": ""
+        },
+        "out": {
+          "error": "password must be text."
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": "a",
+          "username": "u",
+          "folder": "f",
+          "password": null,
+          "clearPassword": true
+        },
+        "out": {
+          "ok": {
+            "mode": "remote",
+            "url": "a",
+            "username": "u",
+            "folder": "f",
+            "password": null,
+            "clearPassword": true
+          }
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": "a",
+          "username": "u",
+          "folder": "f",
+          "password": "p",
+          "clearPassword": "yes"
+        },
+        "out": {
+          "ok": {
+            "mode": "remote",
+            "url": "a",
+            "username": "u",
+            "folder": "f",
+            "password": "p",
+            "clearPassword": false
+          }
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": 1,
+          "username": "u",
+          "folder": "f",
+          "password": null
+        },
+        "out": {
+          "error": "url must be text."
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": "a",
+          "username": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "folder": "f",
+          "password": null
+        },
+        "out": {
+          "error": "username is too long."
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": "a",
+          "username": "u",
+          "folder": "f",
+          "password": 3
+        },
+        "out": {
+          "error": "password must be text."
+        }
+      },
+      {
+        "input": {
+          "mode": "remote",
+          "url": "a",
+          "username": "u",
+          "folder": "f"
+        },
+        "out": {
+          "error": "password must be text."
+        }
+      }
+    ],
+    "check": [
+      {
+        "input": null,
+        "out": {
+          "error": "The OpenCode server check is not valid."
+        }
+      },
+      {
+        "input": [],
+        "out": {
+          "error": "The OpenCode server check is not valid."
+        }
+      },
+      {
+        "input": {
+          "url": "a",
+          "username": "u"
+        },
+        "out": {
+          "ok": {
+            "url": "a",
+            "username": "u",
+            "password": null
+          }
+        }
+      },
+      {
+        "input": {
+          "url": "a",
+          "username": "u",
+          "password": null
+        },
+        "out": {
+          "ok": {
+            "url": "a",
+            "username": "u",
+            "password": null
+          }
+        }
+      },
+      {
+        "input": {
+          "url": "a",
+          "username": "u",
+          "password": "p"
+        },
+        "out": {
+          "ok": {
+            "url": "a",
+            "username": "u",
+            "password": "p"
+          }
+        }
+      },
+      {
+        "input": {
+          "url": "a"
+        },
+        "out": {
+          "error": "username must be text."
+        }
+      },
+      {
+        "input": {
+          "url": "a",
+          "username": "u",
+          "password": 1
+        },
+        "out": {
+          "error": "password must be text."
+        }
+      }
+    ]
+  },
+  "sets": [
+    {
+      "update": {
+        "mode": "local",
+        "url": "",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "ok": {
+          "mode": "local",
+          "url": "",
+          "username": "",
+          "folder": "",
+          "passwordSaved": false
+        }
+      },
+      "changed": false,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"local\",\"url\":\"\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": null
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": "",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "error": "Enter the address of your OpenCode server in Settings > Providers > OpenCode, or choose to start OpenCode on this computer."
+      },
+      "changed": false,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"local\",\"url\":\"\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": null
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": "ftp://x",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "error": "This is not a valid server address. Use a form such as http://192.168.1.20:4096, with no password in it."
+      },
+      "changed": false,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"local\",\"url\":\"\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": null
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": " localhost:4096/ ",
+        "username": " me ",
+        "folder": " /w ",
+        "password": "pw",
+        "clearPassword": false
+      },
+      "out": {
+        "ok": {
+          "mode": "remote",
+          "url": "http://localhost:4096",
+          "username": "me",
+          "folder": "/w",
+          "passwordSaved": true
+        }
+      },
+      "changed": true,
+      "password": "pw",
+      "file": "{\"version\":1,\"mode\":\"remote\",\"url\":\"http://localhost:4096\",\"username\":\"me\",\"folder\":\"/w\"}\n",
+      "resolve": {
+        "url": "http://localhost:4096",
+        "username": "me",
+        "password": "pw",
+        "folder": "/w"
+      }
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": "localhost:4096",
+        "username": "me",
+        "folder": "/w",
+        "password": "",
+        "clearPassword": false
+      },
+      "out": {
+        "ok": {
+          "mode": "remote",
+          "url": "http://localhost:4096",
+          "username": "me",
+          "folder": "/w",
+          "passwordSaved": true
+        }
+      },
+      "changed": false,
+      "password": "pw",
+      "file": "{\"version\":1,\"mode\":\"remote\",\"url\":\"http://localhost:4096\",\"username\":\"me\",\"folder\":\"/w\"}\n",
+      "resolve": {
+        "url": "http://localhost:4096",
+        "username": "me",
+        "password": "pw",
+        "folder": "/w"
+      }
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": "localhost:4096",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "ok": {
+          "mode": "remote",
+          "url": "http://localhost:4096",
+          "username": "",
+          "folder": "",
+          "passwordSaved": true
+        }
+      },
+      "changed": true,
+      "password": "pw",
+      "file": "{\"version\":1,\"mode\":\"remote\",\"url\":\"http://localhost:4096\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": {
+        "url": "http://localhost:4096",
+        "username": "opencode",
+        "password": "pw",
+        "folder": null
+      }
+    },
+    {
+      "update": {
+        "mode": "remote",
+        "url": "localhost:4096",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": true
+      },
+      "out": {
+        "ok": {
+          "mode": "remote",
+          "url": "http://localhost:4096",
+          "username": "",
+          "folder": "",
+          "passwordSaved": false
+        }
+      },
+      "changed": true,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"remote\",\"url\":\"http://localhost:4096\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": {
+        "url": "http://localhost:4096",
+        "username": "opencode",
+        "password": null,
+        "folder": null
+      }
+    },
+    {
+      "update": {
+        "mode": "local",
+        "url": "localhost:4096",
+        "username": "",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "ok": {
+          "mode": "local",
+          "url": "http://localhost:4096",
+          "username": "",
+          "folder": "",
+          "passwordSaved": false
+        }
+      },
+      "changed": true,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"local\",\"url\":\"http://localhost:4096\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": null
+    },
+    {
+      "update": {
+        "mode": "local",
+        "url": "",
+        "username": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "folder": "",
+        "password": null,
+        "clearPassword": false
+      },
+      "out": {
+        "error": "A value of the OpenCode server setting is too long."
+      },
+      "changed": false,
+      "password": null,
+      "file": "{\"version\":1,\"mode\":\"local\",\"url\":\"http://localhost:4096\",\"username\":\"\",\"folder\":\"\"}\n",
+      "resolve": null
+    }
+  ],
+  "decodes": [
+    {
+      "input": null,
+      "out": {
+        "mode": "local",
+        "url": "",
+        "username": "",
+        "folder": ""
+      }
+    },
+    {
+      "input": {},
+      "out": {
+        "mode": "local",
+        "url": "",
+        "username": "",
+        "folder": ""
+      }
+    },
+    {
+      "input": {
+        "version": 2,
+        "mode": "local"
+      },
+      "out": {
+        "mode": "local",
+        "url": "",
+        "username": "",
+        "folder": ""
+      }
+    },
+    {
+      "input": {
+        "version": 1,
+        "mode": "x"
+      },
+      "out": {
+        "mode": "local",
+        "url": "",
+        "username": "",
+        "folder": ""
+      }
+    },
+    {
+      "input": {
+        "version": 1,
+        "mode": "remote",
+        "url": 5,
+        "username": "u"
+      },
+      "out": {
+        "mode": "remote",
+        "url": "",
+        "username": "u",
+        "folder": ""
+      }
+    },
+    {
+      "input": {
+        "version": 1,
+        "mode": "local",
+        "url": "a",
+        "username": "b",
+        "folder": "c",
+        "extra": 1
+      },
+      "out": {
+        "mode": "local",
+        "url": "a",
+        "username": "b",
+        "folder": "c"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "connected",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "{\"version\":\"2.3.1\"}"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "connected",
+        "version": "2.3.1"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "connected-password",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "{\"version\":\"v2.0.0\"}"
+        }
+      },
+      "username": "",
+      "password": "secret",
+      "remoteUrl": null,
+      "out": {
+        "status": "connected",
+        "version": "v2.0.0"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": "Basic b3BlbmNvZGU6c2VjcmV0"
+        }
+      ]
+    },
+    {
+      "name": "connected-user",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "{\"version\":\"2\"}"
+        }
+      },
+      "username": "me",
+      "password": "pw",
+      "remoteUrl": null,
+      "out": {
+        "status": "connected",
+        "version": "2"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": "Basic bWU6cHc="
+        }
+      ]
+    },
+    {
+      "name": "outdated",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "{\"version\":\"1.4.0\"}"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "outdated",
+        "version": "1.4.0"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "no-version",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "{\"name\":\"x\"}"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "not-opencode",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": ""
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "not-opencode",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "unauthorized",
+      "routes": {
+        "/api/info": {
+          "status": 401,
+          "body": "no"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "unauthorized",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "forbidden",
+      "routes": {
+        "/api/info": {
+          "status": 403,
+          "body": ""
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "unauthorized",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "legacy",
+      "routes": {
+        "/api/info": {
+          "status": 404,
+          "body": "nope"
+        },
+        "/global/health": {
+          "status": 200,
+          "body": "{\"version\":\"1.2.0\"}"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "outdated",
+        "version": "1.2.0"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        },
+        {
+          "path": "/global/health",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "legacy-none",
+      "routes": {
+        "/api/info": {
+          "status": 500,
+          "body": "{}"
+        },
+        "/global/health": {
+          "status": 500,
+          "body": ""
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "not-opencode",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        },
+        {
+          "path": "/global/health",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "not-json",
+      "routes": {
+        "/api/info": {
+          "status": 200,
+          "body": "<html>"
+        },
+        "/global/health": {
+          "status": 200,
+          "body": "{\"version\":\"0.9\"}"
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "outdated",
+        "version": "0.9"
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        },
+        {
+          "path": "/global/health",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "redirect",
+      "routes": {
+        "/api/info": {
+          "status": 302,
+          "body": ""
+        }
+      },
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": null,
+      "out": {
+        "status": "unreachable",
+        "version": null
+      },
+      "seen": [
+        {
+          "path": "/api/info",
+          "authorization": null
+        }
+      ]
+    },
+    {
+      "name": "unreachable",
+      "routes": {},
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": "http://127.0.0.1:9",
+      "out": {
+        "status": "unreachable",
+        "version": null
+      },
+      "seen": []
+    },
+    {
+      "name": "invalid",
+      "routes": {},
+      "username": "opencode",
+      "password": null,
+      "remoteUrl": "ftp://x",
+      "out": {
+        "status": "invalid-url",
+        "version": null
+      },
+      "seen": []
+    }
+  ]
+}

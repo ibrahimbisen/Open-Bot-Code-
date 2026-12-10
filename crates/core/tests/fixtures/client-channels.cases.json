@@ -1,0 +1,779 @@
+{
+  "detection": [
+    {
+      "input": null,
+      "error": "Invalid detection settings."
+    },
+    {
+      "input": [],
+      "error": "Invalid detection settings."
+    },
+    {
+      "input": {
+        "enabled": "yes",
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "Invalid detection settings."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      }
+    },
+    {
+      "input": {
+        "enabled": false,
+        "addresses": [" http://127.0.0.1:11434/v1 ", "", "http://127.0.0.1:11434/v1"],
+        "folders": ["~"],
+        "hiddenIds": []
+      },
+      "ok": {
+        "enabled": false,
+        "addresses": ["http://127.0.0.1:11434/v1"],
+        "folders": ["~"],
+        "hiddenIds": []
+      }
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": ["ftp://x"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": ["http://u:p@host"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": ["http://u@host"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": ["not a url"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": ["https://example.com:8443/v1/"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": ["https://example.com:8443/v1/"],
+        "folders": [],
+        "hiddenIds": []
+      }
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": ["C:\\Tools", "c:/x", "relative", "~/a"],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": ["C:\\Tools", "c:/x", "~/a", "/abs"],
+        "hiddenIds": []
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": [],
+        "folders": ["C:\\Tools", "c:/x", "~/a", "/abs"],
+        "hiddenIds": []
+      }
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": ["/a\u0000b"],
+        "hiddenIds": []
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [
+          "/f0",
+          "/f1",
+          "/f2",
+          "/f3",
+          "/f4",
+          "/f5",
+          "/f6",
+          "/f7",
+          "/f8",
+          "/f9",
+          "/f10",
+          "/f11",
+          "/f12",
+          "/f13",
+          "/f14",
+          "/f15",
+          "/f16"
+        ],
+        "hiddenIds": []
+      },
+      "error": "There are too many addresses or folders."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [
+          "/f0",
+          "/f1",
+          "/f2",
+          "/f3",
+          "/f4",
+          "/f5",
+          "/f6",
+          "/f7",
+          "/f8",
+          "/f9",
+          "/f10",
+          "/f11",
+          "/f12",
+          "/f13",
+          "/f14",
+          "/f15",
+          "/f0",
+          " /f1 "
+        ],
+        "hiddenIds": []
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [
+          "/f0",
+          "/f1",
+          "/f2",
+          "/f3",
+          "/f4",
+          "/f5",
+          "/f6",
+          "/f7",
+          "/f8",
+          "/f9",
+          "/f10",
+          "/f11",
+          "/f12",
+          "/f13",
+          "/f14",
+          "/f15"
+        ],
+        "hiddenIds": []
+      }
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": ["models:x", "agent:y", "other:z"]
+      },
+      "error": "An address must be an http:// or https:// URL with no password, and a folder must be an absolute path."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": ["models:x", " agent:y "]
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": ["models:x", "agent:y"]
+      }
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        "hiddenIds": []
+      },
+      "error": "A list entry is not valid text."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [3],
+        "hiddenIds": []
+      },
+      "error": "A list entry is not valid text."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": "x",
+        "folders": [],
+        "hiddenIds": []
+      },
+      "error": "The list is not a list."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": []
+      },
+      "error": "The list is not a list."
+    },
+    {
+      "input": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": [],
+        "extra": 1
+      },
+      "ok": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      }
+    }
+  ],
+  "chat": [
+    {
+      "input": null,
+      "error": "Invalid slash command request."
+    },
+    {
+      "input": {
+        "agentId": "a"
+      },
+      "ok": {
+        "agentId": "a"
+      }
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "taskId": "t"
+      },
+      "ok": {
+        "agentId": "a",
+        "taskId": "t"
+      }
+    },
+    {
+      "input": {
+        "agentId": "a"
+      },
+      "ok": {
+        "agentId": "a"
+      }
+    },
+    {
+      "input": {
+        "agentId": ""
+      },
+      "error": "Invalid slash command request."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "other": 1
+      },
+      "error": "Invalid slash command request."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "taskId": 3
+      },
+      "error": "Invalid slash command request."
+    },
+    {
+      "input": {
+        "agentId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "error": "Invalid slash command request."
+    }
+  ],
+  "resume": [
+    {
+      "input": null,
+      "error": "Invalid resume request."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "sessionId": "s"
+      },
+      "ok": {
+        "agentId": "a",
+        "sessionId": "s"
+      }
+    },
+    {
+      "input": {
+        "agentId": "a"
+      },
+      "error": "Invalid resume request."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "sessionId": "s",
+        "x": 1
+      },
+      "error": "Invalid resume request."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "sessionId": ""
+      },
+      "error": "Invalid resume request."
+    }
+  ],
+  "lists": [
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "my-agent",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "Bad",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "other",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": "t",
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": "1.0",
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [""],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "mcp",
+            "plugin": "p",
+            "kind": "skill",
+            "terminalOnly": false,
+            "screen": "model"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": "other"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": null,
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": 1,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "taskId": null,
+        "provider": "claude",
+        "origin": "session",
+        "engineVersion": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv",
+        "commands": [
+          {
+            "name": "x",
+            "description": "",
+            "argumentHint": "",
+            "aliases": [],
+            "source": "builtin",
+            "plugin": null,
+            "kind": "command",
+            "terminalOnly": false,
+            "screen": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": null,
+      "valid": false
+    }
+  ],
+  "sessionLists": [
+    {
+      "value": {
+        "agentId": "a",
+        "folder": "/f",
+        "sessions": [
+          {
+            "sessionId": "s",
+            "title": "t",
+            "firstPrompt": null,
+            "updatedAt": "2026-01-01",
+            "createdAt": null,
+            "gitBranch": null,
+            "taskId": null,
+            "current": false
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "folder": "/f",
+        "sessions": [
+          {
+            "sessionId": "s",
+            "title": "t",
+            "firstPrompt": null,
+            "updatedAt": "2026-01-01",
+            "createdAt": null,
+            "gitBranch": null,
+            "taskId": null,
+            "current": "no"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "folder": "/f",
+        "sessions": [
+          {
+            "sessionId": "s",
+            "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+            "firstPrompt": null,
+            "updatedAt": "2026-01-01",
+            "createdAt": null,
+            "gitBranch": null,
+            "taskId": null,
+            "current": false
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "folder": "/f",
+        "sessions": [
+          {
+            "sessionId": "s",
+            "title": "t",
+            "firstPrompt": null,
+            "updatedAt": "2026-01-01",
+            "createdAt": "x",
+            "gitBranch": "main",
+            "taskId": "t",
+            "current": false
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "value": {
+        "agentId": "a",
+        "sessions": []
+      },
+      "valid": false
+    }
+  ],
+  "loads": [
+    {
+      "text": null,
+      "settings": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "readOnly": false,
+      "setError": null
+    },
+    {
+      "text": "{\"version\":1,\"settings\":{\"enabled\":false,\"addresses\":[\"http://a\"],\"folders\":[],\"hiddenIds\":[],\"x\":1}}",
+      "settings": {
+        "enabled": false,
+        "addresses": ["http://a"],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "readOnly": false,
+      "setError": null
+    },
+    {
+      "text": "{",
+      "settings": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "readOnly": true,
+      "setError": "The detection settings were written by a newer version of OpenBot Code, or the file cannot be read. Update OpenBot Code to change them."
+    },
+    {
+      "text": "{\"version\":2,\"settings\":{\"enabled\":true,\"addresses\":[],\"folders\":[],\"hiddenIds\":[]}}",
+      "settings": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "readOnly": true,
+      "setError": "The detection settings were written by a newer version of OpenBot Code, or the file cannot be read. Update OpenBot Code to change them."
+    },
+    {
+      "text": "{\"version\":1,\"settings\":{\"enabled\":true}}",
+      "settings": {
+        "enabled": true,
+        "addresses": [],
+        "folders": [],
+        "hiddenIds": []
+      },
+      "readOnly": true,
+      "setError": "The detection settings were written by a newer version of OpenBot Code, or the file cannot be read. Update OpenBot Code to change them."
+    }
+  ]
+}

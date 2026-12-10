@@ -188,7 +188,7 @@ fn is_reasoning_effort(value: &str) -> bool {
 }
 
 fn is_free_opencode_model(id: &str, name: &str) -> bool {
-    id.trim().to_lowercase() == "opencode/big-pickle" || name.trim().to_lowercase().ends_with("free")
+    crate::acp_opencode::is_free_opencode_model(id, name)
 }
 
 fn opencode_rank(model: &ModelOption) -> usize {
