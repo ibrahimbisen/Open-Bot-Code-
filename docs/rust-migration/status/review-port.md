@@ -446,6 +446,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   the port must use the process registry (`codebot_runtime::redaction::redact_secrets`). Checked, no gap:
   `background_processes.rs:604` redacts the command with the process registry (`service_parts.rs:20`), as
   `background-processes.ts:204`.
+  (c) 04:23: phone pushes, not ported yet (no Rust sender found): the title and body go through `redactText`
+  (`push-notifications.ts:268`-`:269`, the reply `:377`), the live activity too (`live-activity-push.ts:316`).
+  Checked 04:23, no gap: the diagnostic log lines (`tauri-shell/src/features/logs.rs:85`, `redactText` then the
+  `token=` rule, as `remote-diagnostics.ts:41`) and the Hermes installer output (`provider-admin/src/hermes.rs:332`,
+  home to `~`, process registry, last 2000, as `hermes-installer.ts:237`).
 - W-13 (for AGENT-ATTN and CORE3, 03:01): `agent_groups/mcp_servers.rs` (19 `servers:mcp:*`, not wired yet) routes
   another server itself (`services.servers()`, the relay). But the shell lets a scoped call for another server reach
   the core only when `codebot_core::channels::routes_remote` is true, and that reads only `GROUPS[..].remote`. The
