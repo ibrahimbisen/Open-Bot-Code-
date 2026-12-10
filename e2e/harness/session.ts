@@ -10,7 +10,7 @@ import { SCENARIOS } from "../scenarios/index";
 import { startRenderer } from "./app-build";
 import { call, conversation, replies } from "./codebot";
 import { type QuitResult, RunningApp } from "./electron-app";
-import { appEnvironment, makeFolders, writeChildLauncher, writeCodexLauncher } from "./environment";
+import { appEnvironment, makeFolders, writeChildLauncher, writeCodexLauncher, writeProviderFakes } from "./environment";
 import { type FlagProfile, folderName, profileByName } from "./flags";
 import { freePort } from "./ports";
 import { killTree, type ProcessInfo, rustSidecars, stillRunning } from "./processes";
@@ -138,6 +138,27 @@ function rustStopLines(label: string): string[] {
     .map((line) => line.replace(/^\S+ /u, "").slice(0, 240));
 }
 
+const STALE_TURN = "A chat turn that no provider runs held the agent's queue. It ends as interrupted.";
+
+function staleTurnSettles(): Record<string, string[]> {
+  const settled: Record<string, string[]> = {};
+  for (const label of ["A", "B", "C"]) {
+    let text = "";
+    try {
+      text = readFileSync(join(outDir, `app-${label}.log`), "utf8");
+    } catch {
+      continue;
+    }
+    const quitAt = text.indexOf("[main] Quitting:");
+    const beforeQuit = quitAt < 0 ? text : text.slice(0, quitAt);
+    settled[label] = beforeQuit
+      .split("\n")
+      .filter((line) => line.includes(STALE_TURN))
+      .map((line) => /"turnId":"([^"]+)"/u.exec(line)?.[1] ?? "?");
+  }
+  return settled;
+}
+
 function missingLogLines(): string[] {
   const wanted = profile.logLines ?? [];
   if (wanted.length === 0) return [];
@@ -228,6 +249,12 @@ const telegram = await startTelegramMock();
 const egress = await startEgressProxy();
 const renderer = await startRenderer(await freePort());
 const codexLauncher = await writeCodexLauncher(folders);
+const providers = await writeProviderFakes(folders, {
+  claude: join(outDir, "claude.jsonl"),
+  acp: join(outDir, "acp.jsonl"),
+});
+writeFileSync(providers.claudeLog, "");
+writeFileSync(providers.acpLog, "");
 const childLauncher = await writeChildLauncher(folders, manifest.electron, egress.origin);
 const env = appEnvironment({
   folders,
@@ -236,6 +263,7 @@ const env = appEnvironment({
   rendererUrl: renderer.url,
   codexLauncher,
   codexLog,
+  providers,
   proxyUrl: egress.origin,
   messagingMockOrigin: telegram.origin,
 });
@@ -314,6 +342,7 @@ function context(running: RunningApp): ScenarioContext {
     env,
     mocks: { web, telegram, egress },
     codexLog,
+    providers,
     workspace: folders.workspace,
     state,
     note: (message) => log(message),
@@ -483,6 +512,19 @@ async function finish(): Promise<void> {
         ]
       : []),
   ];
+  const settled = staleTurnSettles();
+  const crashTurn = state.get("crashTurnId") ?? null;
+  const settledLive = Object.values(settled)
+    .flat()
+    .filter((turnId) => turnId !== crashTurn);
+  result.scenarios.push({
+    id: "turn-ends",
+    phase: "first",
+    status: "pass",
+    ms: 0,
+    outcome: { liveTurnEndedAsInterrupted: settledLive.length > 0 },
+    evidence: { perLaunch: settled, crashTurn, settledLive },
+  });
   result.scenarios.push({
     id: "rust-live",
     phase: "first",

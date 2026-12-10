@@ -167,6 +167,10 @@ void (async () => {
         inPanel: panel.contains(event.target),
         names: [...(event.dataTransfer?.files ?? [])].map((file) => file.name).join(),
         kinds: [...(event.dataTransfer?.items ?? [])].map((item) => item.kind).join(),
+        folders:
+          event.type === "drop"
+            ? [...(event.dataTransfer?.items ?? [])].map((item) => String(item.webkitGetAsEntry()?.isDirectory)).join()
+            : "",
       });
     const types = ["dragenter", "dragover", "dragleave", "drop"];
     for (const type of types) window.addEventListener(type, record, true);
@@ -199,9 +203,31 @@ void (async () => {
       if (active()) throw new Error("the drop overlay stayed after the drop");
       if (!seen.some((event) => event.type === "dragover" && event.inPanel))
         throw new Error("no dragover reached the chat");
+      if (drops[0].folders !== "false,false") throw new Error(`dropped files read as folders: ${drops[0].folders}`);
+      const mixed = ["/tmp/codebot-drag/project", "/tmp/codebot-drag/notes.md"];
+      tauri.emit("tauri://drag-enter", { paths: mixed, position: at(inside.x, inside.y) });
+      await w.frame();
+      tauri.emit("tauri://drag-drop", { paths: mixed, position: at(inside.x, inside.y) });
+      await w.settle(300);
+      const folderDrop = seen.filter((event) => event.type === "drop")[1];
+      if (folderDrop?.names !== "project,notes.md" || folderDrop.folders !== "true,false")
+        throw new Error(`a folder drop reads as ${JSON.stringify(folderDrop)}`);
+      const asked = tauri.invokes.filter((entry) => entry.cmd === "shell_drop_path_kinds");
+      if (asked.length !== 2 || asked[1].args.paths.join() !== mixed.join())
+        throw new Error(`folder questions to the shell: ${JSON.stringify(asked)}`);
+      if (active()) throw new Error("the drop overlay stayed after the folder drop");
     } finally {
       for (const type of types) window.removeEventListener(type, record, true);
     }
+  });
+
+  await check("check-eye-dropper", async () => {
+    if (typeof window.EyeDropper !== "function") throw new Error("EyeDropper is missing");
+    if (w.host !== "webkit") return;
+    const picked = await new window.EyeDropper().open();
+    if (picked?.sRGBHex !== "#336699") throw new Error(`the eyedropper answered ${JSON.stringify(picked)}`);
+    const asked = window.__fakeTauri.invokes.filter((entry) => entry.cmd === "shell_pick_color");
+    if (asked.length !== 1) throw new Error(`the eyedropper asked the shell ${asked.length} times`);
   });
 
   await check("check-chat-scroll-floor", async () => {
@@ -209,7 +235,8 @@ void (async () => {
     await w.click(await needButton("Agents"), { wait: 400 });
     await w.click(await w.waitFor(() => w.find("button", /^Chief, /u), 5_000, "Chief row"), { wait: 500 });
     await w.click(await needButton(/^Tasks/u), { wait: 500 });
-    for (const name of ["Preview AGENTS.md", "Preview start-types.d.ts"]) await w.click(await needButton(name), { wait: 1_200 });
+    for (const name of ["Preview AGENTS.md", "Preview start-types.d.ts"])
+      await w.click(await needButton(name), { wait: 1_200 });
     const scroller = await w.waitFor(
       () => w.all(".conversation-scroll").find((element) => w.visible(element) && element.scrollTop > 0),
       5_000,

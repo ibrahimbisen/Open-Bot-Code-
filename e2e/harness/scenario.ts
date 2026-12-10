@@ -3,6 +3,7 @@ import type { EgressProxy } from "../mocks/egress-proxy";
 import type { TelegramMock } from "../mocks/telegram";
 import type { WebMock } from "../mocks/web";
 import type { RunningApp } from "./electron-app";
+import type { ProviderFakes } from "./environment";
 import type { FlagProfile } from "./flags";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -34,6 +35,7 @@ export interface ScenarioContext {
   env: NodeJS.ProcessEnv;
   mocks: { web: WebMock; telegram: TelegramMock; egress: EgressProxy };
   codexLog: string;
+  providers: ProviderFakes;
   workspace: string;
   state: Map<string, string>;
   note(message: string): void;

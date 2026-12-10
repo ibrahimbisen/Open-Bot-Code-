@@ -72,7 +72,7 @@
     },
     "eyeDropper": {
       "webkit": "undefined",
-      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit: the color picker hides its eyedropper button"
+      "reason": "guarded: the color picker hides its eyedropper button where the API is missing; in the Tauri shell on macOS the shim provides it through shell_pick_color (check-eye-dropper)"
     },
     "keyboardLayout": {
       "webkit": "undefined",
@@ -161,6 +161,11 @@
       "pattern": "EyeDropper",
       "file": "crates/tauri-shell/web/src/compat.tsx",
       "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "EyeDropper",
+      "file": "crates/tauri-shell/web/src/eye-dropper.ts",
+      "reason": "the shim provides EyeDropper on macOS through the shell's shell_pick_color (NSColorSampler)"
     },
     {
       "pattern": "requestIdleCallback",

@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+
+const VERSION = "2.1.263";
+const DEFAULT_MODEL = "claude-haiku-5-5";
+const LOG = process.env.CODEBOT_E2E_CLAUDE_LOG;
+const args = process.argv.slice(2);
+const log = (entry) => {
+  if (!LOG) return;
+  fs.appendFileSync(LOG, `${JSON.stringify({ ...entry, pid: process.pid, at: Date.now() })}\n`);
+};
+const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+process.stdout.on("error", (error) => {
+  if (error.code === "EPIPE") process.exit(0);
+  throw error;
+});
+
+function option(name) {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === name) return args[index + 1] ?? null;
+    if (arg.startsWith(`${name}=`)) return arg.slice(name.length + 1);
+  }
+  return null;
+}
+
+if (args.includes("--version") || args.includes("-v")) {
+  process.stdout.write(`${VERSION} (Claude Code)\n`);
+  process.exit(0);
+}
+
+if (args[0] === "auth") {
+  log({ command: args.slice(0, 2).join(" ") });
+  if (args[1] === "status") {
+    process.stdout.write(
+      `${JSON.stringify({
+        loggedIn: true,
+        authMethod: "claude.ai",
+        apiProvider: "firstParty",
+        email: "e2e@example.invalid",
+        orgId: null,
+        orgName: null,
+        subscriptionType: "pro",
+      })}\n`,
+    );
+  }
+  process.exit(0);
+}
+
+if (!args.includes("--input-format") && !args.some((arg) => arg.startsWith("--input-format="))) {
+  log({ command: args.join(" ").slice(0, 200) });
+  process.exit(0);
+}
+
+const resumed = option("--resume");
+const sessionId = resumed ?? option("--session-id") ?? randomUUID();
+let model = option("--model") ?? DEFAULT_MODEL;
+const cwd = process.cwd();
+const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || "", ".claude");
+const transcript = path.join(configDir, "projects", cwd.replace(/[^A-Za-z0-9]/gu, "-"), `${sessionId}.jsonl`);
+fs.mkdirSync(path.dirname(transcript), { recursive: true });
+
+function lastSavedUuid() {
+  try {
+    const lines = fs.readFileSync(transcript, "utf8").trim().split("\n").filter(Boolean);
+    const last = lines.length > 0 ? JSON.parse(lines[lines.length - 1]) : null;
+    return { uuid: last && typeof last.uuid === "string" ? last.uuid : null, entries: lines.length };
+  } catch {
+    return { uuid: null, entries: 0 };
+  }
+}
+
+const saved = lastSavedUuid();
+let parentUuid = saved.uuid;
+let turns = 0;
+let initSent = false;
+log({
+  launch: true,
+  ppid: process.ppid,
+  session: sessionId,
+  resumed: resumed !== null,
+  savedEntries: saved.entries,
+  model,
+  streamJson: option("--output-format") === "stream-json" && option("--input-format") === "stream-json",
+  args: args.filter((arg) => !arg.startsWith("{")).map((arg) => arg.slice(0, 120)),
+  hasMcpConfig: args.includes("--mcp-config") || args.some((arg) => arg.startsWith("--mcp-config=")),
+});
+
+function save(entry) {
+  const uuid = entry.uuid ?? randomUUID();
+  fs.appendFileSync(
+    transcript,
+    `${JSON.stringify({
+      parentUuid,
+      isSidechain: false,
+      userType: "external",
+      cwd,
+      sessionId,
+      version: VERSION,
+      gitBranch: "",
+      ...entry,
+      uuid,
+      timestamp: new Date().toISOString(),
+    })}\n`,
+  );
+  parentUuid = uuid;
+  return uuid;
+}
+
+const frame = (message) => ({ ...message, session_id: sessionId, uuid: message.uuid ?? randomUUID() });
+
+function usage() {
+  return { input_tokens: 12, output_tokens: 6, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+}
+
+function apiMessage(content, stopReason) {
+  return {
+    model,
+    id: `msg_e2e_${randomUUID().replaceAll("-", "").slice(0, 20)}`,
+    type: "message",
+    role: "assistant",
+    content,
+    stop_reason: stopReason,
+    stop_sequence: null,
+    usage: usage(),
+  };
+}
+
+function streamText(message, text) {
+  const event = (body) =>
+    write(frame({ type: "stream_event", event: body, parent_tool_use_id: null, api_message_id: message.id }));
+  event({ type: "message_start", message: { ...message, content: [], stop_reason: null } });
+  event({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
+  for (const piece of text.match(/\S+\s*/gu) ?? [text]) {
+    event({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: piece } });
+  }
+  const uuid = save({ type: "assistant", message });
+  write(frame({ type: "assistant", message, parent_tool_use_id: null, uuid }));
+  event({ type: "content_block_stop", index: 0 });
+  event({ type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: usage() });
+  event({ type: "message_stop" });
+}
+
+function toolStep(id) {
+  const message = apiMessage(
+    [{ type: "tool_use", id, name: "Bash", input: { command: "echo e2e-claude-tool", description: "Print a word" } }],
+    "tool_use",
+  );
+  const assistantUuid = save({ type: "assistant", message });
+  write(frame({ type: "assistant", message, parent_tool_use_id: null, uuid: assistantUuid }));
+  const result = {
+    role: "user",
+    content: [{ type: "tool_result", tool_use_id: id, content: "e2e-claude-tool", is_error: false }],
+  };
+  const resultUuid = save({ type: "user", message: result });
+  write(
+    frame({
+      type: "user",
+      message: result,
+      parent_tool_use_id: null,
+      uuid: resultUuid,
+      tool_use_result: { stdout: "e2e-claude-tool", stderr: "", interrupted: false, isImage: false },
+    }),
+  );
+}
+
+function promptText(message) {
+  const content = message.message?.content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((block) => block && block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text)
+    .join("\n");
+}
+
+function sendInit() {
+  if (initSent) return;
+  initSent = true;
+  write(frame({ type: "system", subtype: "session_state_changed", state: "running", sdk_host_only: true }));
+  write(
+    frame({
+      type: "system",
+      subtype: "init",
+      cwd,
+      tools: ["Bash", "Read"],
+      mcp_servers: [],
+      model,
+      permissionMode: "default",
+      slash_commands: [],
+      apiKeySource: "none",
+      claude_code_version: VERSION,
+      output_style: "default",
+      agents: [],
+      skills: [],
+      plugins: [],
+    }),
+  );
+}
+
+function turn(message) {
+  turns += 1;
+  const started = Date.now();
+  const text = promptText(message);
+  const userUuid = save({ type: "user", message: message.message, uuid: message.uuid });
+  log({ turn: turns, session: sessionId, prompt: text.slice(0, 200), userUuid });
+  sendInit();
+  const withTool = text.includes("[claude tool]");
+  if (withTool) toolStep(`toolu_e2e_${turns}`);
+  const words = text
+    .replace(/\[[^\]]*\]/gu, "")
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .slice(-4)
+    .join(" ");
+  const reply = `E2E claude reply: ${withTool ? "tool done, " : ""}${words} [done s=${sessionId.slice(0, 8)} n=${turns}]`;
+  streamText(apiMessage([{ type: "text", text: reply }], "end_turn"), reply);
+  write(
+    frame({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      duration_ms: Date.now() - started,
+      duration_api_ms: 1,
+      num_turns: withTool ? 2 : 1,
+      result: reply,
+      stop_reason: "end_turn",
+      total_cost_usd: 0,
+      usage: usage(),
+      modelUsage: {},
+      permission_denials: [],
+      terminal_reason: "completed",
+    }),
+  );
+  write(frame({ type: "system", subtype: "session_state_changed", state: "idle", sdk_host_only: true }));
+  log({ turnEnded: turns, session: sessionId, withTool });
+}
+
+const INIT_ANSWER = {
+  commands: [],
+  agents: [],
+  output_style: "default",
+  available_output_styles: ["default"],
+  models: [
+    {
+      value: "haiku",
+      resolvedModel: "claude-haiku-5-5",
+      displayName: "Haiku",
+      description: "E2E fake model",
+      supportedEffortLevels: ["low", "medium", "high"],
+    },
+    {
+      value: "opus",
+      resolvedModel: "claude-opus-5-5",
+      displayName: "Opus",
+      description: "E2E fake model",
+      supportedEffortLevels: ["low", "medium", "high"],
+    },
+  ],
+  account: { email: "e2e@example.invalid", subscriptionType: "pro", apiProvider: "firstParty" },
+  pid: process.pid,
+  current_permission_mode: "default",
+};
+
+function controlAnswer(request) {
+  const subtype = request?.subtype;
+  if (subtype === "initialize") return INIT_ANSWER;
+  if (subtype === "mcp_status") return { mcpServers: [] };
+  if (subtype === "set_model" && typeof request.model === "string") model = request.model;
+  return {};
+}
+
+let buffer = "";
+process.stdin.on("data", (chunk) => {
+  buffer += chunk.toString("utf8");
+  for (;;) {
+    const newline = buffer.indexOf("\n");
+    if (newline < 0) break;
+    const line = buffer.slice(0, newline).trim();
+    buffer = buffer.slice(newline + 1);
+    if (!line) continue;
+    const message = JSON.parse(line);
+    if (message.type === "control_request") {
+      const subtype = message.request ? message.request.subtype : null;
+      log({ control: subtype });
+      write({
+        type: "control_response",
+        response: { subtype: "success", request_id: message.request_id, response: controlAnswer(message.request) },
+      });
+    } else if (message.type === "user") turn(message);
+  }
+});
+process.stdin.on("end", () => {
+  log({ stdinClosed: true, session: sessionId, turns });
+  process.exit(0);
+});

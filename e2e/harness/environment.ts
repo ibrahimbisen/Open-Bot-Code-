@@ -16,6 +16,16 @@ export interface SessionFolders {
 }
 
 export const FAKE_CODEX_SCRIPT = join(REPO, "e2e", "fixtures", "fake-codex.cjs");
+export const FAKE_CLAUDE_SCRIPT = join(REPO, "e2e", "fixtures", "fake-claude.cjs");
+export const FAKE_ACP_SCRIPT = join(REPO, "e2e", "fixtures", "fake-acp.cjs");
+
+export interface ProviderFakes {
+  claude: string;
+  kimi: string;
+  customAcp: string;
+  claudeLog: string;
+  acpLog: string;
+}
 
 const KEPT_VARIABLES = ["PATH", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TERM", "SYSTEMROOT", "WINDIR"];
 
@@ -52,6 +62,48 @@ export async function writeCodexLauncher(folders: SessionFolders): Promise<strin
   return launcher;
 }
 
+async function writeNodeLauncher(
+  folders: SessionFolders,
+  name: string,
+  script: string,
+  env: Record<string, string>,
+): Promise<string> {
+  if (process.platform === "win32") {
+    const launcher = join(folders.bin, `${name}.cmd`);
+    const sets = Object.entries(env)
+      .map(([key, value]) => `@set "${key}=${value}"\r\n`)
+      .join("");
+    await writeFile(launcher, `${sets}@"${NODE_BIN}" "${script}" %*\r\n`);
+    return launcher;
+  }
+  const launcher = join(folders.bin, name);
+  const exports = Object.entries(env)
+    .map(([key, value]) => `export ${key}=${JSON.stringify(value)}\n`)
+    .join("");
+  await writeFile(launcher, `#!/bin/sh\n${exports}exec "${NODE_BIN}" "${script}" "$@"\n`);
+  await chmod(launcher, 0o755);
+  return launcher;
+}
+
+export async function writeProviderFakes(
+  folders: SessionFolders,
+  logs: { claude: string; acp: string },
+): Promise<ProviderFakes> {
+  return {
+    claude: await writeNodeLauncher(folders, "claude", FAKE_CLAUDE_SCRIPT, { CODEBOT_E2E_CLAUDE_LOG: logs.claude }),
+    kimi: await writeNodeLauncher(folders, "kimi", FAKE_ACP_SCRIPT, {
+      CODEBOT_E2E_ACP_LOG: logs.acp,
+      CODEBOT_E2E_ACP_LABEL: "kimi",
+    }),
+    customAcp: await writeNodeLauncher(folders, "e2e-acp-agent", FAKE_ACP_SCRIPT, {
+      CODEBOT_E2E_ACP_LOG: logs.acp,
+      CODEBOT_E2E_ACP_LABEL: "custom",
+    }),
+    claudeLog: logs.claude,
+    acpLog: logs.acp,
+  };
+}
+
 export async function writeChildLauncher(folders: SessionFolders, electron: string, proxyUrl: string): Promise<string> {
   const launcher = join(folders.bin, "codebot-e2e-electron");
   const switches = `--use-mock-keychain --proxy-server=${proxyUrl}`;
@@ -70,6 +122,7 @@ export interface EnvironmentInput {
   rendererUrl: string;
   codexLauncher: string;
   codexLog: string;
+  providers: ProviderFakes;
   proxyUrl: string;
   messagingMockOrigin?: string;
 }
@@ -93,6 +146,9 @@ export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
   env.CODEBOT_CODEX_PATH = input.codexLauncher;
   env.CODEX_HOME = input.folders.codexHome;
   env.CODEBOT_E2E_CODEX_LOG = input.codexLog;
+  env.CODEBOT_CLAUDE_PATH = input.providers.claude;
+  env.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(input.folders.home, ".claude");
+  env.CODEBOT_KIMI_PATH = input.providers.kimi;
   const chrome = chromeRoot();
   if (chrome) env.CODEBOT_CHROME_ROOT = chrome;
   env.CODEBOT_CHROME_DOWNLOAD = "0";

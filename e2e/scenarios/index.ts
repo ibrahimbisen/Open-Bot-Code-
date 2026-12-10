@@ -25,7 +25,8 @@ import {
   until,
 } from "../harness/scenario";
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
-import { PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
+import { LATER_TITLE, PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
+import { PROVIDER_RESTART_SCENARIOS, PROVIDER_SCENARIOS } from "./providers";
 
 export const FAKE_MODEL = "gpt-5.5";
 const MEMORY_MARKER = "e2e-memory-5d1c";
@@ -444,6 +445,7 @@ const browser: Scenario = {
   title: "Browser panel opens a local page",
   async run(context) {
     const before = context.mocks.web.requests.length;
+    const openedAt = Date.now();
     const tab = await call<BrowserTab>(context.page, "browser.open", { url: context.mocks.web.pageUrl, focus: false });
     let last: BrowserTab | null = null;
     const tabs = await until(
@@ -471,12 +473,37 @@ const browser: Scenario = {
         { cause: error },
       );
     });
+    // Flags off show the title as soon as it is parsed; 10 s leaves room for a slow machine, not for a missing event
+    // (the Rust browser once kept the address as the title for 60 s).
+    const titleQuickly = Date.now() - openedAt < 10_000;
     const shown = tabs.find((entry) => entry.id === tab.id);
+    // A title the page's script sets later, without a navigation (`document.title`): the tab list follows it.
+    const later = await call<BrowserTab>(context.page, "browser.open", {
+      url: context.mocks.web.titleLaterUrl,
+      focus: false,
+    });
+    let lastLater: BrowserTab | null = null;
+    const laterTitle = await until(
+      "the tab follows a title the page sets later",
+      () => call<BrowserTab[]>(context.page, "browser.listTabs"),
+      (list) => {
+        lastLater = list.find((entry) => entry.id === later.id) ?? null;
+        return lastLater?.title === LATER_TITLE;
+      },
+      15_000,
+      250,
+    )
+      .then(() => true)
+      .catch(() => false);
+    // A function, so the type of `lastLater` is read as declared (it is set inside the callback above).
+    const laterSeen = (): { title: string; url: string } | null =>
+      lastLater ? { title: lastLater.title, url: lastLater.url } : null;
+    await call(context.page, "browser.close", later.id);
     await call(context.page, "browser.close", tab.id);
     const after = await until(
       "the tab closes",
       () => call<BrowserTab[]>(context.page, "browser.listTabs"),
-      (list) => !list.some((entry) => entry.id === tab.id),
+      (list) => !list.some((entry) => entry.id === tab.id || entry.id === later.id),
       20_000,
       300,
     );
@@ -484,11 +511,14 @@ const browser: Scenario = {
       outcome: {
         opened: true,
         title: shown?.title ?? null,
-        closed: !after.some((entry) => entry.id === tab.id),
+        titleQuickly,
+        laterTitle,
+        closed: !after.some((entry) => entry.id === tab.id || entry.id === later.id),
         mockPageFetched: context.mocks.web.requests.slice(before).some((line) => line.includes("/page")),
       },
       evidence: {
         url: shown?.url ?? null,
+        laterTab: laterSeen(),
         hosted: shown?.hosted ?? false,
         sidecars: rustSidecars(context.app.tree()),
         browsers: browserExecutables(context.app.tree()),
@@ -768,6 +798,8 @@ export const SCENARIOS: Scenario[] = [
   browser,
   messaging,
   team,
+  ...PROVIDER_SCENARIOS,
   restart,
+  ...PROVIDER_RESTART_SCENARIOS,
   crash,
 ];
