@@ -62,7 +62,11 @@ fn main() -> ExitCode {
                 None => Mode::InPlace { snapshot },
             };
             options.keys = match keys.as_str() {
-                "system" => KeySource::System { app_name: engine::ELECTRON_APP_NAME.to_owned() },
+                // The user asked for the Electron app's own keys: this run may read the key store (review W-11).
+                "system" => {
+                    codebot_os::system_key_store::allow_system_key_store();
+                    KeySource::System { app_name: engine::ELECTRON_APP_NAME.to_owned() }
+                }
                 "none" => KeySource::Skip,
                 _ => return usage(),
             };
