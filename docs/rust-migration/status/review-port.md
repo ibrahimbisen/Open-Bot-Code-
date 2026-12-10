@@ -624,6 +624,13 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:27 `45982df97` host direct messages (`host/src/chat.rs`): `send_message` trims, checks empty, the
+  20 000 UTF-16 limit and self in the TS order with the same texts, same thread id, command id
+  `direct-message:<sender>:<id>` and `sequence: 0` (`team-chat-store.ts:168`-`:198`). Test safety of the new
+  recorders and tests: `record-engine-ports.ts` (`500e996c9`), `record-gateway.ts` (`f361c6509`; the probes use
+  the stdio mock, the `mcp.example.com` server is saved but never called), `record-store.ts` (`ab0f81bd2`) and
+  `agent-host/tests/lifecycle.rs` work in `mkdtemp`/`tempdir` folders; `165c8cdc1` moves the service test host
+  off the shared temp folder. CI (`6d0eb376f`) runs the keyring tests only on its own Linux runner.
 - 2026-12-10 04:21 `ef3d7313b` (AUTH-B live page previews): the drawn page's policy `PREVIEW_POLICY`
   (`cloud-sync/src/live/previews.rs:40`) is the same 14 rules as `LIVE_PAGE_PREVIEW_POLICY`
   (`live-page-preview-page.ts:3`, `connect-src 'none'`, `webrtc 'block'`), sent with the same answer headers
