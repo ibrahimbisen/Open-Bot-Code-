@@ -205,6 +205,56 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
   with a requested compaction, removed when the budget call fails) and 2 route tests (started from the event, and no
   entry for a requested compaction or a thread of no agent).
 
+### Turn events keep their order while Rust answers (RT-WIRE3, manager request 2026-12-09 22:00)
+- Problem: with `CODEBOT_RUST_RUNTIME` on, some calls in the turn handlers wait for the sidecar: the context budget
+  (`rustBudget`, part `1`), the plan continuation (`rustPlanContinuation`) and the finish-check prompt
+  (`rust.text.finishCheckPrompt`). The TypeScript versions answer at once. The app handles each provider event in its
+  own fiber, so while a handler waited for Rust, later events of the same turn ran first. Results: an event before
+  the turn was known (the memory notice above), `turn/completed` before `thread/tokenUsage/updated`, a tool request
+  before the start, and a turn that ends at once stays as running. A provider that was lost in this time could also
+  miss the turn, so the turn stayed as running.
+- Fix: one `TurnEventGate` (`src/backend/agent/turn-event-gate.ts`) per agent service.
+  - `rustBudget(rust, gate)`, `rustPlanContinuation(rust, limit, gate)` and the finish-check prompt open the gate
+    for each sidecar call (`gate.around`). The gate closes in the caller's fiber, when the call ends (also on a
+    failure or an interrupt).
+  - While a call is open, `TurnLifecycle` holds each provider event that arrives: notifications, streaming deltas and
+    provider requests (`afterEarlierEvents`, used by `agent-service.ts` for `client.on("request")`).
+  - When the last open call ends, the held events run in arrival order, in a microtask. So they run after the caller
+    goes on to its next real wait, and before any new event. This is the order that the TypeScript budget gives.
+    An event that runs while a new call is open is held again, in the same order.
+  - `interruptTurnsOf` and `settleOrphanedTurn` of `TurnLifecycle` first wait until the held events ran
+    (`gate.settled`). So a provider that is lost ends the turns of its held events.
+  - `TurnLifecycle.dispose` clears the gate: held events are dropped (as events after a stop), held requests and
+    waiters go on, so nothing waits for ever.
+  - With the TypeScript budget (flags off), no call opens the gate, so no event is held and each handler runs as
+    before. The added steps are one check per event.
+- The route (`RustTurnRoute`, part `turns`) has the same order:
+  - Notifications and deltas already go through one queue. Each one now also waits for the TypeScript gate before
+    the route sends it to Rust or to the TypeScript loop. Provider requests go into the same queue
+    (`afterEarlierEvents`), so a tool call runs after the events that came before it.
+  - `interruptTurnsOf`: when a notification of that provider is still in the queue, the route queues the interrupt
+    after it (the engine part and the TypeScript part), so a start in the queue is ended too.
+  - `settleOrphanedTurn`: when a `turn/started` of that turn is still in the queue, the route decides the owner after
+    it (before, it chose the TypeScript loop because the turn was not yet known in Rust).
+  - The rule for calls from inside an engine request (`servingHostCalls > 0`: queue, do not wait) is the same as
+    before.
+- Tests (`src/backend/agent/turn-start-order.test.ts`, 11): a real `TurnLifecycle` and a real `ContextCompaction`,
+  with a logging fake of each other dependency (as `crates/runtime/tools/record-whole-turn.ts`). The Rust budget is
+  `rustBudget` over a fake sidecar that answers each call like `ContextBudgetState`, 15 ms late. The fake Codex sends
+  `turn/started`, a message, a delta, a tool request, the message end, a usage update and `turn/completed` in one
+  burst, so all events after the start arrive before `claimTurn` has its answer (the test checks this).
+  - The final state (running turns, ended, completing, the snapshot, the compaction phase and the used percent), the
+    errors and the full log of dependency calls are equal to the run with the TypeScript budget. The tool request sees
+    the turn as started and not ended.
+  - The same for a second turn in the same burst, and for a provider that is lost while the start waits.
+  - Without the gate, the same bursts leave the turn as running (the test checks this, so the race is real).
+  - Gate units: no hold while no call is open; order after the caller; a failed call; events held again when a new
+    call opens; `settled`; `clear`; the plan port opens the gate.
+- Route tests (`rust-turn-route.test.ts`, 5 new): a request in the engine's start runs after the start and sees the
+  turn started, and a request after the end sees it ended; no event goes to the engine while the TypeScript loop holds
+  events; an interrupt and a settle of a turn whose start is in the queue reach the engine after the start; a settle
+  with no start in the queue goes to the TypeScript loop at once.
+
 ### Snapshot writes keep the app's own changes (RT-WIRE3)
 - The engine works on JSON copies of the live conversation snapshot. While it waits for a port answer, the app can
   change the live object itself: for example `mailboxSync.emitQueue` (a port of the turn start and end) syncs the
@@ -285,7 +335,9 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 - Vitest (Node 24 first on `PATH`): `node_modules/.bin/vitest run src/backend/agent/rust-turn-route.test.ts
   src/backend/agent/rust-host-ports.test.ts src/backend/agent/rust-tool-route.test.ts src/main/rust-bridge/runtime.test.ts
   src/backend/agent/velm-tool-guard.test.ts src/backend/agent/velm-catalog.test.ts
-  src/main/rust-bridge/runtime-catalog-data.test.ts src/main/rust-bridge/qa-runtime-turn-route.test.ts`.
+  src/main/rust-bridge/runtime-catalog-data.test.ts src/main/rust-bridge/qa-runtime-turn-route.test.ts
+  src/backend/agent/turn-start-order.test.ts src/backend/agent/context-budget-port.test.ts
+  src/backend/agent/plan-continuation-port.test.ts`.
 - Lint: `node_modules/.bin/biome check --max-diagnostics=300 <the files above and their sources>`.
 - tsc: `node_modules/.bin/tsc --noEmit -p tsconfig.node.json` and `-p tsconfig.rust-bridge.json`.
 
@@ -349,13 +401,9 @@ them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in t
   the app calls those engines (see "Next"), their scopes need the same adapters. The recorders write a left-out
   argument, a function and a set in ways that the engines replay as they are (`plain` in `tools/record-*.ts`).
 - **Data part:** only reads move. A database error or an area that is off sends the read back to the app port.
-- **Turn events while the Rust budget answers (owner p4-runtime, see "Requests"):** with part `1`, the
-  `turn/started` handler of `TurnLifecycle` waits for `claimTurn` and `beginTurn` in Rust before it adds the running
-  turn. The app handles each provider event in its own fiber, so events of the same turn that arrive in this time
-  (a few ms) run before the turn is known. The memory notice was one result (fixed above). A turn that ends at once
-  (`turn/started` and `turn/completed` in the same output, for example a provider error) can complete before its
-  start adds it, and then stay as running. This stream did not see it in a run. The TypeScript budget does not have
-  this gap.
+- **Held events if the sidecar stops answering:** the gate holds the provider events of all agents while a budget or
+  plan call is open. If the sidecar does not answer, they wait until the bridge timeout (30 s) ends the call. Then
+  they run in order. With the sidecar lost, the calls end at once.
 - **Tool router, small differences from the TypeScript:**
   - For a failure that escapes (`outcome: "error"`), the app reports the error text that Rust gives. For the data
     tools this text has the prefix "Error: " (`ToolError::display_text`), so the `emitError` message has it too. The
@@ -392,11 +440,11 @@ them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in t
   RT-C2), #6 (a request line with a lone surrogate gets no answer with its id: the bridge line reader, p4-core), #7
   (the busy-session wait overflows after 50 refusals: drain scheduler, RT-C2), #8 (`Retry-After` dates: RT-NET).
 - QA-E2E: run `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools` again with an app built after
-  2026-12-09 21:50 (the memory notice fix is TypeScript, see `e2e.md`, Requests). The `turn` scenario is fixed since
-  `full-5`.
-- p4-runtime: the `turn/started` gap above. Options: let the `turn/completed` handler (and the other events of a
-  turn) wait while the start of that turn is in progress, or let `rustBudget` answer `claimTurn` and `beginTurn` from
-  its shadow at once and send them to Rust in the same order (the shadow gives the same results by the recorded
-  traces). This stream did not change `context-budget-port.ts`.
+  2026-12-09 22:30 (the memory notice fix and the event order gate are TypeScript, see `e2e.md`, Requests). The
+  `turn` scenario is fixed since `full-5`.
+- p4-runtime (for your information, done by this stream on the manager's request): `rustBudget` and
+  `rustPlanContinuation` have an optional last argument, a `TurnEventGate`. With it, each sidecar call opens the
+  gate (see "Turn events keep their order while Rust answers"). Without it, they work as before, so your tests do
+  not change. A new port that waits for the sidecar in a turn handler must use `gate.around` too.
 - Served: the CI test step runs `-p codebot-velm-tools` (`integration-health.md`, VE and CORE2).
 - Fixed: the `turn_lifecycle` test target compiles and passes again (`integration-health.md`, 15:38 entry).

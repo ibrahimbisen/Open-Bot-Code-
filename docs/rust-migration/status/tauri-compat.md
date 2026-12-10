@@ -6,14 +6,15 @@ same, plus the shim gaps on the renderer side (`crates/tauri-shell/web/src`). Sh
 
 ## Result
 
-Every screen that the preview mock can reach renders and works in WKWebView (macOS 27, WebKit 627). Each screen is
-compared with an Electron 45 (Chromium) twin of the same bundle and the same steps. Screens differ by
-SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, and KaTeX box metrics. No control is
-missing in WebKit, and no step throws in WebKit only.
+Every screen that the preview mock can reach renders and works in WKWebView (macOS 27, WebKit.framework
+22625.1.29). Each screen is compared with an Electron 45 (Chromium) twin of the same bundle and the same steps. Screens
+differ by SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, and KaTeX box metrics. No
+control is missing in WebKit, and no step throws in WebKit only.
 
-Eight problems were found and fixed, all on the renderer and shim side:
+Nine problems were found and fixed, all on the renderer and shim side:
 
 - a WebKit custom-property bug that pushed the side panel off screen
+- the chat jumping up when part of a message is drawn again (a WebKit layout pass for container queries)
 - clipped glows and focus rings
 - Enter-to-send firing during IME composition
 - a crash on animated avatars
@@ -57,6 +58,8 @@ The functional checks are:
 - `check-engine-flag`
 - `check-ime-enter`
 - `check-side-panel-reveal`
+- `check-chat-scroll-floor`: replaces a message row and a paragraph with copies, then opens agent settings, with the
+  chat at its end; the chat must not move.
 - `check-file-drag`: drives the shim's drag replay with a stand-in `window.__TAURI__` (`fake-tauri.js`, which is
   injected at document start in both hosts).
 - `explorer-monaco-typing`: real key events through AppKit and Electron's `sendInputEvent`.
@@ -80,6 +83,7 @@ Known, explained differences are listed in `e2e/webkit/expected.json`, each with
 | `interpolate-size: allow-keywords` | `header-controls.css:205`, `workflows.css:104` | missing | accepted: the model picker and the workflow world snap to their new width instead of animating |
 | `calc-size()` | `side-panel.css:236-238` | missing | already inside `@supports`; WebKit keeps the plain `min-width` |
 | Registered custom property with `inherits: false`, changed by a transition | `side-panel.css` (`--side-panel-reveal`) | **WebKit bug**: children that set `--side-panel-reveal: inherit` keep a stale value. The side panel header stayed 360 px off to the side, and a `scrollIntoView` then scrolled `.app-frame-panes` by 252 px. | **fixed**: on WebKit only (`:root[data-codebot-engine="webkit"]`), the value passes through an unregistered, inherited helper property (end of `side-panel.css`). `check-side-panel-reveal` guards it. |
+| Scroll position while a container-query container lays out | every scroller inside `.app-frame` (`container-type: inline-size`, `app-shell.css:7`) | **WebKit behaviour**: when new elements are inserted under a query container, WebKit first lays out without them, then styles them and lays out again. A scroller in between clamps its position to the shorter first layout and keeps it. In the chat, opening agent settings after a file preview moved the chat up by 52 px, and replacing a message row moved it to the top. Chromium keeps the position. Removing `container-type` from `.app-frame` makes it go away; `overflow-anchor`, `contain` and other containers do not. | **fixed** for the chat lists in the shim (`webkit-scroll-floor.ts`, below). `check-chat-scroll-floor` guards it. Other scrollers keep the WebKit behaviour; it shows only when content above the view is drawn again. |
 | `:has()`, container queries, `backdrop-filter`, `color-mix()`, nesting, `@layer`, `@property`, view transitions, `text-wrap` | many | supported | `css` check: same as Chromium |
 | IME: the Enter key that commits a composition | composer and every Enter-to-send field | WebKit sends `keyCode 229`, `key: "Enter"` and `isComposing: false`, so Enter-to-send fired mid-composition (Japanese, Chinese, Korean) | **fixed** in the shim: `webkit-keys.ts` reports such keys as `key: "Process"`, `isComposing: true`, before any page handler. `check-ime-enter` guards it. |
 | `Intl.DateTimeFormat` with `dateStyle` and `timeStyle` | chat action markers, file previews | `Aug 19, 2026 at 4:44 AM`, where Chromium writes `Aug 19, 2026, 4:44 AM` (ICU locale data) | accepted (it moves the action marker text by about 6 px) |
@@ -110,9 +114,9 @@ Not reachable in the preview mock, so not walked:
 - pricing (no path in the UI)
 - People and team (`peopleEnabled` is off in the preview)
 
-The island, the dock and Picture in Picture belong to ISLAND-DOCK. The `New channel` menu entry needs the
-`multiAgentChannels` capability, which the mock server does not report. Its settings switch is covered by the
-`advanced-*` screens.
+The island, the dock and Picture in Picture belong to ISLAND-DOCK. The `advanced-*` screens first turn on every switch in
+Settings > Advanced features, so that the schedule, marketplace, new channel, chat app connections and routines screens
+can be walked.
 
 ## Fixes
 
@@ -139,6 +143,11 @@ Shim (`crates/tauri-shell/web/src`):
   - `startRendererTiming`
   - KaTeX `copy-tex`
   - `selection-copy`
+- `webkit-scroll-floor.ts` (WebKit only): keeps each chat list (`.virtual-chat-list` in `.conversation-scroll` and
+  `.direct-message-list`) at least as tall as its rows were at the last finished layout, through an inline
+  `min-height`. The first, shorter layout pass can then no longer clamp the scroll position. A `ResizeObserver` on the
+  list and its rows, and a `MutationObserver` on its children, update the height after every real change, so that
+  real shrinking still clamps at once, as in Chromium. Lists with a fixed height (virtualized chats) are left alone.
 - `drop-paths.ts`:
   - Replays Tauri's `tauri://drag-enter/-over/-leave/-drop` as HTML5 `dragenter`, `dragover`, `dragleave` and `drop`,
     with `relatedTarget` set as browsers set it. Drop overlays now show while files hover, and the drop lands where
@@ -151,9 +160,12 @@ Harness (`e2e/webkit/`):
 
 - `run.ts` and `run.sh`: the checks above.
 - `wk-runner.swift`: the WebKit host. It adds `--appearance`, `--init`, and the trusted `click` and `type` commands
-  through AppKit.
+  through AppKit. After a trusted click, the pointer is parked in the bottom-left corner (`leave`), so that hover
+  styles do not carry over to later screens.
 - `electron-host.cjs` and `electron-preload.cjs`: the twin, with the same commands.
 - Drivers: `walk-lib.js`, `walk-screens.js`, `css-audit.ts`, `api-surface.js` and `media-probe.js`.
+- `walk-lib.js` records the scroll positions of the chat, the panes and the trees with each layout, so that a moved
+  scroll position can be traced to the step that moved it.
 - `compare.ts`: aligns layouts, ignoring generated ids and clock times, and matches controls whose names differ by
   their position.
 - `fake-tauri.js`: the stand-in Tauri global.

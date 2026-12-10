@@ -43,6 +43,15 @@ Now (`src/backend/agent/context-budget-port.ts`, `rustBudget`): the port keeps a
 Caveats: both sides must start from the same state (fresh at construction; `reset()` resets both); if the sidecar restarts without `reset()`, the shadow and Rust could differ until the next reset. While writes are in flight, `generation` comes from the shadow (equal numbering as long as both saw the same writes).
 Proof: `src/backend/agent/context-budget-port.test.ts`, describe "read-your-writes": "a read right after sending reserve sees the reservation before the reply arrives" (reply held back, read sees `requested`, `heldThreads`, phase) and "the reply wins when it differs from what the overlay expected" (Rust answers idle/not held/generation 7; after the reply the reads follow it).
 
+## Note from RT-WIRE3 (2026-12-09 22:30): event order gate on the Rust ports
+On the manager's request, RT-WIRE3 added an optional last argument to `rustBudget(rust, gate?)` and
+`rustPlanContinuation(rust, limit, gate?)`: a `TurnEventGate` (`src/backend/agent/turn-event-gate.ts`). With it, each
+sidecar call opens the gate, and the turn loop holds the provider events that arrive until the call ends, then runs
+them in arrival order. This closes the gap where events of a turn ran before its `turn/started` handler had the Rust
+`claimTurn` and `beginTurn` answers. Without the argument both ports work as before (your tests do not change). A new
+port that waits for the sidecar inside a turn handler must use `gate.around` too. Details and tests: `rt-wire.md`,
+"Turn events keep their order while Rust answers".
+
 ## Done: sidecar restart re-sync (reset both sides, plan.init re-run)
 - `createRustRuntime` watches `client.onStatus`: the first status other than `ready` after the start is `lost`, the next `ready` is `restarted`. `RustRuntime.onConnection(listener)` delivers both; `restarted()` also re-runs `plan.init(limit)` with the last limit (agent-service calls `plan.init(5)`).
 - CHOSEN DESIGN (user decision): simple fresh start after a restart. Reset BOTH sides to fresh state instead of replaying the shadow (the shadow has no export, and a fresh state is what a restart of the TS process gives). On `restarted` the budget port bumps an epoch, resets the shadow, clears the copy and queues `contextBudget.reset` first in the new epoch. A write made before the restart is never sent to the new sidecar (it would hit state that was reset after the shadow took it) and never sent twice: it answers with what the shadow computed at send time; if its request was in transit when the sidecar died it rejects, and the same fallback answers. While the sidecar is away writes also answer from the shadow. Cost: budgets, holds and used-token numbers are lost at a restart and re-learn from the next usage notification (like a fresh app start). In-flight plan-continuation calls at a crash reject (not retried); the chains restart empty.

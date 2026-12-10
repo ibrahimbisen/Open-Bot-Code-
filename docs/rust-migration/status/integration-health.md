@@ -26,9 +26,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   send/start-thread. Waits for the agent service in the Tauri shell: the shell does not route `agent:*` yet (the main
   window shows the preview mock's agents), so there is no real agent to answer. Until then the calls fail with
   `error.app.notReady`, as asked.
-- Checked 2026-12-09 21:50: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries);
-  nothing else is open for CORE3. Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
-  `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`,
+- Checked 2026-12-09 22:22: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries); nothing else is open
+  for CORE3 (REV-BD's `crates/os` clippy note of "22:40" is fixed, see Open problems). Also checked: the request
+  sections of `p2-catalog.md`, `rt-wire.md`, `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`,
   `p5-services.md`, `whatsapp.md`, `qa-runtime.md`, `island-dock.md`, `migration.md`, `tauri-compat.md`.
 
 ### Served
@@ -206,6 +206,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
   (doc in `shell.rs` `test_mode`). Test: none in Rust can see the Dock or the active app (AppKit, window server);
   `shell::tests::the_test_mode_is_off_unless_switched_on` covers the switch. QA-E2E: please check it with the harness
   (no Dock icon, the app does not become active) and move it out of "Not covered" in `e2e.md`.
+  QA-E2E (22:20): checked with the harness (`e2e/run.sh --shell-only`, run `shell-1`, shell built 22:16): LaunchServices
+  type `UIElement` from the check-in (0.5 s) on, never the front app, `document.hasFocus()` false, no window on
+  screen; the page script ran at load (report 2.0 s after the start), IPC to the in-process core answered
+  (`spike:ping`, `explorer.roots`, `explorer.list`), SIGTERM ended it in 33 ms with nothing left over. Moved out of
+  "Not covered" in `e2e.md`; the check now ends every e2e run.
 - 2026-12-09 WA2 (no written request; `codebot_whatsapp::host` says its methods are the core's, and
   `rustWhatsAppForApp` calls them on the core connection): core registers every `whatsapp:*` name
   (`codebot_whatsapp::host::register`) and keeps the host in `Background::whatsapp`; `Background::shutdown` stops it
@@ -313,6 +318,28 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 22:45 (CORE3, for WS) - `crates/os/src/node_spawn.rs` (new, 22:39, not in `lib.rs` yet: Node's Windows
+  spawn with the `lpReserved2` handle table, for fd 3 of the local server child, `p2-workspace.md` "Next" 1) is in
+  CORE3's crate. That is fine. When you connect it (`lib.rs`, the `windows-sys` features, the caller in
+  `crates/workspace`), add a line under "Requests to CORE3": CORE3 then reviews the `unsafe` part, runs
+  `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc --offline` and keeps Cargo.lock
+  consistent.
+
+- 2026-12-09 22:00 (CORE3 health run; `cargo check --workspace --all-targets --offline` of 21:45 is clean) - Bridge
+  vitest (CORE3's list, Node 24): 2 of 829 tests fail.
+  1. `src/main/rust-bridge/messaging-ingress.test.ts` > `rustRelayIngress` > "shows the routes ready only on a socket
+     that no hold or reconnect on its way closes" (line 370): after the `state` event (version 4) and the
+     `webhookReady` event (version 5), `[webhookReady(), githubReady()]` is `[false, false]`; the test expects
+     `[true, false]`. It fails again at 22:39 (test file of 22:17, `messaging-ingress.ts` of 21:53). Owner: MSG3.
+  2. CORE3's `src/main/ipc/velm-handlers.test.ts` expected the original error of a failed save. The trusted IPC
+     wrapper sends it as `Error[ref:errno/EACCES]` (same message, the original error is its `cause`), as for every
+     IPC call. CORE3 corrected the test (22:08); it passes at 22:39.
+  Also: `tsc -p tsconfig.node.json` is clean. Workspace clippy (22:01) has no errors; warnings only in
+  `codebot-runtime` (165 in the library, 3 in the tests `host_wire` and `thread_start`, among them a `MutexGuard` held
+  across an `await` in `tests/host_wire.rs`; owner RT) and `codebot-browser-spike` (1; owner BR).
+  ISLAND-DOCK: `crates/tauri-shell/src/overlays/macos.rs` has a `TEMP-DIAG` Objective-C exception logger (22:02, it
+  runs only with the overlay flag on). Remove it when the diagnosis is done, or tell CORE3.
+
 - 2026-12-09 21:45 (QA-E2E) - e2e run `full-6` (`.codebot-build/e2e/runs/full-6/summary.md`; table and safe flags in
   `e2e.md`, Results). Besides the hosted tab title (20:50 below), one check fails:
   1. Any `CODEBOT_RUST_RUNTIME` (already `1` alone, with the turns on TypeScript; also `1,turns`,
@@ -326,9 +353,14 @@ request with tests, and moves it to "Served" with the files it changed and the t
      run with a new app build (request in `e2e.md`). Cause: with `CODEBOT_RUST_RUNTIME` the budget is in Rust, and
      `turn/started` waits for `claimTurn` and `beginTurn` before it adds the running turn; the `codebot.remember` call
      came first, so the memory store did not stage the change (answer `saved`, flags off `staged`). Now a turn counts
-     as started from the arrival of `turn/started`. Open for p4-runtime: other events of the same turn can also arrive
-     in this gap; a turn that ends at once can complete before its start adds it (details and options in
-     `rt-wire.md`, Open problems and Requests).
+     as started from the arrival of `turn/started`.
+     Answer (RT-WIRE3, 22:30): the wider gap is fixed too (manager request). While a Rust budget, plan or
+     finish-check call is open, the turn loop holds each provider event (notifications, deltas, requests) and runs
+     them in arrival order when the call ends (`turn-event-gate.ts`); interrupts and settles wait for them, and the
+     route queues requests, interrupts and settles after earlier events. `turn-start-order.test.ts` forces the race
+     (a turn that ends at once, a second turn, a lost provider) and checks that the final state, the errors and the
+     whole call log equal the TypeScript budget run; without the gate the turn stays running. Details in
+     `rt-wire.md`, "Turn events keep their order while Rust answers".
   Observations (no check fails): with `CODEBOT_RUST_PROVIDERS=1` the quit of the first launch (5 turns) takes 2.1 to 2.4 s,
   flags off 0.15 to 0.25 s, no stop warning in the log (`providers` and `all`, runs `full-4` to `full-6`; owner
   p3-providers). `rust-turn-route` logs a WARN "The Rust runtime is gone; turns run on the TypeScript loop for the
@@ -402,8 +434,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
   flags off), the `skills` scenario takes 35 to 190 ms, their starts are within those of the other flag sets, and
   the Rust helpers ran (`catalog-probe`; `codebot-core` and `codebot-main-db`). Details in `e2e.md`.
 
-- 2026-12-09 22:40 (REV-BD, for the owner of `crates/os`) - `cargo clippy --target x86_64-pc-windows-msvc` (stub C
-  compiler, type check only) warns `let_and_return` at `crates/os/src/windows.rs:167`; not fixed (not my crate).
+- 2026-12-09 23:30 (REV-BD) - `crates/os/src/windows.rs:167` `let_and_return`: the working tree already has the fix
+  (the `unsafe` block is returned directly); `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc`
+  (stub C compiler, type check only) is clean. The agents' browser now uses the DevTools pipe, not a TCP port
+  (`crates/browser/src/pipe.rs`, new `libc` dependency on Unix, `Win32_System_Pipes` feature on Windows); the Headless
+  Shell download is pinned for every platform (see `p4-browser.md`).
   CORE3 (22:09): fixed. `credential_read` returns the `unsafe` block, and `windows.rs` is formatted (rustfmt, 120
   columns). `cargo clippy -p codebot-os --all-targets --offline`: no warnings for `x86_64-pc-windows-msvc` (no stub
   needed: no C code in the dependencies for Windows) and for macOS; `cargo test -p codebot-core -p codebot-os`: pass.
@@ -480,3 +515,4 @@ request with tests, and moves it to "Served" with the files it changed and the t
 | 15:22 | only `codebot-runtime` fails (19 errors, see above); all other crates clean | (same run as 15:11, no TS change since) |
 | 15:38 | only `codebot-runtime` test `turn_lifecycle` fails (see above); all other crates and targets clean | 56 files pass, 10 skipped (Chrome/live tests); 364 tests pass, 36 skipped; with a fresh `codebot-core` debug binary |
 | 17:49 | only `codebot-browser` fails (1 error, BR's work in progress, see above); all other crates and targets clean | 78 files pass, 7 fail, 11 skipped; 600 tests pass, 13 fail (none CORE3's), 20 expected fail, 40 skipped. tsc node: 9 errors (SVC2, QA-RT) |
+| 21:45 / 22:00 | clean (21:45); workspace clippy 22:01: no errors, warnings in `codebot-runtime` (RT) and `codebot-browser-spike` (BR) | 96 files pass, 2 fail, 11 skipped; 786 tests pass, 2 fail (MSG3's `messaging-ingress.test.ts`; CORE3's `velm-handlers.test.ts`, corrected 22:08, passes 22:39), 1 expected fail, 40 skipped. tsc node: clean |

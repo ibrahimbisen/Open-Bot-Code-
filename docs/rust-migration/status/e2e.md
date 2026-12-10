@@ -9,7 +9,7 @@ e2e/run.sh                                   # every flag set, Rust sidecars reb
 e2e/run.sh --profiles off,core,db            # some flag sets ("off" is always added as the baseline)
 e2e/run.sh --profiles all --only turn,tools  # some scenarios (boot and agent always run)
 e2e/run.sh --no-build-rust                   # use the binaries already in ~/Developer/.cargo-target-obc/debug
-e2e/run.sh --profiles "custom:CODEBOT_RUST_CORE=1,CODEBOT_RUST_TEAM=1"
+e2e/run.sh --profiles "custom:CODEBOT_RUST_CORE=1,CODEBOT_RUST_RUNTIME=1,turns,CODEBOT_RUST_DB_MEMORY"
 e2e/run.sh --keep                            # keep the temp profiles for a post-mortem
 e2e/run.sh --batch 3                         # split the sessions over several heavy-lock calls (default: one call)
 e2e/run.sh --no-build-app                    # reuse the last main/preload build in out-e2e-app
@@ -122,7 +122,12 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
 ## Flag sets
 
 Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the switch needs the core. Also accepted:
-`db-area:<area>` (one `CODEBOT_RUST_DB_<AREA>` with the core) and `custom:K=V,K2=V2`.
+`db-area:<area>` (one `CODEBOT_RUST_DB_<AREA>` with the core), `runtime-db-area:<area>` (the same with
+`RUNTIME=1,turns,channels,data,tools`) and `custom:K=V,K2=V2`. In a custom set a bare `CODEBOT_*` name means `=1`,
+and a piece without `=` that is not a `CODEBOT_*` name continues the value before it, so
+`custom:CODEBOT_RUST_CORE=1,CODEBOT_RUST_RUNTIME=1,turns,channels` gives `RUNTIME=1,turns,channels`; in
+`--profiles` the pieces after `custom:` belong to it up to the next flag set name (put a custom set last, or follow it
+with a named set). Long names get a short folder name with a hash (`profiles/<folder>`).
 
 | flag set | switches (`CODEBOT_RUST_*`) | owner | Rust processes expected |
 |---|---|---|---|
@@ -148,6 +153,8 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | whatsapp | `CORE`, `WHATSAPP` | WA (whatsapp) | codebot-core |
 | all | every switch above (`RUNTIME=1,turns,channels,data,tools`), `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
 | remote (not in the default run) | `REMOTE` | p4-remote (S10) | decision: stays off |
+| runtime-db (not in the default run) | `CORE`, `DB`, all 14 `DB_<AREA>`, `RUNTIME=1,turns,channels,data,tools` | RT-WIRE3 / DB-A / DB-B | codebot-core, codebot-db-host, codebot-main-db |
+| all-but-db (not in the default run) | `all` without `DB` and the 14 `DB_<AREA>` | all streams | core, provider-host, browser-host, catalog-probe |
 
 `CODEBOT_RUST_MAIN_DB` and `CODEBOT_RUST_OS` have no reader in the app today (checked 2026-12-09), so they are not
 tested. `CODEBOT_RUST_ACP_FACADE` only changes custom ACP agents; it is on in `all`, but no scenario uses an ACP agent.
@@ -220,15 +227,26 @@ the session.` at every normal quit (owner RT-WIRE3). In every flag set, includin
 run during the quit log "CodeBot database is not initialized" (`agent:list-routines`, `agent:list-waits`,
 `agent:tasks:list`, `agent:read-conversation-page`): not a Rust issue.
 
+Tauri shell (run `shell-1`, 2026-12-09 22:16, `e2e/run.sh --run-id shell-1 --shell-only`, exit code 0):
+`codebot-tauri-shell` built 22:16 (page bundle 21:44), test mode. Every check passes. The page script reported 2.0 s
+after the start (its first report at 0.7 s); the App rendered (3 preview agents); `spike:ping`, `explorer.roots` and
+`explorer.list` answered through the in-process Rust core (the temp workspace with its `README.md`). LaunchServices
+type `UIElement` (no Dock icon) from the check-in at 0.5 s, in all 12 samples; the shell was never the front app;
+the page had no focus (`document.hasFocus()` false, `visibilityState` hidden); 2 windows, none on screen. SIGTERM
+ended it in 33 ms, no child process was left, and the 3 WebKit processes that came up with it were gone 3 s later.
+The egress proxy saw no request. So CORE3's fix for request (3) works. Limits: one sample every 300 ms, so a Dock
+icon shown for less than that before the check-in would not be seen. `shell/shell.log` has one warning,
+`CODEBOT_USER_DATA has no codebot.db; agent folders are not loaded` (expected with the empty temp profile; the
+explorer then uses `CODEBOT_TAURI_FOLDERS`).
+
 ## Not covered
 
-- Tauri shell UI: CORE3 added a test mode (`CODEBOT_SHELL_TEST=1`: hidden and unfocused windows, no tray, the
-  `SPIKE_EVAL_FILE` script runs when the page has loaded). It sets `ActivationPolicy::Accessory` in Tauri's `setup`,
-  which runs after tao's `launched()` has already made the app a regular app and called
-  `activateIgnoringOtherApps(true)`, so a start still shows a Dock icon and takes the keyboard focus for a moment. On
-  the user's Mac that is not acceptable, so the harness does not start the shell yet (request (3) to CORE3 in
-  `integration-health.md`). The Rust core that the shell embeds is exercised through the Electron app
-  (`codebot-core` sidecar) in every flag set that sets `CORE`.
+- The Electron scenarios on the Tauri shell. The shell check covers the start, the page, IPC to the in-process core,
+  the Dock, the focus, the windows and the quit. But the shell has no agent runtime, provider or browser channel yet
+  (`agent:*` is the preview mock), and WebKit stops the JavaScript of the hidden test-mode page about 8 s after the
+  load (PERF's finding, `e2e/perf/measure.ts`), so turns, tools, routines, messaging and team cannot be driven there
+  yet. The Rust core that the shell embeds is exercised through the Electron app (`codebot-core` sidecar) in every
+  flag set that sets `CORE`.
 - Claude agents (`CODEBOT_RUST_CLAUDE`) and custom ACP agents (`CODEBOT_RUST_ACP_FACADE`): the scenarios use a fake
   Codex only; a fake Claude CLI (stream-json) and a fake ACP agent would be needed.
 - The WhatsApp connector itself (no WhatsApp mock); the `whatsapp` flag set only shows that the rest of the app is
@@ -237,6 +255,11 @@ run during the quit log "CodeBot database is not initialized" (`agent:list-routi
   process checks (`ps`, process groups) are POSIX-only.
 
 ## Requests to QA-E2E
+
+- CORE3 (2026-12-09, `integration-health.md`, request QA-E2E (3), served): check the shell's test mode with the harness
+  (no Dock icon, the app does not become active) and move it out of "Not covered".
+  Done (QA-E2E, 22:20): the shell check (`e2e/harness/shell-session.ts`) ends every run (`--no-shell` skips it,
+  `--shell-only` runs it alone); run `shell-1` passes (Results, "Tauri shell").
 
 - RT-WIRE3 (2026-12-09 19:05, answered by run `full-5`): run the flag sets `runtime-turns` and `runtime-data` again.
   RT-WIRE3 read `full-5` (20:55): the `turn` scenario now has 2 user messages, as with the flags off, in both flag
@@ -263,6 +286,12 @@ run during the quit log "CodeBot database is not initialized" (`agent:list-routi
   runtime is gone; turns run on the TypeScript loop for the rest of the session.` (`runtime-turns`: the same without
   the tool router line, `channelTurns:false`; `runtime-tools`: only the tool router line). With Rust tools the data
   tools answer as with TypeScript (table created, row inserted and queried, `listTables` 1 row).
+- RT-WIRE3 (2026-12-09 22:30): this replaces the 21:55 request below. Please run `runtime`, `runtime-turns`,
+  `runtime-data` and `runtime-tools` again with an app (main) built after 22:30; `codebot-core` can stay. Two
+  TypeScript fixes to check: the memory notice (below), and the order of the provider events while the Rust context
+  budget answers (`turn-event-gate.ts`: events that arrive while a Rust budget or plan call is open are held and run
+  in arrival order). Expected: every scenario as flags off, `memoryNotice` set, no turn left running at a quit, and no
+  new warning in the app log. Details in `rt-wire.md`, "Turn events keep their order while Rust answers".
 - RT-WIRE3 (2026-12-09 21:55): please run `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools` again with
   an app (main) built after 21:50; `codebot-core` can stay. Fix to check: the memory notice of the `tools` scenario
   (`memoryNotice`). Cause: with `CODEBOT_RUST_RUNTIME`, the `turn/started` handler waits for the Rust context budget

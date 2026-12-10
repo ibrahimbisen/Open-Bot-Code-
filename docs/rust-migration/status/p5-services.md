@@ -161,7 +161,7 @@ surface with the same English text as the TypeScript code.
     warning (`secret-storage` logger) must also be the same.
   - vitest `services-client.test.ts`: the key question is asked again only after a call that did not reach Rust.
 
-Results of the last run (2026-12-09 21:00, after the last code change):
+Results of the last run (2026-12-09, 20:40 to 22:20, after the last code change):
 - `cargo test -p codebot-services --offline --no-fail-fast`: 40 unit, 7 behaviour, 2 conformance (652 fixtures),
   4 model_server_http, 2 qa_skill_paths, 4 real_paths and 6 secret_stores tests pass.
 - `cargo test -p codebot-os --offline --lib safe_storage`: 39 pass; `--test safe_storage_electron`: 7 pass.
@@ -173,7 +173,9 @@ Results of the last run (2026-12-09 21:00, after the last code change):
 - vitest (Node 24, with `services-probe` and `codebot-core` built): 9 files, 91 tests pass, none skipped
   (`services-bitwarden`, `services-secrets`, `services-client`, `qa-services-skill-paths`, `services`,
   `services-skills`, `services-models`, `local-skill-tools`, `app-wiring`).
-- TSC_RESULT
+- tsc: `-p tsconfig.rust-bridge.json` has no errors. `-p tsconfig.node.json` has no errors in the SVC2 files
+  (`services.ts`, `bitwarden-connector-service.ts`, the stores and the tests); its 23 errors are all in
+  `src/backend/agent/turn-start-order.test.ts`, a new file of another stream.
 
 Commands (each through `~/Developer/heavy-lock.sh`, one command per call):
 - `cargo test -p codebot-services --offline --no-fail-fast`

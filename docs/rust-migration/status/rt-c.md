@@ -80,7 +80,7 @@ Every item has a recorder that runs the REAL TS class with logging fakes for all
 | Turn loop (whole-turn recorder, 8 scenarios, 804 calls) | `src/turn_lifecycle.rs` + `src/turn_lifecycle/{notify,complete,causes,answer_files,file_history,util}.rs` | `tools/record-whole-turn.ts` | `tests/fixtures/whole-turn.json` | `tests/turn_lifecycle.rs` |
 | Boot recovery (12 scenarios, 342 calls) | `src/boot_recovery.rs` | `tools/record-boot-recovery.ts` | `tests/fixtures/boot-recovery.json` | `tests/boot_recovery.rs` |
 | Handoff history (8 histories, 144 renders, 22 digests, 110 unsent checks) | `src/thread_lifecycle/handoff_history.rs` | `tools/record-handoff-history.ts` | `tests/fixtures/handoff-history.json` | `tests/thread_lifecycle.rs` |
-| Thread lifecycle: start, resume, MCP, instructions, refresh, release, rotation, handoff (112 scenarios, 8169 calls) | `src/thread_lifecycle.rs` + `src/thread_lifecycle/*.rs` | `tools/record-thread-start.ts` | `tests/fixtures/thread-start.json` | `tests/thread_start.rs` |
+| Thread lifecycle: start, resume, MCP, instructions, refresh, release, rotation, handoff (123 scenarios, 9495 calls; REV-THREADS added 11) | `src/thread_lifecycle.rs` + `src/thread_lifecycle/*.rs` | `tools/record-thread-start.ts` | `tests/fixtures/thread-start.json` | `tests/thread_start.rs` |
 | Drain scheduler holds and scheduling (41 scenarios, 1990 calls) | `src/drain_scheduler.rs` | `tools/record-drain-scheduler.ts` | `tests/fixtures/drain-scheduler.json` | `tests/drain_scheduler.rs` |
 
 ### Turn loop (`turn_lifecycle.rs`)

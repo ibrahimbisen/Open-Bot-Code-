@@ -71,9 +71,31 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
   (stub C compiler and `pkg-config`, nothing ran): `cargo clippy -p codebot-browser -p codebot-db --all-targets` clean
   for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` (one Windows-only lint in `db/src/host.rs` allowed with
   its reason; `crates/os/src/windows.rs:167` warns, noted for its owner).
-- **Left / for the user:** confirm the browser order and the download prompt; record Headless Shell SHA-256 pins;
-  `--remote-debugging-port=0` lets any local process reach the agents' browser on 127.0.0.1 (a pipe transport would
-  close that; not changed); host error texts are not card-scrubbed before they reach TS (TS adds `redactText`).
+- **No DevTools port (security, manager item 1):** the agents' browser starts with `--remote-debugging-pipe` instead of
+  `--remote-debugging-port=0`, so it opens no TCP port and no other local process can reach its pages or cookies.
+  `pipe.rs` gives the browser fds 3/4 (Unix: `dup2` in `pre_exec`, our ends close-on-exec) or, on Windows, two
+  inheritable `CreatePipe` handles named by `--remote-debugging-io-pipes=<read>,<write>`. `Cdp::over_pipe` runs CDP
+  over them (NUL-ended JSON, one reader and one writer thread). `launch` is ready when `Browser.getVersion` answers
+  (20 s, or "browser exited during start"). DevTools switches in `extra` are dropped. Only the golden recorders
+  (`examples/golden*.rs`, `LaunchOpts::debug_port`) add a port on top, for the TS reference engine; the host never
+  does. Screenshots, the live view, takeovers and the cookie import use the same `Cdp`, so nothing else changed.
+  Test `tests/no_port.rs`: while the host's browser shows a page, takes a snapshot and a screenshot and streams the
+  live view, no process of its tree has a listening TCP socket (`lsof`, else `ss`; `netstat` on Windows) and there is
+  no `DevToolsActivePort`. As a control, the same check finds the port of a browser started with `debug_port`. The
+  Windows pipe is type-checked only: it follows ChromeDriver's switch and was not run on Windows. The host's own
+  loopback listeners need their secrets: the proxy relay asks for `Proxy-Authorization`, and the team computer bridge
+  (`computer.rs`) asks for a 192-bit token, now compared in constant time.
+- **Headless Shell pins (manager item 2):** `shell_pin_for` has a SHA-256 and size for every platform the official
+  Chrome for Testing metadata lists for 158.0.8127.107 (mac-arm64, mac-x64, win64, win32, linux64 and now
+  linux-arm64). The metadata has no hashes, so each zip was downloaded and checked against the MD5 Google's storage
+  publishes (`x-goog-hash`) before its hash was recorded (`tools/record-shell-pins.sh` repeats this for a new
+  version). `install_headless_shell` refuses a zip with another hash ("…was refused: it is not the file Google
+  published (SHA-256 …, expected …). Nothing was installed.") or more bytes than the pin, before anything is unpacked,
+  and leaves no part file. The old trust-on-first-download `.sha256` file is gone. Tests: match, mismatch and
+  oversize against a loopback server, plus a pin-table test.
+- **Left / for the user:** host error texts are not card-scrubbed before they reach TS (TS adds `redactText`); the
+  Windows DevTools pipe needs one run on Windows; `crates/browser-spike` (benchmark only, not in the app) still uses a
+  port.
 
 ## BR round (2026-12-09, worker BR): what was done, how to test
 Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off; the pages flag stays off). The two WIP commits (`rust: WIP (paused, untested)`) were verified, not rewritten:
