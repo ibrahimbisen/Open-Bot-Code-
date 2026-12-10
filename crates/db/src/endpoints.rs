@@ -15,7 +15,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::ThreadId;
 
 pub const METHODS: &[&str] = &[
     "db:init",
@@ -458,6 +459,15 @@ pub struct MainDb {
     areas: Areas,
     default_user_data: Option<PathBuf>,
     db: Mutex<Option<CodeBotDb>>,
+    lease: Mutex<Lease>,
+    lease_free: Condvar,
+}
+
+/// The thread that holds the connection for a multi-call transaction ([`MainDb::begin_lease`]), and how many times.
+#[derive(Default)]
+struct Lease {
+    owner: Option<ThreadId>,
+    depth: usize,
 }
 
 impl MainDb {
@@ -468,7 +478,7 @@ impl MainDb {
     }
 
     pub fn with_areas(default_user_data: Option<PathBuf>, areas: Areas) -> Self {
-        Self { areas, default_user_data, db: Mutex::new(None) }
+        Self { areas, default_user_data, db: Mutex::new(None), lease: Mutex::default(), lease_free: Condvar::new() }
     }
 
     pub fn from_env() -> Self {
@@ -478,8 +488,69 @@ impl MainDb {
         )
     }
 
+    /// Takes the connection for a transaction that spans several calls (`BEGIN IMMEDIATE` ... `COMMIT` with work in
+    /// between, which Electron runs on its one JavaScript thread): until the matching [`MainDb::end_lease`], every
+    /// [`MainDb::with_db`] and [`MainDb::call`] of another thread waits. Nested leases of the same thread count. A lease
+    /// is per thread: begin and end it on the same (blocking) thread, never across an `.await`.
+    pub fn begin_lease(&self) {
+        let me = std::thread::current().id();
+        let mut lease = self.lease.lock().unwrap_or_else(PoisonError::into_inner);
+        while lease.owner.is_some_and(|owner| owner != me) {
+            lease = self.lease_free.wait(lease).unwrap_or_else(PoisonError::into_inner);
+        }
+        lease.owner = Some(me);
+        lease.depth += 1;
+    }
+
+    /// Ends one [`MainDb::begin_lease`] of this thread; the last one lets the other threads in. Without a lease of this
+    /// thread it does nothing.
+    pub fn end_lease(&self) {
+        let me = std::thread::current().id();
+        let mut lease = self.lease.lock().unwrap_or_else(PoisonError::into_inner);
+        if lease.owner != Some(me) {
+            return;
+        }
+        lease.depth -= 1;
+        if lease.depth == 0 {
+            lease.owner = None;
+            self.lease_free.notify_all();
+        }
+    }
+
+    /// Runs `work` inside a lease ([`MainDb::begin_lease`]); the lease ends also when `work` panics.
+    pub fn leased<T>(&self, work: impl FnOnce() -> T) -> T {
+        struct End<'a>(&'a MainDb);
+        impl Drop for End<'_> {
+            fn drop(&mut self) {
+                self.0.end_lease();
+            }
+        }
+        self.begin_lease();
+        let _end = End(self);
+        work()
+    }
+
+    /// The connection slot, once no other thread holds a lease. The lease is checked while the slot is locked, so a
+    /// lease that begins later cannot let this call's statement run inside its transaction.
+    fn slot(&self) -> MutexGuard<'_, Option<CodeBotDb>> {
+        let me = std::thread::current().id();
+        loop {
+            let slot = self.db.lock().unwrap_or_else(PoisonError::into_inner);
+            let lease = self.lease.lock().unwrap_or_else(PoisonError::into_inner);
+            if lease.owner.is_none_or(|owner| owner == me) {
+                drop(lease);
+                return slot;
+            }
+            drop(slot);
+            let mut lease = lease;
+            while lease.owner.is_some_and(|owner| owner != me) {
+                lease = self.lease_free.wait(lease).unwrap_or_else(PoisonError::into_inner);
+            }
+        }
+    }
+
     fn init(&self, user_data: Option<String>, app_version: Option<String>) -> Reply {
-        let mut slot = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = self.slot();
         if slot.is_none() {
             let folder = user_data
                 .map(PathBuf::from)
@@ -494,7 +565,7 @@ impl MainDb {
 
     /// Runs `work` on the open connection (tests and tools; `None` before the first call opened it).
     pub fn with_db<T>(&self, work: impl FnOnce(&CodeBotDb) -> T) -> Option<T> {
-        let slot = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = self.slot();
         slot.as_ref().map(work)
     }
 
@@ -517,7 +588,7 @@ impl MainDb {
             });
         }
         self.init(None, None)?;
-        let slot = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = self.slot();
         let db = slot.as_ref().ok_or_else(|| EndpointError::invalid("The database is not open."))?;
         let name = method.strip_prefix("db:").unwrap_or(method);
         match name.split_once('.') {
@@ -1238,5 +1309,70 @@ fn provider_history_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
         "dropCompactedItems" => unit(ph::drop_compacted_items(db, input)),
         "importMessages" => unit(ph::import_messages(db, input)),
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.providerHistory.{op}"), reason: None, sqlite_code: None }),
+    }
+}
+
+#[cfg(test)]
+mod lease_tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    fn open() -> (tempfile::TempDir, Arc<MainDb>) {
+        let folder = tempfile::tempdir().expect("temp");
+        let db = Arc::new(MainDb::new(Some(folder.path().to_path_buf())));
+        db.call("db:init", &json!({})).expect("open");
+        (folder, db)
+    }
+
+    #[test]
+    fn another_thread_waits_until_the_last_lease_ends() {
+        let (_folder, db) = open();
+        db.begin_lease();
+        db.begin_lease();
+        db.with_db(|db| db.connection().execute_batch("CREATE TABLE t (v TEXT); BEGIN IMMEDIATE")).expect("open").expect("begin");
+        let done = Arc::new(AtomicBool::new(false));
+        let other = {
+            let (db, done) = (Arc::clone(&db), Arc::clone(&done));
+            std::thread::spawn(move || {
+                // Inside the lease this would join the open transaction; it must wait for the commit.
+                let in_transaction = db.with_db(|db| !db.connection().is_autocommit()).expect("open");
+                done.store(true, Ordering::SeqCst);
+                in_transaction
+            })
+        };
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(!done.load(Ordering::SeqCst), "the other thread ran inside the lease");
+        db.with_db(|db| db.connection().execute_batch("INSERT INTO t VALUES ('a'); COMMIT")).expect("open").expect("commit");
+        db.end_lease();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!done.load(Ordering::SeqCst), "one lease is still held");
+        db.end_lease();
+        assert!(!other.join().expect("the other thread"), "the other thread saw the open transaction");
+        // A call from another thread also waits.
+        db.begin_lease();
+        let call = {
+            let db = Arc::clone(&db);
+            std::thread::spawn(move || db.call("db:init", &json!({})).is_ok())
+        };
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!call.is_finished());
+        db.end_lease();
+        assert!(call.join().expect("the call"));
+    }
+
+    #[test]
+    fn a_lease_ends_when_its_work_panics_and_a_stray_end_does_nothing() {
+        let (_folder, db) = open();
+        db.end_lease();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.leased(|| panic!("boom"))));
+        assert!(panicked.is_err());
+        let other = {
+            let db = Arc::clone(&db);
+            std::thread::spawn(move || db.with_db(|_| ()).is_some())
+        };
+        assert!(other.join().expect("not blocked"));
+        assert_eq!(db.leased(|| db.with_db(|_| 7)), Some(7));
     }
 }

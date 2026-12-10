@@ -564,8 +564,8 @@ fn has_pixel_size(value: Option<&Value>) -> bool {
     })
 }
 
-/// `mergeImageGenerationInfo`.
-fn merge_image_generation(stored: Option<&Value>, update: Option<&Value>) -> Option<Value> {
+/// `mergeImageGenerationInfo` (also used by the agent host's `mergeConversationSnapshots`).
+pub fn merge_image_generation(stored: Option<&Value>, update: Option<&Value>) -> Option<Value> {
     let (Some(stored), Some(update)) = (stored.filter(|v| !v.is_null()), update.filter(|v| !v.is_null())) else {
         return update.or(stored).filter(|v| !v.is_null()).cloned();
     };
