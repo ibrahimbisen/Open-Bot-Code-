@@ -1,6 +1,7 @@
 {
   "dialog.chooseVaultCsv": "Choose a password export",
   "dialog.filter.csv": "CSV files",
+  "error.app.notReady": "OpenBot Code is not ready.",
   "error.app.secretStorageUnavailable": "System secret storage is unavailable.",
   "error.connector.bitwardenCliInstallFailed": "Could not install the Bitwarden CLI on this server. Check its network connection, then connect again.",
   "error.connector.bitwardenCliMissing": "OpenBot Code cannot find the Bitwarden CLI. Install bw, make sure that it works in a new terminal, then connect again.",

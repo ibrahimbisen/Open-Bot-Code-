@@ -1,0 +1,5796 @@
+{
+  "cases": [
+    {
+      "name": "an empty vault",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": "ready",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "codes": []
+          },
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "every kind is saved, listed, revealed and written",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": " Home ",
+            "fullName": "Ann Lee",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "us",
+            "phone": "",
+            "email": "a@b.test",
+            "agents": [
+              "agent-1",
+              "agent-1",
+              "agent-2"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": "$id0",
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123",
+            "fillSites": [
+              "https://shop.test"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": " https://www.a.test/login ",
+            "username": "u",
+            "notes": " n ",
+            "password": "pw",
+            "twoStepKey": "otpauth://totp/A:u?secret=jbswy3dpehpk3pxp&digits=8&period=60&algorithm=sha256"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "main",
+            "key": "sk-1"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 12,
+            "expYear": 2099,
+            "billingContactId": null,
+            "number": "5555-5555-5555-4444",
+            "securityCode": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "378282246310005",
+            "securityCode": "1234"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "6011111111111117",
+            "securityCode": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "http://b.test:8080",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "twoStepKey": " JBSW Y3DP EHPK 3PXP "
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id2",
+            "field": "password"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id1",
+            "field": "number"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id1",
+            "field": "securityCode"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id3",
+            "field": "key"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id3",
+            "field": "password"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id1",
+            "field": "key"
+          }
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "codes",
+          "input": 59000
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": "ready",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id3",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "main",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "id": "$id4",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "mastercard",
+                "last4": "4444",
+                "expMonth": 12,
+                "expYear": 2099,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "id": "$id4",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "mastercard",
+                  "last4": "4444",
+                  "expMonth": 12,
+                  "expYear": 2099,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id3",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "main",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "id": "$id4",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "mastercard",
+                "last4": "4444",
+                "expMonth": 12,
+                "expYear": 2099,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id5",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "amex",
+                "last4": "0005",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "id": "$id4",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "mastercard",
+                  "last4": "4444",
+                  "expMonth": 12,
+                  "expYear": 2099,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id5",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "amex",
+                  "last4": "0005",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id3",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "main",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "id": "$id4",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "mastercard",
+                "last4": "4444",
+                "expMonth": 12,
+                "expYear": 2099,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id5",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "amex",
+                "last4": "0005",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id6",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "discover",
+                "last4": "1117",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "id": "$id4",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "mastercard",
+                  "last4": "4444",
+                  "expMonth": 12,
+                  "expYear": 2099,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id5",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "amex",
+                  "last4": "0005",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id6",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "discover",
+                  "last4": "1117",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id3",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "main",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id7",
+                "kind": "login",
+                "website": "http://b.test:8080",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "id": "$id4",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "mastercard",
+                "last4": "4444",
+                "expMonth": 12,
+                "expYear": 2099,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id5",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "amex",
+                "last4": "0005",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id6",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "discover",
+                "last4": "1117",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id7",
+                  "kind": "login",
+                  "website": "http://b.test:8080",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "id": "$id4",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "mastercard",
+                  "last4": "4444",
+                  "expMonth": 12,
+                  "expYear": 2099,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id5",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "amex",
+                  "last4": "0005",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id6",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "discover",
+                  "last4": "1117",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id3",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "main",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": "pw",
+          "events": []
+        },
+        {
+          "result": "4111111111111111",
+          "events": []
+        },
+        {
+          "result": "123",
+          "events": []
+        },
+        {
+          "result": "sk-1",
+          "events": []
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "codes": [
+              {
+                "id": "$id2",
+                "code": "71205722",
+                "period": 60,
+                "remainingMs": 27655
+              },
+              {
+                "id": "$id7",
+                "code": "367665",
+                "period": 30,
+                "remainingMs": 27655
+              }
+            ]
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "codes": [
+              {
+                "id": "$id2",
+                "code": "96023015",
+                "period": 60,
+                "remainingMs": 1000
+              },
+              {
+                "id": "$id7",
+                "code": "996554",
+                "period": 30,
+                "remainingMs": 1000
+              }
+            ]
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://www.a.test/login",
+                "username": "u",
+                "notes": "n",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id7",
+                "kind": "login",
+                "website": "http://b.test:8080",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Visa",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "id": "$id4",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "mastercard",
+                "last4": "4444",
+                "expMonth": 12,
+                "expYear": 2099,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id5",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "amex",
+                "last4": "0005",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id6",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "discover",
+                "last4": "1117",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "Home",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "US",
+                "phone": "",
+                "email": "a@b.test",
+                "id": "$id0",
+                "agents": [
+                  "agent-1",
+                  "agent-2"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id3",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "main",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "$id2",
+                  "website": "https://www.a.test/login",
+                  "username": "u",
+                  "notes": "n",
+                  "password": "pw",
+                  "twoStepKey": "otpauth://totp/CodeBot?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&period=60"
+                },
+                {
+                  "id": "$id7",
+                  "website": "http://b.test:8080",
+                  "username": "u",
+                  "notes": "",
+                  "password": "pw",
+                  "twoStepKey": "JBSWY3DPEHPK3PXP"
+                }
+              ],
+              "cards": [
+                {
+                  "id": "$id1",
+                  "label": "Visa",
+                  "nameOnCard": "Ann",
+                  "number": "4111111111111111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "123",
+                  "billingContactId": "$id0"
+                },
+                {
+                  "id": "$id4",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "number": "5555555555554444",
+                  "expMonth": 12,
+                  "expYear": 2099,
+                  "securityCode": "",
+                  "billingContactId": null
+                },
+                {
+                  "id": "$id5",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "number": "378282246310005",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "1234",
+                  "billingContactId": null
+                },
+                {
+                  "id": "$id6",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "number": "6011111111111117",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "",
+                  "billingContactId": null
+                }
+              ],
+              "contacts": [
+                {
+                  "label": "Home",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "US",
+                  "phone": "",
+                  "email": "a@b.test",
+                  "id": "$id0",
+                  "agents": [
+                    "agent-1",
+                    "agent-2"
+                  ]
+                }
+              ],
+              "apiKeys": [
+                {
+                  "id": "$id3",
+                  "name": "OPENAI_API_KEY",
+                  "key": "sk-1",
+                  "notes": "main"
+                }
+              ]
+            }
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "edits keep secrets and scope",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": [
+              "x"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": "$id0",
+            "website": "a.test",
+            "username": "v",
+            "notes": "kept",
+            "password": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": "$id0",
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": null,
+            "twoStepKey": "JBSWY3DPEHPK3PXP",
+            "agents": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": "$id0",
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": null,
+            "twoStepKey": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123",
+            "fillSites": []
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": "$id1",
+            "label": "Edited",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": null,
+            "securityCode": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-1"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": "$id2",
+            "name": "OPENAI_API_KEY",
+            "notes": "new",
+            "key": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": "",
+            "fullName": "Ann Lee",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "",
+            "phone": "",
+            "email": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": "$id3",
+            "label": "",
+            "fullName": "",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "",
+            "phone": "+1 555",
+            "email": "",
+            "agents": [
+              "a"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": "missing",
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": "missing",
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": "missing",
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id0",
+            "field": "password"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id1",
+            "field": "securityCode"
+          }
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "x"
+                ],
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "x"
+                  ],
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "x"
+                ],
+                "kind": "login",
+                "website": "a.test",
+                "username": "v",
+                "notes": "kept",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "x"
+                  ],
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "v",
+                  "notes": "kept",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Edited",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Edited",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id2",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id2",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Edited",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "id": "$id2",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "new",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "id": "$id2",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "new",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Edited",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "",
+                "phone": "",
+                "email": "",
+                "id": "$id3",
+                "kind": "contact"
+              },
+              {
+                "id": "$id2",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "new",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "",
+                  "phone": "",
+                  "email": "",
+                  "id": "$id3",
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id2",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "new",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "Edited",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              },
+              {
+                "label": "",
+                "fullName": "",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "",
+                "phone": "+1 555",
+                "email": "",
+                "id": "$id3",
+                "agents": [
+                  "a"
+                ],
+                "kind": "contact"
+              },
+              {
+                "id": "$id2",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "new",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                },
+                {
+                  "label": "",
+                  "fullName": "",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "",
+                  "phone": "+1 555",
+                  "email": "",
+                  "id": "$id3",
+                  "agents": [
+                    "a"
+                  ],
+                  "kind": "contact"
+                },
+                {
+                  "id": "$id2",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "new",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "The billing contact is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": "pw",
+          "events": []
+        },
+        {
+          "result": "123",
+          "events": []
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "$id0",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "password": "pw"
+                }
+              ],
+              "cards": [
+                {
+                  "id": "$id1",
+                  "label": "Edited",
+                  "nameOnCard": "Ann",
+                  "number": "4111111111111111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "123",
+                  "billingContactId": null
+                }
+              ],
+              "contacts": [
+                {
+                  "label": "",
+                  "fullName": "",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "",
+                  "phone": "+1 555",
+                  "email": "",
+                  "id": "$id3",
+                  "agents": [
+                    "a"
+                  ]
+                }
+              ],
+              "apiKeys": [
+                {
+                  "id": "$id2",
+                  "name": "OPENAI_API_KEY",
+                  "key": "sk-1",
+                  "notes": "new"
+                }
+              ]
+            }
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a new login with a known site and user name updates the saved ones",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "https://a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": [
+              "one"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "https://www.a.test/other",
+            "username": "u",
+            "notes": "",
+            "password": "p2",
+            "agents": [
+              "two"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "note",
+            "password": "p3"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "http://a.test",
+            "username": "u",
+            "notes": "",
+            "password": "p4"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "https://a.test",
+            "username": "other",
+            "notes": "",
+            "password": "p5"
+          }
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "$id0",
+            "field": "password"
+          }
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "one"
+                  ],
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "two",
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "two",
+                    "one"
+                  ],
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "two",
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "note",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "two",
+                    "one"
+                  ],
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "note",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "two",
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "note",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "login",
+                "website": "http://a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "two",
+                    "one"
+                  ],
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "note",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "http://a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "two",
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "note",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "login",
+                "website": "http://a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "other",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "agents": [
+                    "two",
+                    "one"
+                  ],
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "note",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "http://a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "https://a.test",
+                  "username": "other",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "agents": [
+                  "two",
+                  "one"
+                ],
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "u",
+                "notes": "note",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id1",
+                "kind": "login",
+                "website": "http://a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "https://a.test",
+                "username": "other",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": "p3",
+          "events": []
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "$id0",
+                  "website": "https://a.test",
+                  "username": "u",
+                  "notes": "note",
+                  "password": "p3",
+                  "agents": [
+                    "two",
+                    "one"
+                  ]
+                },
+                {
+                  "id": "$id1",
+                  "website": "http://a.test",
+                  "username": "u",
+                  "notes": "",
+                  "password": "p4"
+                },
+                {
+                  "id": "$id2",
+                  "website": "https://a.test",
+                  "username": "other",
+                  "notes": "",
+                  "password": "p5"
+                }
+              ],
+              "cards": [],
+              "contacts": [],
+              "apiKeys": []
+            }
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "inputs are refused like the TypeScript decoders",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": null
+        },
+        {
+          "op": "save",
+          "input": []
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "other",
+            "id": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": 1,
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "ftp://a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "https://user:pw@a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "  "
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "twoStepKey": "short"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "twoStepKey": 5
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": null,
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": []
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": [
+              ""
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": "a"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": [
+              1
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw",
+            "agents": [
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1112",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": null,
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "12a"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 13,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 1999,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 2.5,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": "2030",
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": "",
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123",
+            "fillSites": "x"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123",
+            "fillSites": [
+              1
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123",
+            "fillSites": [
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a",
+              "a"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": 7,
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": "",
+            "fullName": "",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "",
+            "phone": "",
+            "email": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": "",
+            "fullName": "Ann Lee",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "usa",
+            "phone": "",
+            "email": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": "",
+            "fullName": "Ann Lee",
+            "address": "",
+            "address2": "",
+            "city": null,
+            "region": "",
+            "postalCode": "",
+            "country": "",
+            "phone": "",
+            "email": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "lower",
+            "notes": "",
+            "key": "sk-1"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": " SPACED_KEY ",
+            "notes": "",
+            "key": "sk-1"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": null
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+          }
+        },
+        {
+          "op": "delete",
+          "input": ""
+        },
+        {
+          "op": "delete",
+          "input": 3
+        },
+        {
+          "op": "delete",
+          "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "op": "delete",
+          "input": "nope"
+        },
+        {
+          "op": "reveal",
+          "input": null
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": null,
+            "field": "password"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "a",
+            "field": "twoStepKey"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "a",
+            "field": "password"
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "error": "Invalid Vault item.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Invalid Vault item.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Invalid Vault item kind.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "website must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter an HTTP or HTTPS website address.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter an HTTP or HTTPS website address.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a password.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a password.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This is not a two-step key. Enter the setup key or the otpauth:// link of the site.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "twoStepKey must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "username must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Choose at least one agent.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "agents is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "agents is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "agents must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid card number.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid card number.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid card number.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a security code of 3 or 4 digits.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid expiry month and year.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid expiry month and year.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid expiry month and year.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a valid expiry month and year.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "fillSites is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "fillSites must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "fillSites is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "label must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a name, an address, a phone number or an email address.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "country is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "city must be a string.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter a variable name with capital letters A–Z, digits and _, which starts with a letter, such as OPENAI_API_KEY.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "SPACED_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "apiKey",
+                  "name": "SPACED_KEY",
+                  "notes": "",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "Enter an API key.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Enter an API key.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "A value is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is required.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is required.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is too long.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "Invalid Vault secret request.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "id is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "field is invalid.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "SPACED_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "API key names are unique for each reader",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-1"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-2"
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-3",
+            "agents": [
+              "a"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-4",
+            "agents": [
+              "b",
+              "a"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": null,
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": "sk-5",
+            "agents": [
+              "b"
+            ]
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "apiKey",
+            "id": "$id1",
+            "name": "OPENAI_API_KEY",
+            "notes": "",
+            "key": null,
+            "agents": null
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "The Vault has an API key with this variable name already.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              },
+              {
+                "id": "$id1",
+                "agents": [
+                  "a"
+                ],
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                },
+                {
+                  "id": "$id1",
+                  "agents": [
+                    "a"
+                  ],
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "An agent that you chose has an API key with this variable name already.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              },
+              {
+                "id": "$id1",
+                "agents": [
+                  "a"
+                ],
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              },
+              {
+                "id": "$id2",
+                "agents": [
+                  "b"
+                ],
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                },
+                {
+                  "id": "$id1",
+                  "agents": [
+                    "a"
+                  ],
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                },
+                {
+                  "id": "$id2",
+                  "agents": [
+                    "b"
+                  ],
+                  "kind": "apiKey",
+                  "name": "OPENAI_API_KEY",
+                  "notes": "",
+                  "hasKey": true
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "The Vault has an API key with this variable name already.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              },
+              {
+                "id": "$id1",
+                "agents": [
+                  "a"
+                ],
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              },
+              {
+                "id": "$id2",
+                "agents": [
+                  "b"
+                ],
+                "kind": "apiKey",
+                "name": "OPENAI_API_KEY",
+                "notes": "",
+                "hasKey": true
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "deleting an item clears it from cards",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": {
+            "kind": "contact",
+            "id": null,
+            "label": "",
+            "fullName": "Ann Lee",
+            "address": "",
+            "address2": "",
+            "city": "",
+            "region": "",
+            "postalCode": "",
+            "country": "",
+            "phone": "",
+            "email": ""
+          }
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": null,
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": "$id0",
+            "number": "4111 1111 1111 1111",
+            "securityCode": "123"
+          }
+        },
+        {
+          "op": "delete",
+          "input": "$id0"
+        },
+        {
+          "op": "delete",
+          "input": "$id0"
+        },
+        {
+          "op": "delete",
+          "input": "$id1"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "label": "",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "",
+                "phone": "",
+                "email": "",
+                "id": "$id0",
+                "kind": "contact"
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "label": "",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "",
+                  "phone": "",
+                  "email": "",
+                  "id": "$id0",
+                  "kind": "contact"
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": "$id0",
+                "fillSites": []
+              },
+              {
+                "label": "",
+                "fullName": "Ann Lee",
+                "address": "",
+                "address2": "",
+                "city": "",
+                "region": "",
+                "postalCode": "",
+                "country": "",
+                "phone": "",
+                "email": "",
+                "id": "$id0",
+                "kind": "contact"
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": "$id0",
+                  "fillSites": []
+                },
+                {
+                  "label": "",
+                  "fullName": "Ann Lee",
+                  "address": "",
+                  "address2": "",
+                  "city": "",
+                  "region": "",
+                  "postalCode": "",
+                  "country": "",
+                  "phone": "",
+                  "email": "",
+                  "id": "$id0",
+                  "kind": "contact"
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id1",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "error": "This item is no longer in the Vault.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [],
+              "cards": [],
+              "contacts": [],
+              "apiKeys": []
+            }
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a CSV import adds, merges and skips rows",
+      "persist": true,
+      "steps": [
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "https://dup.test",
+            "username": "u",
+            "notes": "",
+            "password": "same"
+          }
+        },
+        {
+          "op": "import",
+          "input": "﻿name,url,username,password,notes,totp,type\r\nDup,https://dup.test/x,u,same,,JBSWY3DPEHPK3PXP,login\r\nDup again,https://dup.test,u,same,,,\r\nNew,new.test,new,pw,\" multi\nline \",otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=45,\r\nNote,,,,,,note\r\nCard,,,,,,card\r\nNoPass,nopass.test,u,  ,,,\r\nBadSite,ftp://bad.test,u,p,,,\r\nBadKey,key.test,u,p,,notakey,\r\nLong,long.test,u,ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp,,,\r\n,,,,,,\r\n"
+        },
+        {
+          "op": "import",
+          "input": "url,password\nnew.test,pw\n"
+        },
+        {
+          "op": "import",
+          "input": "url,password\nnew.test,pw\n"
+        },
+        {
+          "op": "import",
+          "input": "username,password\nu,p\n"
+        },
+        {
+          "op": "import",
+          "input": ""
+        },
+        {
+          "op": "import",
+          "input": "url,password\n\"open"
+        },
+        {
+          "op": "import",
+          "input": "login_uri,login_password,login_username,email,Login_TOTP\nhttps://e.test,p,,mail@e.test,\n"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "https://dup.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "imported": 3,
+            "skipped": 6,
+            "state": {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "imported": 1,
+            "skipped": 0,
+            "state": {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id3",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id3",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "imported": 0,
+            "skipped": 1,
+            "state": {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id3",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          },
+          "events": []
+        },
+        {
+          "error": "This file is not a password export in CSV format.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This file is not a password export in CSV format.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This file is not a password export in CSV format.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "imported": 1,
+            "skipped": 0,
+            "state": {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id3",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id4",
+                  "kind": "login",
+                  "website": "https://e.test",
+                  "username": "mail@e.test",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id1",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "new",
+                  "notes": "multi\nline",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "$id2",
+                  "kind": "login",
+                  "website": "key.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id3",
+                  "kind": "login",
+                  "website": "new.test",
+                  "username": "",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                },
+                {
+                  "id": "$id4",
+                  "kind": "login",
+                  "website": "https://e.test",
+                  "username": "mail@e.test",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "https://dup.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id1",
+                "kind": "login",
+                "website": "new.test",
+                "username": "new",
+                "notes": "multi\nline",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "$id2",
+                "kind": "login",
+                "website": "key.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id3",
+                "kind": "login",
+                "website": "new.test",
+                "username": "",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              },
+              {
+                "id": "$id4",
+                "kind": "login",
+                "website": "https://e.test",
+                "username": "mail@e.test",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "codes": [
+              {
+                "id": "$id0",
+                "code": "367665",
+                "period": 30,
+                "remainingMs": 27655
+              },
+              {
+                "id": "$id1",
+                "code": "801908",
+                "period": 45,
+                "remainingMs": 42655
+              }
+            ]
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "$id0",
+                  "website": "https://dup.test",
+                  "username": "u",
+                  "notes": "",
+                  "password": "same",
+                  "twoStepKey": "JBSWY3DPEHPK3PXP"
+                },
+                {
+                  "id": "$id1",
+                  "website": "new.test",
+                  "username": "new",
+                  "password": "pw",
+                  "notes": "multi\nline",
+                  "twoStepKey": "otpauth://totp/CodeBot?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=45"
+                },
+                {
+                  "id": "$id2",
+                  "website": "key.test",
+                  "username": "u",
+                  "password": "p",
+                  "notes": ""
+                },
+                {
+                  "id": "$id3",
+                  "website": "new.test",
+                  "username": "",
+                  "password": "pw",
+                  "notes": ""
+                },
+                {
+                  "id": "$id4",
+                  "website": "https://e.test",
+                  "username": "mail@e.test",
+                  "password": "p",
+                  "notes": ""
+                }
+              ],
+              "cards": [],
+              "contacts": [],
+              "apiKeys": []
+            }
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a full vault refuses a change",
+      "persist": true,
+      "steps": [
+        {
+          "op": "importBig",
+          "input": {
+            "rows": 820,
+            "notes": 4096
+          }
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "error": "The Vault is full. Delete some items, then try again.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "an unreadable file closes the vault until it is reset",
+      "file": "not json",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "delete",
+          "input": "x"
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "x",
+            "field": "password"
+          }
+        },
+        {
+          "op": "import",
+          "input": "url,password\na.test,p\n"
+        },
+        {
+          "op": "import",
+          "input": ""
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "write",
+          "input": "still not json"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "reset"
+        },
+        {
+          "op": "file"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unreadable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "error": "The Vault file is unreadable. Reset the Vault to use it again.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "The Vault file is unreadable. Reset the Vault to use it again.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "The Vault file is unreadable. Reset the Vault to use it again.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "The Vault file is unreadable. Reset the Vault to use it again.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This file is not a password export in CSV format.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "codes": []
+          },
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unreadable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a file that becomes readable opens on the next list",
+      "file": "{}",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "write",
+          "input": "{\"version\":1,\"record\":\"ZW5jOn1dWzoic3RjYXRub2MiLF1bOiJzZHJhYyIsXVs6InNuaWdvbCJ7\"}\n"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "no secret storage closes the vault",
+      "persist": false,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "reveal",
+          "input": {
+            "id": "x",
+            "field": "password"
+          }
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "reset"
+        },
+        {
+          "op": "persist",
+          "input": true
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "login",
+            "id": null,
+            "website": "a.test",
+            "username": "u",
+            "notes": "",
+            "password": "pw"
+          }
+        },
+        {
+          "op": "persist",
+          "input": false
+        },
+        {
+          "op": "reset"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "persist",
+          "input": true
+        },
+        {
+          "op": "reset"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unavailable",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unavailable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "error": "This computer has no secret storage, so the Vault cannot save items.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "error": "This computer has no secret storage, so the Vault cannot save items.",
+          "reference": null,
+          "events": []
+        },
+        {
+          "result": {
+            "codes": []
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unavailable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "$id0",
+                "kind": "login",
+                "website": "a.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": false
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "$id0",
+                  "kind": "login",
+                  "website": "a.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": false
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unavailable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unavailable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": null,
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": null,
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a newer envelope version is unreadable",
+      "file": "{\"version\":2,\"record\":\"\"}",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "unreadable",
+            "items": [],
+            "agentScope": true
+          },
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a record the cipher cannot open is unreadable",
+      "file": "{\"version\":1,\"record\":\"bm9wZQ==\"}",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a record with a bad item is unreadable",
+      "file": "{\"version\":1,\"record\":\"ZW5jOn1dWzoic3RjYXRub2MiLF1bOiJzZHJhYyIsXX0iYSI6ImRpIntbOiJzbmlnb2wiew==\"}\n",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a null optional key is unreadable",
+      "file": "{\"version\":1,\"record\":\"ZW5jOn1dWzoic3RjYXRub2MiLF1bOiJzZHJhYyIsXX1sbHVuOiJ5ZUtwZXRTb3d0IiwiIjoic2V0b24iLCJwIjoiZHJvd3NzYXAiLCJ1IjoiZW1hbnJlc3UiLCJ3IjoiZXRpc2JldyIsImEiOiJkaSJ7Wzoic25pZ29sIns=\"}\n",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a record without contacts is unreadable",
+      "file": "{\"version\":1,\"record\":\"ZW5jOn1dWzoic2RyYWMiLF1bOiJzbmlnb2wiew==\"}\n",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        }
+      ],
+      "expected": [
+        {
+          "result": "unreadable",
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "an older record without API keys and with extra keys opens",
+      "file": "{\"version\":1,\"record\":\"ZW5jOn0xOiJud29ua251IixdWzoic3RjYXRub2MiLF19XX1dImYiWzoic2VtYXJmIiwicCI6ImVnYXAie1s6InNldGlTbGxpZiIsbGx1bjoiZEl0Y2F0bm9DZ25pbGxpYiIsIiI6ImVkb0N5dGlydWNlcyIsMDMwMjoicmFlWXB4ZSIsNS4xOiJodG5vTXB4ZSIsIjExMTExMTExMTExMTExMTQiOiJyZWJtdW4iLCIiOiJkcmFDbk9lbWFuIiwiIjoibGViYWwiLCIxYyI6ImRpIntbOiJzZHJhYyIsXX0iUFhQM0tQSEVQRDNZV1NCSiI6InllS3BldFNvd3QiLGV1cnQ6ImFydHhlIiwiIjoic2V0b24iLCJwIjoiZHJvd3NzYXAiLCJ1IjoiZW1hbnJlc3UiLCJ0c2V0LmRsby8vOnNwdHRoIjoiZXRpc2JldyIsIjFsIjoiZGkie1s6InNuaWdvbCJ7\"}\n",
+      "persist": true,
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "codes",
+          "input": 1700000012345
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": "c1",
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": null,
+            "securityCode": null,
+            "fillSites": [
+              "p"
+            ]
+          }
+        },
+        {
+          "op": "file"
+        },
+        {
+          "op": "save",
+          "input": {
+            "kind": "card",
+            "id": "c1",
+            "label": "",
+            "nameOnCard": "Ann",
+            "expMonth": 4,
+            "expYear": 2031,
+            "billingContactId": null,
+            "number": null,
+            "securityCode": null,
+            "fillSites": [
+              "q"
+            ]
+          }
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": "ready",
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "login",
+                "website": "https://old.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "c1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 1.5,
+                "expYear": 2030,
+                "billingContactId": null,
+                "fillSites": [
+                  "p"
+                ]
+              }
+            ],
+            "agentScope": true
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "codes": [
+              {
+                "id": "l1",
+                "code": "367665",
+                "period": 30,
+                "remainingMs": 27655
+              }
+            ]
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "login",
+                "website": "https://old.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "c1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": [
+                  "p"
+                ]
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "l1",
+                  "kind": "login",
+                  "website": "https://old.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "c1",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": [
+                    "p"
+                  ]
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "l1",
+                  "website": "https://old.test",
+                  "username": "u",
+                  "password": "p",
+                  "notes": "",
+                  "twoStepKey": "JBSWY3DPEHPK3PXP"
+                }
+              ],
+              "cards": [
+                {
+                  "id": "c1",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "number": "4111111111111111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "",
+                  "billingContactId": null,
+                  "fillSites": [
+                    {
+                      "page": "p",
+                      "frames": [
+                        "f"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "contacts": [],
+              "apiKeys": []
+            }
+          },
+          "events": []
+        },
+        {
+          "result": {
+            "status": "ready",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "login",
+                "website": "https://old.test",
+                "username": "u",
+                "notes": "",
+                "hasPassword": true,
+                "hasTwoStep": true
+              },
+              {
+                "id": "c1",
+                "kind": "card",
+                "label": "",
+                "nameOnCard": "Ann",
+                "brand": "visa",
+                "last4": "1111",
+                "expMonth": 4,
+                "expYear": 2031,
+                "billingContactId": null,
+                "fillSites": []
+              }
+            ],
+            "agentScope": true
+          },
+          "events": [
+            {
+              "status": "ready",
+              "items": [
+                {
+                  "id": "l1",
+                  "kind": "login",
+                  "website": "https://old.test",
+                  "username": "u",
+                  "notes": "",
+                  "hasPassword": true,
+                  "hasTwoStep": true
+                },
+                {
+                  "id": "c1",
+                  "kind": "card",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "brand": "visa",
+                  "last4": "1111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "billingContactId": null,
+                  "fillSites": []
+                }
+              ],
+              "agentScope": true
+            }
+          ]
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "version": 1,
+            "endsWithNewline": true,
+            "record": {
+              "logins": [
+                {
+                  "id": "l1",
+                  "website": "https://old.test",
+                  "username": "u",
+                  "password": "p",
+                  "notes": "",
+                  "twoStepKey": "JBSWY3DPEHPK3PXP"
+                }
+              ],
+              "cards": [
+                {
+                  "id": "c1",
+                  "label": "",
+                  "nameOnCard": "Ann",
+                  "number": "4111111111111111",
+                  "expMonth": 4,
+                  "expYear": 2031,
+                  "securityCode": "",
+                  "billingContactId": null
+                }
+              ],
+              "contacts": [],
+              "apiKeys": []
+            }
+          },
+          "events": []
+        }
+      ]
+    }
+  ]
+}

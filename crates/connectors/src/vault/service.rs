@@ -553,7 +553,7 @@ impl VaultService {
     }
 
     async fn emit(&self) {
-        self.events.emit(CHANGED, self.state()).await;
+        self.events.send(CHANGED, self.state());
     }
 
     pub async fn reload(self: &Arc<Self>) -> Value {

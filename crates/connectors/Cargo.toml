@@ -14,6 +14,7 @@ path = "src/lib.rs"
 workspace = true
 
 [dependencies]
+codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
@@ -29,9 +30,13 @@ uuid = { version = "1", features = ["v4"] }
 hmac = "0.12"
 sha1 = "0.10"
 sha2 = "0.10"
+rand = "0.8"
+ureq = "3.6"
+tokio-util = "0.7"
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", features = ["signal", "process", "fs"] }
+nix = { version = "0.30", features = ["signal", "process", "fs", "hostname"] }
 
 [dev-dependencies]
 tempfile = "3"
+tokio-util = "0.7"

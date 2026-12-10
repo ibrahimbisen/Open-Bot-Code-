@@ -37,10 +37,43 @@ impl Effects for NotReady {
     }
 }
 
-static INSTALLED: RwLock<Option<Arc<dyn Effects>>> = RwLock::new(None);
+pub struct ShellAdapter(codebot_app_services::AppServices);
 
-pub fn install(effects: Arc<dyn Effects>) {
-    *INSTALLED.write().unwrap_or_else(PoisonError::into_inner) = Some(effects);
+impl ShellAdapter {
+    pub fn new(services: codebot_app_services::AppServices) -> Self {
+        Self(services)
+    }
+}
+
+fn shell_error(error: codebot_app_services::ServiceError) -> ConnError {
+    ConnError { message: error.message, reference: error.reference }
+}
+
+impl Effects for ShellAdapter {
+    fn open_link(&self, url: String) -> Pending<Result<(), ConnError>> {
+        let shell = self.0.shell();
+        Box::pin(async move { shell.open_link(&url).await.map_err(shell_error) })
+    }
+
+    fn write_clipboard(&self, text: String) -> Pending<Result<(), ConnError>> {
+        let shell = self.0.shell();
+        Box::pin(async move { shell.write_clipboard_text(&text).await.map_err(shell_error) })
+    }
+
+    fn choose_file(&self, choice: FileChoice) -> Pending<Result<Option<PathBuf>, ConnError>> {
+        let shell = self.0.shell();
+        Box::pin(async move {
+            let options = serde_json::json!({
+                "title": choice.title,
+                "properties": ["openFile"],
+                "filters": [{ "name": choice.filter_name, "extensions": choice.extensions }],
+            });
+            let result = shell.show_open_dialog(options).await.map_err(shell_error)?;
+            let canceled = result.get("canceled").and_then(serde_json::Value::as_bool).unwrap_or(false);
+            let first = result.get("filePaths").and_then(serde_json::Value::as_array).and_then(|paths| paths.first()).and_then(serde_json::Value::as_str).filter(|path| !path.is_empty());
+            Ok(if canceled { None } else { first.map(PathBuf::from) })
+        })
+    }
 }
 
 #[derive(Default)]
@@ -53,6 +86,6 @@ impl EffectSlot {
 
     pub fn get(&self) -> Arc<dyn Effects> {
         let own = self.0.read().unwrap_or_else(PoisonError::into_inner).clone();
-        own.or_else(|| INSTALLED.read().unwrap_or_else(PoisonError::into_inner).clone()).unwrap_or_else(|| Arc::new(NotReady))
+        own.unwrap_or_else(|| Arc::new(NotReady))
     }
 }

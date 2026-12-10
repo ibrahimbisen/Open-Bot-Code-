@@ -42,6 +42,10 @@ fn interpolate(template: &str, values: &[(&str, &str)]) -> String {
     out
 }
 
+pub fn is_fixed_error_text(message: &str) -> bool {
+    TEXTS.iter().any(|(key, text)| key.starts_with("error.") && text == message)
+}
+
 pub fn keys() -> Vec<String> {
     TEXTS.keys().cloned().collect()
 }
