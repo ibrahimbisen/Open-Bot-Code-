@@ -1,0 +1,39 @@
+[package]
+name = "codebot-messaging-app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Messaging for the app without a TypeScript main process: the messaging service, its credential file, the relay installs and the messaging channels"
+
+[lints]
+workspace = true
+
+[lib]
+name = "codebot_messaging_app"
+path = "src/lib.rs"
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+codebot-db = { path = "../db" }
+codebot-messaging = { path = "../messaging", features = ["db"] }
+codebot-services = { path = "../services" }
+codebot-whatsapp = { path = "../whatsapp" }
+# P-256 key agreement, HKDF-SHA256 and AES-256-GCM of the host grants (`host-grant.ts`); already in Cargo.lock and
+# built through rustls. `ring` cannot import a PKCS#8 key for key agreement (the queue key is kept as one).
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "alloc"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+async-trait = "0.1"
+base64 = "0.22"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+tokio-util = "0.7"
+tracing = "0.1"
+url = "2"
+regex = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "net", "io-util", "test-util"] }
