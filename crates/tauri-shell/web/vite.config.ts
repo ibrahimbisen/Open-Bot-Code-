@@ -31,10 +31,16 @@ function workspaceAliases() {
 // CSS is untouched (Electron keeps reading `-webkit-app-region`).
 const mirrorAppRegion = {
   postcssPlugin: "codebot-mirror-app-region",
-  Declaration(decl: { prop: string; value: string; parent?: { insertAfter: (a: unknown, b: unknown) => void } }) {
+  Declaration(decl: {
+    prop: string;
+    value: string;
+    parent?: {
+      insertAfter: (a: unknown, b: unknown) => void;
+      some: (f: (n: { prop?: string }) => boolean) => boolean;
+    };
+  }) {
     if (decl.prop !== "-webkit-app-region" || !decl.parent) return;
-    const parent = decl.parent as unknown as { some: (f: (n: { prop?: string }) => boolean) => boolean };
-    if (parent.some((node) => node.prop === "--codebot-app-region")) return;
+    if (decl.parent.some((node) => node.prop === "--codebot-app-region")) return;
     decl.parent.insertAfter(decl, { prop: "--codebot-app-region", value: decl.value, type: "decl" });
   },
 };
@@ -58,5 +64,12 @@ export default defineConfig({
     ],
   },
   server: { port: 5199, strictPort: true, fs: { allow: [repo, "/Users/ibrahimbisen"] } },
-  build: { outDir: resolve(here, "dist"), emptyOutDir: true, target: "safari16", chunkSizeWarningLimit: 6000 },
+  build: {
+    outDir: resolve(here, "dist"),
+    emptyOutDir: true,
+    target: "safari16",
+    chunkSizeWarningLimit: 6000,
+    // The hidden Team WebRTC page (crates/tauri-shell/src/team_webrtc.rs) is a second page.
+    rollupOptions: { input: { main: resolve(here, "index.html"), "team-webrtc": resolve(here, "team-webrtc.html") } },
+  },
 });
