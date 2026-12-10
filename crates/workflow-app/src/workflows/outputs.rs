@@ -600,9 +600,59 @@ fn js_string(value: &Value) -> String {
     }
 }
 
+/// `extractJsonObject(response)` of src/backend/structured-output.ts: the object of a model answer (a fenced block, or
+/// the first balanced `{...}`), none when there is no object.
+fn extract_json_object(response: &str) -> Option<Map<String, Value>> {
+    let trimmed = js::trim(response);
+    let unfenced = match trimmed.strip_prefix("```") {
+        Some(rest) => js::trim(rest.strip_prefix("json").unwrap_or(rest)).to_owned(),
+        None => trimmed.to_owned(),
+    };
+    let unfenced = match unfenced.strip_suffix("```") {
+        Some(rest) => js::trim(rest).to_owned(),
+        None => unfenced,
+    };
+    let candidate =
+        if unfenced.starts_with('{') { unfenced } else { balanced_object(&unfenced).unwrap_or(unfenced) };
+    match serde_json::from_str::<Value>(&candidate) {
+        Ok(Value::Object(map)) => Some(map),
+        _ => None,
+    }
+}
+
+/// The first balanced `{...}` of a text (strings and escapes skipped).
+fn balanced_object(value: &str) -> Option<String> {
+    let start = value.find('{')?;
+    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
+    for (offset, character) in value[start..].char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match character {
+            '"' => in_string = true,
+            '{' => depth += 1,
+            '}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(value[start..=start + offset].to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// `githubChoices(answer, options, choose)`: `(labels, people)`, or none when the model chose nothing usable.
 pub fn github_choices(answer: &str, options: &Value, choose: GitHubChoice) -> Option<(Vec<String>, Vec<String>)> {
-    let parsed = codebot_runtime::memory::review::extract_json_object(answer).ok()?;
+    let parsed = extract_json_object(answer)?;
     let known = |values: &[String], value: Option<&Value>| -> Option<String> {
         let value = value?.as_str()?;
         let wanted = js::trim(value).to_lowercase();
@@ -699,7 +749,8 @@ mod tests {
         let block = event("github.issue", json!({}));
         assert_eq!(without_events("plain"), "plain");
         assert_eq!(without_events(&format!("Input 1:\n\n{block}\n\nInput 2:\n\nThe answer")), "The answer");
-        assert_eq!(without_events(&format!("Input 1:\n\nOne\n\nInput 2:\n\n{block}")), "Input 1:\n\nOne\n\n");
+        // TS: the one name left is taken off too (`withoutEvents`, checked with node).
+        assert_eq!(without_events(&format!("Input 1:\n\nOne\n\nInput 2:\n\n{block}")), "One\n\n");
         assert_eq!(without_events(&format!("before {block} after")), "before  after");
         assert_eq!(without_events(&format!("{EXTERNAL_EVENT_START} never closed")), "");
     }

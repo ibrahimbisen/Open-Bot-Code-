@@ -5,6 +5,7 @@
 //! accounts, the mailbox's drafts and deliveries) and the host's events (`rotateWorkflowSecret`). Two dependencies are
 //! late-bound here because the shared services have no slot for them: the app's time zone
 //! ([`Workflows::set_timezone`], `serverTimezone.effective()`) and the GitHub side ([`Workflows::set_github`]).
+use super::engine::{Engine, GitHubFailure};
 use super::folders::{Action, FolderStore};
 use super::runs::{Run, Runs, Step, StepEnd};
 use super::store::{Store, StoreOptions, missing, missing_error, node_timezone, refused_error};
@@ -48,6 +49,31 @@ pub trait WorkflowGitHub: Send + Sync {
 
     /// `watchGitHub(repositories)`.
     fn watch(&self, repositories: Vec<String>) {}
+
+    /// `dependencies.githubApi` is bound (the GitHub REST client of the connector).
+    fn api(&self) -> bool {
+        false
+    }
+
+    /// `githubApp()`: the GitHub app's slug (`githubAppConfig()?.slug ?? null`).
+    fn app_slug(&self) -> Option<String> {
+        None
+    }
+
+    /// `githubApi.attachFiles(change)`: the change with its files uploaded (never fails).
+    async fn attach_files(&self, change: Value) -> Value {
+        change
+    }
+
+    /// `githubApi.change(change)`: `WorkflowGitHubChangeResult`.
+    async fn change(&self, change: Value) -> Result<Value, GitHubFailure> {
+        Err(GitHubFailure::not_connected())
+    }
+
+    /// `githubApi.recentEvents(repository, event)`: `WorkflowGitHubRecentEvent[]` (`{ event, body }`).
+    async fn recent_events(&self, repository: &str, event: &str) -> Result<Vec<Value>, GitHubFailure> {
+        Err(GitHubFailure::not_connected())
+    }
 }
 
 struct NoGitHub;
@@ -62,8 +88,22 @@ pub fn system_timezone() -> String {
         .unwrap_or_else(|| "UTC".to_owned())
 }
 
+/// Ids in the order they are made, for the parity tests (see [`set_test_ids`]); `0` is off.
+static TEST_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Tests only: the store ids count up (`00000000-0000-4000-8000-000000000001`, ...) so that rows made in the same
+/// millisecond are read back in the order they were made, as in the TypeScript recording.
+pub fn set_test_ids(on: bool) {
+    TEST_IDS.store(u64::from(on), std::sync::atomic::Ordering::SeqCst);
+}
+
 pub(super) fn new_id() -> String {
-    uuid::Uuid::new_v4().to_string()
+    match TEST_IDS.fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| {
+        (n > 0).then_some(n + 1)
+    }) {
+        Ok(n) => format!("00000000-0000-4000-8000-{n:012x}"),
+        Err(_) => uuid::Uuid::new_v4().to_string(),
+    }
 }
 
 fn read<T: Clone>(slot: &RwLock<T>) -> T {
@@ -88,6 +128,8 @@ pub struct Workflows {
     pub(super) queued_steps: Mutex<HashSet<String>>,
     /// `lock`: one engine change at a time (`locked`).
     pub(super) lock: tokio::sync::Mutex<()>,
+    /// The run engine's own state (engine.rs).
+    pub(super) engine: Engine,
 }
 
 impl Workflows {
@@ -102,6 +144,7 @@ impl Workflows {
             github: RwLock::new(Arc::new(NoGitHub)),
             queued_steps: Mutex::default(),
             lock: tokio::sync::Mutex::new(()),
+            engine: Engine::default(),
         })
     }
 
@@ -117,6 +160,11 @@ impl Workflows {
 
     pub fn user_data(&self) -> &Path {
         self.db.user_data()
+    }
+
+    /// The bound GitHub side.
+    pub(super) fn github_side(&self) -> Arc<dyn WorkflowGitHub> {
+        read(&self.github)
     }
 
     pub(super) fn zone(&self) -> String {
@@ -245,6 +293,7 @@ impl Workflows {
         {
             tracing::warn!(step_id = %step.id, cause = %failure.message, "A workflow step's delivery did not stop.");
         }
+        self.abort_work(&step.id);
         self.blocking(move |this, db| this.settle(db, &step, &StepEnd::stopped()).map(|_| ())).await
     }
 
@@ -436,6 +485,43 @@ impl Workflows {
             Ok(json!({ "settings": step.settings, "sources": step.sources }))
         })
         .await
+    }
+
+    /// `workflowOf({ runId } | { stepId })` (for the Team API routes): `{ workflowId, agentIds }` of the run (the
+    /// step's run for a step): `graphAgentIds(run.graph)` plus the step's agent; `None` when neither is found.
+    pub async fn workflow_of(self: &Arc<Self>, run_id: Option<&str>, step_id: Option<&str>) -> Outcome<Option<Value>> {
+        let (run_id, step_id) = (run_id.map(str::to_owned), step_id.map(str::to_owned));
+        self.blocking(move |_, db| {
+            let runs = Self::runs(db);
+            let step = match &step_id {
+                Some(step_id) => runs.step(step_id)?,
+                None => None,
+            };
+            let run_id = run_id.or_else(|| step.as_ref().and_then(|step| step.run_id.clone()));
+            let run = match &run_id {
+                Some(run_id) => runs.run(run_id)?,
+                None => None,
+            };
+            let Some(workflow_id) =
+                step.as_ref().map(|step| step.workflow_id.clone()).or_else(|| run.as_ref().map(|run| run.workflow_id.clone()))
+            else {
+                return Ok(None);
+            };
+            let nodes = run.as_ref().and_then(|run| run.graph["nodes"].as_array().cloned()).unwrap_or_default();
+            let mut agent_ids: Vec<String> = Vec::new();
+            for agent_id in nodes.iter().filter_map(super::contract::node_agent_id).chain(step.and_then(|step| step.agent_id)) {
+                if !agent_ids.contains(&agent_id) {
+                    agent_ids.push(agent_id);
+                }
+            }
+            Ok(Some(json!({ "workflowId": workflow_id, "agentIds": agent_ids })))
+        })
+        .await
+    }
+
+    /// `listWithGraphs()` (for the Team API routes): `[{ summary, graph, needsNewerApp? }]`.
+    pub async fn list_with_graphs(self: &Arc<Self>) -> Outcome<Vec<Value>> {
+        self.blocking(|this, db| this.with_store(db, |store| store.list_with_graphs())).await
     }
 
     /// `githubHistory(workflowId)`.

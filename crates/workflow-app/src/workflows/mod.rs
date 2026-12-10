@@ -4,14 +4,19 @@
 //! `scopedHandler` / `scopedQueryHandler` do (`agentRequest`: the request, then the payload, then the server), then
 //! the local branch runs. Another server: "Remote server not found." (the Tauri shell has no remote workflow routes).
 pub mod contract;
+pub mod engine;
 pub mod folders;
 pub mod github;
+pub mod media;
+pub mod outputs;
+pub mod remote;
 pub mod runs;
 pub mod service;
 pub mod store;
 pub mod text;
 
-pub use service::{WorkflowGitHub, Workflows, WorkflowsConfig};
+pub use engine::{GitHubFailure, WorkflowMessaging};
+pub use service::{WorkflowGitHub, Workflows, WorkflowsConfig, set_test_ids};
 
 use crate::fail::{Failure, Outcome};
 use codebot_bridge::protocol::RpcError;
@@ -35,6 +40,12 @@ pub const METHODS: &[&str] = &[
     "workflows:versions",
     "workflows:version-graph",
     "workflows:restore-version",
+    "workflows:start-run",
+    "workflows:run-step",
+    "workflows:stop-step",
+    "workflows:stop-run",
+    "workflows:retry-step",
+    "workflows:decide",
     "workflows:runs",
     "workflows:run",
     "workflows:step-settings",
@@ -42,6 +53,7 @@ pub const METHODS: &[&str] = &[
     "workflows:github-catalog",
     "workflows:github-options",
     "workflows:github-history",
+    "workflows:github-run-last-event",
     "workflows:keep-picture",
     "workflows:media-providers",
     "workflows:media-credits",
@@ -78,8 +90,13 @@ fn parse(channel: &str, payload: &Value) -> Outcome<Parsed> {
     let id = |name: &str| contract::parse_id(Some(payload), name).map(Parsed::Id);
     match channel {
         "workflows:get" | "workflows:delete" | "workflows:versions" | "workflows:github-history" => id("workflowId"),
-        "workflows:run" => id("runId"),
-        "workflows:step-settings" => id("stepId"),
+        "workflows:run" | "workflows:stop-run" => id("runId"),
+        "workflows:step-settings" | "workflows:stop-step" => id("stepId"),
+        "workflows:start-run" => contract::parse_start_run(payload).map(Parsed::Input),
+        "workflows:run-step" => contract::parse_run_step(payload).map(Parsed::Input),
+        "workflows:retry-step" => contract::parse_retry_step(payload).map(Parsed::Input),
+        "workflows:decide" => contract::parse_decide(payload).map(Parsed::Input),
+        "workflows:github-run-last-event" => contract::parse_github_last_event(payload).map(Parsed::Input),
         "workflows:keep-picture" => id("draftId"),
         "workflows:create" => contract::parse_create(payload).map(Parsed::Input),
         "workflows:rename" => contract::parse_rename(payload).map(Parsed::Input),
@@ -98,15 +115,31 @@ fn parse(channel: &str, payload: &Value) -> Outcome<Parsed> {
 
 /// Checks a request before the service sees it: `params` is the renderer's `{ serverId, payload }`.
 pub fn check(channel: &str, params: &Value) -> Outcome<Parsed> {
+    match route(channel, params)? {
+        (None, parsed) => Ok(parsed),
+        (Some(_), _) => Err(Failure::text(REMOTE_SERVER_NOT_FOUND)),
+    }
+}
+
+/// [`check`] that also chooses the server (`scopedHandler`): `None` for the local server, else the server for
+/// [`remote::call`].
+pub fn route(channel: &str, params: &Value) -> Outcome<(Option<String>, Parsed)> {
     if !params.is_object() {
         return Err(Failure::text("Invalid agent request."));
     }
-    contract::require_string(params.get("serverId"), "serverId", limits::IDENTIFIER)?;
+    let server_id = contract::require_string(params.get("serverId"), "serverId", limits::IDENTIFIER)?;
     let parsed = parse(channel, params.get("payload").unwrap_or(&Value::Null))?;
-    if params["serverId"] != LOCAL_SERVER_ID {
-        return Err(Failure::text(REMOTE_SERVER_NOT_FOUND));
+    Ok(((server_id != LOCAL_SERVER_ID).then_some(server_id), parsed))
+}
+
+/// The input of a checked request for another server (the id as a string, the folder action as sent).
+fn remote_input(parsed: Parsed, params: &Value) -> Value {
+    match parsed {
+        Parsed::None => Value::Null,
+        Parsed::Id(id) => Value::String(id),
+        Parsed::Input(input) => input,
+        Parsed::Folder(_) => params.get("payload").cloned().unwrap_or(Value::Null),
     }
-    Ok(parsed)
 }
 
 /// Runs a checked request on the local workflows.
@@ -127,6 +160,13 @@ pub async fn answer(workflows: &Arc<Workflows>, channel: &str, parsed: Parsed) -
         "workflows:versions" => workflows.versions(id).await,
         "workflows:version-graph" => workflows.version_graph(input).await,
         "workflows:restore-version" => workflows.restore_version(input).await,
+        "workflows:start-run" => workflows.start_run(input, None).await,
+        "workflows:run-step" => workflows.run_step(input).await,
+        "workflows:stop-step" => workflows.stop_step(id).await,
+        "workflows:stop-run" => workflows.stop_run(id).await,
+        "workflows:retry-step" => workflows.retry_step(input).await,
+        "workflows:decide" => workflows.decide(input).await,
+        "workflows:github-run-last-event" => workflows.github_last_event(input).await,
         "workflows:runs" => workflows.runs_page(input).await,
         "workflows:run" => workflows.run(id).await,
         "workflows:step-settings" => workflows.step_settings(id).await,
@@ -155,8 +195,15 @@ pub fn register(registry: &mut Registry, workflows: &Arc<Workflows>) {
         registry.register(method, move |call: Call| {
             let workflows = Arc::clone(&workflows);
             async move {
-                let parsed = check(&call.method, &call.params).map_err(RpcError::from)?;
-                answer(&workflows, &call.method, parsed).await.map_err(RpcError::from)
+                match route(&call.method, &call.params).map_err(RpcError::from)? {
+                    (None, parsed) => answer(&workflows, &call.method, parsed).await.map_err(RpcError::from),
+                    (Some(server_id), parsed) if remote::REMOTE.contains(&call.method.as_str()) => {
+                        let input = remote_input(parsed, &call.params);
+                        let servers = workflows.services.servers();
+                        remote::call(servers.as_ref(), &server_id, &call.method, input).await.map_err(RpcError::from)
+                    }
+                    (Some(_), _) => Err(RpcError::from(Failure::text(REMOTE_SERVER_NOT_FOUND))),
+                }
             }
         });
     }

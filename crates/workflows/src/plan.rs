@@ -209,11 +209,7 @@ pub fn github_output_input(inputs: &[String], message: Option<String>) -> String
 impl PlanRunner {
     /// `answerGapOf`: the error of a step whose answer fields cannot be read.
     fn answer_gap(&self, node: &Node, latest: &HashMap<String, Step>) -> Option<String> {
-        let identity = |text: &str| text.to_owned();
-        let ended = |node_id: &str| ended_without_answer(&self.graph, node_id, latest, &identity);
-        let gap = step_answer_gap(&self.graph, node, &ended)?;
-        let text = if gap.kind == "setup" { MSG_ANSWER_SETUP } else { MSG_ANSWER_SOURCE_ENDED };
-        Some(text.replace("{fields}", &gap.names))
+        answer_gap_text(&self.graph, node, latest)
     }
 
     /// `fillOf(step, run)(text, reader)`.
@@ -225,35 +221,56 @@ impl PlanRunner {
     }
 }
 
+/// `answerGapOf(step, node, run)`: the error of a step whose answer fields cannot be read (`error.workflow.answerSetup`
+/// or `error.workflow.answerSourceEnded`).
+pub fn answer_gap_text(graph: &Graph, node: &Node, latest: &HashMap<String, Step>) -> Option<String> {
+    let identity = |text: &str| text.to_owned();
+    let ended = |node_id: &str| ended_without_answer(graph, node_id, latest, &identity);
+    let gap = step_answer_gap(graph, node, &ended)?;
+    let text = if gap.kind == "setup" { MSG_ANSWER_SETUP } else { MSG_ANSWER_SOURCE_ENDED };
+    Some(text.replace("{fields}", &gap.names))
+}
+
+/// `stepInput(node, workflowId, inputs, graph, latest)` of workflows.ts: the input text a new step gets.
+pub fn step_input(
+    graph: &Graph,
+    workflow_title: &str,
+    node: &Node,
+    inputs: &[String],
+    latest: &HashMap<String, Step>,
+) -> String {
+    if node.kind == "output" {
+        let message = field_text(node, "message");
+        let filled = (!js_trim(&message).is_empty())
+            .then(|| fill_template(&message, &template_values(graph, &node.id, latest, Reader::Person)));
+        if field_text(node, "target") == "github" {
+            return github_output_input(inputs, filled);
+        }
+        return filled
+            .unwrap_or_else(|| input_text(&readable_answer_inputs(graph, &node.id, latest, inputs)));
+    }
+    let text = input_text(inputs);
+    if node.kind != "agent" {
+        return text;
+    }
+    let task = fill_template(
+        &field_text(node, "task"),
+        &template_values(graph, &node.id, latest, Reader::Model),
+    );
+    let fields = answer_fields_of(node);
+    let task = if fields.is_empty() {
+        task
+    } else {
+        let trimmed = js_trim(&task);
+        let first = if trimmed.is_empty() { AGENT_STEP_DEFAULT } else { trimmed };
+        format!("{first}\n\n{}", agent_answer_ask(&fields))
+    };
+    agent_step_text(workflow_title, &task, &text)
+}
+
 impl StepRunner for PlanRunner {
     fn step_input(&mut self, _run: &Value, node: &Node, inputs: &[String], latest: &HashMap<String, Step>) -> String {
-        if node.kind == "output" {
-            let message = field_text(node, "message");
-            let filled = (!js_trim(&message).is_empty())
-                .then(|| fill_template(&message, &template_values(&self.graph, &node.id, latest, Reader::Person)));
-            if field_text(node, "target") == "github" {
-                return github_output_input(inputs, filled);
-            }
-            return filled
-                .unwrap_or_else(|| input_text(&readable_answer_inputs(&self.graph, &node.id, latest, inputs)));
-        }
-        let text = input_text(inputs);
-        if node.kind != "agent" {
-            return text;
-        }
-        let task = fill_template(
-            &field_text(node, "task"),
-            &template_values(&self.graph, &node.id, latest, Reader::Model),
-        );
-        let fields = answer_fields_of(node);
-        let task = if fields.is_empty() {
-            task
-        } else {
-            let trimmed = js_trim(&task);
-            let first = if trimmed.is_empty() { AGENT_STEP_DEFAULT } else { trimmed };
-            format!("{first}\n\n{}", agent_answer_ask(&fields))
-        };
-        agent_step_text(&self.workflow_title, &task, &text)
+        step_input(&self.graph, &self.workflow_title, node, inputs, latest)
     }
 
     fn agent_id(&self, node: &Node) -> Option<String> {
