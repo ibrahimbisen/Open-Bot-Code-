@@ -53,6 +53,24 @@ async fn registry_has_every_group() {
     }
 }
 
+/// The Bitwarden host (`codebot_services::bw_host::METHODS`, 8 names) is registered for the main process only, and its
+/// events (`services:bw.changed`, `services:bw.log`, `services:bw.keyFileMade`) never reach a renderer.
+#[tokio::test]
+async fn every_bitwarden_host_method_is_registered_and_hidden() {
+    use codebot_services::bw_host::{EVENT_PREFIX, METHODS};
+    assert_eq!(METHODS.len(), 8, "{METHODS:?}");
+    let services = Services::register_with(ServicesConfig::with_shared_folders(vec![]));
+    let methods = services.registry.methods();
+    for name in METHODS {
+        assert!(methods.iter().any(|m| m == name), "{name} not registered");
+        assert!(!renderer_may_call(name), "{name} must stay hidden from the renderer");
+    }
+    for event in ["changed", "log", "keyFileMade"] {
+        let name = format!("{EVENT_PREFIX}{event}");
+        assert!(!codebot_core::domain_endpoints::renderer_may_receive(&name), "{name} must stay in the main process");
+    }
+}
+
 /// Core serves the whole catalog (`codebot_catalog::endpoints::register`): the sync functions and the two password
 /// runners, all hidden from the renderer. The TS catalog adapter asks the core first (`useRustCatalog`).
 #[tokio::test]
