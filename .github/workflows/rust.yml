@@ -79,13 +79,13 @@ jobs:
         if: runner.os == 'Linux'
         # From `cargo tree --workspace --target x86_64-unknown-linux-gnu`: x11 + xss (user-idle), dbus (notify-rust,
         # secret-service), WebKitGTK 4.1, GTK 3, libsoup 3, rsvg and the tray (Tauri shell, gtk/gdkx11/webkit2gtk-sys).
-        # xvfb and dbus-x11: the tests run under a virtual display and a session bus.
+        # xvfb, xauth and dbus-x11: the tests run under a virtual display and a session bus.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev \
-            xvfb dbus-x11
+            xvfb xauth dbus-x11
 
       - name: Install the Rust toolchain
         # rustup is on every runner image; the version comes from rust-toolchain.toml.

@@ -11,7 +11,8 @@ Done:
 - Full workspace type-check for both targets (`--all-targets`, all 39 crates). Errors filed to their owners in
   `integration-health.md` (WIN-LINUX entries, 2026-12-10). No crate without a stream had an error, so WIN-LINUX
   changed no Rust code.
-- CI: `rust.yml`, `rust-contracts.yml` and `rust-shell-package.yml` changed (commits 6d0eb376f, 28669d5ad).
+- CI: `rust.yml`, `rust-contracts.yml` and `rust-shell-package.yml` changed (commits 6d0eb376f, 28669d5ad and
+  the one that adds this line).
   `release.yml` is untouched. No workflow uses a secret.
 
 Next steps, in order:
@@ -38,19 +39,20 @@ Checked on 2026-12-10 against the shared tree (`cargo check --workspace --all-ta
 | --- | --- | --- |
 | 34 crates: account, app-services, bridge, browser, browser-spike, catalog, claude, cloud-sync, connectors, contracts, db, host, host-admin, line-json, local-server, messaging, messaging-app, migrate, os, provider-admin, providers, remote, runtime, servers, services, team, velm-host, velm-tools, voice, whatsapp, workflow-app, workflows, workspace, workspace-app | clean (some Windows-only warnings, filed) | clean |
 | `codebot-core` | clean (checked in a scratch copy with the 3 errors below patched; in the real tree it waits for them) | clean |
-| `codebot-agent-host` | error: `providers/cli.rs:277` `process_group` (AGENT-PROV); test `mailbox_store.rs` unix permissions (AGENT-MAILBOX) | lib clean; test `lifecycle.rs:88` failed (edit in progress, not platform) |
+| `codebot-agent-host` | error: `providers/cli.rs:277` `process_group` (AGENT-PROV); test `mailbox_store.rs` unix permissions (AGENT-MAILBOX) | clean (test `lifecycle.rs:88` failed mid-edit, fixed by its owner since; not platform) |
 | `codebot-app-catalog` | error: `custom_agents/command.rs:110` (CATALOG) | clean |
 | `codebot-mcp` | test error: `shapes.rs:472/497` unix permissions (AGENT-ATTN) | clean |
-| `codebot-tauri-shell` | error: `features/crash_note.rs:112` `WriteFile` needs feature `Win32_System_IO` (CORE3 + SHELL-FEAT); build script: `icons/icon.ico` missing (CORE3) | clean apart from `features/protocols.rs:257` (new file, edit in progress, not platform) |
+| `codebot-tauri-shell` | error: `features/crash_note.rs:112` `WriteFile` needs feature `Win32_System_IO` (CORE3 + SHELL-FEAT); build script: `icons/icon.ico` missing (CORE3) | clean (`features/protocols.rs:257` failed mid-edit, fixed by its owner since; not platform) |
 
-Not platform errors (they fail on macOS too, mid-edit by their owners): `tauri-shell/src/features/protocols.rs:257`,
-`agent-host/tests/lifecycle.rs:88`.
+Not platform errors: `tauri-shell/src/features/protocols.rs:257` (a `match` of `Option` arms with an `Answer`
+fallback) and `agent-host/tests/lifecycle.rs:88` (`removal::agent_browser_session_key` missing) have no `cfg` around
+them; both files were edited by their owners after the check (04:35 and 04:41) and now read correctly.
 
 ### How the check works on this Mac (and its limit)
 
 The Rust code is type-checked for real. The C parts of dependencies (ring, aws-lc-sys, bundled SQLite, blake3, psm)
 and the Linux system libraries (GTK, WebKitGTK, libsoup, D-Bus, X11) are not available for the other targets here,
-so their build scripts get stubs (all in `$OBC/tmp/win-linux/`):
+so their build scripts get stubs (all in `$OBC/tools/win-linux/`):
 - `fake-tools/fakecc` (linked as `cl`, `lib`, `ml64`, `nasm`, `x86_64-linux-gnu-gcc`, ...): a fake C compiler,
   assembler, archiver and resource compiler that writes empty files. `cargo check` never links, so they are never used.
 - `pc-linux-stub/*.pc`: pkg-config files with version 99.0 for each Linux library.
@@ -59,26 +61,27 @@ so their build scripts get stubs (all in `$OBC/tmp/win-linux/`):
 So a C, linking or packaging problem on the real platform can still show up only in CI. Without the stubs only 9
 crates (Windows) and 8 crates (Linux) are reached.
 
-Commands (one at a time, lane 4, from `$OBC/repo`, after `. $OBC/tools/env.sh`; `F=$OBC/tmp/win-linux/fake-tools`):
+Commands (one at a time, lane 4, from `$OBC/repo`, after `. $OBC/tools/env.sh`; `F=$OBC/tools/win-linux/fake-tools`):
 
 ```sh
 # Windows
 PATH="$F:$PATH" CC_x86_64_pc_windows_msvc=$F/cl CXX_x86_64_pc_windows_msvc=$F/cl AR_x86_64_pc_windows_msvc=$F/lib \
-  TAURI_CONFIG="{\"bundle\":{\"icon\":[\"$OBC/tmp/win-linux/stub-icon.ico\",\"icons/icon.png\"]}}" \
+  TAURI_CONFIG="{\"bundle\":{\"icon\":[\"$OBC/tools/win-linux/stub-icon.ico\",\"icons/icon.png\"]}}" \
   HEAVY_SLOT=4 $OBC/tools/heavy.sh cargo check --workspace --all-targets --target x86_64-pc-windows-msvc --locked \
   --keep-going --message-format=json > $OBC/logs/win-linux/check-windows-N.json
 # Linux
 PATH="$F:$PATH" CC_x86_64_unknown_linux_gnu=$F/x86_64-linux-gnu-gcc CXX_x86_64_unknown_linux_gnu=$F/x86_64-linux-gnu-gcc \
   AR_x86_64_unknown_linux_gnu=$F/x86_64-linux-gnu-ar PKG_CONFIG_ALLOW_CROSS=1 \
-  PKG_CONFIG_LIBDIR=$OBC/tmp/win-linux/pc-linux-stub PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR=/ \
+  PKG_CONFIG_LIBDIR=$OBC/tools/win-linux/pc-linux-stub PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR=/ \
   HEAVY_SLOT=4 $OBC/tools/heavy.sh cargo check --workspace --all-targets --target x86_64-unknown-linux-gnu --locked \
   --keep-going --message-format=json > $OBC/logs/win-linux/check-linux-N.json
 # Per crate: ok / ERR / not reached, then the errors
-python3 $OBC/tmp/win-linux/summarize.py $OBC/logs/win-linux/check-windows-N.json
+python3 $OBC/tools/win-linux/summarize.py $OBC/logs/win-linux/check-windows-N.json
 ```
 
 Logs of this round: `$OBC/logs/win-linux/check-windows-{1..4}` and `check-linux-{1,2}` (4 = core and shell in the
-patched scratch copy `$OBC/tmp/win-linux/tree`, which is a throwaway rsync of the repo, not a branch).
+patched scratch copy `$OBC/tmp/win-linux/tree`, a throwaway rsync of the repo, not a branch; recreate it with
+`rsync -a --delete --exclude .git --exclude node_modules --exclude .codebot-build --exclude target --exclude staging`).
 
 ## macOS-only by design
 
@@ -96,7 +99,7 @@ or stubs next to it. Deliberately not on Linux yet: Velm (velmd is not started o
   (disk), Linux frees disk space first, Windows enables long paths, timeout 150 min. Linux libraries (from
   `cargo tree --target x86_64-unknown-linux-gnu`): `pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev
   libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev xvfb
-  dbus-x11`. Windows and Linux are `experimental` (shown red, do not block) until they pass once. Tests that need
+  xauth dbus-x11`. Windows and Linux are `experimental` (shown red, do not block) until they pass once. Tests that need
   Chrome (`CB_BROWSER_ROOT`), velmd (`VELMD_BIN`) or the real key store (`CODEBOT_OS_KEYRING_TESTS`) skip
   themselves; `providers/tests/ts_compare.rs` runs where Node is on the runner (all three images have it).
 - `cross-check`: from Ubuntu, `cargo check --target x86_64-pc-windows-msvc --all-targets` of the crates without C
@@ -112,6 +115,16 @@ secret are gone. Adds `build-essential file patchelf` on Linux and `APPIMAGE_EXT
 A by-hand workflow can be started only once it is on the default branch, and none of the three Rust workflows is on
 `codebot/main`; so it also starts on a push to `rust-rewrite` that changes the file or the shell's `tauri.conf.json`
 / `tauri.release.conf.json`. Its Windows build needs `icons/icon.ico` first (filed to CORE3).
+
+Things to know before the first push:
+- The macOS `test` job blocks and now covers the whole workspace, so it is red (and `stage` is skipped) as long as
+  any crate or test in the shared tree is red on macOS.
+- The `rust-shell-package.yml` push trigger was not asked for in the brief: the first push that contains this file
+  starts three installer builds, and the Windows one fails until `icon.ico` exists. Drop the `push:` block if that
+  is not wanted.
+- The path filters of `rust.yml` cover `crates/**`, Cargo files, `vendor/tauri-runtime-wry/**` and the stage scripts,
+  but some Rust tests read `../../src`, `../../packages` and `../../tests` (TypeScript sources and fixtures): a change
+  only there does not start `rust.yml`.
 
 Not verified: no workflow ran. The YAML parses (`yaml` package); `actionlint` is not installed here.
 
