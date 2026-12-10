@@ -1,0 +1,1931 @@
+{
+  "joined servers": {
+    "remote": {
+      "servers": [
+        {
+          "id": "team",
+          "capabilities": ["sidebar-folders-v1", "sidebar-pins-v1", "agent-hidden-v1"]
+        },
+        {
+          "id": "old",
+          "capabilities": []
+        }
+      ],
+      "answers": {
+        "/v1/sidebar-layout": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-layout/actions": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders/actions": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-pins": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "/v1/sidebar-pins/set": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": null
+        },
+        "/v1/sidebar-pins/seed": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "/v1/hidden-agents": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            }
+          ]
+        },
+        "/v1/hidden-agents/set": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "levels": {
+        "server": "all",
+        "agents": [
+          {
+            "agentId": "a1",
+            "level": "mentions"
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "channel": "agent:get-sidebar-layout",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "create",
+            "name": "New",
+            "agentId": "a1"
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "New",
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "create",
+            "name": "Sub",
+            "parentId": "s1",
+            "extra": 1
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "Sub",
+                  "parentId": "s1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "nest",
+            "sectionId": "s2",
+            "parentId": null,
+            "beforeSectionId": "s1"
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "nest",
+                  "sectionId": "s2",
+                  "parentId": null,
+                  "beforeSectionId": "s1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "move",
+            "sectionId": "s1",
+            "direction": "down",
+            "steps": 2
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move",
+                  "sectionId": "s1",
+                  "direction": "down",
+                  "steps": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "move-agent",
+            "agentId": "a1",
+            "sectionId": null,
+            "beforeAgentId": null
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move-agent",
+                  "agentId": "a1",
+                  "sectionId": null,
+                  "beforeAgentId": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:get",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": [
+              {
+                "kind": "channel",
+                "id": "c1"
+              }
+            ]
+          }
+        },
+        "ok": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": null
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "items": [
+                    {
+                      "kind": "channel",
+                      "id": "c1"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:seed",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": []
+          }
+        },
+        "ok": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "channel",
+              "id": "c1"
+            }
+          ],
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins/seed",
+              {
+                "method": "POST",
+                "body": {
+                  "items": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/hidden-agents",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:hidden:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a2",
+            "hidden": true
+          }
+        },
+        "ok": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/hidden-agents/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a2",
+                  "hidden": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:list",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "notificationLevels": ["team"]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "level": null
+          }
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "setAgentNotificationLevel": [
+              "team",
+              {
+                "agentId": "a1",
+                "level": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:get-sidebar-layout",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": ["old", "/v1/sidebar-layout", null]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "create",
+            "name": "New",
+            "agentId": "a1"
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "New",
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "create",
+            "name": "Sub",
+            "parentId": "s1",
+            "extra": 1
+          }
+        },
+        "error": "Folders in folders are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "nest",
+            "sectionId": "s2",
+            "parentId": null,
+            "beforeSectionId": "s1"
+          }
+        },
+        "error": "Folders in folders are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "move",
+            "sectionId": "s1",
+            "direction": "down",
+            "steps": 2
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move",
+                  "sectionId": "s1",
+                  "direction": "down",
+                  "steps": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "move-agent",
+            "agentId": "a1",
+            "sectionId": null,
+            "beforeAgentId": null
+          }
+        },
+        "ok": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move-agent",
+                  "agentId": "a1",
+                  "sectionId": null,
+                  "beforeAgentId": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:get",
+        "params": {
+          "serverId": "old"
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "items": [
+              {
+                "kind": "channel",
+                "id": "c1"
+              }
+            ]
+          }
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:seed",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "items": []
+          }
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": {
+          "agents": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a2",
+            "hidden": true
+          }
+        },
+        "error": "Hiding agents is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:notification-levels:list",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "notificationLevels": ["old"]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "level": null
+          }
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "setAgentNotificationLevel": [
+              "old",
+              {
+                "agentId": "a1",
+                "level": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "spin"
+          }
+        },
+        "error": "Unknown sidebar layout action.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "rename",
+            "sectionId": "s1"
+          }
+        },
+        "error": "name is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": [
+              {
+                "kind": "person",
+                "id": "x"
+              }
+            ]
+          }
+        },
+        "error": "Invalid pinned chats request.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": [],
+            "more": 1
+          }
+        },
+        "error": "Invalid pinned chats request.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a2",
+            "hidden": "yes"
+          }
+        },
+        "error": "Invalid hidden agent request.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:notification-levels:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "level": "loud"
+          }
+        },
+        "error": "Invalid agent notification level request.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": {
+          "serverId": " "
+        },
+        "error": "serverId is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": "team",
+        "error": "Invalid agent request.",
+        "reference": null,
+        "calls": []
+      }
+    ]
+  },
+  "joined server answers that are refused": {
+    "remote": {
+      "servers": [
+        {
+          "id": "team",
+          "capabilities": ["sidebar-folders-v1", "sidebar-pins-v1", "agent-hidden-v1"]
+        }
+      ],
+      "answers": {
+        "/v1/sidebar-layout": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["s1", "s2"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-layout/actions": {
+          "revision": -1,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "A"
+            },
+            {
+              "id": "s1",
+              "name": "B"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders/actions": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a1"]
+        },
+        "/v1/sidebar-pins": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1",
+              "extra": 1
+            }
+          ],
+          "updatedAt": null
+        },
+        "/v1/sidebar-pins/set": {
+          "items": [],
+          "updatedAt": "not a date"
+        },
+        "/v1/sidebar-pins/seed": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "agent",
+              "id": "a1"
+            }
+          ],
+          "updatedAt": null
+        },
+        "/v1/hidden-agents": {
+          "agents": [
+            {
+              "agentId": "a2"
+            }
+          ]
+        },
+        "/v1/hidden-agents/set": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            },
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-03T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "levels": {
+        "server": "all",
+        "agents": [
+          {
+            "agentId": "a1",
+            "level": "mentions"
+          }
+        ]
+      },
+      "failures": {
+        "/v1/hidden-agents/set": {
+          "status": 403,
+          "message": "Only the owner can hide.",
+          "code": "forbidden",
+          "reference": null
+        }
+      }
+    },
+    "steps": [
+      {
+        "channel": "agent:get-sidebar-layout",
+        "params": {
+          "serverId": "team"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "create",
+            "name": "New",
+            "agentId": "a1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "New",
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "create",
+            "name": "Sub",
+            "parentId": "s1",
+            "extra": 1
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "Sub",
+                  "parentId": "s1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "nest",
+            "sectionId": "s2",
+            "parentId": null,
+            "beforeSectionId": "s1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "nest",
+                  "sectionId": "s2",
+                  "parentId": null,
+                  "beforeSectionId": "s1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "move",
+            "sectionId": "s1",
+            "direction": "down",
+            "steps": 2
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move",
+                  "sectionId": "s1",
+                  "direction": "down",
+                  "steps": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "type": "move-agent",
+            "agentId": "a1",
+            "sectionId": null,
+            "beforeAgentId": null
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-folders/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move-agent",
+                  "agentId": "a1",
+                  "sectionId": null,
+                  "beforeAgentId": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:get",
+        "params": {
+          "serverId": "team"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": [
+              {
+                "kind": "channel",
+                "id": "c1"
+              }
+            ]
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "items": [
+                    {
+                      "kind": "channel",
+                      "id": "c1"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:seed",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "items": []
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/sidebar-pins/seed",
+              {
+                "method": "POST",
+                "body": {
+                  "items": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": {
+          "serverId": "team"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/hidden-agents",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:hidden:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a2",
+            "hidden": true
+          }
+        },
+        "error": "Only the owner can hide.",
+        "reference": "http/403/forbidden",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/hidden-agents/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a2",
+                  "hidden": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:list",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "notificationLevels": ["team"]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:set",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "level": null
+          }
+        },
+        "ok": {
+          "server": "all",
+          "agents": [
+            {
+              "agentId": "a1",
+              "level": "mentions"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "setAgentNotificationLevel": [
+              "team",
+              {
+                "agentId": "a1",
+                "level": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "joined server without folders": {
+    "remote": {
+      "servers": [
+        {
+          "id": "old",
+          "capabilities": []
+        }
+      ],
+      "answers": {
+        "/v1/sidebar-layout": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["s1", "s2"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-layout/actions": {
+          "revision": -1,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "A"
+            },
+            {
+              "id": "s1",
+              "name": "B"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a2"]
+        },
+        "/v1/sidebar-folders/actions": {
+          "revision": 3,
+          "sections": [
+            {
+              "id": "s1",
+              "name": "Work"
+            },
+            {
+              "id": "s2",
+              "name": "Inner",
+              "parentId": "s1"
+            }
+          ],
+          "order": ["people", "s1", "s2", "unassigned"],
+          "agentAssignments": {
+            "a1": "s1"
+          },
+          "agentOrder": ["a1", "a1"]
+        },
+        "/v1/sidebar-pins": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1",
+              "extra": 1
+            }
+          ],
+          "updatedAt": null
+        },
+        "/v1/sidebar-pins/set": {
+          "items": [],
+          "updatedAt": "not a date"
+        },
+        "/v1/sidebar-pins/seed": {
+          "items": [
+            {
+              "kind": "agent",
+              "id": "a1"
+            },
+            {
+              "kind": "agent",
+              "id": "a1"
+            }
+          ],
+          "updatedAt": null
+        },
+        "/v1/hidden-agents": {
+          "agents": [
+            {
+              "agentId": "a2"
+            }
+          ]
+        },
+        "/v1/hidden-agents/set": {
+          "agents": [
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-02T00:00:00Z"
+            },
+            {
+              "agentId": "a2",
+              "hiddenAt": "2026-01-03T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    "steps": [
+      {
+        "channel": "agent:get-sidebar-layout",
+        "params": {
+          "serverId": "old"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": ["old", "/v1/sidebar-layout", null]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "create",
+            "name": "New",
+            "agentId": "a1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "create",
+                  "name": "New",
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "create",
+            "name": "Sub",
+            "parentId": "s1",
+            "extra": 1
+          }
+        },
+        "error": "Folders in folders are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "nest",
+            "sectionId": "s2",
+            "parentId": null,
+            "beforeSectionId": "s1"
+          }
+        },
+        "error": "Folders in folders are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "move",
+            "sectionId": "s1",
+            "direction": "down",
+            "steps": 2
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move",
+                  "sectionId": "s1",
+                  "direction": "down",
+                  "steps": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mutate-sidebar-layout",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "type": "move-agent",
+            "agentId": "a1",
+            "sectionId": null,
+            "beforeAgentId": null
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/sidebar-layout/actions",
+              {
+                "method": "POST",
+                "body": {
+                  "type": "move-agent",
+                  "agentId": "a1",
+                  "sectionId": null,
+                  "beforeAgentId": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:sidebar-pins:get",
+        "params": {
+          "serverId": "old"
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "items": [
+              {
+                "kind": "channel",
+                "id": "c1"
+              }
+            ]
+          }
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:sidebar-pins:seed",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "items": []
+          }
+        },
+        "error": "This server cannot keep your pinned chats for all of your devices. Update OpenBot Code on the computer that runs it.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:list",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": {
+          "agents": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:hidden:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a2",
+            "hidden": true
+          }
+        },
+        "error": "Hiding agents is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:notification-levels:list",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "notificationLevels": ["old"]
+          }
+        ]
+      },
+      {
+        "channel": "agent:notification-levels:set",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "level": null
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "setAgentNotificationLevel": [
+              "old",
+              {
+                "agentId": "a1",
+                "level": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

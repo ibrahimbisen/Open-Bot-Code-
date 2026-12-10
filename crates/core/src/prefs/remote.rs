@@ -156,29 +156,42 @@ pub mod route {
 }
 
 /// The server of one call and its client.
-struct Remote<'a> {
-    servers: &'a dyn RemoteServers,
-    server: &'a str,
+pub(super) struct Remote<'a> {
+    pub(super) servers: &'a dyn RemoteServers,
+    pub(super) server: &'a str,
 }
 
 impl Remote<'_> {
     /// `remoteServers.supportsCapability(serverId, capability)`.
-    fn supports(&self, capability: &str) -> bool {
+    pub(super) fn supports(&self, capability: &str) -> bool {
         wait(self.servers.supports_capability(self.server, capability))
     }
 
     /// `runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }))`.
-    fn post(&self, path: &str, body: Value, decode: Decoder) -> Outcome<Value> {
+    pub(super) fn post(&self, path: &str, body: Value, decode: Decoder) -> Outcome<Value> {
         Ok(wait(self.servers.request_decoded(self.server, path, RemoteRequestInit::post(body), decode))?)
     }
 
     /// The `remote*` helpers of agent-admin-handlers.ts and agent-instructions-handlers.ts: the capability, or the
     /// refusal text, then the request.
-    fn checked(&self, capability: &str, refusal: &str, path: &str, body: Value, decode: Decoder) -> Outcome<Value> {
+    pub(super) fn checked(
+        &self,
+        capability: &str,
+        refusal: &str,
+        path: &str,
+        body: Value,
+        decode: Decoder,
+    ) -> Outcome<Value> {
         if !self.supports(capability) {
             return Err(Failure::text(refusal));
         }
         self.post(path, body, decode)
+    }
+
+    /// `runCauseEffect(remoteServers.request(serverId, path, decoder))`: a `GET`.
+    pub(super) fn get(&self, path: &str, decode: Decoder) -> Outcome<Value> {
+        let init = RemoteRequestInit { method: None, body: None, timeout_ms: None };
+        Ok(wait(self.servers.request_decoded(self.server, path, init, decode))?)
     }
 
     /// The agent settings routes (`remoteHostSettings`, `remoteBackupModels`, ...): `error.team.agentSettingsUnsupported`.

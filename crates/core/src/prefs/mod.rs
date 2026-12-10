@@ -36,6 +36,7 @@ pub mod fail;
 pub mod files;
 pub mod inputs;
 mod instructions;
+pub mod agent_remote;
 pub mod remote;
 mod settings;
 pub mod store;

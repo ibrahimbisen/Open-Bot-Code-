@@ -254,6 +254,8 @@ pub mod memory {
             if let Some(body) = init.body {
                 sent.insert("body".into(), body);
             }
+            // A `GET` has no init (`init ?? null` of the recorder).
+            let sent = if sent.is_empty() { Value::Null } else { Value::Object(sent) };
             self.calls.lock().unwrap().push(json!({ "request": [server_id, path, sent] }));
             if let Some(refusal) = self.remote["failures"].get(path) {
                 let message = refusal["message"].as_str().unwrap_or_default();
@@ -278,6 +280,22 @@ pub mod memory {
         async fn set_browser_computer_sharing(&self, server_id: &str, sharing: bool) -> Result<(), ServiceError> {
             self.calls.lock().unwrap().push(json!({ "setBrowserComputerSharing": [server_id, sharing] }));
             Ok(())
+        }
+
+        async fn notification_levels(&self, server_id: &str) -> Result<Value, ServiceError> {
+            self.calls.lock().unwrap().push(json!({ "notificationLevels": [server_id] }));
+            Ok(self.remote["levels"].clone())
+        }
+
+        async fn set_agent_notification_level(
+            &self,
+            server_id: &str,
+            agent_id: &str,
+            level: Option<&str>,
+        ) -> Result<Value, ServiceError> {
+            let input = json!({ "agentId": agent_id, "level": level });
+            self.calls.lock().unwrap().push(json!({ "setAgentNotificationLevel": [server_id, input] }));
+            Ok(self.remote["levels"].clone())
         }
     }
 

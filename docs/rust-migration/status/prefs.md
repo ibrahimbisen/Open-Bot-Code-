@@ -28,6 +28,9 @@ folder on this computer and has no remote branch in Electron.
   default: no session tabs, as Electron with no tabs).
 - `remote.rs`: the remote branches (capabilities, routes, the `remote*` helpers, the answer decoders of
   `remote-agent-decoding.ts`, `reply-decoding.ts` and the contracts).
+- `agent_remote.rs` (RP-013 (c), for RT-WIRE3 to hook in): the remote branches of the `agent` channels of
+  `agent-handlers.ts` (9 rows so far: sidebar layout, pins, hidden agents, notification levels), `AGENT` /
+  `BACKGROUND_PROCESSES` lists and `answer` / `call` (`None` for the local server). Payload decoders are agent-host's.
 - `catalog.rs`: the 10 skill, marketplace and template channels: decoders of `app-inputs.ts` /
   `agent-template-handlers.ts`, then `SkillService` (CATALOG; `install`, `uninstall_input`, `set_enabled`,
   `read_github` added with not-ready defaults) and CATALOG-B's `codebot_app_catalog::{marketplace, templates}`.
@@ -45,9 +48,27 @@ folder on this computer and has no remote branch in Electron.
   files, refused updates, and the input errors of every channel.
 - `concurrent_writes_leave_one_whole_file` (16 threads), unit tests per module (proxy addresses, hues, names,
   decoders, migrations).
+- `src/main/rust-bridge/agent-remote-parity.test.ts` records the real `agentIpcHandlers` with a fake
+  `remoteServers` into `crates/core/tests/fixtures/agent-remote.json` (`RECORD_AGENT_REMOTE=1`); `agent_remote.rs`
+  tests replay it (60 steps) and check requests and good answers with `route_codec`.
 - REVIEW-PORT: `crates/core/tests/qa_review_prefs.rs` (RP-007, RP-006).
 
-## Handoff (2026-12-10 04:40)
+## Handoff (2026-12-10 06:15)
+New since 04:40 (manager's second job):
+- W-10, PREFS side (`580b69465`): `Prefs::agent_browser_profile_of`, `browser_profile_exists`,
+  `browser_profile_proxy` (password decrypted), `browser_proxy_status_changed`: what Electron's BrowserHost options
+  read, parity-tested (`browser:source` steps in `prefs-parity`). API and split proposed to BROWSER-PORT in
+  integration-health (05:35): no answer yet, so no browser or shell code is written. Not done: per-profile tab
+  sessions, proxy applied, `clear-browser-data` closing tabs and clearing storage (BROWSER-PORT's crate + the shell
+  glue `crates/tauri-shell/src/browser_sessions.rs` that I offered to write).
+- PerKey race in `instructions.rs` fixed (`580b69465`); `saves_of_one_agent_wait_for_each_other` passes now.
+- RP-013 (c) pilot: `prefs/agent_remote.rs`, 9 of the 66 rows, parity-tested (above). Hook for RT-WIRE3 posted in
+  integration-health (06:10). Left: 55 `agent:*` rows and the 2 `background-processes:*` rows.
+
+Results 06:05: `cargo test -p codebot-core --lib prefs::` 38 passed, 1 failed (the new codec check, fixed by the
+legacy-route skip, see the latest run in the commit); vitest `agent-remote-parity` passes. NOT verified: clippy.
+
+## Earlier handoff (2026-12-10 04:40)
 Done:
 - The fixes open at the pause: `browser_profiles` unit test and the fixture replay pass; `prefs-parity` vitest passes.
 - RP-013 for PREFS: `prefs/remote.rs` routes all 48 scoped channels of another server (41 `agentAdmin`, 2
@@ -80,7 +101,7 @@ Open:
 - SRV1: the real client (`crates/servers/src/service.rs`) does not implement `browser_computer_sharing` /
   `set_browser_computer_sharing`, so `agent:admin:{get,set}-browser-computer-sharing` on a joined server answer
   `null` / "Agent settings are not supported by this connection." until it does (asked in integration-health).
-- W-10 (browser profiles and proxies have no effect without `BrowserSessions`): product decision, REV-BD.
+- W-10: decided (exact parity); waits for BROWSER-PORT's answer on the API (integration-health 05:35).
 - AGENT-ENGINES asks for `replyRule`/`workingStyle` option sources; `Prefs::reply_rule()` / `working_style()` exist,
   the wiring belongs to whoever links `codebot-agent-host` into the core (CORE3/RT-WIRE3).
 - The seams above still decide what the local branches can do (RT-WIRE3, CATALOG, REV-BD).
