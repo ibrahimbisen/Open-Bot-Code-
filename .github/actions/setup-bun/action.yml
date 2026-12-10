@@ -47,6 +47,16 @@ runs:
         # this action exists to remove, one level down.
         node-version-file: .nvmrc
 
+    # Downloads only (the package cache, no installed files and no secrets), keyed on the lockfile.
+    - name: Cache Bun downloads
+      if: inputs.install != 'none'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-${{ runner.os }}-${{ runner.arch }}-
+
     - name: Install dependencies
       if: inputs.install != 'none'
       shell: bash

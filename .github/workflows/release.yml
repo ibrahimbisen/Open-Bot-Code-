@@ -274,6 +274,25 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
 
+      # Only the compiled tool is cached (no secrets). It goes before rust-cache, which removes binaries installed after it starts.
+      - name: Restore the Tauri command line tool
+        id: tauri-cli
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-${{ runner.os }}-${{ runner.arch }}-2
+
+      - name: Install the Tauri command line tool
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # Caches the cargo registry, git checkouts and target, keyed on Cargo.lock and the toolchain. The signing keychain
+      # lives in RUNNER_TEMP and is not under any cached path. Only main saves the cache.
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
         with:
@@ -310,8 +329,6 @@ jobs:
       - name: Build the page of the shell
         run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
 
-      - name: Install the Tauri command line tool
-        run: cargo install tauri-cli --version "^2" --locked
 
       - name: Prepare the voice runtime
         run: |
@@ -341,17 +358,30 @@ jobs:
           path: velm
           persist-credentials: false
 
-      - name: Build and stage Velm
+      # velmd and the web client depend only on the pinned Velm commit, so one build per commit is reused.
+      - name: Restore the Velm build
+        id: velm-build
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            velm/web/dist
+            velm/target/release/velmd
+          key: velm-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.velm.outputs.ref }}
+
+      - name: Build Velm
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' && steps.velm-build.outputs.cache-hit != 'true' }}
+        working-directory: velm
+        run: |
+          rustup target add wasm32-unknown-unknown
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
+          cargo install --locked wasm-bindgen-cli --version "$version"
+          scripts/build-web.sh
+          cargo build --release -p velmd
+
+      - name: Stage Velm
         if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
         run: |
-          (
-            cd velm
-            rustup target add wasm32-unknown-unknown
-            version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
-            cargo install --locked wasm-bindgen-cli --version "$version"
-            scripts/build-web.sh
-            cargo build --release -p velmd
-          )
           bun scripts/stage-velm-web.ts --source velm/web/dist --require
           bun scripts/stage-rust-binaries.ts --profile release --velmd velm/target/release/velmd --tauri
 
