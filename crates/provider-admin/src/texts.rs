@@ -31,7 +31,7 @@ pub fn text_with(key: &str, params: &[(&str, String)]) -> String {
         Value::Object(forms) => {
             let count = params.iter().find(|(name, _)| *name == "count").and_then(|(_, value)| value.parse::<f64>().ok());
             let form = match count {
-                Some(value) if value == 1.0 => forms.get("one"),
+                Some(1.0) => forms.get("one"),
                 _ => None,
             };
             form.or_else(|| forms.get("other")).and_then(Value::as_str).unwrap_or_default().to_owned()

@@ -1,0 +1,2441 @@
+{
+ "cases": [
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "connected",
+    "extra": 1
+   },
+   "expected": {
+    "ok": {
+     "kind": "connected"
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "expiresAt": 5,
+    "verificationUrl": "https://x.test/a",
+    "userCode": "AB",
+    "kind": "code"
+   },
+   "expected": {
+    "ok": {
+     "kind": "code",
+     "userCode": "AB",
+     "verificationUrl": "https://x.test/a",
+     "expiresAt": 5
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "code",
+    "userCode": "AB",
+    "verificationUrl": "https://x.test/a",
+    "verificationUrlComplete": "https://x.test/a?c=AB",
+    "expiresAt": 5
+   },
+   "expected": {
+    "ok": {
+     "kind": "code",
+     "userCode": "AB",
+     "verificationUrl": "https://x.test/a",
+     "verificationUrlComplete": "https://x.test/a?c=AB",
+     "expiresAt": 5
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "code",
+    "userCode": "AB",
+    "verificationUrl": "https://x.test/a",
+    "verificationUrlComplete": "http://x.test",
+    "expiresAt": 5
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "paste",
+    "verificationUrl": "https://x.test/p",
+    "expiresAt": 9,
+    "userCode": "ignored"
+   },
+   "expected": {
+    "ok": {
+     "kind": "paste",
+     "verificationUrl": "https://x.test/p",
+     "expiresAt": 9
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "link",
+    "verificationUrl": "https://x.test/l",
+    "expiresAt": 9
+   },
+   "expected": {
+    "ok": {
+     "kind": "link",
+     "verificationUrl": "https://x.test/l",
+     "expiresAt": 9
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "code",
+    "verificationUrl": "http://x.test",
+    "expiresAt": 5,
+    "userCode": "A"
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "code",
+    "verificationUrl": "https://x.test",
+    "expiresAt": "5",
+    "userCode": "A"
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "code",
+    "verificationUrl": "https://x.test",
+    "expiresAt": 5
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": {
+    "kind": "other",
+    "verificationUrl": "https://x.test",
+    "expiresAt": 5
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": null,
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderCodeLoginStart",
+   "input": [],
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStart",
+   "input": {
+    "accountId": "default",
+    "start": {
+     "kind": "connected"
+    }
+   },
+   "expected": {
+    "ok": {
+     "accountId": "default",
+     "start": {
+      "kind": "connected"
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStart",
+   "input": {
+    "accountId": "a0123456789abcdef",
+    "start": {
+     "kind": "link",
+     "verificationUrl": "https://x.test/l",
+     "expiresAt": 1
+    }
+   },
+   "expected": {
+    "ok": {
+     "accountId": "a0123456789abcdef",
+     "start": {
+      "kind": "link",
+      "verificationUrl": "https://x.test/l",
+      "expiresAt": 1
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStart",
+   "input": {
+    "accountId": "Bad Id",
+    "start": {
+     "kind": "connected"
+    }
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStart",
+   "input": {
+    "accountId": "default"
+   },
+   "expected": {
+    "error": "Invalid code login."
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {
+    "result": null
+   },
+   "expected": {
+    "ok": {
+     "result": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {
+    "result": {
+     "error": null,
+     "x": 1
+    }
+   },
+   "expected": {
+    "ok": {
+     "result": {
+      "error": null
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {
+    "result": {
+     "error": "nope"
+    }
+   },
+   "expected": {
+    "ok": {
+     "result": {
+      "error": "nope"
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {
+    "result": {
+     "error": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {
+    "result": {}
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderAccountCodeLoginStatus",
+   "input": {},
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "tabId": null,
+    "result": null
+   },
+   "expected": {
+    "ok": {
+     "tabId": null,
+     "result": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "tabId": "t1",
+    "result": {
+     "error": "bad"
+    }
+   },
+   "expected": {
+    "ok": {
+     "tabId": "t1",
+     "result": {
+      "error": "bad"
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "result": null
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "tabId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "result": null
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "tabId": null,
+    "result": {
+     "error": 5
+    }
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeProviderHostSignInStatus",
+   "input": {
+    "tabId": null
+   },
+   "expected": {
+    "error": "Invalid sign-in response."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccounts",
+   "input": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "id": "default",
+        "label": null,
+        "email": null,
+        "state": "connected",
+        "message": null
+       }
+      ]
+     },
+     {
+      "provider": "future",
+      "accounts": []
+     }
+    ],
+    "agents": [
+     {
+      "agentId": "a1",
+      "accountId": "default"
+     }
+    ]
+   },
+   "expected": {
+    "ok": {
+     "providers": [
+      {
+       "provider": "codex",
+       "accounts": [
+        {
+         "id": "default",
+         "label": null,
+         "email": null,
+         "state": "connected",
+         "message": null
+        }
+       ]
+      }
+     ],
+     "agents": [
+      {
+       "agentId": "a1",
+       "accountId": "default"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccounts",
+   "input": {
+    "providers": [
+     {
+      "provider": "future",
+      "accounts": [
+       {
+        "bad": true
+       }
+      ]
+     }
+    ],
+    "agents": []
+   },
+   "expected": {
+    "error": "Invalid provider accounts."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccounts",
+   "input": {
+    "providers": [],
+    "agents": [
+     {
+      "agentId": "",
+      "accountId": "default"
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider accounts."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccounts",
+   "input": {
+    "providers": []
+   },
+   "expected": {
+    "error": "Invalid provider accounts."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountModels",
+   "input": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "accountId": "default",
+        "models": [
+         {
+          "id": "gpt-5",
+          "name": "GPT-5",
+          "description": "",
+          "defaultReasoningEffort": "low",
+          "supportedReasoningEfforts": [
+           "low",
+           "weird"
+          ]
+         },
+         {
+          "id": "",
+          "supportedReasoningEfforts": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "provider": "future",
+      "accounts": [
+       {
+        "junk": 1
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "ok": {
+     "providers": [
+      {
+       "provider": "codex",
+       "accounts": [
+        {
+         "accountId": "default",
+         "models": [
+          {
+           "id": "gpt-5",
+           "name": "GPT-5",
+           "description": "",
+           "defaultReasoningEffort": "low",
+           "supportedReasoningEfforts": [
+            "low"
+           ],
+           "provider": "codex"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountModels",
+   "input": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "accountId": "default",
+        "models": [
+         {
+          "id": "x"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account models."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountModels",
+   "input": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "accountId": "default"
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account models."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountModels",
+   "input": {},
+   "expected": {
+    "error": "Invalid provider account models."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountPools",
+   "input": {
+    "pools": [
+     {
+      "provider": "codex",
+      "leftOut": [
+       "a0123456789abcdef"
+      ],
+      "inUse": "default",
+      "other": 1
+     },
+     {
+      "provider": "future",
+      "leftOut": [],
+      "inUse": null
+     }
+    ]
+   },
+   "expected": {
+    "ok": [
+     {
+      "provider": "codex",
+      "pool": {
+       "leftOut": [
+        "a0123456789abcdef"
+       ],
+       "inUse": "default"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountPools",
+   "input": {
+    "pools": [
+     {
+      "provider": "codex",
+      "leftOut": []
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account pools."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountPools",
+   "input": {
+    "pools": [
+     {
+      "provider": "codex",
+      "leftOut": [],
+      "inUse": "a0123456789abcdeg"
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account pools."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountPools",
+   "input": {
+    "pools": [
+     {
+      "provider": "codex",
+      "leftOut": [
+       "Bad Id"
+      ],
+      "inUse": null
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account pools."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountPools",
+   "input": {
+    "pools": null
+   },
+   "expected": {
+    "error": "Invalid provider account pools."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountUsage",
+   "input": {
+    "limits": [
+     {
+      "id": "codex",
+      "accountId": "default",
+      "primary": {
+       "usedPercent": 10,
+       "windowDurationMins": 300,
+       "resetsAt": 5
+      },
+      "secondary": null
+     }
+    ]
+   },
+   "expected": {
+    "ok": {
+     "limits": [
+      {
+       "id": "codex",
+       "accountId": "default",
+       "primary": {
+        "usedPercent": 10,
+        "windowDurationMins": 300,
+        "resetsAt": 5
+       },
+       "secondary": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountUsage",
+   "input": {
+    "limits": [
+     {
+      "id": "codex",
+      "primary": null,
+      "secondary": null
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account usage."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountUsage",
+   "input": {
+    "limits": [
+     {
+      "id": "codex",
+      "accountId": "default",
+      "primary": {
+       "usedPercent": 10,
+       "windowDurationMins": 1.5,
+       "resetsAt": null
+      },
+      "secondary": null
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider account usage."
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountUsage",
+   "input": {
+    "limits": []
+   },
+   "expected": {
+    "ok": {
+     "limits": []
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostProviderAccountUsage",
+   "input": {},
+   "expected": {
+    "error": "Invalid provider account usage."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetsFromHost",
+   "input": {
+    "accounts": [
+     {
+      "provider": "codex",
+      "accountId": "default",
+      "available": 2,
+      "extra": 1
+     },
+     {
+      "provider": "future",
+      "accountId": "a0123456789abcdef",
+      "available": 0
+     }
+    ]
+   },
+   "expected": {
+    "ok": [
+     {
+      "provider": "codex",
+      "accountId": "default",
+      "available": 2
+     }
+    ]
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetsFromHost",
+   "input": {
+    "accounts": [
+     {
+      "provider": "codex",
+      "accountId": "default",
+      "available": -1
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider usage resets."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetsFromHost",
+   "input": {
+    "accounts": [
+     {
+      "provider": "codex",
+      "accountId": "default",
+      "available": 1.5
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider usage resets."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetsFromHost",
+   "input": {
+    "accounts": null
+   },
+   "expected": {
+    "error": "Invalid provider usage resets."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetsFromHost",
+   "input": [],
+   "expected": {
+    "error": "Invalid provider usage resets."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetOutcomeFromHost",
+   "input": {
+    "outcome": "reset"
+   },
+   "expected": {
+    "ok": "reset"
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetOutcomeFromHost",
+   "input": {
+    "outcome": "noCredit"
+   },
+   "expected": {
+    "ok": "noCredit"
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetOutcomeFromHost",
+   "input": {
+    "outcome": "other"
+   },
+   "expected": {
+    "error": "Invalid provider usage reset."
+   }
+  },
+  {
+   "decoder": "decodeProviderUsageResetOutcomeFromHost",
+   "input": {},
+   "expected": {
+    "error": "Invalid provider usage reset."
+   }
+  },
+  {
+   "decoder": "decodeProviderApiKeyStatus",
+   "input": {
+    "status": "saved"
+   },
+   "expected": {
+    "ok": "saved"
+   }
+  },
+  {
+   "decoder": "decodeProviderApiKeyStatus",
+   "input": {
+    "status": "missing"
+   },
+   "expected": {
+    "ok": "missing"
+   }
+  },
+  {
+   "decoder": "decodeProviderApiKeyStatus",
+   "input": {
+    "status": "unreadable"
+   },
+   "expected": {
+    "ok": "unreadable"
+   }
+  },
+  {
+   "decoder": "decodeProviderApiKeyStatus",
+   "input": {
+    "status": "lost"
+   },
+   "expected": {
+    "error": "Invalid provider key state."
+   }
+  },
+  {
+   "decoder": "decodeProviderApiKeyStatus",
+   "input": null,
+   "expected": {
+    "error": "Invalid provider key state."
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshot",
+   "input": {
+    "revision": 3,
+    "providers": {
+     "codex": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "claude": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "grok": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "opencode": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    },
+    "toolRuntimes": {
+     "bun": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    }
+   },
+   "expected": {
+    "ok": {
+     "revision": 3,
+     "providers": {
+      "codex": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "claude": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "grok": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "opencode": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "antigravity": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cursor": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cline": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "kimi": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "devin": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "copilot": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "mistral": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "pi": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "muse": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      }
+     },
+     "toolRuntimes": {
+      "bun": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      }
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshot",
+   "input": {
+    "revision": 4,
+    "providers": {
+     "codex": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "claude": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "grok": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "opencode": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "pi": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3",
+      "availableVersion": "2"
+     },
+     "hermes": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    },
+    "toolRuntimes": {
+     "bun": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3",
+      "availableVersion": null
+     }
+    }
+   },
+   "expected": {
+    "ok": {
+     "revision": 4,
+     "providers": {
+      "codex": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "claude": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "grok": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "opencode": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "antigravity": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cursor": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cline": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "kimi": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "devin": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "copilot": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "mistral": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "pi": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": "2"
+      },
+      "muse": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "hermes": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      }
+     },
+     "toolRuntimes": {
+      "bun": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      }
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshot",
+   "input": {
+    "revision": 3,
+    "providers": {
+     "codex": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "claude": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "grok": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    },
+    "toolRuntimes": {
+     "bun": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    }
+   },
+   "expected": {
+    "error": "Invalid provider runtime."
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshot",
+   "input": {
+    "revision": 3,
+    "providers": {
+     "codex": {
+      "phase": "lost",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "claude": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "grok": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     "opencode": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    },
+    "toolRuntimes": {
+     "bun": {
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    }
+   },
+   "expected": {
+    "error": "Invalid provider runtime."
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshot",
+   "input": {
+    "revision": "3",
+    "providers": {},
+    "toolRuntimes": {}
+   },
+   "expected": {
+    "error": "Invalid provider runtimes."
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshotV8",
+   "input": {
+    "revision": 3,
+    "providers": [
+     {
+      "id": "codex",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     {
+      "id": "claude",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     {
+      "id": "grok",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     {
+      "id": "opencode",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     {
+      "id": "muse",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    ],
+    "toolRuntimes": [
+     {
+      "id": "bun",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    ]
+   },
+   "expected": {
+    "ok": {
+     "revision": 3,
+     "providers": {
+      "codex": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "claude": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "grok": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "opencode": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      },
+      "antigravity": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cursor": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "cline": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "kimi": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "devin": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "copilot": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "mistral": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "pi": {
+       "phase": "not-downloaded",
+       "progress": null,
+       "message": null,
+       "version": null,
+       "availableVersion": null
+      },
+      "muse": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      }
+     },
+     "toolRuntimes": {
+      "bun": {
+       "phase": "ready",
+       "progress": null,
+       "message": null,
+       "version": "1.2.3",
+       "availableVersion": null
+      }
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshotV8",
+   "input": {
+    "revision": 3,
+    "providers": [
+     {
+      "id": "codex",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     },
+     {
+      "id": "codex",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    ],
+    "toolRuntimes": [
+     {
+      "id": "bun",
+      "phase": "ready",
+      "progress": null,
+      "message": null,
+      "version": "1.2.3"
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid provider runtimes."
+   }
+  },
+  {
+   "decoder": "decodeProviderRuntimeSnapshotV8",
+   "input": {
+    "revision": 3,
+    "providers": {},
+    "toolRuntimes": []
+   },
+   "expected": {
+    "error": "Invalid provider runtimes."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderSummaries",
+   "input": [
+    {
+     "id": "acme",
+     "name": "Acme",
+     "baseUrl": "https://acme.test/v1",
+     "hasApiKey": true,
+     "models": [
+      {
+       "id": "m",
+       "name": "M"
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "name": "Acme",
+     "baseUrl": "https://acme.test/v1",
+     "hasApiKey": true,
+     "models": [
+      {
+       "id": "m",
+       "name": "M"
+      }
+     ],
+     "headerNames": [
+      "X-Key"
+     ],
+     "harness": "pi"
+    }
+   ],
+   "expected": {
+    "ok": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "baseUrl": "https://acme.test/v1",
+      "hasApiKey": true,
+      "models": [
+       {
+        "id": "m",
+        "name": "M"
+       }
+      ]
+     },
+     {
+      "id": "b",
+      "name": "Acme",
+      "baseUrl": "https://acme.test/v1",
+      "hasApiKey": true,
+      "models": [
+       {
+        "id": "m",
+        "name": "M"
+       }
+      ],
+      "headerNames": [
+       "X-Key"
+      ],
+      "harness": "pi"
+     }
+    ]
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderSummaries",
+   "input": [
+    {
+     "id": "acme",
+     "name": "Acme",
+     "baseUrl": "https://acme.test/v1",
+     "hasApiKey": true,
+     "models": [
+      {
+       "id": "m",
+       "name": "M"
+      }
+     ],
+     "apiKey": "secret"
+    }
+   ],
+   "expected": {
+    "error": "Invalid custom providers."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderSummaries",
+   "input": [
+    {
+     "id": "Bad",
+     "name": "Acme",
+     "baseUrl": "https://acme.test/v1",
+     "hasApiKey": true,
+     "models": [
+      {
+       "id": "m",
+       "name": "M"
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "error": "Invalid custom providers."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderSummaries",
+   "input": [
+    {
+     "id": "acme",
+     "name": "Acme",
+     "baseUrl": "https://acme.test/v1",
+     "hasApiKey": true,
+     "models": [
+      {
+       "id": "m",
+       "name": "M"
+      }
+     ],
+     "harness": "other"
+    }
+   ],
+   "expected": {
+    "error": "Invalid custom providers."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderSummaries",
+   "input": {},
+   "expected": {
+    "error": "Invalid custom providers."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderResult",
+   "input": {
+    "providers": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "baseUrl": "https://acme.test/v1",
+      "hasApiKey": true,
+      "models": [
+       {
+        "id": "m",
+        "name": "M"
+       }
+      ]
+     }
+    ],
+    "restart": "restarted"
+   },
+   "expected": {
+    "ok": {
+     "providers": [
+      {
+       "id": "acme",
+       "name": "Acme",
+       "baseUrl": "https://acme.test/v1",
+       "hasApiKey": true,
+       "models": [
+        {
+         "id": "m",
+         "name": "M"
+        }
+       ]
+      }
+     ],
+     "restart": "restarted"
+    }
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderResult",
+   "input": {
+    "providers": [],
+    "restart": "skipped-busy"
+   },
+   "expected": {
+    "ok": {
+     "providers": [],
+     "restart": "skipped-busy"
+    }
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderResult",
+   "input": {
+    "providers": [],
+    "restart": "later"
+   },
+   "expected": {
+    "error": "Invalid custom provider result."
+   }
+  },
+  {
+   "decoder": "decodeCustomProviderResult",
+   "input": {
+    "restart": "restarted"
+   },
+   "expected": {
+    "error": "Invalid custom provider result."
+   }
+  },
+  {
+   "decoder": "decodeLiveVoiceAccount",
+   "input": {
+    "accountId": null
+   },
+   "expected": {
+    "ok": null
+   }
+  },
+  {
+   "decoder": "decodeLiveVoiceAccount",
+   "input": {
+    "accountId": "default"
+   },
+   "expected": {
+    "ok": "default"
+   }
+  },
+  {
+   "decoder": "decodeLiveVoiceAccount",
+   "input": {
+    "accountId": "Bad Id"
+   },
+   "expected": {
+    "error": "Invalid live voice account."
+   }
+  },
+  {
+   "decoder": "decodeLiveVoiceAccount",
+   "input": {},
+   "expected": {
+    "error": "Invalid live voice account."
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": "codex",
+    "model": "gpt-5"
+   },
+   "expected": {
+    "ok": {
+     "preferredProvider": "codex",
+     "preferredModel": "gpt-5"
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": "codex",
+    "model": null
+   },
+   "expected": {
+    "ok": {
+     "preferredProvider": "codex",
+     "preferredModel": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": null,
+    "model": null
+   },
+   "expected": {
+    "ok": {
+     "preferredProvider": null,
+     "preferredModel": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": "future",
+    "model": "x"
+   },
+   "expected": {
+    "ok": {
+     "preferredProvider": null,
+     "preferredModel": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": 5,
+    "model": null
+   },
+   "expected": {
+    "error": "Invalid default provider."
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "model": null
+   },
+   "expected": {
+    "error": "Invalid default provider."
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": "codex"
+   },
+   "expected": {
+    "error": "Invalid default model."
+   }
+  },
+  {
+   "decoder": "decodeHostDefaultProviderFromHost",
+   "input": {
+    "provider": "codex",
+    "model": ""
+   },
+   "expected": {
+    "error": "Invalid default model."
+   }
+  },
+  {
+   "decoder": "decodeProviderUseFromHost",
+   "input": {
+    "off": [
+     "codex",
+     "future",
+     5
+    ]
+   },
+   "expected": {
+    "ok": [
+     "codex"
+    ]
+   }
+  },
+  {
+   "decoder": "decodeProviderUseFromHost",
+   "input": {
+    "off": []
+   },
+   "expected": {
+    "ok": []
+   }
+  },
+  {
+   "decoder": "decodeProviderUseFromHost",
+   "input": {
+    "off": null
+   },
+   "expected": {
+    "error": "Invalid provider use."
+   }
+  },
+  {
+   "decoder": "decodeProviderUseFromHost",
+   "input": {},
+   "expected": {
+    "error": "Invalid provider use."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayFlow",
+   "input": {
+    "flowId": "f1",
+    "x": 1
+   },
+   "expected": {
+    "ok": {
+     "flowId": "f1"
+    }
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayFlow",
+   "input": {
+    "flowId": ""
+   },
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayFlow",
+   "input": {
+    "flowId": 5
+   },
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayFlow",
+   "input": {},
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": null,
+    "callback": null,
+    "result": null
+   },
+   "expected": {
+    "ok": {
+     "authorizeUrl": null,
+     "callback": null,
+     "result": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": "https://a.test/x",
+    "callback": {
+     "port": 1455,
+     "path": "/cb",
+     "state": "s"
+    },
+    "result": null
+   },
+   "expected": {
+    "ok": {
+     "authorizeUrl": "https://a.test/x",
+     "callback": {
+      "port": 1455,
+      "path": "/cb",
+      "state": "s"
+     },
+     "result": null
+    }
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": null,
+    "callback": null,
+    "result": {
+     "toolCount": 3,
+     "error": null
+    }
+   },
+   "expected": {
+    "ok": {
+     "authorizeUrl": null,
+     "callback": null,
+     "result": {
+      "toolCount": 3,
+      "error": null
+     }
+    }
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": null,
+    "callback": {
+     "port": 0,
+     "path": "/cb",
+     "state": null
+    },
+    "result": null
+   },
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": null,
+    "callback": null,
+    "result": {
+     "toolCount": 1.5,
+     "error": null
+    }
+   },
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeSignInRelayStatus",
+   "input": {
+    "authorizeUrl": null,
+    "callback": null
+   },
+   "expected": {
+    "error": "Invalid sign-in relay response."
+   }
+  },
+  {
+   "decoder": "decodeAgentStatusFromHost",
+   "input": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": "1.0.0",
+      "message": null
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   },
+   "expected": {
+    "ok": {
+     "phase": "ready",
+     "cliVersion": null,
+     "auth": {
+      "kind": "unknown"
+     },
+     "capabilities": {
+      "chat": "ready",
+      "browser": "ready",
+      "computerUse": "unavailable"
+     },
+     "providers": [
+      {
+       "id": "codex",
+       "state": "available",
+       "version": "1.0.0",
+       "message": null
+      }
+     ],
+     "message": null,
+     "fullAccess": true
+    }
+   }
+  },
+  {
+   "decoder": "decodeAgentStatusFromHost",
+   "input": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": "1.0.0",
+      "message": null
+     }
+    ],
+    "message": null,
+    "fullAccess": false
+   },
+   "expected": {
+    "error": "Invalid remote agent status."
+   }
+  },
+  {
+   "decoder": "decodeAgentStatusFromHost",
+   "input": {
+    "phase": "busy",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": "1.0.0",
+      "message": null
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   },
+   "expected": {
+    "error": "Invalid remote agent status."
+   }
+  },
+  {
+   "decoder": "decodeAgentStatusFromHost",
+   "input": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": null,
+      "message": null,
+      "accounts": [
+       {
+        "id": "default",
+        "label": null,
+        "email": null,
+        "state": "connected",
+        "message": null
+       }
+      ],
+      "accountPool": {
+       "leftOut": [],
+       "inUse": null
+      }
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   },
+   "expected": {
+    "ok": {
+     "phase": "ready",
+     "cliVersion": null,
+     "auth": {
+      "kind": "unknown"
+     },
+     "capabilities": {
+      "chat": "ready",
+      "browser": "ready",
+      "computerUse": "unavailable"
+     },
+     "providers": [
+      {
+       "id": "codex",
+       "state": "available",
+       "version": null,
+       "message": null,
+       "accounts": [
+        {
+         "id": "default",
+         "label": null,
+         "email": null,
+         "state": "connected",
+         "message": null
+        }
+       ],
+       "accountPool": {
+        "leftOut": [],
+        "inUse": null
+       }
+      }
+     ],
+     "message": null,
+     "fullAccess": true
+    }
+   }
+  },
+  {
+   "decoder": "decodeAgentStatusFromHost",
+   "input": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": null,
+      "message": null,
+      "modelSource": {
+       "kind": "provider",
+       "name": ""
+      }
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   },
+   "expected": {
+    "error": "Invalid remote agent status."
+   }
+  },
+  {
+   "decoder": "decodeProviderModelSources",
+   "input": {
+    "sources": [
+     {
+      "provider": "codex",
+      "source": {
+       "kind": "provider",
+       "name": "OpenAI",
+       "x": 1
+      }
+     },
+     {
+      "provider": "claude",
+      "source": {
+       "kind": "catalog",
+       "y": 2
+      }
+     }
+    ]
+   },
+   "expected": {
+    "ok": [
+     {
+      "provider": "codex",
+      "source": {
+       "kind": "provider",
+       "name": "OpenAI"
+      }
+     },
+     {
+      "provider": "claude",
+      "source": {
+       "kind": "catalog"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "decoder": "decodeProviderModelSources",
+   "input": {
+    "sources": [
+     {
+      "provider": "codex",
+      "source": {
+       "kind": "provider",
+       "name": " "
+      }
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid model source list."
+   }
+  },
+  {
+   "decoder": "decodeProviderModelSources",
+   "input": {
+    "sources": [
+     {
+      "provider": "codex",
+      "source": {
+       "kind": "other"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "error": "Invalid model source list."
+   }
+  },
+  {
+   "decoder": "decodeProviderModelSources",
+   "input": {},
+   "expected": {
+    "error": "Invalid model source list."
+   }
+  }
+ ],
+ "merges": {
+  "withHostProviderAccountModels": {
+   "accounts": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "id": "default",
+        "label": null,
+        "email": null,
+        "state": "connected",
+        "message": null
+       }
+      ]
+     }
+    ],
+    "agents": [
+     {
+      "agentId": "a1",
+      "accountId": "default"
+     }
+    ]
+   },
+   "models": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "accountId": "default",
+        "models": [
+         {
+          "id": "gpt-5",
+          "name": "GPT-5",
+          "description": "",
+          "defaultReasoningEffort": "low",
+          "supportedReasoningEfforts": [
+           "low"
+          ],
+          "provider": "codex"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "providers": [
+     {
+      "provider": "codex",
+      "accounts": [
+       {
+        "id": "default",
+        "label": null,
+        "email": null,
+        "state": "connected",
+        "message": null,
+        "models": [
+         {
+          "id": "gpt-5",
+          "name": "GPT-5",
+          "description": "",
+          "defaultReasoningEffort": "low",
+          "supportedReasoningEfforts": [
+           "low"
+          ],
+          "provider": "codex"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "agents": [
+     {
+      "agentId": "a1",
+      "accountId": "default"
+     }
+    ]
+   }
+  },
+  "withModelSources": {
+   "status": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": "1.0.0",
+      "message": null
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   },
+   "sources": [
+    {
+     "provider": "codex",
+     "source": {
+      "kind": "provider",
+      "name": "OpenAI"
+     }
+    },
+    {
+     "provider": "claude",
+     "source": {
+      "kind": "catalog"
+     }
+    }
+   ],
+   "expected": {
+    "phase": "ready",
+    "cliVersion": null,
+    "auth": {
+     "kind": "unknown"
+    },
+    "capabilities": {
+     "chat": "ready",
+     "browser": "ready",
+     "computerUse": "unavailable"
+    },
+    "providers": [
+     {
+      "id": "codex",
+      "state": "available",
+      "version": "1.0.0",
+      "message": null,
+      "modelSource": {
+       "kind": "provider",
+       "name": "OpenAI"
+      }
+     }
+    ],
+    "message": null,
+    "fullAccess": true
+   }
+  }
+ }
+}

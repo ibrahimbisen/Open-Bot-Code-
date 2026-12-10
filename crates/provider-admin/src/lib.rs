@@ -17,6 +17,7 @@ pub mod reasoning;
 pub mod relay;
 pub mod releases;
 pub mod remote;
+pub mod remote_status;
 pub mod secrets;
 pub mod sign_in;
 pub mod status;

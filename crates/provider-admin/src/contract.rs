@@ -673,15 +673,15 @@ pub fn decode_live_voice_account(value: &Value) -> Decoded {
 /// `decodeHostDefaultProviderFromHost`.
 pub fn decode_host_default_provider_from_host(value: &Value) -> Decoded {
     let choice = value.as_object().ok_or("Invalid default provider.")?;
-    let provider = choice.get("provider").unwrap_or(&Value::Null);
-    let model = choice.get("model").unwrap_or(&Value::Null);
-    if !provider.is_null() && !provider.is_string() {
+    let provider = choice.get("provider");
+    let model = choice.get("model");
+    if !provider.is_some_and(|provider| provider.is_null() || provider.is_string()) {
         return Err("Invalid default provider.".into());
     }
-    if !provider.as_str().is_some_and(is_agent_provider) {
+    if !provider.and_then(Value::as_str).is_some_and(is_agent_provider) {
         return Ok(json!({ "preferredProvider": null, "preferredModel": null }));
     }
-    if !model.is_null() && !model.as_str().is_some_and(crate::custom::is_agent_model) {
+    if !model.is_some_and(|model| model.is_null() || model.as_str().is_some_and(crate::custom::is_agent_model)) {
         return Err("Invalid default model.".into());
     }
     Ok(json!({ "preferredProvider": provider, "preferredModel": model }))
@@ -732,6 +732,64 @@ pub fn decode_sign_in_relay_status(value: &Value) -> Decoded {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn decoder(name: &str) -> fn(&Value) -> Decoded {
+        match name {
+            "decodeProviderCodeLoginStart" => decode_provider_code_login_start,
+            "decodeProviderAccountCodeLoginStart" => decode_provider_account_code_login_start,
+            "decodeProviderAccountCodeLoginStatus" => decode_provider_account_code_login_status,
+            "decodeProviderHostSignInStatus" => decode_provider_host_sign_in_status,
+            "decodeHostProviderAccounts" => decode_host_provider_accounts,
+            "decodeHostProviderAccountModels" => decode_host_provider_account_models,
+            "decodeHostProviderAccountPools" => decode_host_provider_account_pools,
+            "decodeHostProviderAccountUsage" => decode_host_provider_account_usage,
+            "decodeProviderUsageResetsFromHost" => decode_provider_usage_resets_from_host,
+            "decodeProviderUsageResetOutcomeFromHost" => decode_provider_usage_reset_outcome_from_host,
+            "decodeProviderApiKeyStatus" => decode_provider_api_key_status,
+            "decodeProviderRuntimeSnapshot" => decode_provider_runtime_snapshot,
+            "decodeProviderRuntimeSnapshotV8" => decode_provider_runtime_snapshot_v8,
+            "decodeCustomProviderSummaries" => decode_custom_provider_summaries,
+            "decodeCustomProviderResult" => decode_custom_provider_result,
+            "decodeLiveVoiceAccount" => decode_live_voice_account,
+            "decodeHostDefaultProviderFromHost" => decode_host_default_provider_from_host,
+            "decodeProviderUseFromHost" => decode_provider_use_from_host,
+            "decodeSignInRelayFlow" => decode_sign_in_relay_flow,
+            "decodeSignInRelayStatus" => decode_sign_in_relay_status,
+            "decodeAgentStatusFromHost" => decode_agent_status_from_host,
+            "decodeProviderModelSources" => decode_provider_model_sources,
+            other => panic!("no decoder {other}"),
+        }
+    }
+
+    /// The answers of the TypeScript decoders (`tests/fixtures/contract-decoders.json`, recorded by
+    /// `tools/record-contract-decoders.ts` with tsx from `packages/contracts` and `src/main/remote-agent-decoding.ts`):
+    /// the same values, keys in the same order, and a refusal where TypeScript throws.
+    #[test]
+    fn decoders_answer_as_the_typescript_decoders() {
+        let fixtures: Value = serde_json::from_str(include_str!("../tests/fixtures/contract-decoders.json")).unwrap();
+        let mut failures = Vec::new();
+        for case in fixtures["cases"].as_array().unwrap() {
+            let name = case["decoder"].as_str().unwrap();
+            let got = decoder(name)(&case["input"]);
+            let expected = &case["expected"];
+            let same = match (&got, expected.get("ok")) {
+                (Ok(value), Some(ok)) => serde_json::to_string(value).unwrap() == serde_json::to_string(ok).unwrap(),
+                (Err(_), None) => true,
+                _ => false,
+            };
+            if !same {
+                failures.push(format!("{name} {}: expected {expected}, got {got:?}", case["input"]));
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        let merges = &fixtures["merges"];
+        let accounts = &merges["withHostProviderAccountModels"];
+        let merged = with_host_provider_account_models(accounts["accounts"].clone(), &accounts["models"]);
+        assert_eq!(merged.to_string(), accounts["expected"].to_string());
+        let sources = &merges["withModelSources"];
+        let merged = with_model_sources(sources["status"].clone(), sources["sources"].as_array().unwrap());
+        assert_eq!(merged.to_string(), sources["expected"].to_string());
+    }
 
     fn status() -> Value {
         json!({

@@ -101,6 +101,9 @@ pub fn provider_runtime_root(app_data: &Path, user_data_override: &str) -> PathB
     app_data.join("CodeBot").join("provider-runtimes")
 }
 
+/// `availableDiskBytes(path)`: the free bytes of the file system of `path`.
+pub type DiskBytes = Arc<dyn Fn(&Path) -> std::io::Result<u64> + Send + Sync>;
+
 /// `ProviderRuntimeManagerOptions`.
 pub struct ManagerOptions {
     pub root: PathBuf,
@@ -111,7 +114,7 @@ pub struct ManagerOptions {
     pub http: HttpClient,
     pub lock: Arc<RuntimeLock>,
     /// `availableDiskBytes()`; the default reads the free space of the root's file system.
-    pub available_disk_bytes: Option<Arc<dyn Fn(&Path) -> std::io::Result<u64> + Send + Sync>>,
+    pub available_disk_bytes: Option<DiskBytes>,
     pub held_stage_wait: Duration,
     pub held_source_waits: Vec<Duration>,
     pub hermes: Option<Arc<HermesInstaller>>,
@@ -215,7 +218,7 @@ struct Inner {
     target: Option<Target>,
     http: HttpClient,
     lock: Arc<RuntimeLock>,
-    available_disk_bytes: Option<Arc<dyn Fn(&Path) -> std::io::Result<u64> + Send + Sync>>,
+    available_disk_bytes: Option<DiskBytes>,
     held_stage_wait: Duration,
     held_source_waits: Vec<Duration>,
     hermes: Option<Arc<HermesInstaller>>,
@@ -1626,8 +1629,8 @@ impl ProviderRuntimeManager {
             timeout: Some(SMALL_FILE_TIMEOUT),
             cancel: Some(self.0.scope.clone()),
             manual_redirect: false,
-        method: None,
-        body: None,
+            method: None,
+            body: None,
         };
         let mut response = self.0.http.fetch(request).await.map_err(|error| error.request_failure(url))?;
         if !response.ok() {
@@ -1999,5 +2002,221 @@ fn log_cause(failure: &Failure) -> String {
     match &failure.cause {
         Some(cause) => format!("{text} (cause: {})", log_cause(cause)),
         None => text,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::http::mock::{Answer, Handler, Seen, Server};
+    use crate::texts::{text, text_with};
+
+    const LICENSE: &str = "license text\n";
+    const NOTICES: &str = "notices text\n";
+    const ETAG: &str = "\"e1\"";
+
+    struct Defaults;
+
+    impl RuntimeHooks for Defaults {}
+
+    fn sha(bytes: &[u8]) -> String {
+        hex::encode(sha2::Sha256::digest(bytes))
+    }
+
+    fn bundled() -> Value {
+        serde_json::from_str(include_str!("../../../native-runtime.lock.json")).unwrap()
+    }
+
+    /// A fake Grok CLI: a script that prints a version.
+    fn fake_cli(version: &str) -> Vec<u8> {
+        format!("#!/bin/sh\necho 'grok {version}'\n").into_bytes()
+    }
+
+    /// The bundled lock with the Grok artifact of darwin-arm64 replaced by `binary`.
+    fn lock(binary: &[u8]) -> RuntimeLock {
+        let mut value = bundled();
+        let grok = &mut value["grok"];
+        grok["licenseSha256"] = json!(sha(LICENSE.as_bytes()));
+        grok["noticesSha256"] = json!(sha(NOTICES.as_bytes()));
+        let artifact = &mut grok["artifacts"]["darwin-arm64"];
+        artifact["assetSha256"] = json!(sha(binary));
+        artifact["downloadBytes"] = json!(binary.len());
+        artifact["installedBytes"] = json!(binary.len());
+        RuntimeLock::parse(&value.to_string()).unwrap()
+    }
+
+    fn grok_version() -> String {
+        bundled()["grok"]["version"].as_str().unwrap().to_owned()
+    }
+
+    fn binary_request(seen: &Seen) -> bool {
+        seen.path.starts_with("/x.ai/cli/")
+    }
+
+    /// The release files of Grok; `binary` answers the asset (`None`: the asset is not found).
+    fn serve(binary: impl Fn(&Seen) -> Answer + Send + Sync + 'static) -> Handler {
+        Arc::new(move |seen: &Seen| {
+            if seen.path.ends_with("/LICENSE") {
+                return Answer::new(200, LICENSE);
+            }
+            if seen.path.ends_with("/THIRD-PARTY-NOTICES") {
+                return Answer::new(200, NOTICES);
+            }
+            if binary_request(seen) {
+                return binary(seen);
+            }
+            Answer::new(404, "")
+        })
+    }
+
+    fn manager(root: &Path, server: &Server, lock: RuntimeLock) -> ProviderRuntimeManager {
+        let mut options = ManagerOptions::new(root.join("runtimes"), Some(root.join("downloads")), Arc::new(Defaults));
+        options.platform = "darwin".into();
+        options.architecture = "arm64".into();
+        options.http = HttpClient::new(Some(server.rewrite()));
+        options.lock = Arc::new(lock);
+        options.available_disk_bytes = Some(Arc::new(|_| Ok(u64::MAX / 4)));
+        ProviderRuntimeManager::new(options)
+    }
+
+    fn grok(manager: &ProviderRuntimeManager) -> Value {
+        manager.get_status()["providers"]["grok"].clone()
+    }
+
+    #[tokio::test]
+    async fn a_download_reports_progress_verifies_and_installs() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli(&grok_version());
+        let served = binary.clone();
+        let server = Server::start(serve(move |_| Answer::new(200, served.clone()).header("etag", ETAG))).await;
+        let manager = manager(folder.path(), &server, lock(&binary));
+        manager.initialize().await.unwrap();
+        assert_eq!(grok(&manager)["phase"], "not-downloaded");
+        let phases = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&phases);
+        manager.on_status(move |snapshot| {
+            let row = &snapshot["providers"]["grok"];
+            seen.lock().unwrap().push((row["phase"].as_str().unwrap_or_default().to_owned(), row["progress"].clone()));
+        });
+        manager.download_and_wait("grok").await.unwrap();
+        let row = grok(&manager);
+        assert_eq!(row["phase"], "ready");
+        assert_eq!(row["version"], grok_version());
+        assert_eq!(row["message"], Value::Null);
+        let phases = phases.lock().unwrap().clone();
+        assert_eq!(phases.first().map(|(phase, _)| phase.as_str()), Some("downloading"));
+        assert_eq!(phases.last().map(|(phase, _)| phase.as_str()), Some("ready"));
+        assert!(phases.iter().any(|(phase, _)| phase == "finishing"));
+        let executable = manager.executable_path("grok").unwrap();
+        assert_eq!(std::fs::read(&executable).unwrap(), binary);
+        assert!(executable.starts_with(folder.path().join("runtimes").join("grok").join("darwin-arm64")));
+        let requests = server.requests();
+        let asset = requests.iter().find(|seen| binary_request(seen)).unwrap();
+        assert_eq!(asset.header("user-agent"), Some(USER_AGENT));
+        assert_eq!(asset.header("range"), None);
+        assert!(std::fs::read_dir(folder.path().join("downloads")).unwrap().next().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_partial_download_resumes_with_its_etag() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli(&grok_version());
+        let served = binary.clone();
+        let server = Server::start(serve(move |seen| {
+            let Some(range) = seen.header("range") else { return Answer::new(200, served.clone()).header("etag", ETAG) };
+            let start: usize = range.trim_start_matches("bytes=").trim_end_matches('-').parse().unwrap();
+            let total = served.len();
+            Answer::new(206, served[start..].to_vec())
+                .header("etag", ETAG)
+                .header("content-range", &format!("bytes {start}-{}/{total}", total - 1))
+        }))
+        .await;
+        let lock = lock(&binary);
+        let manager = manager(folder.path(), &server, lock.clone());
+        manager.initialize().await.unwrap();
+        let spec = descriptors::spec("grok", manager.target().unwrap(), &lock);
+        let downloads = folder.path().join("downloads");
+        std::fs::create_dir_all(&downloads).unwrap();
+        let partial = downloads.join(format!("grok-darwin-arm64-{}.partial", spec.version));
+        std::fs::write(&partial, &binary[..10]).unwrap();
+        let metadata = json!({ "url": spec.url, "etag": ETAG, "expectedBytes": binary.len() });
+        std::fs::write(format!("{}.json", partial.display()), format!("{metadata}\n")).unwrap();
+        manager.download_and_wait("grok").await.unwrap();
+        assert_eq!(grok(&manager)["phase"], "ready");
+        let requests = server.requests();
+        let asset = requests.iter().find(|seen| binary_request(seen)).unwrap();
+        assert_eq!(asset.header("range"), Some("bytes=10-"));
+        assert_eq!(asset.header("if-range"), Some(ETAG));
+        assert_eq!(std::fs::read(manager.executable_path("grok").unwrap()).unwrap(), binary);
+    }
+
+    #[tokio::test]
+    async fn a_download_with_another_digest_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli(&grok_version());
+        let mut other = binary.clone();
+        other[12] ^= 1;
+        let server = Server::start(serve(move |_| Answer::new(200, other.clone()))).await;
+        let manager = manager(folder.path(), &server, lock(&binary));
+        manager.initialize().await.unwrap();
+        let failure = manager.download_and_wait("grok").await.unwrap_err();
+        assert_eq!(failure.message, text("error.provider.downloadIntegrity"));
+        let row = grok(&manager);
+        assert_eq!(row["phase"], "download-error");
+        assert_eq!(row["message"], text("error.provider.downloadIntegrity"));
+        assert!(std::fs::read_dir(folder.path().join("downloads")).unwrap().next().is_none());
+    }
+
+    #[tokio::test]
+    async fn an_http_failure_names_its_status() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli(&grok_version());
+        let server = Server::start(serve(|_| Answer::new(503, "busy"))).await;
+        let manager = manager(folder.path(), &server, lock(&binary));
+        manager.initialize().await.unwrap();
+        manager.download_and_wait("grok").await.unwrap_err();
+        let row = grok(&manager);
+        assert_eq!(row["phase"], "download-error");
+        assert_eq!(row["message"], text_with("error.provider.downloadHttp", &[("status", "503".to_owned())]));
+    }
+
+    #[tokio::test]
+    async fn a_cli_that_reports_another_version_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli("0.0.1");
+        let served = binary.clone();
+        let server = Server::start(serve(move |_| Answer::new(200, served.clone()))).await;
+        let manager = manager(folder.path(), &server, lock(&binary));
+        manager.initialize().await.unwrap();
+        manager.download_and_wait("grok").await.unwrap_err();
+        let row = grok(&manager);
+        assert_eq!(row["phase"], "download-error");
+        assert_eq!(row["message"], text("error.provider.unexpectedVersion"));
+        assert!(!manager.executable_path("grok").unwrap().exists());
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_download_leaves_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        let binary = fake_cli(&grok_version());
+        let (first, total) = (binary[..8].to_vec(), binary.len());
+        let server = Server::start(serve(move |_| Answer {
+            hang: true,
+            ..Answer::new(200, first.clone()).header("content-length", &total.to_string())
+        }))
+        .await;
+        let manager = manager(folder.path(), &server, lock(&binary));
+        manager.initialize().await.unwrap();
+        let started = manager.download("grok").await.unwrap();
+        assert_eq!(started["providers"]["grok"]["phase"], "downloading");
+        while grok(&manager)["progress"].as_u64().unwrap_or(0) == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let snapshot = manager.cancel("grok").await.unwrap();
+        let row = &snapshot["providers"]["grok"];
+        assert_eq!(row["phase"], "not-downloaded");
+        assert_eq!(row["message"], Value::Null);
+        assert!(std::fs::read_dir(folder.path().join("downloads")).unwrap().next().is_none());
+        assert!(!manager.executable_path("grok").unwrap().exists());
     }
 }

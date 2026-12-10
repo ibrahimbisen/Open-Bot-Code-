@@ -273,7 +273,7 @@ pub fn parse_hermes_version(output: &str) -> Result<String, Failure> {
 
 /// `isMinimumVersion(version, minimum)` of cli.ts.
 pub fn is_minimum_version(version: &str, minimum: &[u64]) -> bool {
-    let parts: Vec<Option<f64>> = version.split('.').map(|part| js_number(part)).collect();
+    let parts: Vec<Option<f64>> = version.split('.').map(js_number).collect();
     for (index, required) in minimum.iter().enumerate() {
         let Some(Some(part)) = parts.get(index) else { continue };
         let required = *required as f64;

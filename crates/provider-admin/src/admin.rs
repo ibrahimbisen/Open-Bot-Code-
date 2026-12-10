@@ -18,6 +18,8 @@ use crate::manager::{BoxFuture, Install, ManagerOptions, ProviderRuntimeManager,
 use crate::providers::{AGENT_PROVIDERS, MANAGED_RUNTIME_PROVIDERS, is_key_only_provider, is_managed_runtime_provider, is_managed_tool_runtime};
 use crate::reasoning::{ModelReasoningSupport, RETRY_WAITS};
 use crate::releases::Blocklist;
+use crate::relay::{RelayDependencies, SignInRelayClient};
+use crate::remote::Relays;
 use crate::sign_in::LocalSignInPages;
 use codebot_app_services::{AppServices, Subscription};
 use codebot_services::Cipher;
@@ -183,6 +185,7 @@ pub struct ProviderAdmin {
     reasoning: ModelReasoningSupport,
     changes: Arc<CustomProviderChanges>,
     sign_in_pages: Arc<LocalSignInPages>,
+    relays: Relays,
     hooks: Arc<AppHooks>,
     tracker: SystemCliTracker,
     ready: tokio::sync::OnceCell<()>,
@@ -253,6 +256,11 @@ impl ProviderAdmin {
         let changes =
             Arc::new(CustomProviderChanges::new(Arc::clone(&custom), services.clone(), runtimes.clone(), Some(reasoning.clone())));
         let sign_in_pages = Arc::new(LocalSignInPages::new(services.clone(), platform, http.clone()));
+        let shell = services.clone();
+        let relays = Relays::new(SignInRelayClient::new(RelayDependencies::new(Arc::new(move |url: String| {
+            let shell = shell.shell();
+            Box::pin(async move { Ok(shell.open_link(&url).await?) })
+        }))));
         Self {
             services,
             server,
@@ -264,6 +272,7 @@ impl ProviderAdmin {
             reasoning,
             changes,
             sign_in_pages,
+            relays,
             hooks,
             tracker: SystemCliTracker::default(),
             ready: tokio::sync::OnceCell::new(),
@@ -277,6 +286,16 @@ impl ProviderAdmin {
     /// True for the first caller only: the app wires the instance once (its stop step, the ports of other crates).
     pub fn first_wiring(&self) -> bool {
         self.wired.set(()).is_ok()
+    }
+
+    /// The relayed sign-ins of other servers' providers.
+    pub fn relays(&self) -> &Relays {
+        &self.relays
+    }
+
+    /// `signInRelayClient`: the one relay client of the app (the MCP sign-ins use it too).
+    pub fn relay_client(&self) -> &SignInRelayClient {
+        self.relays.client()
     }
 
     pub fn runtimes(&self) -> &ProviderRuntimeManager {
@@ -344,15 +363,31 @@ impl ProviderAdmin {
     }
 
     /// The background work of the app start (once): the runtime status for the renderer (`on("status",
-    /// forwardProviderRuntimeStatus)`), the system CLI tracker on the agent events, the update checks, the agent
-    /// runtimes after a tool runtime is ready, and the reasoning probe of the custom endpoints with its retries.
-    pub fn start(self: &Arc<Self>, forward: impl Fn(&Value) + Send + Sync + 'static) {
+    /// forwardProviderRuntimeStatus)`), the tool runtime downloads when the setup is not complete or an MCP server is
+    /// on (`setup_completed` reads `setupState.completed`), the system CLI tracker on the agent events, the update
+    /// checks, the agent runtimes after a tool runtime is ready, and the reasoning probe of the custom endpoints with its
+    /// retries.
+    ///
+    /// The status listener is in place before the first renderer call can start a download (in Electron the handlers
+    /// come after it), so it also sees the first status of the start-up downloads.
+    pub fn start(
+        self: &Arc<Self>,
+        setup_completed: impl FnOnce() -> bool + Send + 'static,
+        forward: impl Fn(&Value) + Send + Sync + 'static,
+    ) {
         if self.started.set(()).is_err() {
             return;
         }
+        self.runtimes.on_status(forward);
         let admin = Arc::clone(self);
         tokio::spawn(async move {
             admin.ready().await;
+            let completed = tokio::task::spawn_blocking(setup_completed).await.unwrap_or(false);
+            let mcp_servers_on = || async { admin.services.agents().enabled_mcp_servers().await.is_ok_and(|servers| !servers.is_empty()) };
+            if !completed || mcp_servers_on().await {
+                let runtimes = admin.runtimes.clone();
+                tokio::spawn(async move { runtimes.ensure_tool_runtimes().await });
+            }
             if let Ok(status) = admin.services.agents().get_status().await {
                 admin.track(&status);
             }
@@ -389,7 +424,6 @@ impl ProviderAdmin {
                 }
             });
             *admin.subscription.lock().unwrap_or_else(PoisonError::into_inner) = Some(subscription);
-            admin.runtimes.on_status(forward);
             admin.runtimes.start_update_checks(None);
             let services = admin.services.clone();
             admin.runtimes.on_ready(move |runtime| {
@@ -517,6 +551,111 @@ pub fn managed_providers() -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::http::mock::{Answer, Seen, Server};
+    use codebot_app_services::{AgentService, ServiceError};
+    use std::time::Duration;
+
+    #[derive(Clone)]
+    struct NoCipher;
+
+    impl Cipher for NoCipher {
+        fn can_persist(&self) -> bool {
+            false
+        }
+        fn encrypt(&self, _plain: &str) -> std::result::Result<Vec<u8>, codebot_services::ServiceError> {
+            Err(codebot_services::ServiceError::failed("No cipher."))
+        }
+        fn decrypt(&self, _sealed: &[u8]) -> std::result::Result<String, codebot_services::ServiceError> {
+            Err(codebot_services::ServiceError::failed("No cipher."))
+        }
+    }
+
+    /// An agent service with one MCP server on.
+    struct McpServerOn;
+
+    #[async_trait::async_trait]
+    impl AgentService for McpServerOn {
+        async fn enabled_mcp_servers(&self) -> std::result::Result<Vec<Value>, ServiceError> {
+            Ok(vec![serde_json::json!({ "id": "files", "name": "files" })])
+        }
+    }
+
+    /// A started app whose downloads and release checks all get `503` from a local server, with the phases of Bun that
+    /// the renderer is sent.
+    async fn started(setup_completed: bool, mcp_server_on: bool) -> (Arc<ProviderAdmin>, Arc<Mutex<Vec<String>>>, Server, tempfile::TempDir) {
+        let folder = tempfile::tempdir().unwrap();
+        let server = Server::start(Arc::new(|_: &Seen| Answer::new(503, "busy"))).await;
+        let services = AppServices::not_ready();
+        if mcp_server_on {
+            services.install_agents(Arc::new(McpServerOn));
+        }
+        let options = ProviderAdminOptions {
+            user_data: folder.path().to_path_buf(),
+            resources: None,
+            packaged: false,
+            services,
+            server: false,
+            runtime_root: None,
+            http: HttpClient::new(Some(server.rewrite())),
+        };
+        let admin = Arc::new(ProviderAdmin::new(options, NoCipher));
+        let phases = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&phases);
+        admin.start(
+            move || setup_completed,
+            move |snapshot| {
+                let phase = snapshot["toolRuntimes"]["bun"]["phase"].as_str().unwrap_or_default().to_owned();
+                seen.lock().unwrap().push(phase);
+            },
+        );
+        (admin, phases, server, folder)
+    }
+
+    async fn bun_phase_becomes(admin: &ProviderAdmin, phase: &str) {
+        for _ in 0..500 {
+            if admin.runtimes().get_status()["toolRuntimes"]["bun"]["phase"] == phase {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("Bun did not become {phase}: {}", admin.runtimes().get_status()["toolRuntimes"]["bun"]);
+    }
+
+    #[tokio::test]
+    async fn a_new_setup_downloads_the_tool_runtimes_at_the_start() {
+        let (admin, phases, server, _folder) = started(false, false).await;
+        bun_phase_becomes(&admin, "download-error").await;
+        let bun = &admin.runtimes().get_status()["toolRuntimes"]["bun"];
+        assert_eq!(bun["message"], crate::texts::text_with("error.provider.downloadHttp", &[("status", "503".to_owned())]));
+        let phases = phases.lock().unwrap().clone();
+        assert!(phases.iter().any(|phase| phase == "downloading"), "{phases:?}");
+        assert!(phases.iter().any(|phase| phase == "download-error"), "{phases:?}");
+        assert!(server.requests().iter().any(|seen| seen.path.contains("bun")));
+        admin.stop().await;
+    }
+
+    #[tokio::test]
+    async fn an_mcp_server_downloads_the_tool_runtimes_after_the_setup() {
+        let (admin, _phases, _server, _folder) = started(true, true).await;
+        bun_phase_becomes(&admin, "download-error").await;
+        admin.stop().await;
+    }
+
+    #[tokio::test]
+    async fn a_finished_setup_without_mcp_servers_downloads_nothing() {
+        let (admin, phases, server, _folder) = started(true, false).await;
+        for _ in 0..500 {
+            if !phases.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!phases.lock().unwrap().is_empty(), "the update check sends the status");
+        assert!(phases.lock().unwrap().iter().all(|phase| phase == "not-downloaded"));
+        assert!(!server.requests().iter().any(|seen| seen.path.contains("bun-")));
+        admin.stop().await;
+    }
 
     #[test]
     fn provider_use_reads_like_the_store() {

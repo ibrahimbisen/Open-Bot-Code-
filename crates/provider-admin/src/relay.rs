@@ -28,6 +28,12 @@ const POLL: Duration = Duration::from_secs(1);
 const FORM_BODY_LIMIT: usize = 16 * 1024;
 const HEAD_LIMIT: usize = 64 * 1024;
 
+/// `language.translate(key)` with `language.locale`: the locale and the text.
+pub type Translate = Arc<dyn Fn(&str) -> (String, String) + Send + Sync>;
+
+/// `openExternal(url)`.
+pub type OpenExternal = Arc<dyn Fn(String) -> BoxFuture<Result<()>> + Send + Sync>;
+
 /// A POST to the server's team API with the caller's decoder (`RelayPost`).
 pub type RelayPost = Arc<dyn Fn(&'static str, Decoder, Value) -> BoxFuture<Result<Value>> + Send + Sync>;
 
@@ -71,9 +77,9 @@ pub struct ChosenSignInPage {
 #[derive(Clone)]
 pub struct RelayDependencies {
     /// `openExternal(url)`.
-    pub open_external: Arc<dyn Fn(String) -> BoxFuture<Result<()>> + Send + Sync>,
+    pub open_external: OpenExternal,
     /// `language.locale` and `language.translate(key)` for the pages of the listener.
-    pub translate: Arc<dyn Fn(&str) -> (String, String) + Send + Sync>,
+    pub translate: Translate,
     /// `ownListener()`: the app's own loopback listener (port and paths), if any.
     pub own_listener: Arc<dyn Fn() -> Option<(u16, Vec<String>)> + Send + Sync>,
     /// `deepLinkRedirectUrl()`.
@@ -506,7 +512,7 @@ impl LoopbackServer {
         port: u16,
         paths: Vec<String>,
         receive: Receive,
-        translate: Arc<dyn Fn(&str) -> (String, String) + Send + Sync>,
+        translate: Translate,
     ) -> std::io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", port)).await?;
         let port = listener.local_addr()?.port();
@@ -544,7 +550,7 @@ async fn answer(
     mut socket: tokio::net::TcpStream,
     paths: &[String],
     receive: &Receive,
-    translate: &Arc<dyn Fn(&str) -> (String, String) + Send + Sync>,
+    translate: &Translate,
 ) {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];

@@ -754,7 +754,7 @@ impl CustomProviderStore {
                 } else {
                     input.api_key.clone().filter(|key| !key.is_empty())
                 };
-                secret = (api_key.as_deref().is_some_and(|key| !key.is_empty()) || !headers.is_empty()).then(|| Secret { api_key, headers });
+                secret = (api_key.as_deref().is_some_and(|key| !key.is_empty()) || !headers.is_empty()).then_some(Secret { api_key, headers });
                 if secret.is_some() && !self.can_persist() {
                     return Err(Failure::text("error.provider.endpointNoSecureStorage"));
                 }
