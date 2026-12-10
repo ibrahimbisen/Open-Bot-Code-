@@ -793,6 +793,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:32 test safety of new reader crates: client `957eb1d2e` Claude transcript scan (test passes an explicit
+  `config_directory` in a temp folder; the recorder uses `mkdtemp`), client `468850ff5` OpenCode usage (scripted HTTP
+  per key, `/nohome` home, temp `XDG_DATA_HOME`; the recorder replaces `fetch`). No real `~/.claude`, no real
+  `auth.json`, no network. AGENT-PROV `0f285a38d` test: a fake Kimi CLI by an explicit path, no usage read (RP-024 is
+  about the app, not the test).
 - 2026-12-10 05:21 PREFS `580b69465` `browser_profile_proxy` (`prefs/browser_profiles.rs`): same shape as TS
   `browserProxyConnection` (`browser-profile-service.ts:90`-`:105`), the password goes only to the browser. Neither app
   registers the opened proxy password for redaction (TS registers only the MCP/GitHub proxy secrets); equal, not filed.
