@@ -8,21 +8,29 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 05:54)
+## Handoff (REVIEW-PORT, 2026-12-10 06:32)
 
 - New this session (code read, no test): RP-024 (high, security, AGENT-PROV: a lock-enforced Kimi agent runs
   unconfined; fail closed), RP-025 (medium, RT-WIRE3: 8 change notifications are silent no-ops in the host), RP-023
-  (medium, SHELL-FEAT, run-time updater key), W-20 (SRV2, host has no agent access store). RP-022 raised to high.
-- Fixed or passing: RP-003, RP-021; RP-013 (a) un-ignored (group files clean vs HEAD); RP-017 CATALOG custom agent
-  env values (1 passed); W-13 closed; W-18 HEADLESS part fixed (`2e70417cd`, sandboxed; the 05:12 run had downloaded
-  41 MB of Bun from npm). Still open in W-18: no test-mode gate in the app (PROV-ADMIN, CORE3).
-- Still failing in runs: RP-013 (c) 66 rows (PREFS pilot `bb7247896` waits for RT-WIRE3's hook), RP-009, RP-017 MSG3.
-  RP-016: test cannot tell; HEADLESS confirms the child never starts its agent service (ask RT-WIRE3).
-- Waiting on commits: RP-013 (b) (core `workflows` remote line, CONN vault), RP-017 routine feed (core
-  `routine_feed.rs`), RP-017 Bitwarden (CONN staged), W-17 item 6 (`spike_report`, CORE3), W-6 (b) (`main()` call).
+  (medium, SHELL-FEAT, run-time updater key), W-20 (SRV2: `/v1/events` has no agent access store; routes now have it),
+  W-21 (AUTH-B, CORE3: live pages are child web views of `main`, so the window capability lets a page listen to every
+  app event; plus no public-network filter; both before `CODEBOT_TAURI_LIVE_PAGES` is on), W-22 (RT-WIRE3, low:
+  `CODEBOT_PORT_TRACE` not redacted), W-23 (AGENT-ATTN, AGENT-TOOLS: MCP agent redaction masks only secret-named
+  values until `service_parts/mcp.rs` lands). RP-017 new parts: WS local servers (child secret, machine token) and
+  SVC2 `bw_host.rs` (saved record, unlock key, `secret_for`).
+- Fixed or passing: RP-003, RP-021; RP-013 (a) un-ignored; RP-017 CATALOG and the CONN Bitwarden connect inputs
+  (`f6221600c`); W-13 closed; W-18 HEADLESS part fixed (`2e70417cd`). W-18 still open: no test-mode gate in the app.
+- Still failing in runs: RP-013 (c) 66 rows, RP-009, RP-017 MSG3. RP-016: test cannot tell; HEADLESS confirms the
+  child never starts its agent service (ask RT-WIRE3).
+- Not yet re-run: RP-013 (b) after CONN `f6221600c` and WF-PORT's 26 rows; the reshaped RP-009 test
+  (`core/tests/qa_review_crm.rs`, uncommitted, connects a renderer first). Runs `rp013-6`, `crm-qa-2`, `core-qa-4`
+  stopped on other streams' uncommitted files (`instance-transfer` manifest, `agent_view.rs`, `muse_protocol.rs`);
+  `core-qa-5` is queued.
+- Waiting on commits: RP-017 routine feed (core `routine_feed.rs`), W-17 item 6 (`spike_report`, CORE3), W-6 (b)
+  (`main.rs:427`-`:429`, CORE3; the e2e sign-in scenario needs it), the app's Team API access adapter
+  (`core/src/channels/host/team_routes.rs`).
 - Security, needs a user decision: W-17 (renderer file paths; TS and Rust alike; reads hardened by REV-BD).
-- Next: the `git log` sweep (last: 05:54; monitors `b7stcpn00`, `btbfux18w` re-armed each 30 min).
-- Logs: `$OBC/logs/review-port/`.
+- Next: the `git log` sweep (last: 06:35; monitors re-armed each 30 min). Logs: `$OBC/logs/review-port/`.
 
 ## Open
 
@@ -834,6 +842,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:32 client `0cef1f620` OpenCode on the ACP facade: the tests read the Go usage through a stub
+  (`GoUsageStub`, no request to `opencode.ai`) and a temp `XDG_DATA_HOME` with a recorded `opencode.db`, not the
+  user's OpenCode files. Neither TS `opencode-usage.ts` nor Rust registers the OpenCode key (grep both).
 - 2026-12-10 06:27 SRV2 `6344d5e8d` Team API workflow routes: `agents_visible` = TS `workflowAgentsVisible`
   (`host/src/api_routes/workflows.rs:344`-`:346` = `team-api/workflow-visibility.ts:35`-`:41`: hidden agents never,
   others only if listed unless admin); the graph check adds the peer-hidden providers; a run of a graph needs `chat`
