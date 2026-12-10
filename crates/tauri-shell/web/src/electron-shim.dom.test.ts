@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 import { errorReference, normalizeMessage } from "../../../../packages/user-errors/src/reference";
 import { ipcRenderer, remoteMethodError } from "./electron-shim";
 import { decodeBytes, encodeBytes } from "./ipc-bytes";
@@ -117,7 +118,8 @@ describe("the Electron shim of the Tauri shell", () => {
       args: [{ audio: pcm, nested: [pcm] }, "text"],
     });
     expect(answer).toEqual({ pcm: audio, sampleRate: 24_000, list: [audio, { $bytes: 1 }] });
-    expect((answer as { pcm: unknown }).pcm).toBeInstanceOf(Uint8Array);
+    if (!isDynamicRecord(answer)) throw new Error("the answer must be a record");
+    expect(answer.pcm).toBeInstanceOf(Uint8Array);
     // Only the `$bytes` key alone with valid base64 is bytes; anything else stays as it came.
     for (const kept of [{ $bytes: "AQI=", name: "x" }, { $bytes: "not base64!" }, { bytes: "AQI=" }]) {
       invoke.mockResolvedValueOnce(kept);
@@ -125,9 +127,11 @@ describe("the Electron shim of the Tauri shell", () => {
     }
     // A large payload (more than one chunk) goes and comes back unchanged.
     const large = Uint8Array.from({ length: 70_000 }, (_, index) => index % 256);
-    invoke.mockImplementationOnce((_cmd, input) => Promise.resolve((input as { args: unknown[] }).args[0]));
+    invoke.mockImplementationOnce((_cmd, input) =>
+      Promise.resolve(isDynamicRecord(input) && Array.isArray(input.args) ? input.args[0] : null),
+    );
     const echoed = await ipcRenderer.invoke("voice:append-stream", { pcm: large });
-    expect((echoed as { pcm: Uint8Array }).pcm).toEqual(large);
+    expect(echoed).toEqual({ pcm: large });
     // Events too.
     const seen: unknown[] = [];
     const listener = (_event: unknown, value: unknown) => seen.push(value);
@@ -151,14 +155,49 @@ describe("the Electron shim of the Tauri shell", () => {
       expect(decodeBytes(encoded)).toEqual({ bytes });
       expect(decodeBytes({ $bytes: "not base64!" })).toEqual({ $bytes: "not base64!" });
       const untouched = { list: [1, "a", null], deep: { text: "x" } };
-      expect(encodeBytes(untouched)).toBe(untouched);
-      expect(decodeBytes(untouched)).toBe(untouched);
+      expect(encodeBytes(untouched)).toEqual(untouched);
+      expect(decodeBytes(untouched)).toEqual(untouched);
     } finally {
       native.forEach(([owner, name], index) => {
         const descriptor = saved[index];
         if (descriptor) Object.defineProperty(owner, name, descriptor);
       });
     }
+  });
+
+  it("encodes the arguments by the rules of JSON.stringify, which Tauri's invoke applies", () => {
+    const when = new Date(Date.UTC(2026, 11, 10, 9, 30));
+    const input = {
+      when,
+      gone: undefined,
+      run: () => 1,
+      list: [undefined, () => 1, Number.NaN, Number.POSITIVE_INFINITY, 2],
+      boxed: [Object(7), Object("x"), Object(false)],
+      nested: { toJSON: (key: string) => `json of ${key}` },
+    };
+    const expected = JSON.parse(JSON.stringify(input));
+    expect(encodeBytes(input)).toEqual(expected);
+    expect(JSON.stringify(encodeBytes(input))).toBe(JSON.stringify(input));
+    expect(encodeBytes(undefined)).toBeNull();
+    expect(() => encodeBytes({ size: 1n })).toThrow(TypeError);
+    const cycle: { self?: object } = {};
+    cycle.self = cycle;
+    expect(() => encodeBytes(cycle)).toThrow("Converting circular structure to JSON");
+    const shared = { text: "twice" };
+    expect(encodeBytes([shared, shared])).toEqual([shared, shared]);
+  });
+
+  it("keeps a __proto__ key as a key both ways, never as the prototype", () => {
+    const sent = JSON.parse('{"__proto__":{"polluted":true},"bytes":{"__proto__":1}}');
+    const wire = encodeBytes(sent);
+    expect(JSON.stringify(wire)).toBe('{"__proto__":{"polluted":true},"bytes":{"__proto__":1}}');
+    expect(Object.getPrototypeOf(wire)).toBe(Object.prototype);
+    const answer = decodeBytes(JSON.parse('{"__proto__":{"$bytes":"AQI="}}'));
+    expect(Object.getPrototypeOf(answer)).toBe(Object.prototype);
+    if (!isDynamicRecord(answer)) throw new Error("the answer must be a record");
+    expect(Object.hasOwn(answer, "__proto__")).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(answer, "__proto__")?.value).toEqual(new Uint8Array([1, 2]));
+    expect(Object.hasOwn({}, "polluted")).toBe(false);
   });
 
   it("listens with its own webview as the target, so events sent to another window never arrive (QA-5)", async () => {

@@ -13,7 +13,7 @@ import { isVelmFileSaved, isVelmSaveFileInput, type VelmFileSaved } from "../../
 import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 import { LIVE_VIEW_EVENT, liveViewChannel, START_LIVE_VIEW } from "./browser-live-view";
 import { droppedPaths } from "./drop-paths";
-import { decodeBytes, encodeBytes } from "./ipc-bytes";
+import { decodeBytes, encodeBytes, type IpcValue } from "./ipc-bytes";
 import { type TauriGlobal, webviewLabel } from "./tauri-global";
 
 function tauri(): TauriGlobal {
@@ -111,8 +111,10 @@ export function remoteMethodError(channel: string, error: unknown): Error {
 
 export const ipcRenderer = {
   invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-    const send = (): Promise<unknown> =>
-      tauri().core.invoke("ipc_invoke", { channel, args: encodeBytes(args) }).then(decodeBytes);
+    const send = (): Promise<IpcValue> =>
+      tauri()
+        .core.invoke("ipc_invoke", { channel, args: encodeBytes(args) })
+        .then(decodeBytes);
     const call =
       channel === VELM_SAVE_FILE
         ? invokeVelmSaveFile(args[0])
