@@ -325,6 +325,11 @@ export interface MessagingRelayAccount {
   openQueued(hostId: string, sealed: string): Promise<unknown>;
   /** Chromium's proxy rules for the address ("DIRECT" when they cannot be read). */
   resolveProxy(url: string): Promise<string>;
+  /**
+   * Calls `listener` each time the app's ingress opens again (`SignalIngress.reconnect`: at start and when the
+   * host's sign-in changes), so the core's ingress can follow a new sign-in at once instead of after its backoff.
+   */
+  onReconnect?(listener: () => void): () => void;
 }
 
 export interface DiscordUploadFile {

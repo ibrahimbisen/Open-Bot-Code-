@@ -342,6 +342,156 @@ describe("RustTurnRoute", () => {
     expect(published.map((entry) => entry.length)).toEqual([3, 3]);
   });
 
+  it("gives the app ports the sets, callbacks, errors and live messages that the TypeScript loop gives", async () => {
+    const r = fakeRust();
+    const made = deps();
+    const base = made.deps as unknown as Record<string, Record<string, unknown>>;
+    const seen: Record<string, unknown[]> = {};
+    const spy =
+      (name: string, answer: unknown = true) =>
+      (...args: unknown[]) => {
+        seen[name] = args;
+        return answer;
+      };
+    const live = {
+      agentId: "a",
+      threadId: "thr-a",
+      revision: 3,
+      messages: [{ id: "m1", turnId: "t1", text: "Done: see report.pdf" }],
+    };
+    const routeDeps = {
+      ...base,
+      conversation: { ...base.conversation, ensureSnapshot: () => live },
+      mailbox: {
+        ...base.mailbox,
+        awaitsTeammate: spy("awaitsTeammate"),
+        heldByTask: spy("heldByTask"),
+        hasAgentMessageFromTurnTo: spy("hasAgentMessageFromTurnTo"),
+        hasAgentReplyOrRequestFromTurnTo: spy("hasAgentReplyOrRequestFromTurnTo"),
+        answerFailedRequest: spy("answerFailedRequest", Effect.succeed(null)),
+      },
+      hooks: {
+        ...base.hooks,
+        taskOpen: (taskId: string) => taskId === "task-open",
+        attachAnswerFiles: (_agentId: string, snapshot: unknown, answer: { attachments?: unknown[] }) => {
+          answer.attachments = [{ name: "report.pdf" }];
+          seen.attachAnswerFiles = [snapshot, answer];
+          return Effect.void;
+        },
+      },
+      store: { ...base.store, has: (id: string) => id === "known" },
+      providers: { completeCodexLogin: spy("completeCodexLogin", Effect.void) },
+      instructions: { finishTurn: spy("finishTurn", Effect.succeed(null)) },
+    };
+    const turns = new RustTurnRoute({ rust: r.rust, ts: fakeTs().ts, deps: routeDeps as never, home: "/home/u" });
+    await turns.ready;
+    const port = (name: string, args: unknown[]) => r.hostCall({ ctx: null, name, args });
+
+    await port("mailbox.awaitsTeammate", ["a", null, ["t1", "t2"]]);
+    expect(seen.awaitsTeammate).toEqual(["a", null, new Set(["t1", "t2"])]);
+    await port("mailbox.awaitsTeammate", ["a", null, null]);
+    expect(seen.awaitsTeammate).toEqual(["a", null, null]);
+    await port("mailbox.heldByTask", ["a", "req", ["task-1"]]);
+    expect(seen.heldByTask).toEqual(["a", "req", new Set(["task-1"])]);
+    await port("mailbox.heldByTask", ["a", "req"]);
+    expect(seen.heldByTask).toEqual(["a", "req"]);
+    await port("mailbox.hasAgentMessageFromTurnTo", ["a", "t1", "b", []]);
+    expect(seen.hasAgentMessageFromTurnTo?.[3]).toEqual(new Set());
+    await port("mailbox.hasAgentReplyOrRequestFromTurnTo", ["a", "t1", "b", ["r1"]]);
+    expect(seen.hasAgentReplyOrRequestFromTurnTo?.[3]).toEqual(new Set(["r1"]));
+
+    await port("mailbox.answerFailedRequest", ["d1", null, null, false, true]);
+    const [deliveryId, taskOpen, agentExists, recovered, temporary] = seen.answerFailedRequest ?? [];
+    expect([deliveryId, recovered, temporary]).toEqual(["d1", false, true]);
+    expect((taskOpen as (taskId: string) => boolean)("task-open")).toBe(true);
+    expect((taskOpen as (taskId: string) => boolean)("task-done")).toBe(false);
+    expect((agentExists as (id: string) => boolean)("known")).toBe(true);
+    expect((agentExists as (id: string) => boolean)("gone")).toBe(false);
+
+    await port("providers.completeCodexLogin", [{ success: true }, null, null]);
+    expect(typeof seen.completeCodexLogin?.[2]).toBe("function");
+
+    await port("instructions.finishTurn", ["a", "t1", null]);
+    expect(seen.finishTurn).toEqual(["a", "t1", undefined]);
+    await port("hooks.emitError", ["agent_error", null, null, null, null]);
+    await port("hooks.emitError", ["agent_error", "Blocked.", "a", { causeCode: "content_blocked" }, null]);
+    expect(made.usageCalls).toEqual([
+      ["emitError", "agent_error", undefined, undefined, undefined, undefined],
+      ["emitError", "agent_error", "Blocked.", "a", { causeCode: "content_blocked" }, undefined],
+    ]);
+
+    const answer = { id: "m1", turnId: "t1", text: "Done: see report.pdf" };
+    await port("hooks.attachAnswerFiles", ["a", { ...live, messages: [{ ...answer }] }, answer, ["/w/report.pdf"]]);
+    expect(seen.attachAnswerFiles?.[0]).toBe(live);
+    expect(seen.attachAnswerFiles?.[1]).toBe(live.messages[0]);
+    expect(live.messages[0]).toMatchObject({ id: "m1", attachments: [{ name: "report.pdf" }] });
+    expect(answer).not.toHaveProperty("attachments");
+  });
+
+  it("answers the sync ports with the changed live snapshot, so the engine keeps the change", async () => {
+    const r = fakeRust();
+    const base = deps().deps as unknown as Record<string, Record<string, unknown>>;
+    const live = {
+      agentId: "a",
+      threadId: "thr-a",
+      revision: 3,
+      messages: [{ id: "d1", author: "user", text: "Hi", delivery: { id: "d1", status: "starting", position: 0 } }],
+    };
+    const synced: string[] = [];
+    const routeDeps = {
+      ...base,
+      conversation: { ...base.conversation, ensureSnapshot: () => live },
+      mailboxSync: {
+        syncDeliveryMessage: (snapshot: typeof live, deliveryId: string) => {
+          synced.push(`delivery:${deliveryId}`);
+          const message = snapshot.messages.find((candidate) => candidate.id === deliveryId);
+          if (message)
+            Object.assign(message, { turnId: "t1", delivery: { id: deliveryId, status: "running", position: 0 } });
+        },
+        syncMailboxMessages: (snapshot: typeof live, mailboxMessages?: unknown) => {
+          synced.push(`mailbox:${mailboxMessages === undefined}`);
+          snapshot.messages.push({
+            id: "m2",
+            author: "user",
+            text: "From the mailbox",
+            delivery: { id: "m2", status: "running", position: 1 },
+          });
+        },
+      },
+    };
+    const turns = new RustTurnRoute({ rust: r.rust, ts: fakeTs().ts, deps: routeDeps as never, home: "/home/u" });
+    await turns.ready;
+    const engineCopy = JSON.parse(JSON.stringify(live)) as typeof live;
+
+    const afterDelivery = await r.hostCall({
+      ctx: null,
+      name: "mailboxSync.syncDeliveryMessage",
+      args: [engineCopy, "d1"],
+    });
+    expect(afterDelivery).toMatchObject({
+      revision: 3,
+      messages: [{ id: "d1", turnId: "t1", delivery: { status: "running" } }],
+    });
+    const afterMailbox = await r.hostCall({
+      ctx: null,
+      name: "mailboxSync.syncMailboxMessages",
+      args: [afterDelivery],
+    });
+    expect((afterMailbox as typeof live).messages.map((message) => message.id)).toEqual(["d1", "m2"]);
+    expect(synced).toEqual(["delivery:d1", "mailbox:true"]);
+    expect(live.messages).toHaveLength(2);
+  });
+
+  it("reports an engine error value to the app as an Error with its message", async () => {
+    const { hostCall, usageCalls } = await route();
+    await hostCall({ ctx: null, name: "hooks.emitError", args: ["turn_completion_failed", { $error: "Lost." }, "a"] });
+    const [, code, error, agentId] = usageCalls[0] ?? [];
+    expect(code).toBe("turn_completion_failed");
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("Lost.");
+    expect(agentId).toBe("a");
+  });
+
   it("reports a failed usage write itself", async () => {
     const { hostCall, usageCalls } = await route();
     await hostCall({

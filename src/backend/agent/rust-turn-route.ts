@@ -1,10 +1,12 @@
 // biome-ignore-all lint/plugin: the route joins the Rust engine's JSON (port calls, probes, handed-over turns) to the app objects of the TypeScript loop, in the shapes that the recorded fixtures pin.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: that JSON goes to typed app methods, which get the same values from the TypeScript loop.
+import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import type { AgentSummary } from "@codebot/contracts/ipc";
 import { createCodeBotLogger } from "@codebot/logging";
 import { Cause, Effect, Exit } from "effect";
 import type { EngineReply, EngineSource, RustRuntime, StartedCheck, TurnProbe } from "../../main/rust-bridge/runtime";
 import type { AgentClient } from "../agent-client";
+import { decodeAccountLoginCompletedResult } from "../protocol";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import { ClientIds, HostPortServer, isSnapshotJson, replaceInPlace } from "./rust-host-ports";
 import { type SkillLoad, skillLoadTokens } from "./skill-loads";
@@ -102,6 +104,21 @@ export function turnIdOf(params: unknown): string | null {
   return text(p?.turnId) ?? text(record(p?.turn)?.id);
 }
 
+function withSetAt(args: unknown[], index: number): unknown[] {
+  const value = args[index];
+  if (!Array.isArray(value)) return args;
+  const adapted = [...args];
+  adapted[index] = new Set(value);
+  return adapted;
+}
+
+function liveMessage(snapshot: unknown, message: unknown): unknown {
+  const id = text(record(message)?.id);
+  const messages = record(snapshot)?.messages;
+  if (id === null || !Array.isArray(messages)) return message;
+  return messages.find((candidate) => record(candidate)?.id === id) ?? message;
+}
+
 function bounded(set: Set<string>, value: string): void {
   set.delete(value);
   set.add(value);
@@ -159,12 +176,34 @@ export class RustTurnRoute implements TurnLoop {
     this.#ts = options.ts;
     this.#deps = options.deps;
     this.#channelTurns = options.rust.uses("channels");
-    const { conversation, store, hooks } = options.deps;
+    const { conversation, store, hooks, mailboxSync } = options.deps;
     this.#ports = new HostPortServer({
       deps: { ...options.deps, fileHistory: options.ts.fileHistory } as unknown as Record<string, unknown>,
       clients: this.#clients,
       liveSnapshot: (snapshot) =>
         conversation.ensureSnapshot(snapshot.agentId, snapshot.threadId) as unknown as Record<string, unknown>,
+      adapt: {
+        "hooks.attachAnswerFiles": ([agentId, snapshot, answer, paths]) => [
+          agentId,
+          snapshot,
+          liveMessage(snapshot, answer),
+          paths,
+        ],
+        "mailbox.answerFailedRequest": (args) => [
+          args[0],
+          (taskId: string) => hooks.taskOpen(taskId),
+          (id: string) => store.has(id),
+          args[3] === true,
+          args[4] === true,
+        ],
+        "mailbox.awaitsTeammate": (args) => withSetAt(args, 2),
+        "mailbox.heldByTask": (args) => withSetAt(args, 2),
+        "mailbox.hasAgentMessageFromTurnTo": (args) => withSetAt(args, 3),
+        "mailbox.hasAgentReplyOrRequestFromTurnTo": (args) => withSetAt(args, 3),
+        "providers.completeCodexLogin": ([params, source]) => [params, source, decodeAccountLoginCompletedResult],
+        "hooks.emitError": (args) => args.map((arg, index) => (index > 0 && arg === null ? undefined : arg)),
+        "instructions.finishTurn": ([agentId, turnId, workspace]) => [agentId, turnId, workspace ?? undefined],
+      },
       special: {
         "conversation.$putSnapshot": ([agentId, threadId, snapshot]) => {
           const live = conversation.ensureSnapshot(agentId as string, threadId as string);
@@ -178,6 +217,17 @@ export class RustTurnRoute implements TurnLoop {
             typeof signature === "string" ? signature : undefined,
           );
           return null;
+        },
+        "mailboxSync.syncDeliveryMessage": ([snapshot, deliveryId]) => {
+          mailboxSync.syncDeliveryMessage(
+            snapshot as Parameters<typeof mailboxSync.syncDeliveryMessage>[0],
+            deliveryId as string,
+          );
+          return snapshot;
+        },
+        "mailboxSync.syncMailboxMessages": ([snapshot]) => {
+          mailboxSync.syncMailboxMessages(snapshot as Parameters<typeof mailboxSync.syncMailboxMessages>[0]);
+          return snapshot;
         },
         "conversation.$currentSnapshot": ([agentId, threadId]) =>
           conversation.ensureSnapshot(agentId as string, threadId as string),
@@ -558,7 +608,7 @@ export class RustTurnRoute implements TurnLoop {
       const ownChat = !conversation.isRoutineSession(threadId) && publicThreadId === store.get(agentId)?.threadId;
       if (taskId !== null || ownChat) work.push({ agentId, taskId, since });
     }
-    return work;
+    return work.slice(-INPUT_LIMITS.agents);
   };
 
   readonly deliveriesStarting: TurnLoop["deliveriesStarting"] = (deliveryIds, start: DeliveryStart) => {

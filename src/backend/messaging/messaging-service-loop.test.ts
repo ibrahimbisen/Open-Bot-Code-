@@ -161,8 +161,7 @@ function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = ST
     connections: () => [...records.values()],
     connection: (id: string) => records.get(id) ?? null,
     connectionForWorkspace: (platform: string, workspaceId: string) =>
-      [...records.values()].find((found) => found.platform === platform && found.workspaceId === workspaceId) ??
-      null,
+      [...records.values()].find((found) => found.platform === platform && found.workspaceId === workspaceId) ?? null,
     updateConnection: (id: string, patch: Partial<MessagingConnectionRecord>) => {
       const found = records.get(id);
       if (found) records.set(id, { ...found, ...patch });

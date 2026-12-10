@@ -88,9 +88,7 @@
           "description": "At most this many items. Default 200."
         }
       },
-      "required": [
-        "board"
-      ],
+      "required": ["board"],
       "additionalProperties": false
     }
   },
@@ -105,9 +103,7 @@
           "description": "The board: its id from velm_list_boards, or its exact title."
         }
       },
-      "required": [
-        "board"
-      ],
+      "required": ["board"],
       "additionalProperties": false
     }
   },
@@ -122,9 +118,7 @@
           "description": "The board's name, up to 200 characters."
         }
       },
-      "required": [
-        "title"
-      ],
+      "required": ["title"],
       "additionalProperties": false
     }
   },
@@ -266,12 +260,7 @@
                 "items": {
                   "type": "array",
                   "items": {
-                    "type": [
-                      "string",
-                      "number",
-                      "boolean",
-                      "null"
-                    ]
+                    "type": ["string", "number", "boolean", "null"]
                   }
                 }
               },
@@ -332,10 +321,7 @@
                     "values": {
                       "type": "array",
                       "items": {
-                        "type": [
-                          "number",
-                          "null"
-                        ]
+                        "type": ["number", "null"]
                       }
                     },
                     "points": {
@@ -355,23 +341,12 @@
               },
               "legend": {
                 "type": "string",
-                "enum": [
-                  "top",
-                  "bottom",
-                  "left",
-                  "right",
-                  "none"
-                ],
+                "enum": ["top", "bottom", "left", "right", "none"],
                 "description": "Chart legend place. Default top."
               },
               "value_labels": {
                 "type": "string",
-                "enum": [
-                  "none",
-                  "endpoints",
-                  "extremes",
-                  "all"
-                ],
+                "enum": ["none", "endpoints", "extremes", "all"],
                 "description": "Which chart values are written on the chart. Default none."
               },
               "gridlines": {
@@ -398,9 +373,7 @@
                       }
                     }
                   },
-                  "required": [
-                    "title"
-                  ],
+                  "required": ["title"],
                   "additionalProperties": false
                 }
               },
@@ -419,31 +392,17 @@
                     }
                   }
                 },
-                "required": [
-                  "text"
-                ],
+                "required": ["text"],
                 "additionalProperties": false
               },
               "layout": {
                 "type": "string",
-                "enum": [
-                  "right",
-                  "left",
-                  "down",
-                  "up",
-                  "balanced",
-                  "balanced_vertical",
-                  "radial"
-                ],
+                "enum": ["right", "left", "down", "up", "balanced", "balanced_vertical", "radial"],
                 "description": "Mind map layout. Default right."
               },
               "connectors": {
                 "type": "string",
-                "enum": [
-                  "curve",
-                  "elbow",
-                  "straight"
-                ],
+                "enum": ["curve", "elbow", "straight"],
                 "description": "Mind map branch lines. Default curve."
               },
               "url": {
@@ -482,10 +441,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "x",
-                      "y"
-                    ],
+                    "required": ["x", "y"],
                     "additionalProperties": false
                   }
                 ]
@@ -506,10 +462,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "x",
-                      "y"
-                    ],
+                    "required": ["x", "y"],
                     "additionalProperties": false
                   }
                 ]
@@ -519,14 +472,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "auto",
-                      "top",
-                      "right",
-                      "bottom",
-                      "left",
-                      "center"
-                    ]
+                    "enum": ["auto", "top", "right", "bottom", "left", "center"]
                   },
                   {
                     "type": "array",
@@ -545,14 +491,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "auto",
-                      "top",
-                      "right",
-                      "bottom",
-                      "left",
-                      "center"
-                    ]
+                    "enum": ["auto", "top", "right", "bottom", "left", "center"]
                   },
                   {
                     "type": "array",
@@ -568,48 +507,22 @@
               },
               "start_arrow": {
                 "type": "string",
-                "enum": [
-                  "none",
-                  "arrow",
-                  "open_arrow",
-                  "line",
-                  "circle",
-                  "filled_circle",
-                  "diamond",
-                  "filled_diamond"
-                ],
+                "enum": ["none", "arrow", "open_arrow", "line", "circle", "filled_circle", "diamond", "filled_diamond"],
                 "description": "Connector arrowhead at the start. Default none."
               },
               "end_arrow": {
                 "type": "string",
-                "enum": [
-                  "none",
-                  "arrow",
-                  "open_arrow",
-                  "line",
-                  "circle",
-                  "filled_circle",
-                  "diamond",
-                  "filled_diamond"
-                ],
+                "enum": ["none", "arrow", "open_arrow", "line", "circle", "filled_circle", "diamond", "filled_diamond"],
                 "description": "Connector arrowhead at the end. Default arrow."
               },
               "routing": {
                 "type": "string",
-                "enum": [
-                  "straight",
-                  "curved",
-                  "orthogonal"
-                ],
+                "enum": ["straight", "curved", "orthogonal"],
                 "description": "Connector path. Default straight."
               },
               "dash": {
                 "type": "string",
-                "enum": [
-                  "solid",
-                  "dashed",
-                  "dotted"
-                ],
+                "enum": ["solid", "dashed", "dotted"],
                 "description": "Connector line. Default solid."
               },
               "thickness": {
@@ -617,10 +530,7 @@
                 "description": "Connector line width, 0.5 to 50. Default 2."
               },
               "label": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "Connector text, in the middle of the line. Markdown."
               },
               "labels": {
@@ -638,9 +548,7 @@
                       "maximum": 1
                     }
                   },
-                  "required": [
-                    "text"
-                  ],
+                  "required": ["text"],
                   "additionalProperties": false
                 }
               },
@@ -666,11 +574,7 @@
               },
               "align": {
                 "type": "string",
-                "enum": [
-                  "left",
-                  "center",
-                  "right"
-                ],
+                "enum": ["left", "center", "right"],
                 "description": "Alignment of the words on a sticky, text item or shape."
               },
               "opacity": {
@@ -682,9 +586,7 @@
                 "description": "A locked item cannot be moved, changed or deleted until it is unlocked."
               }
             },
-            "required": [
-              "type"
-            ],
+            "required": ["type"],
             "additionalProperties": false
           },
           "description": "The items, made in this order (frames first, connectors last)."
@@ -695,12 +597,7 @@
           "properties": {
             "type": {
               "type": "string",
-              "enum": [
-                "grid",
-                "row",
-                "column",
-                "flow"
-              ],
+              "enum": ["grid", "row", "column", "flow"],
               "description": "grid (default; about square unless columns is given), row, column, or flow (rows that wrap at max_width)."
             },
             "columns": {
@@ -729,10 +626,7 @@
           "additionalProperties": false
         }
       },
-      "required": [
-        "board",
-        "items"
-      ],
+      "required": ["board", "items"],
       "additionalProperties": false
     }
   },
@@ -790,10 +684,7 @@
                 "description": "New words of a sticky, text item or shape (markdown, as in velm_add_items)."
               },
               "title": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "New title of a frame or link card."
               },
               "shape": {
@@ -852,18 +743,12 @@
                 "description": "New shape form."
               },
               "frame": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "Put it on this frame (placed below what is there unless x and y are given); null takes it off its frame."
               },
               "z": {
                 "type": "string",
-                "enum": [
-                  "front",
-                  "back"
-                ],
+                "enum": ["front", "back"],
                 "description": "Bring to the front of, or send to the back of, the items beside it."
               },
               "from": {
@@ -882,10 +767,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "x",
-                      "y"
-                    ],
+                    "required": ["x", "y"],
                     "additionalProperties": false
                   }
                 ]
@@ -906,10 +788,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "x",
-                      "y"
-                    ],
+                    "required": ["x", "y"],
                     "additionalProperties": false
                   }
                 ]
@@ -919,14 +798,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "auto",
-                      "top",
-                      "right",
-                      "bottom",
-                      "left",
-                      "center"
-                    ]
+                    "enum": ["auto", "top", "right", "bottom", "left", "center"]
                   },
                   {
                     "type": "array",
@@ -945,14 +817,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "auto",
-                      "top",
-                      "right",
-                      "bottom",
-                      "left",
-                      "center"
-                    ]
+                    "enum": ["auto", "top", "right", "bottom", "left", "center"]
                   },
                   {
                     "type": "array",
@@ -968,48 +833,22 @@
               },
               "start_arrow": {
                 "type": "string",
-                "enum": [
-                  "none",
-                  "arrow",
-                  "open_arrow",
-                  "line",
-                  "circle",
-                  "filled_circle",
-                  "diamond",
-                  "filled_diamond"
-                ],
+                "enum": ["none", "arrow", "open_arrow", "line", "circle", "filled_circle", "diamond", "filled_diamond"],
                 "description": "Connector arrowhead at the start. Default none."
               },
               "end_arrow": {
                 "type": "string",
-                "enum": [
-                  "none",
-                  "arrow",
-                  "open_arrow",
-                  "line",
-                  "circle",
-                  "filled_circle",
-                  "diamond",
-                  "filled_diamond"
-                ],
+                "enum": ["none", "arrow", "open_arrow", "line", "circle", "filled_circle", "diamond", "filled_diamond"],
                 "description": "Connector arrowhead at the end. Default arrow."
               },
               "routing": {
                 "type": "string",
-                "enum": [
-                  "straight",
-                  "curved",
-                  "orthogonal"
-                ],
+                "enum": ["straight", "curved", "orthogonal"],
                 "description": "Connector path. Default straight."
               },
               "dash": {
                 "type": "string",
-                "enum": [
-                  "solid",
-                  "dashed",
-                  "dotted"
-                ],
+                "enum": ["solid", "dashed", "dotted"],
                 "description": "Connector line. Default solid."
               },
               "thickness": {
@@ -1017,10 +856,7 @@
                 "description": "Connector line width, 0.5 to 50. Default 2."
               },
               "label": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "Connector text, in the middle of the line. Markdown."
               },
               "labels": {
@@ -1038,9 +874,7 @@
                       "maximum": 1
                     }
                   },
-                  "required": [
-                    "text"
-                  ],
+                  "required": ["text"],
                   "additionalProperties": false
                 }
               },
@@ -1054,12 +888,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "type": [
-                          "string",
-                          "number",
-                          "boolean",
-                          "null"
-                        ]
+                        "type": ["string", "number", "boolean", "null"]
                       }
                     }
                   },
@@ -1075,18 +904,10 @@
                           "type": "integer"
                         },
                         "text": {
-                          "type": [
-                            "string",
-                            "number",
-                            "boolean",
-                            "null"
-                          ]
+                          "type": ["string", "number", "boolean", "null"]
                         }
                       },
-                      "required": [
-                        "row",
-                        "column"
-                      ],
+                      "required": ["row", "column"],
                       "additionalProperties": false
                     }
                   },
@@ -1102,12 +923,7 @@
                         "cells": {
                           "type": "array",
                           "items": {
-                            "type": [
-                              "string",
-                              "number",
-                              "boolean",
-                              "null"
-                            ]
+                            "type": ["string", "number", "boolean", "null"]
                           }
                         }
                       },
@@ -1126,12 +942,7 @@
                         "cells": {
                           "type": "array",
                           "items": {
-                            "type": [
-                              "string",
-                              "number",
-                              "boolean",
-                              "null"
-                            ]
+                            "type": ["string", "number", "boolean", "null"]
                           }
                         }
                       },
@@ -1200,10 +1011,7 @@
                         "values": {
                           "type": "array",
                           "items": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
+                            "type": ["number", "null"]
                           }
                         },
                         "points": {
@@ -1223,23 +1031,12 @@
                   },
                   "legend": {
                     "type": "string",
-                    "enum": [
-                      "top",
-                      "bottom",
-                      "left",
-                      "right",
-                      "none"
-                    ],
+                    "enum": ["top", "bottom", "left", "right", "none"],
                     "description": "Chart legend place. Default top."
                   },
                   "value_labels": {
                     "type": "string",
-                    "enum": [
-                      "none",
-                      "endpoints",
-                      "extremes",
-                      "all"
-                    ],
+                    "enum": ["none", "endpoints", "extremes", "all"],
                     "description": "Which chart values are written on the chart. Default none."
                   },
                   "gridlines": {
@@ -1279,9 +1076,7 @@
                           "minimum": 0
                         }
                       },
-                      "required": [
-                        "title"
-                      ],
+                      "required": ["title"],
                       "additionalProperties": false
                     }
                   },
@@ -1297,10 +1092,7 @@
                           "type": "string"
                         },
                         "wip_limit": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
+                          "type": ["integer", "null"],
                           "description": "null removes the limit."
                         },
                         "index": {
@@ -1309,9 +1101,7 @@
                           "description": "Move the column to this position."
                         }
                       },
-                      "required": [
-                        "column"
-                      ],
+                      "required": ["column"],
                       "additionalProperties": false
                     }
                   },
@@ -1339,10 +1129,7 @@
                           "description": "Position in the column. Default: at the bottom."
                         }
                       },
-                      "required": [
-                        "column",
-                        "label"
-                      ],
+                      "required": ["column", "label"],
                       "additionalProperties": false
                     }
                   },
@@ -1366,9 +1153,7 @@
                           "minimum": 0
                         }
                       },
-                      "required": [
-                        "card"
-                      ],
+                      "required": ["card"],
                       "additionalProperties": false
                     }
                   },
@@ -1387,23 +1172,11 @@
                 "properties": {
                   "layout": {
                     "type": "string",
-                    "enum": [
-                      "right",
-                      "left",
-                      "down",
-                      "up",
-                      "balanced",
-                      "balanced_vertical",
-                      "radial"
-                    ]
+                    "enum": ["right", "left", "down", "up", "balanced", "balanced_vertical", "radial"]
                   },
                   "connectors": {
                     "type": "string",
-                    "enum": [
-                      "curve",
-                      "elbow",
-                      "straight"
-                    ]
+                    "enum": ["curve", "elbow", "straight"]
                   },
                   "add": {
                     "type": "array",
@@ -1429,9 +1202,7 @@
                           }
                         }
                       },
-                      "required": [
-                        "text"
-                      ],
+                      "required": ["text"],
                       "additionalProperties": false
                     }
                   },
@@ -1458,9 +1229,7 @@
                           "type": "boolean"
                         }
                       },
-                      "required": [
-                        "node"
-                      ],
+                      "required": ["node"],
                       "additionalProperties": false
                     }
                   },
@@ -1491,10 +1260,7 @@
                 "description": "Image: a picture already in Velm."
               },
               "description": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "description": "Link card: the line under its title."
               },
               "color": {
@@ -1519,11 +1285,7 @@
               },
               "align": {
                 "type": "string",
-                "enum": [
-                  "left",
-                  "center",
-                  "right"
-                ],
+                "enum": ["left", "center", "right"],
                 "description": "Alignment of the words on a sticky, text item or shape."
               },
               "opacity": {
@@ -1535,18 +1297,13 @@
                 "description": "A locked item cannot be moved, changed or deleted until it is unlocked."
               }
             },
-            "required": [
-              "id"
-            ],
+            "required": ["id"],
             "additionalProperties": false
           },
           "description": "One change per item, applied in order."
         }
       },
-      "required": [
-        "board",
-        "items"
-      ],
+      "required": ["board", "items"],
       "additionalProperties": false
     }
   },
@@ -1574,10 +1331,7 @@
           "description": "Also delete connectors bound to a deleted item. Default true."
         }
       },
-      "required": [
-        "board",
-        "items"
-      ],
+      "required": ["board", "items"],
       "additionalProperties": false
     }
   },
@@ -1609,12 +1363,7 @@
           "properties": {
             "type": {
               "type": "string",
-              "enum": [
-                "grid",
-                "row",
-                "column",
-                "flow"
-              ],
+              "enum": ["grid", "row", "column", "flow"],
               "description": "grid (default; about square unless columns is given), row, column, or flow (rows that wrap at max_width)."
             },
             "columns": {
@@ -1643,15 +1392,13 @@
           "additionalProperties": false
         }
       },
-      "required": [
-        "board"
-      ],
+      "required": ["board"],
       "additionalProperties": false
     }
   },
   {
     "name": "velm_export_board",
-    "description": "Export a Velm board, or one frame, as PNG (also shown to you, so you can look at the board), SVG or PDF. save_to writes the file.",
+    "description": "Export a Velm board, or one frame and what is in it, as Velm draws it: PNG (also shown to you, so you can look at the board), SVG (its text is in the answer when under 200 KB and save_to is not given) or PDF (one page per frame, so the board needs a frame). save_to writes the file.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1661,31 +1408,25 @@
         },
         "format": {
           "type": "string",
-          "enum": [
-            "png",
-            "svg",
-            "pdf"
-          ],
+          "enum": ["png", "svg", "pdf"],
           "description": "Default png."
         },
         "frame": {
           "type": "string",
-          "description": "Only this frame."
+          "description": "A frame's id: only that frame and what is in it."
         },
         "scale": {
           "type": "number",
           "minimum": 0.25,
           "maximum": 4,
-          "description": "PNG only: pixels per board unit. Default 2."
+          "description": "PNG only: pixels per board unit. Default 2. A PNG is at most 8192 pixels a side and 20 million pixels; a larger one is made smaller."
         },
         "save_to": {
           "type": "string",
           "description": "An absolute path for a new file (never overwrites). Required for pdf."
         }
       },
-      "required": [
-        "board"
-      ],
+      "required": ["board"],
       "additionalProperties": false
     }
   },

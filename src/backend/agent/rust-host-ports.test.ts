@@ -81,6 +81,30 @@ describe("HostPortServer", () => {
     await expect(server.handle(call("client.request", [], null))).rejects.toThrow("No client for client.request.");
   });
 
+  it("gives an Error for an engine error value, and runs the adapter of a port before the call", async () => {
+    const seen: unknown[][] = [];
+    const hooks = {
+      emitError(code: string, error: unknown) {
+        seen.push([code, error]);
+      },
+      count(ids: ReadonlySet<string>) {
+        return ids.size;
+      },
+    };
+    const server = new HostPortServer({
+      deps: { hooks },
+      clients: new ClientIds(),
+      adapt: { "hooks.count": ([ids]) => [new Set(ids as string[])] },
+    });
+    await server.handle(call("hooks.emitError", ["turn_completion_failed", { $error: "The turn broke." }]));
+    await server.handle(call("hooks.emitError", ["agent_error", { $error: "x", extra: 1 }]));
+    const [, reported] = seen[0] ?? [];
+    expect(reported).toBeInstanceOf(Error);
+    expect(reported instanceof Error ? reported.message : null).toBe("The turn broke.");
+    expect(seen[1]?.[1]).toEqual({ $error: "x", extra: 1 });
+    expect(await server.handle(call("hooks.count", [["a", "b", "a"]]))).toBe(2);
+  });
+
   it("lets default parameters apply where the engine sends null for a value the TypeScript left out", async () => {
     const seen: unknown[][] = [];
     const conversation = {

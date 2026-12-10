@@ -67,6 +67,7 @@ export interface HostPortServerOptions {
   deps: Record<string, unknown>;
   clients: ClientIds;
   special?: Record<string, (args: unknown[], context: RequestContext) => unknown>;
+  adapt?: Record<string, (args: unknown[]) => unknown[]>;
   liveSnapshot?: (snapshot: SnapshotLike) => Record<string, unknown> | undefined;
 }
 
@@ -76,6 +77,7 @@ export class HostPortServer {
   readonly #deps: Record<string, unknown>;
   readonly #clients: ClientIds;
   readonly #special: Record<string, (args: unknown[], context: RequestContext) => unknown>;
+  readonly #adapt: Record<string, (args: unknown[]) => unknown[]>;
   readonly #liveSnapshot: HostPortServerOptions["liveSnapshot"];
   readonly #contexts = new Map<string, RequestContext>();
   readonly #ended = new Set<string>();
@@ -84,6 +86,7 @@ export class HostPortServer {
     this.#deps = options.deps;
     this.#clients = options.clients;
     this.#special = options.special ?? {};
+    this.#adapt = options.adapt ?? {};
     this.#liveSnapshot = options.liveSnapshot;
   }
 
@@ -103,7 +106,9 @@ export class HostPortServer {
     if (call.ctx !== null && this.#ended.has(call.ctx))
       throw new Error(`The engine request ${call.ctx} has ended, so the app refuses its late port call ${call.name}.`);
     const context = (call.ctx !== null ? this.#contexts.get(call.ctx) : undefined) ?? { client: null };
-    const args = call.args.map((arg) => this.#decode(arg));
+    const decoded = call.args.map((arg) => this.#decode(arg));
+    const adapt = this.#adapt[call.name];
+    const args = adapt ? adapt(decoded) : decoded;
     const special = this.#special[call.name];
     if (special) return this.encode(await settle(special(args, context)), context);
     const path = call.name.split(".");
@@ -134,6 +139,7 @@ export class HostPortServer {
     if (typeof arg !== "object" || arg === null) return arg;
     if (Array.isArray(arg)) return arg.map((item) => this.#decode(item));
     const record = arg as Record<string, unknown>;
+    if (typeof record.$error === "string" && Object.keys(record).length === 1) return new Error(record.$error);
     if (
       typeof record.$client === "string" &&
       Object.keys(record).length >= 1 &&

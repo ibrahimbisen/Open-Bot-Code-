@@ -187,9 +187,7 @@ class LoopConnection implements LiveConnection {
       stop: () => Effect.promise(() => loop.stopConnection(record.connectionId).catch(() => undefined)),
       // A relay delivery this service routed: the loop's transport takes it.
       deliver: (delivery) =>
-        Effect.promise(() =>
-          loop.deliver(record.connectionId, delivery).catch((): IngressAnswer => ({ status: 503 })),
-        ),
+        Effect.promise(() => loop.deliver(record.connectionId, delivery).catch((): IngressAnswer => ({ status: 503 }))),
     };
   }
 

@@ -6,20 +6,6 @@ import type { DynamicToolResult } from "../protocol";
 import { codeBotToolFailure } from "./routine-tools";
 import velmToolJson from "./velm-tool-definitions.json";
 
-/**
- * Velm boards for agents: list, read, show in the Velm tab, create, draw, change, delete, arrange, export, and import a
- * Miro paste.
- *
- * The tools are Rust (crate `codebot-velm-tools`). They change a board through velmd's `/snapshot` and `/sync`, as the
- * Velm tab does, so an open tab shows each change at once and the board keeps its history; they check their own
- * arguments and answer every mistake in words an agent can act on. This file only advertises them, from the JSON
- * Schemas the crate writes (`velm-tool-definitions.json`, kept current by a Rust test), and forwards each call to
- * the core (`velm:tools.call`; src/main/rust-bridge/velm-tools.ts installs the port).
- *
- * Off by default: they exist only where Velm runs (CODEBOT_VELM on, macOS or Windows) and the Rust core runs
- * (CODEBOT_RUST_CORE), because velmd is the core's child.
- */
-
 const jsonSchemaObject = z.record(z.string(), z.unknown());
 
 const velmToolDefinition = z.strictObject({
