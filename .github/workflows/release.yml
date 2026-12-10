@@ -337,7 +337,7 @@ jobs:
 
       - name: Pick the Velm commit
         id: velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         env:
           VELM_REF_OVERRIDE: ${{ vars.VELM_REF }}
         run: |
@@ -349,7 +349,7 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Check out Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ibrahimbisen/Velm
@@ -360,7 +360,7 @@ jobs:
       # Velm is built from source on every run: no executable or bundle comes from a cache. Only the cargo dependency
       # cache is reused, under a release-only key.
       - name: Cache the Velm Rust build
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
           workspaces: velm
@@ -369,7 +369,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         working-directory: velm
         run: |
           rustup target add wasm32-unknown-unknown
@@ -379,7 +379,7 @@ jobs:
           cargo build --release -p velmd
 
       - name: Stage Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         run: |
           bun scripts/stage-velm-web.ts --source velm/web/dist --require
           bun scripts/stage-rust-binaries.ts --profile release --velmd velm/target/release/velmd --tauri
