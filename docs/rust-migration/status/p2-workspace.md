@@ -16,8 +16,11 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   Inputs are checked like the TS parsers (`StatusInput::validate` and so on; hashes 4-64 hex, limits, paths), because
   in Tauri the renderer calls `explorer:git-*` directly.
 - Local server processes (this round): `children.rs`, methods `workspace:local-server-process.spawn|write|end-input|kill`,
-  events `.line` and `.exit`. Same behaviour as a Node child for `LocalServers`: lines split like readline (`\n`,
-  `\r\n`, lone `\r`), the environment replaced (not merged), exit code or signal, at most 16 processes, 8 MiB per
+  events `.line` and `.exit`. Same behaviour as a Node child for `LocalServers`: output cut at `\n` only and passed
+  on as it is (`LocalServers` now reads a child's stdout with QA-WT's `onJsonLines`, which keeps a lone `\r`, U+2028
+  and U+2029 in the line and drops the `\r` before `\n`; it reads the core's lines the same way, test "gives
+  LocalServers the lines a Node child gives"; the old readline-like cut at `\r` was changed 23:35), the environment
+  replaced (not merged), exit code or signal, at most 16 processes, 8 MiB per
   line, ids `[A-Za-z0-9_-]{1,64}`, absolute program paths only, stderr read and dropped (`child.stderr.resume()`).
   `workspace.close()` ends the control input, sends SIGTERM (not on Windows, like `terminate` in TS), then SIGKILL
   after 6 s. TS side `src/main/rust-bridge/workspace-children.ts`: `RustLocalServerProcess` (a `ChildProcess`) and
@@ -79,20 +82,37 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   TS `AgentService` and `ChannelService` (and open dialogs); core has no write path for those records, and a Rust write
   would leave the TS caches stale. Their read side for the explorer scope is the channel folder module above.
 
-## Tests (2026-12-09 22:10, all pass)
-- `~/Developer/heavy-lock.sh cargo test --offline -p codebot-workspace -p codebot-contracts`: workspace 34 unit,
-  13 behaviour (real git, watching, both local server APIs), 1 channel folder replay (7 cases), 1 conformance replay
-  (62 fixtures); contracts 3 unit, 3 generated, 2 ui-blocks. `cargo clippy --all-targets` on both: no warnings.
-- Windows: the crate cannot be cross-checked here as a whole (bundled SQLite needs a Windows C toolchain). A copy
-  without the SQLite module (`channel_folders.rs` has no OS-specific code) passes
-  `cargo clippy --target x86_64-pc-windows-msvc --all-targets` with no warnings.
-- TS (Node 24): `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/workspace-children.test.ts
+## Tests (2026-12-09 23:55, all pass)
+- `~/Developer/heavy-lock.sh cargo test -p codebot-workspace --offline` (23:40, with the line change): 34 unit
+  (`cuts_lines_at_newlines_only` replaces the readline-like test), 13 behaviour (real git,
+  watching, both local server APIs; the process test also checks that `controlFd` 3 and 4 are refused off Windows and
+  that 300 kB of stderr does not stop a process), 1 channel folder replay (7 cases), 1 conformance replay (62
+  fixtures). Contracts (unchanged since 22:10): 3 unit, 3 generated, 2 ui-blocks.
+- `cargo test -p codebot-os --offline` (23:25): 77 unit tests, 6 of them `node_spawn` (the CRT table bytes, libuv's
+  quoting examples and a round trip through the C runtime's argument rules, the environment block, the program lookup,
+  the refusals of `prepare`); `tests/node_spawn.rs` (5 tests) and the Windows behaviour test of the workspace crate
+  are Windows only.
+- `cargo clippy --all-targets` (macOS) on both crates: no warnings (23:06; `codebot-workspace` again 23:38). For
+  `x86_64-pc-windows-msvc` (`--all-targets`, so with the Windows-only tests): `codebot-os` directly (22:53) and
+  `codebot-workspace` as a copy without its SQLite module (23:39, with the line change; bundled SQLite needs a Windows
+  C compiler, and `channel_folders.rs` has no platform code): no warnings.
+- TS (Node 24, 23:32): `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/workspace-children.test.ts
   src/main/rust-bridge/workspace.test.ts src/main/rust-bridge/routing.test.ts src/main/local-servers` (5 files,
-  34 tests). `workspace-children.test.ts` includes a run of `LocalServers` against the real `codebot-core` binary
-  (skipped when it is not built, and on Windows).
+  38 tests, none skipped). New: `controlDescriptor` against Node's `stdio` defaults, the control writable on
+  `stdio[3]`, a `stdio` that falls back to Node, and `LocalServers` with `platform: "win32"` over a fake core (no
+  SIGTERM, stopped by the end of its control input). `workspace-children.test.ts` also runs `LocalServers` against
+  the real `codebot-core` binary (built 23:08, after the last Rust change) with a Node stand-in server that reads its
+  control lines like the app does (stdin, or descriptor 3 on Windows); it is skipped only when the binary is missing.
+  23:51, against `codebot-core` built 23:43 (with the line change): the five files above plus
+  `qa-line-framing.test.ts` (QA-WT), 6 files, 66 tests pass (the parity test "gives LocalServers the lines a Node
+  child gives" and the real-core run among them).
 - Fixture replays through the stubs: `src/main/rust-bridge/conformance.test.ts` 4/4 (also against the real core),
   `cargo test -p codebot-bridge` (15 + 12 + 3). `bun run check:rust-contracts`: up to date. Re-recording the 62
   workspace fixtures gives the same files.
+- Real app (2026-12-09 23:55, after all of this round's changes): `e2e/run.sh --profiles off,workspace --run-id
+  ws-off-workspace-1` (sidecars built 23:43 with the line change, every scenario): `workspace` verdict safe, all 25
+  columns ok and equal to flags off (among them `team`: a local server created through the core, online, team API,
+  deleted), quits leave no processes, Rust processes seen: `codebot-core`; Tauri shell check pass.
 - Real app (2026-12-09 21:15): `./e2e/run.sh --profiles workspace --only team --run-id ws-local-servers-1` (Electron
   dev build, profile `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WORKSPACE=1`): verdict safe, `team` (create a local server,
   wait until online, team API requests, delete) matches the flags-off run, quit leaves no processes. A process
@@ -100,9 +120,9 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   `codebot-core` in the `workspace` session, so the process really ran under the core. The e2e stream's full run
   `full-4` (19:06 build) was also safe for `workspace` and for `team` under `all` (`explorer,localServers`).
 - Re-record: `bun tests/conformance/record-workspace.ts`, `bun crates/workspace/tools/record-channel-folders.ts`.
-- Typecheck: `bun scripts/type-checker.ts --noEmit -p tsconfig.rust-bridge.json`: no errors (run after the last change
-  to these TS files). Biome: the TS
-  files of this stream are clean, except the old findings of `tests/conformance/record-workspace.ts` (`any` in `run`,
+- Typecheck: `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.rust-bridge.json` (TypeScript 7.0.2, 23:3x,
+  after the last change to these TS files): no errors (earlier rounds: `bun scripts/type-checker.ts`, same config).
+  Biome: the TS files of this stream are clean, except the old findings of `tests/conformance/record-workspace.ts` (`any` in `run`,
   one `as T`) and its `${ROOT}`/`${REV:...}` placeholder warnings.
 
 ## Next (ordered)
@@ -112,8 +132,8 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
 ## Verify on a real Windows machine (the Windows spawn is type-checked and clippy-clean here, never run)
 Items 1 to 3 run by themselves in the `Test (Windows)` job of `.github/workflows/rust.yml` (windows-latest, marked
 experimental, so a failure there does not block) the next time rust-rewrite is pushed: it runs
-`cargo test -p codebot-os -p codebot-workspace` among others, and Node is installed on that image. Items 4 to 7 need
-a Windows PC with the app.
+`cargo test -p codebot-os -p codebot-workspace` among others, and Node is installed on that image. Items 4 to 8 need
+a Windows PC.
 1. `cargo test -p codebot-os --test node_spawn` (Windows only): the test program starts itself as the child and reads
    descriptor 3 through its C runtime (stdin is `NUL`, descriptor 4 is closed, arguments with spaces, quotes and
    trailing backslashes arrive unchanged, `SYSTEMROOT` comes from the parent); `terminate` gives exit code 1 and then
@@ -125,16 +145,20 @@ a Windows PC with the app.
 3. Both link: `_get_osfhandle` and `_set_thread_local_invalid_parameter_handler` (UCRT, used by the child side
    `inherited_fd`), and `CreateProcessW` takes `STARTUPINFOEXW` with the handle list and `lpReserved2` together
    (items 1 and 2 show both).
-4. The real app, like the 21:15 macOS run: `./e2e/run.sh --profiles workspace --only team` on Windows (flags
+4. `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/workspace-children.test.ts` with `CARGO_TARGET_DIR`
+   set to a target folder that has a built `debug/codebot-core.exe`: `LocalServers` over the real core, with a Node
+   stand-in server that reads its control lines from descriptor 3 (the test skips itself without the binary).
+5. The real app, like the 21:15 macOS run: `./e2e/run.sh --profiles workspace --only team` on Windows (flags
    `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WORKSPACE=1`) matches the run with the flags off: the server becomes ready and
    online, the publish control line arrives (team API requests work), Stop and Delete end the server through its
    control input within 6 s (no SIGKILL), no console window flashes, and no process is left after quit. The server
    must run as a child of `codebot-core.exe` (Process Explorer).
-5. Ending `codebot-core.exe` in Task Manager ends the server (the job object), as ending Electron does today.
-6. A Windows user name or data folder with spaces and non-ASCII letters: `--user-data-dir=` and the environment
+6. Ending `codebot-core.exe` in Task Manager ends the server (the job object), as ending Electron does today.
+7. A Windows user name or data folder with spaces and non-ASCII letters: `--user-data-dir=` and the environment
    arrive unchanged (the server starts and finds its data).
-7. Under a parent job that forbids breakaway (some CI runners and terminals): the job assignment fails and is ignored
-   like in libuv; the server then does not end with the core. Note whether that happens on the GitHub runner.
+8. Item 6 again with the app started from a terminal (PowerShell, Windows Terminal) as well as from the Start menu.
+   When Windows refuses the job assignment (possible when the core itself runs in a job that does not take a nested
+   job), the error is ignored like in libuv, and the server would then outlive the core.
 
 ## Open problems
 - Name sort approximates `Intl.Collator` (punctuation < digits < letters, Latin-1 accents folded); other scripts can
@@ -143,3 +167,8 @@ a Windows PC with the app.
   surrogate (only possible on Windows): the channel and its other folders are kept as in TS, but that one path holds
   U+FFFD, so it names a folder that does not exist (a Rust `String` cannot hold the surrogate).
 - `file_map` second rewrite includes `.claude/` itself (same as TS).
+- Windows (CORE3's review, 23:30): a process that another thread of the core starts with `std::process::Command` during
+  the `CreateProcessW` call of a server also inherits the server's pipe ends (std passes `bInheritHandles = TRUE`
+  without a handle list; the window is the call itself). The server's output pipe then ends only when that process
+  ends too: the exit event still comes (it waits at most 2 s for the last lines), only the reader task stays until
+  then. Node has the same limit; the core's own server starts cannot cause it (handle list, one start at a time).

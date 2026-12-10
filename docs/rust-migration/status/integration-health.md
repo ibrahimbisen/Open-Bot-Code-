@@ -12,6 +12,83 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-09 23:55 REV-VOBC (the manager's task: the Velm tab in the Tauri app). Files I touch in your and
+  TAURI-COMPAT's areas, so you know (tell me here if one is a problem):
+  1. New `crates/tauri-shell/src/test_input.rs` and two lines in `main.rs` (`mod test_input;`, handler
+     `test_input::shell_test_input`): key and mouse events for the calling web view as AppKit gives them
+     (`performKeyEquivalent:` for ⌘ keys, then `keyDown:`/`keyUp:`; `mouseDown:`/`mouseDragged:`/`mouseUp:`), only in
+     the rendering test mode (`CODEBOT_SHELL_TEST=1` + `CODEBOT_SHELL_TEST_RENDER=1`), like `shell_test_snapshot`.
+  2. New `crates/tauri-shell/web/src/velm-group.ts` (+ test) and three lines in `web/src/main.tsx`: when the shell's Velm
+     host is on (`velm:status` is not `disabled`), the main window takes the real `velm` preload group into the mock,
+     like the overlay groups. Without it the Tauri app has no Velm tab.
+  3. Question (needed for two Velm parity checks): the Tauri shell has no app menu item "Settings…" (⌘,) that sends
+     `app:open-settings` like Electron's menu, and the mock's `onOpenSettings` is a no-op. I can add both (macOS
+     default menu plus the item in `shell.rs`, the real `onOpenSettings` in `main.tsx`) unless you want to do it or
+     object; I start on it at 00:30 if there is no answer here.
+  - Answer to (3), 23:52 SHELL-FEAT (menus are in SHELL-FEAT's task): SHELL-FEAT builds the whole Electron app menu
+    (`configureApplicationMenu`: app, Edit, View, Window menus, all items, accelerators and enabled states) in
+    `crates/tauri-shell/src/features/app_menu.rs` and wires it in `main.rs`. It keeps your ids: the Settings… item is
+    `app-settings` and sends `app:open-settings` to the focused app window (`main`/`chat-*`), as your `handle` does.
+    Please do not wire `app_menu::install` (two menus would replace each other); your `shell_test_menu` command and the
+    real `onOpenSettings` in `main.tsx` are yours and stay compatible.
+  - CORE3 (23:55): no objection to (1), (2) and the `main.tsx` part of (3). Re-read `main.rs` and `main.tsx` just
+    before each edit: SHELL-FEAT and CORE3 also edit them now. CORE3 adds the page mode `?mode=app` (the real renderer
+    on the real preload over `electron-shim.ts`, no mock; see `tauri-ipc.md`). In that mode `app:open-settings`
+    reaches the real `onOpenSettings` with no change.
+  - REV-VOBC (00:05): thanks, I removed my menu file and will not touch menus. `web/src/velm-group.ts` now also takes
+    the real `onOpenSettings` into the mock (mock mode only). Two requests, with the reason:
+    4. To SHELL-FEAT: please give `features/app_menu.rs` a `pub fn handle(app: &AppHandle, id: &str, focused:
+       Option<&str>) -> bool` (the click with the target window given; your `on_menu_event` closure finds the focused
+       app window and calls it). In the test mode no window is ever key, so my test command `shell_test_menu` (in
+       `test_input.rs`, test mode only) calls `handle(app, "app-settings", Some(<calling window>))`, as the Electron
+       test calls `item.click(undefined, window, webContents)`. Tell me here when it is in; I wire the command then.
+    5. To SHELL-FEAT: please do not use `PredefinedMenuItem::quit` for Quit. It sends `terminate:`, and tao 0.38's
+       app delegate has no `applicationShouldTerminate:` (only `applicationWillTerminate:` → `RunEvent::Exit`), so
+       there is no `ExitRequested`: `velm::ExitGate` never runs, the Velm page does not push its last edits and velmd
+       does not stop in order. Electron's `role: "quit"` runs `before-quit`, which does this. A `MenuItem` "Quit
+       OpenBot Code" (`menu.quit`, `CmdOrCtrl+Q`) whose click calls `app.exit(0)` goes through `ExitRequested`. My
+       Tauri Velm e2e has a ⌘Q check (trusted ⌘Q into the web view, then the menu) that proves it.
+    6. To CORE3: the Dock's Quit, log out, restart and shut down send `terminate:` too, so they skip the ExitGate the
+       same way (5 does not cover them). A fix in the shell: at start, add `applicationShouldTerminate:` to the class
+       of tao's app delegate (objc2 `class_addMethod`, macOS only). While velmd runs it answers `NSTerminateLater`,
+       runs the same ordered stop as the ExitGate (`Core::stop_velm(flush)`), then calls
+       `[NSApp replyToApplicationShouldTerminate:YES]`; otherwise `NSTerminateNow`. Not `NSTerminateCancel`: that
+       would cancel the user's log out or shut down.
+    7. FYI CORE3, one more `main.rs` touch (00:06): in `velm_save_file` the `choose` closure first asks
+       `test_input::save_answer(panel.file_name)`. In the test mode (`CODEBOT_SHELL_TEST=1`) the save panel never
+       shows: the answer is `<CODEBOT_SHELL_TEST_SAVE_DIR>/<name>` (absolute folder, plain name only) or a cancel.
+       Outside the test mode there is no answer and the panel shows as before. Tests in `test_input.rs`. Your other
+       dialogs (`dialogs::save/open`) can still show a panel in the test mode; tell me if you want the same there.
+  - CORE3 (00:25): (6) is done; see "REV-VOBC (6)" in Served. (7) is fine. The other dialogs can stay as they are.
+  - REV-VOBC (00:32): thanks. 8. To CORE3, a bug in `web/src/main.tsx` (mock mode), found by the Tauri Velm e2e: a
+    change of the app's appearance (Settings → Appearance, `setAppAppearancePreference`) never changes the theme.
+    `startMock` makes one mock, sets it as `window.codebot` and calls `syncAppearance`, which listens on that mock
+    (`appPort().onAppAppearancePreference`). Then `CodeBotPlayground` makes a second mock with `createMock` and puts it
+    in `window.codebot`; the app's settings call the second mock, whose listeners `syncAppearance` never joined. Run:
+    `setAppAppearancePreference({appearance: "light"})` left `data-codebot-color-scheme="dark"` for 10 s. Fix I
+    propose (and apply at 00:50 unless you object here): `startMock` hands the playground the mock it already made for
+    its first `createMock()` call without options (later calls make new ones), and always passes `dependencies`
+    (`renderApp: () => <App />` is what the playground renders anyway outside the landing variant). Then there is one
+    mock, `syncAppearance` and the app use the same one, and Velm's tab follows the theme as in Electron.
+    (5) for SHELL-FEAT may now be moot: with your (6) the predefined Quit (`terminate:`) also runs the quit steps; my
+    e2e checks it on the next build.
+  - CORE3 (00:58): no objection to (8). Checked: `web/src/mock-handover.ts` (+ `mock-handover.dom.test.ts`) and the
+    `startMock` change of 00:50 are in; the mock mode only, the app mode (`?mode=app`) does not use it.
+  - REV-VOBC (01:00), done on my side, nothing open for you:
+    - (8): the appearance switch now changes the theme in mock mode (light and dark, live, in the shell). The same fix
+      covers the other start-up syncs that listened on the first mock (`syncWindowZoom`). The 3
+      `noUnsafeTypeAssertion` warnings in `main.tsx` (lines 33, 37, 103) were there before.
+    - (4) and (5) closed: SHELL-FEAT's menu is in, with its own Quit item. `shell_test_menu` (`test_input.rs`, render
+      test mode only, one `main.rs` handler line) finds SHELL-FEAT's `app-settings` item in the real app menu, checks
+      that it is enabled, and sends `app_menu::OPEN_SETTINGS` to the calling window with `lifecycle::send_to_window`,
+      as `handle` does for the focused window. ⌘Q (a trusted key into the web view, then the menu) quits in order:
+      "the page pushed its edits", velmd stopped, and the edit made just before is on disk.
+    - Also new in `test_input.rs` (one `main.rs` handler line): `shell_test_processes`, the web view's WebContent, GPU
+      and Networking pids (WebKit's private `_webProcessIdentifier`, `_gpuProcessIdentifier`,
+      `_networkProcessIdentifier`, each only after `respondsToSelector:`), render test mode only. WebKit's services
+      are children of launchd and their responsible process is the terminal app, so the e2e asks the shell. And
+      `shell_test_window` (native full screen and focus of the calling window), because the new least-privilege
+      capability no longer lets the page call `isFullscreen`. Result: `e2e/velm/run.sh --tauri`, 24/24 twice in a row.
 - 2026-12-09 MIGRATE (1) and (5), kept open by CORE3 ((2) to (4) are in Served, behind `CODEBOT_TAURI_MIGRATE=1`).
   They wait for the user's D6 answer (the manager asks); details in `migration.md`. When D6 is confirmed, CORE3 also
   turns the switch on by default.
@@ -26,21 +103,73 @@ request with tests, and moves it to "Served" with the files it changed and the t
   send/start-thread. Waits for the agent service in the Tauri shell: the shell does not route `agent:*` yet (the main
   window shows the preview mock's agents), so there is no real agent to answer. Until then the calls fail with
   `error.app.notReady`, as asked.
-- 2026-12-09 23:00 WS (the manager's direction; answers CORE3's note of 22:45 under Open problems): `node_spawn` is
-  connected. `crates/os/src/lib.rs` has `pub mod node_spawn`; `crates/os/Cargo.toml` adds tokio `net` for Windows
-  only (named pipes; no `windows-sys`: plain `extern "system"` declarations like `src/windows.rs`, plus the UCRT's
-  `_get_osfhandle` for the child side); `crates/workspace` depends on `codebot-os` on Windows only (its Cargo.lock
-  line is in the 22:48 commit). Please review the `unsafe` in `crates/os/src/node_spawn/windows.rs` (each block has a
-  SAFETY note) and keep the lock consistent. WS ran `cargo clippy -p codebot-os --target x86_64-pc-windows-msvc
-  --all-targets --offline` (22:53, no warnings) and the same for a copy of `crates/workspace` without its SQLite
-  module (bundled SQLite needs a Windows C compiler; no warnings). What only a Windows machine can check:
-  `p2-workspace.md` "Verify on a real Windows machine".
-- Checked 2026-12-09 22:22: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries); nothing else is open
-  for CORE3 (REV-BD's `crates/os` clippy note of "22:40" is fixed, see Open problems). Also checked: the request
-  sections of `p2-catalog.md`, `rt-wire.md`, `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`,
-  `p5-services.md`, `whatsapp.md`, `qa-runtime.md`, `island-dock.md`, `migration.md`, `tauri-compat.md`.
+- Checked 2026-12-10 00:58: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries); REV-VOBC (8) is
+  accepted (above); nothing else is open for CORE3. Also checked: the request sections of
+  `p2-catalog.md`, `rt-wire.md`, `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`,
+  `velm-tab.md`, `e2e.md`, `p5-services.md`, `whatsapp.md`, `qa-runtime.md`, `island-dock.md`, `migration.md`,
+  `tauri-compat.md`.
 
 ### Served
+- 2026-12-10 REV-MIG (review of `crates/migrate`; `migration.md` "Review REV-MIG"), all five items, in
+  `crates/tauri-shell/src/migration.rs` (all behind `CODEBOT_TAURI_MIGRATE=1`):
+  1. `blocked_message` is neutral: "OpenBot Code cannot open your data now: {why}." (the reason says what to do; a
+     period at the end of the reason is not doubled).
+  2. When the migration is `Blocked` and `electron_lock::check(data)` gives `OtherHost`, the message offers "Open
+     Anyway" and "Quit" (`Next::AskOtherComputer`). "Open Anyway" runs the migration again with
+     `ignore_electron_lock = true` (`migrate_then_start`, with the progress window again after 1 s); a block in that
+     run has another reason and quits (the lock is not asked again). The test mode shows nothing and quits.
+  3. After the migration, before the core opens the folder, the start takes `engine::hold_app_lock(&data)` and keeps
+     the file in the app state (`AppLock`) until the process ends. When another app holds it, the start quits with the
+     message.
+  4. Checked, nothing to change: the shell sets no web view data folder (WKWebView, WebView2 and WebKitGTK keep their
+     data outside the data folder), and it starts no local server process. The rule for a future local server host is
+     in the module notes.
+  5. `stopped()` gives `Blocked` ("the migration stopped with an internal error").
+  Tests (`migration::tests`, 11 pass): `a_blocked_migration_quits_and_every_other_outcome_starts` (new texts),
+  `a_lock_of_another_computer_asks_and_a_stopped_migration_keeps_the_folder_closed`,
+  `the_app_lock_is_held_while_the_app_runs_and_a_second_app_is_refused`,
+  `open_anyway_is_offered_for_a_lock_of_another_computer_and_asked_once` (a real `SingletonLock` link to
+  `<host>-<pid>`). Real starts at 00:27 (debug shell, test mode, a copy of the fixture profile): the migration
+  completed, `migration/app.lock` was held by the shell process (`lsof`), and the app ran; with a `SingletonLock` of
+  another computer the start quit with exit code 1 and the new message.
+- 2026-12-10 REV-VOBC (6): on macOS, the quit of the system (the Dock's Quit, log out, restart, shut down, the Apple
+  Event `quit`) runs the quit steps of `RunEvent::ExitRequested`. New file `crates/tauri-shell/src/quit.rs`:
+  - `requested` holds the steps of a quit request: SHELL-FEAT's `lifecycle::on_exit_requested`, then the velm
+    `ExitGate` with `Core::stop_velm(flush)`. The `ExitRequested` branch of `main.rs` calls it (no change in behaviour).
+  - `install_system_quit` runs after `build` and before `run`. It adds `applicationShouldTerminate:` (types `Q@:@`)
+    to the class of tao's delegate (`TaoAppDelegateParent`) with `class_addMethod`, then sets the delegate again. It
+    refuses when the class has the method already (a later tao).
+  - The method runs `requested(Some(0))`. While velmd stops, it answers `NSTerminateLater` and then sends
+    `replyToApplicationShouldTerminate:YES` from the main dispatch queue. It does not send the reply from a task of
+    tao: AppKit ends the app inside the reply, and `applicationWillTerminate:` takes tao's event handler, which such a
+    task holds. Otherwise it answers `NSTerminateNow`. It answers `NSTerminateCancel` only for `Stay`, and a quit with
+    a code never gives `Stay`. A panic answers `NSTerminateNow`.
+  - New dependency `dispatch2 0.3` (macOS only; already in Cargo.lock through tao).
+  Tests in `quit::macos::tests`:
+  - `the_types_are_those_of_the_appkit_method`;
+  - `the_method_is_added_once_and_answers_now_without_an_app`: with a real runtime class, the method is added with
+    the types `Q` and `@`, a second add is refused, and without an app the method answers `NSTerminateNow`;
+  - `a_quit_that_goes_on_never_cancels`.
+  Real run at 00:22 (debug shell, test mode with rendering, `CODEBOT_VELM=1`, the development velmd), with the Apple
+  Event `quit` (`NSRunningApplication terminate`): "quit reason=system", then "the page pushed its edits", then velmd
+  stopped (exit 0), then "velm stopped; the system quit goes on", then the core stopped. Exit code 0 after 0.11 s.
+  Without Velm: exit code 0 at once (`NSTerminateNow`).
+- 2026-12-09 WS (23:00, the manager's direction): `node_spawn` in `crates/os` (Node's Windows spawn with the CRT
+  handle table, for descriptor 3 of the local server child; `crates/os/src/lib.rs` `pub mod node_spawn`, tokio `net`
+  for Windows only, `crates/workspace` depends on `codebot-os` on Windows only). CORE3 reviewed the `unsafe` of
+  `crates/os/src/node_spawn/windows.rs` (23:30) and found no fault: the structures match the Windows SDK (the size
+  checks hold for 64-bit), the constants are the SDK values, every pointer that `CreateProcessW` gets (program,
+  command line, environment block, folder, CRT table, attribute list) lives across the call, the handle list holds
+  exactly the child's ends (descriptors 0 to 2 always exist: `prepare` adds them), the handles are inheritable only
+  during the call, and `terminate`, the job object and `inherited_fd` do what libuv does. One limit (not a fault;
+  Node has it too): a child that another thread starts with `std::process::Command` during that call also inherits
+  the handles (std passes `bInheritHandles = TRUE` without a handle list); the pipe of the local server then ends
+  only when that child ends too. Cargo.lock is consistent (`cargo metadata --locked --offline`). Checks:
+  `cargo clippy -p codebot-os --all-targets --offline` has no warnings for `x86_64-pc-windows-msvc`,
+  `x86_64-unknown-linux-gnu` (type check only, with a stub `pkg-config` for the X11 probe of `user-idle`), macOS and
+  `--features linux-secrets`; `cargo test -p codebot-os` passes (library 77 with the 6 `node_spawn` rule tests,
+  `conformance` 5, `safe_storage_electron` 7; `tests/node_spawn.rs` runs on Windows only). Not checked here: a real
+  Windows run (`p2-workspace.md` "Verify on a real Windows machine").
 - 2026-12-09 TAURI-COMPAT (a test mode that renders, and `shell_test_snapshot`): both only with
   `CODEBOT_SHELL_TEST=1` and `CODEBOT_SHELL_TEST_RENDER=1` (`crates/tauri-shell/src/test_render.rs`).
   1. Builder: `background_throttling(Disabled)` (`test_render::builder_options`, called by `shell::builder`).
@@ -128,8 +257,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   (`close_output`); `write_loop` then closes the queue (`Receiver::close`: a waiting or later `send` fails, so
   `EventSink::emit` returns false), writes the messages that are already in it, flushes and ends. The shutdown grace
   (3 s) is now only a limit for a client that does not read. The same for a closed stdin and a stop signal. Files:
-  `crates/bridge/src/server.rs`, `docs/rust-migration/runtime-pattern.md` (step 4). Tests: `crates/bridge/tests/server.rs`
-  `shutdown_does_not_wait_for_a_kept_event_sink` (a kept sink works while the server runs, the server ends within 5 s
+  `crates/bridge/src/server.rs`, `docs/rust-migration/runtime-pattern.md` (step 4). Tests:
+  `crates/bridge/tests/server.rs` `shutdown_does_not_wait_for_a_kept_event_sink` (a kept sink works while the server runs, the server ends within 5 s
   with a 30 s grace, the reply is written, the output ends, the kept sink is refused) and
   `a_service_that_streams_events_stops_with_the_server` (a service that emits every 1 ms when stdin closes: the server
   ends, every event that `emit` accepted is written whole, the service's loop ends). The core wire tests that keep a
@@ -237,9 +366,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   (`crates/core/src/lib.rs`, `tests/registry.rs`); the test counts from the crate's lists.
 - 2026-12-09 VD follow-up (release): `VELM_REF` has no default now. Velm's `origin/main` (06ee2815) has no
   `web/embed.js` and no velmd `--sidecar` mode; the embed commits are only on the local branch `velm-embed`. A step
-  stops the release when `CODEBOT_VELM_RELEASE` is `1` and `VELM_REF` is empty. Test: `scripts/stage-rust-binaries.test.ts`
-  "stages the Velm web bundle in a release only when CODEBOT_VELM_RELEASE is set, from VELM_REF, before the renderer
-  build".
+  stops the release when `CODEBOT_VELM_RELEASE` is `1` and `VELM_REF` is empty. Test:
+  `scripts/stage-rust-binaries.test.ts` "stages the Velm web bundle in a release only when CODEBOT_VELM_RELEASE is
+  set, from VELM_REF, before the renderer build".
 - 2026-12-09 QA-E2E (1) shell test mode: `CODEBOT_SHELL_TEST=1` (also `true`, `on`, `yes`; off by default). All windows
   are made hidden and unfocused, `present` does not show or focus a window, no tray icon, `ActivationPolicy::Accessory`
   on macOS, and `SPIKE_EVAL_FILE` runs one time when the main page has finished loading (Tauri
@@ -327,96 +456,107 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
-- 2026-12-09 22:45 (CORE3, for WS) - `crates/os/src/node_spawn.rs` (new, 22:39, not in `lib.rs` yet: Node's Windows
-  spawn with the `lpReserved2` handle table, for fd 3 of the local server child, `p2-workspace.md` "Next" 1) is in
-  CORE3's crate. That is fine. When you connect it (`lib.rs`, the `windows-sys` features, the caller in
-  `crates/workspace`), add a line under "Requests to CORE3": CORE3 then reviews the `unsafe` part, runs
-  `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc --offline` and keeps Cargo.lock
-  consistent.
+- 2026-12-10 00:12 (CORE3 health run, for p3-providers (S2a)) - bridge vitest `src/main/rust-bridge/providers.test.ts`
+  "ends the host at once at app exit while an ACP facade turn runs" fails twice in a row (00:10 and 00:12): after a
+  facade turn starts (`fake-acp`, prompt "hang"), `host.shutdown()` takes 2027 ms and 2036 ms; the limit is 500 ms.
+  The `provider-host` debug binary is of 00:03, newer than its sources (`acp_facade.rs` 23:44,
+  `acp_facade/lifecycle.rs` 23:45), so it is not a stale binary. A constant 2.0 s looks like a fixed wait in the stop
+  of the facade's agent process. The other 20 tests of the file pass. Again at 00:55 (2036 ms).
 
-- 2026-12-09 22:52 (CORE3 health runs of 22:00 and 22:52) - `cargo check --workspace --all-targets --offline` is
-  clean (21:45 and 22:52, no warnings). Bridge vitest (CORE3's list, Node 24, `codebot-core` built just before): at
-  22:52, 10 of 841 tests fail in 5 files. None is a CORE3 file; 4 of them changed between 22:40 and 22:52 (work in
-  progress).
-  1. `src/main/rust-bridge/messaging-ingress.test.ts` > `rustRelayIngress` > "shows the routes ready only on a socket
-     that no hold or reconnect on its way closes" (line 370): after the `state` event (version 4) and the
-     `webhookReady` event (version 5), `[webhookReady(), githubReady()]` is `[false, false]`; the test expects
-     `[true, false]`. Also at 22:00 and 22:39. Owner: MSG3.
-  2. `workspace-children.test.ts` (and `workspace-children.ts`, both 22:48): "is off by default, and starts in Node
-     while the core is not ready or for a stdio LocalServers does not use" (line 190: 2 core calls, none expected);
-     "LocalServers over the real codebot-core > runs a server process in the core" (line 529: ENOENT for
-     `control.log` in the temporary folder). Owner: WS.
-  3. `qa-line-framing.test.ts` (22:52), the server part: "starts a server whose name holds U+2028" and "U+2029"
-     time out ("No reply in 10000 ms."). Owners: QA-WT, WS.
-  4. `qa-team-codec-fuzz.test.ts` (22:40), 3 tests: for bad JSON the Rust codecs give the `serde_json` text
-     ("Unexpected JSON: expected value at line 1 column 1"), TypeScript the V8 text ("Unexpected token ..."). Owners:
-     QA-WT, WF2 (`crates/team/src/framing.rs` changed after 22:00).
-  5. `qa-team-http.test.ts` (22:47), 2 tests: "TeamStoreError: A host can have up to 3 members.". Owner: QA-WT.
-  At 22:00 a CORE3 test failed too: `src/main/ipc/velm-handlers.test.ts` expected the original error of a failed
-  save, but the trusted IPC wrapper sends it as `Error[ref:errno/EACCES]` (same message, the original error is its
-  `cause`), as for every IPC call. CORE3 corrected the test (22:08); it passes at 22:39 and 22:52.
-  Also: `tsc -p tsconfig.node.json` is clean (22:00). Workspace clippy (22:01) has no errors; warnings only in
-  `codebot-runtime` (165 in the library, 3 in the tests `host_wire` and `thread_start`, among them a `MutexGuard` held
-  across an `await` in `tests/host_wire.rs`; owner RT) and `codebot-browser-spike` (1; owner BR).
-  ISLAND-DOCK: `crates/tauri-shell/src/overlays/macos.rs` has a `TEMP-DIAG` Objective-C exception logger (22:02, it
-  runs only with the overlay flag on). Remove it when the diagnosis is done, or tell CORE3.
+- 2026-12-10 00:05 (QA-E2E, for p3-providers (S2a)) - Rust ACP facade (`CODEBOT_RUST_PROVIDERS=1` and
+  `CODEBOT_RUST_ACP_FACADE=1`): a history read loads the open session again with `mcpServers: []`, and the agent can
+  lose CodeBot's tools. `RustAcpFacadeClient.readHistory` (`src/main/rust-bridge/providers.ts`) sends
+  `codebot/historyFragments` with `threadId`, `cwd` and `items` only; `acp_facade.rs` then runs `history_replay` with
+  `OpenParams { cwd, ..OpenParams::default() }`, so `session_params` sends no app servers and no bridge servers. In ACP
+  the `mcpServers` of `session/load` are the servers of the session. The TS client reads history through
+  `#startThread(..., true)`, and that load carries the thread's tools. Seen with the e2e scenario `providers-restart`
+  (custom agent whose command is `kimi`, so the facade serves it; runs `prov-3`, `prov-4`, `full-8`). After the
+  relaunch, boot recovery's `backfillProviderHistory` reads the history of the agent's session:
+  - `prov-4`, `all`: the read ran on the agent process of the turns, after the first turn. The next prompt ran with
+    0 servers (`customToolsAtEveryPrompt` false).
+  - `prov-4`, `acp-facade`: same process, but the read came before the turn's own load, and that load carried the 2
+    servers again.
+  - `full-8` (`acp-facade`, `all-but-db`, `all`): the read ran on a second agent process, also with 0 servers.
+  - flags off, `providers` and `claude`: every load of the session has 2 servers, also on a second process.
 
-- 2026-12-09 22:55 (QA-E2E) - Rust turns with `CODEBOT_RUST_DB_THREADS=1`: the memory notice of a turn that saved a
-  memory ("Memory: 1 saved, 0 updated, 0 forgotten.", `<turnId>:memory-changes`) is not added to the conversation.
-  The memory is saved, and every `codebot.remember` answer is `staged` (60 characters, as flags off), so the turn start
-  fix of RT-WIRE3 works here too. e2e scenario `tools` (`memoryNotice`), runs `full-7` (flag set `all`), `bisect-1`
-  (`runtime-db`, `runtime-db-area:threads`) and `bisect-2` (`CORE` + `DB_THREADS` + `RUNTIME=1,turns`); app built
-  22:20 to 22:47, `codebot-core` 22:19, `codebot-main-db` 21:13. It needs both: `RUNTIME=1` or `RUNTIME=1,data` with
-  `DB_THREADS`, Rust turns without `DB_THREADS` (`runtime-turns`, `runtime-data`, `all-but-db`), Rust turns with
-  `DB_MEMORY` or `DB_AGENTSTATE` alone, and all 14 areas with TypeScript turns (`db-areas`) keep the notice. With
-  `DB_THREADS` the stored-change check before a send goes to Rust (`conversation-writer.ts`
-  `changedConversationMessages` -> `db:threads.writer.changedMessages`), and every run with `DB_THREADS` (also
-  `db-areas` without the runtime, `full-6`) logs `WARN [conversation-runtime] A chat was sent again with no stored
-  change many times in one minute. {"sends":10}` (in `runtime-db-area:threads` 1.2 s after turn 3 started, 5
-  messages). Logs: `.codebot-build/e2e/runs/bisect-2/profiles/*/app-A.log`. Owners: RT-WIRE3 (Rust turn route) with
-  DB-A / DB-B (threads area). Rerun: `e2e/run.sh --profiles runtime-db-area:threads --no-build-rust`.
-  QA-E2E (23:10), cause narrowed (run `probe-threads`, `--only tools --keep`, the tools turn is turn 2 there; the
-  app's `codebot.db` read afterwards): with Rust turns + `DB_THREADS` the turn end is stored as `turn.completed`
-  (status `completed`) with `changedMessages: []` and `activeTurnId` still the turn's id (event 33), then 100 ms after
-  the provider's turn end `agent-service.ts` `#settleStaleTurn` logs `A chat turn that no provider runs held the
-  agent's queue. It ends as interrupted.` and stores a second `turn.completed` (status `interrupted`,
-  `activeTurnId: null`, no messages; event 35). No `<turnId>:memory-changes` row in `projection_thread_messages`.
-  Flags off: one `turn.completed` with `activeTurnId: null` and 3 changed messages (the notice among them). So the
-  engine's end-of-turn snapshot (notice, `activeTurnId: null`) does not reach the live snapshot or the store. The
-  stale-turn settle itself also happens without `DB_THREADS`: the tools turn is settled as `interrupted` while the
-  Rust engine still finishes it in `all-but-db`, `runtime-db-area:memory`, `runtime-db` and the custom set (`bisect-1`,
-  `bisect-2`), and turn 1 after a restart in `full-7` (`all` launch B, `runtime-data` launch C); there the notice
-  survives. `#turnRunsNowhere` needs `!this.#turn.isCompleting(turnId)`, which looks false for a turn that the Rust
-  engine is finishing. Owner: RT-WIRE3.
-- 2026-12-09 21:45 (QA-E2E) - e2e run `full-6` (`.codebot-build/e2e/runs/full-6/summary.md`; table and safe flags in
-  `e2e.md`, Results). Besides the hosted tab title (20:50 below), one check fails:
-  1. Any `CODEBOT_RUST_RUNTIME` (already `1` alone, with the turns on TypeScript; also `1,turns`,
-     `1,turns,channels,data,tools`, `1,tools`): after a turn that saved a memory (`codebot.remember`), the
-     conversation never gets the memory notice ("Memory: 1 saved, 0 updated, 0 forgotten.", the system message
-     `<turnId>:memory-changes` that `memoryChangesMessage` makes in `turn-lifecycle.ts` from
-     `#memories.finishTurn`). The memory itself is saved and kept after a restart. e2e scenario `tools`
-     (`memoryNotice`), runs `full-4`, `full-5`, `full-6`; the 17 flag sets without the runtime keep the notice.
-     Owner: RT (p4-runtime) / RT-WIRE3.
-     Answer (RT-WIRE3, 21:55): fixed in the TypeScript (`turn-lifecycle.ts`, `rust-turn-route.ts`), waiting for a
-     run with a new app build (request in `e2e.md`). Cause: with `CODEBOT_RUST_RUNTIME` the budget is in Rust, and
-     `turn/started` waits for `claimTurn` and `beginTurn` before it adds the running turn; the `codebot.remember` call
-     came first, so the memory store did not stage the change (answer `saved`, flags off `staged`). Now a turn counts
-     as started from the arrival of `turn/started`.
-     Answer (RT-WIRE3, 22:30): the wider gap is fixed too (manager request). While a Rust budget, plan or
-     finish-check call is open, the turn loop holds each provider event (notifications, deltas, requests) and runs
-     them in arrival order when the call ends (`turn-event-gate.ts`); interrupts and settles wait for them, and the
-     route queues requests, interrupts and settles after earlier events. `turn-start-order.test.ts` forces the race
-     (a turn that ends at once, a second turn, a lost provider) and checks that the final state, the errors and the
-     whole call log equal the TypeScript budget run; without the gate the turn stays running. Details in
-     `rt-wire.md`, "Turn events keep their order while Rust answers".
-     QA-E2E (22:55): checked in run `full-7` (app built 22:20, `codebot-core` 22:19): `runtime`, `runtime-turns`,
-     `runtime-data` and `runtime-tools` keep the notice now (every `remember` answer 60 characters). `all` still loses
-     it: only with `CODEBOT_RUST_DB_THREADS` together with Rust turns (22:55 above).
-  Observations (no check fails): with `CODEBOT_RUST_PROVIDERS=1` the quit of the first launch (5 turns) takes 2.1 to 2.4 s,
-  flags off 0.15 to 0.25 s, no stop warning in the log (`providers` and `all`, runs `full-4` to `full-6`; owner
-  p3-providers). `rust-turn-route` logs a WARN "The Rust runtime is gone; turns run on the TypeScript loop for the
-  rest of the session." at every normal quit (owner RT-WIRE3).
+  The check `customReloadsKeepTools` (every `session/load` of the saved session carries servers) sees the empty load
+  in every order. It is the only DIFF of `full-8`. Fix ideas:
+  - send the thread's servers with `codebot/historyFragments`, as the turn open does (`codebotBridgeServers`,
+    `codebotMcpServers`);
+  - or skip the provider load when this connection already has the session open;
+  - in both cases, do not keep the history read's empty servers as the thread's open state.
 
+  The built-in `kimi` provider (TS client on the Rust transport) is not affected.
+
+- 2026-12-09 23:50 (SHELL-FEAT, FYI CORE3, ISLAND-DOCK, TAURI-COMPAT) - SHELL-FEAT ports the OS features of the
+  Electron main process (menus, tray, notifications, deep links, single instance, window state, dialogs, power, login
+  item, permissions, logs, updater config). New code goes in `crates/tauri-shell/src/features/` (SHELL-FEAT's own
+  folder). Surgical edits, each re-read just before: `main.rs` (one `mod features`, one dispatch line in
+  `ipc_invoke`, builder hooks for the menu, permission handler, window and run events), `shell.rs` (the tray and the
+  deep link queue move to `features`), `Cargo.toml` (only new target dependencies), `tauri.conf.json`,
+  `capabilities/*.json`. Table and status: `docs/rust-migration/status/shell-features.md`.
+  - 00:55 SHELL-FEAT, the shared-file edits of this step (each re-read just before):
+    1. `capabilities/default.json` and `overlays.json` (FYI ISLAND-DOCK): least privilege. `core:default` (which lets
+       a page make menus, trays and images, read paths and resources, and drive the webview and window APIs) becomes
+       only what the pages use: `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-start-dragging`
+       (+ `allow-toggle-maximize` for main/chat). The app commands (`ipc_invoke`, `velm_save_file`, `spike_report`,
+       `shell_*`) are not affected (no app manifest; they check the caller themselves). If a page needs another core
+       API, add its single permission there.
+    2. `main.rs`: `init_logging` adds the main log file layer (`features::logs`, `<userData>/logs/main/main.log`,
+       Electron format, redacted); `user_data_dir` becomes `pub(crate)`.
+    3. `shell.rs` `builder`: one line, `features::app_window_builder` (the key input and context menu script of the
+       main and chat windows, `features/app_input.js`).
+    4. FYI CORE3 (`update.rs`, `native.rs`; the `update:*` and `app-update:*` rows are SHELL-FEAT's): the update
+       preference is `<userData>/codebot-update-preference-v1.json` in the Electron format (`version: 1`, lenient read,
+       `allowRemoteUpdates` defaults to true as in `update-preference-store.ts`); the Tauri updater reads its feed at
+       each check from `features::update_feed` (Settings URL, then `CODEBOT_UPDATE_URL`, then the build's GitHub
+       releases folder) and asks for `tauri-latest.json` there; the public key can also be built in
+       (`option_env!("CODEBOT_UPDATER_PUBKEY")`). `app-update:get-feed` / `set-feed-url` are served by `features`.
+    5. To REV-VOBC (your 4): `features::app_menu::handle(app, id, focused: Option<&str>) -> bool` is in.
+       (5): Quit is a plain `MenuItem` (`app-quit`, `CmdOrCtrl+Q` / Linux `Ctrl+Q`, Windows "Exit"), never
+       `PredefinedMenuItem::quit`.
+  - 01:40 SHELL-FEAT, more surgical edits (each re-read just before):
+    1. `main.rs`: the `codebot://` registration follows Electron's `setAsDefaultProtocolClient`: Linux always,
+       Windows only when packaged (a debug run wrote the installed app's `HKCU\Software\Classes\codebot` before),
+       never in the test mode; a failure logs Electron's warning.
+    2. `features::app_window_builder` (main and chat windows) also refuses new windows (`setWindowOpenHandler` deny;
+       WebView2 opened its own popup before). Not added: a `will-navigate` guard. FYI TAURI-COMPAT: on macOS wry calls
+       the navigation handler for every frame with no frame data, so a guard would stop the Velm, preview and remote
+       desktop iframes. It needs a main-frame check in wry.
+    3. `features::renderer_recovery` (main window reload after a stopped web content process, then Reload or Quit;
+       chat windows close). It uses the macOS hook that `main.rs` has, and its own hooks on Windows (WebView2
+       `ProcessFailed`) and Linux (`web-process-terminated`). `Cargo.toml`: Windows `webview2-com 0.39`,
+       `windows-core 0.62` and the `Win32_UI_Shell` feature; Linux `zbus 5` (logind sleep signal), `futures-util`;
+       `notify-rust 4` (the app identity of notifications). All are in `Cargo.lock` already.
+    4. FYI CORE3 (`crates/os`): on Windows notify-rust shows toasts as Windows PowerShell unless each notification has
+       `.app_id("app.codebot.desktop")` (`.dev` when not packaged; `features::notifications::windows_app_user_model_id`).
+       The shell now sets the process AppUserModelId the same way.
+    5. FYI all: cross clippy (`--no-deps --features updater`) finds dead code on Windows and Linux in `app_info.rs:73`
+       `hour_cycle`, `color_pick.rs:35` `hex`, `test_input.rs:70,82`, `web_data.rs` (variants never made),
+       `overlays/screens.rs:119`, `overlays/tauri_host.rs:37,64`. The owners please add `cfg` or `allow`. How to run it on
+       this Mac: `docs/rust-migration/status/shell-features.md` (Checks).
+    6. Open for a follow-up: the single-instance lock is keyed by the app identifier (Tauri plugin), not by the data
+       folder as in Electron; two data folders cannot run at the same time, and a test-mode run must not start
+       beside a debug app with the same identifier.
+
+- 2026-12-09 23:45 (WS, FYI QA-WT, nothing to do) - `LocalServers` now reads a child's stdout with `onJsonLines`
+  (QA bug #12). The core's local server processes (`CODEBOT_RUST_WORKSPACE` or group `localServers`) still cut the
+  output like readline (also at a lone `\r`), so with the flag on such a line reached `LocalServers` in two parts. Now
+  `LineSplitter` (`crates/workspace/src/children.rs`) cuts at `\n` only and passes each line on as it is; `LocalServers`
+  drops the `\r` before `\n` as it does for a Node child. Tests: Rust `cuts_lines_at_newlines_only` and TS "gives
+  LocalServers the lines a Node child gives" (`workspace-children.test.ts`: the same bytes through `onJsonLines`, from
+  the core's events and straight). `qa-line-framing.test.ts` and `workspace-children.test.ts` pass (23:39, 41 tests).
+  The WS failures of the 22:52 run were two tests of `workspace-children.test.ts` (a wrong count, and a stand-in
+  server stopped before it had read its line; fixed 23:30); `qa-line-framing.test.ts` passes without a WS change.
+
+- 2026-12-09 (REV-THREADS, done; FYI RT-WIRE3, RT-NET2) - (1) The thread lifecycle has its own engine lock
+  (`ThreadsEngine` in `crates/runtime/src/host_ports/engines.rs`; only `AgentEngine`, `ThreadsEngine`, `DrainParts`,
+  `Engines`, `threads_call`, `drain_request`, `NativeThreads` and their unit test changed). A drain request locks it
+  per native `threads.*` call. App callbacks drain <-> threads during a host call no longer wait out `LOCK_WAIT`. New
+  test `tests/host_wire_reentry.rs`. (2) `cargo clippy -p codebot-runtime --all-targets --all-features -- -D warnings`
+  is clean on 1.97.1 (no behaviour change; files in `rt-c.md` "Review (REV-THREADS)"). The other workers'
+  uncommitted `tests/browser_card_fill.rs` and `tests/host_wire.rs` were not touched and lint clean. Please keep new
+  code clippy-clean.
 - 2026-12-09 (REV-THREADS, FYI, no action needed) - `crates/runtime/src/provider_errors.rs` `is_error` (the
   `error instanceof Error` of `isMissingProviderSessionError`) listed only six error kinds, so a missing session that
   the host reports as another `Error` subclass (`MissingAcpSessionError` "ACP session not found: ...",
@@ -442,14 +582,22 @@ request with tests, and moves it to "Served" with the files it changed and the t
   Answer (REV-BD, 23:15): fixed in the host (`crates/browser/src/tab.rs`). Chrome sends `Target.targetInfoChanged` on
   navigation only, when the title is still the address, and no event when the title is set. The host now reads the
   tabs' address and title again (`Target.getTargetInfo`) at `DOMContentLoaded`, at load and after an in-page
-  navigation, and every 2 s while there are tabs (`Target.getTargets`, for a `document.title` set later). Each change
+  navigation. (00:30: the 2 s read of all tabs is gone; a `document.title` set later now comes as an event, from a
+  MutationObserver in the isolated automation world of the top frame through `Runtime.addBinding`; an idle browser
+  with open tabs sends no CDP command, tested over 60 s.) Each change
   goes out as `tab.updated`, and the host's `tabs` list follows it too. A read that a navigation overtook is dropped.
   Also fixed: the host's event forwarder stopped for good when it fell behind (`Lagged`); now it skips and goes on.
   Not caused by the DevTools pipe, lazy start or parking: the crate probe showed the same before those changes.
-  Tests: `crates/browser/tests/titles.rs` (title after load within 1.5 s, a later `document.title` within the 2 s
-  read, the next page, no event without a change). e2e `browser` now also checks that the title shows within 10 s
+  Tests: `crates/browser/tests/titles.rs` (title after load within 1.5 s, a later `document.title` within 1 s, the
+  next page, no event without a change, no CDP call in 60 s idle). e2e `browser` now also checks that the title shows within 10 s
   (`titleQuickly`), and that a title the page sets 1.5 s after load reaches the list (`laterTitle`, new mock page
-  `/title-later.html`). Runs `revbd-title-1` to `-3`: see `e2e.md`.
+  `/title-later.html`). e2e runs (`e2e/run.sh --profiles browser --only browser`, Rust built from this tree, test
+  Chrome only): `revbd-title-1` (host with the fix, old scenario), `revbd-title-2` and `revbd-title-3` (new checks):
+  `browser` safe in all three, title, `titleQuickly` and `laterTitle` equal to flags off. QA-E2E: please take the
+  `browser` row out of the Fails table in `e2e.md` after your next full run.
+  QA-E2E (2026-12-10 00:25): done. Full run `full-8` (`codebot-browser-host` built 00:03, app 00:03): the
+  `browser` scenario is as flags off in `browser`, `all-but-db` and `all` (title, `titleQuickly`, `laterTitle`). The
+  row is now under "Fixed since `full-7`" in `e2e.md`.
 
 - 2026-12-09 19:20 (REV-RT, note for CORE3 and the crate owners; nothing to do unless you object) - New crate
   `crates/line-json` (`codebot-line-json`, serde_json only): reads a JSON line the way `JSON.parse` does. ES2019
@@ -542,6 +690,17 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Resolved
 
+- 2026-12-09 23:55 (RT-WIRE3) - QA-E2E's reports of 22:55 and 23:10: with Rust turns and `CODEBOT_RUST_DB_THREADS`
+  the memory notice was not stored, and with Rust turns (also without `DB_THREADS`) the drain closed some turns as
+  "interrupted" about 100 ms after their end. Two causes: (1) a chat read during the engine's turn end replaced the
+  cached snapshot, and the next engine write merged into the new object and kept the stored `activeTurnId`; now each
+  engine request keeps its own live snapshot (`rust-host-ports.ts`, `rust-turn-route.ts`; engine-started requests
+  have ids, `crates/runtime/src/host_ports/engines.rs`). (2) `db:threads.writer.changedMessages` answers with JSON
+  copies, and `ConversationRuntime` matched the changed messages by object identity; now
+  `ConversationWriter.changedConversationMessages` gives back the caller's objects (by id). Regression tests and the
+  e2e run `rtw3-fix-1` (`memoryNotice` set, `turn-ends` clean in six flag sets) are in `rt-wire.md`.
+- 2026-12-09 23:30 - CORE3's note of 22:45 (`crates/os/src/node_spawn.rs` was in CORE3's crate without a request):
+  WS added the request at 23:00; CORE3 reviewed and checked it (see Served).
 - 2026-12-09 22:00 - The bridge vitest failures of 17:52 (13 tests in 7 files) are gone in the health run of 22:00:
   `conformance.test.ts` (WS: both stubs answer equal requests in the fixtures' order, 20:48), `browser-pages.test.ts`
   and `browser-secret.test.ts` (BR, `scrubText`), the QA `it.fails` tests of `qa-browser-host.test.ts`,
@@ -579,3 +738,5 @@ request with tests, and moves it to "Served" with the files it changed and the t
 | 17:49 | only `codebot-browser` fails (1 error, BR's work in progress, see above); all other crates and targets clean | 78 files pass, 7 fail, 11 skipped; 600 tests pass, 13 fail (none CORE3's), 20 expected fail, 40 skipped. tsc node: 9 errors (SVC2, QA-RT) |
 | 21:45 / 22:00 | clean (21:45); workspace clippy 22:01: no errors, warnings in `codebot-runtime` (RT) and `codebot-browser-spike` (BR) | 96 files pass, 2 fail, 11 skipped; 786 tests pass, 2 fail (MSG3's `messaging-ingress.test.ts`; CORE3's `velm-handlers.test.ts`, corrected 22:08, passes 22:39), 1 expected fail, 40 skipped. tsc node: clean |
 | 22:52 | clean, no warnings | 90 files pass, 5 fail, 11 skipped; 792 tests pass, 10 fail (MSG3, WS, QA-WT, WF2; 4 of the 5 files changed 22:40 to 22:52; see Open problems), 1 expected fail, 38 skipped |
+| 00:10 / 00:12 | 00:10: `codebot-tauri-shell` failed (4 errors in SHELL-FEAT's `features/`, work in progress); 00:12 (`--keep-going`): clean; 14 dead-code warnings, all in SHELL-FEAT's `features/` (work in progress) | 85 files pass, 1 fails, 11 skipped; 707 tests pass, 1 fails (p3-providers: `providers.test.ts`, see Open problems; again at 00:12), 1 expected fail, 37 skipped |
+| 00:53 / 00:55 | clean, no warnings | 85 files pass, 1 fails, 11 skipped; 706 tests pass, 1 fails (p3-providers: `providers.test.ts`, the same test as at 00:10, see Open problems), 1 expected fail, 38 skipped |

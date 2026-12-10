@@ -274,6 +274,56 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
   `full-5` had 2, with the same `codebot-core` binary and nearly the same TypeScript. So the loss depended on timing,
   which fits these lost writes. This stream did not find the exact interleaving.
 
+### Turn end lost, and turns closed as "interrupted", with Rust turns (RT-WIRE3, QA-E2E 22:55 and 23:10)
+- Findings (QA-E2E, runs `bisect-1`, `bisect-2`, `probe-threads`):
+  1. With Rust turns and `CODEBOT_RUST_DB_THREADS`, the `turn.completed` record of the `tools` turn had no changed
+     messages and still had the turn as active. The memory notice was not stored.
+  2. With Rust turns, with or without `DB_THREADS`, about 100 ms after the turn end `agent-service.ts`
+     `#settleStaleTurn` closed the turn as `interrupted` (a second `turn.completed`).
+- Reproduced in run `rtw3-db-1` with temporary log lines (removed). Two causes:
+  1. **A chat read during the engine's turn end replaced the live snapshot.** The engine writes the turn end into the
+     live snapshot (`activeTurnId: null`, the answer, the notice) with several port calls, and the emit that stores it
+     comes at the end of the request (a deferred port). Between these calls the app answers other IPC calls. The e2e
+     harness (and the window) reads the chat (`ConversationReader.read`). When the live snapshot has no active turn,
+     the read takes the stored chat (`activeTurnId` still the turn) and makes it the new live snapshot
+     (`setSnapshot`). The next engine write went into this new object as a three-way merge against the engine's last
+     copy. `activeTurnId` was the same (`null`) in the base and in the copy, so the merge kept the stored value (the
+     turn). The emit then stored the turn as still active, and the drain saw an active turn that no provider runs.
+     The TypeScript loop does not have this problem: its turn handler keeps the snapshot object that it got at the
+     start, and the emit of that object stores everything and makes it the cached snapshot again.
+  2. **With `DB_THREADS`, the check for changed messages lost new messages.** `ConversationRuntime` finds the changed
+     messages of a cached chat by object identity (`changed.has(message)`) after it asks the database about the
+     messages that it does not track (new ones, such as the notice). On Rust, `db:threads.writer.changedMessages`
+     answers with JSON copies, so no new message matched, and the store got none. After the emit the runtime tracks
+     the message, so it was never stored. This also explains the warning "A chat was sent again with no stored
+     change" in every run with `DB_THREADS`.
+- Fixes:
+  1. `HostPortServer` (`rust-host-ports.ts`) keeps, for each engine request (`ctx`), the live snapshot object that it
+     gave the request for each conversation (`RequestContext.live`). Snapshot arguments, `conversation.$putSnapshot`,
+     `conversation.$currentSnapshot` and the deferred `conversation.emitConversation` of the request use this object,
+     also when the app cached another object in the meantime. This is what the TypeScript turn handler does. The next
+     request starts with the snapshot that is cached then.
+  2. The requests that the engine starts itself (a due timer, a finish-check poll or deadline) had no `ctx`. Now they
+     have one (`timer-<n>`, `check-<watch>-<n>`, `crates/runtime/src/host_ports/engines.rs`). The turn lock runs one
+     turn request at a time, so with `serialRequests` (only the turn route) a call of an unknown `ctx` opens a context
+     that ends at the first call of another request. The tool route has parallel requests and keeps one context per
+     call.
+  3. `ConversationWriter.changedConversationMessages` (`src/backend/database/conversation-writer.ts`) gives back the
+     caller's own message objects on Rust as well (by id), as the TypeScript version does.
+- Tests:
+  - `rust-turn-route.test.ts`: "stores the engine's turn end when the app reads the chat while the engine ends the
+    turn", with a real `CodeBotDatabase`, `ConversationRuntime` and `ConversationReader`: the read replaces the cached
+    snapshot during the request (the test checks this), and the stored chat and the live snapshot have no active turn,
+    the finished answer and the notice.
+  - `rust-host-ports.test.ts` (2): a request keeps its live snapshot when the cache changes, and a new request takes
+    the new one; an engine-started request keeps its snapshot until a call of another request, and without
+    `serialRequests` each call takes the cached snapshot.
+  - `conversation-runtime-threads.test.ts` (2, new): with a stand-in for the Rust database that answers with JSON
+    copies, the check gives back the caller's objects, and a turn end with a new message on a cached chat stores it.
+  - `db-threads-routing.test.ts` (1, with the real `codebot-main-db` helper): the same identity check on Rust.
+  - `tests/host_wire.rs`, `a_finish_check_that_never_answers_ends_at_its_deadline`: each poll and the deadline have
+    their own `check-` id.
+
 ### App side (TypeScript)
 - `src/main/rust-bridge/runtime.ts`: the parts (`RUNTIME_PARTS`, `uses(part)`), the host-call server, the typed
   `turns`, `boot`, `threads`, `drain` and `data` wrappers, `onTurnsChanged` and `onDrainChanged`.
@@ -292,7 +342,8 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 - Commands (one heavy-lock call each; Node 24 and bun first on `PATH`):
   1. `~/Developer/heavy-lock.sh cargo build -p codebot-core --offline`
   2. `CODEBOT_RUST_CORE_BIN=$HOME/Developer/.cargo-target-obc/debug/codebot-core ~/Developer/heavy-lock.sh bun scripts/rust-runtime-smoke.ts --parts=1,turns,channels`
-  3. Optional: `--parts=1,turns,channels,data`, and `--keep` to keep the temporary folder.
+  3. Optional: `--parts=1,turns,channels,data`, and `--keep` to keep the temporary folder. When a step fails, the
+     script saves a picture of the window (`window.png` in the temporary folder) and prints its path.
 - The script starts the Electron dev app on a new temporary profile (`--user-data-dir`, mock keychain), with the
   fake Codex provider (no model tokens), the Rust sidecar and its own build folder. File watchers are off, so edits
   of other workers do not restart the app. The window stays in the background.
@@ -310,12 +361,15 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 - The UI helpers of `scripts/app-e2e-support.ts` look for a "Project list" that the current window does not have, so
   the script does not use them for these steps. The app removes `Electron/` from its user agent
   (`browser-host.ts`), so the script gives the app's process to the CDP client (`ownerPid`).
-- Last result (2026-12-09 18:30, macOS): both runs passed (`--parts=1,turns,channels` and
-  `--parts=1,turns,channels,data`), with the earlier flow of one project agent and two messages: 2 turns ran on the
-  Rust turn engine, the route wrote no warning, no port call failed, and the data run opened the app database. The
-  flow of the e2e scenarios (`agent.createAgent` with a first message) and the checks of the turn and delivery state
-  of each user message came after the fixes of the port audit. They did not run yet: free disk space fell below 3 GB,
-  so this stream stopped its heavy jobs (see "Last run").
+- Last result (2026-12-09 23:52, macOS, `codebot-core` built 23:36): both runs pass with the flow of the e2e
+  scenarios (`agent.createAgent` with a first message, one more message, then the project chat with two messages):
+  `--parts=1,turns,channels` and `--parts=1,turns,channels,data,tools`. Each run: 4 turns ran on the Rust turn
+  engine, every user message has its turn and a completed delivery, the window shows the last answer, and the route
+  wrote no warning before the quit (the only warnings are "The Rust runtime is gone" at the quit, as in the e2e runs).
+  No turn was closed as "interrupted". `--parts=1,turns,channels,data` passes the same way (23:54).
+- Fix of the window check (23:40): the window shows the same answer two times in the project chat, and the first
+  match of the text in the page was not a visible one. The check now passes when one match is visible. (Runs of
+  23:36 and earlier failed at "the answer in the window" while the window showed the answer.)
 
 ## Tests (how to run)
 - Rust, each through the heavy lock:
@@ -337,7 +391,10 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
   src/backend/agent/velm-tool-guard.test.ts src/backend/agent/velm-catalog.test.ts
   src/main/rust-bridge/runtime-catalog-data.test.ts src/main/rust-bridge/qa-runtime-turn-route.test.ts
   src/backend/agent/turn-start-order.test.ts src/backend/agent/context-budget-port.test.ts
-  src/backend/agent/plan-continuation-port.test.ts`.
+  src/backend/agent/plan-continuation-port.test.ts src/backend/agent/conversation-runtime-threads.test.ts
+  src/main/rust-bridge/db-threads-routing.test.ts src/backend/codebot-database.test.ts`
+  (`db-threads-routing.test.ts` needs the `codebot-main-db` debug binary).
+- Clippy: `cargo clippy -p codebot-runtime --all-targets --all-features --offline -- -D warnings`.
 - Lint: `node_modules/.bin/biome check --max-diagnostics=300 <the files above and their sources>`.
 - tsc: `node_modules/.bin/tsc --noEmit -p tsconfig.node.json` and `-p tsconfig.rust-bridge.json`.
 
@@ -353,7 +410,26 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 - QA-E2E run `full-6` (core 21:16, app 21:23): `turn` and `shutdown` match flags off in `runtime-turns`,
   `runtime-data` and `runtime-tools`. Only `tools` (`memoryNotice`) differed, in every runtime flag set; fixed after
   this run (see "Memory notice with the runtime on").
-- PENDING_VERIFY
+- RT-WIRE3, 23:34 to 23:55 (fixes of "Turn end lost, and turns closed as "interrupted""):
+  - Vitest: the 14 files of "Tests" at 23:34: 239 of 240 tests pass. The failure was the new route test itself (it
+    had no thread owner, and it gave the same argument objects to two calls). After its fix,
+    `rust-turn-route.test.ts`, `rust-host-ports.test.ts` and `conversation-runtime-threads.test.ts`: 64 pass (23:51).
+    After 23:34, RT-WIRE3 changed only that test and the smoke script.
+  - Rust (23:35): `host_wire` 8, `host_wire_data` 2, `host_wire_drain` 2, `host_wire_threads` 2, `host_wire_tools` 1,
+    `qa_host_wire` 2, lib `host_ports` 19: all pass. Clippy (`--all-targets --all-features -- -D warnings`, 23:54):
+    clean.
+  - tsc: `tsconfig.node.json` and `tsconfig.rust-bridge.json` clean. Biome: no findings in the changed files.
+  - Smoke: see "Smoke run of the real app".
+  - e2e run `rtw3-fix-1` (`codebot-core` 23:33, app 23:34; flag sets `off`, `runtime-db-area:threads`,
+    `all-but-db`, `runtime-turns`, `runtime-data`, `runtime-db`, `all`): `memoryNotice` set and `turn-ends` clean
+    (`liveTurnEndedAsInterrupted: false`) in every flag set; no "A chat was sent again with no stored change"
+    warning; no route warning before the quit. Every scenario of the runtime flag sets is as flags off. `acp` fails in
+    all flag sets, also flags off (`e2e-kimi listed no models`, harness). `all` has a DIFF in `claude` and
+    `providers-restart` only: in this run the flags-off baseline did not keep the two Claude turns in one session
+    (run `prov-2`: it did), and `all` did; not this stream.
+  - The temporary log lines `RTW3-DIAG` were in the manager's commit of 23:18 (`conversation-runtime.ts`,
+    `conversation-reader.ts`, `rust-turn-route.ts`). They are removed in the working tree: the two first files are
+    again equal to the version before that commit.
 
 ## Decision: no part-by-part TypeScript switch for boot, threads and drain (RT-WIRE3 inventory)
 These three engines have endpoints and wire tests (`host_wire_drain`, `host_wire_threads`), but the app does not call

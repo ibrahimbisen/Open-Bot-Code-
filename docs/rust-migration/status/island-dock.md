@@ -16,6 +16,9 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
   `tauri_host.rs` is the Host over Tauri windows. Every call runs on the main thread through one job queue
   (`Overlays::run`): a window event that AppKit sends while a job moves a window waits for that job.
 - Native glue in new files: `macos.rs` (objc2), `windows_os.rs` (windows 0.61), `linux.rs` (gtk 0.19, gdkx11, x11-dl).
+- Memory (PERF, `perf-ram.md`): an island or dock window is made only when it has something to show, and a window
+  that has shown nothing for 120 s is closed when the page holds nothing to lose. A closed window comes back at once
+  with the same state. See [Memory](#memory-windows-made-when-needed-closed-when-not).
 
 ## Files
 
@@ -38,9 +41,12 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
 | `web/src/overlays/groups.ts` | The real preload groups for the three features (only when the shell has them on) |
 | `web/src/overlays/surface.ts` | Page of an overlay window (`?surface=`), island context menu, Picture in Picture document |
 | `web/src/overlays/pointer-forward.ts` | Synthetic pointer events for the Windows pointer gate |
+| `web/src/overlays/reclaim.ts` | The page's answer to "may this hidden window close?" (unsent text, live microphone) |
+| `web/src/overlays/*.dom.test.ts` | Tests of the three web pieces above |
 
-Shared files, edits marked `ISLAND-DOCK`: `src/main.rs` (module, channel dispatch, setup, Linux start),
-`Cargo.toml` (target dependencies), `web/src/main.tsx` (overlay groups in the mock, `?surface=` start).
+Shared files (CORE3 has taken these lines over, see `integration-health.md`): `src/main.rs` (module, channel
+dispatch, setup, Linux start, shutdown, `on_web_content_process_terminate`), `Cargo.toml` (target dependencies),
+`web/src/main.tsx` (overlay groups in the mock, `?surface=` start), `capabilities/overlays.json`.
 
 ## Parity table (Electron behaviour -> Tauri status)
 
@@ -51,11 +57,11 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 
 | Electron behaviour | Tauri | Status |
 | --- | --- | --- |
-| `type: "panel"`: NSPanel, non-activating (`NSWindowStyleMaskNonactivatingPanel`, `_setPreventsActivation:`) | Tao's `TaoWindow` is switched to `CodebotOverlayPanel` (NSPanel subclass, no ivars; class swap after an instance-size check, as tauri-nspanel does) | done (report: `class`, `isPanel`, `nonactivatingPanel`) |
+| `type: "panel"`: NSPanel, non-activating (`NSWindowStyleMaskNonactivatingPanel`, `_setPreventsActivation:`) | Tao's window (`NSKVONotifying_TaoWindow`) is switched to `CodebotOverlayPanel` (NSPanel subclass, no ivars; `object_setClass` after an instance-size check, as tauri-nspanel does). Before Tauri destroys it, the window gets its own class back: else WebKit cannot take its `contentLayoutRect` observer off and the shell aborts (NSRangeException, found by the run) | done (report: `class`, `isPanel`, `nonactivatingPanel`; run: windows closed and made again without a crash) |
 | `setAlwaysOnTop(true, "status")` | `NSStatusWindowLevel` (25) | done (report `level`) |
 | `setVisibleOnAllWorkspaces(true, {visibleOnFullScreen})`, `hiddenInMissionControl` | CanJoinAllSpaces + FullScreenAuxiliary + Transient | done (report `collectionBehavior`) |
 | `hidePanelFromWindowSwitchers` (subrole AXFloatingWindow), `excludedFromShownWindowsMenu` | same calls | done |
-| `transparent`, `backgroundColor #00000000`, `hasShadow: false`, `frame: false` | `transparent(true)`, clear background, `setHasShadow(NO)`, no decorations; page CSS `:root[data-surface]` transparent | done (screenshot) |
+| `transparent`, `backgroundColor #00000000`, `hasShadow: false`, `frame: false` | `transparent(true)`, clear background, `setHasShadow(NO)`, no decorations; page CSS `:root[data-surface]` transparent | done (snapshots: only the pill is opaque) |
 | `focusable: false`; key window only while the page wants the keyboard (`setFocusable(wantsKeyboard)`) | `canBecomeKeyWindow` answers from `set_key_allowed`; `canBecomeMainWindow` NO | done |
 | Click-through with forwarding (`setIgnoreMouseEvents(true, {forward: true})`) | `ignoresMouseEvents` + NSEvent global/local monitors that send `mouseMoved` to the WKWebView while the pointer is over the window (and one move on leave) | done (unit), screenshot run hovers with JS |
 | `showInactive` on ready, `moveTop` | `orderFrontRegardless` without activation | done |
@@ -71,10 +77,10 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | --- | --- | --- |
 | One window per display (main display, or every display with `additionalDisplaysEnabled`) | `target_displays`, labels `island-{displayId}-{n}` | done (unit) |
 | Notch size: recognised notched MacBook sizes (built-in display), `notch-width`/`notch-height` query | `notch_size_for_display` (same table) | done (unit: every known size, scale factors, external displays) |
-| Fallback without a notch: `display=island` pill below the menu bar | same query and bounds | done (unit) |
+| Fallback without a notch (external display, or a MacBook size not in the table): `display=island`, the pill at the top centre of the screen (panel windows use the `screen` top, as in Electron) | same query and bounds | done (unit; run on this Mac's external 3440x1440 display: window 614x50 at x 1413, y 0) |
 | `screen` bounds for panels, `work-area` for others; compact height from the height percent; hover room | `island_window_bounds`, `island_compact_height` | done (unit) |
 | Width and height percent (20-130, 75-125, step 5) | `ISLAND_WIDTH_PERCENT`, `ISLAND_HEIGHT_PERCENT` | done (unit) |
-| `setInteractive(interactive, keyboard, reveal)`: expand, keyboard return to the window that had focus, collapse after 700 ms | same state machine; timer `IslandCollapse` | done (unit), expanded screenshot |
+| `setInteractive(interactive, keyboard, reveal)`: expand, keyboard return to the window that had focus, collapse after 700 ms | same state machine; timer `IslandCollapse` | done (unit; run: hover grows the window to 614x380, `island-2-hover.png`) |
 | `dynamic-island:geometry` sent on load and when the notch size changes | `on_loaded`, `remember_notch_size` | done (unit) |
 | Display added/removed/metrics changed, `powerMonitor` resume | 1 s display watch (signature of all displays) and a wake gap of more than 5 s | done (unit for the signature) |
 | Multi-display ids | CGDirectDisplayID on macOS (same as Electron); FNV hash of the monitor name elsewhere | done (macOS), compiled (others) |
@@ -101,7 +107,7 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Edge left/right, offsets per display (renamed displays keep their offset), drag start/move/end and `agent-dock:moved` | `fitted_dock_bounds`, `dock_drag_offset`, `drag` | done (unit) |
 | `set-extent` (panel: window fitted to the content), `set-input-region` (X11 shape), `set-interactive` (keyboard, pointer through) | same | done (unit) |
 | Actions: send/start-thread (deduped per key), open agent/thread/channel/settings/browser takeover in the main window, chat owner and `close-chat` when the main page reloads | same; send/start-thread fail with `error.app.notReady` (no agent service) | done (unit), gap (backend) |
-| Renderer crash: reopen at most 3 times a minute | `on_renderer_gone` | gap (Tauri has no renderer-gone event; logic tested) |
+| Renderer crash: reopen at most 3 times a minute | `on_renderer_gone`, fed by Tauri's `on_web_content_process_terminate` (macOS) | done on macOS (logic unit-tested); gap on Windows and Linux (Tauri has no such event there) |
 | Voice (`agent-dock-voice.ts`) | same renderer code; WKWebView `getUserMedia` (wry grants media capture; `NSMicrophoneUsageDescription` and the audio-input entitlement are in the shell's plist) | done (renderer); transcription is the preview mock's |
 | `list-displays` | same (`AgentDockDisplayInfo`) | done (unit, run) |
 | Settings tabs (`SettingsDynamicIslandTab`, `SettingsAgentDockTab`), `agent-dock-preference.ts` (localStorage), `AgentDockHost.tsx` | unchanged renderer code in the main window, through the real groups | done |
@@ -110,9 +116,10 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 
 | Electron behaviour | Tauri | Status |
 | --- | --- | --- |
-| Window: not a panel, `floating` on macOS, all Spaces without full screen (macOS), resizable, min 300x220, `#111415`, title "OpenBot Code Browser", shadow | same builder options | done (report, screenshot) |
+| Window: not a panel, `floating` on macOS, all Spaces without full screen (macOS), resizable, min 300x220, `#111415`, title "OpenBot Code Browser", shadow | same builder options | done (report, snapshot) |
+| `followAppearance`: background follows the light or dark appearance | follows the system theme (`ThemeChanged`); light `#f5f5f6`, dark `#111415` | done for the system theme (see Gaps) |
 | Saved bounds clamped to a work area, else beside the main window | `pip_bounds` | done (unit) |
-| Page and hover controls (two web views) | one web view: page plus a 30 pt controls layer (`surface.ts`) | done (screenshot) |
+| Page and hover controls (two web views) | one web view: page plus a 30 pt controls layer (`surface.ts`) | done (`pip-hover.png`: dock and close buttons) |
 | Hover poll 150 ms toggles `browser-pip-window-hover` | same | done (unit) |
 | `open`, `close`, `dock`, `hide`, `browser:picture-in-picture-event` (bounds, docked, hidden) | same | done (unit, run) |
 | Live view (`view=live`, `clipboard=1`) | same query | done (unit) |
@@ -129,7 +136,83 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Linux X11: `type: "dock"` (`splash` for the dock on Hyprland), focusable then not, `setVisibleOnAllWorkspaces` on show, `forceActivateX11Window` | `linux.rs` (GDK type hint, stick, `_NET_ACTIVE_WINDOW` source 2) | compiled (see Gaps) |
 | Linux Wayland: no island and dock (`dynamicIslandUnavailable`); XWayland markers restart under X11 | `window_kind() = None`; markers and `GDK_BACKEND=x11` before GTK starts | compiled (see Gaps) |
 
+## Memory: windows made when needed, closed when not
 
-TESTS_AND_RUN
+PERF measured about 53-55 MiB for each hidden island or dock window (its WebContent process). Electron makes the
+island windows at start and keeps them; the first Tauri port did the same. Now:
 
-GAPS
+- Island: a window is made only when the island shows something (`presentation.mode != "idle"` or
+  `idleVisible`, the page's own `<Show when={visible()}>` rule). While it shows nothing, no window is made, and the
+  latest presentation is kept as the baseline. A window that has shown nothing for 120 s (`RECLAIM_AFTER_MS`) is
+  closed, unless it is open for input (interactive, revealed, or collapsing). A new window gets the baseline first and
+  then the current presentation (`IslandCatchUp`, 150 ms, and once more after load), so a new approval or question
+  still opens the island as it does in Electron (`takeNewAttention`).
+- Dock: a window is made only while there is a presentation (as before). A hidden dock window is asked after 120 s
+  whether it may close (`window.__codebotOverlayReclaim`, `reclaim.ts`). It closes only when it is not the chat
+  owner and its page holds nothing: no text typed and not sent (also in a closed chat), no live microphone track.
+  Else it is asked again after the next wait. Drafts and the open chat live in the page, so this keeps them.
+- Picture in Picture: closed on hide and dock (as in Electron).
+- Coming back: a closed window is made again from the kept state; the cost is one page load (a few hundred ms) the
+  first time it shows again. The test switch `CODEBOT_OVERLAYS_RECLAIM_MS` (test mode only) shortens the wait.
+
+Measured on this Mac (debug shell, mock mode, `phys_footprint` of each new WebContent process, `proc_pid_rusage`):
+
+| Stage | WebContent processes | Footprint |
+| --- | --- | --- |
+| Start (main window; dock shown by the mock; island shows nothing, so no island window) | 2 | main 329.6 MiB, dock 99.4 MiB |
+| Everything open: island (idle pill), dock, Picture in Picture | 4 | main 287.8, island 59.2, dock 89.5, PiP 78.6 MiB (515.1 total) |
+| Island and dock hidden, PiP closed, after the wait (3 s in the run) | 1 | main 285.8 MiB; island, dock and PiP 0 |
+| Shown again | 3 | main 285.8, island 57.6, dock 99.6 MiB |
+
+Before: a hidden island and dock kept about 149 MiB here (59.2 + 89.5; PERF: 53-55 MiB each). After: 0 MiB once
+the wait is over (120 s in the app).
+
+## Tests and the run on this Mac
+
+- `cargo test -p codebot-tauri-shell`: 157 pass; 81 of them are the overlay tests (contract 10, geometry 16, island
+  20, dock 17, pip 6, pointer 3, screens 4, mod 5). Placement maths: every known notch size, scale factors 1 and 2,
+  external displays, several displays, work areas, dock edges, drags and offsets, Picture in Picture clamping. Window
+  options: levels, panel and focus rules per surface. Memory: `an_island_that_shows_nothing_opens_no_window_until_it_shows_something`,
+  `turning_the_idle_island_on_opens_the_windows_at_once`,
+  `a_window_that_shows_nothing_closes_after_the_wait_and_opens_again_when_needed`,
+  `an_island_open_for_input_does_not_close`, `an_island_that_always_shows_keeps_its_windows`,
+  `the_dock_opens_only_when_it_is_shown`, `a_hidden_dock_closes_after_the_wait_when_its_page_holds_nothing`,
+  `a_dock_shown_again_or_holding_the_chat_does_not_close`.
+- `cargo clippy -p codebot-tauri-shell --all-targets`: no warning in `overlays`.
+- Windows (`x86_64-pc-windows-msvc`) and Linux (`x86_64-unknown-linux-gnu`) clippy of the overlay module with
+  stand-ins for the rest of the shell: clean (Linux with a stand-in pkg-config, as there are no GTK libraries here).
+- Web: `vitest run crates/tauri-shell/web/src`: 8 files, 36 tests pass (with the three `overlays/*.dom.test.ts`).
+- Scripted run (temp profile, `CODEBOT_SHELL_TEST=1 CODEBOT_SHELL_TEST_RENDER=1 CODEBOT_TAURI_OVERLAYS=1
+  CODEBOT_OVERLAYS_SHOW_IN_TEST=1 CODEBOT_OVERLAYS_RECLAIM_MS=3000 SPIKE_MODE=mock`, about 75 s, then closed): the
+  main page turns the idle island on, opens Picture in Picture, hovers the island (`shell:overlays-test-eval`,
+  test mode only), shows the PiP controls, closes PiP, turns the idle island off, hides the dock, waits, shows both
+  again, and restores the preference. Each shown overlay page takes a WebKit snapshot of itself (`shell_test_snapshot`):
+  the screen of this Mac was locked during the run, so a screen capture shows nothing (WebKit stops painting covered
+  windows; in the rendering test mode the overlay pages keep painting, as the app windows do).
+  Shots in `shots/island-dock/`:
+  - `island-2-open.png`, `island-2-hover.png`, `island-2-reopened.png`: the island on display 2 (no notch), idle
+    pill, then the window grown for hover, then the new window after the reclaim;
+  - `dock-open.png`, `dock-hover.png`, `dock-reopened.png`: the dock on the right edge, fitted to its content
+    (89x374 window, three agents and "+");
+  - `pip-open.png`, `pip-hover.png`: Picture in Picture (no page), then with its controls;
+  - `layout-open.png`, `layout-hover.png`, `layout-reopened.png`: the display at 1/4 with the menu bar and each
+    window's snapshot at its frame (dotted line: the window, transparent outside the pill and the dock).
+  Report of the native windows: island `CodebotOverlayPanel`, level 25 (status), collection behaviour 265
+  (CanJoinAllSpaces, Transient, FullScreenAuxiliary), ignores the mouse, not key; dock the same at level 3
+  (floating) with `canHide` NO; PiP a normal window at level 3.
+
+## Gaps
+
+- Agent service: the island's critical actions and the dock's send/start-thread fail with `error.app.notReady` until
+  the Tauri shell has the agent service (CORE3's main task now; hook: `Overlays::agent_action`).
+- Notch placement is unit-tested only: this Mac mini has one external display without a notch. The run shows the
+  fallback.
+- The context menu item "Hide Dynamic Island" is English: the shell has no locale catalog for native menus yet (the
+  text comes from the catalog key, test `the_texts_are_the_catalog_texts`).
+- Picture in Picture follows the system light or dark appearance, not a custom app theme palette.
+- Renderer crash reopen: macOS only (Tauri has no web process event on Windows and Linux).
+- Windows and Linux: compiled and clippy-checked, not run. Linux under Wayland has no island or dock (as Electron);
+  under X11 the window types and input shapes are untested on a real desktop.
+- A reclaimed window costs one page load the next time it shows (a few hundred ms in a debug build).
+- Screen captures need an unlocked screen; the run uses WebKit snapshots of each page instead (window frames come from
+  the native report).

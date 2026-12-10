@@ -1,10 +1,12 @@
 # QA-WT: workflows, team, services (independent tests)
 
 Tester: QA-WT. Scope: `crates/workflows` (schedule, answers, project rules), `crates/team` (host, store, tz), the
-finished skill methods of `crates/services`, and their TypeScript routing. Only new test files were added; no product
-code was changed by QA-WT. Every bug below has a test. An open bug's test fails and is marked
-`#[ignore = "QA bug #n"]` (Rust) or `it.fails` (vitest), so the suites stay green until the fix lands; remove the mark
-with the fix. The tests of fixed bugs are regression tests.
+finished skill methods of `crates/services`, and their TypeScript routing. Until 22:10 only new test files were added.
+Then the coordinator gave QA-WT three follow-ups with their fixes (the U+2028/U+2029 framing class, the Team HTTP
+differential with CODEBOT_RUST_TEAM off and on, random codec inputs): #12-#14 were found and fixed by QA-WT (section
+"Fixes by QA-WT"); no other product code was changed by QA-WT. Every bug below has a test. An open bug's test fails
+and is marked `#[ignore = "QA bug #n"]` (Rust) or `it.fails` (vitest), so the suites stay green until the fix lands;
+remove the mark with the fix. The tests of fixed bugs are regression tests.
 
 Reference engine: the app's own Electron 45.3.0 (`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/...`): Node
 24.22.2, V8 15.6, ICU 78.2, tzdata 2026e. The vitest runs use Node 24.24 (same ICU major, tzdata 2026e).
@@ -14,12 +16,17 @@ Reference engine: the app's own Electron 45.3.0 (`ELECTRON_RUN_AS_NODE=1 node_mo
 ```sh
 # --include-ignored also runs the open #11 test, which fails where the system tz data is 2026f
 cargo test -p codebot-workflows --offline --test qa_schedule --test qa_rules --test qa_answers -- --include-ignored
-cargo test -p codebot-team --offline --test qa_host --test qa_tz -- --include-ignored
+cargo test -p codebot-team --offline --test qa_host --test qa_tz --test qa_codec -- --include-ignored
 cargo test -p codebot-services --offline --test qa_skill_paths
 # probes in $CARGO_TARGET_DIR/debug (workflows-probe, codebot-main-db)
 CARGO_TARGET_DIR=... vitest run src/main/rust-bridge/qa-workflows-schedule.test.ts \
   src/main/rust-bridge/qa-workflows-answers.test.ts src/main/rust-bridge/qa-workflows-framing.test.ts \
   src/main/rust-bridge/qa-services-skill-paths.test.ts
+# also in $CARGO_TARGET_DIR/debug: codebot-core, team-probe, codebot-os-host, codebot-remote-host, codebot-db-host,
+# catalog-probe. QA_TEAM_HTTP_OUT=<prefix> writes every request with both answers to <prefix>.{bare,cb}.json;
+# QA_FUZZ_CASES (600) and QA_FUZZ_SEED (20261209) set the random cases.
+CARGO_TARGET_DIR=... vitest run src/main/rust-bridge/qa-line-framing.test.ts \
+  src/main/rust-bridge/qa-team-http.test.ts src/main/rust-bridge/qa-team-codec-fuzz.test.ts
 node crates/workflows/tests/qa/record-tz-offsets.cjs   # re-record tz-offsets.json from the running engine
 ```
 
@@ -32,6 +39,15 @@ the fixed code and the rebuilt probe (Rust: workflows 8 + 1 ignored, rules 3, an
 accepted: Rust follows the computer's tz data on purpose. The sections keep the original findings; the tests of fixed
 bugs are regression tests now. Re-verified after the 19:35 pause (22:07, `db-sync.ts` changed at 19:29): the same
 results; clippy of the six Rust QA files and a scoped `tsc` of the four vitest files are clean.
+
+Status (2026-12-09, 23:40): #12, #13 and #14 come from the follow-ups and were fixed by QA-WT. Each test failed before
+its fix in a logged run (#12: the Rust helpers at 22:16, the servers on this computer at 23:04; #13 and #14: 22:47,
+the audit route at 23:05) and passes after it. After the fixes: `cargo test -p codebot-team` (every test file) and
+`cargo clippy -p codebot-team --all-targets` are clean (23:21); vitest of the three new files with the tests of every
+changed reader (local servers, services, db, catalog, remote, messaging; 13 files, 23:21) passed except the HTTP test,
+which then still failed on faults of its own (a set-up the store refuses, a fake callback of the wrong shape, a step
+whose outcome depends on timing); with those fixed the three new files pass (23:33, 37 tests). `tsc -p
+tsconfig.node.json` is clean, and biome is clean for the changed lines.
 
 ### #9 FIXED (high, security, TypeScript side; flag off differs from flag on): skill lock slug leaves the workspace
 
@@ -114,6 +130,28 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   area, `CODEBOT_RUST_DB_MEMORY=1`, and the 5 s time-out of the test).
 - Fix idea: split on "\n" only (as `RustBridgeClient` in client.ts does), or escape U+2028/U+2029 on the Rust side.
 
+### #12 FIXED by QA-WT (high, app-wide; the class of #4): the other JSON-lines readers cut at U+2028/U+2029
+
+- Where (before): node:readline in `src/main/rust-bridge/os.ts` (`RustOsHost`), `remote.ts` (`RustRemoteHost`), `db.ts`
+  (the agent database host), `catalog-sync.ts` (worker of the synchronous catalog), `src/backend/acp-sign-in.ts` (ACP
+  agent sign-in), `src/main/local-servers/local-servers.ts` (lines of a server on this computer) and
+  `src/main/application-services.ts` (`readCommands`, that server's control pipe); also the test helpers
+  `test-support/services-probe.ts` and `messaging-probe.ts`. serde_json and JSON.stringify write U+2028/U+2029 raw.
+- Scenario: a process command line, a window title, a stored row, a skill folder name, an ACP method name, a server
+  name, a member's name or a marketplace listing that holds U+2028 or U+2029.
+- Actual: the line is cut and neither half parses. The OS, remote and DB calls never settle; the synchronous catalog
+  blocks the main thread until its time-out (60 s in the app); the ACP sign-in fails after its time-out; a server on
+  this computer never starts (its 90 s wait runs out); a members update is lost and a marketplace read waits 60 s and
+  fails (the child drops a line it cannot parse). Expected: the reply.
+- Tests: `src/main/rust-bridge/qa-line-framing.test.ts` runs the real helpers (codebot-os-host, codebot-remote-host,
+  codebot-db-host, catalog-probe; 6 failed before the fix), the ACP sign-in with a fake agent, `LocalServers` with a
+  fake child (2 failed before the fix: "No reply in 10000 ms"), the control commands (node:readline cuts them, the new
+  reader keeps them) and both reader variants.
+- Not changed: `agent-database-host.ts` reads stdin only when started without a parent port (e2e scripts);
+  `fake-core.mjs` and the `scripts/*` harnesses. Seen in passing, another class: `runProviderProbe` (providers.ts:77)
+  and `runClaudeProbe` (claude.ts:44) decode each stdout chunk on its own, so a character cut between chunks becomes
+  U+FFFD; neither is called anywhere today.
+
 ### #2 FIXED (medium): time zone names V8 accepts
 
 - Where: `schedule.rs:445` `parse_timezone` (`timezone.parse::<Tz>()`: exact case, no offsets, no SystemV, although the
@@ -136,6 +174,17 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Tests: `qa_schedule.rs` `interval_anchors_read_like_date_parse`, 3 `it.fails` in `qa-workflows-schedule.test.ts`
   (one sets `process.env.TZ = "America/Chicago"`).
 
+### #14 FIXED by QA-WT (medium): Team request bodies with a lone surrogate escape or bytes that are not UTF-8
+
+- Where: `crates/team/src/host.rs` `read_json` and `crates/team/src/api.rs:98` (the axum audit route, not on the app's
+  path yet): `serde_json::from_slice`.
+- TS `readJson` is `JSON.parse(body.toString("utf8"))`: `"\ud83c"` (what JSON.stringify writes for text cut inside an
+  emoji) parses, and bytes that are not UTF-8 read as U+FFFD. Rust refused both with 400 "A valid JSON object is
+  required.". Example: a sign-in with the right password and an extra field `"note":"Plan \ud83c"`: TS 200, Rust 400; a
+  user name with such an escape: TS "The username or password is incorrect." (and a counted try), Rust the JSON text.
+- Tests: `crates/team/tests/qa_codec.rs` `request_bodies_are_read_like_json_parse_of_the_utf8_text`,
+  `the_audit_route_reads_its_body_like_json_parse` (both failed before the fix); the HTTP differential (below).
+
 ### #7 FIXED (low): empty team file check
 
 - Where: `crates/team/src/store.rs:1483` `is_empty_stored_file` (Rust `trim`).
@@ -156,6 +205,16 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - `next_occurrence` for an hourly routine one hour before 8.64e15 ms: TS throws "Invalid time value"
   (`toISOString` of an invalid Date), Rust "The schedule has no occurrence within the next five years.".
 - Test: `qa-workflows-schedule.test.ts` "the error text at the end of the date range" (`it.fails`).
+
+### #13 FIXED by QA-WT (low): a byte order mark before a file chunk's transfer id
+
+- Where: `crates/team/src/framing.rs` `decode_file_chunk` (`str::from_utf8`).
+- TS `decodeTeamProtocolV2FileChunk` reads the id with `new TextDecoder("utf-8", { fatal: true })`, which drops one
+  leading U+FEFF. A chunk whose id bytes are `EF BB BF` "abc": TS transfer "abc", Rust "Invalid Team protocol v2 file
+  chunk.". Found by the codec fuzz.
+- Tests: `qa_codec.rs` `a_byte_order_mark_before_the_transfer_id_is_dropped_like_text_decoder` (failed before the fix;
+  also: a second mark, a mark alone, 128 characters after it, a mark inside), `qa-team-codec-fuzz.test.ts`
+  ("encodes and decodes binary file chunks alike", 2 mismatches before the fix).
 
 ### #11 ACCEPTED by REV-WT (low; data, not code): the schedule's tz data is newer than the app's
 
@@ -219,6 +278,21 @@ follows the computer's tz data (it is the newer, real rule; the Tauri app has no
 gets the same rule with the next Electron that ships 2026f. The ignored Rust test and the `it.fails` stay as the
 record of the difference (`p4-workflows.md`).
 
+## Fixes by QA-WT (2026-12-09, at the coordinator's request)
+
+- #12: `src/main/rust-bridge/json-lines.ts`: `onJsonLines(stream, onLine)` ends lines at the "\n" byte only (never part
+  of a UTF-8 sequence), drops a trailing "\r", passes on the rest when the stream ends (as readline does), reads a
+  stream that gives strings as their UTF-8 bytes, and returns the function that stops reading.
+  `JSON_LINES_WORKER_SOURCE` is the same function as source text for the catalog worker. Users: os.ts:83, remote.ts:183,
+  db.ts:44, catalog-sync.ts:40 (worker), acp-sign-in.ts:168, local-servers.ts:667, application-services.ts:4174,
+  test-support/services-probe.ts:39, test-support/messaging-probe.ts:38, and browser.ts:484, which had its own copy of
+  the same loop (REV-BD) and uses the shared one now. db-sync.ts (bytes in a worker) and workflows.ts (a StringDecoder)
+  keep their own readers, which also end lines at "\n" only.
+- #13: `decode_file_chunk` drops one leading U+FEFF after the UTF-8 check; the id checks run on the rest.
+- #14: `read_json` (host.rs) and the audit route (api.rs) read the body with `codebot_line_json::parse_value` (the
+  shared reader of JSON written by JS: lone surrogate escapes and bytes that are not UTF-8 become U+FFFD, the nearest
+  Rust string); `codebot-team` depends on `codebot-line-json` now.
+
 ## Judged solid (tests pass)
 
 - DST logic of the schedule: daily, hourly, every-n, custom cron, once and collapse across spring/fall changes in 13
@@ -242,11 +316,47 @@ record of the difference (`p4-workflows.md`).
   documented in the code (`earliest_due` compares parsed times, so a year past 9999 no longer starves the other
   sources; an unparseable due text keeps the 2 s re-fire gap instead of firing every millisecond). Restart
   recovery is the collapse of missed occurrences, which the schedule differential covers.
+- Team HTTP with CODEBOT_RUST_TEAM off vs on (`qa-team-http.test.ts`): the real `TeamApiServer` over HTTP, two servers
+  from one team file; the on server sends the routes the Rust host serves to a real codebot-core (`team:host.handle`),
+  as the app does. 203 steps, run twice: without the control plane callbacks (Rust changes members itself) and with
+  them (Rust hands those requests back to TypeScript). Covered: compatibility and identity (protocol headers,
+  challenges, bad escapes, dot segments, encoded paths, HEAD, POST), invitation preview, join and sign-in errors (body
+  shapes, BOM, bytes that are not UTF-8, lone surrogate escapes, 1e400, duplicate keys, text/plain, user names of 32 and
+  33 emoji, passwords of 128 and 129 emoji, a body over 1 MiB), the sign-in limit (5 tries, then 429; capitals and
+  spaces), JS trim and case rules around user names (BOM, NEL, LS, NBSP, ideographic space, ZWSP, MVS), and as owner
+  and member: me (protocols 7, 8, none), members, sessions, invites, presence, logo, events over HTTP, remote access
+  checks, invite creation (11 shapes), member changes (19 PATCH paths and bodies: bad escapes, an encoded slash and
+  surrogate, 32 emoji, 257 letters, a trailing slash), revokes, password change, disable, enable, delete, leave,
+  authorization header forms, logout. Status, headers (all but date, connection, keep-alive, content-length,
+  transfer-encoding) and bodies are equal after the fix of #14, but for one accepted difference that the test pins
+  (`accepted`): a request body nested deeper than 128 levels. serde_json stops there (its guard against stack
+  overflow), JSON.parse reads any depth: for a sign-in with such an extra field TS answers 400 "The username or password
+  is incorrect." and counts a try, Rust 400 "A valid JSON object is required.". No client writes such a body. 1e400
+  gets the same answer anywhere in a body (the TS request codec refuses a number that is not finite in any field). A
+  body over 1 MiB gets a 413 or a closed connection on either side: both paths run the same TS code (`readBodyWithin`,
+  whose early return destroys the request, so the 413 arrives only when the whole body was in already); the test counts
+  the two as one outcome.
+- Team codecs on random inputs (`qa-team-codec-fuzz.test.ts`, TypeScript vs `team-probe`, seeded mutations of the
+  recorded fixtures, number forms such as 1.0, 1e0 and 10e-1, 600 cases per method and form, 1,200 for frame
+  encoding): host support v1, provider-aware, v9, v10 and expanded; WebRTC frame decoding (rpc, auth, event, file) and
+  encoding (exact text); WebSocket client events in wire and current form; protocol and capability headers; bearer
+  tokens; protocol negotiation and capability lists; binary file chunks. All equal after the fix of #13. Rules of the
+  comparison: lone surrogates are skipped (serde_json cannot hold them; #14 covers them where it matters); a JSON
+  syntax error is one class (V8, serde_json and Bun, which recorded the fixtures, word it differently, and the callers
+  replace it with their own text); the client-event encoders are compared on decoded events (TS `JSON.stringify`s what
+  it is given, its type admits only events, and every caller passes a decoded or built one).
+- Line framing: every reader of a Rust sidecar's, an ACP agent's or a child app's JSON lines on an app path ends lines
+  at "\n" only now (#12 and the readers it lists; `client.ts`, `providers.ts` and `workflows.ts` use a decoder and
+  "\n").
 
 ## Not covered
 
-- Team flag-on vs flag-off HTTP differential through `runRustFront`, codec v1-v10 round trips beyond the existing
-  TS-recorded fixtures (`crates/team/tests/fixtures/adapter-v1..v8.json` and others), `missedOccurrences` counts on
-  random long gaps (TS keeps it private in `routine-store.ts`; covered only by `tests/fixtures/routines.json`).
+- `missedOccurrences` counts on random long gaps (TS keeps it private in `routine-store.ts`; covered only by
+  `tests/fixtures/routines.json`).
+- Team transport beyond HTTP: the WebSocket event stream (`/v1/events` answers 426 over HTTP on both sides), the WebRTC
+  data channel end to end, the side-protocol routes (channels, agent tasks, ...), file transfers, and the routes that
+  need the agent, mailbox and browser services (fakes in the HTTP test). The control-pipe reader of a server on this
+  computer (`readCommands`, application-services.ts) is covered by its mechanism (the reader and the commands), not
+  end to end.
 - Revision conflicts: the stores that decide them (agent memory, CRM, access stores) belong to the DB stream; the team
   codecs only carry `revision`.

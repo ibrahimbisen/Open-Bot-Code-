@@ -313,11 +313,53 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   | hidden 30 s | 1040 | 164 | 672 | 178 | 5 | 5 |
   | shown again 30 s | 1036 | 159 | 672 | 179 | 5 | 5 |
 
-  Hidden and shown again are the same, so the small fall from the first row is the app settling, not the hide.
-  Frames drawn while hidden: 0. First frame after the tab is shown: 9-14 ms (three runs), so the board is back at
-  once. velmd stays at 5 MiB (debug build) through the run.
+  Hidden and shown again are the same, so the small fall from the first row is the app settling, not the hide. A
+  second run (23:22): 1205 / 1169 / 1156 (GPU 172 / 167 / 157), the same picture. Frames drawn while hidden: 0.
+  First frame after the tab is shown: 9-19 ms (four runs), so the board is back at once. velmd stays at 5 MiB
+  (debug build) through each run.
 - So hiding saves CPU but no memory now. The memory has to be released by Velm: asked in Velm's
   `docs/embed/coordination.md` (REV-VOBC -> VA, 2026-12-09 23:10, OPEN): on `{visible:false}`, after a short grace, drop
   the MSAA target and shrink the canvas surface (the swap-chain IOSurfaces perf-ram.md counts), and rebuild both on
   `{visible:true}` before the first frame. OBC's driver measures it again as soon as that lands.
 
+
+## The Velm tab in the Tauri shell (REV-VOBC, 2026-12-10, the manager's task)
+- WebGPU: yes, in the shell's WKWebView on this Mac, with no setting or entitlement. In the Velm page
+  (`tauri://localhost`, a secure context): `navigator.gpu`, an adapter (vendor `apple`) and a device; a real board
+  draws on its WebGPU canvas (about 160 to 260 frames in the first second, a snapshot of 12 notes).
+- How it is wired (no Node): `crates/velm-host` runs velmd inside the shell (CORE3: start, stop, single instance,
+  quit). In mock mode the main window takes the real `velm` preload group and the real `onOpenSettings` into the
+  mock (`crates/tauri-shell/web/src/velm-group.ts`, when `velm:status` is not `disabled`); `?mode=app` uses the real
+  preload anyway. The token reaches only the page (`velm:connect-info`, main window only), then only `postMessage`.
+- CSP: Tauri sends no CSP header (`"csp": null`), so the staged Velm pages now carry the Electron header's policy
+  as their `<meta>` (`VELM_PAGE_POLICY` in `velm-stage.ts`, written by `scripts/stage-velm-web.ts` into every staged
+  page, without `frame-ancestors`, which a meta tag cannot carry). Checked in the shell: a fetch to
+  `https://example.com` from the Velm page is refused (`connect-src`), velmd on loopback answers 200.
+- Exports: `velm:save-file` through the shell's save panel (`velm_save.rs`). In the test mode the panel never shows:
+  `test_input::save_answer` writes into `CODEBOT_SHELL_TEST_SAVE_DIR` (or cancels).
+- Test commands (render test mode only, `crates/tauri-shell/src/test_input.rs`): `shell_test_input` (trusted AppKit
+  keys and mouse into the web view: `performKeyEquivalent:` for ⌘ keys, so an unhandled ⌘ key reaches the menu as
+  in real use), `shell_test_menu` (SHELL-FEAT's real Settings… item, for the calling window, as Electron's test passes
+  the window to `item.click`), `shell_test_processes` (the web view's WebContent, GPU and Networking pids, for the
+  memory numbers; WebKit's services are children of launchd and their "responsible" process is the terminal app),
+  `shell_test_window` (native full screen and focus of the calling window; the page may not ask any more).
+- E2E: `~/Developer/heavy-lock.sh e2e/velm/run.sh --tauri <absolute out folder>` (`SKIP_BUILD=1` to reuse the
+  shell; `RUNS=2` for two runs). It builds a shell with the identifier `dev.codebot.velm-qa` and the staged bundle
+  (`e2e/velm/build-tauri.sh`), then `e2e/velm/tauri-app.ts` drives it through `e2e/velm/tauri-page.js` (a page agent
+  that long-polls the driver on loopback). Windows stay at alpha 0 and click-through; a watchdog kills the shell if
+  a window of it is ever visible, full screen or in front; `requestFullscreen` is refused or faked in the page.
+  24 checks: the 16 of the Electron run (click calibration, 7a ×2, deep link, memory and the hidden-tab pause, 7e
+  ⌘K / ⌘, / app menu, the frame, 7b ⇧⌘P / exitFullscreen / hide while presenting, 7c ×4, safety, page errors) plus
+  WebGPU, theme following, PNG and SVG export, CSP, single instance, and ⌘Q (the page pushes an edit made just
+  before, velmd stops in order, `runtime.json` is gone, no process is left, the board on disk has the edit).
+- Last run 2026-12-10 01:02 and 01:04, two in a row: 24/24 and 24/24 (`.codebot-build/velm-tauri/final3`).
+- Memory (velm-qa shell, debug build, a board of 13 items, median of 3): 492 to 517 MiB with the tab shown
+  (WebContent about 370, GPU about 47, Networking 6, shell about 65, velmd 5 to 24), 425 to 471 MiB after 30 s
+  hidden (0 frames while hidden), the first frame about 20 ms after showing again.
+- Found and fixed (integration-health.md): ⌘Q, Dock quit and log out skipped the ordered Velm stop (CORE3:
+  `applicationShouldTerminate:`, `quit.rs`; SHELL-FEAT: its own Quit item); in mock mode the app's appearance setting
+  never changed the theme, because the start-up and the playground used two mocks (`web/src/mock-handover.ts`,
+  agreed with CORE3).
+- Not covered by the e2e: real native full screen for a presentation (a test may not move the user's screen to a new
+  Space; the page's request is refused or faked, and the shell's window is checked never to be in full screen), and
+  `?mode=app` (the e2e drives the default mock mode, which the shell starts).

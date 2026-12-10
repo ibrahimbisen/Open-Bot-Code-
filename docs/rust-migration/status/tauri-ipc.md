@@ -1,0 +1,1256 @@
+# Tauri IPC coverage (owner: CORE3)
+
+Goal (manager, 2026-12-09): the Tauri app runs the whole agent service with no Node. The unmodified renderer works
+against Tauri through one shim that implements the preload API (`window.codebot`) on Tauri `invoke` and `listen`, with
+the same types. This file lists every channel of the renderer and tells which part of Tauri answers it.
+
+The part between the two `generated` marks comes from a script. Do not edit it by hand. To make it current, run this
+command from the repository root:
+
+```sh
+bun crates/tauri-shell/tools/ipc-coverage.ts --write    # --check: exit 1 when the file is not current
+```
+
+The script reads `packages/contracts/src/ipc-endpoints.ts` (all channels), the Electron handler files
+(`Pick<IpcGroupHandlers, ...>` in `src/main`), the event senders (`IPC_ENDPOINTS.<group>.<event>` in `src/main` and
+`src/backend`) and the Rust lists of the shell and the core (`ipc_invoke` in `crates/tauri-shell/src/main.rs`,
+`native.rs`, `routes.rs`, `overlays/mod.rs`, `RENDERER_METHODS` and `RENDERER_EVENTS` in
+`crates/core/src/domain_endpoints.rs`).
+
+## How Tauri answers a channel today
+
+1. The renderer calls `window.codebot.<group>.<name>(...)`. The preload (`src/preload/index.ts`) calls
+   `ipcRenderer.invoke(channel, ...)`. In the shell page, Vite replaces the `electron` module with
+   `crates/tauri-shell/web/src/electron-shim.ts`: `invoke` becomes the Tauri command `ipc_invoke`, and `on` listens to
+   the Tauri event `codebot://ipc` of this window only. `velm:save-file` goes to the command `velm_save_file` (the bytes
+   are a raw body).
+2. `ipc_invoke` tries these parts in this order (`dispatch` in `main.rs`): the shell's own channels
+   (`app:open-chat-window`, `app:get-chat-windows`, `app:get-info` from `app_info.rs`, `shell:take-pending-deep-links`),
+   SHELL-FEAT's `features::handles`, the overlay windows (only when `CODEBOT_TAURI_OVERLAYS` is on), `native.rs`,
+   `routes.rs`, and then the in-process core for the renderer allow-list (`RENDERER_METHODS`). The shell refuses all
+   other channels with the error "channel not implemented in the Rust shell: <channel>". It never guesses an answer.
+   In the test mode (`CODEBOT_SHELL_TEST=1`) each call writes one line to stderr (`ipc_log.rs`):
+   `[ipc-result] {"window","channel","outcome":"answered|not_implemented|failed","ms"}` (a failure also has
+   `message`; arguments and answers are never written). QA-E2E reads these lines for each run.
+3. Events: the core sends only the `RENDERER_EVENTS`, and the shell sends its own events. Both go to the app windows as
+   the Tauri event `codebot://ipc` with `{ channel, value }`.
+
+## Status values
+
+| Status | Meaning |
+| --- | --- |
+| TAURI | The Tauri shell answers the channel today (shell code or a core renderer method). The script reads this from the Rust source, thus this status is exact. |
+| TAURI-FLAG | The shell answers the channel only when `CODEBOT_TAURI_OVERLAYS` is on. |
+| PORT | Tauri does not answer the channel. Electron main answers it in TypeScript. The column "Rust today" of the group table tells how much of the group's logic Rust has already (`all`, `most`, `parts`, `none`). This column is an estimate for each group, from the adapters in `src/main/rust-bridge/` and the status files of the streams. |
+| SHELL-FEAT | Out of scope for this work (another agent): menus, tray, notifications, deep links, updater, single instance, shortcuts, dialogs, window state and login item. |
+
+Coverage is TAURI divided by all channels that are not SHELL-FEAT. The target is 100%.
+
+## Limits of the TAURI rows
+
+- Scoped channels (`scope` in the contract) carry a `serverId`. In Electron, a call for another server goes through
+  `remote-server-manager.ts` (group `servers`, PORT). The shell has no such client yet. Thus `ipc_invoke` checks the
+  server of every scoped core method like `parseAgentRequest` does, answers `local` only, and refuses every other
+  server (`crates/tauri-shell/src/contract.rs` `require_local_server`; for `explorer:*` with the Electron text "This
+  OpenBot Code version cannot show the files of a server."). Before this check, the Rust explorer answered a call for
+  another server from the local folders, because it does not read `serverId`.
+- Errors: a core error with `data.reference` reaches the renderer as Electron's `withReference` sends it
+  (`Error invoking remote method '<channel>': Error[ref:<reference>]: <message>`; `contract::rejection` and
+  `remoteMethodError` in the shim). A Rust handler that must keep an Electron reference sets `data.reference`.
+- `velm:*` answers only for the main window (the Velm tab).
+- `storage:get-machine-metrics` and `storage:get-machine-load` are in `routes.rs`; the other `storage:*` channels are
+  PORT.
+
+## Plan
+
+| Milestone | Work | State |
+| --- | --- | --- |
+| M1 | This inventory and the script. | done 2026-12-09 |
+| M2 | Run the Rust services in the Tauri shell and `codebot-core` with the start order, life cycle and stop order of Electron main (`application-services.ts`). | in progress: quit steps, system quit, app lock, web data, app preferences (see "M2 state") |
+| M3 | A shell page mode that runs the real renderer `App` on the real preload over `electron-shim.ts` (same types). | done 2026-12-10: `SPIKE_MODE=app` (see below) |
+| M4 | Move every PORT row to TAURI, group by group: a core renderer method with the same channel name, payload and result as the Electron handler, a test in Rust, the same channel through `CODEBOT_RUST_GROUPS` in Electron, and the QA-E2E scenarios on Tauri. | open |
+
+## The real renderer in Tauri (`SPIKE_MODE=app`)
+
+`SPIKE_MODE=app` (page `index.html?mode=app`; chat windows get the same mode) runs `src/preload/index.ts` over the shim
+and then the unmodified renderer entry `src/renderer/src/index.tsx`. There is no mock: every call goes to
+`ipc_invoke`.
+
+Run of 2026-12-10 00:05 (debug shell and page bundle built 00:04; test mode with rendering, empty
+`CODEBOT_USER_DATA`, `SPIKE_TRACE=1`): the page paints at 1.4 s; `window.codebot` has 128 members. The app frame
+renders (rail, agent list, search, backdrop). The agent list shows "Connecting…" and the server notice shows "needs
+your attention" with Retry, because the local server does not load. The page called 47 channels at start (`[ipc]`
+trace). Electron calls 64 at start (QA-E2E run `prov-4`); the rest follow after the local server loads. A SIGTERM
+ended the shell.
+
+The local server loads when these answer: `servers:list` (the local server entry: `withLocalHostSummary` with
+`host:get-status`), `auth:get-state`, and the local agent scope (`agent:get-runtime-snapshot`, then `agent:list`,
+`agent:get-status`, ...). The QA-E2E order of work is: boot, agent create and list, one turn, restart, explorer,
+tools, other providers, the rest (`e2e.md`).
+
+Run of 2026-12-10 00:57 (debug shell built 00:56, test mode with rendering, empty `CODEBOT_USER_DATA`,
+`CODEBOT_SHELL_TEST_DROP_WEB_DATA=1`): 47 channels called, 23 answered, 24 not implemented, 0 failed (`[ipc-result]`
+lines). Answered now: `app:get-info` and the 15 `app:*` preference channels of the core (see "M2 state"), besides the
+earlier ones. Not implemented, with what each one needs:
+
+| Channels | Electron source | What the port needs |
+| --- | --- | --- |
+| `servers:list` | `team-handlers.ts` (`withLocalHostSummary(remoteServers.list(), host.getStatus())`) | `RemoteServerManager` (store `remote-server-store.ts`, connection states, mute and notification levels) and `HostService.getStatus` |
+| `host:get-status` | `HostService.getStatus` | the host configuration and the remote screen capabilities |
+| `auth:get-state`, `auth:get-service-settings`, `auth:list-owner-transfers` | `CentralAuthManager` | the account store and its secrets |
+| `agent:get-runtime-snapshot` (then `agent:get-status`, `agent:list-models`, `agent:list`) | `AgentService` | S6: the Rust runtime service (`agent-runtime-plan.md` step 9) and the agent store (p4-db) |
+| `projects:list`, `projects:get`, `projects:list-activity` | `project-handlers.ts` | the `ProjectStore` glue over `db:projects.*` |
+| `custom-agents:list`, `custom-providers:list` | `custom-agent-handlers.ts`, `custom-provider-handlers.ts` | real-path methods in `codebot-services` |
+| `provider-runtimes:get-status` | `provider-runtime-manager.ts` | providers |
+| `password-managers:list`, `github-connector:status`, `onepassword-connector:status`, `bitwarden-connector:status` | connector services | `codebot-services`, `codebot-catalog` |
+| `app:get-appearance-preference`, `app:get-approval-automation` | `appearance-service.ts`, `approval-automation-store.ts` | the theme palette files; the agent ids of the agent store |
+| `remote-desktop:list` | `RemoteDesktopManager` | remote (`CODEBOT_RUST_REMOTE` stays off) |
+| `browser:set-visible`, `browser:picture-in-picture-close` | `browser-handlers.ts` | the browser view in the shell |
+| `dynamic-island:get-preference`, `dynamic-island:get-built-in-display-geometry`, `agent-dock:publish-presentation` | island and dock handlers | answered by `overlays/` only when `CODEBOT_TAURI_OVERLAYS` is on; Electron answers them always |
+
+The renderer shows the local server only after `servers:list` answers (`WorkspaceShell.tsx`: `blocked:
+serversLoadFailed()`) and the local scope has read `agent:get-status`, `agent:list-models` and `agent:list`
+(`server-scope.tsx` `readWorkspace`). So the boot needs S6 (the agent service) and the providers' status in Rust.
+
+## M2 state (2026-12-10)
+
+Done in the shell and the core, each with tests and a real run of the debug shell (test mode):
+- Quit steps (`quit.rs`): every quit request runs SHELL-FEAT's `lifecycle::on_exit_requested`, then the Velm stop
+  (`velm::ExitGate`, `Core::stop_velm(flush)`), then (test mode only) the drop of the web data. While the steps run,
+  every new exit request answers Later. On macOS the system quit (Dock, log out, shut down, the Apple Event `quit`)
+  runs the same steps through `applicationShouldTerminate:` (REV-VOBC (6) in `integration-health.md`).
+- App lock (REV-MIG): `migration/app.lock` is held from the start until the process ends; a second app is refused.
+- Web data (test mode only, `web_data.rs`): each data folder gets its own WebKit data store (macOS 14+ and WebView2:
+  `profile_identifier`, a UUID v5 of the folder path; Linux: `data_directory` `tauri-web-data` in the data folder;
+  older macOS: `incognito`). Electron keeps its web data in the data folder too, so two runs on two folders never
+  share `localStorage`. With `CODEBOT_SHELL_TEST_DROP_WEB_DATA=1` the quit removes the store after the windows are
+  closed. Checked: launches on one folder see the data of the earlier ones; QA-E2E runs remove the store, quit in 106
+  to 114 ms, exit code 0. Outside the test mode the shell keeps WebKit's default store (open point for D6).
+- App preferences (`crates/core/src/app_prefs.rs`, registered when the core has the data folder,
+  `ServicesConfig::with_user_data`): the 15 channels `app:get|set-busy-message-mode`, `app:get-agent-defaults`,
+  `app:get-agent-memory-limit`, `app:get|set-remote-session-reuse`, `app:get|set-language-preference`,
+  `app:get|set-logo-color-preference`, `app:get|set-interface-size-preference`,
+  `app:get|set-external-link-preference`, `app:get-setup-state`, `app:report-renderer-timing`. Same files, `version`
+  fields, defaults, damaged-file rules, error texts and events (`app:language-preference`,
+  `app:logo-color-preference`, `app:interface-size-preference`) as Electron. A new interface size zooms the main and
+  chat windows, and a new window opens at the saved size (`shell::apply_interface_size`). Checked in a real run: the
+  saved language is read, a wrong language is refused with Electron's text, the size 125 zooms the page (1200 to 960
+  CSS pixels) and the files have `{"version":1,...}`.
+- `app:get-info` (`app_info.rs`): name, version (from `package.json`: `tauri.conf.json` `version` is
+  `../../package.json`), Node's platform name, variant, software rendering (Linux), the hour cycle of macOS
+  (`AppleICUForce24HourTime`, `AppleICUForce12HourTime`) and `dynamicIslandUnavailable`. `aboveAppsSupport` (Linux)
+  is not ported yet (ISLAND-DOCK).
+
+Not done yet in M2: the main database is not opened in the Tauri app mode (no `db:init` caller), and the services
+that the TypeScript app starts behind its flags (messaging loop, WhatsApp, routine scheduler, team host) have no
+caller in the Tauri app because their TypeScript owners (agent service, host service) are not ported.
+
+<!-- generated by crates/tauri-shell/tools/ipc-coverage.ts: start -->
+Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scoped to a server), in 71 groups, and 4 channels outside it.
+
+| Status | Channels |
+| --- | --- |
+| TAURI | 53 |
+| TAURI-FLAG | 33 |
+| PORT | 886 |
+| SHELL-FEAT | 31 |
+
+Coverage: 53 of 972 channels in scope (5.5%) are TAURI. With TAURI-FLAG: 86 (8.8%).
+
+### By group
+
+| Group | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `app` | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 23 | 0 | 17 | 5 | done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
+| `maintenance` | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 0 | 0 | 2 | 0 | zip of the data folder and the logs |
+| `providers` | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 0 | 0 | 27 | 0 | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
+| `providerRuntimes` | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 0 | 0 | 7 | 0 | `provider-runtime-manager.ts` (provider CLI downloads) |
+| `voice` | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 0 | 0 | 34 | 0 | speech models, transcription, live voice |
+| `dynamicIsland` | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 0 | 15 | 0 | 0 | the island window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions |
+| `browserDock` | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | none | 0 | 0 | 7 | 0 | `browser-dock-overlay.ts` |
+| `agentDock` | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 0 | 13 | 0 | 0 | the dock window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions |
+| `hiddenReload` | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell | none | 0 | 0 | 2 | 0 | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` |
+| `computerUse` | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 0 | 0 | 7 | 0 | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
+| `macAutomation` | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | none | 0 | 0 | 1 | 0 | Apple Events permission request |
+| `backgroundProcesses` | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 0 | 0 | 2 | 0 | `background-processes.ts` |
+| `leftover` | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `leftover-limits/leftover-service.ts` |
+| `slashCommands` | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 0 | 0 | 4 | 0 | the claude host lists Claude's commands and sessions |
+| `skills` | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 0 | 0 | 15 | 0 | the marketplace calls (`skill-marketplace-service.ts`) are TS |
+| `customProviders` | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 0 | 0 | 4 | 0 | `custom-provider-store.ts` |
+| `providerDetection` | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 5 | 0 | scan and model lists are Rust; the settings store is TS |
+| `localModelServers` | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
+| `acpRegistry` | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 0 | 0 | 6 | 0 | `acp-registry.ts` (search, install) |
+| `customAgents` | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 0 | 0 | 5 | 0 |  |
+| `providerAdmin` | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 0 | 0 | 45 | 0 | code login, credentials and provider instances are TS |
+| `messaging` | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 0 | 0 | 65 | 0 | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
+| `hostAdmin` | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 0 | 0 | 56 | 0 | about 20 host preference stores are TS |
+| `cloudSync` | 4 | 1 | 0 | `main/ipc/cloud-sync-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `cloud-sync-service.ts` |
+| `livePages` | 6 | 1 | 0 | `main/ipc/live-pages-handlers.ts` | shell (page windows) + core | none | 0 | 0 | 7 | 0 | `live-pages/*` |
+| `livePageShares` | 5 | 0 | 0 | `main/ipc/live-page-shares-handlers.ts` | core | none | 0 | 0 | 5 | 0 |  |
+| `githubConnector` | 14 | 1 | 7 | `main/ipc/github-connector-handlers.ts` | services (`connectors.*`) | parts | 0 | 0 | 15 | 0 | the connector store is Rust; the OAuth device flow is TS |
+| `bitwardenConnector` | 6 | 1 | 3 | `main/ipc/bitwarden-connector-handlers.ts` | services (`bw.*`) | most | 0 | 0 | 7 | 0 |  |
+| `passwordManagers` | 10 | 1 | 5 | `main/ipc/password-managers-handlers.ts` | catalog (`password.*`) | most | 0 | 0 | 11 | 0 | `password-managers-service.ts` composes them |
+| `vault` | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | services (`secretStorage.*`) + catalog | parts | 0 | 0 | 17 | 0 | the cipher is Rust; `vault-service.ts` and the CSV import are TS |
+| `onePasswordConnector` | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | catalog (`password.op*`) | parts | 0 | 0 | 12 | 0 | `onepassword-connector-service.ts` |
+| `routineFeed` | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 0 | 0 | 3 | 0 | `routine-feed-server.ts` |
+| `localServers` | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
+| `marketplaceAgents` | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 7 | 0 | `agent-marketplace-service.ts` (HTTP) is TS |
+| `agentTemplates` | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 6 | 1 | `agent-template-service.ts` publishes |
+| `auth` | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | none | 0 | 0 | 31 | 0 | account sign-in, central auth, mobile connect |
+| `update` | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 12 | SHELL-FEAT: updater |
+| `appUpdate` | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 | SHELL-FEAT: updater |
+| `notifications` | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 0 | 0 | 0 | 6 | SHELL-FEAT: notifications |
+| `agent` | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 0 | 0 | 92 | 0 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agentMemories` | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 0 | 0 | 7 | 0 |  |
+| `sharedTables` | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 0 | 0 | 2 | 0 |  |
+| `agentRoutines` | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 8 | 0 |  |
+| `channelMemories` | 5 | 0 | 5 | `main/ipc/channel-memory-handlers.ts` | db (`memory.*`) | parts | 0 | 0 | 5 | 0 |  |
+| `channelFolders` | 5 | 0 | 4 | `main/ipc/channel-folder-handlers.ts` | workspace + db | parts | 0 | 0 | 5 | 0 |  |
+| `channelRoutines` | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 6 | 0 |  |
+| `workflows` | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 0 | 0 | 32 | 0 | GitHub export and the workflow folders are TS |
+| `crm` | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 0 | 0 | 10 | 0 | `backend/crm` |
+| `projects` | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 0 | 0 | 27 | 0 |  |
+| `routineResults` | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 0 | 0 | 5 | 0 | `backend/routine-results` |
+| `agentAttachments` | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 0 | 0 | 14 | 0 | file previews and the remote attachment cache are TS |
+| `agentFolders` | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | parts | 0 | 0 | 8 | 0 | the core reads the agent folders from `codebot.db` (`app_config.rs`); choose and add are TS |
+| `agentInstructions` | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 0 | 0 | 3 | 0 |  |
+| `attachmentImports` | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 0 | 0 | 2 | 0 |  |
+| `browser` | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | most | 0 | 5 | 32 | 0 | the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`) |
+| `browserInput` | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | most | 0 | 0 | 2 | 0 |  |
+| `servers` | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 0 | 0 | 35 | 1 | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
+| `agentAdmin` | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 0 | 0 | 41 | 0 |  |
+| `mcpServers` | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 0 | 0 | 19 | 0 | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
+| `storage` | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 2 | 0 | 10 | 0 | `storage-usage.ts` and the machine alerts are TS |
+| `agentImport` | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 0 | 0 | 9 | 0 | `agent-import-service.ts`, Hermes import |
+| `instanceTransfer` | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 | `instance-transfer-service.ts` |
+| `plugins` | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
+| `marketplace` | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
+| `host` | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 0 | 0 | 22 | 0 | `host-service.ts` |
+| `events` | 11 | 0 | 11 | `main/ipc/events-handlers.ts` | workflows (webhooks) | parts | 0 | 0 | 11 | 0 | `host-events-api.ts` |
+| `remoteDesktop` | 7 | 1 | 0 | `main/ipc/team-handlers.ts` | remote | most | 0 | 0 | 8 | 0 | `CODEBOT_RUST_REMOTE` stays off by decision |
+| `explorer` | 15 | 1 | 15 | `main/ipc/explorer-handlers.ts` | workspace | all | 16 | 0 | 0 | 0 |  |
+| `replies` | 5 | 0 | 5 | `main/ipc/reply-handlers.ts` | core (preference files) | none | 0 | 0 | 5 | 0 |  |
+| `velm` | 9 | 3 | 0 | `main/ipc/velm-handlers.ts` | velm-host | all | 12 | 0 | 0 | 0 |  |
+| `hostBorrow` | 6 | 0 | 6 | `main/ipc/host-borrow-handlers.ts` | core | none | 0 | 0 | 6 | 0 | `host-borrow-service.ts` |
+
+### Channels outside `IPC_ENDPOINTS`
+
+| Channel | Kind | Electron | Status | Note |
+| --- | --- | --- | --- | --- |
+| `codebot-live-page:seed` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload (`src/preload/live-page.ts`) |
+| `codebot-live-page:link` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload |
+| `codebot-live-page:message` | send | `main/live-pages/live-page-host.ts` | PORT | live page preload |
+| `codebot-team-webrtc-port` | MessagePort | `main/team-webrtc-bridge.ts` | PORT | hidden WebRTC window of the team connections (`src/preload/team-webrtc.ts`) |
+
+Shell-only channels (the shell page calls them; Electron has no such channel):
+
+`spike:ping`, `spike:emit`, `shell:dialog.open`, `shell:dialog.save`, `shell:dialog.message`, `shell:overlays-state`, `shell:overlays-context-menu`, `shell:overlays-report`, `shell:overlays-test-eval`, `shell:overlays-reclaim`.
+
+### Every channel
+
+| Channel | Kind | Group.name | Scoped | Electron | Answered in Tauri by | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `app:get-info` | request | `app.getAppInfo` |  | `main/ipc/app-handlers.ts` | shell `app_info.rs` | TAURI |
+| `app:get-setup-state` | request | `app.getSetupState` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:save-setup` | request | `app.saveSetup` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:setup-state` | event | `app.setupState` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:report-renderer-timing` | request | `app.reportRendererTiming` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:get-approval-automation` | request | `app.getApprovalAutomation` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:approval-automation` | event | `app.approvalAutomation` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-busy-message-mode` | request | `app.getBusyMessageModePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:get-agent-defaults` | request | `app.getAgentDefaults` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:get-agent-memory-limit` | request | `app.getAgentMemoryLimitPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:agent-memory-limit` | event | `app.agentMemoryLimitPreference` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-remote-session-reuse` | request | `app.getRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-remote-session-reuse` | request | `app.setRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:get-remote-network-route` | request | `app.getRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:set-remote-network-route` | request | `app.setRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-behavior-preference` | request | `app.getAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
+| `app:set-behavior-preference` | request | `app.setAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
+| `app:get-language-preference` | request | `app.getAppLanguagePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-language-preference` | request | `app.setAppLanguagePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:language-preference` | event | `app.appLanguagePreference` |  | `main/index.ts` | core event | TAURI |
+| `app:get-logo-color-preference` | request | `app.getAppLogoColorPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-logo-color-preference` | request | `app.setAppLogoColorPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:logo-color-preference` | event | `app.appLogoColorPreference` |  | `main/index.ts` | core event | TAURI |
+| `app:get-appearance-preference` | request | `app.getAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:set-appearance-preference` | request | `app.setAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:appearance-preference` | event | `app.appAppearancePreference` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:list-installed-fonts` | request | `app.listInstalledFonts` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-interface-size-preference` | request | `app.getAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-interface-size-preference` | request | `app.setAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:interface-size-preference` | event | `app.appInterfaceSizePreference` |  | `main/index.ts` | core event | TAURI |
+| `app:open-settings` | event | `app.openSettings` |  | `main/main-window.ts` | shell event | SHELL-FEAT (menus) |
+| `app:open-update-settings` | event | `app.openUpdateSettings` |  | `main/main-window.ts` | shell event | SHELL-FEAT (menus, updater) |
+| `app:open-external` | request | `app.openExternal` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-sent-message-stats` | request | `app.getSentMessageStats` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:open-url` | request | `app.openUrl` |  | `main/ipc/app-handlers.ts` | shell `native.rs` | TAURI |
+| `app:open-html-in-browser` | request | `app.openHtmlInBrowser` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-external-link-preference` | request | `app.getExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-external-link-preference` | request | `app.setExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:list-external-link-browsers` | request | `app.listExternalLinkBrowsers` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:choose-external-link-app` | request | `app.chooseExternalLinkApp` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:external-link-fallback` | event | `app.externalLinkFallback` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:open-chat-window` | request | `app.openChatWindow` |  | `main/ipc/app-handlers.ts` | shell `ipc_invoke` | TAURI |
+| `app:get-chat-windows` | request | `app.getChatWindows` |  | `main/ipc/app-handlers.ts` | shell `ipc_invoke` | TAURI |
+| `app:chat-windows` | event | `app.chatWindows` |  | `main/main-window.ts` | shell event | TAURI |
+| `app:quit-shortcut-hint` | event | `app.quitShortcutHint` |  | `main/main-window.ts` | shell event | SHELL-FEAT (shortcuts) |
+| `maintenance:export-data` | request | `maintenance.exportData` |  | `main/ipc/app-handlers.ts` | - (target: core (export) + shell (save dialog)) | PORT |
+| `maintenance:export-diagnostics` | request | `maintenance.exportDiagnostics` |  | `main/ipc/app-handlers.ts` | - (target: core (export) + shell (save dialog)) | PORT |
+| `app:set-provider-on` | request | `providers.setProviderOn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:connect-provider` | request | `providers.connectProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:connect-provider-mainland-china` | request | `providers.connectProviderInMainlandChina` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:cancel-provider-sign-in` | request | `providers.cancelProviderSignIn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:refresh-agent-providers` | request | `providers.refreshAgentProviders` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:restart-provider` | request | `providers.restartProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:cancel-provider-restart` | request | `providers.cancelProviderRestart` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:choose-installed-cli` | request | `providers.chooseInstalledCli` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:update-provider-cli` | request | `providers.updateProviderCli` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:set-provider-api-key` | request | `providers.setProviderApiKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:clear-provider-api-key` | request | `providers.clearProviderApiKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:get-provider-api-key-state` | request | `providers.getProviderApiKeyState` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:start-provider-code-login` | request | `providers.startProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:cancel-provider-code-login` | request | `providers.cancelProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:connect-provider-account` | request | `providers.connectProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:connect-provider-account-key` | request | `providers.connectProviderAccountKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:cancel-provider-account-sign-in` | request | `providers.cancelProviderAccountSignIn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:rename-provider-account` | request | `providers.renameProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:remove-provider-account` | request | `providers.removeProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:set-provider-account-pool` | request | `providers.setProviderAccountPool` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:set-live-voice-account` | request | `providers.setLiveVoiceAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:sign-out-provider` | request | `providers.signOutProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:provider-usage-resets` | request | `providers.providerUsageResets` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:reset-provider-usage` | request | `providers.resetProviderUsage` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:get-opencode-server` | request | `providers.getOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:set-opencode-server` | request | `providers.setOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:check-opencode-server` | request | `providers.checkOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `provider-runtimes:get-status` | request | `providerRuntimes.getStatus` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:download` | request | `providerRuntimes.download` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:cancel` | request | `providerRuntimes.cancel` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:measure-download` | request | `providerRuntimes.measureDownload` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:remove-download` | request | `providerRuntimes.removeDownload` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:check-for-updates` | request | `providerRuntimes.checkForUpdates` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-runtimes:event` | event | `providerRuntimes.event` |  | `main/renderer-forwarders.ts` | - (target: providers) | PORT |
+| `voice:get-model-status` | request | `voice.getModelStatus` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:get-model-statuses` | request | `voice.getModelStatuses` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:prepare-model` | request | `voice.prepareModel` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:download-model` | request | `voice.downloadModel` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:cancel-model-download` | request | `voice.cancelModelDownload` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:remove-model` | request | `voice.removeModel` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:get-settings` | request | `voice.getSettings` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:set-settings` | request | `voice.setSettings` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:transcribe` | request | `voice.transcribe` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:set-api-key` | request | `voice.setApiKey` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:start-stream` | request | `voice.startStream` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:append-stream` | request | `voice.appendStream` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:finish-stream` | request | `voice.finishStream` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:cancel-stream` | request | `voice.cancelStream` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:model-status` | event | `voice.modelStatus` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
+| `voice:stream-transcript` | event | `voice.streamTranscript` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
+| `voice:get-speech-settings` | request | `voice.getSpeechSettings` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:set-speech-settings` | request | `voice.setSpeechSettings` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:get-speech-model-status` | request | `voice.getSpeechModelStatus` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:set-speech-api-key` | request | `voice.setSpeechApiKey` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:download-speech-model` | request | `voice.downloadSpeechModel` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:cancel-speech-model-download` | request | `voice.cancelSpeechModelDownload` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:remove-speech-model` | request | `voice.removeSpeechModel` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:speak` | request | `voice.speak` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:warm-speech` | request | `voice.warmSpeech` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:keep-recording` | request | `voice.keepRecording` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:speech-model-status` | event | `voice.speechModelStatus` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
+| `voice:get-server` | request | `voice.getServer` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:probe-server` | request | `voice.probeServer` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:set-server` | request | `voice.setServer` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:server-settings` | event | `voice.serverSettings` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
+| `voice:start-live` | request | `voice.startLive` | yes | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:stop-live` | request | `voice.stopLive` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
+| `voice:live-event` | event | `voice.liveEvent` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
+| `dynamic-island:get-preference` | request | `dynamicIsland.getPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:set-preference` | request | `dynamicIsland.setPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:publish-presentation` | request | `dynamicIsland.publishPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:get-presentation` | request | `dynamicIsland.getPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:presentation` | event | `dynamicIsland.presentation` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `dynamic-island:preference` | event | `dynamicIsland.preference` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `dynamic-island:geometry` | event | `dynamicIsland.geometry` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `dynamic-island:get-built-in-display-geometry` | request | `dynamicIsland.getBuiltInDisplayGeometry` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:perform-action` | request | `dynamicIsland.performAction` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:perform-haptic` | request | `dynamicIsland.performHaptic` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:action` | event | `dynamicIsland.action` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `dynamic-island:open-browser-takeover` | request | `dynamicIsland.openBrowserTakeover` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:set-interactive` | request | `dynamicIsland.setInteractive` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:set-input-region` | request | `dynamicIsland.setInputRegion` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `dynamic-island:set-xwayland` | request | `dynamicIsland.setXWayland` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `browser-dock:publish-presentation` | request | `browserDock.publishPresentation` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:get-presentation` | request | `browserDock.getPresentation` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:presentation` | event | `browserDock.presentation` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:perform-action` | request | `browserDock.performAction` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:action` | event | `browserDock.action` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:set-frame` | request | `browserDock.setFrame` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `browser-dock:shown` | event | `browserDock.shown` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
+| `agent-dock:publish-presentation` | request | `agentDock.publishPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:get-presentation` | request | `agentDock.getPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:presentation` | event | `agentDock.presentation` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `agent-dock:perform-action` | request | `agentDock.performAction` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:action` | event | `agentDock.action` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `agent-dock:set-interactive` | request | `agentDock.setInteractive` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:set-input-region` | request | `agentDock.setInputRegion` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:set-extent` | request | `agentDock.setExtent` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:set-xwayland` | request | `agentDock.setXWayland` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:close-chat` | event | `agentDock.closeChat` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `agent-dock:list-displays` | request | `agentDock.listDisplays` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:drag` | request | `agentDock.drag` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `agent-dock:moved` | event | `agentDock.moved` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | - (target: shell) | PORT |
+| `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | - (target: shell) | PORT |
+| `computer-use:get-state` | request | `computerUse.getState` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:start-permission-app-drag` | request | `computerUse.startPermissionAppDrag` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | - (target: remote + os) | PORT |
+| `mac-automation:request` | request | `macAutomation.request` |  | `main/ipc/mac-automation-handlers.ts` | - (target: os) | PORT |
+| `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | - (target: runtime) | PORT |
+| `background-processes:stop` | request | `backgroundProcesses.stop` | yes | `main/ipc/background-process-handlers.ts` | - (target: runtime) | PORT |
+| `leftover:overview` | request | `leftover.overview` | yes | `main/ipc/leftover-handlers.ts` | - (target: core) | PORT |
+| `leftover:save-settings` | request | `leftover.saveSettings` | yes | `main/ipc/leftover-handlers.ts` | - (target: core) | PORT |
+| `leftover:add-job` | request | `leftover.addJob` | yes | `main/ipc/leftover-handlers.ts` | - (target: core) | PORT |
+| `leftover:remove-job` | request | `leftover.removeJob` | yes | `main/ipc/leftover-handlers.ts` | - (target: core) | PORT |
+| `leftover:start-job` | request | `leftover.startJob` | yes | `main/ipc/leftover-handlers.ts` | - (target: core) | PORT |
+| `slash-commands:list` | request | `slashCommands.list` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
+| `slash-commands:list-sessions` | request | `slashCommands.listSessions` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
+| `slash-commands:resume-session` | request | `slashCommands.resumeSession` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
+| `slash-commands:changed` | event | `slashCommands.changed` |  | `main/renderer-forwarders.ts` | - (target: claude + providers) | PORT |
+| `skills:local-list` | request | `skills.localList` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:local-get` | request | `skills.localGet` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:local-create` | request | `skills.localCreate` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:local-revise` | request | `skills.localRevise` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:local-install` | request | `skills.localInstall` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:list` | request | `skills.list` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:get` | request | `skills.get` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:get-by-slug` | request | `skills.getBySlug` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:list-mine` | request | `skills.listMine` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:choose-package` | request | `skills.choosePackage` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:submit` | request | `skills.submit` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:list-installed` | request | `skills.listInstalled` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:install` | request | `skills.install` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:uninstall` | request | `skills.uninstall` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `skills:set-enabled` | request | `skills.setEnabled` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `custom-providers:list` | request | `customProviders.list` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
+| `custom-providers:save` | request | `customProviders.save` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
+| `custom-providers:delete` | request | `customProviders.delete` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
+| `custom-providers:update` | request | `customProviders.update` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
+| `provider-detection:scan-model-servers` | request | `providerDetection.scanModelServers` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `provider-detection:discover-models` | request | `providerDetection.discoverModels` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `provider-detection:get-settings` | request | `providerDetection.getSettings` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `provider-detection:set-settings` | request | `providerDetection.setSettings` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `provider-detection:scan-agents` | request | `providerDetection.scanAgents` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:list` | request | `localModelServers.list` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:refresh` | request | `localModelServers.refresh` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:watch` | request | `localModelServers.watch` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:test` | request | `localModelServers.test` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:scan-host` | request | `localModelServers.scanHost` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:save-settings` | request | `localModelServers.saveSettings` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:statuses` | event | `localModelServers.statuses` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `acp-registry:search` | request | `acpRegistry.search` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:installed` | request | `acpRegistry.installed` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:status` | request | `acpRegistry.status` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:install` | request | `acpRegistry.install` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:cancel` | request | `acpRegistry.cancel` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:remove` | request | `acpRegistry.remove` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `custom-agents:list` | request | `customAgents.list` | yes | `main/ipc/custom-agent-handlers.ts` | - (target: services (`agents.*`, secret stores)) | PORT |
+| `custom-agents:save` | request | `customAgents.save` | yes | `main/ipc/custom-agent-handlers.ts` | - (target: services (`agents.*`, secret stores)) | PORT |
+| `custom-agents:delete` | request | `customAgents.delete` | yes | `main/ipc/custom-agent-handlers.ts` | - (target: services (`agents.*`, secret stores)) | PORT |
+| `custom-agents:check` | request | `customAgents.check` |  | `main/ipc/custom-agent-handlers.ts` | - (target: services (`agents.*`, secret stores)) | PORT |
+| `custom-agents:usage` | request | `customAgents.usage` |  | `main/ipc/custom-agent-handlers.ts` | - (target: services (`agents.*`, secret stores)) | PORT |
+| `provider-admin:start-code-login` | request | `providerAdmin.startCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:submit-code-login` | request | `providerAdmin.submitCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-code-login` | request | `providerAdmin.cancelCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-host-sign-in` | request | `providerAdmin.startHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:host-sign-in-status` | request | `providerAdmin.hostSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-host-sign-in` | request | `providerAdmin.cancelHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:accounts` | request | `providerAdmin.accounts` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:account-usage` | request | `providerAdmin.accountUsage` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-account-sign-in` | request | `providerAdmin.startAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:account-sign-in-status` | request | `providerAdmin.accountSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-account-sign-in` | request | `providerAdmin.cancelAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:connect-account-key` | request | `providerAdmin.connectAccountKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-account-code-login` | request | `providerAdmin.startAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:submit-account-code-login` | request | `providerAdmin.submitAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:account-code-login-status` | request | `providerAdmin.accountCodeLoginStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-account-code-login` | request | `providerAdmin.cancelAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:host-default-provider` | request | `providerAdmin.hostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:set-host-default-provider` | request | `providerAdmin.setHostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:rename-account` | request | `providerAdmin.renameAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:remove-account` | request | `providerAdmin.removeAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:set-account-pool` | request | `providerAdmin.setAccountPool` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:set-live-voice-account` | request | `providerAdmin.setLiveVoiceAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:usage-resets` | request | `providerAdmin.usageResets` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:reset-usage` | request | `providerAdmin.resetUsage` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:sign-out` | request | `providerAdmin.signOut` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-relay-sign-in` | request | `providerAdmin.startRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-own-account-relay-sign-in` | request | `providerAdmin.startOwnAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-account-relay-sign-in` | request | `providerAdmin.startAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:relay-sign-in-status` | request | `providerAdmin.relaySignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:open-relay-sign-in` | request | `providerAdmin.openRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:paste-relay-sign-in` | request | `providerAdmin.pasteRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-relay-sign-in` | request | `providerAdmin.cancelRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:get-api-key-state` | request | `providerAdmin.getApiKeyState` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:set-api-key` | request | `providerAdmin.setApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:clear-api-key` | request | `providerAdmin.clearApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:get-runtimes` | request | `providerAdmin.getRuntimes` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:download-runtime` | request | `providerAdmin.downloadRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:cancel-runtime` | request | `providerAdmin.cancelRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:check-runtime-updates` | request | `providerAdmin.checkRuntimeUpdates` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:list-custom-providers` | request | `providerAdmin.listCustomProviders` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:save-custom-provider` | request | `providerAdmin.saveCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:update-custom-provider` | request | `providerAdmin.updateCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:delete-custom-provider` | request | `providerAdmin.deleteCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:provider-use` | request | `providerAdmin.providerUse` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:set-provider-use` | request | `providerAdmin.setProviderUse` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `messaging:get-slack-overview` | request | `messaging.getSlackOverview` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:connect-slack-workspace` | request | `messaging.connectSlackWorkspace` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:disconnect-slack-workspace` | request | `messaging.disconnectSlackWorkspace` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:reconnect-slack-workspace` | request | `messaging.reconnectSlackWorkspace` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-slack-enabled` | request | `messaging.setSlackEnabled` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:add-slack-orchestrator` | request | `messaging.addSlackOrchestrator` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-discord-overview` | request | `messaging.getDiscordOverview` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:connect-discord-guild` | request | `messaging.connectDiscordGuild` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:disconnect-discord-guild` | request | `messaging.disconnectDiscordGuild` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:reconnect-discord-guild` | request | `messaging.reconnectDiscordGuild` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-discord-enabled` | request | `messaging.setDiscordEnabled` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:add-discord-orchestrator` | request | `messaging.addDiscordOrchestrator` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-discord-access` | request | `messaging.getDiscordAccess` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:list-discord-roles` | request | `messaging.listDiscordRoles` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-discord-access` | request | `messaging.setDiscordAccess` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-telegram-overview` | request | `messaging.getTelegramOverview` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:connect-telegram-chat` | request | `messaging.connectTelegramChat` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:disconnect-telegram-chat` | request | `messaging.disconnectTelegramChat` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:reconnect-telegram-chat` | request | `messaging.reconnectTelegramChat` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-telegram-enabled` | request | `messaging.setTelegramEnabled` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:add-telegram-orchestrator` | request | `messaging.addTelegramOrchestrator` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-direct-mode` | request | `messaging.getDirectMode` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:probe-direct` | request | `messaging.probeDirect` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:connect-direct` | request | `messaging.connectDirect` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-whatsapp-overview` | request | `messaging.getWhatsAppOverview` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:start-whatsapp-link` | request | `messaging.startWhatsAppLink` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:get-whatsapp-link-state` | request | `messaging.getWhatsAppLinkState` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:cancel-whatsapp-link` | request | `messaging.cancelWhatsAppLink` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:disconnect-whatsapp-number` | request | `messaging.disconnectWhatsAppNumber` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:reconnect-whatsapp-number` | request | `messaging.reconnectWhatsAppNumber` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-whatsapp-enabled` | request | `messaging.setWhatsAppEnabled` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:add-whatsapp-orchestrator` | request | `messaging.addWhatsAppOrchestrator` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:list-whatsapp-groups` | request | `messaging.listWhatsAppGroups` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:add-whatsapp-sender` | request | `messaging.addWhatsAppSender` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:remove-whatsapp-sender` | request | `messaging.removeWhatsAppSender` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:answer-whatsapp-request` | request | `messaging.answerWhatsAppRequest` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-whatsapp-own-number` | request | `messaging.setWhatsAppOwnNumber` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-whatsapp-working-message` | request | `messaging.setWhatsAppWorkingMessage` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-whatsapp-status-reactions` | request | `messaging.setWhatsAppStatusReactions` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:set-whatsapp-sender-read-only` | request | `messaging.setWhatsAppSenderReadOnly` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-overview` | request | `messaging.hostOverview` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-connect` | request | `messaging.hostConnect` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-disconnect` | request | `messaging.hostDisconnect` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-reconnect` | request | `messaging.hostReconnect` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-enabled` | request | `messaging.hostSetEnabled` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-add-orchestrator` | request | `messaging.hostAddOrchestrator` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-get-discord-access` | request | `messaging.hostGetDiscordAccess` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-list-discord-roles` | request | `messaging.hostListDiscordRoles` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-discord-access` | request | `messaging.hostSetDiscordAccess` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-get-whatsapp-overview` | request | `messaging.hostGetWhatsAppOverview` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-start-whatsapp-link` | request | `messaging.hostStartWhatsAppLink` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-get-whatsapp-link-state` | request | `messaging.hostGetWhatsAppLinkState` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-cancel-whatsapp-link` | request | `messaging.hostCancelWhatsAppLink` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-disconnect-whatsapp-number` | request | `messaging.hostDisconnectWhatsAppNumber` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-reconnect-whatsapp-number` | request | `messaging.hostReconnectWhatsAppNumber` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-whatsapp-enabled` | request | `messaging.hostSetWhatsAppEnabled` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-add-whatsapp-orchestrator` | request | `messaging.hostAddWhatsAppOrchestrator` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-list-whatsapp-groups` | request | `messaging.hostListWhatsAppGroups` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-add-whatsapp-sender` | request | `messaging.hostAddWhatsAppSender` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-remove-whatsapp-sender` | request | `messaging.hostRemoveWhatsAppSender` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-answer-whatsapp-request` | request | `messaging.hostAnswerWhatsAppRequest` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-whatsapp-own-number` | request | `messaging.hostSetWhatsAppOwnNumber` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-whatsapp-working-message` | request | `messaging.hostSetWhatsAppWorkingMessage` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-whatsapp-status-reactions` | request | `messaging.hostSetWhatsAppStatusReactions` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `messaging:host-set-whatsapp-sender-read-only` | request | `messaging.hostSetWhatsAppSenderReadOnly` | yes | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
+| `host-admin:update-identity` | request | `hostAdmin.updateIdentity` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:rotate-host-key` | request | `hostAdmin.rotateHostKey` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:restart-host` | request | `hostAdmin.restartHost` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-release-status` | request | `hostAdmin.getReleaseStatus` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:check-release` | request | `hostAdmin.checkRelease` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-update-status` | request | `hostAdmin.getUpdateStatus` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:check-for-update` | request | `hostAdmin.checkForUpdate` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:start-update` | request | `hostAdmin.startUpdate` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:cancel-update` | request | `hostAdmin.cancelUpdate` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-update-settings` | request | `hostAdmin.setUpdateSettings` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-advanced-features` | request | `hostAdmin.getAdvancedFeatures` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-advanced-feature` | request | `hostAdmin.setAdvancedFeature` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-browser-switch` | request | `hostAdmin.getBrowserSwitch` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-browser-switch` | request | `hostAdmin.setBrowserSwitch` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-browser-tab-limit` | request | `hostAdmin.getBrowserTabLimit` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-browser-tab-limit` | request | `hostAdmin.setBrowserTabLimit` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-timezone` | request | `hostAdmin.getTimezone` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-timezone` | request | `hostAdmin.setTimezone` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-signal-home` | request | `hostAdmin.getSignalHome` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-signal-home` | request | `hostAdmin.setSignalHome` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-voice-model` | request | `hostAdmin.getVoiceModel` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:change-voice-model` | request | `hostAdmin.changeVoiceModel` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-turn-limits` | request | `hostAdmin.getTurnLimits` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-turn-limits` | request | `hostAdmin.setTurnLimits` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-personality` | request | `hostAdmin.getPersonality` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-personality` | request | `hostAdmin.setPersonality` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-agent-memory-limit` | request | `hostAdmin.getAgentMemoryLimit` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-agent-memory-limit` | request | `hostAdmin.setAgentMemoryLimit` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-memory-review` | request | `hostAdmin.getMemoryReview` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-memory-review` | request | `hostAdmin.setMemoryReview` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-skill-learning` | request | `hostAdmin.getSkillLearning` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-skill-learning` | request | `hostAdmin.setSkillLearning` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-browsing-memory` | request | `hostAdmin.getBrowsingMemory` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-browsing-memory` | request | `hostAdmin.setBrowsingMemory` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-machine-alerts` | request | `hostAdmin.getMachineAlerts` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-machine-alerts` | request | `hostAdmin.setMachineAlerts` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-prompt-cache-ttl` | request | `hostAdmin.getPromptCacheTtl` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-prompt-cache-ttl` | request | `hostAdmin.setPromptCacheTtl` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-cache-expiry-compaction` | request | `hostAdmin.getCacheExpiryCompaction` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-cache-expiry-compaction` | request | `hostAdmin.setCacheExpiryCompaction` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-claude-user-setup` | request | `hostAdmin.getClaudeUserSetup` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-claude-user-setup` | request | `hostAdmin.setClaudeUserSetup` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-claude-chrome` | request | `hostAdmin.getClaudeChrome` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-claude-chrome` | request | `hostAdmin.setClaudeChrome` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-claude-compact-window` | request | `hostAdmin.getClaudeCompactWindow` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-claude-compact-window` | request | `hostAdmin.setClaudeCompactWindow` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-provider-environment` | request | `hostAdmin.getProviderEnvironment` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-provider-environment` | request | `hostAdmin.setProviderEnvironment` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-provider-instance` | request | `hostAdmin.getProviderInstance` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-provider-instance` | request | `hostAdmin.setProviderInstance` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-model-visibility` | request | `hostAdmin.getModelVisibility` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-model-visibility` | request | `hostAdmin.setModelVisibility` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-model-name` | request | `hostAdmin.setModelName` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-agent-access` | request | `hostAdmin.getAgentAccess` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:set-agent-access` | request | `hostAdmin.setAgentAccess` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `host-admin:get-audit-log` | request | `hostAdmin.getAuditLog` | yes | `main/ipc/host-admin-handlers.ts` | - (target: team (`host.*`) + core (preference files)) | PORT |
+| `cloud-sync:status` | request | `cloudSync.status` |  | `main/ipc/cloud-sync-handlers.ts` | - (target: core) | PORT |
+| `cloud-sync:connect` | request | `cloudSync.connect` |  | `main/ipc/cloud-sync-handlers.ts` | - (target: core) | PORT |
+| `cloud-sync:cancel` | request | `cloudSync.cancel` |  | `main/ipc/cloud-sync-handlers.ts` | - (target: core) | PORT |
+| `cloud-sync:disconnect` | request | `cloudSync.disconnect` |  | `main/ipc/cloud-sync-handlers.ts` | - (target: core) | PORT |
+| `cloud-sync:changed` | event | `cloudSync.changed` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
+| `live-pages:list` | request | `livePages.list` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:preview` | request | `livePages.preview` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:open` | request | `livePages.open` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:close` | request | `livePages.close` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:reload` | request | `livePages.reload` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:place` | request | `livePages.place` |  | `main/ipc/live-pages-handlers.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-pages:changed` | event | `livePages.changed` |  | `main/renderer-forwarders.ts` | - (target: shell (page windows) + core) | PORT |
+| `live-page-shares:list` | request | `livePageShares.list` |  | `main/ipc/live-page-shares-handlers.ts` | - (target: core) | PORT |
+| `live-page-shares:people` | request | `livePageShares.people` |  | `main/ipc/live-page-shares-handlers.ts` | - (target: core) | PORT |
+| `live-page-shares:add` | request | `livePageShares.add` |  | `main/ipc/live-page-shares-handlers.ts` | - (target: core) | PORT |
+| `live-page-shares:change` | request | `livePageShares.change` |  | `main/ipc/live-page-shares-handlers.ts` | - (target: core) | PORT |
+| `live-page-shares:remove` | request | `livePageShares.remove` |  | `main/ipc/live-page-shares-handlers.ts` | - (target: core) | PORT |
+| `github-connector:status` | request | `githubConnector.status` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:connect` | request | `githubConnector.connect` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:cancel` | request | `githubConnector.cancel` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:disconnect` | request | `githubConnector.disconnect` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:repositories` | request | `githubConnector.repositories` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:open-verification` | request | `githubConnector.openVerification` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:open-install` | request | `githubConnector.openInstall` |  | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:changed` | event | `githubConnector.changed` |  | `main/renderer-forwarders.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-status` | request | `githubConnector.hostStatus` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-connect` | request | `githubConnector.hostConnect` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-cancel` | request | `githubConnector.hostCancel` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-disconnect` | request | `githubConnector.hostDisconnect` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-repositories` | request | `githubConnector.hostRepositories` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-open-verification` | request | `githubConnector.hostOpenVerification` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `github-connector:host-open-install` | request | `githubConnector.hostOpenInstall` | yes | `main/ipc/github-connector-handlers.ts` | - (target: services (`connectors.*`)) | PORT |
+| `bitwarden-connector:status` | request | `bitwardenConnector.status` |  | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:connect` | request | `bitwardenConnector.connect` |  | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:disconnect` | request | `bitwardenConnector.disconnect` |  | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:changed` | event | `bitwardenConnector.changed` |  | `main/renderer-forwarders.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:host-status` | request | `bitwardenConnector.hostStatus` | yes | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:host-connect` | request | `bitwardenConnector.hostConnect` | yes | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `bitwarden-connector:host-disconnect` | request | `bitwardenConnector.hostDisconnect` | yes | `main/ipc/bitwarden-connector-handlers.ts` | - (target: services (`bw.*`)) | PORT |
+| `password-managers:list` | request | `passwordManagers.list` |  | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:connect` | request | `passwordManagers.connect` |  | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:cancel` | request | `passwordManagers.cancel` |  | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:disconnect` | request | `passwordManagers.disconnect` |  | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:open-sign-in` | request | `passwordManagers.openSignIn` |  | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:changed` | event | `passwordManagers.changed` |  | `main/renderer-forwarders.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:host-list` | request | `passwordManagers.hostList` | yes | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:host-connect` | request | `passwordManagers.hostConnect` | yes | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:host-cancel` | request | `passwordManagers.hostCancel` | yes | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:host-disconnect` | request | `passwordManagers.hostDisconnect` | yes | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `password-managers:host-open-sign-in` | request | `passwordManagers.hostOpenSignIn` | yes | `main/ipc/password-managers-handlers.ts` | - (target: catalog (`password.*`)) | PORT |
+| `vault:list` | request | `vault.list` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:save` | request | `vault.save` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:delete` | request | `vault.delete` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:reveal` | request | `vault.reveal` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:copy` | request | `vault.copy` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:import-csv` | request | `vault.importCsv` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:reset` | request | `vault.reset` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:codes` | request | `vault.codes` |  | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:changed` | event | `vault.changed` |  | `main/renderer-forwarders.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-list` | request | `vault.hostList` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-save` | request | `vault.hostSave` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-delete` | request | `vault.hostDelete` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-reveal` | request | `vault.hostReveal` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-copy` | request | `vault.hostCopy` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-reset` | request | `vault.hostReset` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-codes` | request | `vault.hostCodes` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `vault:host-import-csv` | request | `vault.hostImportCsv` | yes | `main/ipc/vault-handlers.ts` | - (target: services (`secretStorage.*`) + catalog) | PORT |
+| `onepassword-connector:status` | request | `onePasswordConnector.status` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:check-setup` | request | `onePasswordConnector.checkSetup` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:install-cli` | request | `onePasswordConnector.installCli` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:open-app` | request | `onePasswordConnector.openApp` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:connect` | request | `onePasswordConnector.connect` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:connect-with-token` | request | `onePasswordConnector.connectWithToken` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:cancel` | request | `onePasswordConnector.cancel` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:disconnect` | request | `onePasswordConnector.disconnect` |  | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:changed` | event | `onePasswordConnector.changed` |  | `main/renderer-forwarders.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:host-status` | request | `onePasswordConnector.hostStatus` | yes | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:host-connect-with-token` | request | `onePasswordConnector.hostConnectWithToken` | yes | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `onepassword-connector:host-disconnect` | request | `onePasswordConnector.hostDisconnect` | yes | `main/ipc/onepassword-connector-handlers.ts` | - (target: catalog (`password.op*`)) | PORT |
+| `routine-feed:get` | request | `routineFeed.get` |  | `main/ipc/routine-feed-handlers.ts` | - (target: workflows) | PORT |
+| `routine-feed:create` | request | `routineFeed.create` |  | `main/ipc/routine-feed-handlers.ts` | - (target: workflows) | PORT |
+| `routine-feed:remove` | request | `routineFeed.remove` |  | `main/ipc/routine-feed-handlers.ts` | - (target: workflows) | PORT |
+| `local-servers:create` | request | `localServers.create` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
+| `local-servers:restart` | request | `localServers.restart` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
+| `local-servers:delete` | request | `localServers.delete` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
+| `marketplace-agents:list` | request | `marketplaceAgents.list` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:get` | request | `marketplaceAgents.get` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:get-listing` | request | `marketplaceAgents.getListing` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:list-mine` | request | `marketplaceAgents.listMine` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:preview` | request | `marketplaceAgents.preview` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:submit` | request | `marketplaceAgents.submit` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `marketplace-agents:install` | request | `marketplaceAgents.install` |  | `main/ipc/marketplace-agent-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:preview` | request | `agentTemplates.preview` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:publish` | request | `agentTemplates.publish` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:unpublish` | request | `agentTemplates.unpublish` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:get` | request | `agentTemplates.get` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:install` | request | `agentTemplates.install` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:take-pending-link` | request | `agentTemplates.takePendingLink` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:open-link` | event | `agentTemplates.openLink` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
+| `auth:get-state` | request | `auth.getState` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:retry` | request | `auth.retry` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:sign-in` | request | `auth.signIn` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:cancel-sign-in` | request | `auth.cancelSignIn` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:get-service-settings` | request | `auth.getServiceSettings` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:set-service-url` | request | `auth.setServiceUrl` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:update-name` | request | `auth.updateName` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:update-avatar` | request | `auth.updateAvatar` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:update-chat-color` | request | `auth.updateChatColor` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:create-mobile-connect` | request | `auth.createMobileConnect` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:cancel-mobile-connect` | request | `auth.cancelMobileConnect` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:get-mobile-connect-link` | request | `auth.getMobileConnectLink` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:create-mobile-connect-link` | request | `auth.createMobileConnectLink` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:revoke-mobile-connect-link` | request | `auth.revokeMobileConnectLink` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:list-mobile-connected-devices` | request | `auth.listMobileConnectedDevices` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:list-account-sessions` | request | `auth.listAccountSessions` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:revoke-account-session` | request | `auth.revokeAccountSession` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:revoke-mobile-connected-device` | request | `auth.revokeMobileConnectedDevice` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:logout` | request | `auth.logout` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:get` | request | `auth.getCompanySignIn` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:test` | request | `auth.testCompanySignIn` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:cancel-test` | request | `auth.cancelCompanySignInTest` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:set-enabled` | request | `auth.setCompanySignInEnabled` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:remove` | request | `auth.removeCompanySignIn` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:create-scim-token` | request | `auth.createCompanySignInScimToken` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:company-sign-in:revoke-scim-token` | request | `auth.revokeCompanySignInScimToken` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:list-owner-transfers` | request | `auth.listOwnerTransfers` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:accept-owner-transfer` | request | `auth.acceptOwnerTransfer` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:decline-owner-transfer` | request | `auth.declineOwnerTransfer` |  | `main/ipc/account-handlers.ts` | - (target: core + team) | PORT |
+| `auth:event` | event | `auth.event` |  | `main/index.ts`, `main/main-window.ts` | - (target: core + team) | PORT |
+| `auth:owner-transfers-changed` | event | `auth.ownerTransfersChanged` |  | `main/renderer-forwarders.ts` | - (target: core + team) | PORT |
+| `update:get-status` | request | `update.getStatus` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:check` | request | `update.check` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:download` | request | `update.download` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:install` | request | `update.install` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:get-preference` | request | `update.getPreference` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:set-preference` | request | `update.setPreference` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:cancel-scheduled-restart` | request | `update.cancelScheduledRestart` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:restart-when-idle` | request | `update.restartWhenIdle` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:cancel-idle-restart` | request | `update.cancelIdleRestart` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:restart-now` | request | `update.restartNow` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | SHELL-FEAT (updater) |
+| `update:event` | event | `update.event` |  | `main/renderer-forwarders.ts` | shell event | SHELL-FEAT (updater) |
+| `update:preference-event` | event | `update.preference` |  | `main/renderer-forwarders.ts` | shell event | SHELL-FEAT (updater) |
+| `app-update:get-feed` | request | `appUpdate.getFeed` |  | `main/ipc/app-update-handlers.ts` | - (target: shell `update.rs`) | SHELL-FEAT (updater) |
+| `app-update:set-feed-url` | request | `appUpdate.setFeedUrl` |  | `main/ipc/app-update-handlers.ts` | - (target: shell `update.rs`) | SHELL-FEAT (updater) |
+| `notifications:get-preference` | request | `notifications.getPreference` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | SHELL-FEAT (notifications) |
+| `notifications:set-preference` | request | `notifications.setPreference` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | SHELL-FEAT (notifications) |
+| `notifications:test` | request | `notifications.test` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | SHELL-FEAT (notifications) |
+| `notifications:open-settings` | request | `notifications.openSettings` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | SHELL-FEAT (notifications) |
+| `notifications:opened-event` | event | `notifications.opened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
+| `notifications:workflow-opened-event` | event | `notifications.workflowOpened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
+| `agent:get-status` | request | `agent.getStatus` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-runtime-snapshot` | request | `agent.getRuntimeSnapshot` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-analytics` | request | `agent.getAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `host:get-analytics` | request | `agent.getHostAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-usage` | request | `agent.getUsage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list` | request | `agent.listAgents` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:session-settings:read` | request | `agent.readAgentSessionSettings` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:session-settings:set` | request | `agent.setAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:session-settings:reset` | request | `agent.resetAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-installed-skills` | request | `agent.listInstalledSkills` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:list` | request | `agent.listChannels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:read` | request | `agent.readChannel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:command` | request | `agent.channelCommand` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:delete` | request | `agent.deleteChannel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:delete-message` | request | `agent.deleteChannelMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:set-image` | request | `agent.setChannelImage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:clear-context` | request | `agent.clearChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:delete-history` | request | `agent.deleteChannelHistory` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:compact-context` | request | `agent.compactChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:compact-availability` | request | `agent.channelCompactAvailability` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-sidebar-layout` | request | `agent.getSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:mutate-sidebar-layout` | request | `agent.mutateSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:sidebar-pins:get` | request | `agent.getSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:sidebar-pins:set` | request | `agent.setSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:sidebar-pins:seed` | request | `agent.seedSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:hidden:list` | request | `agent.listHiddenAgents` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:hidden:set` | request | `agent.setAgentHidden` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:notification-levels:list` | request | `agent.listAgentNotificationLevels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:notification-levels:set` | request | `agent.setAgentNotificationLevel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:generate-profile` | request | `agent.generateProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:save-profile` | request | `agent.saveProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:ask-side-question` | request | `agent.askSideQuestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:save-skill-suggestion` | request | `agent.saveSkillSuggestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:create` | request | `agent.createAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:duplicate` | request | `agent.duplicateAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:update` | request | `agent.updateAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:set-avatar` | request | `agent.setAvatar` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:delete` | request | `agent.deleteAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:read-conversation` | request | `agent.readConversation` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:read-conversation-page` | request | `agent.readConversationPage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:search-conversation-messages` | request | `agent.searchConversationMessages` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:open-message-link` | request | `agent.openMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:paste-message-link` | request | `agent.pasteMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:cancel-message-link` | request | `agent.cancelMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:search-conversation-files` | request | `agent.searchConversationFiles` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-conversation-reads` | request | `agent.listConversationReads` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:mark-conversation-read` | request | `agent.markConversationRead` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:mark-conversation-unread` | request | `agent.markConversationUnread` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:send-message` | request | `agent.sendMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:set-message-reaction` | request | `agent.setMessageReaction` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:delete-conversation-message` | request | `agent.deleteConversationMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:withdraw-feedback` | request | `agent.withdrawFeedback` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-queue` | request | `agent.listQueue` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-active-queues` | request | `agent.listActiveQueues` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-waits` | request | `agent.listWaits` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:cancel-wait` | request | `agent.cancelWait` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-pinned-messages` | request | `agent.listPinnedMessages` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:set-message-pinned` | request | `agent.setMessagePinned` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:list` | request | `agent.listTasks` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:list-archived` | request | `agent.listArchivedTasks` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:read` | request | `agent.readTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:read-page` | request | `agent.readTaskPage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:read-around` | request | `agent.readTaskAround` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:start` | request | `agent.startTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:run-queued-message` | request | `agent.runQueuedMessageAsTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:branch` | request | `agent.branchTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:stop` | request | `agent.stopTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:close` | request | `agent.closeTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:reopen` | request | `agent.reopenTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:rename` | request | `agent.renameTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:delete` | request | `agent.deleteTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:reads` | request | `agent.listTaskReads` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:mark-read` | request | `agent.markTaskRead` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:acknowledge-failed-turn` | request | `agent.acknowledgeFailedTurn` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:cancel-queued-message` | request | `agent.cancelQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:steer-queued-message` | request | `agent.steerQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:edit-queued-message` | request | `agent.editQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:update-queued-message` | request | `agent.updateQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:reorder-queue` | request | `agent.reorderQueue` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:interrupt` | request | `agent.interrupt` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:clear-context` | request | `agent.clearContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:delete-history` | request | `agent.deleteHistory` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:compact-context` | request | `agent.compactContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:compact-context` | request | `agent.compactTaskContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:respond-to-prompt` | request | `agent.respondToPrompt` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:respond-to-approval` | request | `agent.respondToApproval` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:read-pending-approval` | request | `agent.readPendingApproval` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-pending-prompts` | request | `agent.listPendingPrompts` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:respond-to-browser-secret` | request | `agent.respondToBrowserSecret` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:respond-to-browser-takeover` | request | `agent.respondToBrowserTakeover` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:event` | event | `agent.scopedEvent` |  | `main/renderer-forwarders.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-memory-selection` | request | `agentMemories.getMemorySelection` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:set-memory-inclusion` | request | `agentMemories.setMemoryInclusion` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:list-memories` | request | `agentMemories.listMemories` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:create-memory` | request | `agentMemories.createMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:update-memory` | request | `agentMemories.updateMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:delete-memory` | request | `agentMemories.deleteMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:clear-memories` | request | `agentMemories.clearMemories` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `shared:list-tables` | request | `sharedTables.listTables` | yes | `main/ipc/shared-table-handlers.ts` | - (target: db) | PORT |
+| `shared:delete-table` | request | `sharedTables.deleteTable` | yes | `main/ipc/shared-table-handlers.ts` | - (target: db) | PORT |
+| `agent:list-routines` | request | `agentRoutines.listRoutines` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:create-routine` | request | `agentRoutines.createRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:update-routine` | request | `agentRoutines.updateRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:delete-routine` | request | `agentRoutines.deleteRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:test-routine` | request | `agentRoutines.testRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:list-routine-runs` | request | `agentRoutines.listRoutineRuns` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:automation-run-command` | request | `agentRoutines.automationRunCommand` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:routine-calendar` | request | `agentRoutines.routineCalendar` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-memories:list` | request | `channelMemories.listChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-memories:create` | request | `channelMemories.createChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-memories:update` | request | `channelMemories.updateChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-memories:delete` | request | `channelMemories.deleteChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-memories:clear` | request | `channelMemories.clearChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-folders:list` | request | `channelFolders.listChannelFolders` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
+| `agent:channel-folders:choose` | request | `channelFolders.chooseChannelFolder` |  | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
+| `agent:channel-folders:add` | request | `channelFolders.addChannelFolder` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
+| `agent:channel-folders:remove` | request | `channelFolders.removeChannelFolder` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
+| `agent:channel-folders:browse` | request | `channelFolders.browseChannelFolders` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
+| `agent:channel-routines:list` | request | `channelRoutines.listChannelRoutines` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-routines:create` | request | `channelRoutines.createChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-routines:update` | request | `channelRoutines.updateChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-routines:delete` | request | `channelRoutines.deleteChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-routines:test` | request | `channelRoutines.testChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `agent:channel-routines:runs` | request | `channelRoutines.listChannelRoutineRuns` | yes | `main/ipc/channel-routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
+| `workflows:list` | request | `workflows.list` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:get` | request | `workflows.get` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:create` | request | `workflows.create` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:rename` | request | `workflows.rename` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:setPaused` | request | `workflows.setPaused` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:export-file` | request | `workflows.exportFile` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:delete` | request | `workflows.delete` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:save-graph` | request | `workflows.saveGraph` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:versions` | request | `workflows.versions` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:version-graph` | request | `workflows.versionGraph` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:restore-version` | request | `workflows.restoreVersion` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:start-run` | request | `workflows.startRun` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:run-step` | request | `workflows.runStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:stop-step` | request | `workflows.stopStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:stop-run` | request | `workflows.stopRun` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:retry-step` | request | `workflows.retryStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:decide` | request | `workflows.decide` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:runs` | request | `workflows.runs` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:run` | request | `workflows.run` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:step-settings` | request | `workflows.stepSettings` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:rotate-webhook-secret` | request | `workflows.rotateWebhookSecret` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:github-catalog` | request | `workflows.githubCatalog` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:github-options` | request | `workflows.githubOptions` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:github-history` | request | `workflows.githubHistory` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:github-run-last-event` | request | `workflows.githubRunLastEvent` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:keep-picture` | request | `workflows.keepPicture` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:media-providers` | request | `workflows.mediaProviders` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:media-credits` | request | `workflows.mediaCredits` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:media-catalog` | request | `workflows.mediaCatalog` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:media-price` | request | `workflows.mediaPrice` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:folders` | request | `workflows.folders` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:folder-action` | request | `workflows.folderAction` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `crm:overview` | request | `crm.overview` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:customers` | request | `crm.customers` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:payments` | request | `crm.payments` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:activity` | request | `crm.activity` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:apply` | request | `crm.apply` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:source-connect` | request | `crm.sourceConnect` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:source-disconnect` | request | `crm.sourceDisconnect` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:source-sync` | request | `crm.sourceSync` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:settings` | request | `crm.settings` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:set-settings` | request | `crm.setSettings` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `projects:list` | request | `projects.list` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:get` | request | `projects.get` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:create` | request | `projects.create` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:update` | request | `projects.update` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:set-provider-use` | request | `projects.setProviderUse` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:archive` | request | `projects.archive` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:restore` | request | `projects.restore` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:delete` | request | `projects.delete` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:choose-folder` | request | `projects.chooseFolder` |  | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:add-folder` | request | `projects.addFolder` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:remove-folder` | request | `projects.removeFolder` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:create-agent` | request | `projects.createAgent` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:update-agent` | request | `projects.updateAgent` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:add-agent` | request | `projects.addAgent` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:set-agent-workspace` | request | `projects.setAgentWorkspace` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:remove-agent` | request | `projects.removeAgent` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:list-chats` | request | `projects.listChats` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:get-chat` | request | `projects.getChat` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:search-chats` | request | `projects.searchChats` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:start-chat` | request | `projects.startChat` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:set-chat-archived` | request | `projects.setChatArchived` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:set-chat-pinned` | request | `projects.setChatPinned` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:set-chat-runtime` | request | `projects.setChatRuntime` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:list-activity` | request | `projects.listActivity` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:changed` | event | `projects.changed` |  | `main/renderer-forwarders.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:chats-changed` | event | `projects.chatsChanged` |  | `main/renderer-forwarders.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `projects:activity-changed` | event | `projects.activityChanged` |  | `main/renderer-forwarders.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
+| `routine-results:options` | request | `routineResults.options` | yes | `main/ipc/routine-result-handlers.ts` | - (target: workflows) | PORT |
+| `routine-results:destination` | request | `routineResults.destination` | yes | `main/ipc/routine-result-handlers.ts` | - (target: workflows) | PORT |
+| `routine-results:set-destination` | request | `routineResults.setDestination` | yes | `main/ipc/routine-result-handlers.ts` | - (target: workflows) | PORT |
+| `routine-results:deliveries` | request | `routineResults.deliveries` |  | `main/ipc/routine-result-handlers.ts` | - (target: workflows) | PORT |
+| `routine-results:resend` | request | `routineResults.resend` |  | `main/ipc/routine-result-handlers.ts` | - (target: workflows) | PORT |
+| `agent:import-attachment-data` | request | `agentAttachments.importAttachmentData` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:choose-attachments` | request | `agentAttachments.chooseAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:discard-draft-attachment` | request | `agentAttachments.discardDraftAttachment` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:download-attachments` | request | `agentAttachments.downloadAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:open-attachment` | request | `agentAttachments.openAttachment` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:stop-attachment-download` | request | `agentAttachments.stopAttachmentDownload` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:attachment-download` | event | `agentAttachments.attachmentDownload` |  | `main/renderer-forwarders.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:open-shared-file` | request | `agentAttachments.openSharedFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:open-workspace-file` | request | `agentAttachments.openWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:preview-shared-file` | request | `agentAttachments.previewSharedFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:preview-workspace-file` | request | `agentAttachments.previewWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:release-file-preview` | request | `agentAttachments.releaseFilePreview` |  | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:add-preview-page` | request | `agentAttachments.addPreviewPage` |  | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:list-workspace-directory` | request | `agentAttachments.listWorkspaceDirectory` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:folders:list` | request | `agentFolders.listAgentFolders` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:choose` | request | `agentFolders.chooseAgentFolder` |  | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:add` | request | `agentFolders.addAgentFolder` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:remove` | request | `agentFolders.removeAgentFolder` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:exclusions:choose` | request | `agentFolders.chooseAgentExclusion` |  | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:exclusions:add` | request | `agentFolders.addAgentExclusion` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:exclusions:remove` | request | `agentFolders.removeAgentExclusion` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:folders:browse` | request | `agentFolders.browseAgentFolders` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
+| `agent:instructions:read` | request | `agentInstructions.readAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
+| `agent:instructions:save` | request | `agentInstructions.saveAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
+| `agent:instructions:reveal` | request | `agentInstructions.revealAgentInstructions` |  | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
+| `agent:import-attachments` | request | `attachmentImports.importAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: core) | PORT |
+| `agent:attachment-import-progress` | event | `attachmentImports.importProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
+| `browser:open` | request | `browser.open` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:activate` | request | `browser.activate` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:navigate` | request | `browser.navigate` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:reload` | request | `browser.reload` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:stop` | request | `browser.stop` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:close` | request | `browser.close` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:take-control` | request | `browser.takeControl` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:release-control` | request | `browser.releaseControl` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:answer-permission` | request | `browser.answerPermission` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:teach-start` | request | `browser.startTeach` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:teach-stop` | request | `browser.stopTeach` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:list-tabs` | request | `browser.listTabs` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:get-display-state` | request | `browser.getDisplayState` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:get-control-state` | request | `browser.getControlState` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:capture-preview` | request | `browser.capturePreview` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:set-visible` | request | `browser.setVisible` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:start-live-view` | request | `browser.startLiveView` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:stop-live-view` | request | `browser.stopLiveView` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:live-view-event` | event | `browser.liveViewEvent` |  | `main/application-services.ts` | - (target: browser) | PORT |
+| `browser:display-state-event` | event | `browser.displayState` |  | `main/renderer-forwarders.ts` | - (target: browser) | PORT |
+| `browser:picture-in-picture-open` | request | `browser.openPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `browser:picture-in-picture-close` | request | `browser.closePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `browser:picture-in-picture-dock` | request | `browser.dockPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `browser:picture-in-picture-hide` | request | `browser.hidePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
+| `browser:picture-in-picture-event` | event | `browser.pictureInPictureEvent` |  | `main/application-services.ts` | shell `overlays/` event | TAURI-FLAG |
+| `browser:window-open` | request | `browser.openWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-close` | request | `browser.closeWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-focus` | request | `browser.focusWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-dock` | request | `browser.dockWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-model-publish` | request | `browser.publishWindowModel` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-model-get` | request | `browser.getWindowModel` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-action` | request | `browser.sendWindowAction` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:window-model-event` | event | `browser.windowModel` |  | `main/application-services.ts` | - (target: browser) | PORT |
+| `browser:window-event` | event | `browser.windowEvent` |  | `main/application-services.ts` | - (target: browser) | PORT |
+| `browser:local-sign-in-open` | request | `browser.openLocalSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:local-sign-in-finish` | request | `browser.finishLocalSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:http-sign-in-answer` | request | `browser.answerHttpSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:send-live-view-input` | request | `browserInput.sendLiveViewInput` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:drop-live-view-files` | request | `browserInput.dropLiveViewFiles` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `servers:list` | request | `servers.list` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:select` | request | `servers.select` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:reorder` | request | `servers.reorder` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:set-muted` | request | `servers.setMuted` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:set-hidden` | request | `servers.setHidden` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:set-notification-level` | request | `servers.setNotificationLevel` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:join` | request | `servers.join` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:preview-invite` | request | `servers.previewInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:take-pending-invite` | request | `servers.takePendingInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:login` | request | `servers.login` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:retry-connection` | request | `servers.retryConnection` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:remove` | request | `servers.remove` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:get-presence` | request | `servers.getPresence` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:get-presence-for` | request | `servers.getPresenceFor` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:refresh-identity` | request | `servers.refreshIdentity` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:list-members` | request | `servers.listMembers` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:update-member` | request | `servers.updateMember` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:remove-member` | request | `servers.removeMember` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:list-invites` | request | `servers.listInvites` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:revoke-invite` | request | `servers.revokeInvite` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:create-invite` | request | `servers.createInvite` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:get-owner-transfer` | request | `servers.getOwnerTransfer` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:start-owner-transfer` | request | `servers.startOwnerTransfer` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:cancel-owner-transfer` | request | `servers.cancelOwnerTransfer` | yes | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:set-typing` | request | `servers.setTyping` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:presence` | event | `servers.scopedPresence` |  | `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
+| `servers:list-direct-threads` | request | `servers.listDirectThreads` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:read-direct-conversation` | request | `servers.readDirectConversation` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:read-direct-conversation-page` | request | `servers.readDirectConversationPage` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:send-direct-message` | request | `servers.sendDirectMessage` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:mark-direct-read` | request | `servers.markDirectRead` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:set-direct-typing` | request | `servers.setDirectTyping` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:direct-message` | event | `servers.scopedDirectMessage` |  | `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
+| `servers:direct-typing` | event | `servers.scopedDirectTyping` |  | `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
+| `servers:event` | event | `servers.event` |  | `main/main-window.ts`, `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
+| `servers:invite` | event | `servers.invite` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
+| `agent:admin:get-host-settings` | request | `agentAdmin.getAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-host-settings` | request | `agentAdmin.updateAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-backup-models` | request | `agentAdmin.getAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-backup-models` | request | `agentAdmin.updateAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-new-chat` | request | `agentAdmin.getAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-new-chat` | request | `agentAdmin.updateAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:preview-template` | request | `agentAdmin.previewAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:publish-template` | request | `agentAdmin.publishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:unpublish-template` | request | `agentAdmin.unpublishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-plan-card` | request | `agentAdmin.getAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-plan-card` | request | `agentAdmin.updateAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-builtin-memory` | request | `agentAdmin.getAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-builtin-memory` | request | `agentAdmin.updateAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-fast-mode` | request | `agentAdmin.getAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-fast-mode` | request | `agentAdmin.updateAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:list-browser-profiles` | request | `agentAdmin.listBrowserProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:create-browser-profile` | request | `agentAdmin.createBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:edit-browser-profile` | request | `agentAdmin.updateBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:clear-browser-data` | request | `agentAdmin.clearBrowserData` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:delete-browser-profile` | request | `agentAdmin.deleteBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-browser-profile` | request | `agentAdmin.getAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-browser-profile` | request | `agentAdmin.updateAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-agent-defaults` | request | `agentAdmin.getAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-agent-defaults` | request | `agentAdmin.updateAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:set-agent-default-choice` | request | `agentAdmin.setAgentDefaultChoice` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:list-browser-proxies` | request | `agentAdmin.listBrowserProxies` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:save-browser-proxy` | request | `agentAdmin.saveBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:delete-browser-proxy` | request | `agentAdmin.deleteBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:set-browser-profile-proxy` | request | `agentAdmin.setBrowserProfileProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-browser-computer-sharing` | request | `agentAdmin.getBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:set-browser-computer-sharing` | request | `agentAdmin.setBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:list-browser-tab-profiles` | request | `agentAdmin.listBrowserTabProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-settings` | request | `agentAdmin.getAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:update-settings` | request | `agentAdmin.updateAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:list-skills` | request | `agentAdmin.listAgentSkills` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:install-skill` | request | `agentAdmin.installAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:uninstall-skill` | request | `agentAdmin.uninstallAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:set-skill-enabled` | request | `agentAdmin.setAgentSkillEnabled` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:read-github-skills` | request | `agentAdmin.readGithubSkills` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:add-marketplace-agent` | request | `agentAdmin.addMarketplaceAgent` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:add-template-agent` | request | `agentAdmin.addTemplateAgent` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `servers:mcp:list` | request | `mcpServers.listMcpServers` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:save` | request | `mcpServers.saveMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:remove` | request | `mcpServers.removeMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:set-enabled` | request | `mcpServers.setMcpServerEnabled` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:test` | request | `mcpServers.testMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:sign-in` | request | `mcpServers.signInMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:sign-in-page` | request | `mcpServers.mcpSignInPage` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:sign-in-relay` | request | `mcpServers.mcpSignInRelay` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:open-sign-in-relay` | request | `mcpServers.openMcpSignInRelay` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:complete-sign-in-relay` | request | `mcpServers.completeMcpSignInRelay` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:cancel-sign-in` | request | `mcpServers.cancelMcpSignIn` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:copy-sign-in-link` | request | `mcpServers.copyMcpSignInLink` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:sign-out` | request | `mcpServers.signOutMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:list-sign-ins` | request | `mcpServers.listMcpSignIns` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:sign-in-app` | request | `mcpServers.mcpSignInApp` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:save-sign-in-app` | request | `mcpServers.saveMcpSignInApp` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:remove-sign-in-app` | request | `mcpServers.removeMcpSignInApp` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:get-access` | request | `mcpServers.getMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `servers:mcp:set-access` | request | `mcpServers.setMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | - (target: db (`mcp.*`) + runtime (MCP router)) | PORT |
+| `storage:get-usage` | request | `storage.getUsage` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-disk` | request | `storage.getDisk` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-machine-metrics` | request | `storage.getMachineMetrics` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
+| `storage:get-machine-load` | request | `storage.getMachineLoad` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
+| `storage:delete-file` | request | `storage.deleteFile` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:clear` | request | `storage.clear` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:open-file` | request | `storage.openFile` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:open-location` | request | `storage.openLocation` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-library-folders` | request | `storage.getLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:change-library-folders` | request | `storage.changeLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-removable-runtimes` | request | `storage.getRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:remove-removable-runtimes` | request | `storage.removeRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `agent-import:choose` | request | `agentImport.choose` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:apply` | request | `agentImport.apply` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:discard` | request | `agentImport.discard` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:read-skill` | request | `agentImport.readSkill` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:save-skill` | request | `agentImport.saveSkill` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:read-hermes` | request | `agentImport.readHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:choose-hermes` | request | `agentImport.chooseHermes` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:apply-hermes` | request | `agentImport.applyHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:discard-hermes` | request | `agentImport.discardHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:summary` | request | `instanceTransfer.summary` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:export` | request | `instanceTransfer.export` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:show-export` | request | `instanceTransfer.showExport` |  | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:choose` | request | `instanceTransfer.choose` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:apply` | request | `instanceTransfer.apply` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:discard` | request | `instanceTransfer.discard` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:copy` | request | `instanceTransfer.copy` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:upload-progress` | event | `instanceTransfer.uploadProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
+| `plugins:take-pending-listing` | request | `plugins.takePendingListing` |  | `main/ipc/plugin-handlers.ts` | - (target: shell (deep links)) | SHELL-FEAT (deep links) |
+| `plugins:open-listing` | event | `plugins.openListing` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
+| `marketplace:take-pending-listing` | request | `marketplace.takePendingListing` |  | `main/ipc/marketplace-link-handlers.ts` | - (target: shell (deep links)) | SHELL-FEAT (deep links) |
+| `marketplace:open-listing` | event | `marketplace.openListing` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
+| `host:get-status` | request | `host.getStatus` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:configure` | request | `host.configure` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:update-identity` | request | `host.updateIdentity` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:rotate-identity-key` | request | `host.rotateIdentityKey` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:get-presence` | request | `host.getPresence` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:start` | request | `host.start` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:stop` | request | `host.stop` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:recheck-screen-recording` | request | `host.recheckScreenRecording` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:list-members` | request | `host.listMembers` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:create-invite` | request | `host.createInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:list-invites` | request | `host.listInvites` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:revoke-invite` | request | `host.revokeInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:update-member` | request | `host.updateMember` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:remove-member` | request | `host.removeMember` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:list-sessions` | request | `host.listSessions` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:revoke-session` | request | `host.revokeSession` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:get-remote-control-policy` | request | `host.getRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:set-remote-control-policy` | request | `host.setRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:stop-remote-control` | request | `host.stopRemoteControl` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:get-locked-screen-access` | request | `host.getLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:set-locked-screen-access` | request | `host.setLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:event` | event | `host.event` |  | `main/renderer-forwarders.ts` | - (target: team (`TeamHost`)) | PORT |
+| `events:get-status` | request | `events.getStatus` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:list-routines` | request | `events.listRoutines` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:save-routine` | request | `events.saveRoutine` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:delete-routine` | request | `events.deleteRoutine` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:test-routine` | request | `events.testRoutine` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:rotate-secret` | request | `events.rotateSecret` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:set-secret` | request | `events.setSecret` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:give-secret-to-agent` | request | `events.giveSecretToAgent` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:send-test-event` | request | `events.sendTestEvent` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:list-activity` | request | `events.listActivity` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `events:list-routine-runs` | request | `events.listRoutineRuns` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
+| `remote-desktop:check-setup` | request | `remoteDesktop.checkSetup` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:open-setup` | request | `remoteDesktop.openSetup` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:test` | request | `remoteDesktop.test` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:list` | request | `remoteDesktop.list` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:connect` | request | `remoteDesktop.connect` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:select-display` | request | `remoteDesktop.selectDisplay` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:disconnect` | request | `remoteDesktop.disconnect` |  | `main/ipc/team-handlers.ts` | - (target: remote) | PORT |
+| `remote-desktop:event` | event | `remoteDesktop.event` |  | `main/renderer-forwarders.ts` | - (target: remote) | PORT |
+| `explorer:roots` | request | `explorer.roots` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:list` | request | `explorer.list` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:stat` | request | `explorer.stat` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:read` | request | `explorer.read` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:write` | request | `explorer.write` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:create` | request | `explorer.create` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:rename` | request | `explorer.rename` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:trash` | request | `explorer.trash` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:reveal` | request | `explorer.reveal` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:watch` | request | `explorer.watch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:unwatch` | request | `explorer.unwatch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:changed` | event | `explorer.changed` |  | `main/ipc/explorer-handlers.ts` | core event | TAURI |
+| `explorer:git-status` | request | `explorer.gitStatus` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-log` | request | `explorer.gitLog` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-commit-files` | request | `explorer.gitCommitFiles` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-diff` | request | `explorer.gitDiff` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `replies:get-rule` | request | `replies.getRule` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `replies:set-rule` | request | `replies.setRule` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `replies:get-working-style` | request | `replies.getWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `replies:set-working-style` | request | `replies.setWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `replies:read-turn-steps` | request | `replies.readTurnSteps` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `velm:status` | request | `velm.status` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:connect-info` | request | `velm.connectInfo` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:restart` | request | `velm.restart` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:list-boards` | request | `velm.listBoards` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:open-board` | request | `velm.openBoard` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:new-board` | request | `velm.newBoard` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:take-pending-open` | request | `velm.takePendingOpen` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:flush-done` | request | `velm.flushDone` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
+| `velm:save-file` | request | `velm.saveFile` |  | `main/ipc/velm-handlers.ts` | shell command `velm_save_file` | TAURI |
+| `velm:changed` | event | `velm.changed` |  | `main/rust-bridge/index.ts` | core event | TAURI |
+| `velm:open-requested` | event | `velm.openRequested` |  | `main/rust-bridge/index.ts` | core event | TAURI |
+| `velm:flush-requested` | event | `velm.flushRequested` |  | `main/rust-bridge/index.ts` | core event | TAURI |
+| `host-borrow:get-status` | request | `hostBorrow.getStatus` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+| `host-borrow:set-pool` | request | `hostBorrow.setPool` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+| `host-borrow:remove-account` | request | `hostBorrow.removeAccount` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+| `host-borrow:get-overview` | request | `hostBorrow.getOverview` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+| `host-borrow:set-settings` | request | `hostBorrow.setSettings` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+| `host-borrow:stop-all` | request | `hostBorrow.stopAll` | yes | `main/ipc/host-borrow-handlers.ts` | - (target: core) | PORT |
+<!-- generated by crates/tauri-shell/tools/ipc-coverage.ts: end -->

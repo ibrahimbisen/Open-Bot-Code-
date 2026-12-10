@@ -85,6 +85,20 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
   Windows pipe is type-checked only: it follows ChromeDriver's switch and was not run on Windows. The host's own
   loopback listeners need their secrets: the proxy relay asks for `Proxy-Authorization`, and the team computer bridge
   (`computer.rs`) asks for a 192-bit token, now compared in constant time.
+- **Tab titles (e2e `browser` fail, runs `full-3` to `full-7`):** Chrome reports navigations
+  (`Target.targetInfoChanged`, title = the address at that point) but sends no event when the title is set, so hosted
+  tabs kept `127.0.0.1:<port>/page.html`. `tab.rs` reads address and title again (`Target.getTargetInfo`) at
+  `DOMContentLoaded`, load and in-page navigations. A later `document.title` is event-driven (no polling): when a tab's
+  top frame gets a new document, the host starts a small MutationObserver (head and `<title>` only) in the isolated
+  automation world (`Page.createIsolatedWorld`, shared with snapshots, so no extra context), and it calls
+  `Runtime.addBinding` `codebotTitleChanged` (bound to that world only, invisible to the page) when the title changes.
+  The binding's title goes out at once; an empty one is read from the browser (Chrome shows the address). Each change is
+  a `TabUpdated` (`tab.updated`) and the `tabs` list follows. A read overtaken by a navigation or a newer title is
+  dropped (`info_seq`). The host's event forwarder no longer stops after a `Lagged` broadcast. Idle cost: none; with
+  three tabs open and nothing happening the host sends no CDP command for 60 s (`Cdp::calls` counter). Tests:
+  `tests/titles.rs` (load, `document.title`, the `<title>` text, empty title, the page cannot see the binding, next
+  page, no event without a change, 60 s idle with zero CDP calls), the e2e `browser` scenario (`titleQuickly`,
+  `laterTitle`); e2e runs `revbd-title-1..4` safe. (The first fix, 23:15, also read all tabs every 2 s; removed.)
 - **Headless Shell pins (manager item 2):** `shell_pin_for` has a SHA-256 and size for every platform the official
   Chrome for Testing metadata lists for 158.0.8127.107 (mac-arm64, mac-x64, win64, win32, linux64 and now
   linux-arm64). The metadata has no hashes, so each zip was downloaded and checked against the MD5 Google's storage

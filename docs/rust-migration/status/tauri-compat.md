@@ -8,7 +8,7 @@ same, plus the shim gaps on the renderer side (`crates/tauri-shell/web/src`). Sh
 
 Every screen that the preview mock can reach renders and works in WKWebView (macOS 27, WebKit.framework
 22625.1.29). Each screen is compared with an Electron 45 (Chromium) twin of the same bundle and the same steps. Screens
-differ by SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, KaTeX box metrics, and agent
+differ by 0.05 to 1.16 % of their pixels: text anti-aliasing, the WebKit date format, KaTeX box metrics, and agent
 avatar faces, which change at random moments. No control is missing in WebKit, and no step throws in WebKit only.
 
 Eleven problems were found and fixed, all on the renderer and shim side:
@@ -64,6 +64,8 @@ The functional checks are:
 - `check-chat-scroll-floor`: replaces a message row and a paragraph with copies, then opens agent settings, with the
   chat at its end; the chat must not move.
 - `check-eye-dropper`: `EyeDropper` exists in both engines; in WebKit it asks the shell for the colour.
+- `check-eye-dropper-button` (last, as it changes the chat colour): the chat colour picker in Settings > Appearance shows its
+  eyedropper button in both engines; in WebKit a click puts the shell's colour into the hex field.
 - `check-file-drag`: drives the shim's drag replay with a stand-in `window.__TAURI__` (`fake-tauri.js`, which is
   injected at document start in both hosts).
 - `explorer-monaco-typing`: real key events through AppKit and Electron's `sendInputEvent`.
@@ -103,13 +105,107 @@ Known, explained differences are listed in `e2e/webkit/expected.json`, each with
 
 ## Screens
 
-Tested on 2026-12-09 with run `RUN_ID`, the bundle built from this tree. Each screen was checked in both hosts with the
-same steps. The pixel column shows the share of pixels that differ (pixelmatch, threshold 0.15).
+Tested on 2026-12-09 on the bundle built from this tree: run `compat-6` (all checks, 81 screens), and run
+`compat-6c` for the `check-*` steps after the last change to the walk. Each screen was checked in both hosts with the
+same steps. The pixel column shows the share of pixels that differ (pixelmatch, threshold 0.15). "Boxes moved" counts
+elements whose box differs by more than 8 px, apart from the chat action marker (the date format).
+
+The new checks were also run on the bundle from before the shim changes (`compat-6neg`, `compat-6neg2`):
+`check-file-drag`, `check-eye-dropper` and `check-eye-dropper-button` fail there in WebKit, as they should.
 
 Side-by-side screenshots (Electron on the left, WebKit on the right, half size) are in
 `docs/rust-migration/status/shots/tauri-compat/<screen>.jpg`.
 
-SCREEN_TABLE
+| Screen | WebKit | Pixels differing | Notes |
+| --- | --- | --- | --- |
+| `check-engine-flag` | ok | check |  |
+| `check-ime-enter` | ok | check |  |
+| `check-side-panel-reveal` | ok | check |  |
+| `check-file-drag` | ok | check |  |
+| `check-eye-dropper` | ok | check |  |
+| `check-chat-scroll-floor` | ok | check |  |
+| `chat-home` | ok | 0.53 % | 2 boxes moved > 8 px |
+| `chat-message-actions` | ok | 0.57 % | 4 boxes moved > 8 px |
+| `chat-more-actions-menu` | ok | 0.49 % | 4 boxes moved > 8 px |
+| `chat-model-picker` | ok | 0.63 % | 1 options named by text (Kobalte), 9 boxes moved > 8 px |
+| `chat-pinned-messages` | ok | 0.53 % | 2 boxes moved > 8 px |
+| `chat-add-to-prompt-menu` | ok | 0.48 % | 2 boxes moved > 8 px |
+| `chat-composer-mention` | ok | 0.79 % | 3 options named by text (Kobalte), 2 boxes moved > 8 px |
+| `chat-composer-slash` | ok | 0.84 % | 26 options named by text (Kobalte), 2 boxes moved > 8 px |
+| `chat-tasks-expanded` | ok | 0.42 % | 2 boxes moved > 8 px |
+| `chat-file-preview-markdown` | ok | 0.48 % | 4 boxes moved > 8 px |
+| `chat-file-preview-code` | ok | 0.47 % | 4 boxes moved > 8 px |
+| `chat-side-panel` | ok | 0.46 % | 2 boxes moved > 8 px |
+| `chat-agent-settings` | ok | 0.49 % | 11 boxes moved > 8 px |
+| `chat-new-thread` | ok | 0.23 % | 1 boxes moved > 8 px |
+| `sidebar-search` | ok | 0.45 % | 3 boxes moved > 8 px |
+| `sidebar-filter-menu` | ok | 0.44 % | 3 boxes moved > 8 px |
+| `sidebar-new-menu` | ok | 0.44 % | 3 boxes moved > 8 px |
+| `sidebar-edit-tabs` | ok | 0.43 % | 3 boxes moved > 8 px |
+| `sidebar-agent-context-menu` | ok | 0.47 % | 3 boxes moved > 8 px |
+| `page-workflows` | ok | 0.37 % | 5 boxes moved > 8 px |
+| `page-threads` | ok | 0.28 % |  |
+| `page-usage` | ok | 0.24 % |  |
+| `page-library` | ok | 0.62 % |  |
+| `page-live-pages` | ok | 0.05 % |  |
+| `page-browsers-u` | ok | 0.15 % |  |
+| `page-my-computers` | ok | 0.19 % |  |
+| `page-crm` | ok | 0.07 % |  |
+| `rail-more-menu` | ok | 0.46 % |  |
+| `page-providers` | ok | 0.46 % |  |
+| `rail-help-menu` | ok | 0.45 % |  |
+| `help-report-problem` | ok | 0.43 % |  |
+| `help-send-feedback` | ok | 0.42 % |  |
+| `rail-server-menu` | ok | 0.45 % |  |
+| `server-add` | ok | 0.53 % |  |
+| `settings-general` | ok | 0.70 % |  |
+| `settings-appearance` | ok | 0.54 % |  |
+| `settings-notifications` | ok | 0.42 % |  |
+| `settings-voice` | ok | 0.39 % |  |
+| `settings-keyboard` | ok | 0.36 % |  |
+| `settings-profile` | ok | 0.54 % |  |
+| `settings-cloud-sync` | ok | 0.34 % |  |
+| `settings-mobile-connect` | ok | 0.33 % |  |
+| `settings-app-behavior` | ok | 0.39 % |  |
+| `settings-dynamic-island` | ok | 0.41 % |  |
+| `settings-agent-dock` | ok | 0.40 % |  |
+| `settings-updates` | ok | 0.46 % |  |
+| `settings-advanced-features` | ok | 0.39 % |  |
+| `server-settings-general` | ok | 0.41 % |  |
+| `server-settings-providers` | ok | 0.37 % |  |
+| `server-settings-personality` | ok | 0.32 % |  |
+| `server-settings-agent-defaults` | ok | 0.39 % |  |
+| `server-settings-memory` | ok | 0.35 % |  |
+| `server-settings-vault` | ok | 0.32 % |  |
+| `server-settings-browser-profiles` | ok | 0.33 % |  |
+| `server-settings-members` | ok | 0.42 % |  |
+| `server-settings-sharing` | ok | 0.41 % |  |
+| `server-settings-permissions` | ok | 0.31 % |  |
+| `server-settings-audit-log` | ok | 0.56 % | 52 boxes moved > 8 px |
+| `server-settings-storage` | ok | 0.91 % |  |
+| `server-settings-remote-desktop` | ok | 0.42 % |  |
+| `server-settings-import` | ok | 0.34 % |  |
+| `server-settings-transfer` | ok | 0.52 % |  |
+| `server-settings-local-servers` | ok | 0.60 % |  |
+| `server-settings-experimental` | ok | 0.33 % |  |
+| `explorer-tree` | ok | 0.61 % |  |
+| `explorer-markdown-preview` | ok | 1.16 % | 59 boxes moved > 8 px |
+| `explorer-markdown-source-monaco` | ok | 1.06 % | 34 boxes moved > 8 px, only in Chromium: textarea: |
+| `explorer-monaco-tsx` | ok | 0.92 % | 20 boxes moved > 8 px, only in Chromium: textarea: |
+| `explorer-monaco-typing` | ok | 0.58 % | 7 boxes moved > 8 px, only in Chromium: textarea: |
+| `explorer-changes-diff` | ok | 0.66 % | only in Chromium: textarea: |
+| `chat-markdown-math-table-code` | ok | 0.60 % | 16 boxes moved > 8 px |
+| `agent-settings-skills` | ok | 0.31 % | 29 boxes moved > 8 px |
+| `advanced-settings-all-on` | ok | 0.41 % |  |
+| `advanced-page-schedule` | ok | 0.18 % |  |
+| `advanced-page-marketplace` | ok | 0.57 % |  |
+| `advanced-new-channel` | ok | 0.19 % | 40 boxes moved > 8 px |
+| `advanced-chat-app-connections` | ok | 0.14 % |  |
+| `advanced-agent-routines` | ok | 0.61 % | 31 boxes moved > 8 px |
+| `dark-chat-home` | ok | 0.58 % | 23 boxes moved > 8 px |
+| `dark-model-picker` | ok | 0.69 % | 1 options named by text (Kobalte), 31 boxes moved > 8 px |
+| `dark-page-usage` | ok | 0.24 % |  |
+| `check-eye-dropper-button` | ok | check | run `compat-6c` |
 
 Not walked:
 
@@ -188,12 +284,25 @@ Harness (`e2e/webkit/`):
 
 All four are served:
 
-1. **A test mode that renders, plus `shell_test_snapshot`** (`test_render.rs`). Used for the smoke run in the real
-   shell (below).
+1. **A test mode that renders, plus `shell_test_snapshot`** (`test_render.rs`). Not used by this harness yet (see
+   Follow-ups).
 2. **In-page drag and drop**: tauri-runtime-wry is patched so that a drag without file paths goes to WebKit. Still
    to do: one drag of a sidebar agent row by hand in a dev build (neither CORE3 nor this harness can drag with the
    real pointer).
-3. **Folder drops**: `shell_drop_path_kinds`, used by `drop-paths.ts`.
-4. **Eyedropper**: `shell_pick_color`, used by `eye-dropper.ts`.
+3. **Folder drops**: `shell_drop_path_kinds`, used by `drop-paths.ts`. The shell answers only for the paths of the
+   last native drop; when it refuses, the shim leaves `webkitGetAsEntry()` to WebKit, as before.
+4. **Eyedropper**: `shell_pick_color`, used by `eye-dropper.ts`. The shell refuses it in its test mode (the sampler
+   takes the pointer), so the harness checks the shim against the stand-in only. Still to do: one pick by hand in a
+   dev build (Settings > Appearance > Chat color, the eyedropper button).
 
 Nothing new is open for the shell.
+
+## Follow-ups
+
+- Run the walk inside the real shell too: test mode, a driver through `SPIKE_EVAL_FILE`, and `shell_test_snapshot`
+  in place of the host's snapshot. Do it once the shell embeds the current bundle: the debug shell of 22:39 embeds
+  `web/dist` of 21:44, from before the scroll floor, the folder entries and the eyedropper. The shell is
+  single-instance, so such a run must not overlap other workers' shell runs. It was not run here: the shell was held
+  by another run the whole time.
+- By hand, in a dev build: drag a sidebar agent row (in-page drag and drop), drop a folder on an agent's folders, and
+  pick a colour with the eyedropper (Settings > Appearance > Chat color).

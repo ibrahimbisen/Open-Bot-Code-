@@ -1,7 +1,8 @@
 # Migration from the Electron app to the Tauri app (decision D6), worker MIGRATE
 
-Crate `crates/migrate` (lib `codebot_migrate`, support tool `codebot-migrate`). Not registered in the shell yet (requests
-below). Updated 2026-12-09.
+Crate `crates/migrate` (lib `codebot_migrate`, support tool `codebot-migrate`). The shell calls it behind
+`CODEBOT_TAURI_MIGRATE=1` (`crates/tauri-shell/src/migration.rs`, see `integration-health.md`). Updated 2026-12-09;
+reviewed and changed by REV-MIG on 2026-12-10 (section "Review REV-MIG").
 
 ## Decision for the user to confirm
 
@@ -89,17 +90,25 @@ store entries. Path rules with Windows and Linux tests: `crates/migrate/src/path
 
 ## How the migration works (`crates/migrate`)
 
-`codebot_migrate::run(&Options::in_place(user_data))` once at start, before the core opens anything. It returns:
-`Migrated(report)`, `AlreadyDone`, `NothingToMigrate`, `Blocked(reason)` (Electron runs on the folder, another
-migration runs, or copy mode without disk space: do not open the folder), `Interrupted(reason)` (resumes at the next
-start).
+`codebot_migrate::run(&Options::in_place(user_data))` at every start, before the core opens anything. It returns:
+`Migrated(report)`, `AlreadyDone`, `NothingToMigrate`, `Blocked(reason)` (do not open the folder: Electron runs on it,
+another migration runs, the rollback snapshot is not settled yet and the run cannot go on, or copy mode without disk
+space), `Interrupted(reason)` (the snapshot is settled; the app may start; the next start resumes). `run` never
+panics: an internal error gives `Blocked` before the snapshot is settled and `Interrupted` after.
+
+**Rule (REV-MIG):** the app never changes the data folder before the rollback snapshot is settled. Until the snapshot
+step is recorded as done (or the snapshot is given up on purpose, see below), every failure is `Blocked`.
 
 - **Quick when done**: the journal `migration/state.json` says the last run finished, and the fingerprint (names,
   sizes, times) of Electron's renderer stores is unchanged. Cost: a few `stat` calls.
 - **Electron data detection**: `Preferences`, `Local Storage`, `Session Storage`, `IndexedDB` or `Partitions` exist
   (Chromium makes them; the new app never does). A new install records "nothing" and never runs again on its own files.
-- **Electron running**: `SingletonLock` (`<host>-<pid>`, live process with an app name) or the Windows `lockfile`
-  (open without write sharing) blocks the run. A lock of another computer blocks too.
+- **Electron running**: checked at every start, also when the migration is done (`AlreadyDone` becomes `Blocked`
+  while Electron runs), again after each copy pass, and before `Migrated` is returned. `SingletonLock`
+  (`<host>-<pid>`, live process with an app name) or the Windows `lockfile` (open without write sharing) blocks the
+  run, in the main folder and in each `local-servers/<id>/` (a server is an Electron process with its own data
+  folder). Stale locks: a lock made before the computer started, a lock that names this process, and a lock that is
+  older than its process (the process id was used again) are free. A lock of another computer blocks.
 - **Crash-safe and idempotent**: one migration lock (`migration/migration.lock`, `File::try_lock`); the journal is
   written atomically (temporary file, sync, rename, sync of the folder) after each step and every 200 files or second of
   the copy. Steps: inventory, snapshot (or copy), databases, secrets, renderer, browser, finish. A stopped run resumes:
@@ -107,9 +116,14 @@ start).
   checked again (size and time of the source, SHA-256 of the copy) and copied again when either changed. A damaged
   journal is moved aside (`state.json.damaged-<time>`) and a new run starts.
 - **Verified copy**: each file goes to `.<name>.cbmigrate-part`, is synced, hashed, compared with the hash of the
-  source, then renamed (two tries). Links are made again as links. `fs::copy` clones on APFS and uses
-  `copy_file_range` on Linux. A file that cannot be read fails alone (copy mode: an error in the report; snapshot: a
-  warning).
+  source, then renamed (two tries). Links are made again as links (also links to folders outside, loops and dangling
+  links; never followed). `fs::copy` clones on APFS and uses `copy_file_range` on Linux. A file or folder that cannot
+  be read fails alone and is named in a warning (copy mode: an error). On macOS each file gets a plain `fsync`; every
+  journal save is an `F_FULLFSYNC` (it empties the drive's cache), so no file counts as verified before it is on the
+  disk (5 000 files: 3 s, before 36 s).
+- **Data that changes during the copy**: after each pass the sources are compared with the plan (size and time); the
+  changed files are copied again (up to 3 passes). If the data does not settle, or the disk becomes full, the snapshot
+  is given up: the partial snapshot is removed, the report says why, and the run goes on (copy mode: `Blocked`).
 - **Never deletes**: only the migration folder is written. Restore moves replaced files aside.
 - **Report**: `migration/report.json` and `report.txt` (and each run in the journal): inventory by category, copy
   totals, every database check, sealed values found and opened, renderer keys and backdrops, browser partitions,
@@ -134,19 +148,25 @@ content first, caches last, so a full WebKit store refuses only caches), then se
 1. Install the last Electron release again. It opens the same folder (it ignores `migration/`). Its renderer data is
    still in its own Chromium store (never changed). App data changed by the Tauri app is in the shared formats.
 2. If a file is unreadable for the Electron app: quit both apps and run `codebot-migrate restore-snapshot`. It puts the
-   snapshot files back; the current version of each replaced file, and the `-wal`, `-shm`, `-journal` files of a
-   restored database, go to `migration/before-restore-<time>/`. Files that are not in the snapshot stay.
+   snapshot files back; the current version of each replaced file, and the `-wal`, `-shm`, `-journal` files of every
+   SQLite file in the snapshot (also of a database that did not change), go to `migration/before-restore-<time>/`.
+   Files that are not in the snapshot stay. It refuses while the Electron app or the new app runs (the new app holds
+   `migration/app.lock`, request below), when there is no complete snapshot, and when the snapshot misses files.
+   `--force` restores an incomplete snapshot; then a database whose group (`x.db`, `-wal`, `-shm`) misses a file stays
+   as it is (`left_alone`). The restore ends with a full flush to the disk.
 
 ### Support tool
 
 `codebot-migrate plan` (writes nothing), `run [--copy-to DIR] [--no-snapshot] [--keys system|none]`, `report`,
-`restore-snapshot`, `seed-script --origin ORIGIN`. `--user-data DIR` defaults to the Electron folder of this user.
+`restore-snapshot [--force]`, `seed-script --origin ORIGIN`. `--user-data DIR` defaults to the Electron folder of this
+user.
 
 ## Tests (2026-12-09, this Mac)
 
-`~/Developer/heavy-lock.sh cargo test -p codebot-migrate --offline`: 54 unit tests and 13 integration tests pass;
-`-- --ignored` runs the big database test (also passes). Clippy with the workspace lints: clean on macOS, and on the
-Windows and Linux targets (see "Cross checks").
+`~/Developer/heavy-lock.sh cargo test -p codebot-migrate --offline` (2026-12-10): 65 unit tests and 32 integration
+tests (`tests/migration.rs` 13, `tests/failures.rs` 19) pass; `-- --ignored` runs the big database test and the
+5 000 file test (both pass). Clippy `-D warnings` with the workspace lints: clean on macOS, and on the Windows and Linux
+targets (see "Cross checks"). The shell's `migration::tests` (8) pass with this crate.
 
 - **Real Electron profile** (`tests/fixtures/electron-profile`, 504 KB, recorded by
   `tests/fixtures/record-electron-profile.mjs` with Electron 45.3.0 / Chromium 156, `--use-mock-keychain`, a throwaway
@@ -181,6 +201,35 @@ Windows and Linux targets (see "Cross checks").
   (`XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, defaults); lock rules (POSIX and Windows).
 - Windows and Linux builds: see "Cross checks" at the bottom.
 
+## Review REV-MIG (2026-12-10)
+
+Gaps found, and what changed:
+
+| Gap | Fix | Test (`tests/failures.rs` unless named) |
+|---|---|---|
+| A journal write, lock or folder failure before the snapshot gave `Interrupted`, so the app started on data with no snapshot (a later run then snapshotted changed data) | `Blocked` until the snapshot step is done | `a_journal_that_cannot_be_written_before_the_snapshot_keeps_the_folder_closed` (fails after 0 to 3 writes), `a_read_only_data_folder_keeps_the_app_out_until_it_can_be_written`, `after_the_snapshot_a_failure_lets_the_app_start_and_the_next_start_finishes` |
+| A panic in a step or in `run` ended the shell's thread; the shell then started the app | `catch_unwind` per step (recorded in the report, the run goes on) and around `run` | `a_step_that_fails_inside_is_recorded_once_and_the_run_goes_on`, `an_internal_error_outside_the_steps_keeps_the_folder_closed_until_the_snapshot_is_made` |
+| A full disk during the snapshot left a partial snapshot that restore used | the snapshot is given up and removed; restore refuses | `a_full_disk_during_the_snapshot_leaves_no_partial_snapshot_and_the_app_starts` |
+| One unreadable subfolder stopped the whole plan | the plan skips it with a warning | `an_unreadable_folder_or_file_does_not_stop_the_migration` |
+| The Electron lock was checked only before the first run: Electron started after a migration, or during the copy, was not seen | checked at every start, after each pass and at the end | `a_running_electron_app_or_server_process_blocks_every_start_also_after_the_migration`, `an_electron_app_that_starts_during_the_snapshot_keeps_the_folder_closed_until_it_quits` (a real process named "OpenBot Code") |
+| Server processes (`local-servers/<id>/`) were not checked; their sealed values were opened with the main key file | lock check and secrets check per server folder | the same test, `server_data_folders_and_links_are_handled` |
+| Stale locks after a crash: own process id, a lock from before the restart, a process id used again | free | unit tests in `electron_lock.rs` |
+| A file changed during the copy gave a snapshot of mixed times | copy passes; data that does not settle gives up the snapshot | `a_file_written_during_the_copy_is_copied_again`, `a_file_that_keeps_changing_gives_up_the_snapshot` |
+| A damaged journal with a snapshot on disk: a new run overwrote the first snapshot | the old snapshot is kept; the run is a follow-up | `a_damaged_journal_never_lets_a_new_snapshot_replace_the_first_one` |
+| Restore: used an incomplete snapshot; kept a stale `-wal` of an unchanged database (SQLite would apply it); ran while the new app ran | refused; side files moved aside; `app.lock` | `restore_refuses_while_the_new_app_runs_and_moves_a_stale_wal_aside`, `a_forced_restore_of_an_incomplete_snapshot_leaves_incomplete_databases_alone` |
+| Going back to Electron and forward again | the first snapshot stays; a follow-up run | `going_back_to_the_electron_app_and_forward_again_keeps_the_first_snapshot` |
+| Read-only files: Windows refused to rename over a read-only copy and to sync it | made writable for the rename and sync (Windows code type-checked only, never run) | `read_only_app_files_are_snapshotted_and_restored`, `copy.rs` unit test (macOS) |
+| Keychain denied | the run finishes with a warning; nothing opens with the OS key; no value in report or journal | `keychain_access_denied_finishes_without_opening_or_leaking_anything` |
+| Opened secret values stayed in memory; `Cookie`'s `Debug` printed the value; pictures were read whole | the plain text is overwritten; `Debug` gives only the length; binary files are skipped after 4 KiB | unit tests in `secrets.rs`, `cookies.rs` |
+| A database that could not be copied for its check was called damaged | "not checked" | `sqlite_check.rs` unit test |
+| The seed counted as done from a window without localStorage | done only when localStorage was written (`localSeeded`) | `renderer.rs` unit test; Node run of the script |
+| Scratch copies of databases and cookie stores stayed after a stopped run | removed after every run | `after_the_snapshot_a_failure_...` |
+| 7 ms per file on macOS (two `F_FULLFSYNC`) | plain `fsync`, full flush per journal save | `many_small_files_are_snapshotted_in_reasonable_time` (ignored; 3.4 s) |
+| Damaged Chromium stores | 300 random damages of the fixture's LevelDB files; the readers never panic | `damaged_chromium_stores_never_stop_the_readers` |
+
+Copy mode makes its target folder private (0700). `tests/common/mod.rs` holds the shared fixtures and `FakeApp` (a
+copy of the test program named "OpenBot Code" with a `SingletonLock`).
+
 ## Limits and open points
 
 - Renderer values changed in both apps keep the Tauri value after a follow-up run (only missing keys are added).
@@ -188,8 +237,17 @@ Windows and Linux targets (see "Cross checks").
   of the partitions are listed, not moved (Chrome profile formats differ; the sign-in cookies matter most).
 - The Tauri webview paths in the inventory are from the Tauri and wry sources, not yet seen on a machine.
 - The snapshot is taken once (first run); a follow-up run does not take a new one.
-- Startup time: the snapshot reads each app file twice (hash of source and copy); the shell should show a short
-  "Updating your data" window while `run` works (it is synchronous; run it on a thread before the core starts).
+- Startup time: the snapshot reads each app file twice (hash of source and copy); the shell shows "Updating your data"
+  after 1 s. About 0.7 ms per small file and 15 s per 200 MB database (debug build).
+- WebKit's localStorage quota (about 5 MB per origin) is smaller than Chromium's: very large values are refused and
+  named in the seed report (user content is written first).
+- The Keychain account "OpenBot Code Key" is read, and the legacy account "OpenBot Code" only when it is missing
+  (`codebot_os::safe_storage::keychain`, read only). A value sealed with a key that is gone (for example under an
+  older app name) stays as it is and is counted as not opened.
+- A downgrade to Electron after the Tauri app raised a database's `user_version` needs the snapshot restore (the old
+  app does not open a newer schema).
+- A lock whose process is still alive and named like the app (for example a dev "Electron" with a reused id that
+  started before the lock) blocks the start until the lock is removed.
 
 ## Requests
 
@@ -203,13 +261,18 @@ Windows and Linux targets (see "Cross checks").
   (`codebot_migrate::browser_profiles::import_cookies`, CDP `Network.setCookies`; a host-only cookie needs `url` and
   no `domain`), and record that it ran. Done by REV-BD (2026-12-09): `crates/browser/src/cookie_import.rs`, see
   `p4-browser.md` "From MIGRATE".
+- **CORE3 (2026-12-10, REV-MIG)**, added to `integration-health.md`: a neutral `Blocked` message (not only "quit the
+  other app"); an "Open anyway" choice for a lock of another computer (`electron_lock::check` gives `OtherHost`; run
+  again with `ignore_electron_lock`); hold `engine::hold_app_lock(data)` while the app runs; never make a Chromium
+  `SingletonLock` in the data folder or in `local-servers/<id>/`. Done by CORE3 on 2026-12-10 (all five items; see
+  "REV-MIG" in the Served list of `integration-health.md`).
 - **Updater / last Electron release**: the last Electron release must not start while the Tauri app runs on the same
   folder (Tauri single-instance lock), and its update feed must install the Tauri build (same bundle id and team on
   macOS, so Squirrel.Mac accepts it).
 
-## Cross checks (2026-12-09)
+## Cross checks (2026-12-09, again 2026-12-10)
 
-- `cargo clippy -p codebot-migrate --offline --all-targets`: clean on `aarch64-apple-darwin`,
+- `cargo clippy -p codebot-migrate --offline --all-targets -- -D warnings`: clean on `aarch64-apple-darwin`,
   `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` (the two cross targets type-check only: a stub C compiler
   and a stub `pkg-config` stand in for the bundled SQLite and the X11 probe; nothing ran there). Formatting follows the
   repository (no rustfmt config; 120 columns).
@@ -217,5 +280,6 @@ Windows and Linux targets (see "Cross checks").
   of the support tool over a copy of the fixture: 361 keys equal to the extraction (lone surrogate included), an
   existing key kept, 2 backdrops stored with the right type, size, SHA-256 and fields, `changed` posted, the report
   sent; a 1 MB quota refuses only the 600 000 character value; the second run does nothing (`alreadySeeded`); a page of
-  another origin gets nothing.
+  another origin gets nothing. Again on 2026-12-10 with `localSeeded`: the same results, and a window whose
+  localStorage throws reports `localSeeded: false` (the next window seeds).
 - Not done: a run on real Windows and Linux machines, and in the Tauri shell itself (it waits for the CORE3 request).

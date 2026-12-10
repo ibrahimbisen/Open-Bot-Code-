@@ -2,7 +2,8 @@
 
 Worker QA-MSG tested `crates/messaging` (direct mode: Telegram, Discord and Slack with the user's own bot tokens; the
 relay contract) and `crates/whatsapp` (protocol and session layers, a port of the vendored Baileys). No product code was changed in `crates/messaging`. Each bug below has a test that fails today, marked `#[ignore = "QA bug #n"]`; run the
-file with `-- --ignored` to see it fail. When a bug is fixed, drop its `#[ignore]`. In `crates/whatsapp` (handed to
+file with `-- --ignored` to see it fail. When a bug is fixed, drop its `#[ignore]`. All five are fixed (MSG3, wave 2): the
+`#[ignore]`s are dropped and the tests pass; see "Status" under each bug and `messaging.md` ("QA-MSG bugs"). In `crates/whatsapp` (handed to
 QA-MSG after WA2 finished) one difference was found and fixed, see "WhatsApp differential" below.
 
 No real phone numbers, bot tokens or network services are used: every platform is a local mock server on 127.0.0.1,
@@ -31,18 +32,18 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 ~/Developer/heavy-lock.sh cargo test -p codebot-messaging --offline --test qa_telegram_direct --test qa_discord_direct --test qa_slack_direct --test qa_relay_equivalence --test qa_token_hygiene --test qa_error_contract
 ~/Developer/heavy-lock.sh cargo test -p codebot-whatsapp --offline --test qa_baileys_differential --test qa_wa_protocol
 ~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/qa-messaging-error-contract.test.ts
-# the bugs: add `-- --ignored` to a cargo test line
+# the bug tests run with the rest now (fixed); `qa_slack_direct` takes about 40 s (Socket Mode ping timings)
 ```
 
 ## Bugs, most severe first
 
 | # | Severity | Area | Short | Owner |
 | --- | --- | --- | --- | --- |
-| 3 | high | Telegram direct | Probing a bot that already has a live connection breaks that connection (409, state `error`) | MSG |
-| 2 | medium (security) | Discord direct | Message and user ids go into REST paths unchecked: `/`, `..`, `?` reach the path after the channel check | MSG |
-| 1 | medium | Slack direct | An offline Slack probe says the token was refused (`PlatformError`), not `Unreachable` | MSG |
-| 5 | medium | Slack Socket Mode | A connection that goes silent (half-open TCP) is kept forever; no ping/read timeout | MSG |
-| 4 | low | Discord direct | The probe reads only the first 200 servers of the bot; a server after those is "not in place" | MSG |
+| 3 | high | Telegram direct | Probing a bot that already has a live connection breaks that connection (409, state `error`) | MSG (fixed) |
+| 2 | medium (security) | Discord direct | Message and user ids go into REST paths unchecked: `/`, `..`, `?` reach the path after the channel check | MSG (fixed) |
+| 1 | medium | Slack direct | An offline Slack probe says the token was refused (`PlatformError`), not `Unreachable` | MSG (fixed) |
+| 5 | medium | Slack Socket Mode | A connection that goes silent (half-open TCP) is kept forever; no ping/read timeout | MSG (fixed) |
+| 4 | low | Discord direct | The probe reads only the first 200 servers of the bot; a server after those is "not in place" | MSG (fixed) |
 
 ### Bug 3: probing a polling Telegram bot ends its live long poll
 
@@ -55,6 +56,8 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 - Expected: the running connection keeps working (the probe skips `getUpdates` while a hub of this bot polls and uses
   `telegram_seen_chats` alone). Actual: the hub's poll gets 409, every connection of the bot shows `error`.
 - Test: `qa_telegram_direct.rs` `probing_a_bot_that_already_polls_does_not_break_its_connections`.
+- Status: fixed by MSG3. The Telegram hubs of the process are known by Bot API origin and token; while one polls the
+  bot, the probe sends no `getUpdates` and lists the chats that poll saw. Extra test in `direct_mock.rs`.
 
 ### Bug 2: Discord ids are not checked before they go into REST paths
 
@@ -67,6 +70,9 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
   An HTTP stack that folds `..` sends the first to channel 200, a channel outside the place check. Message ids come from
   stored state and button payloads, so this is defence in depth, but the check costs one line.
 - Test: `qa_discord_direct.rs` `ids_that_are_not_snowflakes_never_reach_the_rest_path`.
+- Status: fixed by MSG3. Every request is checked as the relay's schema checks it before any call (snowflake ids,
+  reaction, page size, file name; `invalid_request`), and every path value is percent-encoded. Extra test in
+  `discord_mock.rs`.
 
 ### Bug 1: an offline Slack probe blames the token
 
@@ -78,6 +84,8 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
   did not accept the bot token: the request failed: io: Connection refused (os error 61)". The user is told to fix a
   token that is fine. "timed out" also misses the `"timeout"` match.
 - Test: `qa_slack_direct.rs` `a_probe_while_offline_says_unreachable_not_that_the_token_was_refused`.
+- Status: fixed by MSG3 (`unreachable` for every transport failure, with the Telegram and Discord texts; an HTTP error
+  page no longer blames the token either).
 
 ### Bug 5: Slack Socket Mode keeps a silent connection
 
@@ -89,6 +97,8 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
   new connection. Actual: after 70 s no new connection; deliveries stop until the app restarts. Discord has a zombie
   check (tested and working); Slack has none.
 - Test: `qa_slack_direct.rs` `socket_mode_replaces_a_connection_that_went_silent` (takes 70 s).
+- Status: fixed by MSG3. A ping every 30 s and 10 s for its pong, as the app's relay socket; the test now passes in
+  about 40 s. Extra test with short timings in `slack_mock.rs`.
 
 ### Bug 4: the Discord probe reads only 200 servers
 
@@ -96,6 +106,8 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 - Scenario: a bot in more than 200 servers; the user's server is the 201st.
 - Expected: found (page with `after`). Actual: `NotInPlace`, "The bot is not in that Discord server".
 - Test: `qa_discord_direct.rs` `the_probe_finds_a_server_after_the_first_200`.
+- Status: fixed by MSG3 (pages with `after=`, up to 50, a short 429 waited out; the IPC list of places takes 10 000).
+  Extra tests in `direct_mock.rs`.
 
 ## WhatsApp differential against Baileys (fixed here)
 

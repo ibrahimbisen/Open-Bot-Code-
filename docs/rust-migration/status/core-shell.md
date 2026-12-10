@@ -165,6 +165,28 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   not embed `Info.plist`, so without `NSMicrophoneUsageDescription` WKWebView hides `navigator.mediaDevices`
   (TAURI-COMPAT checked it). Tests that need the microphone use a dev build or a bundled `.app`.
 
+### The agent service in the Tauri app (manager's task M1 to M4, 2026-12-10)
+Details, the channel table and the open gaps: `tauri-ipc.md`.
+- M1 (done): `crates/tauri-shell/tools/ipc-coverage.ts` writes the table of every renderer channel and its Tauri
+  answer (`--check` in the health runs). 53 of 972 channels in scope answer today (TAURI), 86 with the overlays.
+- M3 (done): page mode `SPIKE_MODE=app` runs the unmodified preload and renderer over `web/src/electron-shim.ts`.
+- M2 (in progress):
+  - `quit.rs`: the quit steps (SHELL-FEAT's lifecycle, the Velm stop, the web data drop) for every exit request and,
+    on macOS, the system quit (`applicationShouldTerminate:` added to tao's delegate class). Tests `quit::macos::tests`.
+  - `web_data.rs` (test mode only): one WebKit data store for each data folder, removed at quit with
+    `CODEBOT_SHELL_TEST_DROP_WEB_DATA=1`. Tests `web_data::tests` (5); QA-E2E checks the removal in every run.
+  - `ipc_log.rs` (test mode only): one `[ipc-result]` line for each `ipc_invoke` call. Test `ipc_log::tests`.
+  - `crates/core/src/app_prefs.rs`: 15 `app:*` preference channels and their three events, on the same files as
+    Electron (`ServicesConfig::with_user_data`, set by the shell's `start`). Tests `app_prefs::tests` (17) and
+    `domain_endpoints::tests::the_app_preference_channels_are_renderer_channels`.
+  - `app_info.rs`: `app:get-info`. The shell version now comes from `package.json` (`tauri.conf.json`). Tests
+    `app_info::tests` (3).
+  - `shell::apply_interface_size`: the interface size zooms the main and chat windows. Test
+    `shell::tests::the_zoom_of_an_interface_size_is_its_percent_over_100`.
+- M4 (open): the boot needs `servers:list`, `host:get-status`, `auth:get-state` and the agent scope
+  (`agent:get-status`, `agent:list-models`, `agent:list`). The agent channels need S6 (the Rust runtime service) and
+  the agent store (p4-db); the manager was asked who ports `AgentService`.
+
 ### Electron app (Velm)
 - IPC group `velm` (contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`,
   handlers `src/main/ipc/velm-handlers.ts` and `velm-inputs.ts`: main frame of the main window only), `rustVelmForApp`
@@ -215,6 +237,11 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   module (used by `services:secretStorage.*`).
 - Windows: `credential_read` returns its `unsafe` block (clippy `let_and_return`, REV-BD's report); `windows.rs` is
   formatted. `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc --offline` has no warnings.
+- `node_spawn` (written by WS, request of 23:00): Node's Windows spawn with the CRT handle table (descriptor 3 of the
+  local server child). CORE3 reviewed its `unsafe` (`src/node_spawn/windows.rs`) and found no fault; one limit is
+  in `integration-health.md` (Served). The crate type-checks without warnings for Windows, for Linux (with a stub
+  `pkg-config` that finds every package without flags, for the X11 probe of `user-idle`; type check only), for macOS
+  and with `--features linux-secrets`.
 
 ## Wave 2 (CORE2, 2026-12-09)
 
@@ -397,7 +424,10 @@ cd ~/Developer/open-bot-code-rust && . ~/.cargo/env
 ~/Developer/heavy-lock.sh cargo clippy -p codebot-core -p codebot-tauri-shell -p codebot-velm-host --all-targets --offline
 ~/Developer/heavy-lock.sh cargo clippy -p codebot-os --features linux-secrets --all-targets --offline
 ~/Developer/heavy-lock.sh cargo check -p codebot-tauri-shell --features updater --offline
-~/Developer/heavy-lock.sh cargo check --target x86_64-pc-windows-msvc -p codebot-os --all-targets --offline
+~/Developer/heavy-lock.sh cargo clippy --target x86_64-pc-windows-msvc -p codebot-os --all-targets --offline
+# Linux type check: PKG_CONFIG is a stub script that exits 0 for every package (prints a version for --modversion)
+PKG_CONFIG=<stub> PKG_CONFIG_ALLOW_CROSS=1 ~/Developer/heavy-lock.sh cargo clippy --target x86_64-unknown-linux-gnu \
+  -p codebot-os --all-targets --offline
 # bridge, wiring, stage and sign scripts under Node 24
 export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH
 ~/Developer/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge scripts/stage-rust-binaries.test.ts \

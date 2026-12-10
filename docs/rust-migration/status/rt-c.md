@@ -111,15 +111,29 @@ the host) and the tag escape all match. Gaps found and fixed:
   only names `"rotateProviderSession"` in the `ThreadMethod` type, and no production code calls `threads.call` yet.
   In Rust only `ports.rs` (`threads.rotateProviderSession {agentId, client, externalThreadId}` ->
   `rotate_provider_session_with`) calls it. Nothing user-visible changes.
-- **Clippy (`-D warnings`, toolchain 1.97.1):** `thread_lifecycle*` and `provider_errors.rs` are clean. I fixed 38
-  older `cloned_ref_to_slice_refs` hits and one `too_many_arguments`. The crate still fails on other owners' files
-  (`drain_scheduler*`, `turn_lifecycle*`, `boot_recovery`, ...: 160+ lints of the new toolchain).
-- **Open (not thread-lifecycle code):** (a) every `threads.*` call holds the agent-engine lock for its whole run, host
-  round trips included. A host callback that needs the same agent lock while a `thread/start` is pending would wait
-  until `LOCK_WAIT` (180 s) runs out (RT-WIRE3). (b) In-memory state (pending handoffs, MCP refresh marks, given
+- **Clippy:** `cargo clippy -p codebot-runtime --all-targets --all-features -- -D warnings` (toolchain 1.97.1) passes
+  for the whole crate, and so does the default-feature build (follow-up 2). 161 lints in 24 files: suggestions marked
+  machine-applicable (slice `from_ref`, collapsed `if`s as let chains, `rfind`, `?`) and a few rewrites by hand.
+  `#[allow]` with a reason where a rewrite would change behaviour: `manual_clamp` and `neg_cmp_op_on_partial_ord` in
+  `usage_limit_gate.rs`, where NaN handling differs. Also `too_many_arguments`, `type_complexity` and one
+  `needless_range_loop`.
+- **Agent-engine lock (follow-up 1, `host_ports/engines.rs`):** the thread lifecycle now has its own lock
+  (`ThreadsEngine`: lifecycle, redactor, stats), separate from the boot/drain lock. A `threads.*` request no longer
+  holds the drain scheduler during its host round trips, and a drain request takes the thread lock only for each
+  native `threads.*` call. So the app can call `runtime:drain.*` while it answers a port of a `threads.*` request,
+  and `runtime:threads.*` while it answers a port of a drain request, in both `nativeThreads` modes, as the TS objects
+  allow. Before, either case waited out `LOCK_WAIT` (180 s). Lock order: agent, then threads.
+  - Test `tests/host_wire_reentry.rs`, 3 tests over the real wire. All three hung (15 s deadline) on the old engine.
+  - Still serialized (not fixable while the ported code holds `&mut` state across a port call): a callback that
+    re-enters the SAME object while it waits for the app (`threads` -> app -> `runtime:threads.*`, or `drain` -> app
+    -> `runtime:drain.*`). The TS code has no such path today; the wiring must keep it that way.
+- **Open:** (a) a `threads.*` call still serializes all other `threads.*` calls during its host round trips (an
+  agent's slow `thread/start` delays another agent's start; TS runs them side by side). (b) In-memory state (pending handoffs, MCP refresh marks, given
   rules and turn context) is lost when the sidecar restarts, as it is when TS restarts. (c) If TS and Rust ever run
   the lifecycle side by side, both write `provider-archive-retries.json`.
-- Runs (2026-12-09, shared tree): `cargo test -p codebot-runtime --offline`: 280 passed, 0 failed, 1 ignored (76
+- Runs after the follow-ups (2026-12-09): `cargo test -p codebot-runtime --offline` 282 passed, 0 failed, 1 ignored
+  (78 binaries); with `--features rpc` 302 passed, 0 failed, 1 ignored. Clippy clean, both feature sets.
+- Earlier runs (2026-12-09, shared tree): `cargo test -p codebot-runtime --offline`: 280 passed, 0 failed, 1 ignored (76
   test binaries). With `--features rpc`: 298 passed, 1 ignored, 1 failed. The failure is
   `tests/browser_card_fill.rs`, another worker's new test whose fixture is not in the tree yet. `thread_start`,
   `provider_errors`, `drain_scheduler` and `thread_lifecycle::*` all pass.

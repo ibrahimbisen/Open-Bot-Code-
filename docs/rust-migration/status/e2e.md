@@ -18,6 +18,10 @@ e2e/run.sh --run-id R --profiles team --no-build-rust --no-build-app --no-baseli
 e2e/run.sh --run-id R --summarize            # rebuild R's summary from every result in its folder
 e2e/run.sh --shell-only [--run-id R]         # only the Tauri shell check (test mode), one heavy-lock call
 e2e/run.sh --no-shell                        # skip the Tauri shell check that ends every run
+e2e/run.sh --tauri-only [--run-id R]         # only the scenarios on the Tauri shell (compared with R's flags-off run)
+e2e/run.sh --tauri-scenarios explorer --tauri-mode app
+                                             # which scenarios run on Tauri, and the shell's page mode
+e2e/run.sh --no-tauri                        # skip the scenarios on the Tauri shell
 ```
 
 `e2e/run.sh` uses Node 24 (`~/Developer/tools/node-v24.24.0-darwin-arm64`, or `CODEBOT_E2E_NODE`) and `tsx`.
@@ -30,7 +34,8 @@ set runs in its own process that loads `e2e/` when it starts, so an edit of `e2e
 flag sets only (do not edit it while a run is going).
 Output: `.codebot-build/e2e/runs/<run id>/` with `summary.md`, `summary.json`, `manifest.json` (Electron, binary
 hashes and build times, git head, dirty file count) and per flag set `profiles/<name>/result.json`,
-`app-A.log` / `app-B.log` / `app-C.log` (first launch, restart, after the crash) and `codex.jsonl` (fake Codex log).
+`app-A.log` / `app-B.log` / `app-C.log` (first launch, restart, after the crash), `codex.jsonl`, `claude.jsonl` and
+`acp.jsonl` (logs of the fakes) and `ipc.json` (the IPC channels of each scenario, below).
 Exit code: 0 when the flags-off run passes every scenario and every other flag set is `safe` or `partial`; 1
 otherwise; 2 when a heavy-lock call ended early (killed, or the run could not be prepared), so results are missing.
 Verdicts: `safe` = every scenario as flags off; `partial` = only blocked scenarios differ; `unproven` = a scenario
@@ -44,8 +49,8 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   a Vite dev server (no HMR, no watch). Electron itself is the version in `node_modules/electron`, downloaded once
   into `~/Developer/.codebot-e2e-cache` and checked against `node_modules/electron/checksums.json`.
 - Isolation: a new temp folder per flag set with its own `HOME`, `--user-data-dir`, dev registry and Codex home;
-  `--use-mock-keychain`; `PATH` is the system folders plus the fake `codex`; parent `CODEBOT_*` variables are
-  dropped. The user's profile, keychain and real providers are never used. App children (local servers, started by
+  `--use-mock-keychain`; `PATH` is the system folders plus the fakes (`codex`, `claude`, `kimi`);
+  parent `CODEBOT_*` variables are dropped. The user's profile, keychain and real providers are never used. App children (local servers, started by
   Node or by the Rust core) get the same switches: the start hook points `process.execPath` at a small launcher that
   adds `--use-mock-keychain` and the proxy switch (Electron-as-Node children pass through unchanged). Without it a
   local server child waits on a macOS keychain prompt and never comes online.
@@ -62,6 +67,23 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   in a prompt makes it call the app's dynamic tools (`codebot.remember`, `codebot.tool_call` with
   `codebot.execute_data` / `codebot.query_data`, `codebot_browser.open`) and report the results; `[slow ...]` streams
   for a long time (crash test).
+- Fake Claude and ACP agents (no model tokens): `e2e/fixtures/fake-claude.cjs` stands in for the Claude Code CLI
+  (`--version` 2.1.263, `auth status --json` signed in; stream-json in and out: it answers `initialize` with two
+  models and an account, writes `system/init`, the stream events, the assistant message and a `result`; `[claude
+  tool]` in a prompt adds a Bash tool step that the CLI runs itself; a query with `--json-schema` gets an answer built
+  from the schema, so the app's finish check reads `{"verdict":"done"}`; it keeps a transcript under
+  `~/.claude/projects/` of the temp `HOME`, so a `--resume` finds the session). `e2e/fixtures/fake-acp.cjs` is an ACP
+  agent (JSON-RPC over stdio: `initialize`, `session/new` with one model `e2e-model`, `session/load`,
+  `session/prompt` streams `agent_message_chunk` updates and ends with `end_turn`); it runs as `kimi` (`--version`
+  `kimi, version 1.52.0`, then `kimi acp`) and as the command of a custom agent, `<fakes>/custom-agent/kimi`: a custom
+  agent whose command is named `kimi` gets the app's custom `kimi` flavor, which the Rust ACP facade serves
+  (`CODEBOT_RUST_ACP_FACADE`). As in ACP, each session has the MCP servers of its last `session/new` or
+  `session/load`; the fake logs their number with every prompt (`mcpAtPrompt`). The app finds the fakes through
+  `CODEBOT_CLAUDE_PATH` and `CODEBOT_KIMI_PATH`; the `acp` scenario saves the custom agent (`customAgents.save`).
+  `CLAUDE_SECURESTORAGE_CONFIG_DIR` (in the temp `HOME`) is set so the app never reads Claude's sign-in from the
+  macOS keychain: `claude-stored-sign-in.ts` skips the keychain when one of Claude's sign-in variables is set, and the
+  app then asks the fake (`claude auth status --json`). Logs per flag set: `claude.jsonl` and `acp.jsonl` (every
+  start with its arguments and parent process, every control request or ACP method, every prompt).
 - Mocks (`e2e/mocks/`): a web server with a known page, a Telegram Bot API mock (`getMe`, `getWebhookInfo`,
   `getUpdates` with a queued mention, `getChat`, `sendMessage` / `editMessageText`; the core reaches it through
   `CODEBOT_MESSAGING_TEST_ORIGIN`, which debug builds of `codebot-core` read: direct mode then uses the mock and keeps
@@ -92,6 +114,35 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   leftover child processes. It does not start when another `codebot-tauri-shell` runs (its single-instance socket
   `/tmp/dev_codebot_tauri_spike_si.sock` would hand the start over); the result is then `blocked`. A failed check
   makes the run exit 1. Output: `shell/result.json`, `shell/shell.log` and a section in `summary.md`.
+- IPC channels per scenario (for the Tauri port, CORE3): the start hook wraps `ipcMain.handle` and `handleOnce` and
+  counts `ipc-message`, `ipc-message-sync` and `webContents.send` of every web contents. After each scenario the
+  counts are read and reset: `ipc.json` has `{scenario: {invoke, send, push}}` (channel name: number of calls);
+  `between:<phase>` holds the calls between scenarios (the app's own start before `boot`). The renderer uses only
+  `invoke` (requests) and pushes (events); `send` stays empty.
+- Scenarios on the Tauri shell (`e2e/harness/tauri-session.ts`, after the shell check in the last heavy-lock call,
+  or alone with `--tauri-only`): the same scenario code runs against the shell's page. The shell starts in the
+  rendering test mode (`CODEBOT_SHELL_TEST=1`, `CODEBOT_SHELL_TEST_RENDER=1`: the windows are in the window list at
+  alpha 0, click-through, behind the other windows, never key, so WebKit keeps the page's JavaScript running; a
+  window with alpha above 0 on screen stops the shell at once), with `SPIKE_MODE=explorer` (default; `app` = the real
+  renderer on the real preload, CORE3) and the same temp folders, fakes and mocks as an Electron session. Its
+  `SPIKE_EVAL_FILE` is `e2e/fixtures/shell-steps.js`: a step loop that asks a harness HTTP server on 127.0.0.1 for the
+  next step (long poll, a random token), runs it in the page and posts the result. `TauriPage.evaluate` sends the
+  scenario's page function (its source and a JSON argument), so `call(page, "explorer.roots", ...)` works on both
+  apps. Scenarios that need the Electron main process (`evaluateMain`) are `blocked` on Tauri. Each scenario is
+  compared with the Electron flags-off result of the same run. Default list: the scenarios whose channels the shell
+  answers (`TAURI_SCENARIOS` in `e2e/harness/tauri.ts`, today `explorer`). After the page reports, the runner reads
+  the page state (title, `#root` children, number of `window.codebot` groups, the visible text, and whether
+  `getAppInfo` is answered). Scenarios of the `restart` and `crash` phases are skipped (one launch). Output:
+  `tauri/result.json`, `tauri/shell.log` and a section in `summary.md`. The runner sets
+  `CODEBOT_SHELL_TEST_DROP_WEB_DATA=1` (CORE3, shell of 00:42): the shell keeps its WebKit data (localStorage,
+  IndexedDB) in a store of its own per `CODEBOT_USER_DATA` (profile id logged once; the store is under
+  `~/Library/WebKit/codebot-tauri-shell/WebsiteDataStore/`, in the real home) and removes it at the quit. The runner
+  checks that the store was there during the run and is gone after the quit (a store left behind fails the run). It
+  also reads the shell's `[ipc-result]` lines (one per `ipc_invoke`, from the first call of the page: channel and
+  `answered`, `not_implemented` or `failed`) and lists, per run, the channels the page called and the ones the shell
+  refused (the harness's own calls are included). Each run also writes `tauri-coverage.md`: every channel each
+  scenario used in the Electron flags-off run with its status in `tauri-ipc.md` (TAURI, TAURI-FLAG, PORT,
+  SHELL-FEAT), so CORE3 can see which scenario can move next.
 - Comparison: every scenario returns a small `outcome` of deterministic facts. Each flag set is compared with the
   flags-off run: `ok` = passes with the same outcome, `DIFF` = passes with another outcome, `FAIL` = fails where
   flags-off passes, `blocked` = cannot be tested without a product change.
@@ -109,14 +160,19 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
 | tools | launch A | in one turn: memory `remember` (committed after the turn, and the conversation gets the "Memory: 1 saved, 0 updated, 0 forgotten." notice), shared data create/insert/query, `codebot_browser.open` of the local mock page; then `listMemories` and `listTables` |
 | routines | launch A | `createRoutine` + `testRoutine`, the run ends `succeeded` (its reply goes to the routine's own thread, not the chat) |
 | workflows | launch A | workflow prompt -> agent step, `startRun`, the run and the agent step end `done` |
-| browser | launch A | browser panel `browser.open` of the local page, tab title, close |
+| browser | launch A | browser panel `browser.open` of the local page, tab title, the title shows within 10 s (`titleQuickly`), a title the page's script sets 1.5 s after the load reaches the tab list (`laterTitle`, mock page `/title-later.html`; both added by REV-BD, 23:15), close |
 | messaging | launch A | direct mode is available exactly when `MESSAGING` and `CORE` are on (flags off: a probe is refused). With it on, against the Telegram mock (`CODEBOT_MESSAGING_TEST_ORIGIN`): `probeDirect` and `connectDirect` with a bot token and the mock chat, `addTelegramOrchestrator` (Codex), the chat is in `getTelegramOverview`; a message that mentions the bot gets the orchestrator's answer posted to the mock (`sendMessage`) within 120 s; `disconnectTelegramChat`; no request ever goes to `api.telegram.org` |
 | team | launch A | `localServers.create` starts a hidden local server child (mock keychain), it comes online; `listAgents` scoped to it (authenticated Team API); raw requests `GET /v1/compatibility` (protocol 10 and no header), `GET /v1/identity?challenge=`, unauthenticated `GET /v1/me`; its log must not show the Rust Team host fallback; delete |
+| claude | launch A | a Claude agent (`claude-haiku-5-5`) on the fake Claude Code CLI: created with a first message, first reply completed; a second turn with a tool step (`[claude tool]`) completed; both turns in one Claude session (`--session-id`, the agent's own process: the one-shot queries such as model lists, usage and the finish check run with `--no-session-persistence` and are counted apart) |
+| acp | launch A | a custom ACP agent (`customAgents.save`: id `e2e-kimi`, command `<fakes>/custom-agent/kimi acp`, so the custom `kimi` flavor); its model `e2e-kimi/e2e-model` appears in `agent.listModels`; an agent on it gets a first reply and a second one, both prompts in one ACP session, and CodeBot's MCP servers are on the session at every prompt (`toolsAtEveryPrompt`) |
+| kimi | launch A | a Kimi agent (`kimi`, model `e2e-model`) on the fake Kimi Code CLI (ACP): first reply, second reply, one ACP session, CodeBot's MCP servers at every prompt |
 | shutdown | quit A | graceful quit: exit code 0 without a signal within 60 s, no child or Rust process left (the app's own 10 s exit watchdog is waited out); every Rust sidecar ends on the `shutdown` request (the app log after the quit has no "did not exit after shutdown, sending SIGTERM" or "after SIGTERM, sending SIGKILL") |
 | restart | launch B | same profile: agent, conversation and memory kept, a new turn works |
+| providers-restart | launch B | the Claude, custom ACP and Kimi agents answer again after the relaunch (the ACP agents twice); the Claude agent resumes its session (`--resume`, same session id) and the ACP agents reopen theirs (`session/load` with the old id); every reload of that session carries CodeBot's MCP servers (`<agent>ReloadsKeepTools`) and every prompt has them (`<agent>ToolsAtEveryPrompt`) |
 | crash-orphans | kill B | SIGKILL of the main process during a streaming turn: no Rust sidecar keeps running |
 | crash | launch C | after the crash the killed turn is settled (not stuck) and a new turn works |
 | shutdown-after-crash | quit C | graceful quit after recovery |
+| turn-ends | whole session | no live turn is ended a second time as `interrupted` by the agent service's stale-turn check (`A chat turn that no provider runs held the agent's queue. It ends as interrupted.`, `agent-service.ts` `#settleStaleTurn`); the turn killed by the crash test does not count. Compared with flags off |
 | rust-live | whole session | the Rust sidecars the flag set needs really ran (flags off: none ran); a runtime part that runs inside `codebot-core` logged that it is on (`turns`: "The Rust turn engine runs new turns.", `tools`: "The Rust tool router answers CodeBot tools."); and the app logs (A, B, C, up to the quit) show no Rust fallback or failed Rust call: the warnings that name Rust and TypeScript (catalog, Team host, database helper, messaging loop, local model server, project rule, workflow plan, turn engine, runtime gone), failed turn-loop port calls, helper time-outs |
 
 ## Flag sets
@@ -136,8 +192,9 @@ with a named set). Long names get a short folder name with a hash (`profiles/<fo
 | db | `DB` | DB (WP2 / p4-db) | codebot-db-host |
 | db-areas | `CORE` + all 14 `DB_<AREA>` | DB-A / DB-B (p4-db) | codebot-core, codebot-main-db |
 | db-areas-inspect | as db-areas; worker threads keep `--inspect-brk` | DB-A / DB-B (p4-db), REV-BD | codebot-core, codebot-main-db |
-| providers | `PROVIDERS` | p3-providers (S2a) | provider-host |
-| claude | `CLAUDE` | p3-claude (S2b) | none (only Claude agents use it) |
+| providers | `PROVIDERS` (Codex, Kimi and the custom ACP agent run under the provider host) | p3-providers (S2a) | provider-host |
+| acp-facade | `PROVIDERS`, `ACP_FACADE` (custom ACP agents through the Rust facade) | p3-providers (S2a) | provider-host |
+| claude | `CLAUDE` (the Claude CLI runs under the Rust claude-host) | p3-claude (S2b) | claude-host |
 | runtime | `CORE`, `RUNTIME=1` | RT (p4-runtime) | codebot-core |
 | runtime-turns | `CORE`, `RUNTIME=1,turns` | RT-WIRE | codebot-core |
 | runtime-data | `CORE`, `RUNTIME=1,turns,channels,data,tools` | RT-WIRE | codebot-core |
@@ -151,78 +208,83 @@ with a named set). Long names get a short folder name with a hash (`profiles/<fo
 | catalog-inspect | `CATALOG`; worker threads keep `--inspect-brk` | CAT (p2-catalog) | catalog-probe |
 | workspace | `CORE`, `WORKSPACE` | WS (p2-workspace) | codebot-core |
 | whatsapp | `CORE`, `WHATSAPP` | WA (whatsapp) | codebot-core |
-| all | every switch above (`RUNTIME=1,turns,channels,data,tools`), `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
+| all | every switch above (`RUNTIME=1,turns,channels,data,tools`), `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, claude-host, browser-host, catalog-probe |
 | remote (not in the default run) | `REMOTE` | p4-remote (S10) | decision: stays off |
 | runtime-db (not in the default run) | `CORE`, `DB`, all 14 `DB_<AREA>`, `RUNTIME=1,turns,channels,data,tools` | RT-WIRE3 / DB-A / DB-B | codebot-core, codebot-db-host, codebot-main-db |
-| all-but-db (not in the default run) | `all` without `DB` and the 14 `DB_<AREA>` | all streams | core, provider-host, browser-host, catalog-probe |
+| all-but-db (not in the default run) | `all` without `DB` and the 14 `DB_<AREA>` | all streams | core, provider-host, claude-host, browser-host, catalog-probe |
 
 `CODEBOT_RUST_MAIN_DB` and `CODEBOT_RUST_OS` have no reader in the app today (checked 2026-12-09), so they are not
-tested. `CODEBOT_RUST_ACP_FACADE` only changes custom ACP agents; it is on in `all`, but no scenario uses an ACP agent.
+tested. `CODEBOT_RUST_ACP_FACADE` only changes custom ACP agents (scenarios `acp` and `providers-restart`).
 
 ## Results
 
-Last full run: `full-6` (2026-12-09 21:23 to 21:41, `e2e/run.sh --run-id full-6`, exit code 1, one heavy-lock
-call, 15 min of sessions). Git `00e0c2735` + 19 changed files; main and preload built 21:23. Rust: every crate
-built at 21:23 except `codebot-core` (did not compile at that moment: `relay::ingress` and `HelloRoutes` mid-edit),
-so the run used the `codebot-core` binary built at 21:16 (after RT-WIRE3's 21:00 changes and the bridge's
-shutdown fix of 20:32); `codebot-remote-host` and `codebot-os-host` were up to date from 19:06. macOS, Electron
-45.3.0, fake Codex, mocks only (no request left the computer; the proxy refused the same six hosts in every flag
-set as with the flags off: `api.github.com`, `api.meta.ai`, `raw.githubusercontent.com`, `registry.npmjs.org`,
-`static.devin.ai`, `x.ai`).
+Last full run: `full-8` (2026-12-10 00:03 to 00:17, `e2e/run.sh --run-id full-8 --profiles <the 22 default flag sets,
+runtime-db-area:threads, runtime-db, all-but-db>`, exit code 1, one heavy-lock call, 12.6 min of sessions). Git
+`432d64fdb` + 206 changed files; main and preload built 00:03. Rust built by the run at 00:01 to 00:03 (every crate
+compiled): `codebot-core` 00:03, `provider-host` 00:03, `codebot-browser-host` 00:03; unchanged since their last
+build: `codebot-db-host`, `codebot-main-db`, `codebot-os-host`, `catalog-probe` (23:05), `claude-host` (21:13),
+`workflows-probe` (21:14), `codebot-remote-host` (19:06). macOS, Electron 45.3.0, fake Codex, fake Claude Code CLI,
+fake Kimi and custom ACP agent, mocks only: no request left the computer (the proxy refused the same six hosts in
+every flag set as with the flags off: `api.github.com`, `api.meta.ai`, `raw.githubusercontent.com`,
+`registry.npmjs.org`, `static.devin.ai`, `x.ai`).
 
-| flag set | verdict | boot | startup | agent | explorer | skills | turn | tools | routines | workflows | browser | messaging | team | shutdown | restart | crash-orphans | crash | shutdown-after-crash | rust-live |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| off | baseline | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| core | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| db | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| db-areas | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| db-areas-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| providers | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| claude | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| runtime | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| runtime-turns | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| runtime-data | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| runtime-tools | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| workflows | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| browser | fails | ok | ok | ok | ok | ok | ok | ok | ok | ok | **FAIL** | ok | ok | ok | ok | ok | ok | ok | ok |
-| messaging | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| team | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| services | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| catalog | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| catalog-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| workspace | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| whatsapp | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| all | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | **FAIL** | ok | ok | ok | ok | ok | ok | ok | ok |
+| flag set | verdict | boot | startup | agent | explorer | skills | turn | tools | routines | workflows | browser | messaging | team | claude | acp | kimi | shutdown | restart | providers-restart | crash-orphans | crash | shutdown-after-crash | turn-ends | rust-live |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| off | baseline | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| core | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db-areas | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db-areas-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| providers | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| acp-facade | fails | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok |
+| claude | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-turns | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-data | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-tools | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| workflows | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| browser | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| messaging | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| team | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| services | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| catalog | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| catalog-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| workspace | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| whatsapp | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-db-area:threads | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-db | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| all-but-db | fails | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok |
+| all | fails | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok |
 
 Safe to switch on today (every scenario as with the flags off): `CORE` (+ `GROUPS=explorer`), `DB`, `CORE` + all 14
-`DB_<AREA>` (also with workers that keep `--inspect-brk`), `PROVIDERS`, `CLAUDE` (only shows that nothing else
-changes: no scenario uses a Claude agent), `RUNTIME` (`1`, `1,turns`, `1,turns,channels,data,tools`, `1,tools`: safe
-since run `full-7`, but `turns` not together with `DB_THREADS`, see Fails), `WORKFLOWS`, `MESSAGING` (direct mode
-against the Telegram mock: probe, connect, a mention gets the orchestrator's answer in 1.7 s), `TEAM`, `SERVICES`,
-`CATALOG` (also with `--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector itself is not tested). The
-Tauri shell's test mode passes too (run `shell-1`, below).
+`DB_<AREA>` (also with workers that keep `--inspect-brk`), `PROVIDERS` (without `ACP_FACADE`), `CLAUDE` (Claude
+agents run under `claude-host`: turns, a tool step, the finish check, `--resume` after a relaunch), `RUNTIME` (`1`,
+`1,turns`, `1,turns,channels,data,tools`, `1,tools`; now also with `DB_THREADS` and with every DB area:
+`runtime-db-area:threads` and `runtime-db` are safe), `WORKFLOWS`, `BROWSER` + `BROWSER_PAGES` (REV-BD's title fix:
+the title shows at once, `titleQuickly` and `laterTitle` as flags off), `MESSAGING` (direct mode against the Telegram
+mock), `TEAM`, `SERVICES`, `CATALOG` (also with `--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector
+itself is not tested). Not yet: `ACP_FACADE` (and so `all` and `all-but-db`), see Fails. The Tauri shell's test mode
+passes too (below).
 
 Fails:
 
 | flag sets | scenario | what differs | owner |
 |---|---|---|---|
-| `all`, `runtime-db`, `runtime-db-area:threads`, `custom:CODEBOT_RUST_CORE=1,CODEBOT_RUST_RUNTIME=1,turns,CODEBOT_RUST_DB_THREADS` (runs `full-7`, `bisect-1`, `bisect-2`) | tools | The memory notice of a turn that saved a memory ("Memory: 1 saved, 0 updated, 0 forgotten.") is not added to the conversation. The memory is saved, and every `remember` answer is `staged` (60 characters, as flags off), so the turn start is right. Only the pair Rust turns (`RUNTIME` with `turns`) and `DB_THREADS` fails: `RUNTIME=1` + `DB_THREADS`, `RUNTIME=1,data` + `DB_THREADS`, Rust turns without `DB_THREADS` (`runtime-turns`, `runtime-data`, `all-but-db`) and the other single areas with Rust turns (`memory`, `agentstate`) keep the notice, and so do all 14 areas with TypeScript turns (`db-areas`). With `DB_THREADS` the stored-change check goes to Rust (`conversation-writer.ts` `changedConversationMessages` -> `db:threads.writer.changedMessages`), and every run with `DB_THREADS` (also `db-areas` without the runtime, `full-6`) logs `WARN [conversation-runtime] A chat was sent again with no stored change many times in one minute. {"sends":10}` (1.2 s after the turn started in `runtime-db-area:threads`). | RT-WIRE3 (Rust turn route) with DB-A / DB-B (threads area) |
-| `browser`, `all` | browser | A hosted tab keeps Chrome's placeholder title `127.0.0.1:<port>/page.html` (`hosted: true`, `loading: false`) for 60 s; flags off show the page title at once. The host turns only `Target.targetInfoChanged` into `tab.updated`, and no event with the document title reaches the app (details in `integration-health.md`, Open problems, 20:50). Runs `full-3` to `full-6`, and `full-6b` (21:46, app with REV-BD's browser rule, so the test browser `Google Chrome for Testing` 158 ran, not an installed one). | p4-core (S3 browser) |
+| `acp-facade`, `all-but-db`, `all` (runs `prov-3`, `prov-4`, `full-8`) | providers-restart | `customReloadsKeepTools: off=true here=false`. After the relaunch, the Rust ACP facade reads the custom agent's history with `session/load` and `mcpServers: []` (`codebot/historyFragments` -> `history_replay` with `OpenParams { cwd, ..default }`); flags off and `PROVIDERS` alone send the thread's 2 servers on every load. In `prov-4` `all` the empty load ran on the agent process of the turns, and the next prompt ran with 0 servers (`customToolsAtEveryPrompt` false): the agent loses CodeBot's tools. Details: `integration-health.md`, Open problems, 2026-12-10 00:05. The built-in `kimi` provider is not affected. | p3-providers (S2a) |
 
-Later runs (same harness, one heavy-lock call each, `--no-build-rust`: the Rust binaries as built by then):
-- `full-6b` (21:46, `browser`, `all`): the same browser FAIL with the test browser only (`Google Chrome for Testing`
-  158 under `CODEBOT_CHROME_ROOT`, recorded by the scenario; app with REV-BD's `CODEBOT_BROWSER_SYSTEM` rule).
-- `full-7` (22:20 to 22:28; app built 22:20 with RT-WIRE3's `turn-lifecycle.ts`, `rust-turn-route.ts` and
-  `turn-event-gate.ts`; `codebot-core` built 22:19): `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools`
-  are `safe` (the memory notice is back: "Memory: 1 saved, 0 updated, 0 forgotten." in turn 3; every `remember`
-  answer 60 characters, as flags off). `all` still fails: `tools` (`memoryNotice`) and `browser`.
-- `bisect-1` (22:40) and `bisect-2` (22:48), to split the `all` result: `runtime-db` fails `tools`, `all-but-db`
-  fails only `browser`, `runtime-db-area:memory` and `runtime-db-area:agentstate` are `safe`,
-  `runtime-db-area:threads` fails `tools`; then `CORE` + `DB_THREADS` with `RUNTIME=1,turns` fails `tools`, with
-  `RUNTIME=1` or `RUNTIME=1,data` it is `safe`. `codebot-main-db` of these runs: built 21:13 (the threads code has
-  not changed since; `crates/db/src/host.rs` changed at 22:00 by a lint attribute only).
+Fixed since `full-7`, checked in `full-8`:
+- Rust turns with `DB_THREADS` (`all`, `runtime-db`, `runtime-db-area:threads`; runs `full-7`, `bisect-1`, `bisect-2`):
+  the memory notice of a turn that saved a memory was not added to the conversation, and live turns were ended a
+  second time as "interrupted" about 100 ms after their end (`turn-ends`). Fixed by RT-WIRE3 (23:55: each engine
+  request keeps its own live snapshot; `changedConversationMessages` gives back the caller's objects). `full-8`:
+  `memoryNotice` set and `liveTurnEndedAsInterrupted: false` in all three, every scenario as flags off.
+- Rust browser pages (`browser`, `all`; runs `full-3` to `full-6b`): a hosted tab kept Chrome's placeholder title
+  for 60 s. Fixed by REV-BD (the host reads the page title itself); `full-8`: `browser` and the `browser` scenario
+  of `all` as flags off, the title within 10 s and the title the page sets later both shown.
+- `PROVIDERS` first quit of 2.1 to 2.4 s (`full-4` to `full-6`; flags off 0.15 to 0.25 s): `full-8` `providers`
+  quits in 0.12 s (first) and 0.12 s (after the crash), as flags off (0.15 s).
 
-Fixed during these runs (checked again in `full-6`, and for the memory notice in `full-7`):
+Fixed earlier (checked in `full-6`, and for the memory notice in `full-7`):
 - The memory notice with any `CODEBOT_RUST_RUNTIME` (`full-4` to `full-6`): the `turn/started` handler waited for the
   Rust budget, so the `codebot.remember` call came first and the memory store saved at once (answer `saved`, 59
   characters, flags off `staged`, 60). Fixed by RT-WIRE3 (a turn counts as started when `turn/started` arrives;
@@ -240,35 +302,60 @@ Fixed during these runs (checked again in `full-6`, and for the memory notice in
   quit took 3.1 s and needed SIGTERM (`full-4`, `full-5`; request QA-E2E (4)). With the `codebot-core` of 21:16 no
   sidecar needs a signal at any quit, and the quits of `runtime*`, `messaging` and `whatsapp` take 0.1 to 0.4 s.
 
-Observations (no check fails): with `PROVIDERS` on (`providers`, `all`), the first quit takes 2.1 to 2.4 s (flags
-off: 0.15 to 0.25 s; runs `full-4` to `full-6`), without a stop warning in the log; owner p3-providers (S2a). The
-turn route logs `WARN [rust-turn-route] The Rust runtime is gone; turns run on the TypeScript loop for the rest of
-the session.` at every normal quit (owner RT-WIRE3). In every flag set, including flags off, IPC handlers that still
-run during the quit log "CodeBot database is not initialized" (`agent:list-routines`, `agent:list-waits`,
-`agent:tasks:list`, `agent:read-conversation-page`): not a Rust issue.
+Observations (no check fails): the turn route logs `WARN [rust-turn-route] The Rust runtime is gone; turns run on
+the TypeScript loop for the rest of the session.` at every normal quit (owner RT-WIRE3). In every flag set, including
+flags off, IPC handlers that still run during the quit log "CodeBot database is not initialized"
+(`agent:list-routines`, `agent:list-waits`, `agent:tasks:list`, `agent:read-conversation-page`): not a Rust issue.
 
-Tauri shell (run `shell-1`, 2026-12-09 22:16, `e2e/run.sh --run-id shell-1 --shell-only`, exit code 0):
-`codebot-tauri-shell` built 22:16 (page bundle 21:44), test mode. Every check passes. The page script reported 2.0 s
-after the start (its first report at 0.7 s); the App rendered (3 preview agents); `spike:ping`, `explorer.roots` and
-`explorer.list` answered through the in-process Rust core (the temp workspace with its `README.md`). LaunchServices
-type `UIElement` (no Dock icon) from the check-in at 0.5 s, in all 12 samples; the shell was never the front app;
-the page had no focus (`document.hasFocus()` false, `visibilityState` hidden); 2 windows, none on screen. SIGTERM
-ended it in 33 ms, no child process was left, and the 3 WebKit processes that came up with it were gone 3 s later.
-The egress proxy saw no request. So CORE3's fix for request (3) works. Limits: one sample every 300 ms, so a Dock
-icon shown for less than that before the check-in would not be seen. `shell/shell.log` has one warning,
-`CODEBOT_USER_DATA has no codebot.db; agent folders are not loaded` (expected with the empty temp profile; the
-explorer then uses `CODEBOT_TAURI_FOLDERS`).
+Tauri shell (run `full-8`, shell check at the end of the run, exit code of the check 0): `codebot-tauri-shell` built
+00:06 (page bundle 00:04), test mode, `SPIKE_MODE=explorer`. Every check passes: the page script reported 2.5 s after
+the start; the App rendered (3 preview agents); `spike:ping`, `explorer.roots` and `explorer.list` answered through the
+in-process Rust core (the temp workspace with its `README.md`); LaunchServices type `UIElement` (no Dock icon) from the
+check-in at 1.5 s, in all 15 samples; the shell was never the front app and the page had no focus; 2 windows, none on
+screen; SIGTERM ended it in 19 ms, no child process was left, and the 3 WebKit processes that came up with it were
+gone 3 s later; the egress proxy saw no request. The first check of this kind was run `shell-1` (2026-12-09 22:16).
+
+Coverage of the scenarios by the Tauri shell (`full-8/tauri-coverage.md`, channels of the flag sets `off` and `all`
+against `tauri-ipc.md` of 00:07): `explorer` 4 of 4 channels TAURI; `skills` 1 of 6; the app's start 2 of 66 (4
+TAURI-FLAG, 6 SHELL-FEAT, 54 PORT); `agent` 0 of 12, `turn` 0 of 5, `tools` 0 of 8, `messaging` 0 of 12, `claude` 0
+of 9, `acp` 0 of 13. So today only `explorer` can run on the shell.
+
+Scenarios on the Tauri shell (2026-12-10 00:44, shell built 00:42 by CORE3, page bundle 00:04): runs `full-8`
+(`e2e/run.sh --tauri-only --run-id full-8`, page mode `explorer`) and `tauri-app-7` (`--tauri-mode app`). Exit code
+0 for both. In both: 2 windows, none could be seen (alpha 0); the front app never changed; no request left the
+computer; the WebKit store of the run was there during the run and was removed at the quit; SIGTERM ended the shell
+with exit code 0 in 106 to 114 ms (with the store removal), nothing left over.
+- `explorer` page mode: the page reported 2.3 s after the start (0.9 s in the runs of 00:20 to 00:33); `explorer`
+  passes with the same outcome as the Electron flags-off run (`roots: 1`, file created, listed, read as text of 0
+  bytes) in 30 ms; no page error. IPC: 6 calls on 6 channels; answered `explorer:roots`, `explorer:create`,
+  `explorer:list`, `explorer:read`, `velm:status`; not implemented `shell:overlays-state` (the explorer page's other
+  calls are answered by the page's own preview data).
+- `app` page mode (the real renderer on the real preload): the renderer starts (128 `window.codebot` groups) and
+  shows "Connecting…" with "channel not implemented in the Rust shell: projects:list" and "Retry". IPC: 49 calls on
+  46 channels; 11 answered (`agent-templates:take-pending-link`, `app:get-behavior-preference`,
+  `app:get-chat-windows`, `marketplace:take-pending-listing`, `notifications:get-preference`,
+  `plugins:take-pending-listing`, `servers:take-pending-invite`, `update:get-preference`, `update:get-status`,
+  `velm:status`, `velm:take-pending-open`); 35 not implemented (`app:get-info` and 11 other `app:*`, `auth:*` (3),
+  `projects:list`, `projects:get`, `projects:list-activity`, `servers:list`, `host:get-status`,
+  `agent:get-runtime-snapshot`, `custom-agents:list`, `custom-providers:list`, `provider-runtimes:get-status`,
+  `browser:set-visible`, `browser:picture-in-picture-close`, the connector and password-manager status channels,
+  `dynamic-island:*` (3), `agent-dock:publish-presentation`, `remote-desktop:list`; full list in
+  `tauri-app-7/summary.md`); none failed otherwise. Two unhandled rejections in the page (`browser:set-visible`,
+  `browser:picture-in-picture-close`). `explorer` is skipped there (no agent: `agent:list` and `agent:create` are
+  not in Rust yet).
 
 ## Not covered
 
-- The Electron scenarios on the Tauri shell. The shell check covers the start, the page, IPC to the in-process core,
-  the Dock, the focus, the windows and the quit. But the shell has no agent runtime, provider or browser channel yet
-  (`agent:*` is the preview mock), and WebKit stops the JavaScript of the hidden test-mode page about 8 s after the
-  load (PERF's finding, `e2e/perf/measure.ts`), so turns, tools, routines, messaging and team cannot be driven there
-  yet. The Rust core that the shell embeds is exercised through the Electron app (`codebot-core` sidecar) in every
-  flag set that sets `CORE`.
-- Claude agents (`CODEBOT_RUST_CLAUDE`) and custom ACP agents (`CODEBOT_RUST_ACP_FACADE`): the scenarios use a fake
-  Codex only; a fake Claude CLI (stream-json) and a fake ACP agent would be needed.
+- Most Electron scenarios on the Tauri shell. The runner (`tauri-session.ts`) runs the same scenario code on the
+  shell, but only `explorer` has all its channels in Rust today; `agent:*`, the providers, the browser and the other
+  groups are not ported (`tauri-coverage.md` of each run lists what each scenario still needs). The `restart` and
+  `crash` phases need relaunches, which the Tauri runner does not do yet. The Rust core that the shell embeds is
+  exercised through the Electron app (`codebot-core` sidecar) in every flag set that sets `CORE`.
+- Claude and ACP agents are covered with fakes (scenarios `claude`, `acp`, `kimi`, `providers-restart`): text turns,
+  a tool step that the CLI runs itself, structured one-shot queries, the resume after a relaunch. Not covered: tool
+  permission prompts (`can_use_tool`, ACP `session/request_permission`), CodeBot's MCP tools called by a Claude or
+  ACP agent, interrupts and steering, and the exact output of the real CLIs (the fakes follow the recorded traces in
+  `crates/claude/golden/traces` and the ACP schema, not every field).
 - The WhatsApp connector itself (no WhatsApp mock); the `whatsapp` flag set only shows that the rest of the app is
   unchanged with it on.
 - `CODEBOT_RUST_REMOTE` (decision: stays off). Windows and Linux: only macOS was run, and the child launcher and the
@@ -306,6 +393,23 @@ explorer then uses `CODEBOT_TAURI_FOLDERS`).
   runtime is gone; turns run on the TypeScript loop for the rest of the session.` (`runtime-turns`: the same without
   the tool router line, `channelTurns:false`; `runtime-tools`: only the tool router line). With Rust tools the data
   tools answer as with TypeScript (table created, row inserted and queried, `listTables` 1 row).
+- RT-WIRE3 (2026-12-09 23:55): please run `runtime-db-area:threads`, `all`, `all-but-db`, `runtime-db`,
+  `runtime-turns` and `runtime-data` again with a `codebot-core` built after 23:25 (manifest `builtAt` after 05:25Z)
+  and an app (main) built after 23:35. Fixes to check: the memory notice with Rust turns and `DB_THREADS` (answer of
+  22:55 below), and the early "interrupted" end of a Rust turn (report of 23:10). Expected: `memoryNotice` set,
+  `turn-ends` with `liveTurnEndedAsInterrupted: false`, no warning "A chat was sent again with no stored change", and
+  every scenario as flags off. RT-WIRE3 run `rtw3-fix-1` (`codebot-core` 23:33, app 23:34) has these results in all
+  six flag sets. `all` shows a DIFF only in `claude` and `providers-restart`: in that run the flags-off baseline did not
+  keep the two Claude turns in one session (`turnsInOneSession: false`, `claudeResumed: false`; `all-but-db` the same
+  as flags off; `all` has `true`, as the scenario expects), while in run `prov-2` the baseline had `true`. This is not a part of the runtime
+  stream. Details in `rt-wire.md`, "Turn end lost, and turns closed as "interrupted", with Rust turns".
+  Answer (QA-E2E, 2026-12-10 00:25): run `full-8` (`codebot-core` built 00:03, app built 00:03, every flag set of
+  the request and all the others). `runtime-db-area:threads`, `runtime-db`, `runtime-turns` and `runtime-data` are
+  `safe`; in `all-but-db` and `all` every scenario is as flags off except `providers-restart` (the ACP facade's
+  history load, owner p3-providers, not the runtime). `memoryNotice` is set, `turn-ends` has
+  `liveTurnEndedAsInterrupted: false`, and in all of them `claude` has `turnsInOneSession: true` and
+  `claudeResumed: true`, as flags off. The flags-off `false` of `rtw3-fix-1` came from the `claude` scenario as it
+  was at 23:34 (the flags-off session of `rtw3-fix-1`), while I was changing it (the finish check's one-shot query was counted as a turn), not from the app.
 - RT-WIRE3 (2026-12-09 22:30): this replaces the 21:55 request below. Please run `runtime`, `runtime-turns`,
   `runtime-data` and `runtime-tools` again with an app (main) built after 22:30; `codebot-core` can stay. Two
   TypeScript fixes to check: the memory notice (below), and the order of the provider events while the Rust context
