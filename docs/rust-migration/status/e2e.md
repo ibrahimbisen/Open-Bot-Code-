@@ -752,3 +752,49 @@ harness, not the app, and are not filed.
 - BOOT 4 (run boot15): the test-mode shell (`CODEBOT_SHELL_TEST=1` only; `shell::eval_script`, tests `eval_tests`) now runs
   `SPIKE_EVAL_FILE` after every finished page load, so the harness driver restarts after a reload. `boot-main` compares the main
   view (sorted button labels, sidebar, composer) in its outcome: pass, "same" as Electron, 5/5, 1.9 s.
+
+## QA-ALL (2026-12-10, runs qa1, qa1b, qa1boot, qa1q; shell built 17:19Z, `90d75a776911`)
+
+Full pass over every Tauri scenario against Electron flags off, `QA_FULLSCREEN` unset, loopback sandbox. 32 scenarios or checks
+were run; 28 pass the same, 3 differ, 1 fails. `boot-main` ran alone (`CODEBOT_E2E_BOOT=1`). Logs: `$OBC/logs/qa-all/`.
+
+| run | scenario | result |
+|---|---|---|
+| `qa1` | port-prefs, port-auth, port-servers, port-messaging, port-voice, port-connectors, port-catalog | pass, same (port-messaging: two probes not compared, flag-dependent) |
+| `qa1` | port-projects | pass, differs (9): default agent runtime (see diff 1) |
+| `qa1` | port-provider-admin | pass, differs (4): sandbox download text only, harness, not filed |
+| `qa1` | explorer | skipped (needs the `agent` scenario) |
+| `qa1b` | browser | pass, same, 6/6 |
+| `qa1boot` | boot-main | pass, same, 5/5 |
+| `qa1q` | qab-host-admin, qab-servers, qab-voice, qab-live-pages, qab-vault | pass, same |
+| `qa1q` | qab-provider-admin | differs (23): sandbox text (harness) + `hermes` (diff 4) |
+| `qa1q` | qab-host | differs (1): `events:list-activity` (SRV2, open) |
+| `qa1q` | qab-storage | differs (7): exports "not ready" (diff 2) |
+| `qa1q` | qab-client-b | differs (1): `localModelServers.test` text (CLIENT-B, open) |
+| `qa1q` | qab-auth-sign-in | differs (9): call order, `GET /v2/remote/hosts/` missing (diff 3) |
+| headless | `smoke.sh` with `SMOKE_REAL=1` | pass: READY, Team API answers (426), account dir sent, exit 0 |
+| Velm Electron | `e2e/velm/run.sh` | pass, 10/10 (7b/7c skipped: full screen) |
+| Velm Tauri | `e2e/velm/run.sh --tauri` | 16/18: fails "⌘Q quits in order" and "7e: ⌘, goes to the app menu" (diff 5) |
+
+Diffs, ranked by user impact:
+
+1. Data export. `qab-storage`: `storage:export-data` and `storage:export-diagnostics` answer "OpenBot Code is not ready." on Tauri
+   (Electron saves a zip and a json; the earlier `qb4` run saw `saved: false`, so a code path changed since). Owner: storage or
+   maintenance group in `crates/core` / `agent-host` (not located).
+2. Projects default agent. `port-projects` `create`/`get`/`update`: first agent runtime is `provider codex, model gpt-5.5,
+   reasoningEffort low` on Tauri, `claude, claude-haiku-5-5, medium` on Electron. Owner: WF-PORT / `crates/workflow-app`
+   `projects/service.rs` (default runtime pick; the fake Claude is signed in on both sides).
+3. Account sign-in. `qab-auth-sign-in`: Electron calls `GET /v2/remote/hosts/` (bearer) after sign-in, after the profile edit and
+   after sign-out; Tauri never does (it has 4 account calls to Electron's 5, 3 sign-in calls to 4). Owner: AUTH / REMOTE
+   (remote-hosts refresh after sign-in).
+4. `hermes` runtime row (`qab-provider-admin`): Electron `ready` / 100, Tauri `not-downloaded` / null (in `qb5` it was the other way:
+   the row depends on the order of the calls). Revision numbers also run 2 ahead on Tauri (14 vs 12, 16 vs 14). Owner:
+   PROV-ADMIN / AGENT-PROV. Not user-visible in a normal profile.
+5. Velm on Tauri: "⌘Q quits in order" (no quit in 30 s) and "⌘, in the focused Velm frame goes to the app menu": the key reaches
+   the page (`reachedPage ... taken: true`). Owner: SHELL-FEAT / VA (`crates/tauri-shell/src/test_input.rs` `key()`, patch at
+   `$OBC/data/velm/probe/test_input-menu-route.patch`). The Tauri build of the velm-qa shell failed (workflow-app mid-edit:
+   `plan::answer_gap_text`, `plan::step_input` missing in `crates/workflow-app/src/workflows/engine.rs:842,2029,2127`, another stream),
+   so this run used the last kept velm-qa build (older than 17:19Z): rerun when the tree is green.
+6. `events:list-activity` for an unknown agent: Electron "Unknown agent: agent-none", Tauri "This routine no longer exists." (SRV2).
+7. `localModelServers.test` of 127.0.0.1:9: wording (CLIENT-B, `crates/mcp/src/fetch.rs:325`).
+8. Harness only, not diffs: refused-download wording (`connect ECONNRESET` vs `Request was cancelled.`), `explorer` skipped.
