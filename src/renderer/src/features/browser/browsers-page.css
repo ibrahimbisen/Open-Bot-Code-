@@ -88,3 +88,15 @@
   flex: none;
   gap: var(--codebot-space-1);
 }
+
+.browsers-page .browsers-page-close {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.browsers-page-close-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

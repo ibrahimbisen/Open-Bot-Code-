@@ -120,8 +120,11 @@
 
 .ui-button {
   font-family: var(--codebot-font-sans);
-  font-size: var(--codebot-text-lg);
   font-weight: var(--codebot-weight-medium);
+}
+
+:where(.ui-button-size-default, .ui-button-size-lg) {
+  font-size: var(--codebot-text-lg);
 }
 
 :where(.ui-button-size-xs) {
@@ -2361,11 +2364,11 @@ html.ui-textarea-resizing {
     0 0 0 1px var(--codebot-border-strong),
     var(--codebot-shadow-raised);
   max-width: min(280px, calc(100vw - 16px));
-  padding: var(--codebot-space-1) var(--codebot-space-2);
+  padding: var(--codebot-space-1-5) var(--codebot-space-2);
   color: var(--codebot-text-primary);
-  font-size: var(--codebot-text-xs);
-  font-weight: var(--codebot-weight-medium);
-  line-height: var(--codebot-leading-xs);
+  font-size: var(--codebot-text-sm);
+  font-weight: var(--codebot-weight-semibold);
+  line-height: var(--codebot-leading-sm);
   overflow-wrap: anywhere;
   opacity: 1;
   pointer-events: none;

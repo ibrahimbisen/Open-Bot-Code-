@@ -52,12 +52,13 @@ export function BrowsersPageView(props: BrowsersPageViewProps): JSX.Element {
       <PageHeader title={t("browser.page.title")} onBack={props.onBack} frame={props.frame}>
         <Show when={props.enabled && agentTabs().length > 0}>
           <Button
+            class="browsers-page-close"
             size="sm"
             variant="secondary"
             disabled={props.closing.size > 0}
             onClick={() => props.onClose(agentTabs().map((tab) => tab.id))}
           >
-            {t("browser.page.closeAll")}
+            <span class="browsers-page-close-label">{t("browser.page.closeAll")}</span>
           </Button>
         </Show>
       </PageHeader>

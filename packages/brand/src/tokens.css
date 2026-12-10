@@ -249,14 +249,12 @@
   --codebot-font-sans: var(--codebot-font-sans-default);
   --codebot-font-mono: var(--codebot-font-mono-default);
 
-  --codebot-text-xs: 12px;
   --codebot-text-sm: 13px;
   --codebot-text-md: 14px;
   --codebot-text-lg: 15px;
   --codebot-text-xl: 16px;
   --codebot-text-2xl: 18px;
   --codebot-text-3xl: 24px;
-  --codebot-leading-xs: 16px;
   --codebot-leading-sm: 18px;
   --codebot-leading-md: 20px;
   --codebot-leading-lg: 22px;
