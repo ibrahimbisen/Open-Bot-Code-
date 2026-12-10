@@ -57,6 +57,10 @@ impl RoutineChannels {
 
     /// Answers one routine channel; `None` for a name that is not one.
     pub async fn call(&self, method: &str, params: &Value) -> Option<Result<Value, Failure>> {
+        // A call for another server goes to its team API (`remote` of the TypeScript handlers).
+        if let Some(answer) = super::remote_routines::RemoteRoutines::new(self.services.clone()).call(method, params).await {
+            return Some(answer);
+        }
         Some(match method {
             "agent:routine-calendar" => self.calendar(params).await,
             _ if AGENT_METHODS.contains(&method) => self.agent(method, params).await,

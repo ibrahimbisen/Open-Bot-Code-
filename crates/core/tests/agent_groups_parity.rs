@@ -57,6 +57,58 @@ impl Ids {
     }
 }
 
+/// The label number of `<id-N>`.
+fn label_number(item: &Value) -> Option<u64> {
+    let id = item.get("id").or_else(|| item.get("memoryId"))?;
+    id.as_str()?.strip_prefix("<id-")?.strip_suffix('>')?.parse().ok()
+}
+
+/// Lists ordered by `updatedAt` and then by id (`ORDER BY updated_at DESC, memory_id`): the run-time ids of the two
+/// sides sort differently (TypeScript's counters in creation order, Rust's v4 ids at random), so the items of one
+/// `updatedAt` are put in label order (the creation order) on both sides. The order by `updatedAt` stays checked.
+/// Lists without `updatedAt` (the selections, `ORDER BY memory_id`) are put in label order as a whole.
+fn ties_in_label_order(value: Value) -> Value {
+    match value {
+        Value::Array(items) => {
+            let mut items: Vec<Value> = items.into_iter().map(ties_in_label_order).collect();
+            let mut start = 0;
+            while start < items.len() {
+                let key = items[start].get("updatedAt").cloned();
+                let mut end = start + 1;
+                while end < items.len() && items[end].get("updatedAt") == key.as_ref() {
+                    end += 1;
+                }
+                if items[start..end].iter().all(|item| label_number(item).is_some()) {
+                    items[start..end].sort_by_key(|item| label_number(item));
+                }
+                start = end;
+            }
+            Value::Array(items)
+        }
+        Value::Object(map) => Value::Object(map.into_iter().map(|(key, item)| (key, ties_in_label_order(item))).collect()),
+        other => other,
+    }
+}
+
+/// `usedBytes` of a memory selection counts the ids of the essential memories, and the run-time ids of the two sides
+/// differ in length (`uuid-000002` and a v4 id): the expected count gets the difference of each essential memory.
+fn id_lengths_in_used_bytes(expected: &mut Value, ts: &Ids, rust: &Ids) {
+    let Some(result) = expected.get_mut("result") else { return };
+    let (Some(used), Some(selections)) = (result.get("usedBytes").and_then(Value::as_i64), result.get("selections").and_then(Value::as_array))
+    else {
+        return;
+    };
+    let delta: i64 = selections
+        .iter()
+        .filter(|selection| selection["inclusion"] == "essential")
+        .filter_map(|selection| {
+            let label = selection["memoryId"].as_str()?;
+            Some(rust.raw.get(label)?.len() as i64 - ts.raw.get(label)?.len() as i64)
+        })
+        .sum();
+    result["usedBytes"] = json!(used + delta);
+}
+
 fn js_number(number: f64) -> Value {
     if number.fract() == 0.0 && number.abs() < 9.007_199_254_740_992e15 {
         json!(number as i64)
@@ -193,7 +245,9 @@ fn the_rust_channels_give_the_electron_answers() {
                     Some(error) => json!({ "error": error }),
                     None => json!({ "result": step.get("result").cloned().unwrap_or(Value::Null) }),
                 };
-                assert_eq!(rust.canon(&actual), ts.canon(&expected), "{}", at());
+                let (actual, mut expected) = (ties_in_label_order(rust.canon(&actual)), ties_in_label_order(ts.canon(&expected)));
+                id_lengths_in_used_bytes(&mut expected, &ts, &rust);
+                assert_eq!(actual, expected, "{}", at());
                 assert_eq!(rust.canon(&Value::Array(actual_events)), ts.canon(&step["events"]), "events of {}", at());
             }
             "dump" => {

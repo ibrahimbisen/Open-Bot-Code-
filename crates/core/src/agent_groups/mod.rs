@@ -5,8 +5,9 @@
 //! sends the same `agent:event` events (`{ serverId: "local", event }`, `ScopedAgentEvent`). Errors keep Electron's
 //! text and reference (`withReference` in `src/main/trusted-ipc.ts`).
 //!
-//! Only the local server is served: the Tauri shell has no client for other servers yet, so a call for another server
-//! fails with the shell's text (the shell refuses it before it reaches the core as well).
+//! A call for another server goes to its team API ([`remote`], the `remote` branches of the handlers) when the groups
+//! have the app's services ([`AgentGroups::with_services`], the channel groups of the app); without them it fails
+//! with the shell's text (the replay tests).
 //!
 //! Parity: `tests/agent_groups_parity.rs` replays what `src/main/rust-bridge/agent-groups-parity.test.ts` recorded from
 //! the TypeScript handlers (results, errors, events and table dumps).
@@ -20,17 +21,22 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 mod channel_memories;
+pub mod attachments;
 pub mod inputs;
-// Not compiled yet (REV-BD handoff, docs/rust-migration/status/p4-db.md): `mcp_access.rs`, `mcp_inputs.rs`,
-// `mcp_servers.rs` are written but unchecked; add `pub mod` lines for them with the `mcpServers` channel wiring.
+pub mod mcp_access;
+pub mod mcp_inputs;
+pub mod mcp_servers;
 mod memories;
+pub mod preview_pages;
 pub mod reference;
+pub mod remote;
+pub mod remote_routines;
 pub mod routine_inputs;
 pub mod routines;
 mod tables;
 pub mod texts;
 
-/// The channels of this module (all are also in `domain_endpoints::RENDERER_METHODS`).
+/// The channels of this module (the requests of the channel groups `agentMemories`, `channelMemories`, `sharedTables`).
 pub const METHODS: &[&str] = &[
     "agent:get-memory-selection",
     "agent:set-memory-inclusion",
@@ -152,11 +158,25 @@ pub struct AgentGroups {
     /// The agent memory limit (`AgentMemoryLimitPreferenceStore`); `None`: the default, 256.
     memory_limit: Option<Arc<crate::app_prefs::Preference>>,
     tables: tables::SharedTables,
+    /// The calls for other servers (`None`: they are refused).
+    remote: Option<remote::RemoteGroups>,
 }
 
 impl AgentGroups {
     pub fn new(folders: Folders, memory_limit: Option<Arc<crate::app_prefs::Preference>>) -> Self {
-        Self { db: folders.db, agent_events: None, memory_limit, tables: tables::SharedTables::new(&folders.shared_root) }
+        Self {
+            db: folders.db,
+            agent_events: None,
+            memory_limit,
+            tables: tables::SharedTables::new(&folders.shared_root),
+            remote: None,
+        }
+    }
+
+    /// Sends the calls for other servers to their team API through `services.servers()`.
+    pub fn with_services(mut self, services: codebot_app_services::AppServices) -> Self {
+        self.remote = Some(remote::RemoteGroups::new(services));
+        self
     }
 
     /// Publishes the agent events of these channels on `events` as well (see [`AgentGroups::agent_events`]).
@@ -169,13 +189,7 @@ impl AgentGroups {
     /// migrations. `app_version` names the backup made before an upgrade. A failure is logged; each call then tries
     /// again and reports it.
     pub fn open(&self, app_version: Option<&str>) {
-        let init = match app_version {
-            Some(version) => json!({ "appVersion": version }),
-            None => json!({}),
-        };
-        if let Err(error) = self.db.call("db:init", &init) {
-            tracing::warn!(error = %error.message, "the app database did not open");
-        }
+        open_db(&self.db, app_version);
     }
 
     /// Runs `work` on the open app database.
@@ -214,6 +228,11 @@ impl AgentGroups {
     /// One channel through the bridge: the work on a blocking thread, then the events, then the result.
     pub async fn call(self: Arc<Self>, call: Call) -> Result<Value, RpcError> {
         let Call { method, params, events, .. } = call;
+        if let Some(remote) = &self.remote
+            && let Some(answer) = remote.call(&method, &params).await
+        {
+            return answer.map_err(RpcError::from);
+        }
         let groups = Arc::clone(&self);
         let outcome = tokio::task::spawn_blocking(move || groups.answer(&method, &params))
             .await
@@ -227,6 +246,17 @@ impl AgentGroups {
             events.emit(event, payload).await;
         }
         Ok(answer.value)
+    }
+}
+
+/// Opens `codebot.db` (see [`AgentGroups::open`]); a failure is logged.
+pub fn open_db(db: &MainDb, app_version: Option<&str>) {
+    let init = match app_version {
+        Some(version) => json!({ "appVersion": version }),
+        None => json!({}),
+    };
+    if let Err(error) = db.call("db:init", &init) {
+        tracing::warn!(error = %error.message, "the app database did not open");
     }
 }
 

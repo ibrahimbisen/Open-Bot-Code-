@@ -29,6 +29,34 @@ pub const SOURCE_TEXTS: &[(&str, &str)] = &[
     (
         "error.mcp.relayAddressInvalid",
         "This is not the address at the end of this sign-in. Copy the full address from the browser.",
+    ),    ("error.backend.sharedDataLocalOnly", "Shared data is managed on the computer that runs these agents."),
+    ("error.team.routinesOnceUnsupported", "This connection cannot save routines that run once."),
+    ("error.team.routineRunCommandUnsupported", "This connection cannot give the run command of a routine."),    ("dialog.filter.images", "Images"),
+    ("dialog.filter.supportedFiles", "Supported files"),
+    ("error.team.workspaceDirectoryUnsupported", "Showing folders is not supported by this connection."),
+    ("error.attachment.fileTooLarge", "A file exceeds the 100 MB limit."),
+    ("error.attachment.totalTooLarge", "Attachments exceed the 250 MB total limit."),
+    ("error.attachment.tooMany", "Choose at most {limit} files."),
+    ("error.attachment.previewTooLarge", "The file exceeds the 100 MB limit."),
+    (
+        "error.attachment.mediaUnsupported",
+        "This server does not support MP3 or MOV attachments. Update OpenBot Code on the host and retry.",
+    ),
+    (
+        "error.attachment.emlUnsupported",
+        "This server does not support EML attachments. Update OpenBot Code on the host and retry.",
+    ),
+    (
+        "error.attachment.zipUnsupported",
+        "This server does not support ZIP attachments. Update OpenBot Code on the host and retry.",
+    ),
+    (
+        "error.attachment.mp4Unsupported",
+        "This server does not support MP4 attachments. Update OpenBot Code on the host and retry.",
+    ),
+    (
+        "error.attachment.svgUnsupported",
+        "This server does not support SVG attachments. Update OpenBot Code on the host and retry.",
     ),
 ];
 

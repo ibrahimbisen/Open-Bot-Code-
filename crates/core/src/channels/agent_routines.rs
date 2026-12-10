@@ -9,19 +9,22 @@ use codebot_bridge::server::{Call, Registry};
 use codebot_workflow_app::db::Database;
 use std::sync::Arc;
 
+const GROUP_REQUESTS: &[&str] = &[
+    "agent:list-routines",
+    "agent:create-routine",
+    "agent:update-routine",
+    "agent:delete-routine",
+    "agent:test-routine",
+    "agent:list-routine-runs",
+    "agent:automation-run-command",
+    "agent:routine-calendar",
+];
+
 pub const GROUP: Group = Group {
     name: "agentRoutines",
-    requests: &[
-        "agent:list-routines",
-        "agent:create-routine",
-        "agent:update-routine",
-        "agent:delete-routine",
-        "agent:test-routine",
-        "agent:list-routine-runs",
-        "agent:automation-run-command",
-        "agent:routine-calendar",
-    ],
-    remote: &[],
+    requests: GROUP_REQUESTS,
+    // Every routine channel also answers for another server (`crate::agent_groups::remote_routines`).
+    remote: GROUP_REQUESTS,
     // `routines-changed` goes out as an event of the agent service (`agent:event`).
     events: &[],
     register,

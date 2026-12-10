@@ -31,7 +31,7 @@ pub enum Owner {
 }
 
 impl Owner {
-    fn field(self) -> &'static str {
+    pub fn field(self) -> &'static str {
         match self {
             Owner::Agent => "agentId",
             Owner::Channel => "channelId",

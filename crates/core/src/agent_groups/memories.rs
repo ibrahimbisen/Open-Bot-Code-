@@ -4,6 +4,7 @@
 //! duplicates, selections, the essential budget, the event log) are `codebot_db::memory::AgentMemoryStore`.
 use super::{AgentGroups, Answer, Failure, Outcome, inputs, json_value, local, require_known_agent, texts};
 use codebot_db::memory::{AgentMemoryStore, SelectionChange};
+use codebot_db::schema::DbError;
 use serde_json::{Value, json};
 
 
@@ -69,7 +70,11 @@ pub(super) fn answer(groups: &AgentGroups, method: &str, params: &Value) -> Outc
                 require_known_agent(db, &input.owner)?;
                 let memory = AgentMemoryStore::with_limit(db, limit)
                     .update_manual(&input.owner, &memory_id, &input.text)
-                    .map_err(Failure::from_db)?;
+                    // `MemoryStore.save` throws a plain error for a memory that is gone (`memory-store.ts`).
+                    .map_err(|error| match error {
+                        DbError::Memory { code: "missing", message } => Failure::plain(message),
+                        other => Failure::from_db(other),
+                    })?;
                 let mut answer = Answer::value(json_value(serde_json::to_value(&memory))?);
                 memories_changed(&mut answer, &input.owner);
                 Ok(answer)
