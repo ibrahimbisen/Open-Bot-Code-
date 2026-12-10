@@ -755,8 +755,8 @@ harness, not the app, and are not filed.
 
 ## QA-ALL (2026-12-10, runs qa1, qa1b, qa1boot, qa1q; shell built 17:19Z, `90d75a776911`)
 
-Full pass over every Tauri scenario against Electron flags off, `QA_FULLSCREEN` unset, loopback sandbox. 32 scenarios or checks
-were run; 28 pass the same, 3 differ, 1 fails. `boot-main` ran alone (`CODEBOT_E2E_BOOT=1`). Logs: `$OBC/logs/qa-all/`.
+Full pass over every Tauri scenario against Electron flags off, `QA_FULLSCREEN` unset, loopback sandbox. 25 scenarios or checks
+were run: 16 pass the same, 7 differ (sandbox text or filed items), 1 skipped, 1 fails (Velm Tauri 16/18). `boot-main` ran alone (`CODEBOT_E2E_BOOT=1`). Logs: `$OBC/logs/qa-all/`.
 
 | run | scenario | result |
 |---|---|---|
