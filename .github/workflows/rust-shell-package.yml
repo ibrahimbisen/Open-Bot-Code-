@@ -10,17 +10,10 @@ name: Rust shell package
 # No secrets: every installer is unsigned (macOS keeps only the ad hoc signature of the linker). Signing and notarizing
 # belong to the release workflow.
 #
-# Starts by hand (only once this file is on the default branch), and on a push to `rust-rewrite` that changes this file
-# or the shell's bundle config, so the first run needs no merge to main.
+# Starts by hand only. GitHub offers the button once this file is on the default branch.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [rust-rewrite]
-    paths:
-      - "crates/tauri-shell/tauri.conf.json"
-      - "crates/tauri-shell/tauri.release.conf.json"
-      - ".github/workflows/rust-shell-package.yml"
 
 permissions:
   contents: read

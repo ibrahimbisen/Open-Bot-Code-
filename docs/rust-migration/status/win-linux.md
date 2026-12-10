@@ -21,8 +21,8 @@ Next steps, in order:
    failure. Expect small fixes: these jobs never ran.
 3. When a platform's `test` job is green once, remove `experimental: true` for it in `rust.yml` (two places:
    `test` and `stage`), so a red run blocks again.
-4. Check the installers of `rust-shell-package.yml` (it starts by itself on the first push that adds this version,
-   see below): NSIS, AppImage and deb. They are unsigned.
+4. Run `rust-shell-package.yml` by hand (manager's decision: by hand only; GitHub shows the button once the file
+   is on the default branch) and check the installers: NSIS, AppImage and deb. They are unsigned.
 5. Real runs on the machines: start the app on Windows (Windows PC from HANDOFF.md, needs the user's setup) and on
    Linux (WSL2 or a VM). Type-checks and unit tests do not cover windows, tray, WebView2/WebKitGTK, key store or
    single instance.
@@ -112,16 +112,13 @@ macOS, Windows and Linux.
 
 `rust-shell-package.yml`: installers per OS (dmg, NSIS, AppImage + deb), unsigned. The `signed` input and every
 secret are gone. Adds `build-essential file patchelf` on Linux and `APPIMAGE_EXTRACT_AND_RUN=1` for linuxdeploy.
-A by-hand workflow can be started only once it is on the default branch, and none of the three Rust workflows is on
-`codebot/main`; so it also starts on a push to `rust-rewrite` that changes the file or the shell's `tauri.conf.json`
-/ `tauri.release.conf.json`. Its Windows build needs `icons/icon.ico` first (filed to CORE3).
+It starts by hand only (manager's decision, 2026-12-10). A by-hand workflow can be started only once it is on the
+default branch, and none of the three Rust workflows is on `codebot/main` yet. Its Windows build needs
+`icons/icon.ico` first (filed to CORE3).
 
 Things to know before the first push:
 - The macOS `test` job blocks and now covers the whole workspace, so it is red (and `stage` is skipped) as long as
   any crate or test in the shared tree is red on macOS.
-- The `rust-shell-package.yml` push trigger was not asked for in the brief: the first push that contains this file
-  starts three installer builds, and the Windows one fails until `icon.ico` exists. Drop the `push:` block if that
-  is not wanted.
 - The path filters of `rust.yml` cover `crates/**`, Cargo files, `vendor/tauri-runtime-wry/**` and the stage scripts,
   but some Rust tests read `../../src`, `../../packages` and `../../tests` (TypeScript sources and fixtures): a change
   only there does not start `rust.yml`.
