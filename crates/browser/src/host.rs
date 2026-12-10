@@ -334,7 +334,9 @@ impl Host {
         let explicit = p["chromePath"].as_str().filter(|v| !v.is_empty()).map(PathBuf::from);
         // `systemChrome:true`: installed browsers, in the order of `browserOrder` (default Brave, Chrome, Edge, Chromium).
         let order = download::parse_order(p["browserOrder"].as_str().unwrap_or(""));
-        let installed = if p["systemChrome"] == json!(true) { download::find_installed(&order) } else { None };
+        // `CODEBOT_BROWSER_SYSTEM=0` in the host's environment (tests, e2e) forbids installed browsers whatever the caller sends.
+        let system_allowed = download::system_browsers_allowed(&|name| std::env::var(name).ok());
+        let installed = if p["systemChrome"] == json!(true) && system_allowed { download::find_installed(&order) } else { None };
         let kind = installed.as_ref().map(|(k, _)| k.name());
         let can_download = download::shell_pin_for(std::env::consts::OS, std::env::consts::ARCH).is_ok();
         match download::choose_browser(explicit.as_deref(), installed.map(|(_, exe)| exe), download::find_downloaded(&root), p["download"] == json!(true), can_download) {

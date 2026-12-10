@@ -346,6 +346,12 @@ pub fn find_chrome_or_system(root: &Path, allow_system: bool) -> Option<PathBuf>
 }
 
 /// The start of the error text when no browser can be started (the host answers it with code `NO_BROWSER`).
+/// False when `CODEBOT_BROWSER_SYSTEM` is `0`, `false` or `off` (tests, e2e): no installed browser is used, whatever
+/// `launch` asks.
+pub fn system_browsers_allowed(env: &dyn Fn(&str) -> Option<String>) -> bool {
+    !env("CODEBOT_BROWSER_SYSTEM").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off"))
+}
+
 pub const NO_BROWSER: &str = "No browser for the agents was found";
 
 /// Which browser to start (decided before anything is downloaded or started).
@@ -576,6 +582,15 @@ mod tests {
             ]
         );
         assert_eq!(system_chrome_candidates("macos", &env(&[])).len(), 4);
+    }
+
+    #[test]
+    fn the_switch_for_installed_browsers_is_read_like_the_app_reads_it() {
+        assert!(system_browsers_allowed(&|_| None));
+        for off in ["0", "false", " OFF "] {
+            assert!(!system_browsers_allowed(&|_| Some(off.to_owned())), "{off}");
+        }
+        assert!(system_browsers_allowed(&|_| Some("1".to_owned())));
     }
 
     #[test]
