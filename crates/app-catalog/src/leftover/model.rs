@@ -188,10 +188,7 @@ fn leftover_window(window: &Value, now_seconds: f64) -> Window {
     Window {
         left_percent: js_min(100.0, js_max(0.0, left)),
         resets_at: if reset { None } else { resets_at },
-        window_minutes: match window.get("windowDurationMins") {
-            None => None,
-            Some(value) => Some(value.clone()),
-        },
+        window_minutes: window.get("windowDurationMins").cloned(),
     }
 }
 

@@ -13,13 +13,6 @@ path = "src/lib.rs"
 [lints]
 workspace = true
 
-[features]
-# CATALOG-B: the modules of the agent marketplace, agent templates, agent import and leftover limits while they are
-# checked; on by default when they compile.
-catalog-b = []
-# CATALOG-B: the agent import while it is checked.
-catalog-b-import = ["catalog-b"]
-
 [dependencies]
 codebot-bridge = { path = "../bridge" }
 # The shared services (agent service, remote servers) that the channels call.

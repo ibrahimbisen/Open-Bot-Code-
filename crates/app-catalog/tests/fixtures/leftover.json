@@ -1,0 +1,5306 @@
+{
+  "world": {
+    "nowMs": 1700000000000,
+    "configured": true,
+    "ownerMemberId": "m0",
+    "members": [
+      {
+        "id": "m0",
+        "username": "boss",
+        "email": null,
+        "name": "  Boss  ",
+        "role": "owner",
+        "createdAt": "x",
+        "disabled": false
+      },
+      {
+        "id": "m1",
+        "username": "ann",
+        "email": "ann@example.test",
+        "name": "  ",
+        "role": "member",
+        "createdAt": "x",
+        "disabled": false
+      },
+      {
+        "id": "m2",
+        "username": "bob",
+        "email": null,
+        "name": null,
+        "role": "admin",
+        "createdAt": "x",
+        "disabled": false
+      },
+      {
+        "id": "m3",
+        "username": "gone",
+        "email": null,
+        "name": "Gone",
+        "role": "member",
+        "createdAt": "x",
+        "disabled": true
+      },
+      {
+        "id": "m4",
+        "username": "own",
+        "email": null,
+        "name": "Co Owner",
+        "role": "owner",
+        "createdAt": "x",
+        "disabled": false
+      }
+    ],
+    "agentLevels": {
+      "m1:a2": "chat",
+      "m1:a1": "view",
+      "m2:a1": "manage",
+      "m2:a5": "chat"
+    },
+    "status": {
+      "providers": [
+        {
+          "id": "codex",
+          "accounts": [
+            {
+              "id": "default",
+              "label": "Main",
+              "models": []
+            },
+            {
+              "id": "a00000000000000aa",
+              "label": "Ann codex",
+              "models": []
+            }
+          ],
+          "accountPool": {
+            "enabled": true,
+            "leftOut": ["a00000000000000aa"]
+          }
+        },
+        {
+          "id": "claude",
+          "accounts": [
+            {
+              "id": "a0123456789abcdef",
+              "label": "Ann claude"
+            }
+          ]
+        },
+        {
+          "id": "grok"
+        }
+      ]
+    },
+    "accountOwners": {
+      "a00000000000000aa": "m1",
+      "a0123456789abcdef": "m1"
+    },
+    "poolOn": {
+      "m1:claude": true
+    },
+    "personRows": [
+      {
+        "provider": "claude",
+        "id": "a0123456789abcdef",
+        "state": "connected"
+      },
+      {
+        "provider": "claude",
+        "id": "a0000000000000ccc",
+        "state": "connected"
+      },
+      {
+        "provider": "claude",
+        "id": "a0000000000000ddd",
+        "state": "failed"
+      }
+    ],
+    "agents": [
+      {
+        "id": "a1",
+        "provider": "codex"
+      },
+      {
+        "id": "a2",
+        "provider": "claude",
+        "providerAccountId": "a0123456789abcdef"
+      },
+      {
+        "id": "a3",
+        "provider": "codex",
+        "pendingRuntime": {
+          "provider": "claude",
+          "providerAccountId": "a0123456789abcdef"
+        }
+      },
+      {
+        "id": "a4",
+        "provider": "grok"
+      },
+      {
+        "id": "a5",
+        "provider": "codex",
+        "backupModels": {
+          "automatic": true,
+          "order": [
+            {
+              "provider": "codex",
+              "providerAccountId": "a00000000000000aa"
+            }
+          ]
+        }
+      }
+    ],
+    "signIns": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 30.5,
+            "windowDurationMins": 300,
+            "resetsAt": 1700007200
+          },
+          "secondary": {
+            "usedPercent": 20,
+            "windowDurationMins": 10080,
+            "resetsAt": 1700072000
+          }
+        },
+        {
+          "id": "grok",
+          "readFailed": true,
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 300,
+            "resetsAt": 1700000060
+          },
+          "secondary": null
+        },
+        {
+          "id": "claude",
+          "accountId": "a0000000000000eee",
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 300,
+            "resetsAt": 1700000060
+          },
+          "secondary": null
+        },
+        {
+          "id": "cursor",
+          "primary": {
+            "usedPercent": 95,
+            "windowDurationMins": null,
+            "resetsAt": 1699999995
+          },
+          "secondary": null
+        },
+        {
+          "id": "kimi",
+          "primary": null,
+          "secondary": null
+        }
+      ]
+    },
+    "extra": {
+      "limits": [
+        {
+          "id": "claude",
+          "accountId": "a0123456789abcdef",
+          "primary": {
+            "usedPercent": 10,
+            "windowDurationMins": 300,
+            "resetsAt": 1700003600
+          },
+          "secondary": {
+            "usedPercent": 5,
+            "windowDurationMins": 10080,
+            "resetsAt": 1700036000
+          }
+        },
+        {
+          "id": "codex",
+          "accountId": "a00000000000000aa",
+          "primary": null,
+          "secondary": {
+            "usedPercent": 90,
+            "windowDurationMins": 10080,
+            "resetsAt": 1700003600
+          }
+        },
+        {
+          "id": "claude",
+          "accountId": "a0000000000000001",
+          "primary": {
+            "usedPercent": 10,
+            "windowDurationMins": 300,
+            "resetsAt": 1700003600
+          },
+          "secondary": null
+        },
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 300,
+            "resetsAt": 1700000060
+          },
+          "secondary": null
+        }
+      ]
+    },
+    "conversationSender": {
+      "id": "m0",
+      "name": "Boss"
+    },
+    "tasks": {}
+  },
+  "steps": [
+    {
+      "step": {
+        "op": "viewer",
+        "member": "m0"
+      },
+      "result": {
+        "key": "owner",
+        "owner": true
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "viewer",
+        "member": "m1"
+      },
+      "result": {
+        "key": "m1",
+        "owner": false
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "viewer",
+        "member": "m4"
+      },
+      "result": {
+        "key": "owner",
+        "owner": true
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "tick"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "step": {
+        "op": "overview",
+        "viewer": "local"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "overview",
+        "viewer": "m1"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "overview",
+        "viewer": "m2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": true,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "x",
+        "agentId": "zz"
+      },
+      "error": {
+        "message": "This agent is not on this server.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "x",
+        "agentId": "a1"
+      },
+      "error": {
+        "message": "You cannot send messages to this agent.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "x",
+        "agentId": "a3"
+      },
+      "error": {
+        "message": "You cannot send messages to this agent.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "x",
+        "agentId": "a3"
+      },
+      "error": {
+        "message": "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "x",
+        "agentId": "a4"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": [
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "reminder",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000
+          },
+          "m0"
+        ],
+        [
+          "push",
+          "m0",
+          {
+            "type": "leftover-reminder",
+            "kind": "reminder",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000
+          }
+        ],
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "reminder",
+            "provider": "claude",
+            "leftPercent": 95,
+            "resetsAt": 1700036000
+          },
+          "m1"
+        ],
+        [
+          "push",
+          "m1",
+          {
+            "type": "leftover-reminder",
+            "kind": "reminder",
+            "provider": "claude",
+            "leftPercent": 95,
+            "resetsAt": 1700036000
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m2",
+        "prompt": "x",
+        "agentId": "a5"
+      },
+      "error": {
+        "message": "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Write the weekly report",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": [
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-ask",
+            "provider": "claude",
+            "leftPercent": 95,
+            "resetsAt": 1700036000,
+            "job": "Write the weekly report"
+          },
+          "m1"
+        ],
+        [
+          "push",
+          "m1",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-ask",
+            "provider": "claude",
+            "leftPercent": 95,
+            "resetsAt": 1700036000,
+            "job": "Write the weekly report"
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "Clean the backlog",
+        "agentId": "a1"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": [
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-ask",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Clean the backlog"
+          },
+          "m0"
+        ],
+        [
+          "push",
+          "m0",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-ask",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Clean the backlog"
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "tick"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "step": {
+        "op": "file"
+      },
+      "result": {
+        "version": 1,
+        "people": {
+          "owner": {
+            "settings": {
+              "hidden": false,
+              "minLeftPercent": 50,
+              "resetWithinHours": 36,
+              "jobMode": "ask",
+              "floorPercent": 20
+            },
+            "jobs": [
+              {
+                "id": "uuid-1",
+                "prompt": "x",
+                "agentId": "a4",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-3",
+                "prompt": "Clean the backlog",
+                "agentId": "a1",
+                "state": "asking",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              }
+            ],
+            "started": [],
+            "reminded": {
+              "codex:default": 1700072000
+            }
+          },
+          "m1": {
+            "settings": {
+              "hidden": false,
+              "minLeftPercent": 50,
+              "resetWithinHours": 36,
+              "jobMode": "ask",
+              "floorPercent": 20
+            },
+            "jobs": [
+              {
+                "id": "uuid-2",
+                "prompt": "Write the weekly report",
+                "agentId": "a2",
+                "state": "asking",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              }
+            ],
+            "started": [],
+            "reminded": {
+              "claude:a0123456789abcdef": 1700036000
+            }
+          }
+        }
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "startJob",
+        "viewer": "local",
+        "job": 0
+      },
+      "error": {
+        "message": "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "startJob",
+        "viewer": "local",
+        "jobId": "missing"
+      },
+      "error": {
+        "message": "This job is no longer in the list.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "removeJob",
+        "viewer": "m1",
+        "jobId": "missing"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "saveSettings",
+        "viewer": "local",
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "auto",
+          "floorPercent": 20
+        }
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "auto",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": [
+        [
+          "startTask",
+          {
+            "agentId": "a1",
+            "text": "Clean the backlog"
+          },
+          {
+            "id": "m0",
+            "name": "Boss"
+          }
+        ],
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-started",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Clean the backlog"
+          },
+          "m0"
+        ],
+        [
+          "push",
+          "m0",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-started",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Clean the backlog"
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "Second job",
+        "agentId": "a1"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "auto",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-4",
+            "prompt": "Second job",
+            "agentId": "a1",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "setTask",
+        "agentId": "a1",
+        "taskId": "task-1",
+        "state": "completed"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "step": {
+        "op": "tick"
+      },
+      "result": null,
+      "log": [
+        [
+          "startTask",
+          {
+            "agentId": "a1",
+            "text": "Second job"
+          },
+          {
+            "id": "m0",
+            "name": "Boss"
+          }
+        ],
+        [
+          "emit",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-started",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Second job"
+          },
+          "m0"
+        ],
+        [
+          "push",
+          "m0",
+          {
+            "type": "leftover-reminder",
+            "kind": "job-started",
+            "provider": "codex",
+            "leftPercent": 80,
+            "resetsAt": 1700072000,
+            "job": "Second job"
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "local",
+        "prompt": "fail me",
+        "agentId": "a1"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "auto",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-5",
+            "prompt": "fail me",
+            "agentId": "a1",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-4",
+            "prompt": "Second job",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-2",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "setTask",
+        "agentId": "a1",
+        "taskId": "task-2",
+        "state": "failed"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "step": {
+        "op": "tick"
+      },
+      "result": null,
+      "log": [
+        [
+          "startTask",
+          {
+            "agentId": "a1",
+            "text": "fail me"
+          },
+          {
+            "id": "m0",
+            "name": "Boss"
+          }
+        ]
+      ]
+    },
+    {
+      "step": {
+        "op": "startJob",
+        "viewer": "local",
+        "job": 0
+      },
+      "error": {
+        "message": "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "saveSettings",
+        "viewer": "local",
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 90
+        }
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 90
+        },
+        "jobs": [
+          {
+            "id": "uuid-1",
+            "prompt": "x",
+            "agentId": "a4",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-5",
+            "prompt": "fail me",
+            "agentId": "a1",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-4",
+            "prompt": "Second job",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-2",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "startJob",
+        "viewer": "local",
+        "job": 0
+      },
+      "error": {
+        "message": "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "removeJob",
+        "viewer": "local",
+        "job": 0
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 90
+        },
+        "jobs": [
+          {
+            "id": "uuid-5",
+            "prompt": "fail me",
+            "agentId": "a1",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-4",
+            "prompt": "Second job",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-2",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "saveSettings",
+        "viewer": "m1",
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        }
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "overview",
+        "viewer": "local"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "owner",
+            "name": "Boss",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "codex",
+                "accountId": "default",
+                "label": "Main",
+                "fiveHour": {
+                  "leftPercent": 70,
+                  "resetsAt": 1700007200,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 80,
+                  "resetsAt": 1700072000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": true
+              },
+              {
+                "provider": "cursor",
+                "accountId": "default",
+                "label": null,
+                "fiveHour": {
+                  "leftPercent": 100,
+                  "resetsAt": null,
+                  "windowMinutes": null
+                },
+                "weekly": null,
+                "matchesRule": false
+              }
+            ]
+          },
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": false,
+            "hidden": true,
+            "accounts": []
+          },
+          {
+            "personId": "m2",
+            "name": "bob",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          },
+          {
+            "personId": "m4",
+            "name": "Co Owner",
+            "self": false,
+            "hidden": false,
+            "accounts": []
+          }
+        ],
+        "settings": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 90
+        },
+        "jobs": [
+          {
+            "id": "uuid-5",
+            "prompt": "fail me",
+            "agentId": "a1",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": [
+          {
+            "id": "uuid-4",
+            "prompt": "Second job",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-2",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-3",
+            "prompt": "Clean the backlog",
+            "agentId": "a1",
+            "provider": "codex",
+            "accountId": "default",
+            "taskId": "task-1",
+            "startedAt": "2023-11-14T22:13:20.000Z"
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "overview",
+        "viewer": "m1"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 0",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 1",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 2",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 3",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 4",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 5",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 6",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 7",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 8",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 9",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 10",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 11",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 12",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 13",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 14",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 15",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-21",
+            "prompt": "Job 15",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 16",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-21",
+            "prompt": "Job 15",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-22",
+            "prompt": "Job 16",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 17",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-21",
+            "prompt": "Job 15",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-22",
+            "prompt": "Job 16",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-23",
+            "prompt": "Job 17",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 18",
+        "agentId": "a2"
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-8",
+            "prompt": "Job 2",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-21",
+            "prompt": "Job 15",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-22",
+            "prompt": "Job 16",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-23",
+            "prompt": "Job 17",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-24",
+            "prompt": "Job 18",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "addJob",
+        "viewer": "m1",
+        "prompt": "Job 19",
+        "agentId": "a2"
+      },
+      "error": {
+        "message": "The list is full. It can have 20 jobs.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "removeJob",
+        "viewer": "m1",
+        "job": 3
+      },
+      "result": {
+        "people": [
+          {
+            "personId": "m1",
+            "name": "ann",
+            "self": true,
+            "hidden": false,
+            "accounts": [
+              {
+                "provider": "claude",
+                "accountId": "a0123456789abcdef",
+                "label": "Ann claude",
+                "fiveHour": {
+                  "leftPercent": 90,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 300
+                },
+                "weekly": {
+                  "leftPercent": 95,
+                  "resetsAt": 1700036000,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              },
+              {
+                "provider": "codex",
+                "accountId": "a00000000000000aa",
+                "label": "Ann codex",
+                "fiveHour": null,
+                "weekly": {
+                  "leftPercent": 10,
+                  "resetsAt": 1700003600,
+                  "windowMinutes": 10080
+                },
+                "matchesRule": false
+              }
+            ]
+          }
+        ],
+        "settings": {
+          "hidden": true,
+          "minLeftPercent": 96,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20
+        },
+        "jobs": [
+          {
+            "id": "uuid-2",
+            "prompt": "Write the weekly report",
+            "agentId": "a2",
+            "state": "asking",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-6",
+            "prompt": "Job 0",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-7",
+            "prompt": "Job 1",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-9",
+            "prompt": "Job 3",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-10",
+            "prompt": "Job 4",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-11",
+            "prompt": "Job 5",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-12",
+            "prompt": "Job 6",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-13",
+            "prompt": "Job 7",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-14",
+            "prompt": "Job 8",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-15",
+            "prompt": "Job 9",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-16",
+            "prompt": "Job 10",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-17",
+            "prompt": "Job 11",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-18",
+            "prompt": "Job 12",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-19",
+            "prompt": "Job 13",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-20",
+            "prompt": "Job 14",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-21",
+            "prompt": "Job 15",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-22",
+            "prompt": "Job 16",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-23",
+            "prompt": "Job 17",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "id": "uuid-24",
+            "prompt": "Job 18",
+            "agentId": "a2",
+            "state": "waiting",
+            "createdAt": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "started": []
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "file"
+      },
+      "result": {
+        "version": 1,
+        "people": {
+          "owner": {
+            "settings": {
+              "hidden": false,
+              "minLeftPercent": 50,
+              "resetWithinHours": 36,
+              "jobMode": "ask",
+              "floorPercent": 90
+            },
+            "jobs": [
+              {
+                "id": "uuid-5",
+                "prompt": "fail me",
+                "agentId": "a1",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              }
+            ],
+            "started": [
+              {
+                "id": "uuid-4",
+                "prompt": "Second job",
+                "agentId": "a1",
+                "provider": "codex",
+                "accountId": "default",
+                "taskId": "task-2",
+                "startedAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-3",
+                "prompt": "Clean the backlog",
+                "agentId": "a1",
+                "provider": "codex",
+                "accountId": "default",
+                "taskId": "task-1",
+                "startedAt": "2023-11-14T22:13:20.000Z"
+              }
+            ],
+            "reminded": {
+              "codex:default": 1700072000
+            }
+          },
+          "m1": {
+            "settings": {
+              "hidden": true,
+              "minLeftPercent": 96,
+              "resetWithinHours": 36,
+              "jobMode": "ask",
+              "floorPercent": 20
+            },
+            "jobs": [
+              {
+                "id": "uuid-2",
+                "prompt": "Write the weekly report",
+                "agentId": "a2",
+                "state": "asking",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-6",
+                "prompt": "Job 0",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-7",
+                "prompt": "Job 1",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-9",
+                "prompt": "Job 3",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-10",
+                "prompt": "Job 4",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-11",
+                "prompt": "Job 5",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-12",
+                "prompt": "Job 6",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-13",
+                "prompt": "Job 7",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-14",
+                "prompt": "Job 8",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-15",
+                "prompt": "Job 9",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-16",
+                "prompt": "Job 10",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-17",
+                "prompt": "Job 11",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-18",
+                "prompt": "Job 12",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-19",
+                "prompt": "Job 13",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-20",
+                "prompt": "Job 14",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-21",
+                "prompt": "Job 15",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-22",
+                "prompt": "Job 16",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-23",
+                "prompt": "Job 17",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              },
+              {
+                "id": "uuid-24",
+                "prompt": "Job 18",
+                "agentId": "a2",
+                "state": "waiting",
+                "createdAt": "2023-11-14T22:13:20.000Z"
+              }
+            ],
+            "started": [],
+            "reminded": {
+              "claude:a0123456789abcdef": 1700036000
+            }
+          }
+        }
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "settings",
+        "value": {
+          "hidden": false,
+          "minLeftPercent": 10,
+          "resetWithinHours": 36,
+          "jobMode": "ask",
+          "floorPercent": 20,
+          "extra": 1
+        }
+      },
+      "result": {
+        "hidden": false,
+        "minLeftPercent": 10,
+        "resetWithinHours": 36,
+        "jobMode": "ask",
+        "floorPercent": 20
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "settings",
+        "value": {
+          "hidden": false,
+          "minLeftPercent": 50,
+          "resetWithinHours": 169,
+          "jobMode": "ask",
+          "floorPercent": 20
+        }
+      },
+      "error": {
+        "message": "Invalid leftover settings.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "settings",
+        "value": null
+      },
+      "error": {
+        "message": "Invalid leftover settings.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "addJob",
+        "value": {
+          "prompt": "  run it \n",
+          "agentId": "a1",
+          "extra": 1
+        }
+      },
+      "result": {
+        "prompt": "run it",
+        "agentId": "a1"
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "addJob",
+        "value": {
+          "prompt": " \t ",
+          "agentId": "a1"
+        }
+      },
+      "error": {
+        "message": "Invalid leftover job.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "addJob",
+        "value": {
+          "prompt": "x",
+          "agentId": ""
+        }
+      },
+      "error": {
+        "message": "Invalid leftover job.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "job",
+        "value": {
+          "jobId": "j1",
+          "extra": true
+        }
+      },
+      "result": {
+        "jobId": "j1"
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "job",
+        "value": {
+          "jobId": 3
+        }
+      },
+      "error": {
+        "message": "Invalid leftover job.",
+        "reference": null
+      },
+      "log": []
+    },
+    {
+      "step": {
+        "op": "decode",
+        "kind": "job",
+        "value": []
+      },
+      "error": {
+        "message": "Invalid leftover job.",
+        "reference": null
+      },
+      "log": []
+    }
+  ]
+}

@@ -1,0 +1,3283 @@
+{
+  "api": "https://api.example.test",
+  "world": {
+    "agents": [
+      {
+        "id": "a1",
+        "name": "Local a1",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a1",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a1"
+      },
+      {
+        "id": "a2",
+        "name": "Local a2",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a2",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a2",
+        "marketplaceSource": {
+          "listingId": "L1",
+          "versionId": "v1",
+          "version": 1,
+          "skillIds": ["s-old", "s-keep", "s-mod"],
+          "routineIds": ["r-old"]
+        }
+      },
+      {
+        "id": "a3",
+        "name": "Local a3",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a3",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a3",
+        "marketplaceSource": {
+          "listingId": "L1",
+          "versionId": "v2",
+          "version": 2,
+          "skillIds": [],
+          "routineIds": []
+        }
+      },
+      {
+        "id": "a4",
+        "name": "Local a4",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a4",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a4",
+        "marketplaceSource": {
+          "listingId": "L9",
+          "versionId": "v1",
+          "version": 1,
+          "skillIds": [],
+          "routineIds": []
+        }
+      },
+      {
+        "id": "a5",
+        "name": "Local a5",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a5",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a5",
+        "marketplaceSource": {
+          "listingId": "L6",
+          "versionId": "old",
+          "version": 1,
+          "skillIds": [],
+          "routineIds": ["r-keep"]
+        }
+      },
+      {
+        "id": "a6",
+        "name": "Local a6",
+        "title": "",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": null,
+        "avatarUrl": "codebot-avatar://a6",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a6"
+      },
+      {
+        "id": "a7",
+        "name": "Local a7",
+        "title": "Editor",
+        "description": "  ",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a7",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a7"
+      },
+      {
+        "id": "a8",
+        "name": "Local a8",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a8",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "workspacePath": "<root>/workspaces/a8"
+      }
+    ],
+    "routines": {
+      "a1": [
+        {
+          "id": "r1",
+          "name": "Daily",
+          "instruction": "Write.",
+          "active": true,
+          "trigger": {
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          }
+        },
+        {
+          "id": "r2",
+          "name": "Weekly",
+          "instruction": "Plan.",
+          "active": false,
+          "trigger": {
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        },
+        {
+          "id": "r3",
+          "name": "Once",
+          "instruction": "Party.",
+          "active": true,
+          "trigger": {
+            "schedule": {
+              "kind": "once",
+              "at": "2026-12-24T09:00:00.000Z"
+            }
+          }
+        }
+      ],
+      "a8": [
+        {
+          "id": "r4",
+          "name": "Leak",
+          "instruction": "Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 now.",
+          "active": true,
+          "trigger": {
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        }
+      ]
+    },
+    "avatars": {
+      "a1": {
+        "path": "<root>/avatar.png",
+        "mimeType": "image/png"
+      }
+    },
+    "installed": {
+      "a2": [
+        {
+          "skillId": "s-mod",
+          "state": "modified"
+        },
+        {
+          "skillId": "s-keep",
+          "state": "current"
+        }
+      ]
+    },
+    "publishable": {
+      "a1": [
+        {
+          "skillId": "p1",
+          "versionId": "p1-v",
+          "slug": "p1",
+          "name": "P1",
+          "version": 3
+        }
+      ],
+      "a6": [],
+      "a2": [],
+      "a8": []
+    },
+    "templateSkills": {
+      "a1": [
+        {
+          "kind": "marketplace",
+          "skillId": "m1",
+          "versionId": "m1-v",
+          "slug": "m1",
+          "name": "M1",
+          "version": 1
+        },
+        {
+          "kind": "embedded",
+          "slug": "notes",
+          "name": "Notes",
+          "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+        }
+      ],
+      "a7": [],
+      "a8": []
+    },
+    "library": [
+      {
+        "id": "lib-same",
+        "slug": "same",
+        "name": "Same",
+        "version": 2
+      },
+      {
+        "id": "lib-changed",
+        "slug": "changed",
+        "name": "Changed",
+        "version": 4
+      }
+    ],
+    "bundles": {
+      "lib-same:2": "UEsDBBQAAAAIAJMYil3vDLBgLgAAADYAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKAaSXCmpxclFmQUlmfl5EBGF4uzMnBw9LpC6YBA/KT+lkgsAUEsBAhQAFAAAAAgAkxiKXe8MsGAuAAAANgAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsFBgAAAAABAAEANgAAAFQAAAAAAA==",
+      "lib-changed:4": "UEsDBBQAAAAIAJMYil3bC1x8NAAAADsAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSSM5IzEtPTeFKSS1OLsosKMnMz4MLKhRnZ+bk6HGBVPvnpCgk5adUcgEAUEsBAhQAFAAAAAgAkxiKXdsLXHw0AAAAOwAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsFBgAAAAABAAEANgAAAFoAAAAAAA=="
+    }
+  },
+  "responses": {
+    "GET /v1/marketplace/agents/?": {
+      "json": {
+        "agents": [
+          {
+            "id": "L1",
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": "/media/c.png",
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": "/media/a.png",
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          },
+          {
+            "id": "L2",
+            "name": "Agent L2",
+            "title": "Helper",
+            "description": "Helps with L2.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": null,
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": null,
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          }
+        ],
+        "nextCursor": "next"
+      }
+    },
+    "GET /v1/marketplace/agents/?query=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&category=design&featured=true&verified=false&sort=installs&cursor=c+1%26x&limit=5": {
+      "json": {
+        "agents": [],
+        "nextCursor": null
+      }
+    },
+    "GET /v1/marketplace/agents/?category=research": {
+      "json": {
+        "agents": [
+          {
+            "id": 3
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    "GET /v1/marketplace/agents/L1": {
+      "json": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "",
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": "/media/l1.png",
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/a%2Fb%20c": {
+      "fail": "Listing not found."
+    },
+    "GET /v1/marketplace/agents/a2/listing": {
+      "json": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": null,
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/mine": {
+      "json": [
+        {
+          "id": "sub-L1",
+          "agentId": "L1",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "pending",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": "/media/sub.png",
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        },
+        {
+          "id": "sub-L2",
+          "agentId": "L2",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "approved",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": null,
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        }
+      ]
+    },
+    "POST /v1/marketplace/agents/": {
+      "json": {
+        "id": "sub-L1",
+        "agentId": "L1",
+        "category": "design",
+        "showCreatorAvatar": true,
+        "name": "Writer",
+        "title": "Editor",
+        "description": "Writes.",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "avatarSeed": "seed-1",
+        "avatarHue": null,
+        "avatarUrl": "/media/sub.png",
+        "skillCount": 1,
+        "routineCount": 1,
+        "activeRoutineCount": 1,
+        "createdAt": "2026-11-01T09:00:00.000Z"
+      }
+    },
+    "GET /v1/marketplace/agents/L1/listing": {
+      "json": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": "/media/l1.png",
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/L2/listing": {
+      "json": {
+        "id": "L2",
+        "name": "Agent L2",
+        "title": "Helper",
+        "description": "Helps with L2.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": "/media/bad.png",
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/L3/listing": {
+      "json": {
+        "id": "L3",
+        "name": "Agent L3",
+        "title": "Helper",
+        "description": "Helps with L3.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": null,
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-ok",
+            "versionId": "s-ok-v",
+            "slug": "s-ok",
+            "name": "S-OK",
+            "version": 3
+          },
+          {
+            "skillId": "s-fail",
+            "versionId": "s-fail-v",
+            "slug": "s-fail",
+            "name": "S-FAIL",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/L4/listing": {
+      "json": {
+        "id": "L4"
+      }
+    },
+    "GET /v1/marketplace/agents/L5/listing": {
+      "fail": "Network down."
+    },
+    "GET /v1/marketplace/agents/L6/listing": {
+      "json": {
+        "id": "L6",
+        "name": "Agent L6",
+        "title": "Helper",
+        "description": "Helps with L6.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": null,
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [],
+        "routines": [
+          {
+            "name": "First",
+            "instruction": "One.",
+            "active": true,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "name": "Boom",
+            "instruction": "Two.",
+            "active": true,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/marketplace/agents/L7/listing": {
+      "json": {
+        "id": "L7",
+        "name": "Agent L7",
+        "title": "Helper",
+        "description": "Helps with L7.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": null,
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [],
+        "routines": []
+      }
+    },
+    "POST /v1/marketplace/agents/L1/install": {
+      "json": {
+        "installed": true
+      }
+    },
+    "POST /v1/marketplace/agents/L7/install": {
+      "fail": "Receipt refused."
+    },
+    "GET /media/l1.png": {
+      "bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+    },
+    "GET /media/bad.png": {
+      "bytes": "bm90IGFuIGltYWdl"
+    },
+    "GET /media/t.png": {
+      "bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+    },
+    "GET /v1/agent-templates/mine": {
+      "json": [
+        {
+          "id": "TemplateOne_abcdefghij",
+          "sourceAgentId": "a1",
+          "updatedAt": "2026-11-01T09:00:00.000Z",
+          "extra": true
+        }
+      ]
+    },
+    "POST /v1/agent-templates/": {
+      "json": {
+        "id": "TemplateOne_abcdefghij",
+        "sourceAgentId": "a1",
+        "updatedAt": "2026-11-02T00:00:00.000Z"
+      }
+    },
+    "DELETE /v1/agent-templates/TemplateOne_abcdefghij": {
+      "json": {
+        "deleted": true
+      }
+    },
+    "GET /v1/agent-templates/TemplateTwo_abcdefghij": {
+      "json": {
+        "id": "TemplateTwo_abcdefghij",
+        "name": " Template ",
+        "title": "Guide",
+        "description": " Guides. ",
+        "avatarSeed": "seed-2",
+        "avatarHue": null,
+        "creatorName": "Maker",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "avatarUrl": "/media/t.png",
+        "skills": [
+          {
+            "kind": "marketplace",
+            "skillId": "m1",
+            "versionId": "m1-v",
+            "slug": "m1",
+            "name": "M1",
+            "version": 1
+          },
+          {
+            "kind": "embedded",
+            "slug": "same",
+            "name": "Same",
+            "markdown": "---\nname: same\ndescription: same skill.\n---\nSame body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "changed",
+            "name": "Changed",
+            "markdown": "---\nname: changed\ndescription: changed skill.\n---\nNew body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "fresh",
+            "name": "Fresh",
+            "markdown": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "codebot-data",
+            "name": "Data",
+            "markdown": "---\nname: codebot-data\ndescription: codebot-data skill.\n---\nManaged\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    "GET /v1/agent-templates/TemplateTre_abcdefghij": {
+      "json": {
+        "id": "TemplateTre_abcdefghij",
+        "name": " Template ",
+        "title": "Guide",
+        "description": " Guides. ",
+        "avatarSeed": "seed-2",
+        "avatarHue": null,
+        "creatorName": "Maker",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "avatarUrl": null,
+        "skills": [
+          {
+            "kind": "embedded",
+            "slug": "fresh",
+            "name": "Fresh",
+            "markdown": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "fail",
+            "name": "Fail",
+            "markdown": "---\nname: fail\ndescription: fail skill.\n---\nFail body\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "channel": "marketplace-agents:list",
+      "payload": null,
+      "result": {
+        "agents": [
+          {
+            "id": "L1",
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": "https://api.example.test/media/c.png",
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": "https://api.example.test/media/a.png",
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          },
+          {
+            "id": "L2",
+            "name": "Agent L2",
+            "title": "Helper",
+            "description": "Helps with L2.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": null,
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": null,
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          }
+        ],
+        "nextCursor": "next"
+      },
+      "log": [["request", "GET", "/v1/marketplace/agents/?", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": {
+        "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "category": "design",
+        "featured": true,
+        "verified": false,
+        "sort": "installs",
+        "cursor": "c 1&x",
+        "limit": 5,
+        "extra": 1
+      },
+      "result": {
+        "agents": [],
+        "nextCursor": null
+      },
+      "log": [
+        [
+          "request",
+          "GET",
+          "/v1/marketplace/agents/?query=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&category=design&featured=true&verified=false&sort=installs&cursor=c+1%26x&limit=5",
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": {
+        "category": "research"
+      },
+      "error": "Invalid agent marketplace response.",
+      "log": [["request", "GET", "/v1/marketplace/agents/?category=research", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": {
+        "category": "nope"
+      },
+      "error": "Unknown agent category.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": {
+        "sort": "name"
+      },
+      "error": "Unknown agent sort order.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": {
+        "verified": "yes"
+      },
+      "error": "Invalid agent source filter.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": "text",
+      "error": "Invalid agent marketplace query.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:get",
+      "payload": "L1",
+      "result": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "",
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": "https://api.example.test/media/l1.png",
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      },
+      "log": [["request", "GET", "/v1/marketplace/agents/L1", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:get",
+      "payload": "a/b c",
+      "error": "Listing not found.",
+      "log": [["request", "GET", "/v1/marketplace/agents/a%2Fb%20c", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:get",
+      "payload": "",
+      "error": "agentId is required.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:get",
+      "payload": 5,
+      "error": "agentId is required.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:get-listing",
+      "payload": "a2",
+      "result": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": null,
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": null,
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      },
+      "log": [["request", "GET", "/v1/marketplace/agents/a2/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:list-mine",
+      "payload": null,
+      "result": [
+        {
+          "id": "sub-L1",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "pending",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": "https://api.example.test/media/sub.png",
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z",
+          "listingId": "L1"
+        },
+        {
+          "id": "sub-L2",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "approved",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": null,
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z",
+          "listingId": "L2"
+        }
+      ],
+      "log": [["request", "GET", "/v1/marketplace/agents/mine", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:preview",
+      "payload": "a1",
+      "result": {
+        "agentId": "a1",
+        "name": "Local a1",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "avatarUrl": "codebot-avatar://a1",
+        "skills": [
+          {
+            "skillId": "p1",
+            "versionId": "p1-v",
+            "slug": "p1",
+            "name": "P1",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Write.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:preview",
+      "payload": "missing",
+      "error": "Choose a local agent first.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:preview",
+      "payload": "a7",
+      "error": "Skills are not readable.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:submit",
+      "payload": {
+        "agentId": "a1",
+        "category": "design",
+        "showCreatorAvatar": false,
+        "listingId": "L1"
+      },
+      "result": {
+        "id": "sub-L1",
+        "category": "design",
+        "showCreatorAvatar": true,
+        "name": "Writer",
+        "title": "Editor",
+        "description": "Writes.",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "avatarSeed": "seed-1",
+        "avatarHue": null,
+        "avatarUrl": "https://api.example.test/media/sub.png",
+        "skillCount": 1,
+        "routineCount": 1,
+        "activeRoutineCount": 1,
+        "createdAt": "2026-11-01T09:00:00.000Z",
+        "listingId": "L1"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/marketplace/agents/",
+          {
+            "form": [
+              ["category", "design"],
+              ["showCreatorAvatar", "false"],
+              [
+                "snapshot",
+                {
+                  "name": "Local a1",
+                  "title": "Editor",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": 30,
+                  "avatarUrl": null,
+                  "skills": [
+                    {
+                      "skillId": "p1",
+                      "versionId": "p1-v",
+                      "slug": "p1",
+                      "name": "P1",
+                      "version": 3
+                    }
+                  ],
+                  "routines": [
+                    {
+                      "name": "Daily",
+                      "instruction": "Write.",
+                      "active": true,
+                      "schedule": {
+                        "kind": "interval",
+                        "amount": 1,
+                        "unit": "days",
+                        "anchorAt": "2026-10-01T09:00:00.000Z"
+                      }
+                    },
+                    {
+                      "name": "Weekly",
+                      "instruction": "Plan.",
+                      "active": false,
+                      "schedule": {
+                        "kind": "custom",
+                        "expression": "0 9 * * 1"
+                      }
+                    }
+                  ],
+                  "botId": "a1"
+                }
+              ],
+              ["agentId", "L1"],
+              [
+                "avatar",
+                {
+                  "type": "image/png",
+                  "fileName": "avatar",
+                  "size": 18
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:submit",
+      "payload": {
+        "agentId": "a6"
+      },
+      "result": {
+        "id": "sub-L1",
+        "category": "design",
+        "showCreatorAvatar": true,
+        "name": "Writer",
+        "title": "Editor",
+        "description": "Writes.",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "avatarSeed": "seed-1",
+        "avatarHue": null,
+        "avatarUrl": "https://api.example.test/media/sub.png",
+        "skillCount": 1,
+        "routineCount": 1,
+        "activeRoutineCount": 1,
+        "createdAt": "2026-11-01T09:00:00.000Z",
+        "listingId": "L1"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/marketplace/agents/",
+          {
+            "form": [
+              [
+                "snapshot",
+                {
+                  "name": "Local a6",
+                  "title": "",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "skills": [],
+                  "routines": [],
+                  "botId": "a6"
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:submit",
+      "payload": {
+        "agentId": "a1",
+        "category": "bad"
+      },
+      "error": "Unknown agent category.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:submit",
+      "payload": {
+        "agentId": "a1",
+        "showCreatorAvatar": "yes"
+      },
+      "error": "showCreatorAvatar must be a boolean.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "timezone": "Bad/Zone",
+        "receiptId": "r1"
+      },
+      "error": "The local timezone is invalid.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "timezone": "Europe/Berlin",
+        "receiptId": "r1"
+      },
+      "result": {
+        "agent": {
+          "id": "new-1",
+          "marketplaceSource": {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-1", "routine-2"]
+          }
+        }
+      },
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L1/listing", null, null],
+        ["download", "https://api.example.test/media/l1.png"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-1",
+            "skillId": "s-new",
+            "versionId": "s-new-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-1",
+            "skillId": "s-keep",
+            "versionId": "s-keep-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-1",
+            "skillId": "s-mod",
+            "versionId": "s-mod-v"
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-1",
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-1",
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        ["setAvatar", "new-1", ["image/png", "iVBORw0KGgoAAAANSUhEUgEC"]],
+        [
+          "setMarketplaceSource",
+          "new-1",
+          {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-1", "routine-2"]
+          }
+        ],
+        [
+          "request",
+          "POST",
+          "/v1/marketplace/agents/L1/install",
+          {
+            "json": {
+              "receiptId": "r1"
+            }
+          },
+          null
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "agentId": "a2",
+        "timezone": "Asia/Tokyo",
+        "receiptId": "r2"
+      },
+      "result": {
+        "agent": {
+          "id": "a2",
+          "marketplaceSource": {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-3", "routine-4"]
+          }
+        }
+      },
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L1/listing", null, null],
+        ["download", "https://api.example.test/media/l1.png"],
+        [
+          "installVersion",
+          {
+            "agentId": "a2",
+            "skillId": "s-new",
+            "versionId": "s-new-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "a2",
+            "skillId": "s-keep",
+            "versionId": "s-keep-v"
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "a2",
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "timezone": "Asia/Tokyo",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "a2",
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "timezone": "Asia/Tokyo",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "updateAgent",
+          {
+            "agentId": "a2",
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        ["setAvatar", "a2", ["image/png", "iVBORw0KGgoAAAANSUhEUgEC"]],
+        [
+          "uninstall",
+          {
+            "agentId": "a2",
+            "skillId": "s-old"
+          }
+        ],
+        [
+          "setMarketplaceSource",
+          "a2",
+          {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-3", "routine-4"]
+          }
+        ],
+        [
+          "deleteRoutine",
+          {
+            "agentId": "a2",
+            "routineId": "r-old"
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "agentId": "a3",
+        "timezone": "UTC",
+        "receiptId": "r3"
+      },
+      "result": {
+        "agent": {
+          "id": "a3",
+          "name": "Local a3",
+          "title": "Editor",
+          "description": "Writes the notes.",
+          "avatarSeed": "seed-9",
+          "avatarHue": 30,
+          "avatarUrl": "codebot-avatar://a3",
+          "updatedAt": "2026-11-01T09:00:00.000Z",
+          "workspacePath": "<root>/workspaces/a3",
+          "marketplaceSource": {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": [],
+            "routineIds": []
+          }
+        }
+      },
+      "log": [["request", "GET", "/v1/marketplace/agents/L1/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "agentId": "missing",
+        "timezone": "UTC",
+        "receiptId": "r4"
+      },
+      "error": "The installed agent no longer exists.",
+      "log": [["request", "GET", "/v1/marketplace/agents/L1/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "agentId": "a4",
+        "timezone": "UTC",
+        "receiptId": "r5"
+      },
+      "error": "This local agent was installed from a different marketplace agent.",
+      "log": [["request", "GET", "/v1/marketplace/agents/L1/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L2",
+        "timezone": "UTC",
+        "receiptId": "r6"
+      },
+      "error": "The marketplace agent avatar is invalid.",
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L2/listing", null, null],
+        ["download", "https://api.example.test/media/bad.png"]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L3",
+        "timezone": "UTC",
+        "receiptId": "r7"
+      },
+      "error": "Skill install failed.",
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L3/listing", null, null],
+        [
+          "createAgentProfile",
+          {
+            "name": "Agent L3",
+            "title": "Helper",
+            "description": "Helps with L3.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-2",
+            "skillId": "s-ok",
+            "versionId": "s-ok-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-2",
+            "skillId": "s-fail",
+            "versionId": "s-fail-v"
+          }
+        ],
+        ["deleteAgent", "new-2"]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L4",
+        "timezone": "UTC",
+        "receiptId": "r8"
+      },
+      "error": "Invalid marketplace agent detail.",
+      "log": [["request", "GET", "/v1/marketplace/agents/L4/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L5",
+        "timezone": "UTC",
+        "receiptId": "r9"
+      },
+      "error": "Network down.",
+      "log": [["request", "GET", "/v1/marketplace/agents/L5/listing", null, null]]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L6",
+        "agentId": "a5",
+        "timezone": "UTC",
+        "receiptId": "r10"
+      },
+      "error": "Routine refused.",
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L6/listing", null, null],
+        [
+          "createRoutine",
+          {
+            "agentId": "a5",
+            "name": "First",
+            "instruction": "One.",
+            "active": true,
+            "timezone": "UTC",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "a5",
+            "name": "Boom",
+            "instruction": "Two.",
+            "active": true,
+            "timezone": "UTC",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "deleteRoutine",
+          {
+            "agentId": "a5",
+            "routineId": "routine-5"
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L7",
+        "timezone": "UTC",
+        "receiptId": "r11"
+      },
+      "result": {
+        "agent": {
+          "id": "new-3",
+          "marketplaceSource": {
+            "listingId": "L7",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": [],
+            "routineIds": []
+          }
+        }
+      },
+      "log": [
+        ["request", "GET", "/v1/marketplace/agents/L7/listing", null, null],
+        [
+          "createAgentProfile",
+          {
+            "name": "Agent L7",
+            "title": "Helper",
+            "description": "Helps with L7.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        ["setAvatar", "new-3", null],
+        [
+          "setMarketplaceSource",
+          "new-3",
+          {
+            "listingId": "L7",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": [],
+            "routineIds": []
+          }
+        ],
+        [
+          "request",
+          "POST",
+          "/v1/marketplace/agents/L7/install",
+          {
+            "json": {
+              "receiptId": "r11"
+            }
+          },
+          null
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "timezone": "UTC"
+      },
+      "error": "receiptId is required.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": null,
+      "error": "Invalid agent installation.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:preview",
+      "payload": "a1",
+      "result": {
+        "name": "Local a1",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "skills": [
+          {
+            "kind": "marketplace",
+            "skillId": "m1",
+            "versionId": "m1-v",
+            "slug": "m1",
+            "name": "M1",
+            "version": 1
+          },
+          {
+            "kind": "embedded",
+            "slug": "notes",
+            "name": "Notes",
+            "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Write.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ],
+        "agentId": "a1",
+        "avatarUrl": "codebot-avatar://a1",
+        "avatarImage": {
+          "mimeType": "image/png",
+          "bytes": {
+            "$bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+          }
+        },
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "publication": {
+          "templateId": "TemplateOne_abcdefghij",
+          "shareUrl": "https://codebot.example/agents/TemplateOne_abcdefghij",
+          "publishedAt": "2026-11-01T09:00:00.000Z"
+        },
+        "skillsError": null
+      },
+      "log": [["request", "GET", "/v1/agent-templates/mine", null, null]]
+    },
+    {
+      "channel": "agent-templates:preview",
+      "payload": "a6",
+      "result": {
+        "name": "Local a6",
+        "title": "",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": null,
+        "skills": [],
+        "routines": [],
+        "agentId": "a6",
+        "avatarUrl": "codebot-avatar://a6",
+        "avatarImage": null,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "publication": null,
+        "skillsError": "Template skills failed."
+      },
+      "log": [["request", "GET", "/v1/agent-templates/mine", null, null]]
+    },
+    {
+      "channel": "agent-templates:preview",
+      "payload": "missing",
+      "error": "Choose a local agent first.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a1",
+        "card": {
+          "$bytes": "iVBORw0KGgoAAAANSUhEUgAABLAAAAJ2CAY="
+        }
+      },
+      "result": {
+        "templateId": "TemplateOne_abcdefghij",
+        "shareUrl": "https://codebot.example/agents/TemplateOne_abcdefghij",
+        "publishedAt": "2026-11-02T00:00:00.000Z"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/agent-templates/",
+          {
+            "form": [
+              [
+                "snapshot",
+                {
+                  "name": "Local a1",
+                  "title": "Editor",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": 30,
+                  "skills": [
+                    {
+                      "kind": "marketplace",
+                      "skillId": "m1",
+                      "versionId": "m1-v",
+                      "slug": "m1",
+                      "name": "M1",
+                      "version": 1
+                    },
+                    {
+                      "kind": "embedded",
+                      "slug": "notes",
+                      "name": "Notes",
+                      "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+                    }
+                  ],
+                  "routines": [
+                    {
+                      "name": "Daily",
+                      "instruction": "Write.",
+                      "active": true,
+                      "schedule": {
+                        "kind": "interval",
+                        "amount": 1,
+                        "unit": "days",
+                        "anchorAt": "2026-10-01T09:00:00.000Z"
+                      }
+                    },
+                    {
+                      "name": "Weekly",
+                      "instruction": "Plan.",
+                      "active": false,
+                      "schedule": {
+                        "kind": "custom",
+                        "expression": "0 9 * * 1"
+                      }
+                    }
+                  ]
+                }
+              ],
+              ["sourceAgentId", "a1"],
+              [
+                "avatar",
+                {
+                  "type": "image/png",
+                  "fileName": "avatar",
+                  "size": 18
+                }
+              ],
+              [
+                "card",
+                {
+                  "type": "image/png",
+                  "fileName": "card.png",
+                  "size": 26
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a1",
+        "card": null
+      },
+      "result": {
+        "templateId": "TemplateOne_abcdefghij",
+        "shareUrl": "https://codebot.example/agents/TemplateOne_abcdefghij",
+        "publishedAt": "2026-11-02T00:00:00.000Z"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/agent-templates/",
+          {
+            "form": [
+              [
+                "snapshot",
+                {
+                  "name": "Local a1",
+                  "title": "Editor",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": 30,
+                  "skills": [
+                    {
+                      "kind": "marketplace",
+                      "skillId": "m1",
+                      "versionId": "m1-v",
+                      "slug": "m1",
+                      "name": "M1",
+                      "version": 1
+                    },
+                    {
+                      "kind": "embedded",
+                      "slug": "notes",
+                      "name": "Notes",
+                      "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+                    }
+                  ],
+                  "routines": [
+                    {
+                      "name": "Daily",
+                      "instruction": "Write.",
+                      "active": true,
+                      "schedule": {
+                        "kind": "interval",
+                        "amount": 1,
+                        "unit": "days",
+                        "anchorAt": "2026-10-01T09:00:00.000Z"
+                      }
+                    },
+                    {
+                      "name": "Weekly",
+                      "instruction": "Plan.",
+                      "active": false,
+                      "schedule": {
+                        "kind": "custom",
+                        "expression": "0 9 * * 1"
+                      }
+                    }
+                  ]
+                }
+              ],
+              ["sourceAgentId", "a1"],
+              [
+                "avatar",
+                {
+                  "type": "image/png",
+                  "fileName": "avatar",
+                  "size": 18
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a1",
+        "card": {
+          "$bytes": "bm90IHBuZw=="
+        }
+      },
+      "error": "The share card is invalid.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a1"
+      },
+      "error": "The share card is invalid.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a7",
+        "card": null
+      },
+      "error": "Add instructions to this agent before publishing it.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a8",
+        "card": null
+      },
+      "error": "Remove the secret or email address from the routine \"Leak\" before publishing.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a6",
+        "card": null
+      },
+      "error": "Template skills failed.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": "a1",
+      "error": "Invalid agent publication.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:unpublish",
+      "payload": "a1",
+      "result": null,
+      "log": [
+        ["request", "GET", "/v1/agent-templates/mine", null, null],
+        ["request", "DELETE", "/v1/agent-templates/TemplateOne_abcdefghij", null, null]
+      ]
+    },
+    {
+      "channel": "agent-templates:unpublish",
+      "payload": "a6",
+      "result": null,
+      "log": [["request", "GET", "/v1/agent-templates/mine", null, null]]
+    },
+    {
+      "channel": "agent-templates:get",
+      "payload": "TemplateTwo_abcdefghij",
+      "result": {
+        "name": "Template",
+        "title": "Guide",
+        "description": "Guides.",
+        "avatarSeed": "seed-2",
+        "avatarHue": null,
+        "skills": [
+          {
+            "kind": "marketplace",
+            "skillId": "m1",
+            "versionId": "m1-v",
+            "slug": "m1",
+            "name": "M1",
+            "version": 1
+          },
+          {
+            "kind": "embedded",
+            "slug": "same",
+            "name": "Same",
+            "markdown": "---\nname: same\ndescription: same skill.\n---\nSame body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "changed",
+            "name": "Changed",
+            "markdown": "---\nname: changed\ndescription: changed skill.\n---\nNew body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "fresh",
+            "name": "Fresh",
+            "markdown": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          }
+        ],
+        "id": "TemplateTwo_abcdefghij",
+        "creatorName": "Maker",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "avatarUrl": "https://api.example.test/media/t.png"
+      },
+      "log": [["request", "GET", "/v1/agent-templates/TemplateTwo_abcdefghij", null, null]]
+    },
+    {
+      "channel": "agent-templates:get",
+      "payload": "short",
+      "error": "The agent link is invalid.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTwo_abcdefghij",
+        "timezone": "Europe/Berlin",
+        "expectedUpdatedAt": "2026-11-01T09:00:00.000Z"
+      },
+      "result": {
+        "agent": {
+          "id": "new-4",
+          "avatar": true
+        }
+      },
+      "log": [
+        ["request", "GET", "/v1/agent-templates/TemplateTwo_abcdefghij", null, null],
+        ["libraryBundle", "lib-same", 2],
+        ["libraryBundle", "lib-changed", 4],
+        ["download", "https://api.example.test/media/t.png"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Template",
+            "title": "Guide",
+            "description": "Guides.",
+            "avatarSeed": "seed-2",
+            "avatarHue": null
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-4",
+            "skillId": "m1",
+            "versionId": "m1-v"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-4",
+            "skillId": "lib-same",
+            "revision": 2
+          }
+        ],
+        [
+          "libraryRevise",
+          "new-4",
+          "lib-changed",
+          4,
+          ".codebot/template-skills/changed",
+          {
+            "SKILL.md": "---\nname: changed\ndescription: changed skill.\n---\nNew body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-4",
+            "skillId": "lib-changed",
+            "revision": 5
+          }
+        ],
+        [
+          "libraryCreate",
+          "new-4",
+          ".codebot/template-skills/fresh",
+          {
+            "SKILL.md": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-4",
+            "skillId": "lib-new-1",
+            "revision": 1
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-4",
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        ["setAvatar", "new-4", ["image/png", "iVBORw0KGgoAAAANSUhEUgEC"]]
+      ]
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTwo_abcdefghij",
+        "timezone": "Europe/Berlin",
+        "expectedUpdatedAt": "older"
+      },
+      "error": "This agent changed after you opened it. Open the link again to review the new version.",
+      "log": [["request", "GET", "/v1/agent-templates/TemplateTwo_abcdefghij", null, null]]
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTwo_abcdefghij",
+        "timezone": "Nowhere",
+        "expectedUpdatedAt": "2026-11-01T09:00:00.000Z"
+      },
+      "error": "The local timezone is invalid.",
+      "log": []
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTre_abcdefghij",
+        "timezone": "UTC",
+        "expectedUpdatedAt": "2026-11-01T09:00:00.000Z"
+      },
+      "error": "Library refused.",
+      "log": [
+        ["request", "GET", "/v1/agent-templates/TemplateTre_abcdefghij", null, null],
+        [
+          "createAgentProfile",
+          {
+            "name": "Template",
+            "title": "Guide",
+            "description": "Guides.",
+            "avatarSeed": "seed-2",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryCreate",
+          "new-5",
+          ".codebot/template-skills/fresh",
+          {
+            "SKILL.md": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-5",
+            "skillId": "lib-new-2",
+            "revision": 1
+          }
+        ],
+        [
+          "libraryCreate",
+          "new-5",
+          ".codebot/template-skills/fail",
+          {
+            "SKILL.md": "---\nname: fail\ndescription: fail skill.\n---\nFail body\n"
+          }
+        ],
+        ["deleteAgent", "new-5"],
+        ["libraryWithdraw", "lib-new-2", 1]
+      ]
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTwo_abcdefghij",
+        "timezone": "UTC"
+      },
+      "error": "expectedUpdatedAt is required.",
+      "log": []
+    },
+    {
+      "channel": "marketplace-agents:list",
+      "payload": null,
+      "child": true,
+      "result": {
+        "agents": [
+          {
+            "id": "L1",
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": "https://api.example.test/media/c.png",
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": "https://api.example.test/media/a.png",
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          },
+          {
+            "id": "L2",
+            "name": "Agent L2",
+            "title": "Helper",
+            "description": "Helps with L2.",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": null,
+            "category": "design",
+            "version": 2,
+            "installs": 10,
+            "featured": false,
+            "avatarSeed": "seed-1",
+            "avatarHue": 215,
+            "avatarUrl": null,
+            "skillCount": 1,
+            "routineCount": 2,
+            "activeRoutineCount": 1,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          }
+        ],
+        "nextCursor": "next"
+      },
+      "log": [["relay-request", "GET", "/v1/marketplace/agents/?", null]]
+    },
+    {
+      "channel": "marketplace-agents:get",
+      "payload": "L1",
+      "child": true,
+      "result": {
+        "id": "L1",
+        "name": "Agent L1",
+        "title": "Helper",
+        "description": "Helps with L1.",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "",
+        "category": "design",
+        "version": 2,
+        "installs": 10,
+        "featured": false,
+        "avatarSeed": "seed-1",
+        "avatarHue": 215,
+        "avatarUrl": "https://api.example.test/media/l1.png",
+        "skillCount": 1,
+        "routineCount": 2,
+        "activeRoutineCount": 1,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v2",
+        "cardUrl": null,
+        "skills": [
+          {
+            "skillId": "s-new",
+            "versionId": "s-new-v",
+            "slug": "s-new",
+            "name": "S-NEW",
+            "version": 3
+          },
+          {
+            "skillId": "s-keep",
+            "versionId": "s-keep-v",
+            "slug": "s-keep",
+            "name": "S-KEEP",
+            "version": 3
+          },
+          {
+            "skillId": "s-mod",
+            "versionId": "s-mod-v",
+            "slug": "s-mod",
+            "name": "S-MOD",
+            "version": 3
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ]
+      },
+      "log": [["relay-request", "GET", "/v1/marketplace/agents/L1", null]]
+    },
+    {
+      "channel": "marketplace-agents:list-mine",
+      "payload": null,
+      "child": true,
+      "result": [
+        {
+          "id": "sub-L1",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "pending",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": "https://api.example.test/media/sub.png",
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z",
+          "listingId": "L1"
+        },
+        {
+          "id": "sub-L2",
+          "category": "design",
+          "showCreatorAvatar": true,
+          "name": "Writer",
+          "title": "Editor",
+          "description": "Writes.",
+          "version": 1,
+          "status": "approved",
+          "rejectionNote": null,
+          "avatarSeed": "seed-1",
+          "avatarHue": null,
+          "avatarUrl": null,
+          "skillCount": 1,
+          "routineCount": 1,
+          "activeRoutineCount": 1,
+          "createdAt": "2026-11-01T09:00:00.000Z",
+          "listingId": "L2"
+        }
+      ],
+      "log": [["relay-request", "GET", "/v1/marketplace/agents/mine", null]]
+    },
+    {
+      "channel": "marketplace-agents:submit",
+      "payload": {
+        "agentId": "a1",
+        "category": "design"
+      },
+      "child": true,
+      "result": {
+        "id": "sub-L1",
+        "category": "design",
+        "showCreatorAvatar": true,
+        "name": "Writer",
+        "title": "Editor",
+        "description": "Writes.",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "avatarSeed": "seed-1",
+        "avatarHue": null,
+        "avatarUrl": "https://api.example.test/media/sub.png",
+        "skillCount": 1,
+        "routineCount": 1,
+        "activeRoutineCount": 1,
+        "createdAt": "2026-11-01T09:00:00.000Z",
+        "listingId": "L1"
+      },
+      "log": [
+        [
+          "relay-request",
+          "POST",
+          "/v1/marketplace/agents/",
+          {
+            "form": [
+              ["category", "design"],
+              [
+                "snapshot",
+                {
+                  "name": "Local a1",
+                  "title": "Editor",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": 30,
+                  "avatarUrl": null,
+                  "skills": [
+                    {
+                      "skillId": "p1",
+                      "versionId": "p1-v",
+                      "slug": "p1",
+                      "name": "P1",
+                      "version": 3
+                    }
+                  ],
+                  "routines": [
+                    {
+                      "name": "Daily",
+                      "instruction": "Write.",
+                      "active": true,
+                      "schedule": {
+                        "kind": "interval",
+                        "amount": 1,
+                        "unit": "days",
+                        "anchorAt": "2026-10-01T09:00:00.000Z"
+                      }
+                    },
+                    {
+                      "name": "Weekly",
+                      "instruction": "Plan.",
+                      "active": false,
+                      "schedule": {
+                        "kind": "custom",
+                        "expression": "0 9 * * 1"
+                      }
+                    }
+                  ],
+                  "botId": "a1"
+                }
+              ],
+              [
+                "avatar",
+                {
+                  "type": "image/png",
+                  "fileName": "avatar",
+                  "size": 18
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L1",
+        "timezone": "UTC",
+        "receiptId": "c1"
+      },
+      "child": true,
+      "result": {
+        "agent": {
+          "id": "new-6",
+          "marketplaceSource": {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-7", "routine-8"]
+          }
+        }
+      },
+      "log": [
+        ["relay-request", "GET", "/v1/marketplace/agents/L1/listing", null],
+        ["relay-download", "https://api.example.test/media/l1.png"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Agent L1",
+            "title": "Helper",
+            "description": "Helps with L1.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-6",
+            "skillId": "s-new",
+            "versionId": "s-new-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-6",
+            "skillId": "s-keep",
+            "versionId": "s-keep-v"
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-6",
+            "skillId": "s-mod",
+            "versionId": "s-mod-v"
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-6",
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "timezone": "UTC",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-6",
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "timezone": "UTC",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        ["setAvatar", "new-6", ["image/png", "iVBORw0KGgoAAAANSUhEUgEC"]],
+        [
+          "setMarketplaceSource",
+          "new-6",
+          {
+            "listingId": "L1",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": ["s-new", "s-keep", "s-mod"],
+            "routineIds": ["routine-7", "routine-8"]
+          }
+        ],
+        [
+          "relay-request",
+          "POST",
+          "/v1/marketplace/agents/L1/install",
+          {
+            "json": {
+              "receiptId": "c1"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "marketplace-agents:install",
+      "payload": {
+        "listingId": "L7",
+        "timezone": "UTC",
+        "receiptId": "c2"
+      },
+      "child": true,
+      "result": {
+        "agent": {
+          "id": "new-7",
+          "marketplaceSource": {
+            "listingId": "L7",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": [],
+            "routineIds": []
+          }
+        }
+      },
+      "log": [
+        ["relay-request", "GET", "/v1/marketplace/agents/L7/listing", null],
+        [
+          "createAgentProfile",
+          {
+            "name": "Agent L7",
+            "title": "Helper",
+            "description": "Helps with L7.",
+            "avatarSeed": "seed-1",
+            "avatarHue": 215
+          }
+        ],
+        ["setAvatar", "new-7", null],
+        [
+          "setMarketplaceSource",
+          "new-7",
+          {
+            "listingId": "L7",
+            "versionId": "v2",
+            "version": 2,
+            "skillIds": [],
+            "routineIds": []
+          }
+        ],
+        [
+          "relay-request",
+          "POST",
+          "/v1/marketplace/agents/L7/install",
+          {
+            "json": {
+              "receiptId": "c2"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "agent-templates:preview",
+      "payload": "a1",
+      "child": true,
+      "result": {
+        "name": "Local a1",
+        "title": "Editor",
+        "description": "Writes the notes.",
+        "avatarSeed": "seed-9",
+        "avatarHue": 30,
+        "skills": [
+          {
+            "kind": "marketplace",
+            "skillId": "m1",
+            "versionId": "m1-v",
+            "slug": "m1",
+            "name": "M1",
+            "version": 1
+          },
+          {
+            "kind": "embedded",
+            "slug": "notes",
+            "name": "Notes",
+            "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Write.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          },
+          {
+            "name": "Weekly",
+            "instruction": "Plan.",
+            "active": false,
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          }
+        ],
+        "agentId": "a1",
+        "avatarUrl": "codebot-avatar://a1",
+        "avatarImage": {
+          "mimeType": "image/png",
+          "bytes": {
+            "$bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+          }
+        },
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "publication": {
+          "templateId": "TemplateOne_abcdefghij",
+          "shareUrl": "https://codebot.example/agents/TemplateOne_abcdefghij",
+          "publishedAt": "2026-11-01T09:00:00.000Z"
+        },
+        "skillsError": null
+      },
+      "log": [["request", "GET", "/v1/agent-templates/mine", null, null]]
+    },
+    {
+      "channel": "agent-templates:publish",
+      "payload": {
+        "agentId": "a1",
+        "card": null
+      },
+      "child": true,
+      "result": {
+        "templateId": "TemplateOne_abcdefghij",
+        "shareUrl": "https://codebot.example/agents/TemplateOne_abcdefghij",
+        "publishedAt": "2026-11-02T00:00:00.000Z"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/agent-templates/",
+          {
+            "form": [
+              [
+                "snapshot",
+                {
+                  "name": "Local a1",
+                  "title": "Editor",
+                  "description": "Writes the notes.",
+                  "avatarSeed": "seed-9",
+                  "avatarHue": 30,
+                  "skills": [
+                    {
+                      "kind": "marketplace",
+                      "skillId": "m1",
+                      "versionId": "m1-v",
+                      "slug": "m1",
+                      "name": "M1",
+                      "version": 1
+                    },
+                    {
+                      "kind": "embedded",
+                      "slug": "notes",
+                      "name": "Notes",
+                      "markdown": "---\nname: notes\ndescription: notes skill.\n---\nTake notes\n"
+                    }
+                  ],
+                  "routines": [
+                    {
+                      "name": "Daily",
+                      "instruction": "Write.",
+                      "active": true,
+                      "schedule": {
+                        "kind": "interval",
+                        "amount": 1,
+                        "unit": "days",
+                        "anchorAt": "2026-10-01T09:00:00.000Z"
+                      }
+                    },
+                    {
+                      "name": "Weekly",
+                      "instruction": "Plan.",
+                      "active": false,
+                      "schedule": {
+                        "kind": "custom",
+                        "expression": "0 9 * * 1"
+                      }
+                    }
+                  ]
+                }
+              ],
+              ["sourceAgentId", "a1"],
+              [
+                "avatar",
+                {
+                  "type": "image/png",
+                  "fileName": "avatar",
+                  "size": 18
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "agent-templates:unpublish",
+      "payload": "a1",
+      "child": true,
+      "result": null,
+      "log": [
+        ["request", "GET", "/v1/agent-templates/mine", null, null],
+        ["request", "DELETE", "/v1/agent-templates/TemplateOne_abcdefghij", null, null]
+      ]
+    },
+    {
+      "channel": "agent-templates:get",
+      "payload": "TemplateTwo_abcdefghij",
+      "child": true,
+      "result": {
+        "name": "Template",
+        "title": "Guide",
+        "description": "Guides.",
+        "avatarSeed": "seed-2",
+        "avatarHue": null,
+        "skills": [
+          {
+            "kind": "marketplace",
+            "skillId": "m1",
+            "versionId": "m1-v",
+            "slug": "m1",
+            "name": "M1",
+            "version": 1
+          },
+          {
+            "kind": "embedded",
+            "slug": "same",
+            "name": "Same",
+            "markdown": "---\nname: same\ndescription: same skill.\n---\nSame body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "changed",
+            "name": "Changed",
+            "markdown": "---\nname: changed\ndescription: changed skill.\n---\nNew body\n"
+          },
+          {
+            "kind": "embedded",
+            "slug": "fresh",
+            "name": "Fresh",
+            "markdown": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          }
+        ],
+        "routines": [
+          {
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-10-01T09:00:00.000Z"
+            }
+          }
+        ],
+        "id": "TemplateTwo_abcdefghij",
+        "creatorName": "Maker",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "avatarUrl": "https://api.example.test/media/t.png"
+      },
+      "log": [["relay-request", "GET", "/v1/agent-templates/TemplateTwo_abcdefghij", null]]
+    },
+    {
+      "channel": "agent-templates:install",
+      "payload": {
+        "templateId": "TemplateTwo_abcdefghij",
+        "timezone": "UTC",
+        "expectedUpdatedAt": "2026-11-01T09:00:00.000Z"
+      },
+      "child": true,
+      "result": {
+        "agent": {
+          "id": "new-8",
+          "avatar": true
+        }
+      },
+      "log": [
+        ["relay-request", "GET", "/v1/agent-templates/TemplateTwo_abcdefghij", null],
+        ["libraryBundle", "lib-same", 2],
+        ["libraryBundle", "lib-changed", 4],
+        ["relay-download", "https://api.example.test/media/t.png"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Template",
+            "title": "Guide",
+            "description": "Guides.",
+            "avatarSeed": "seed-2",
+            "avatarHue": null
+          }
+        ],
+        [
+          "installVersion",
+          {
+            "agentId": "new-8",
+            "skillId": "m1",
+            "versionId": "m1-v"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-8",
+            "skillId": "lib-same",
+            "revision": 2
+          }
+        ],
+        [
+          "libraryRevise",
+          "new-8",
+          "lib-changed",
+          4,
+          ".codebot/template-skills/changed",
+          {
+            "SKILL.md": "---\nname: changed\ndescription: changed skill.\n---\nNew body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-8",
+            "skillId": "lib-changed",
+            "revision": 5
+          }
+        ],
+        [
+          "libraryCreate",
+          "new-8",
+          ".codebot/template-skills/fresh",
+          {
+            "SKILL.md": "---\nname: fresh\ndescription: fresh skill.\n---\nFresh body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "new-8",
+            "skillId": "lib-new-3",
+            "revision": 1
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "new-8",
+            "name": "Daily",
+            "instruction": "Go.",
+            "active": true,
+            "timezone": "UTC",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        ["setAvatar", "new-8", ["image/png", "iVBORw0KGgoAAAANSUhEUgEC"]]
+      ]
+    },
+    {
+      "channel": "workspaces",
+      "result": {}
+    }
+  ]
+}

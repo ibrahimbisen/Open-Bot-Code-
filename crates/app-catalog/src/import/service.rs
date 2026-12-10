@@ -155,6 +155,41 @@ fn yaml_scalar(name: &str, style: char) -> String {
     }
 }
 
+/// The comment after a scalar value of one line (the text after its `#`), which `yaml` keeps when the value changes.
+fn line_comment(value: &str, style: char) -> Option<&str> {
+    let rest = match style {
+        '"' => {
+            let mut escaped = false;
+            let end = value.char_indices().skip(1).find(|(_, c)| {
+                let closes = *c == '"' && !escaped;
+                escaped = *c == '\\' && !escaped;
+                closes
+            })?;
+            &value[end.0 + 1..]
+        }
+        '\'' => {
+            let bytes = value.as_bytes();
+            let mut at = 1;
+            loop {
+                match bytes.get(at) {
+                    None => return None,
+                    Some(b'\'') if bytes.get(at + 1) == Some(&b'\'') => at += 2,
+                    Some(b'\'') => break &value[at + 1..],
+                    Some(_) => at += 1,
+                }
+            }
+        }
+        _ => {
+            if let Some(text) = value.strip_prefix('#') {
+                return Some(text);
+            }
+            let at = value.find(" #").or_else(|| value.find("\t#"))?;
+            return Some(&value[at + 2..]);
+        }
+    };
+    rest.trim_start().strip_prefix('#')
+}
+
 /// The frontmatter text with its `name` set (a top-level `name:` line is changed, else one is added).
 fn with_name(frontmatter: &str, name: &str) -> String {
     let mut lines: Vec<String> = frontmatter.split('\n').map(str::to_owned).collect();
@@ -165,7 +200,8 @@ fn with_name(frontmatter: &str, name: &str) -> String {
         Some(at) => {
             let value = lines[at].split_once(':').map(|(_, value)| value.trim()).unwrap_or_default();
             let style = value.chars().next().filter(|c| *c == '"' || *c == '\'').unwrap_or(' ');
-            lines[at] = format!("name: {}", yaml_scalar(name, style));
+            let comment = line_comment(value, style).map(|text| format!(" #{}", text.trim_end())).unwrap_or_default();
+            lines[at] = format!("name: {}{comment}", yaml_scalar(name, style));
         }
         None => {
             if lines.last().is_some_and(String::is_empty) {
@@ -790,6 +826,13 @@ mod tests {
         assert_eq!(with_name("name: Web Tool\ndescription: x", "Web Tool 2"), "name: Web Tool 2\ndescription: x\n");
         assert_eq!(with_name("name: \"A\"", "A 2"), "name: \"A 2\"\n");
         assert_eq!(with_name("description: x", "B 2"), "description: x\nname: B 2\n");
+        assert_eq!(
+            with_name("name:   'Web'   # trailing\n# c\ndescription: x", "Web 2"),
+            "name: 'Web 2' # trailing\n# c\ndescription: x\n"
+        );
+        assert_eq!(with_name("name: Web # c", "Web 2"), "name: Web 2 # c\n");
+        assert_eq!(with_name("name: \"A\\\" #\" #x", "A 2"), "name: \"A 2\" #x\n");
+        assert_eq!(with_name("name: 'it''s' # y", "B 2"), "name: 'B 2' # y\n");
         assert_eq!(frontmatter_name("name:  Hi  \n"), "Hi");
         assert_eq!(frontmatter_name("x: 1"), "undefined");
         let digest = skill_digest(&[("b".to_owned(), b"2".to_vec()), ("a".to_owned(), b"1".to_vec())]);

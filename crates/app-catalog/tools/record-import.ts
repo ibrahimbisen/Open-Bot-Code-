@@ -1,5 +1,14 @@
 // biome-ignore-all lint: fixture recorder, run by hand with bun.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +45,13 @@ const manifest = {
           timezone: "Asia/Tokyo",
           schedule: { kind: "interval", amount: 1, unit: "days", anchorAt: "2026-11-01T09:00:00.000Z" },
         },
-        { name: "No zone", instruction: "x", timezone: "Nowhere/Zone", active: false, schedule: { kind: "custom", expression: "0 9 * * 1" } },
+        {
+          name: "No zone",
+          instruction: "x",
+          timezone: "Nowhere/Zone",
+          active: false,
+          schedule: { kind: "custom", expression: "0 9 * * 1" },
+        },
         { name: "Broken", schedule: { kind: "interval" } },
         7,
       ],
@@ -99,7 +114,11 @@ const zips: Record<string, Uint8Array> = {
   unsafe: zipSync({ "codebot-import.json": text("{}"), "x/../../evil.txt": text("x") }),
   missingSkill: zipSync({
     "codebot-import.json": text(
-      JSON.stringify({ ...manifest, agents: [{ key: "a", name: "A", description: "", skills: ["agents/a/skills/none"] }], channels: [] }),
+      JSON.stringify({
+        ...manifest,
+        agents: [{ key: "a", name: "A", description: "", skills: ["agents/a/skills/none"] }],
+        channels: [],
+      }),
     ),
   }),
   empty: zipSync({ "folder/": new Uint8Array() }),

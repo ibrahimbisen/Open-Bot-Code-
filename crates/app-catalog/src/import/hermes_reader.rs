@@ -363,7 +363,7 @@ pub fn has_skill_code<'p>(paths: impl IntoIterator<Item = &'p str>) -> bool {
 }
 
 /// `readSkillPackage(directory)`: the files of a skill folder and its name and slug.
-fn read_skill_package(directory: &Path) -> Result<(Vec<(String, Vec<u8>)>, String, String), String> {
+fn read_skill_package(directory: &Path) -> Result<(super::archive::SkillFiles, String, String), String> {
     let bytes = codebot_services::skill_source::archive_directory(directory).map_err(|error| error.message)?;
     let archive = codebot_catalog::skills::read_skill_archive(&bytes).map_err(|error| error.message)?;
     let info = codebot_catalog::skills::inspect_archive(&bytes).map_err(|error| error.message)?;

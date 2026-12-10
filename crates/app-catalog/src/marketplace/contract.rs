@@ -138,7 +138,7 @@ pub fn query_params(query: &Map<String, Value>) -> String {
     if let Some(category) = truthy_text(query, "category") {
         params.append_pair("category", &category);
     }
-    if query.get("featured").is_some_and(|featured| crate::leftover::model::truthy(featured)) {
+    if query.get("featured").is_some_and(crate::leftover::model::truthy) {
         params.append_pair("featured", "true");
     }
     if let Some(verified) = query.get("verified") {
@@ -412,7 +412,7 @@ mod tests {
             "status": "pending", "rejectionNote": null, "avatarSeed": "seed", "avatarHue": 30, "avatarUrl": null,
             "skillCount": 0, "routineCount": 0, "activeRoutineCount": 0, "createdAt": "c" });
         let submission = decode_submission(&wire).unwrap();
-        assert_eq!(submission.as_object().unwrap().keys().last().map(String::as_str), Some("listingId"));
+        assert_eq!(submission.as_object().unwrap().keys().next_back().map(String::as_str), Some("listingId"));
         assert!(submission.get("agentId").is_none());
         assert_eq!(decode_submission(&json!({})).unwrap_err(), "Invalid agent submission.");
         assert_eq!(decode_install_receipt(&json!({ "installed": true })).unwrap(), json!({ "installed": true }));

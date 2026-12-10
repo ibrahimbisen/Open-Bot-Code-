@@ -439,8 +439,11 @@ pub fn read_entries<'n>(
     Ok(files)
 }
 
+/// The files of a skill folder: each relative name with its bytes.
+pub type SkillFiles = Vec<(String, Vec<u8>)>;
+
 /// `readSkillEffect(archive, files)`: the files of a skill folder and its slug.
-pub fn read_skill(archive: &Archive, files: &[(String, Entry)]) -> Outcome<(Vec<(String, Vec<u8>)>, String)> {
+pub fn read_skill(archive: &Archive, files: &[(String, Entry)]) -> Outcome<(SkillFiles, String)> {
     let max = codebot_catalog::skills::MAX_BYTES as u64;
     if files.iter().map(|(_, entry)| entry.size).sum::<u64>() > max {
         return Err(ChannelError::plain(text("error.skill.expandedTooLarge")));
@@ -507,7 +510,8 @@ fn resolve(base: &Path, name: &str) -> PathBuf {
                 target.pop();
             }
             Component::Normal(part) => target.push(part),
-            Component::RootDir | Component::Prefix(_) => target = PathBuf::from(component.as_os_str()),
+            Component::Prefix(_) => target = PathBuf::from(component.as_os_str()),
+            Component::RootDir => target.push(component.as_os_str()),
             Component::CurDir => {}
         }
     }
@@ -556,7 +560,7 @@ pub fn write_tree(root: &Path, files: &[(String, Vec<u8>)]) -> Outcome<()> {
 
 /// `extname(path)` of Node: the last dot of the last part, not a leading one.
 fn extname(path: &str) -> &str {
-    let file = path.rsplit('/').next().unwrap_or(path);
+    let file = path.rsplit(std::path::is_separator).next().unwrap_or(path);
     let trimmed = file.trim_start_matches('.');
     match trimmed.rfind('.') {
         Some(at) => &file[file.len() - trimmed.len() + at..],

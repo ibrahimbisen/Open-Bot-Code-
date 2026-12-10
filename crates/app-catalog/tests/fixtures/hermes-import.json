@@ -1,0 +1,1328 @@
+{
+  "tree": {
+    ".env": "OPENROUTER_API_KEY=sk-or-secret\nexport GITHUB_TOKEN=\"ghp_secret\"\n# NOTE=1\nOPENROUTER_API_KEY=again\n",
+    "auth.json": "{\"access_token\":\"secret\"}",
+    "state.db": "",
+    "SOUL.md": "<!-- a comment -->\n# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. \n\nSecond paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. \n",
+    "memories/MEMORY.md": "﻿The user writes British English.\r\n§\r\nReports go to ~/notes.\n§\n  \n§\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "memories/USER.md": "Reports go to ~/notes.\n§\nThe user likes tea.",
+    "config.yaml": "model:\n  provider: openrouter\n  default: nousresearch/hermes-4-405b\nterminal:\n  backend: docker\nmcp_servers:\n  tracker:\n    command: npx\n    args: [\"-y\", \"tracker-mcp\", \"--token\", \"abc\", \"API_KEY=def\", \"https://u:p@h.test/a#f\"]\n    env:\n      TRACKER_TOKEN: secret\n    cwd: /work\n  remote:\n    url: https://mcp.example.com/v1/sse?key=secret\n    headers:\n      Authorization: Bearer secret\n  Taken:\n    command: taken-mcp\n  broken: 5\n  refused:\n    url: https://refused.example.com/x",
+    "skills/notes/SKILL.md": "---\nname: notes\ndescription: Keeps notes.\n---\n\nWrite notes.\n",
+    "skills/notes/ref/guide.md": "A guide.",
+    "skills/tool/SKILL.md": "---\nname: tool\ndescription: Runs a tool.\n---\nRun it.\n",
+    "skills/tool/scripts/run.sh": "#!/bin/sh\necho hi\n",
+    "skills/leaky/SKILL.md": "---\nname: leaky\ndescription: Has a key file.\n---\n",
+    "skills/leaky/.env": "KEY=secret",
+    "skills/broken/SKILL.md": "no front matter",
+    "skills/research/deep/SKILL.md": "---\nname: notes\ndescription: Another notes.\n---\nDup.\n",
+    "skills/research/wide/SKILL.md": "---\nname: wide\ndescription: Wide search.\n---\nSearch wide.\n",
+    "skills/builtin/SKILL.md": "---\nname: builtin\ndescription: Built in.\n---\n",
+    "skills/export/SKILL.md": "---\nname: codebot-export\ndescription: Export.\n---\n",
+    "skills/.hidden/SKILL.md": "---\nname: hidden\ndescription: Hidden.\n---\n",
+    "skills/.bundled_manifest": "builtin:abc123\n\n",
+    "cron/jobs.json": "{\"jobs\":[{\"name\":\"Morning\",\"prompt\":\"Write the morning brief.\",\"schedule\":{\"kind\":\"cron\",\"expr\":\" 0 9 * * * \"},\"deliver\":\"telegram:123,local\"},{\"prompt\":\"Check the inbox\\nand answer.\",\"schedule\":{\"kind\":\"interval\",\"minutes\":90},\"state\":\"paused\"},{\"name\":\"Daily\",\"prompt\":\"Daily sum.\",\"schedule\":{\"kind\":\"interval\",\"minutes\":2880},\"enabled\":false,\"deliver\":\"discord:9,origin\"},{\"name\":\"Too often\",\"prompt\":\"Spin.\",\"schedule\":{\"kind\":\"interval\",\"minutes\":2}},{\"name\":\"Later\",\"prompt\":\"Party.\",\"schedule\":{\"kind\":\"once\",\"run_at\":\"2031-03-04T05:06:00Z\"}},{\"name\":\"Past\",\"prompt\":\"Gone.\",\"schedule\":{\"kind\":\"once\",\"run_at\":\"2001-01-01T00:00:00Z\"}},{\"name\":\"Script\",\"prompt\":\"x\",\"script\":\"run.py\",\"schedule\":{\"kind\":\"cron\",\"expr\":\"0 1 * * *\"}},{\"name\":\"No agent\",\"prompt\":\"x\",\"no_agent\":true,\"schedule\":{\"kind\":\"cron\",\"expr\":\"0 1 * * *\"}},{\"name\":\"Fails\",\"prompt\":\"Refused.\",\"schedule\":{\"kind\":\"cron\",\"expr\":\"0 2 * * *\"}},{\"name\":\"Bad cron\",\"prompt\":\"x\",\"schedule\":{\"kind\":\"cron\",\"expr\":\"0 1 * *\"}},{\"prompt\":\"   \"},\"text\"]}",
+    "profiles/coder/SOUL.md": "You review pull requests.",
+    "profiles/coder/.env": "CODER_KEY=secret",
+    "profiles/coder/config.yaml": "model: \"  gpt-coder  \"\nmcp_servers:\n  tracker:\n    command: other\n",
+    "profiles/coder/skills/one/SKILL.md": "---\nname: one\ndescription: One.\n---\nOne body.\n",
+    "profiles/coder/cron/jobs.json": "[{\"name\":\"Review\",\"prompt\":\"Review PRs.\",\"schedule\":{\"kind\":\"cron\",\"expr\":\"0 8 * * 1-5\"}}]",
+    "profiles/writer_bot/SOUL.md": "<!-- only a default -->\n# Hermes\n",
+    "profiles/writer_bot/profile.yaml": "name: writer",
+    "profiles/default/SOUL.md": "Ignored.",
+    "profiles/Bad Name/SOUL.md": "Ignored.",
+    "profiles/empty/notes.txt": "Not a profile."
+  },
+  "steps": [
+    {
+      "name": "stage missing",
+      "result": null,
+      "log": []
+    },
+    {
+      "name": "stage profile folder",
+      "result": null,
+      "log": []
+    },
+    {
+      "name": "stage",
+      "result": {
+        "token": "uuid",
+        "home": "<root>/.hermes",
+        "profiles": [
+          {
+            "key": "default",
+            "name": "Hermes",
+            "path": "<root>/.hermes",
+            "model": "openrouter · nousresearch/hermes-4-405b",
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 2302,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": [],
+                "count": 4,
+                "reason": null,
+                "id": "memories",
+                "kind": "memories",
+                "status": "ready"
+              },
+              {
+                "names": ["notes", "wide"],
+                "count": 2,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tool"],
+                "count": 1,
+                "reason": "scripts",
+                "id": "skill:tool",
+                "kind": "skill",
+                "status": "approve"
+              },
+              {
+                "names": ["broken"],
+                "count": 1,
+                "reason": "invalidSkill",
+                "id": "skipped-skill:broken",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["leaky"],
+                "count": 1,
+                "reason": "unsafeFile",
+                "id": "skipped-skill:leaky",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["notes"],
+                "count": 1,
+                "reason": "duplicateSkill",
+                "id": "skipped-skill:notes",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 1,
+                "reason": "builtIn",
+                "id": "builtInSkills",
+                "kind": "builtInSkills",
+                "status": "skipped"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["remote"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:remote",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["Taken"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:Taken",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["refused"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:refused",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["Morning", "Check the inbox", "Daily", "Later", "Fails"],
+                "count": 5,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["Too often"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:0",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Past"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:1",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Script"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:2",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["No agent"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:3",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Bad cron"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:4",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["docker"],
+                "count": 0,
+                "reason": "terminalBackend",
+                "id": "terminal",
+                "kind": "terminal",
+                "status": "skipped"
+              },
+              {
+                "names": ["telegram", "discord"],
+                "count": 0,
+                "reason": "gateway",
+                "id": "gateway",
+                "kind": "gateway",
+                "status": "skipped"
+              },
+              {
+                "names": ["OPENROUTER_API_KEY", "GITHUB_TOKEN", "auth.json"],
+                "count": 3,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 0,
+                "reason": "history",
+                "id": "history",
+                "kind": "history",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "coder",
+            "name": "Coder",
+            "path": "<root>/.hermes/profiles/coder",
+            "model": "gpt-coder",
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 25,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": ["one"],
+                "count": 1,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["Review"],
+                "count": 1,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["CODER_KEY"],
+                "count": 1,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "writer_bot",
+            "name": "Writer bot",
+            "path": "<root>/.hermes/profiles/writer_bot",
+            "model": null,
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 0,
+                "reason": "defaultSoul",
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "skipped"
+              }
+            ]
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "name": "apply wrong token",
+      "error": "The Hermes profiles are no longer open. Read them again.",
+      "log": []
+    },
+    {
+      "name": "apply missing profile",
+      "error": "The selection names a Hermes profile that was not read.",
+      "log": []
+    },
+    {
+      "name": "apply",
+      "result": {
+        "agents": [
+          {
+            "id": "agent-1",
+            "name": "Hermes",
+            "description": "# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona.\n\nThe full persona is in imported/hermes/SOUL.md. Read it before your first task.",
+            "workspacePath": "<root>/workspaces/agent-1"
+          },
+          {
+            "id": "agent-2",
+            "name": "Coder",
+            "description": "You review pull requests.",
+            "workspacePath": "<root>/workspaces/agent-2"
+          }
+        ],
+        "skipped": [
+          {
+            "key": "writer_bot",
+            "name": "Writer bot",
+            "reason": "Profile refused."
+          }
+        ],
+        "channels": [],
+        "skippedChannels": [],
+        "warnings": [
+          "Hermes: SOUL.md is longer than 2000 characters, so the instructions keep its start. The full file is in imported/hermes/SOUL.md.",
+          "Hermes: the skill \"wide\" is skipped. Install refused.",
+          "Hermes: routine \"Fails\" is skipped. Routine refused.",
+          "Hermes: 1 memories are skipped because they are empty or longer than 500 characters.",
+          "tracker: the MCP server is added turned off. Check its command, enter its values and full address again, and turn it on in Marketplace, Apps.",
+          "remote: the MCP server is added turned off. Check its command, enter its values and full address again, and turn it on in Marketplace, Apps.",
+          "refused is not imported. Server refused."
+        ]
+      },
+      "log": [
+        [
+          "createAgentProfile",
+          {
+            "name": "Hermes",
+            "description": "# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona.\n\nThe full persona is in imported/hermes/SOUL.md. Read it before your first task.",
+            "avatarSeed": "hermes-default-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-1",
+          ".codebot/import-skills/notes",
+          {
+            "SKILL.md": "---\nname: notes\ndescription: Keeps notes.\n---\n\nWrite notes.\n",
+            "ref/guide.md": "A guide."
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "lib-new-1",
+            "revision": 1
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-1",
+          ".codebot/import-skills/wide",
+          {
+            "SKILL.md": "---\nname: wide\ndescription: Wide search.\n---\nSearch wide.\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "lib-new-2",
+            "revision": 1
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-1",
+          ".codebot/import-skills/tool",
+          {
+            "SKILL.md": "---\nname: tool\ndescription: Runs a tool.\n---\nRun it.\n",
+            "scripts/run.sh": "#!/bin/sh\necho hi\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "lib-new-3",
+            "revision": 1
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Morning",
+            "instruction": "Write the morning brief.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * *"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Check the inbox",
+            "instruction": "Check the inbox\nand answer.",
+            "active": false,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "interval",
+              "amount": 90,
+              "unit": "minutes",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Daily",
+            "instruction": "Daily sum.",
+            "active": false,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "interval",
+              "amount": 2,
+              "unit": "days",
+              "anchorAt": "<now>"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Later",
+            "instruction": "Party.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "once",
+              "date": "2031-03-04",
+              "time": "06:06"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Fails",
+            "instruction": "Refused.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 2 * * *"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "The user writes British English."
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "Reports go to ~/notes."
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "The user likes tea."
+          }
+        ],
+        ["initializeMemorySelection", "agent-1"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Coder",
+            "description": "You review pull requests.",
+            "avatarSeed": "hermes-coder-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryRevise",
+          "agent-2",
+          "lib-one",
+          3,
+          ".codebot/import-skills/one",
+          {
+            "SKILL.md": "---\nname: one\ndescription: One.\n---\nOne body.\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-2",
+            "skillId": "lib-one",
+            "revision": 4
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-2",
+            "name": "Review",
+            "instruction": "Review PRs.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 8 * * 1-5"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        ["initializeMemorySelection", "agent-2"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Writer bot",
+            "description": "",
+            "avatarSeed": "hermes-writer_bot-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "saveMcpServer",
+          {
+            "id": "",
+            "name": "tracker",
+            "transport": "stdio",
+            "enabled": false,
+            "command": "npx",
+            "args": ["-y", "tracker-mcp", "--token", "", "API_KEY=", "https://h.test/a"],
+            "env": [
+              {
+                "key": "TRACKER_TOKEN",
+                "value": ""
+              }
+            ],
+            "envPassthrough": [],
+            "workingDirectory": "/work",
+            "url": "",
+            "headers": []
+          }
+        ],
+        [
+          "saveMcpServer",
+          {
+            "id": "",
+            "name": "remote",
+            "transport": "http",
+            "enabled": false,
+            "command": "",
+            "args": [],
+            "env": [],
+            "envPassthrough": [],
+            "workingDirectory": "",
+            "url": "https://mcp.example.com",
+            "headers": [
+              {
+                "key": "Authorization",
+                "value": ""
+              }
+            ]
+          }
+        ],
+        [
+          "saveMcpServer",
+          {
+            "id": "",
+            "name": "refused",
+            "transport": "http",
+            "enabled": false,
+            "command": "",
+            "args": [],
+            "env": [],
+            "envPassthrough": [],
+            "workingDirectory": "",
+            "url": "https://refused.example.com",
+            "headers": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "apply closed",
+      "error": "The Hermes profiles are no longer open. Read them again.",
+      "log": []
+    },
+    {
+      "name": "links",
+      "result": {
+        "version": 1,
+        "links": {
+          "<root>/.hermes": "agent-1",
+          "<root>/.hermes/profiles/coder": "agent-2"
+        }
+      },
+      "log": []
+    },
+    {
+      "name": "stage again",
+      "result": {
+        "token": "uuid",
+        "home": "<root>/.hermes",
+        "profiles": [
+          {
+            "key": "default",
+            "name": "Hermes",
+            "path": "<root>/.hermes",
+            "model": "openrouter · nousresearch/hermes-4-405b",
+            "agent": {
+              "id": "agent-1",
+              "name": "Hermes"
+            },
+            "items": [
+              {
+                "names": [],
+                "count": 2302,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": [],
+                "count": 4,
+                "reason": null,
+                "id": "memories",
+                "kind": "memories",
+                "status": "ready"
+              },
+              {
+                "names": ["notes", "wide"],
+                "count": 2,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tool"],
+                "count": 1,
+                "reason": "scripts",
+                "id": "skill:tool",
+                "kind": "skill",
+                "status": "approve"
+              },
+              {
+                "names": ["broken"],
+                "count": 1,
+                "reason": "invalidSkill",
+                "id": "skipped-skill:broken",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["leaky"],
+                "count": 1,
+                "reason": "unsafeFile",
+                "id": "skipped-skill:leaky",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["notes"],
+                "count": 1,
+                "reason": "duplicateSkill",
+                "id": "skipped-skill:notes",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 1,
+                "reason": "builtIn",
+                "id": "builtInSkills",
+                "kind": "builtInSkills",
+                "status": "skipped"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["remote"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:remote",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["Taken"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:Taken",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["refused"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:refused",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["Morning", "Check the inbox", "Daily", "Later", "Fails"],
+                "count": 5,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["Too often"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:0",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Past"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:1",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Script"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:2",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["No agent"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:3",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Bad cron"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:4",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["docker"],
+                "count": 0,
+                "reason": "terminalBackend",
+                "id": "terminal",
+                "kind": "terminal",
+                "status": "skipped"
+              },
+              {
+                "names": ["telegram", "discord"],
+                "count": 0,
+                "reason": "gateway",
+                "id": "gateway",
+                "kind": "gateway",
+                "status": "skipped"
+              },
+              {
+                "names": ["OPENROUTER_API_KEY", "GITHUB_TOKEN", "auth.json"],
+                "count": 3,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 0,
+                "reason": "history",
+                "id": "history",
+                "kind": "history",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "coder",
+            "name": "Coder",
+            "path": "<root>/.hermes/profiles/coder",
+            "model": "gpt-coder",
+            "agent": {
+              "id": "agent-2",
+              "name": "Coder"
+            },
+            "items": [
+              {
+                "names": [],
+                "count": 25,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": ["one"],
+                "count": 1,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["Review"],
+                "count": 1,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["CODER_KEY"],
+                "count": 1,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "writer_bot",
+            "name": "Writer bot",
+            "path": "<root>/.hermes/profiles/writer_bot",
+            "model": null,
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 0,
+                "reason": "defaultSoul",
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "skipped"
+              }
+            ]
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "name": "apply again",
+      "result": {
+        "agents": [
+          {
+            "id": "agent-1",
+            "name": "Hermes",
+            "description": "# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona.\n\nThe full persona is in imported/hermes/SOUL.md. Read it before your first task.",
+            "workspacePath": "<root>/workspaces/agent-1",
+            "updated": true
+          },
+          {
+            "id": "agent-2",
+            "name": "Coder",
+            "description": "You review pull requests.",
+            "workspacePath": "<root>/workspaces/agent-2",
+            "updated": true
+          }
+        ],
+        "skipped": [],
+        "channels": [],
+        "skippedChannels": [],
+        "warnings": [
+          "Hermes: SOUL.md is longer than 2000 characters, so the instructions keep its start. The full file is in imported/hermes/SOUL.md.",
+          "Hermes: the skill \"wide\" is skipped. Install refused.",
+          "Hermes: routine \"Fails\" is skipped. Routine refused.",
+          "Hermes: 1 memories are skipped because they are empty or longer than 500 characters."
+        ]
+      },
+      "log": [
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-1",
+            "description": "# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona.\n\nThe full persona is in imported/hermes/SOUL.md. Read it before your first task."
+          }
+        ],
+        [
+          "libraryRevise",
+          "agent-1",
+          "lib-new-1",
+          1,
+          ".codebot/import-skills/notes",
+          {
+            "SKILL.md": "---\nname: notes\ndescription: Keeps notes.\n---\n\nWrite notes.\n",
+            "ref/guide.md": "A guide."
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "lib-new-1",
+            "revision": 2
+          }
+        ],
+        [
+          "libraryRevise",
+          "agent-1",
+          "lib-new-2",
+          1,
+          ".codebot/import-skills/wide",
+          {
+            "SKILL.md": "---\nname: wide\ndescription: Wide search.\n---\nSearch wide.\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "lib-new-2",
+            "revision": 2
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Fails",
+            "instruction": "Refused.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 2 * * *"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "updateAgent",
+          {
+            "agentId": "agent-2",
+            "description": "You review pull requests."
+          }
+        ],
+        [
+          "libraryRevise",
+          "agent-2",
+          "lib-one",
+          3,
+          ".codebot/import-skills/one",
+          {
+            "SKILL.md": "---\nname: one\ndescription: One.\n---\nOne body.\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-2",
+            "skillId": "lib-one",
+            "revision": 4
+          }
+        ],
+        ["initializeMemorySelection", "agent-2"]
+      ]
+    },
+    {
+      "name": "discard",
+      "result": {
+        "agents": [],
+        "skipped": [],
+        "channels": [],
+        "skippedChannels": [],
+        "warnings": []
+      },
+      "log": []
+    },
+    {
+      "name": "discarded",
+      "error": "The Hermes profiles are no longer open. Read them again.",
+      "log": []
+    },
+    {
+      "name": "damaged links",
+      "result": {
+        "token": "uuid",
+        "home": "<root>/.hermes",
+        "profiles": [
+          {
+            "key": "default",
+            "name": "Hermes",
+            "path": "<root>/.hermes",
+            "model": "openrouter · nousresearch/hermes-4-405b",
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 2302,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": [],
+                "count": 4,
+                "reason": null,
+                "id": "memories",
+                "kind": "memories",
+                "status": "ready"
+              },
+              {
+                "names": ["notes", "wide"],
+                "count": 2,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tool"],
+                "count": 1,
+                "reason": "scripts",
+                "id": "skill:tool",
+                "kind": "skill",
+                "status": "approve"
+              },
+              {
+                "names": ["broken"],
+                "count": 1,
+                "reason": "invalidSkill",
+                "id": "skipped-skill:broken",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["leaky"],
+                "count": 1,
+                "reason": "unsafeFile",
+                "id": "skipped-skill:leaky",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": ["notes"],
+                "count": 1,
+                "reason": "duplicateSkill",
+                "id": "skipped-skill:notes",
+                "kind": "skill",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 1,
+                "reason": "builtIn",
+                "id": "builtInSkills",
+                "kind": "builtInSkills",
+                "status": "skipped"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["remote"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:remote",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["Taken"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:Taken",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["refused"],
+                "count": 1,
+                "reason": "mcpOff",
+                "id": "mcp:refused",
+                "kind": "mcpServer",
+                "status": "approve"
+              },
+              {
+                "names": ["Morning", "Check the inbox", "Daily", "Later", "Fails"],
+                "count": 5,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["Too often"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:0",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Past"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:1",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Script"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:2",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["No agent"],
+                "count": 1,
+                "reason": "routineScript",
+                "id": "routine:3",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["Bad cron"],
+                "count": 1,
+                "reason": "routineSchedule",
+                "id": "routine:4",
+                "kind": "routine",
+                "status": "skipped"
+              },
+              {
+                "names": ["docker"],
+                "count": 0,
+                "reason": "terminalBackend",
+                "id": "terminal",
+                "kind": "terminal",
+                "status": "skipped"
+              },
+              {
+                "names": ["telegram", "discord"],
+                "count": 0,
+                "reason": "gateway",
+                "id": "gateway",
+                "kind": "gateway",
+                "status": "skipped"
+              },
+              {
+                "names": ["OPENROUTER_API_KEY", "GITHUB_TOKEN", "auth.json"],
+                "count": 3,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              },
+              {
+                "names": [],
+                "count": 0,
+                "reason": "history",
+                "id": "history",
+                "kind": "history",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "coder",
+            "name": "Coder",
+            "path": "<root>/.hermes/profiles/coder",
+            "model": "gpt-coder",
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 25,
+                "reason": null,
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "ready"
+              },
+              {
+                "names": ["one"],
+                "count": 1,
+                "reason": null,
+                "id": "skills",
+                "kind": "skills",
+                "status": "ready"
+              },
+              {
+                "names": ["tracker"],
+                "count": 1,
+                "reason": "mcpNameTaken",
+                "id": "mcp:tracker",
+                "kind": "mcpServer",
+                "status": "skipped"
+              },
+              {
+                "names": ["Review"],
+                "count": 1,
+                "reason": null,
+                "id": "routines",
+                "kind": "routines",
+                "status": "ready"
+              },
+              {
+                "names": ["CODER_KEY"],
+                "count": 1,
+                "reason": "secrets",
+                "id": "secrets",
+                "kind": "secrets",
+                "status": "skipped"
+              }
+            ]
+          },
+          {
+            "key": "writer_bot",
+            "name": "Writer bot",
+            "path": "<root>/.hermes/profiles/writer_bot",
+            "model": null,
+            "agent": null,
+            "items": [
+              {
+                "names": [],
+                "count": 0,
+                "reason": "defaultSoul",
+                "id": "instructions",
+                "kind": "instructions",
+                "status": "skipped"
+              }
+            ]
+          }
+        ]
+      },
+      "log": []
+    },
+    {
+      "name": "workspaces",
+      "result": {
+        "agent-1": {
+          "imported/hermes/SOUL.md": "# Persona\n\nFirst paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. First paragraph of a long persona. \n\nSecond paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on. Second paragraph that goes on."
+        },
+        "agent-2": {}
+      }
+    }
+  ]
+}

@@ -1,560 +1,530 @@
 {
- "zips": {
-  "main": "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",
-  "noManifest": "UEsDBBQAAAAIAOAVil2DFtyMAwAAAAEAAAAHAAAAYS9iLnR4dKsAAFBLAQIUABQAAAAIAOAVil2DFtyMAwAAAAEAAAAHAAAAAAAAAAAAAAAAAAAAAABhL2IudHh0UEsFBgAAAAABAAEANQAAACgAAAAAAA==",
-  "badJson": "UEsDBBQAAAAIAOAVil21gHzMDAAAAAoAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbqtWyMsvUcgqzs8DAFBLAQIUABQAAAAIAOAVil21gHzMDAAAAAoAAAATAAAAAAAAAAAAAAAAAAAAAABjb2RlYm90LWltcG9ydC5qc29uUEsFBgAAAAABAAEAQQAAAD0AAAAAAA==",
-  "notExport": "UEsDBBQAAAAIAOAVil3mZ++3FAAAABIAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbqtWSssvyk0sUbJSyi/JSC1SqgUAUEsBAhQAFAAAAAgA4BWKXeZn77cUAAAAEgAAABMAAAAAAAAAAAAAAAAAAAAAAGNvZGVib3QtaW1wb3J0Lmpzb25QSwUGAAAAAAEAAQBBAAAARQAAAAAA",
-  "unsafe": "UEsDBBQAAAAIAOAVil1Dv6ajBAAAAAIAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbquuBQBQSwMEFAAAAAgA4BWKXYMW3IwDAAAAAQAAABAAAAB4Ly4uLy4uL2V2aWwudHh0qwAAUEsBAhQAFAAAAAgA4BWKXUO/pqMEAAAAAgAAABMAAAAAAAAAAAAAAAAAAAAAAGNvZGVib3QtaW1wb3J0Lmpzb25QSwECFAAUAAAACADgFYpdgxbcjAMAAAABAAAAEAAAAAAAAAAAAAAAAAA1AAAAeC8uLi8uLi9ldmlsLnR4dFBLBQYAAAAAAgACAH8AAABmAAAAAAA=",
-  "missingSkill": "UEsDBBQAAAAIAOAVil1+3UkInQAAANQAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbi2NwQ7CIBBE/2XOxUIPHrj5D540PSBdK2kLBNBomv67SzXZw2by3syKe0iLKdCwYaBbKMKM5ItwSwypoMGLUnbBQ6sGOTyTJegVJkZWxhQmwQ5j9K48Dada1cnuKJQSsjsrqWW9g5Tygq3BXp+hrysm+jBs2PZm4Vqc+B0o2+Ri2TfBQZ7cPFfhr7am/UWtD57Qb30D+zDe00712xdQSwECFAAUAAAACADgFYpdft1JCJ0AAADUAAAAEwAAAAAAAAAAAAAAAAAAAAAAY29kZWJvdC1pbXBvcnQuanNvblBLBQYAAAAAAQABAEEAAADOAAAAAAA=",
-  "empty": "UEsDBBQAAAAIAOAVil0AAAAAAgAAAAAAAAAHAAAAZm9sZGVyLwMAUEsBAhQAFAAAAAgA4BWKXQAAAAACAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAGZvbGRlci9QSwUGAAAAAAEAAQA1AAAAJwAAAAAA",
-  "notZip": "dGhpcyBpcyBub3QgYSB6aXAgZmlsZSBhdCBhbGw="
- },
- "steps": [
-  {
-   "name": "stage noManifest",
-   "error": "The export must contain codebot-import.json.",
-   "log": []
+  "zips": {
+    "main": "UEsDBBQAAAAIAOAVil2xDKCldAIAANoHAAAaAAAAZXhwb3J0L2NvZGVib3QtaW1wb3J0Lmpzb27tVU1v2zAM/SuGjoXT2MGwobml6LZbD2uAAh16kG3GFixLhiTnE/nvIyWnsdMARc9rkgsp8vGRol4ObKVNwx2bs1wXkGk34SUoNxFNq41jMVuDsUIrNk9jZnVncmDzA+Ntiyml0fUEczAMthQPxYKgZsns+yRNJ8lsmSbzhH63SZK8sGPMPLxl878HVsMOg7lsK44IijcIzaIF2RE6nHCSPM9GODDoKMDmRrTO0wluG7lKqNLe4jFfc8cNIfoSUw88Dd7bVpUYYmshJRUfxwT3dAPZlL3GbCUkYNA4JjhjZnTnhKJz7KDn/MCF3OGZUNaZLh8SRH4QFXQeKe2AeDrRwF4rSlxYwadLXe80kcsrKDpqGUcjVIHnQmHnay6pu0Z3CoeL19ApQVMu+I4IcZVX2oznni6Tu9Hcj/Eb2Ucd+eqXdLdjao96U4GB6UuI5Ri2Rv+KSwtXueaddboJq2DAhqVhSXQX3eA3HXG4x8UB9UHPmPADb6OBRhvhB84Cl8hvx4Zmtv36/H8fuv3KAK3CChWJvdJmBTHJwA205D5YY924ohSU9YFQ+JCzTgxrlrxpBkV/9+a46i+UAFSpc1YBckj1oTd70VOdlJcQfzQWjzKe16Qi7xh6wBPFUuuCGr1ytEImSB9fVl5xpcCDnFg54PSEe1LLYJ2EeIlS1gcMpIOU8lmbOnK6BFQ7Q+zw0Wb4x+Hp9freX81+z+JvyMx7kYQETq+e3KOn/lRxAwVFXFPcp53K3ykYOaOu9dP5rD7djPQpQ06X6P0Nfgo7Td7ABwtjtSTtOrUSrMHEwkKdZxPscz40raO/mx7gZ2+eEfB2j/8AUEsDBBQAAAAIAOAVil3xZLLnEQAAAA8AAAAeAAAAZXhwb3J0L2FnZW50cy9hbHBoYS9hdmF0YXIucG5n6wzwc+flkuJiYGDgZWRiBgBQSwMEFAAAAAgA4BWKXRN5lMYuAAAALgAAACcAAABleHBvcnQvYWdlbnRzL2FscGhhL3NraWxscy93ZWIvU0tJTEwubWTT1dXlykvMTbVSCE9N4kpJLU4uyiwoyczPs1JwKsovL07V4wIpccpPqVRw5AIAUEsDBBQAAAAIAOAVil0TSaOuCwAAAAkAAAArAAAAZXhwb3J0L2FnZW50cy9hbHBoYS9za2lsbHMvd2ViL25vdGVzL3JlZi5tZCtKTUstSs1LTgUAUEsDBBQAAAAIAOAVil1FWvkDCwAAAAkAAAAjAAAAZXhwb3J0L2FnZW50cy9hbHBoYS9maWxlcy9ub3Rlcy50eHTLSy1XyMsvSS0GAFBLAwQUAAAACADgFYpdD3QVUQUAAAADAAAAIgAAAGV4cG9ydC9hZ2VudHMvYWxwaGEvZmlsZXMvc3ViL2EubWRTVnAEAFBLAwQUAAAACADgFYpdAg1m2wkAAAAHAAAAKwAAAGV4cG9ydC9hZ2VudHMvYWxwaGEvZmlsZXMvbm9kZV9tb2R1bGVzL3guanMrzs4sKEhNAQBQSwMEFAAAAAgA4BWKXS/dsscOAAAADAAAAB0AAABleHBvcnQvYWdlbnRzL2JldGEvYXZhdGFyLnBuZ8vLL1FIzFPIzE1MTwUAUEsDBBQAAAAIAOAVil3bizI8MwAAADMAAAAmAAAAZXhwb3J0L2FnZW50cy9iZXRhL3NraWxscy93ZWIvU0tJTEwubWTT1dXlykvMTbVSCE9N4kpJLU4uyiwoyczPs1JwKsovL05VyM0vStXjAqlzyk+pVHDiAgBQSwMEFAAAAAgA4BWKXcz/D/UvAAAAMQAAACgAAABleHBvcnQvYWdlbnRzL2RlbHRhL3NraWxscy9nb29kL1NLSUxMLm1k09XV5cpLzE21UnDPz0/hSkktTi7KLCjJzM+zUgjPL8ou1uMCKQFJKiTlp1RyAQBQSwMEFAAAAAgA4BWKXTshr44wAAAAMgAAACgAAABleHBvcnQvYWdlbnRzL2RlbHRhL3NraWxscy9mYWlsL1NLSUxMLm1k09XV5cpLzE21UnBLzMzhSkktTi7KLCjJzM+zUnAqSk3MLtbjAqkBySok5adUcgEAUEsBAhQAFAAAAAgA4BWKXbEMoKV0AgAA2gcAABoAAAAAAAAAAAAAAAAAAAAAAGV4cG9ydC9jb2RlYm90LWltcG9ydC5qc29uUEsBAhQAFAAAAAgA4BWKXfFksucRAAAADwAAAB4AAAAAAAAAAAAAAAAArAIAAGV4cG9ydC9hZ2VudHMvYWxwaGEvYXZhdGFyLnBuZ1BLAQIUABQAAAAIAOAVil0TeZTGLgAAAC4AAAAnAAAAAAAAAAAAAAAAAPkCAABleHBvcnQvYWdlbnRzL2FscGhhL3NraWxscy93ZWIvU0tJTEwubWRQSwECFAAUAAAACADgFYpdE0mjrgsAAAAJAAAAKwAAAAAAAAAAAAAAAABsAwAAZXhwb3J0L2FnZW50cy9hbHBoYS9za2lsbHMvd2ViL25vdGVzL3JlZi5tZFBLAQIUABQAAAAIAOAVil1FWvkDCwAAAAkAAAAjAAAAAAAAAAAAAAAAAMADAABleHBvcnQvYWdlbnRzL2FscGhhL2ZpbGVzL25vdGVzLnR4dFBLAQIUABQAAAAIAOAVil0PdBVRBQAAAAMAAAAiAAAAAAAAAAAAAAAAAAwEAABleHBvcnQvYWdlbnRzL2FscGhhL2ZpbGVzL3N1Yi9hLm1kUEsBAhQAFAAAAAgA4BWKXQINZtsJAAAABwAAACsAAAAAAAAAAAAAAAAAUQQAAGV4cG9ydC9hZ2VudHMvYWxwaGEvZmlsZXMvbm9kZV9tb2R1bGVzL3guanNQSwECFAAUAAAACADgFYpdL92yxw4AAAAMAAAAHQAAAAAAAAAAAAAAAACjBAAAZXhwb3J0L2FnZW50cy9iZXRhL2F2YXRhci5wbmdQSwECFAAUAAAACADgFYpd24syPDMAAAAzAAAAJgAAAAAAAAAAAAAAAADsBAAAZXhwb3J0L2FnZW50cy9iZXRhL3NraWxscy93ZWIvU0tJTEwubWRQSwECFAAUAAAACADgFYpdzP8P9S8AAAAxAAAAKAAAAAAAAAAAAAAAAABjBQAAZXhwb3J0L2FnZW50cy9kZWx0YS9za2lsbHMvZ29vZC9TS0lMTC5tZFBLAQIUABQAAAAIAOAVil07Ia+OMAAAADIAAAAoAAAAAAAAAAAAAAAAANgFAABleHBvcnQvYWdlbnRzL2RlbHRhL3NraWxscy9mYWlsL1NLSUxMLm1kUEsFBgAAAAALAAsAhwMAAE4GAAAAAA==",
+    "noManifest": "UEsDBBQAAAAIAOAVil2DFtyMAwAAAAEAAAAHAAAAYS9iLnR4dKsAAFBLAQIUABQAAAAIAOAVil2DFtyMAwAAAAEAAAAHAAAAAAAAAAAAAAAAAAAAAABhL2IudHh0UEsFBgAAAAABAAEANQAAACgAAAAAAA==",
+    "badJson": "UEsDBBQAAAAIAOAVil21gHzMDAAAAAoAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbqtWyMsvUcgqzs8DAFBLAQIUABQAAAAIAOAVil21gHzMDAAAAAoAAAATAAAAAAAAAAAAAAAAAAAAAABjb2RlYm90LWltcG9ydC5qc29uUEsFBgAAAAABAAEAQQAAAD0AAAAAAA==",
+    "notExport": "UEsDBBQAAAAIAOAVil3mZ++3FAAAABIAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbqtWSssvyk0sUbJSyi/JSC1SqgUAUEsBAhQAFAAAAAgA4BWKXeZn77cUAAAAEgAAABMAAAAAAAAAAAAAAAAAAAAAAGNvZGVib3QtaW1wb3J0Lmpzb25QSwUGAAAAAAEAAQBBAAAARQAAAAAA",
+    "unsafe": "UEsDBBQAAAAIAOAVil1Dv6ajBAAAAAIAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbquuBQBQSwMEFAAAAAgA4BWKXYMW3IwDAAAAAQAAABAAAAB4Ly4uLy4uL2V2aWwudHh0qwAAUEsBAhQAFAAAAAgA4BWKXUO/pqMEAAAAAgAAABMAAAAAAAAAAAAAAAAAAAAAAGNvZGVib3QtaW1wb3J0Lmpzb25QSwECFAAUAAAACADgFYpdgxbcjAMAAAABAAAAEAAAAAAAAAAAAAAAAAA1AAAAeC8uLi8uLi9ldmlsLnR4dFBLBQYAAAAAAgACAH8AAABmAAAAAAA=",
+    "missingSkill": "UEsDBBQAAAAIAOAVil1+3UkInQAAANQAAAATAAAAY29kZWJvdC1pbXBvcnQuanNvbi2NwQ7CIBBE/2XOxUIPHrj5D540PSBdK2kLBNBomv67SzXZw2by3syKe0iLKdCwYaBbKMKM5ItwSwypoMGLUnbBQ6sGOTyTJegVJkZWxhQmwQ5j9K48Dada1cnuKJQSsjsrqWW9g5Tygq3BXp+hrysm+jBs2PZm4Vqc+B0o2+Ri2TfBQZ7cPFfhr7am/UWtD57Qb30D+zDe00712xdQSwECFAAUAAAACADgFYpdft1JCJ0AAADUAAAAEwAAAAAAAAAAAAAAAAAAAAAAY29kZWJvdC1pbXBvcnQuanNvblBLBQYAAAAAAQABAEEAAADOAAAAAAA=",
+    "empty": "UEsDBBQAAAAIAOAVil0AAAAAAgAAAAAAAAAHAAAAZm9sZGVyLwMAUEsBAhQAFAAAAAgA4BWKXQAAAAACAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAGZvbGRlci9QSwUGAAAAAAEAAQA1AAAAJwAAAAAA",
+    "notZip": "dGhpcyBpcyBub3QgYSB6aXAgZmlsZSBhdCBhbGw="
   },
-  {
-   "name": "stage badJson",
-   "error": "codebot-import.json is not valid JSON.",
-   "log": []
-  },
-  {
-   "name": "stage notExport",
-   "error": "codebot-import.json is not an OpenBot Code agent export.",
-   "log": []
-  },
-  {
-   "name": "stage unsafe",
-   "error": "The export contains an unsafe file: x/../../evil.txt",
-   "log": []
-  },
-  {
-   "name": "stage missingSkill",
-   "error": "A: the skill folder agents/a/skills/none has no SKILL.md.",
-   "log": []
-  },
-  {
-   "name": "stage empty",
-   "error": "The export is empty.",
-   "log": []
-  },
-  {
-   "name": "stage notZip",
-   "error": "The selected file is not a valid .zip. If Grok Bot is still saving it, wait and choose it again.",
-   "log": []
-  },
-  {
-   "name": "stage missing file",
-   "error": "ENOENT: no such file or directory, stat '<root>/missing.zip'",
-   "log": []
-  },
-  {
-   "name": "stage main",
-   "result": {
-    "token": "uuid",
-    "sourceApp": "grok-bot",
-    "exportedAt": "2026-11-02T10:00:00.000Z",
-    "agents": [
-     {
-      "key": "alpha",
-      "name": "Alpha",
-      "title": "Writer",
-      "description": "Writes things.",
-      "avatarUrl": "data:image/png;base64,iVBORw0KGgoAAAANAQID",
-      "skillCount": 1,
-      "routineCount": 2,
-      "memoryCount": 3,
-      "fileCount": 2,
-      "fileBytes": 12,
-      "nameExists": true
-     },
-     {
-      "key": "beta",
-      "name": "Beta",
-      "title": "",
-      "description": "",
-      "avatarUrl": null,
-      "skillCount": 1,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     },
-     {
-      "key": "gamma",
-      "name": "Gamma",
-      "title": "",
-      "description": "Fails.",
-      "avatarUrl": null,
-      "skillCount": 0,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     },
-     {
-      "key": "delta",
-      "name": "Delta",
-      "title": "",
-      "description": "Rolls back.",
-      "avatarUrl": null,
-      "skillCount": 2,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     }
-    ],
-    "channels": [
-     {
-      "key": "team",
-      "name": "Team",
-      "title": "The team",
-      "memberKeys": [
-       "alpha",
-       "beta"
-      ],
-      "leadKey": null,
-      "memoryCount": 1,
-      "routineCount": 2
-     },
-     {
-      "key": "solo",
-      "name": "Solo",
-      "title": "",
-      "memberKeys": [
-       "gamma"
-      ],
-      "leadKey": "gamma",
-      "memoryCount": 0,
-      "routineCount": 0
-     }
-    ],
-    "warnings": [
-     "Alpha: routine \"Broken\" is skipped because its name, text, or schedule is invalid.",
-     "Alpha: routine 4 is skipped because it is invalid.",
-     "Alpha: 2 memories are skipped because they are empty or longer than 500 characters.",
-     "Alpha: only the first 3 memories are imported.",
-     "Team: members that are not agents in this export are left out.",
-     "Team: the lead is not a member, so the channel has no lead.",
-     "Empty: the channel is skipped because none of its agents are in the export.",
-     "1 files in .git and node_modules folders are left out. A tool can make them again.",
-     "Beta: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB."
-    ]
-   },
-   "log": []
-  },
-  {
-   "name": "apply unknown key",
-   "error": "The selection names an agent that is not in the export.",
-   "log": []
-  },
-  {
-   "name": "apply closed",
-   "error": "The export is no longer open. Choose it again.",
-   "log": []
-  },
-  {
-   "name": "stage main again",
-   "result": {
-    "token": "uuid",
-    "sourceApp": "grok-bot",
-    "exportedAt": "2026-11-02T10:00:00.000Z",
-    "agents": [
-     {
-      "key": "alpha",
-      "name": "Alpha",
-      "title": "Writer",
-      "description": "Writes things.",
-      "avatarUrl": "data:image/png;base64,iVBORw0KGgoAAAANAQID",
-      "skillCount": 1,
-      "routineCount": 2,
-      "memoryCount": 3,
-      "fileCount": 2,
-      "fileBytes": 12,
-      "nameExists": true
-     },
-     {
-      "key": "beta",
-      "name": "Beta",
-      "title": "",
-      "description": "",
-      "avatarUrl": null,
-      "skillCount": 1,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     },
-     {
-      "key": "gamma",
-      "name": "Gamma",
-      "title": "",
-      "description": "Fails.",
-      "avatarUrl": null,
-      "skillCount": 0,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     },
-     {
-      "key": "delta",
-      "name": "Delta",
-      "title": "",
-      "description": "Rolls back.",
-      "avatarUrl": null,
-      "skillCount": 2,
-      "routineCount": 0,
-      "memoryCount": 0,
-      "fileCount": 0,
-      "fileBytes": 0,
-      "nameExists": false
-     }
-    ],
-    "channels": [
-     {
-      "key": "team",
-      "name": "Team",
-      "title": "The team",
-      "memberKeys": [
-       "alpha",
-       "beta"
-      ],
-      "leadKey": null,
-      "memoryCount": 1,
-      "routineCount": 2
-     },
-     {
-      "key": "solo",
-      "name": "Solo",
-      "title": "",
-      "memberKeys": [
-       "gamma"
-      ],
-      "leadKey": "gamma",
-      "memoryCount": 0,
-      "routineCount": 0
-     }
-    ],
-    "warnings": [
-     "Alpha: routine \"Broken\" is skipped because its name, text, or schedule is invalid.",
-     "Alpha: routine 4 is skipped because it is invalid.",
-     "Alpha: 2 memories are skipped because they are empty or longer than 500 characters.",
-     "Alpha: only the first 3 memories are imported.",
-     "Team: members that are not agents in this export are left out.",
-     "Team: the lead is not a member, so the channel has no lead.",
-     "Empty: the channel is skipped because none of its agents are in the export.",
-     "1 files in .git and node_modules folders are left out. A tool can make them again.",
-     "Beta: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB."
-    ]
-   },
-   "log": []
-  },
-  {
-   "name": "apply",
-   "result": {
-    "agents": [
-     {
-      "id": "agent-1",
-      "avatar": true
-     },
-     {
-      "id": "agent-2",
-      "name": "Beta",
-      "workspacePath": "<root>/workspaces/agent-2"
-     }
-    ],
-    "skipped": [
-     {
-      "key": "gamma",
-      "name": "Gamma",
-      "reason": "Profile refused."
-     },
-     {
-      "key": "delta",
-      "name": "Delta",
-      "reason": "Library refused."
-     }
-    ],
-    "channels": [
-     {
-      "id": "channel-1",
-      "name": "Team"
-     }
-    ],
-    "skippedChannels": [
-     {
-      "key": "solo",
-      "name": "Solo",
-      "reason": "None of its agents were imported."
-     }
-    ],
-    "warnings": [
-     "Alpha: notes.txt already exists, so this copy is saved as notes (2).txt.",
-     "Alpha: routine \"No zone\" is skipped. Routine refused.",
-     "Beta: the name of the skill \"Web\" is too similar to the name of another skill, so it is saved as \"Web 2\".",
-     "Team: routine \"bad\" is skipped. Channel routine refused."
-    ]
-   },
-   "log": [
-    [
-     "createAgentProfile",
-     {
-      "name": "Alpha",
-      "title": "Writer",
-      "description": "Writes things.",
-      "avatarSeed": "alpha-uuid",
-      "avatarHue": null
-     }
-    ],
-    [
-     "libraryCreate",
-     "agent-1",
-     ".codebot/import-skills/web",
-     {
-      "SKILL.md": "---\nname: Web\ndescription: Browse.\n---\nBody A\n",
-      "notes/ref.md": "reference"
-     }
-    ],
-    [
-     "installLocal",
-     {
-      "agentId": "agent-1",
-      "skillId": "skill-1",
-      "revision": 1
-     }
-    ],
-    [
-     "createRoutine",
-     {
-      "agentId": "agent-1",
-      "name": "Daily",
-      "instruction": "Write the daily note.",
-      "active": true,
-      "timezone": "Asia/Tokyo",
-      "schedule": {
-       "kind": "interval",
-       "amount": 1,
-       "unit": "days",
-       "anchorAt": "2026-11-01T09:00:00.000Z"
-      }
-     },
-     {
-      "recordConversationEvent": false
-     }
-    ],
-    [
-     "createRoutine",
-     {
-      "agentId": "agent-1",
-      "name": "No zone",
-      "instruction": "x",
-      "active": false,
-      "timezone": "Europe/Berlin",
-      "schedule": {
-       "kind": "custom",
-       "expression": "0 9 * * 1"
-      }
-     },
-     {
-      "recordConversationEvent": false
-     }
-    ],
-    [
-     "createMemory",
-     {
-      "agentId": "agent-1",
-      "text": "one"
-     }
-    ],
-    [
-     "createMemory",
-     {
-      "agentId": "agent-1",
-      "text": "two"
-     }
-    ],
-    [
-     "createMemory",
-     {
-      "agentId": "agent-1",
-      "text": "three"
-     }
-    ],
-    [
-     "initializeMemorySelection",
-     "agent-1"
-    ],
-    [
-     "setAvatar",
-     "agent-1",
-     [
-      "image/png",
-      15
-     ]
-    ],
-    [
-     "createAgentProfile",
-     {
-      "name": "Beta",
-      "description": "",
-      "avatarSeed": "beta-uuid",
-      "avatarHue": null
-     }
-    ],
-    [
-     "libraryCreate",
-     "agent-2",
-     ".codebot/import-skills/web-2",
-     {
-      "SKILL.md": "---\nname: Web 2\ndescription: Browse more.\n---\nBody B\n"
-     }
-    ],
-    [
-     "installLocal",
-     {
-      "agentId": "agent-2",
-      "skillId": "skill-2",
-      "revision": 1
-     }
-    ],
-    [
-     "initializeMemorySelection",
-     "agent-2"
-    ],
-    [
-     "createAgentProfile",
-     {
-      "name": "Gamma",
-      "description": "Fails.",
-      "avatarSeed": "gamma-uuid",
-      "avatarHue": null
-     }
-    ],
-    [
-     "createAgentProfile",
-     {
-      "name": "Delta",
-      "description": "Rolls back.",
-      "avatarSeed": "delta-uuid",
-      "avatarHue": null
-     }
-    ],
-    [
-     "libraryCreate",
-     "agent-3",
-     ".codebot/import-skills/good",
-     {
-      "SKILL.md": "---\nname: Good\ndescription: Works.\n---\nGood body\n"
-     }
-    ],
-    [
-     "installLocal",
-     {
-      "agentId": "agent-3",
-      "skillId": "skill-3",
-      "revision": 1
-     }
-    ],
-    [
-     "libraryCreate",
-     "agent-3",
-     ".codebot/import-skills/fail",
-     {
-      "SKILL.md": "---\nname: Fail\ndescription: Breaks.\n---\nFail body\n"
-     }
-    ],
-    [
-     "deleteAgent",
-     "agent-3"
-    ],
-    [
-     "libraryWithdraw",
-     "skill-3",
-     1
-    ],
-    [
-     "channelCommand",
-     {
-      "type": "save",
-      "operationId": "uuid",
-      "channelId": "uuid",
-      "draft": {
-       "name": "Team",
-       "title": "The team",
-       "instructions": "Work together.",
-       "members": [
-        {
-         "agentId": "agent-1"
-        },
-        {
-         "agentId": "agent-2"
-        }
-       ],
-       "leadAgentId": null
-      }
-     },
-     {
-      "id": "owner",
-      "name": "You"
-     }
-    ],
-    [
-     "createChannelMemory",
-     {
-      "channelId": "channel-1",
-      "text": "Shared"
-     }
-    ],
-    [
-     "createChannelRoutine",
-     {
-      "channelId": "channel-1",
-      "name": "Sync",
-      "instruction": "Sync up.",
-      "active": true,
-      "timezone": "Europe/Berlin",
-      "schedule": {
-       "kind": "custom",
-       "expression": "0 9 * * *"
-      }
-     }
-    ],
-    [
-     "createChannelRoutine",
-     {
-      "channelId": "channel-1",
-      "name": "bad",
-      "instruction": "Fails.",
-      "active": true,
-      "timezone": "Europe/Berlin",
-      "schedule": {
-       "kind": "custom",
-       "expression": "0 10 * * *"
-      }
-     }
-    ]
-   ]
-  },
-  {
-   "name": "workspaces",
-   "result": {
-    "agent-1": {
-     "imported/notes (2).txt": "new notes",
-     "imported/notes.txt": "old notes",
-     "imported/sub/a.md": "# A"
+  "steps": [
+    {
+      "name": "stage noManifest",
+      "error": "The export must contain codebot-import.json.",
+      "log": []
     },
-    "agent-2": {},
-    "agent-3": {}
-   }
-  }
- ]
+    {
+      "name": "stage badJson",
+      "error": "codebot-import.json is not valid JSON.",
+      "log": []
+    },
+    {
+      "name": "stage notExport",
+      "error": "codebot-import.json is not an OpenBot Code agent export.",
+      "log": []
+    },
+    {
+      "name": "stage unsafe",
+      "error": "The export contains an unsafe file: x/../../evil.txt",
+      "log": []
+    },
+    {
+      "name": "stage missingSkill",
+      "error": "A: the skill folder agents/a/skills/none has no SKILL.md.",
+      "log": []
+    },
+    {
+      "name": "stage empty",
+      "error": "The export is empty.",
+      "log": []
+    },
+    {
+      "name": "stage notZip",
+      "error": "The selected file is not a valid .zip. If Grok Bot is still saving it, wait and choose it again.",
+      "log": []
+    },
+    {
+      "name": "stage missing file",
+      "error": "ENOENT: no such file or directory, stat '<root>/missing.zip'",
+      "log": []
+    },
+    {
+      "name": "stage main",
+      "result": {
+        "token": "uuid",
+        "sourceApp": "grok-bot",
+        "exportedAt": "2026-11-02T10:00:00.000Z",
+        "agents": [
+          {
+            "key": "alpha",
+            "name": "Alpha",
+            "title": "Writer",
+            "description": "Writes things.",
+            "avatarUrl": "data:image/png;base64,iVBORw0KGgoAAAANAQID",
+            "skillCount": 1,
+            "routineCount": 2,
+            "memoryCount": 3,
+            "fileCount": 2,
+            "fileBytes": 12,
+            "nameExists": true
+          },
+          {
+            "key": "beta",
+            "name": "Beta",
+            "title": "",
+            "description": "",
+            "avatarUrl": null,
+            "skillCount": 1,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          },
+          {
+            "key": "gamma",
+            "name": "Gamma",
+            "title": "",
+            "description": "Fails.",
+            "avatarUrl": null,
+            "skillCount": 0,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          },
+          {
+            "key": "delta",
+            "name": "Delta",
+            "title": "",
+            "description": "Rolls back.",
+            "avatarUrl": null,
+            "skillCount": 2,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          }
+        ],
+        "channels": [
+          {
+            "key": "team",
+            "name": "Team",
+            "title": "The team",
+            "memberKeys": ["alpha", "beta"],
+            "leadKey": null,
+            "memoryCount": 1,
+            "routineCount": 2
+          },
+          {
+            "key": "solo",
+            "name": "Solo",
+            "title": "",
+            "memberKeys": ["gamma"],
+            "leadKey": "gamma",
+            "memoryCount": 0,
+            "routineCount": 0
+          }
+        ],
+        "warnings": [
+          "Alpha: routine \"Broken\" is skipped because its name, text, or schedule is invalid.",
+          "Alpha: routine 4 is skipped because it is invalid.",
+          "Alpha: 2 memories are skipped because they are empty or longer than 500 characters.",
+          "Alpha: only the first 3 memories are imported.",
+          "Team: members that are not agents in this export are left out.",
+          "Team: the lead is not a member, so the channel has no lead.",
+          "Empty: the channel is skipped because none of its agents are in the export.",
+          "1 files in .git and node_modules folders are left out. A tool can make them again.",
+          "Beta: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB."
+        ]
+      },
+      "log": []
+    },
+    {
+      "name": "apply unknown key",
+      "error": "The selection names an agent that is not in the export.",
+      "log": []
+    },
+    {
+      "name": "apply closed",
+      "error": "The export is no longer open. Choose it again.",
+      "log": []
+    },
+    {
+      "name": "stage main again",
+      "result": {
+        "token": "uuid",
+        "sourceApp": "grok-bot",
+        "exportedAt": "2026-11-02T10:00:00.000Z",
+        "agents": [
+          {
+            "key": "alpha",
+            "name": "Alpha",
+            "title": "Writer",
+            "description": "Writes things.",
+            "avatarUrl": "data:image/png;base64,iVBORw0KGgoAAAANAQID",
+            "skillCount": 1,
+            "routineCount": 2,
+            "memoryCount": 3,
+            "fileCount": 2,
+            "fileBytes": 12,
+            "nameExists": true
+          },
+          {
+            "key": "beta",
+            "name": "Beta",
+            "title": "",
+            "description": "",
+            "avatarUrl": null,
+            "skillCount": 1,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          },
+          {
+            "key": "gamma",
+            "name": "Gamma",
+            "title": "",
+            "description": "Fails.",
+            "avatarUrl": null,
+            "skillCount": 0,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          },
+          {
+            "key": "delta",
+            "name": "Delta",
+            "title": "",
+            "description": "Rolls back.",
+            "avatarUrl": null,
+            "skillCount": 2,
+            "routineCount": 0,
+            "memoryCount": 0,
+            "fileCount": 0,
+            "fileBytes": 0,
+            "nameExists": false
+          }
+        ],
+        "channels": [
+          {
+            "key": "team",
+            "name": "Team",
+            "title": "The team",
+            "memberKeys": ["alpha", "beta"],
+            "leadKey": null,
+            "memoryCount": 1,
+            "routineCount": 2
+          },
+          {
+            "key": "solo",
+            "name": "Solo",
+            "title": "",
+            "memberKeys": ["gamma"],
+            "leadKey": "gamma",
+            "memoryCount": 0,
+            "routineCount": 0
+          }
+        ],
+        "warnings": [
+          "Alpha: routine \"Broken\" is skipped because its name, text, or schedule is invalid.",
+          "Alpha: routine 4 is skipped because it is invalid.",
+          "Alpha: 2 memories are skipped because they are empty or longer than 500 characters.",
+          "Alpha: only the first 3 memories are imported.",
+          "Team: members that are not agents in this export are left out.",
+          "Team: the lead is not a member, so the channel has no lead.",
+          "Empty: the channel is skipped because none of its agents are in the export.",
+          "1 files in .git and node_modules folders are left out. A tool can make them again.",
+          "Beta: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB."
+        ]
+      },
+      "log": []
+    },
+    {
+      "name": "apply",
+      "result": {
+        "agents": [
+          {
+            "id": "agent-1",
+            "avatar": true
+          },
+          {
+            "id": "agent-2",
+            "name": "Beta",
+            "workspacePath": "<root>/workspaces/agent-2"
+          }
+        ],
+        "skipped": [
+          {
+            "key": "gamma",
+            "name": "Gamma",
+            "reason": "Profile refused."
+          },
+          {
+            "key": "delta",
+            "name": "Delta",
+            "reason": "Library refused."
+          }
+        ],
+        "channels": [
+          {
+            "id": "channel-1",
+            "name": "Team"
+          }
+        ],
+        "skippedChannels": [
+          {
+            "key": "solo",
+            "name": "Solo",
+            "reason": "None of its agents were imported."
+          }
+        ],
+        "warnings": [
+          "Alpha: notes.txt already exists, so this copy is saved as notes (2).txt.",
+          "Alpha: routine \"No zone\" is skipped. Routine refused.",
+          "Beta: the name of the skill \"Web\" is too similar to the name of another skill, so it is saved as \"Web 2\".",
+          "Team: routine \"bad\" is skipped. Channel routine refused."
+        ]
+      },
+      "log": [
+        [
+          "createAgentProfile",
+          {
+            "name": "Alpha",
+            "title": "Writer",
+            "description": "Writes things.",
+            "avatarSeed": "alpha-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-1",
+          ".codebot/import-skills/web",
+          {
+            "SKILL.md": "---\nname: Web\ndescription: Browse.\n---\nBody A\n",
+            "notes/ref.md": "reference"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-1",
+            "skillId": "skill-1",
+            "revision": 1
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "Daily",
+            "instruction": "Write the daily note.",
+            "active": true,
+            "timezone": "Asia/Tokyo",
+            "schedule": {
+              "kind": "interval",
+              "amount": 1,
+              "unit": "days",
+              "anchorAt": "2026-11-01T09:00:00.000Z"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createRoutine",
+          {
+            "agentId": "agent-1",
+            "name": "No zone",
+            "instruction": "x",
+            "active": false,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * 1"
+            }
+          },
+          {
+            "recordConversationEvent": false
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "one"
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "two"
+          }
+        ],
+        [
+          "createMemory",
+          {
+            "agentId": "agent-1",
+            "text": "three"
+          }
+        ],
+        ["initializeMemorySelection", "agent-1"],
+        ["setAvatar", "agent-1", ["image/png", 15]],
+        [
+          "createAgentProfile",
+          {
+            "name": "Beta",
+            "description": "",
+            "avatarSeed": "beta-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-2",
+          ".codebot/import-skills/web-2",
+          {
+            "SKILL.md": "---\nname: Web 2\ndescription: Browse more.\n---\nBody B\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-2",
+            "skillId": "skill-2",
+            "revision": 1
+          }
+        ],
+        ["initializeMemorySelection", "agent-2"],
+        [
+          "createAgentProfile",
+          {
+            "name": "Gamma",
+            "description": "Fails.",
+            "avatarSeed": "gamma-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "createAgentProfile",
+          {
+            "name": "Delta",
+            "description": "Rolls back.",
+            "avatarSeed": "delta-uuid",
+            "avatarHue": null
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-3",
+          ".codebot/import-skills/good",
+          {
+            "SKILL.md": "---\nname: Good\ndescription: Works.\n---\nGood body\n"
+          }
+        ],
+        [
+          "installLocal",
+          {
+            "agentId": "agent-3",
+            "skillId": "skill-3",
+            "revision": 1
+          }
+        ],
+        [
+          "libraryCreate",
+          "agent-3",
+          ".codebot/import-skills/fail",
+          {
+            "SKILL.md": "---\nname: Fail\ndescription: Breaks.\n---\nFail body\n"
+          }
+        ],
+        ["deleteAgent", "agent-3"],
+        ["libraryWithdraw", "skill-3", 1],
+        [
+          "channelCommand",
+          {
+            "type": "save",
+            "operationId": "uuid",
+            "channelId": "uuid",
+            "draft": {
+              "name": "Team",
+              "title": "The team",
+              "instructions": "Work together.",
+              "members": [
+                {
+                  "agentId": "agent-1"
+                },
+                {
+                  "agentId": "agent-2"
+                }
+              ],
+              "leadAgentId": null
+            }
+          },
+          {
+            "id": "owner",
+            "name": "You"
+          }
+        ],
+        [
+          "createChannelMemory",
+          {
+            "channelId": "channel-1",
+            "text": "Shared"
+          }
+        ],
+        [
+          "createChannelRoutine",
+          {
+            "channelId": "channel-1",
+            "name": "Sync",
+            "instruction": "Sync up.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 9 * * *"
+            }
+          }
+        ],
+        [
+          "createChannelRoutine",
+          {
+            "channelId": "channel-1",
+            "name": "bad",
+            "instruction": "Fails.",
+            "active": true,
+            "timezone": "Europe/Berlin",
+            "schedule": {
+              "kind": "custom",
+              "expression": "0 10 * * *"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "workspaces",
+      "result": {
+        "agent-1": {
+          "imported/notes (2).txt": "new notes",
+          "imported/notes.txt": "old notes",
+          "imported/sub/a.md": "# A"
+        },
+        "agent-2": {},
+        "agent-3": {}
+      }
+    }
+  ]
 }

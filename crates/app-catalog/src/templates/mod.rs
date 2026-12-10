@@ -1,8 +1,8 @@
 //! Agent templates (`src/main/agent-template-service.ts`) and their app channels (`agent-template-handlers.ts`): the
 //! share preview of a local agent, publish and unpublish as a template of the account service, a template by its
 //! link id, and the install of a template as a new local agent (skills, local skills, routines, avatar; undone when a
-//! step fails). `agent-templates:take-pending-link` takes the template link that opened the app (the shell's deep
-//! link queue).
+//! step fails). The shell answers `agent-templates:take-pending-link` (its deep link slot) and sends
+//! `agent-templates:open-link`.
 pub mod contract;
 
 use std::path::{Path, PathBuf};
@@ -15,16 +15,16 @@ use serde_json::{Map, Value, json};
 use self::contract::{Installation, Publication};
 use crate::agent_text::text;
 use crate::error::{ChannelError, Outcome};
-use crate::marketplace::{authorized, encode_uri_component, local_schedule};
+use crate::marketplace::{account_authorized, authorized, encode_uri_component, local_schedule};
 
-/// The request channels of `IPC_ENDPOINTS.agentTemplates` (`agent-templates:open-link` is an event of the shell).
+/// The request channels of `IPC_ENDPOINTS.agentTemplates` that the core answers (`agent-templates:take-pending-link`
+/// and the event `agent-templates:open-link` are the shell's).
 pub const METHODS: &[&str] = &[
     "agent-templates:preview",
     "agent-templates:publish",
     "agent-templates:unpublish",
     "agent-templates:get",
     "agent-templates:install",
-    "agent-templates:take-pending-link",
 ];
 
 /// `SKILL_STAGING`.
@@ -96,8 +96,8 @@ async fn read_avatar(services: &AppServices, agent_id: &str) -> Outcome<Option<A
 
 /// `owned(agentId)`: the template of the account that was published from this agent.
 async fn owned(services: &AppServices, agent_id: &str) -> Outcome<Option<Value>> {
-    let mine = authorized(services, "/v1/agent-templates/mine", AuthRequest::get(), None, contract::decode_owned_list)
-        .await?;
+    let path = "/v1/agent-templates/mine";
+    let mine = account_authorized(services, path, AuthRequest::get(), None, contract::decode_owned_list).await?;
     Ok(mine.as_array().into_iter().flatten().find(|template| text_of(template, "sourceAgentId") == agent_id).cloned())
 }
 
@@ -177,7 +177,8 @@ pub async fn publish(services: &AppServices, input: &Publication) -> Outcome<Val
     }
     let request = AuthRequest::form("POST", form);
     let owned =
-        authorized(services, "/v1/agent-templates/", request, Some(PUBLISH_TIMEOUT_MS), contract::decode_owned).await?;
+        account_authorized(services, "/v1/agent-templates/", request, Some(PUBLISH_TIMEOUT_MS), contract::decode_owned)
+            .await?;
     publication(services, &owned).await
 }
 
@@ -186,7 +187,7 @@ pub async fn unpublish(services: &AppServices, agent_id: &str) -> Outcome<Value>
     let Some(owned) = owned(services, agent_id).await? else { return Ok(Value::Null) };
     let path = format!("/v1/agent-templates/{}", encode_uri_component(&text_of(&owned, "id")));
     let request = AuthRequest { method: "DELETE".to_owned(), ..AuthRequest::default() };
-    authorized(services, &path, request, None, contract::decode_deleted).await?;
+    account_authorized(services, &path, request, None, contract::decode_deleted).await?;
     Ok(Value::Null)
 }
 
@@ -268,7 +269,7 @@ pub async fn install(services: &AppServices, input: &Installation) -> Outcome<Va
     }
     let mut avatar = None;
     if let Some(url) = detail.get("avatarUrl").and_then(Value::as_str).filter(|url| !url.is_empty()) {
-        let bytes = services.account().download_authorized(url, None).await.map_err(service_error)?;
+        let bytes = services.marketplace_account().download_authorized(url, None).await.map_err(service_error)?;
         let Some(mime_type) = codebot_catalog::agents::image_mime_type(&bytes) else {
             return Err(refused("error.marketplace.avatarInvalid"));
         };
@@ -411,10 +412,6 @@ pub async fn call(services: &AppServices, method: &str, params: Value) -> Outcom
         }
         "agent-templates:get" => get(services, &require_string(payload, "templateId", IDENTIFIER_LIMIT)?).await,
         "agent-templates:install" => install(services, &contract::parse_installation(payload)?).await,
-        "agent-templates:take-pending-link" => {
-            let link = services.shell().take_pending_deep_link("agent-template").await;
-            Ok(link.and_then(|link| link.get("id").cloned()).unwrap_or(Value::Null))
-        }
         _ => Err(ChannelError::plain(format!("Unknown agent template channel {method}."))),
     }
 }

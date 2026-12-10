@@ -1,7 +1,6 @@
 //! The agent import against `tests/fixtures/agent-import.json`, which `tools/record-import.ts` records from the
 //! TypeScript `AgentImportService` with fake agents and a fake skill library: the same exports, the same steps, the
 //! same previews, errors, results, service calls and files.
-#![cfg(feature = "catalog-b-import")]
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

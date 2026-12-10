@@ -30,11 +30,24 @@ const ACCOUNT_NAME_LIMIT: usize = 120;
 /// The clock of the host (`Date.now()`); tests set their own.
 pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
+/// Sends an app event to the windows (`Context::emit` of the core): the event name and its payload.
+pub type Emitter = Arc<dyn Fn(&str, Value) + Send + Sync>;
+
+/// `leftoverEventForLocal(event, memberId, ownerMemberId)`: the local windows get every leftover event but a reminder
+/// for another member.
+pub fn event_for_local(event: &Value, member_id: Option<&str>, owner_member_id: Option<&str>) -> bool {
+    text(event, "type") != Some("leftover-reminder")
+        || member_id.is_none()
+        || member_id == Some(OWNER_KEY)
+        || (member_id.is_some() && member_id == owner_member_id)
+}
+
 /// The ports of `LeftoverHostOptions`: the shared services of the app, read at each call.
 struct Ports {
     services: AppServices,
     known: Mutex<Vec<(String, Value)>>,
     clock: Clock,
+    emitter: Mutex<Option<Emitter>>,
 }
 
 fn text<'v>(value: &'v Value, key: &str) -> Option<&'v str> {
@@ -275,7 +288,15 @@ impl Dependencies for Ports {
 
     async fn notify(&self, person_key: &str, event: Value) {
         let member = self.member_of(person_key).await;
-        self.services.agents().emit_event(event.clone(), Some(member.as_deref().unwrap_or(OWNER_KEY)));
+        let member_id = member.as_deref().unwrap_or(OWNER_KEY);
+        if !self.services.agents().emit_event(event.clone(), Some(member_id)) {
+            let emitter = self.emitter.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            if let Some(emit) = emitter
+                && event_for_local(&event, Some(member_id), self.owner_id().await.as_deref())
+            {
+                emit("agent:event", json!({ "serverId": "local", "event": event }));
+            }
+        }
         if let Some(member) = member {
             self.services.host().push_leftover(&member, event).await;
         }
@@ -325,10 +346,17 @@ impl LeftoverHost {
         if let Err(error) = store.load() {
             tracing::warn!(error = %error, "The leftover limits file did not load.");
         }
-        let ports = Arc::new(Ports { services, known: Mutex::new(Vec::new()), clock });
+        let ports = Arc::new(Ports { services, known: Mutex::new(Vec::new()), clock, emitter: Mutex::new(None) });
         let dependencies: Arc<dyn Dependencies> = Arc::clone(&ports) as Arc<dyn Dependencies>;
         let service = Arc::new(Service::new(Arc::clone(&store), dependencies));
         Arc::new(Self { store, service, ports, running: Mutex::new(None) })
+    }
+
+    /// The windows' event sink for the time no agent host sends the agent events (`emit_event` gives false): then a
+    /// leftover event for the local windows goes out as `agent:event` `{ serverId: "local", event }`, as
+    /// `forwardAgentEvent("local", event)` sends it.
+    pub fn set_emitter(&self, emitter: Emitter) {
+        *self.ports.emitter.lock().unwrap_or_else(PoisonError::into_inner) = Some(emitter);
     }
 
     pub fn store(&self) -> &Arc<Store> {
@@ -406,5 +434,45 @@ impl LeftoverHost {
         if let Some(running) = self.running.lock().unwrap_or_else(PoisonError::into_inner).take() {
             running.stop();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_local_windows_get_all_but_a_reminder_for_another_member() {
+        let reminder = json!({ "type": "leftover-reminder" });
+        let changed = json!({ "type": "leftover-changed" });
+        assert!(event_for_local(&changed, Some("m2"), Some("m1")));
+        assert!(event_for_local(&reminder, None, Some("m1")));
+        assert!(event_for_local(&reminder, Some(OWNER_KEY), None));
+        assert!(event_for_local(&reminder, Some("m1"), Some("m1")));
+        assert!(!event_for_local(&reminder, Some("m2"), Some("m1")));
+        assert!(!event_for_local(&reminder, Some("m2"), None));
+    }
+
+    #[tokio::test]
+    async fn without_an_agent_host_the_windows_get_the_event() {
+        let folder = tempfile::tempdir().unwrap();
+        let host = LeftoverHost::new(folder.path(), AppServices::not_ready());
+        let sent: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+        let sink = Arc::clone(&sent);
+        host.set_emitter(Arc::new(move |event, payload| sink.lock().unwrap().push((event.to_owned(), payload))));
+        host.ports.notify(OWNER_KEY, json!({ "type": "leftover-reminder", "jobId": "j1" })).await;
+        host.ports.notify("m2", json!({ "type": "leftover-reminder", "jobId": "j2" })).await;
+        host.ports.notify("m2", json!({ "type": "leftover-changed" })).await;
+        let sent = sent.lock().unwrap().clone();
+        assert_eq!(
+            sent,
+            vec![
+                (
+                    "agent:event".to_owned(),
+                    json!({ "serverId": "local", "event": { "type": "leftover-reminder", "jobId": "j1" } })
+                ),
+                ("agent:event".to_owned(), json!({ "serverId": "local", "event": { "type": "leftover-changed" } })),
+            ]
+        );
     }
 }

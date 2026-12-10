@@ -47,9 +47,24 @@ pub fn encode_uri_component(text: &str) -> String {
     out
 }
 
-/// `auth.requestAuthorized(path, init, decoder, timeoutMs)`: a failed request fails with its cause, a refused answer
-/// with the decoder's text.
+/// `marketplaceAuth.requestAuthorized(path, init, decoder, timeoutMs)` (`localServerChild ? localServerMarketplace :
+/// centralAuth`, [`AppServices::marketplace_account`]): a failed request fails with its cause, a refused answer with
+/// the decoder's text.
 pub async fn authorized(
+    services: &AppServices,
+    path: &str,
+    init: AuthRequest,
+    timeout_ms: Option<u64>,
+    decode: fn(&Value) -> Result<Value, String>,
+) -> Outcome<Value> {
+    let account = services.marketplace_account();
+    let value = account.request_authorized(path, init, timeout_ms).await.map_err(service_error)?;
+    decode(&value).map_err(ChannelError::plain)
+}
+
+/// `centralAuth.requestAuthorized(path, init, decoder, timeoutMs)`: as [`authorized`], always with the account itself
+/// (the template publications of `AgentTemplateService.auth`).
+pub async fn account_authorized(
     services: &AppServices,
     path: &str,
     init: AuthRequest,
@@ -60,10 +75,11 @@ pub async fn authorized(
     decode(&value).map_err(ChannelError::plain)
 }
 
-/// `withAbsoluteAvatar(value)`: `creatorAvatarUrl` (when set) and `avatarUrl` on the account service's address.
+/// `withAbsoluteAvatar(value)`: `creatorAvatarUrl` (when set) and `avatarUrl` on the account service's address
+/// (`marketplaceAuth.resolveApiUrl`).
 pub async fn with_absolute_avatar(services: &AppServices, value: Value) -> Outcome<Value> {
     let Value::Object(mut fields) = value else { return Ok(value) };
-    let account = services.account();
+    let account = services.marketplace_account();
     if let Some(creator) = fields.get("creatorAvatarUrl").and_then(Value::as_str).filter(|url| !url.is_empty()) {
         let resolved = account.resolve_api_url(creator).await.map_err(service_error)?;
         fields.insert("creatorAvatarUrl".to_owned(), json!(resolved));
@@ -249,7 +265,7 @@ pub async fn install(services: &AppServices, input: &Installation) -> Outcome<Va
     }
     let mut avatar = None;
     if let Some(url) = detail.get("avatarUrl").and_then(Value::as_str).filter(|url| !url.is_empty()) {
-        let bytes = services.account().download_authorized(url, None).await.map_err(service_error)?;
+        let bytes = services.marketplace_account().download_authorized(url, None).await.map_err(service_error)?;
         let Some(mime_type) = codebot_catalog::agents::image_mime_type(&bytes) else {
             return Err(refused("error.marketplace.marketplaceAvatarInvalid"));
         };

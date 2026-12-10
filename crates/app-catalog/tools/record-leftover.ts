@@ -32,7 +32,15 @@ const world = {
   ownerMemberId: "m0",
   members: [
     { id: "m0", username: "boss", email: null, name: "  Boss  ", role: "owner", createdAt: "x", disabled: false },
-    { id: "m1", username: "ann", email: "ann@example.test", name: "  ", role: "member", createdAt: "x", disabled: false },
+    {
+      id: "m1",
+      username: "ann",
+      email: "ann@example.test",
+      name: "  ",
+      role: "member",
+      createdAt: "x",
+      disabled: false,
+    },
     { id: "m2", username: "bob", email: null, name: null, role: "admin", createdAt: "x", disabled: false },
     { id: "m3", username: "gone", email: null, name: "Gone", role: "member", createdAt: "x", disabled: true },
     { id: "m4", username: "own", email: null, name: "Co Owner", role: "owner", createdAt: "x", disabled: false },
@@ -188,7 +196,9 @@ const agents = {
 const providerAccounts = {
   list: () => ({
     providers: world.status.providers.flatMap((row) =>
-      row.accounts ? [{ provider: row.id, accounts: row.accounts.map(({ models: _models, ...account }) => account) }] : [],
+      row.accounts
+        ? [{ provider: row.id, accounts: row.accounts.map(({ models: _models, ...account }) => account) }]
+        : [],
     ),
     agents: [],
   }),
@@ -258,7 +268,10 @@ async function run(step: Record<string, unknown>): Promise<unknown> {
       return runCauseEffect(service.saveSettings(viewer(step.viewer as string), step.settings as never));
     case "addJob":
       return runCauseEffect(
-        service.addJob(viewer(step.viewer as string), { prompt: step.prompt as string, agentId: step.agentId as string }),
+        service.addJob(viewer(step.viewer as string), {
+          prompt: step.prompt as string,
+          agentId: step.agentId as string,
+        }),
       );
     case "removeJob":
       return runCauseEffect(service.removeJob(viewer(step.viewer as string), jobId(step)));
