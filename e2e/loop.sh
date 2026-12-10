@@ -18,7 +18,18 @@ e2e/run.sh --tauri-only --tauri-mode app --run-id "$ID" \
   --tauri-scenarios explorer,port-prefs,port-projects,port-auth,port-servers,port-messaging,port-provider-admin,port-voice,port-connectors,port-catalog \
   > "$LOGS/$ID.log" 2>&1
 echo "exit $?"
-echo "== $(date +%H:%M:%S) run ${ID}b (browser)"
-e2e/run.sh --tauri-only --tauri-mode app --run-id "${ID}b" --tauri-scenarios browser > "$LOGS/${ID}b.log" 2>&1
-echo "exit $?"
+# The browser run has no sandbox (Chrome cannot start inside it); only the runtime downloads are blocked there. Skip
+# it when the sandboxed run saw the shell reach for any outside URL other than the known bun download.
+SHELL_LOG=".codebot-build/e2e/runs/$ID/tauri/shell.log"
+OUTSIDE=$(grep -ohE "https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+" "$SHELL_LOG" 2>/dev/null \
+  | grep -vE "^https?://(127\.0\.0\.1|localhost|\[::1\]|tauri\.localhost|ipc\.localhost)" | sed 's/[.,)]*$//' | sort -u \
+  | grep -vE "^https://registry\.npmjs\.org/@oven/bun-darwin-[a-z0-9]+/-/bun-darwin-[a-z0-9]+-[0-9.]+\.tgz$")
+if [ ! -f "$SHELL_LOG" ] || [ -n "$OUTSIDE" ]; then
+  echo "== skip ${ID}b (browser): no shell log, or the shell reached for new outside URLs:"
+  echo "$OUTSIDE"
+else
+  echo "== $(date +%H:%M:%S) run ${ID}b (browser)"
+  e2e/run.sh --tauri-only --tauri-mode app --run-id "${ID}b" --tauri-scenarios browser > "$LOGS/${ID}b.log" 2>&1
+  echo "exit $?"
+fi
 echo "== $(date +%H:%M:%S) done"

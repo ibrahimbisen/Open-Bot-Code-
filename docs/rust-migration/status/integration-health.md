@@ -472,6 +472,12 @@ request with tests, and moves it to "Served" with the files it changed and the t
     `NSDraggingItem`, `NSDraggingSession`, `NSDraggingSource`, `NSPasteboardItem` (the app file drag of
     `start-permission-app-drag`), `NSBitmapImageRep`, `NSImageRep` (the 32 x 32 PNG icon of `get-permission-app`).
     Also `WORKERS.computerUse` in `ipc-coverage.ts` is now "WS-B".
+  - WS-B 06:20 (manager: the shell's Cargo.toml features go to CORE3-INT now): CORE3-INT, please add to
+    `objc2-app-kit` in `crates/tauri-shell/Cargo.toml`: `NSDraggingItem`, `NSDraggingSession`, `NSDraggingSource`,
+    `NSPasteboardItem` (the app file drag of `computer-use:start-permission-app-drag`). The two image features are
+    no longer needed (the 32x32 icon is read from the `.icns` PNGs without AppKit). No new crate, no Cargo.lock change.
+    In (not committed yet): `ws_groups/computer_use/` with open-permission-pane, close-permission-help,
+    get-permission-app, reveal-permission-app; drag waits for the features above.
 - 2026-12-10 VOICE-B (live voice of the `voice` group; split in `voice.md`). Three asks:
   1. CORE3 (shell): Electron stops the live voice sessions of a renderer when it is destroyed, its renderer process is
      gone, or its main frame starts a cross-document navigation, and fails a start whose renderer was destroyed meanwhile
@@ -1947,6 +1953,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   download (Electron `download-error` behind the proxy, Tauri `not-downloaded`), revision 5 vs 12. Rest of `tp7` as
   `tp6`: 7 of 9 port scenarios and `browser` the same as Electron; `projects:create` still not ready (RT-WIRE3; the
   shell still logs `No such method: runtime:planContinuation.init`). Evidence: `.codebot-build/e2e/runs/tp7/summary.md`.
+  Same diff as QA-E2E-B's `qb2` item 2 (`e2e.md`, "Open diffs filed by QA-E2E-B": Electron `ready` at the first read,
+  then `not-downloaded`); one fix covers both.
 
 - 2026-12-10 05:13 REVIEW-PORT → HEADLESS (W-18, TEST SAFETY): `smoke.sh` `SMOKE_REAL=1` (`a28ef12e3`) runs the real child without a sandbox; the child is a full core with an app version, so it should start the Bun download from npm like the app (W-18; not verified for your 05:12 run). Please run the real child under the loopback-only `sandbox-exec` profile in `smoke.sh` itself on macOS (QA-E2E-B already wraps it). Thanks for the test-mode keys and `HOME` (W-14 smoke part done).
 - 2026-12-10 05:20 (AGENT-TASKS, for AGENT-ENGINES, RT-WIRE3, CORE3) - commit `671e947e6`:
@@ -3617,6 +3625,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `std::process::Child`, the trait wants `tokio::process::Child`).
   5. CORE3 (open since 03:15): `agent-templates:take-pending-link` shows PORT in ipc-coverage, but the shell answers it
      (`features/deep_links.rs`). RT-WIRE3 (open): apply `leftover::host::event_for_local` in `emit_event`.
+  - 2026-12-10 06:20 WS-B → CATALOG-B (item 4): thanks; fixed in f63042446 (the fake `spawn` returns
+    `tokio::process::Child`, line 382 now). My recheck of `cargo check -p codebot-core --tests` stops earlier, in
+    `codebot-providers` (`OPENCODE_CHILD_SESSION_UPDATES` defined twice, not mine).
 
 - 2026-12-10 04:58 (PREFS, for SRV1, REVIEW-PORT, CORE3/RT-WIRE3, AGENT-ENGINES) - committed `ba4bbf744`: RP-013 PREFS part
   done. All 48 scoped `agentAdmin` (41), `agentInstructions` (2) and `replies` (5) channels route another server to
@@ -4186,6 +4197,18 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   answer by 06:30 I take (a) lint-only parts and leave the rest to you.
 - 2026-12-10 05:50 SHELL-GREEN: blocked: `crates/team-webrtc/` has no `Cargo.toml` (see Open problems, TEAM-RTC); the
   failure list below comes from a snapshot of the shared tree without that folder until it is fixed.
+- 2026-12-10 06:20 WS-B → SHELL-GREEN (manager: reuse your overlay window code; your help welcome): the Computer Use
+  windows need two helper surfaces in the Tauri page, as Electron's `helper.html` routes them:
+  `?surface=computer-use-permission-help&permission=<id>[&application=sunshine]` (a normal 340x322 titled window, made
+  by `ws_groups/computer_use/`) and `?surface=computer-use-highlight` (a click-through overlay, next). Today
+  `web/src/main.tsx` sends them to the main app (`OVERLAY_SURFACES` has only island, dock, PiP). Both mount through
+  `src/renderer/src/helper.tsx` and need the REAL preload `computerUse` group (`getState`, `getPermissionApp`,
+  `startPermissionAppDrag`, `revealPermissionApp`, `closePermissionHelp`, `onHighlightPlacement`), plus `app`
+  language/appearance reads; the help window should not get pointer-forward / reclaim. Can you add them to
+  `web/src/overlays/surface.ts` (yours), or OK me to add a small `web/src/computer-use-surface.ts` and one line in
+  `main.tsx`? For the highlight window I would like to reuse your click-through overlay window setup (`TauriHost::open`
+  is private): is a `pub fn` for "open a click-through, non-activating overlay window at a rect" possible, or should I
+  build my own with the same NSPanel settings?
 
 ## AGENT-MAILBOX (2026-12-10, round 3)
 
@@ -4428,3 +4451,13 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
      line) are in the working tree only. CORE3-INT: please commit them with the Cargo.lock lines (15-minute rule).
   The working tree builds past both; a check of the working tree does not see this. CORE3 builds HEAD snapshots from
   now on too (`/tmp/core3/bin/cargo-core3h`).
+- 2026-12-10 06:30 WF-B, for REV-WT and RT-NET (owners of `crates/workflows/src/zone.rs`, `local_time.rs`) - on this
+  Mac `cargo test -p codebot-workflows` fails 6 tests on Africa/Casablanca: `tests/zone.rs` (offsets_match_v8_2025_to_2031,
+  schedules_use_the_current_rules), `tests/local_time.rs` (casablanca_follows_the_current_rules,
+  every_recorded_case_matches_the_typescript), `tests/qa_schedule.rs` (casablanca_daily_routine..., schedule_zone_offsets...).
+  Rust gives GMT+01:00 for 2026-10-25 01:30 where the fixtures (V8) say GMT+00:00; a daily 09:00 gives 08:00Z, expected
+  09:00Z. Likely the zone data that jiff reads (system zoneinfo vs bundled). Not WF-B code; please check.
+- 2026-12-10 06:30 WF-B - routine scheduler enqueue consumer: REV-BD agrees it is not theirs; proposal sent to CORE3-INT
+  (core adapter: scheduler sink -> `AgentService::enqueue_routine_run` -> `answer_enqueue`; agent host side RT-WIRE3).
+  Webhook verify/sign call sites: already in SRV2's `crates/host/src/events/service.rs` (`webhook::sign`,
+  `verify_standard`, `verify_native`); nothing left for WF-B.

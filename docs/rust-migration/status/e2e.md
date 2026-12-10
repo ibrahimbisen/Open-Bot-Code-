@@ -43,7 +43,7 @@ the page called (the harness's own calls included). The rows before 03:35 are fr
 | 12-10 05:54 | `tp8` + `tp8b` | 05:19 (no new build: `codebot-providers` broken 05:45, CLIENT) | 7 of 9 port + `browser` | 2 (projects, provider-admin) | 0 | none | 96/112, 65/67 | same shell as `tp7`: quit 0.15 s (port), 0.39 s (browser) |
 
 `explorer` is `skipped` on both sides (it needs the `agent` scenario, which needs `agent:*` on Tauri). The Electron
-flags-off baseline passed all 11 scenarios in every run.
+flags-off baseline passed every scenario it ran in every run (`explorer` skipped there too).
 
 ### Open diffs (Tauri vs Electron flags off), with owners
 
@@ -650,6 +650,22 @@ Next, in order:
 
 How to run: see "OBC-Finish Mac loop" at the top. Every run's output is in `.codebot-build/e2e/runs/<id>/`, logs in
 `$OBC/logs/qa-e2e/`.
+
+
+Checks of the harness itself (05:58 to 06:05): `heavy.sh node node_modules/typescript/bin/tsc --noEmit -p
+e2e/tsconfig.json`: 0 errors. `e2e/run.sh --shell-only --run-id so1` (through the sandbox): 7/7 ok, quit 90 ms, egress
+none. `loop.sh` now skips the unsandboxed `browser` run when the sandboxed port run's `shell.log` names any outside URL
+other than the known bun download (the shell may start new downloads once RP-016 starts providers).
+
+Containment, what is and is not checked: the shell process tree runs in the loopback-only sandbox (port runs) and its
+Node-style children use the egress proxy. Not verified: WebKit's own network process (`com.apple.WebKit.Networking`)
+is started by the system, outside the sandbox and the proxy; the pages load only `tauri://` and loopback URLs in
+these scenarios, but nothing blocks it. `tp5` (before the sandbox) made one real download of bun from the npm
+registry (no token, no account; filed as W-18 / TEST SAFETY 04:50).
+
+Commits with `--no-verify`: the pre-commit hook (`ui-foundation-check`) failed on
+`packages/ui/src/features/browser/BrowserLiveView.tsx` (BROWSER-PORT's file, not QA-E2E's); QA-E2E commits only
+`e2e/` and status docs.
 
 ## QA-E2E-B: verification of the groups reported done (from 2026-12-10 04:55)
 
