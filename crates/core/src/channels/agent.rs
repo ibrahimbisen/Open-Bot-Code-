@@ -141,6 +141,9 @@ pub fn host(context: &Context) -> Arc<AgentHost> {
     let made = context.shared(|context| {
         let host = AgentHost::with_hooks(config(context), hooks(context));
         context.services.install_agents(Arc::clone(&host) as Arc<dyn codebot_app_services::AgentService>);
+        // The app's preference stores and the MCP access store behind the host's options (replyRule, workingStyle,
+        // agent defaults, `mcpAgentAccess`).
+        crate::agent_wiring::connect(&host, context);
         let stopping = Arc::clone(&host);
         context.on_shutdown(TEARDOWN_ORDER, "the agent service", move || async move {
             let host = Arc::clone(&stopping);
