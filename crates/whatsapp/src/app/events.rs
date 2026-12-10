@@ -57,10 +57,10 @@ pub struct InboundContext<'a> {
     pub history_only: bool,
 }
 
-/// `WhatsAppEvent`.
+/// `WhatsAppEvent`. The message is boxed: it is much larger than the other events.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WhatsAppEvent {
-    Message { message: InboundMessage, chat_jid: String, is_group: bool },
+    Message { message: Box<InboundMessage>, chat_jid: String, is_group: bool },
     Action(InboundAction),
     Pairing { chat_jid: String, sender_id: String, name: String },
     OtherCodeBot { chat_jid: String },
@@ -412,7 +412,7 @@ pub async fn whatsapp_inbound(message: &WaMessage, context: &InboundContext<'_>)
         reply_to,
     };
     context.chats.remember_message(remembered);
-    Some(WhatsAppEvent::Message { message: inbound, chat_jid, is_group })
+    Some(WhatsAppEvent::Message { message: Box::new(inbound), chat_jid, is_group })
 }
 
 /// `isoTime`: the send time, or now without one.

@@ -1151,43 +1151,6 @@ fn edit_attributes(message: &proto::Message) -> std::collections::BTreeMap<Strin
     attrs
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn close_decisions() {
-        assert_eq!(close_decision(Some(401), false, false, false), CloseDecision::Fatal);
-        assert_eq!(close_decision(Some(403), true, true, true), CloseDecision::Fatal);
-        assert_eq!(close_decision(Some(411), false, false, false), CloseDecision::Fatal);
-        assert_eq!(close_decision(Some(440), false, false, false), CloseDecision::Replaced);
-        assert_eq!(close_decision(Some(515), true, false, false), CloseDecision::Restart);
-        assert_eq!(close_decision(Some(428), true, false, false), CloseDecision::Unreachable);
-        assert_eq!(close_decision(Some(408), true, false, true), CloseDecision::Restart);
-        assert_eq!(close_decision(Some(408), true, true, true), CloseDecision::Timeout);
-        assert_eq!(close_decision(Some(408), false, true, true), CloseDecision::Retry);
-        assert_eq!(close_decision(None, false, false, false), CloseDecision::Retry);
-    }
-
-    #[test]
-    fn backoff() {
-        assert_eq!(backoff_delay(0, 0.5), Duration::from_millis(2000));
-        assert_eq!(backoff_delay(1, 0.5), Duration::from_millis(3600));
-        assert_eq!(backoff_delay(0, 0.0), Duration::from_millis(1500));
-        assert_eq!(backoff_delay(0, 1.0), Duration::from_millis(2500));
-        assert_eq!(backoff_delay(20, 0.5), Duration::from_millis(30_000));
-    }
-
-    #[test]
-    fn version_text() {
-        assert_eq!(client_revision(r#"x \"client_revision\": 1012345678, y"#), Some(1_012_345_678));
-        assert_eq!(client_revision(r#"{"client_revision":42}"#), Some(42));
-        assert_eq!(client_revision("nothing"), None);
-        assert_eq!(parse_version(Some("[2,3000,5]".into())), Some([2, 3000, 5]));
-        assert_eq!(parse_version(Some("[2,3000]".into())), None);
-    }
-}
-
 /// `prepareWAMessageMedia` for the files CodeBot sends: reads the file, encrypts and uploads it on this connection.
 async fn media_message(client: &Arc<Client>, media: &OutgoingMedia) -> Result<proto::Message, String> {
     let path = media.path.clone();
@@ -1226,4 +1189,41 @@ async fn media_message(client: &Arc<Client>, media: &OutgoingMedia) -> Result<pr
         },
     };
     Ok(compose::with_caption_mentions(message, &media.mentions))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_decisions() {
+        assert_eq!(close_decision(Some(401), false, false, false), CloseDecision::Fatal);
+        assert_eq!(close_decision(Some(403), true, true, true), CloseDecision::Fatal);
+        assert_eq!(close_decision(Some(411), false, false, false), CloseDecision::Fatal);
+        assert_eq!(close_decision(Some(440), false, false, false), CloseDecision::Replaced);
+        assert_eq!(close_decision(Some(515), true, false, false), CloseDecision::Restart);
+        assert_eq!(close_decision(Some(428), true, false, false), CloseDecision::Unreachable);
+        assert_eq!(close_decision(Some(408), true, false, true), CloseDecision::Restart);
+        assert_eq!(close_decision(Some(408), true, true, true), CloseDecision::Timeout);
+        assert_eq!(close_decision(Some(408), false, true, true), CloseDecision::Retry);
+        assert_eq!(close_decision(None, false, false, false), CloseDecision::Retry);
+    }
+
+    #[test]
+    fn backoff() {
+        assert_eq!(backoff_delay(0, 0.5), Duration::from_millis(2000));
+        assert_eq!(backoff_delay(1, 0.5), Duration::from_millis(3600));
+        assert_eq!(backoff_delay(0, 0.0), Duration::from_millis(1500));
+        assert_eq!(backoff_delay(0, 1.0), Duration::from_millis(2500));
+        assert_eq!(backoff_delay(20, 0.5), Duration::from_millis(30_000));
+    }
+
+    #[test]
+    fn version_text() {
+        assert_eq!(client_revision(r#"x \"client_revision\": 1012345678, y"#), Some(1_012_345_678));
+        assert_eq!(client_revision(r#"{"client_revision":42}"#), Some(42));
+        assert_eq!(client_revision("nothing"), None);
+        assert_eq!(parse_version(Some("[2,3000,5]".into())), Some([2, 3000, 5]));
+        assert_eq!(parse_version(Some("[2,3000]".into())), None);
+    }
 }

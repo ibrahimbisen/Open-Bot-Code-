@@ -355,7 +355,7 @@ impl Shared {
                 sink.action(action);
                 return;
             }
-            WhatsAppEvent::Message { message, chat_jid, is_group } => (message, chat_jid, is_group),
+            WhatsAppEvent::Message { message, chat_jid, is_group } => (*message, chat_jid, is_group),
         };
         if live && chat_jid == user_jid(&self.identity.number) {
             let sent = sent_at(&message);
