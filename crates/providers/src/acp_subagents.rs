@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 pub const SUBAGENTS_UPDATED_METHOD: &str = "turn/subagents/updated";
 /// `OPENCODE_CHILD_UPDATE_METHOD`.
 pub const OPENCODE_CHILD_UPDATE_METHOD: &str = "opencode/session/child_update";
-/// `OPENCODE_CHILD_SESSION_UPDATES`: the client capability that asks OpenCode for child session updates.
+/// `OPENCODE_CHILD_SESSION_UPDATES`: the `clientCapabilities._meta` key that asks OpenCode for child updates.
 pub const OPENCODE_CHILD_SESSION_UPDATES: &str = "opencode/child-session-updates";
 const OPENCODE_LAUNCH_LIMIT: usize = 24;
 const OPENCODE_STREAM_LIMIT: usize = 2_000;

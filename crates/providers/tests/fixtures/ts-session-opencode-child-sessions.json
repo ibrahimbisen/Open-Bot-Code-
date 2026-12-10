@@ -1,0 +1,435 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "item": {
+          "id": "t1",
+          "type": "toolCall",
+          "name": "task",
+          "toolKind": "other",
+          "status": "in_progress",
+          "arguments": {
+            "description": "Explore",
+            "prompt": "Find the tests",
+            "subagent_type": "explore"
+          }
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "subagents": [
+          {
+            "id": "c1",
+            "title": "Explore",
+            "agentType": "explore",
+            "prompt": "Find the tests",
+            "status": "running",
+            "startedAt": "2026-12-10T12:13:26.220Z",
+            "endedAt": null,
+            "steps": [],
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "subagents": [
+          {
+            "id": "c1",
+            "title": "Explore",
+            "agentType": "explore",
+            "prompt": "Find the tests",
+            "status": "running",
+            "startedAt": "2026-12-10T12:13:26.220Z",
+            "endedAt": null,
+            "steps": [
+              {
+                "id": "ct1",
+                "kind": "read",
+                "text": "src/a.ts"
+              }
+            ],
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "subagents": [
+          {
+            "id": "c1",
+            "title": "Explore",
+            "agentType": "explore",
+            "prompt": "Find the tests",
+            "status": "running",
+            "startedAt": "2026-12-10T12:13:26.220Z",
+            "endedAt": null,
+            "steps": [
+              {
+                "id": "ct1",
+                "kind": "read",
+                "text": "src/a.ts"
+              },
+              {
+                "id": "c1:text:cm1",
+                "kind": "text",
+                "text": "Found two."
+              }
+            ],
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "subagents": [
+          {
+            "id": "c1",
+            "title": "Explore",
+            "agentType": "explore",
+            "prompt": "Find the tests",
+            "status": "running",
+            "startedAt": "2026-12-10T12:13:26.220Z",
+            "endedAt": null,
+            "steps": [
+              {
+                "id": "ct1",
+                "kind": "read",
+                "text": "src/a.ts"
+              },
+              {
+                "id": "c1:text:cm1",
+                "kind": "text",
+                "text": "Found two."
+              },
+              {
+                "id": "c1:text:cm2",
+                "kind": "text",
+                "text": "Nested."
+              }
+            ],
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "subagents": [
+          {
+            "id": "c1",
+            "title": "Explore",
+            "agentType": "explore",
+            "prompt": "Find the tests",
+            "status": "completed",
+            "startedAt": "2026-12-10T12:13:26.220Z",
+            "endedAt": "2026-12-10T12:13:26.267Z",
+            "steps": [
+              {
+                "id": "ct1",
+                "kind": "read",
+                "text": "src/a.ts"
+              },
+              {
+                "id": "c1:text:cm1",
+                "kind": "text",
+                "text": "Found two."
+              },
+              {
+                "id": "c1:text:cm2",
+                "kind": "text",
+                "text": "Nested."
+              }
+            ],
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "item": {
+          "id": "t1",
+          "type": "toolCall",
+          "name": "task",
+          "toolKind": "other",
+          "status": "completed",
+          "arguments": {
+            "description": "Explore",
+            "prompt": "Find the tests",
+            "subagent_type": "explore"
+          },
+          "result": {
+            "output": "done"
+          }
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "item": {
+          "id": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "itemId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2:assistant",
+        "delta": "Delegated."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+        "item": {
+          "id": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Delegated."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "item": {
+          "id": "t2",
+          "type": "toolCall",
+          "name": "task",
+          "toolKind": "other",
+          "status": "in_progress",
+          "arguments": {
+            "description": "Build",
+            "prompt": "Run the build",
+            "background": true
+          }
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "subagents": [
+          {
+            "id": "c3",
+            "title": "Build",
+            "agentType": null,
+            "prompt": "Run the build",
+            "status": "running",
+            "startedAt": "2026-12-10T12:13:26.491Z",
+            "endedAt": null,
+            "steps": [],
+            "error": null,
+            "background": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/subagents/updated",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "subagents": [
+          {
+            "id": "c3",
+            "title": "Build",
+            "agentType": null,
+            "prompt": "Run the build",
+            "status": "failed",
+            "startedAt": "2026-12-10T12:13:26.491Z",
+            "endedAt": "2026-12-10T12:13:26.501Z",
+            "steps": [],
+            "error": "make failed",
+            "background": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "item": {
+          "id": "45630503-125f-4dd8-aa28-647f9da8a3ad:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "itemId": "45630503-125f-4dd8-aa28-647f9da8a3ad:assistant",
+        "delta": "Build failed."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+        "item": {
+          "id": "45630503-125f-4dd8-aa28-647f9da8a3ad:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Build failed."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "5bfc8950-375d-44d0-8bff-0c4a4e156bd2",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "45630503-125f-4dd8-aa28-647f9da8a3ad",
+          "status": "inProgress"
+        }
+      }
+    }
+  ]
+}

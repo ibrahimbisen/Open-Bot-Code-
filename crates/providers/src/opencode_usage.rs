@@ -360,3 +360,77 @@ pub fn opencode_go_rate_limits(value: &Value) -> Value {
     result.insert("rateLimitsByLimitId".into(), Value::Null);
     Value::Object(result)
 }
+
+/// The built-in OpenCode provider's account readers on the facade: `readRateLimits` (`readOpenCodeGoUsage` with the
+/// app's saved key) and the facts `turnFailure` reads at the end of a failed turn (`savedKey`, `providerKeyStored`,
+/// `providerRefusalStatus`, `savedKeyShadowed`). The app sends its agent environment and saved key again when they
+/// change (`codebotAgentEnvironment`, `codebotOpenCodeKey` on each request).
+#[derive(Clone)]
+pub struct OpenCodeAccount {
+    agent_env: std::sync::Arc<std::sync::Mutex<Env>>,
+    api_key: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    pub http: std::sync::Arc<dyn GoUsageHttp>,
+}
+
+impl std::fmt::Debug for OpenCodeAccount {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenCodeAccount").finish_non_exhaustive()
+    }
+}
+
+impl OpenCodeAccount {
+    pub fn new(agent_env: Env, api_key: Option<String>) -> Self {
+        Self {
+            agent_env: std::sync::Arc::new(std::sync::Mutex::new(agent_env)),
+            api_key: std::sync::Arc::new(std::sync::Mutex::new(api_key.filter(|key| !key.is_empty()))),
+            http: std::sync::Arc::new(FetchGoUsage),
+        }
+    }
+
+    pub fn with_http(mut self, http: std::sync::Arc<dyn GoUsageHttp>) -> Self {
+        self.http = http;
+        self
+    }
+
+    pub fn set_agent_env(&self, env: Env) {
+        *self.agent_env.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = env;
+    }
+
+    pub fn set_api_key(&self, key: Option<String>) {
+        *self.api_key.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = key.filter(|key| !key.is_empty());
+    }
+
+    /// `context.apiKey("opencode")`.
+    pub fn api_key(&self) -> Option<String> {
+        self.api_key.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+
+    /// `{ ...process.env, ...context.agentEnvironment() }`.
+    pub fn env(&self) -> Env {
+        crate::kimi::process_env_with(&self.agent_env.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    /// `readRateLimits`: `readOpenCodeGoUsage(context.apiKey("opencode"))` (its own keys come from `process.env`).
+    pub fn read_rate_limits(&self) -> Result<Value, String> {
+        let process: Env = std::env::vars().collect();
+        read_opencode_go_usage(self.api_key().as_deref(), &process, &crate::kimi::home_directory(), self.http.as_ref())
+    }
+
+    /// The facts of `turnFailure` that the driver reads when a turn fails, for the session `session_id`.
+    pub fn fill_turn_facts(&self, facts: &mut crate::acp_opencode::OpenCodeTurnFacts, session_id: &str) {
+        let (env, home, key) = (self.env(), crate::kimi::home_directory(), self.api_key());
+        let model = facts.model.clone().unwrap_or_default();
+        facts.saved_key = key.is_some() && model.to_lowercase().starts_with("opencode-go/");
+        if let Some(provider) = model.split_once('/').map(|(provider, _)| provider).filter(|provider| !provider.is_empty())
+            && !facts.providers_with_key.iter().any(|known| known == provider)
+            && has_opencode_provider_key(provider, &env, &home)
+        {
+            facts.providers_with_key.push(provider.to_owned());
+        }
+        facts.refusal_status = read_opencode_refusal_status(session_id, &env, &home)
+            .filter(|status| status.fract() == 0.0 && status.abs() < 9e15)
+            .map(|status| status as i64);
+        facts.saved_key_shadowed =
+            read_opencode_stored_key("opencode-go", &env, &home).is_some_and(|own| Some(&own) != key.as_ref());
+    }
+}

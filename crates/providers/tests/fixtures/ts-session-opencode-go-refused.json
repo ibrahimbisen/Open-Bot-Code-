@@ -1,0 +1,186 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "cea146ce-9739-48c4-a16d-ecd26226207e",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "error",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "cea146ce-9739-48c4-a16d-ecd26226207e",
+        "message": "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
+        "causeCode": "authentication"
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "cea146ce-9739-48c4-a16d-ecd26226207e",
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+        "item": {
+          "id": "a42b2754-fe08-4dea-b600-26ddeb8a5122:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+        "itemId": "a42b2754-fe08-4dea-b600-26ddeb8a5122:assistant",
+        "delta": "Hi."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+        "item": {
+          "id": "a42b2754-fe08-4dea-b600-26ddeb8a5122:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Hi."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": {
+          "limitId": "opencode",
+          "primary": {
+            "usedPercent": 30,
+            "windowDurationMins": 300,
+            "resetsAt": 1796914800
+          },
+          "secondary": {
+            "usedPercent": 40,
+            "windowDurationMins": 10080,
+            "resetsAt": 1797206400
+          }
+        },
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "cea146ce-9739-48c4-a16d-ecd26226207e",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "a42b2754-fe08-4dea-b600-26ddeb8a5122",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": false,
+      "error": "OpenCode Go usage returned HTTP 500."
+    },
+    {
+      "method": "opencode/fetches",
+      "ok": true,
+      "result": [
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        },
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        }
+      ]
+    }
+  ]
+}

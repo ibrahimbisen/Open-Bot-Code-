@@ -1,0 +1,200 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "dc7780a6-7852-4f14-98a8-033e3076c016",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "dc7780a6-7852-4f14-98a8-033e3076c016",
+        "item": {
+          "id": "dc7780a6-7852-4f14-98a8-033e3076c016:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "dc7780a6-7852-4f14-98a8-033e3076c016",
+        "itemId": "dc7780a6-7852-4f14-98a8-033e3076c016:assistant",
+        "delta": "Starting."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "dc7780a6-7852-4f14-98a8-033e3076c016",
+        "item": {
+          "id": "dc7780a6-7852-4f14-98a8-033e3076c016:assistant",
+          "type": "agentMessage",
+          "phase": "commentary",
+          "text": "Starting."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "dc7780a6-7852-4f14-98a8-033e3076c016",
+        "item": {
+          "id": "t-shell",
+          "type": "toolCall",
+          "name": "Shell",
+          "toolKind": "execute",
+          "status": "in_progress",
+          "arguments": {
+            "command": "serve"
+          }
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "dc7780a6-7852-4f14-98a8-033e3076c016",
+        "item": {
+          "id": "t-shell",
+          "type": "toolCall",
+          "name": "Shell",
+          "toolKind": "execute",
+          "status": "completed",
+          "arguments": {
+            "command": "serve"
+          },
+          "result": {
+            "output": "started",
+            "metadata": {
+              "status": "running",
+              "shellID": "sh-1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "dc7780a6-7852-4f14-98a8-033e3076c016",
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "9f94c6ea-0537-4886-bd03-0a47bbb09b10",
+          "status": "inProgress"
+        },
+        "unprompted": true
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "9f94c6ea-0537-4886-bd03-0a47bbb09b10",
+        "item": {
+          "id": "9f94c6ea-0537-4886-bd03-0a47bbb09b10:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "9f94c6ea-0537-4886-bd03-0a47bbb09b10",
+        "itemId": "9f94c6ea-0537-4886-bd03-0a47bbb09b10:assistant",
+        "delta": "Server is up."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "9f94c6ea-0537-4886-bd03-0a47bbb09b10",
+        "item": {
+          "id": "9f94c6ea-0537-4886-bd03-0a47bbb09b10:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Server is up."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "9f94c6ea-0537-4886-bd03-0a47bbb09b10",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "dc7780a6-7852-4f14-98a8-033e3076c016",
+          "status": "inProgress"
+        }
+      }
+    }
+  ]
+}

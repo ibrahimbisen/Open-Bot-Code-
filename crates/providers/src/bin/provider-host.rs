@@ -99,6 +99,17 @@ fn kimi_account_of(kimi: &Value) -> codebot_providers::kimi::KimiAccount {
     codebot_providers::kimi::KimiAccount::new(flag("python"), flag("signInCheck"), env)
 }
 
+/// `opencode: {agentEnvironment, apiKey}` of `open`: the built-in OpenCode provider's account readers.
+fn opencode_account_of(opencode: &Value) -> codebot_providers::opencode_usage::OpenCodeAccount {
+    let env = opencode
+        .get("agentEnvironment")
+        .and_then(Value::as_object)
+        .map(|env| env.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_owned()))).collect())
+        .unwrap_or_default();
+    let key = opencode.get("apiKey").and_then(Value::as_str).map(str::to_owned);
+    codebot_providers::opencode_usage::OpenCodeAccount::new(env, key)
+}
+
 fn timeout_of(params: &Value, default: Duration) -> Duration {
     params.get("timeoutMs").and_then(Value::as_u64).map_or(default, Duration::from_millis)
 }
@@ -219,6 +230,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 idle_release: params.get("idleReleaseMs").and_then(Value::as_u64).map(Duration::from_millis).unwrap_or(FacadeOptions::default().idle_release),
                 lost_turns_command: params.get("lostTurnsCommand").and_then(run_command_of),
                 kimi: params.get("kimi").filter(|kimi| kimi.is_object()).map(kimi_account_of),
+                opencode: params.get("opencode").filter(|opencode| opencode.is_object()).map(opencode_account_of),
                 profile_generation: params.get("profileGeneration").and_then(Value::as_bool).unwrap_or(false),
                 label,
                 ..FacadeOptions::default()

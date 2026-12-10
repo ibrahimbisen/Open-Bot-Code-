@@ -1050,3 +1050,107 @@ async fn kimi_profile_client_cancels_permission_requests() {
     kimi_finish(name, run, agent, &http).await;
 }
 
+
+// ---- OpenCode account readers on the facade (`OpenCodeAccount`): the scenarios of `opencode-session.cases.json`,
+// recorded with the TS driver's closures (`savedKey`, `providerKeyStored`, `providerRefusalStatus`,
+// `savedKeyShadowed`, `readRateLimits`) over the same OpenCode data folder ----
+
+/// The scripted `fetch` of the OpenCode recorder: the Go usage replies in order (the last one stays).
+#[derive(Default)]
+struct GoUsageStub {
+    replies: std::sync::Mutex<std::collections::VecDeque<KimiReply>>,
+    fetches: std::sync::Mutex<Vec<Value>>,
+}
+
+impl codebot_providers::opencode_usage::GoUsageHttp for GoUsageStub {
+    fn get(&self, url: &str, bearer: &str, _timeout: Duration) -> Result<codebot_providers::kimi::HttpReply, String> {
+        self.fetches.lock().unwrap().push(json!({"url": url, "authorization": format!("Bearer {bearer}")}));
+        let mut list = self.replies.lock().unwrap();
+        if url != codebot_providers::opencode_usage::OPENCODE_GO_USAGE_URL || list.is_empty() {
+            return Err(codebot_providers::kimi::FETCH_FAILED.into());
+        }
+        let (status, body) = if list.len() > 1 { list.pop_front().unwrap() } else { list[0].clone() };
+        let body = if (200..300).contains(&status) { body.map(|body| body.to_string().into_bytes()).unwrap_or_default() } else { Vec::new() };
+        Ok(codebot_providers::kimi::HttpReply { status, body: Ok(body) })
+    }
+}
+
+/// An OpenCode data folder (`XDG_DATA_HOME`) with the recorder's `opencode.db`.
+struct OpenCodeData(std::path::PathBuf);
+
+impl OpenCodeData {
+    fn new(data: &Value) -> OpenCodeData {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let at = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("opencode-data-{}-{at}", std::process::id()));
+        let folder = root.join("opencode");
+        std::fs::create_dir_all(&folder).unwrap();
+        let database = rusqlite::Connection::open(folder.join("opencode.db")).unwrap();
+        database
+            .execute_batch(
+                "CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, value TEXT, active INTEGER, time_created INTEGER);
+                 CREATE TABLE session_message (session_id TEXT, seq INTEGER, data);",
+            )
+            .unwrap();
+        for row in data["credentials"].as_array().unwrap() {
+            database
+                .execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    rusqlite::params![row[0].as_str(), row[1].as_str(), row[2].as_str(), row[3].as_i64(), row[4].as_i64()],
+                )
+                .unwrap();
+        }
+        for row in data["messages"].as_array().unwrap() {
+            database
+                .execute("INSERT INTO session_message VALUES (?, ?, ?)", rusqlite::params![row[0].as_str(), row[1].as_i64(), row[2].as_str()])
+                .unwrap();
+        }
+        OpenCodeData(root)
+    }
+}
+
+impl Drop for OpenCodeData {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[tokio::test]
+async fn opencode_key_checks_and_go_usage_match_the_ts_driver() {
+    let cases: Value = serde_json::from_str(include_str!("fixtures/opencode-session.cases.json")).unwrap();
+    assert_eq!(cases.as_object().unwrap().len(), 4);
+    for (name, case) in cases.as_object().unwrap() {
+        let data = OpenCodeData::new(&case["data"]);
+        let stub = std::sync::Arc::new(GoUsageStub::default());
+        for reply in case["replies"].as_array().unwrap() {
+            let status = reply["status"].as_u64().unwrap() as u16;
+            stub.replies.lock().unwrap().push_back((status, reply.get("body").cloned()));
+        }
+        let env = [("XDG_DATA_HOME".to_string(), data.0.display().to_string())].into_iter().collect();
+        let account = codebot_providers::opencode_usage::OpenCodeAccount::new(env, case["apiKey"].as_str().map(str::to_string))
+            .with_http(stub.clone());
+        let options = FacadeOptions { opencode: Some(account), provider: "opencode".into(), ..options() };
+        let (mut run, agent) = open_scenario(name, Flavor::OpenCode, options).await;
+        let thread = start(&mut run, json!({})).await;
+        run.call("account/rateLimits/read", json!({})).await;
+        turn(&mut run, &thread, json!({}), "fail").await;
+        run.done(1).await;
+        turn(&mut run, &thread, json!({}), "hi").await;
+        run.done(2).await;
+        run.call("account/rateLimits/read", json!({})).await;
+        run.results.push(json!({"method": "opencode/fetches", "ok": true, "result": stub.fetches.lock().unwrap().clone()}));
+        finish(name, run, agent).await;
+    }
+}
+
+#[tokio::test]
+async fn opencode_child_session_updates_make_subagent_cards_like_ts() {
+    let name = "opencode-child-sessions";
+    let (mut run, agent) = open_scenario(name, Flavor::OpenCode, options()).await;
+    let thread = start(&mut run, json!({})).await;
+    for (index, text) in ["delegate", "failing"].iter().enumerate() {
+        turn(&mut run, &thread, json!({}), text).await;
+        run.done(index + 1).await;
+    }
+    finish(name, run, agent).await;
+}

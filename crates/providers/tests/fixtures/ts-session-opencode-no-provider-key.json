@@ -1,0 +1,177 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "672b3ce6-3621-457f-8606-69b3b72d9d29",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "error",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "672b3ce6-3621-457f-8606-69b3b72d9d29",
+        "message": "OpenCode has no sign-in for the model provider \"openrouter\". Choose a model with the Free label, or connect the provider: paste an OpenCode Go key in the OpenCode settings, or run `opencode auth login` in a terminal. Then try again.",
+        "causeCode": "authentication"
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "672b3ce6-3621-457f-8606-69b3b72d9d29",
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+        "item": {
+          "id": "4a73648c-7ca1-4d5f-95d9-322780fe63e2:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+        "itemId": "4a73648c-7ca1-4d5f-95d9-322780fe63e2:assistant",
+        "delta": "Hi."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+        "item": {
+          "id": "4a73648c-7ca1-4d5f-95d9-322780fe63e2:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Hi."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "672b3ce6-3621-457f-8606-69b3b72d9d29",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "4a73648c-7ca1-4d5f-95d9-322780fe63e2",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "opencode/fetches",
+      "ok": true,
+      "result": [
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        },
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        }
+      ]
+    }
+  ]
+}

@@ -128,6 +128,7 @@ pub struct TurnMapper {
     subagents: Option<SubagentHook>,
     usage_taken: bool,
     opencode: Option<crate::acp_opencode::OpenCodeTurnFacts>,
+    opencode_account: Option<crate::opencode_usage::OpenCodeAccount>,
     diagnostics: Vec<String>,
 }
 
@@ -168,6 +169,7 @@ impl TurnMapper {
             subagents: None,
             usage_taken: false,
             opencode: None,
+            opencode_account: None,
             diagnostics: Vec::new(),
         }
     }
@@ -779,9 +781,15 @@ impl TurnMapper {
         out
     }
 
-    /// The OpenCode facts `turnFailure` reads at the end of the turn (model, custom endpoint, saved keys).
-    pub fn set_opencode_facts(&mut self, facts: crate::acp_opencode::OpenCodeTurnFacts) {
+    /// The OpenCode facts `turnFailure` reads at the end of the turn (model, custom endpoint, saved keys). With
+    /// `account`, the key checks are read from OpenCode's files when the turn fails (as the TS driver does).
+    pub fn set_opencode_facts(
+        &mut self,
+        facts: crate::acp_opencode::OpenCodeTurnFacts,
+        account: Option<crate::opencode_usage::OpenCodeAccount>,
+    ) {
         self.opencode = Some(facts);
+        self.opencode_account = account;
     }
 
     /// The diagnostics the flavor wrote while it ended the turn (the client's `diagnostic` event; not yet redacted).
@@ -900,7 +908,10 @@ impl TurnMapper {
             let flavor_error = error.as_flavor_error();
             let detail = failure_text(&flavor_error);
             let shown = if self.options.flavor == Flavor::OpenCode {
-                let facts = self.opencode.clone().unwrap_or_default();
+                let mut facts = self.opencode.clone().unwrap_or_default();
+                if let Some(account) = &self.opencode_account {
+                    account.fill_turn_facts(&mut facts, self.thread());
+                }
                 let (shown, notes) = crate::acp_opencode::turn_failure(&flavor_error, &detail, &|text| text.to_string(), &facts);
                 for note in notes {
                     if let crate::acp_opencode::FailureNote::Diagnostic(text) = note {

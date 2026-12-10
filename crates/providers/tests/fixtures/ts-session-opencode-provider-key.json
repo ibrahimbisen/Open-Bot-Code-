@@ -1,0 +1,168 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "0c6cb502-476f-43bc-82da-2a71a77853ec",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "error",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "0c6cb502-476f-43bc-82da-2a71a77853ec",
+        "message": "The model provider \"anthropic\" refused the request. OpenCode has a key for this provider, so the cause can be your network: some providers block VPNs, proxies or some countries. Turn off the VPN or use a different network, then try again. If the error continues, the key can be incorrect: run `opencode auth login` in a terminal and enter the key again.",
+        "causeCode": "authentication"
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "0c6cb502-476f-43bc-82da-2a71a77853ec",
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "daba1223-ac52-40c3-94b2-b500680ee65a",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "daba1223-ac52-40c3-94b2-b500680ee65a",
+        "item": {
+          "id": "daba1223-ac52-40c3-94b2-b500680ee65a:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "daba1223-ac52-40c3-94b2-b500680ee65a",
+        "itemId": "daba1223-ac52-40c3-94b2-b500680ee65a:assistant",
+        "delta": "Hi."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "daba1223-ac52-40c3-94b2-b500680ee65a",
+        "item": {
+          "id": "daba1223-ac52-40c3-94b2-b500680ee65a:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Hi."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "daba1223-ac52-40c3-94b2-b500680ee65a",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "0c6cb502-476f-43bc-82da-2a71a77853ec",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "daba1223-ac52-40c3-94b2-b500680ee65a",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "opencode/fetches",
+      "ok": true,
+      "result": []
+    }
+  ]
+}

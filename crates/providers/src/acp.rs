@@ -315,16 +315,26 @@ impl AcpClient {
     /// Same capabilities as the TS client (`acp-connection.ts`): no fs, no terminal, form
     /// elicitation, boolean config options.
     pub async fn initialize_as(&self, name: &str, title: &str, version: &str) -> Result<Value, ClientError> {
+        self.initialize_with_meta(name, title, version, None).await
+    }
+
+    /// [`Self::initialize_as`] with `clientCapabilities._meta` (OpenCode `childSessionUpdates`:
+    /// `{"opencode/child-session-updates": true}`).
+    pub async fn initialize_with_meta(&self, name: &str, title: &str, version: &str, meta: Option<Value>) -> Result<Value, ClientError> {
+        let mut capabilities = json!({
+            "fs": { "readTextFile": false, "writeTextFile": false },
+            "terminal": false,
+            "elicitation": { "form": {} },
+            "session": { "configOptions": { "boolean": {} } },
+        });
+        if let Some(meta) = meta {
+            capabilities["_meta"] = meta;
+        }
         self.request(
             "initialize",
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
-                "clientCapabilities": {
-                    "fs": { "readTextFile": false, "writeTextFile": false },
-                    "terminal": false,
-                    "elicitation": { "form": {} },
-                    "session": { "configOptions": { "boolean": {} } },
-                },
+                "clientCapabilities": capabilities,
                 "clientInfo": { "name": name, "title": title, "version": version },
             }),
         )

@@ -1,0 +1,25 @@
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}},"_meta":{"opencode/child-session-updates":true}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"scripted","version":"0.0.0"},"agentCapabilities":{"loadSession":true},"authMethods":[]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/w/disc","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"s-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"s-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":3,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":3,"result":{"sessionId":"s-2"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"s-2","prompt":[{"type":"text","text":"delegate"}]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"task","kind":"other","status":"in_progress","rawInput":{"description":"Explore","prompt":"Find the tests","subagent_type":"explore"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c1","depth":1,"title":"Explore","type":"status","status":"created"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c1","depth":1,"title":"Explore","type":"update","update":{"sessionUpdate":"tool_call","toolCallId":"ct1","title":"read","kind":"read","status":"in_progress","rawInput":{"filePath":"src/a.ts"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c1","depth":1,"title":"Explore","type":"update","update":{"sessionUpdate":"agent_message_chunk","messageId":"cm1","content":{"type":"text","text":"Found two."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"c1","childSessionId":"c2","depth":2,"title":"Explore","type":"update","update":{"sessionUpdate":"agent_message_chunk","messageId":"cm2","content":{"type":"text","text":"Nested."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c1","depth":1,"title":"Explore","type":"status","status":"completed"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":{"output":"done"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Delegated."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":5,"method":"session/prompt","params":{"sessionId":"s-2","prompt":[{"type":"text","text":"failing"}]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"t2","title":"task","kind":"other","status":"in_progress","rawInput":{"description":"Build","prompt":"Run the build","background":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c3","depth":1,"title":"Build","type":"status","status":"running"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c3","depth":1,"title":"Build","type":"status","status":"failed","error":{"message":"make failed"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"_opencode/session/child_update","params":{"rootSessionId":"s-2","parentSessionId":"s-2","childSessionId":"c9","depth":1,"title":"Unknown","type":"status","status":"completed"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"Build failed."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn"}}}

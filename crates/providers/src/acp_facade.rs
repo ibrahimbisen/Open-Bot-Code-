@@ -116,6 +116,8 @@ pub struct FacadeOptions {
     pub lost_turns_command: Option<RunCommand>,
     /// `readRateLimits` and `savedSignInCheck` of the built-in Kimi provider.
     pub kimi: Option<crate::kimi::KimiAccount>,
+    /// `readRateLimits` and the `turnFailure` key checks of the built-in OpenCode provider.
+    pub opencode: Option<crate::opencode_usage::OpenCodeAccount>,
     /// `profileGeneration`: a client for tool-less profile turns; it cancels every permission request.
     pub profile_generation: bool,
 }
@@ -148,6 +150,7 @@ impl Default for FacadeOptions {
             stop_grace: Duration::from_secs(10),
             lost_turns_command: None,
             kimi: None,
+            opencode: None,
             profile_generation: false,
         }
     }
@@ -550,13 +553,38 @@ impl AcpFacade {
                 }
             }
             AcpEvent::Request { id, method, params } => self.handle_request(id, &method, params),
-            AcpEvent::Notification { .. } => {}
+            AcpEvent::Notification { method, params } => self.ext_notification(&method, &params),
             AcpEvent::Diagnostic(text) => self.emit(FacadeEvent::Diagnostic(text)),
             AcpEvent::Exit { message, detail } => {
                 self.stop_subagents();
                 self.emit(FacadeEvent::Exit { message, detail, by_client: false });
             }
         }
+    }
+
+    /// `#extNotification`: OpenCode `opencode/session/child_update` (flavor `childSessionUpdates`) folds into the
+    /// subagent cards of the root session's running turn. Other extension notifications are not modeled.
+    fn ext_notification(&self, method: &str, params: &Value) {
+        let method = method.strip_prefix('_').unwrap_or(method);
+        if method != crate::acp_subagents::OPENCODE_CHILD_UPDATE_METHOD || self.flag("childSessionUpdates") != json!(true) {
+            return;
+        }
+        let root = params.get("rootSessionId").and_then(Value::as_str);
+        let held = root.and_then(|root| self.thread(root));
+        let mut turn: Option<String> = None;
+        if let Some(held) = &held {
+            let mut thread = held.lock().unwrap();
+            turn = thread.mapper.as_ref().map(|mapper| mapper.turn_id().to_string());
+            if turn.is_some() {
+                thread.last_activity = Instant::now();
+            }
+            if let Some(until) = thread.background_until {
+                thread.background_until = Some(until.max(Instant::now() + self.inner.options.background_watch));
+            }
+        }
+        let thread_id = held.as_ref().and(root);
+        let notes = self.inner.subagents.lock().unwrap().child_update(thread_id, turn.as_deref(), params, &crate::acp_subagents::now_iso());
+        self.emit_all(notes);
     }
 
     /// `available_commands_update` outside a turn (a turn's mapper announces its own): the slash command list.
@@ -793,7 +821,9 @@ impl AcpFacade {
         if self.initialization().is_some() {
             return Ok(());
         }
-        let init = self.inner.client.initialize_as("codebot", "CodeBot", "0.1.0").await?;
+        let meta = (self.flag("childSessionUpdates") == json!(true))
+            .then(|| Value::Object([(crate::acp_subagents::OPENCODE_CHILD_SESSION_UPDATES.to_string(), json!(true))].into_iter().collect()));
+        let init = self.inner.client.initialize_with_meta("codebot", "CodeBot", "0.1.0", meta).await?;
         *self.inner.initialization.lock().unwrap() = Some(init.clone());
         match self.sign_in_and_discover(&init).await {
             Ok(()) => Ok(()),
@@ -862,6 +892,16 @@ impl AcpFacade {
         let read = tokio::task::spawn_blocking(move || {
             crate::kimi::read_kimi_usage(kimi.python, &kimi.env(), &crate::kimi::home_directory(), kimi.http.as_ref())
         });
+        match tokio::time::timeout(timeout, read).await {
+            Err(_) => Err(ClientError::Rpc(crate::rpc::RpcError::Timeout { provider: self.inner.label.clone(), method: "account/rateLimits/read".into() })),
+            Ok(Err(stopped)) => Err(message_error(stopped.to_string())),
+            Ok(Ok(read)) => read.map_err(message_error),
+        }
+    }
+
+    /// `readRateLimits` of the OpenCode provider (`readOpenCodeGoUsage`), within `timeout`.
+    async fn opencode_rate_limits(&self, opencode: crate::opencode_usage::OpenCodeAccount, timeout: Duration) -> Result<Value, ClientError> {
+        let read = tokio::task::spawn_blocking(move || opencode.read_rate_limits());
         match tokio::time::timeout(timeout, read).await {
             Err(_) => Err(ClientError::Rpc(crate::rpc::RpcError::Timeout { provider: self.inner.label.clone(), method: "account/rateLimits/read".into() })),
             Ok(Err(stopped)) => Err(message_error(stopped.to_string())),
@@ -1697,7 +1737,7 @@ impl AcpFacade {
             if self.inner.flavor == Flavor::OpenCode {
                 let mut facts = params.opencode.clone().unwrap_or_default();
                 facts.model = facts.model.or_else(|| guard.current_model.clone());
-                mapper.set_opencode_facts(facts);
+                mapper.set_opencode_facts(facts, self.inner.options.opencode.clone());
             }
             let start = mapper.start();
             guard.started_at = self.next_started_at();
@@ -1913,6 +1953,14 @@ impl AcpFacade {
         if let (Some(kimi), Some(env)) = (&self.inner.options.kimi, params.get("codebotAgentEnvironment").and_then(Value::as_object)) {
             kimi.set_agent_env(env.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect());
         }
+        if let Some(opencode) = &self.inner.options.opencode {
+            if let Some(env) = params.get("codebotAgentEnvironment").and_then(Value::as_object) {
+                opencode.set_agent_env(env.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect());
+            }
+            if let Some(key) = params.get("codebotOpenCodeKey") {
+                opencode.set_api_key(key.as_str().map(str::to_string));
+            }
+        }
         let text_of = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_string);
         let required = |key: &str| text_of(key).ok_or_else(|| message_error(format!("{method} needs {key}.")));
         let open = || -> Result<OpenParams, ClientError> {
@@ -1942,9 +1990,13 @@ impl AcpFacade {
             "account/read" => Ok(self.account_read()),
             "account/rateLimits/read" => {
                 self.initialize().await?;
-                match self.inner.options.kimi.clone().filter(|_| self.is_signed_in()) {
-                    Some(kimi) => self.kimi_rate_limits(kimi, timeout.unwrap_or(self.inner.options.request_timeout)).await,
-                    None => Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null})),
+                let timeout = timeout.unwrap_or(self.inner.options.request_timeout);
+                if let Some(kimi) = self.inner.options.kimi.clone().filter(|_| self.is_signed_in()) {
+                    self.kimi_rate_limits(kimi, timeout).await
+                } else if let Some(opencode) = self.inner.options.opencode.clone().filter(|_| self.is_signed_in()) {
+                    self.opencode_rate_limits(opencode, timeout).await
+                } else {
+                    Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null}))
                 }
             }
             "plugin/list" => Ok(json!({"marketplaces": []})),

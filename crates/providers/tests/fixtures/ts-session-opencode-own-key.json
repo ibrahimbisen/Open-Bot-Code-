@@ -1,0 +1,177 @@
+{
+  "events": [
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "3075a3cd-365c-45b1-930d-88749799dbbd",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "error",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "3075a3cd-365c-45b1-930d-88749799dbbd",
+        "message": "OpenCode did not use the key that you saved in OpenBot Code. It used a different OpenCode Go key that OpenCode keeps itself, and OpenCode Go refused that key. To remove that key, run `opencode auth logout opencode-go` in a terminal on the computer that runs the agent, and choose the key. Then try again.",
+        "causeCode": "authentication"
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "3075a3cd-365c-45b1-930d-88749799dbbd",
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "codebot/sessionSettings/updated",
+      "params": {
+        "threadId": "s-2",
+        "options": []
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/started",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "49db8249-d729-48b0-99ba-0262106444c6",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/started",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "49db8249-d729-48b0-99ba-0262106444c6",
+        "item": {
+          "id": "49db8249-d729-48b0-99ba-0262106444c6:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "49db8249-d729-48b0-99ba-0262106444c6",
+        "itemId": "49db8249-d729-48b0-99ba-0262106444c6:assistant",
+        "delta": "Hi."
+      }
+    },
+    {
+      "event": "notification",
+      "method": "item/completed",
+      "params": {
+        "threadId": "s-2",
+        "turnId": "49db8249-d729-48b0-99ba-0262106444c6",
+        "item": {
+          "id": "49db8249-d729-48b0-99ba-0262106444c6:assistant",
+          "type": "agentMessage",
+          "phase": "final_answer",
+          "text": "Hi."
+        }
+      }
+    },
+    {
+      "event": "notification",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "s-2",
+        "turn": {
+          "id": "49db8249-d729-48b0-99ba-0262106444c6",
+          "status": "completed"
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "method": "initialize",
+      "ok": true,
+      "result": {}
+    },
+    {
+      "method": "thread/start",
+      "ok": true,
+      "result": {
+        "thread": {
+          "id": "s-2"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "3075a3cd-365c-45b1-930d-88749799dbbd",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "turn/start",
+      "ok": true,
+      "result": {
+        "turn": {
+          "id": "49db8249-d729-48b0-99ba-0262106444c6",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "method": "account/rateLimits/read",
+      "ok": true,
+      "result": {
+        "rateLimits": null,
+        "rateLimitsByLimitId": null
+      }
+    },
+    {
+      "method": "opencode/fetches",
+      "ok": true,
+      "result": [
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        },
+        {
+          "url": "https://opencode.ai/zen/go/v1/usage",
+          "authorization": "Bearer app-key"
+        }
+      ]
+    }
+  ]
+}

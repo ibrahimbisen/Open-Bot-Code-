@@ -104,3 +104,16 @@ async fn a_stale_session_that_cannot_be_resumed_fails_the_turn() {
 async fn without_session_resume_the_stale_error_ends_the_turn() {
     stale("stale-session-no-resume").await;
 }
+
+#[tokio::test]
+async fn an_opencode_background_shell_shows_as_an_unprompted_turn() {
+    let name = "opencode-background-shell";
+    let mut setup = Setup::new(name, codebot_providers::acp_flavor::Flavor::OpenCode, options());
+    setup.updated_at = &["u1", "u2"];
+    setup.allowed = usize::MAX;
+    let (mut run, gate) = support::scenario(setup);
+    let thread = run.start().await;
+    run.prompt(&thread, "start server").await;
+    run.turns_completed(2).await;
+    finish(name, run, gate).await;
+}

@@ -1,0 +1,65 @@
+{
+  "opencode-go-refused": {
+    "model": "opencode-go/glm-5",
+    "apiKey": "app-key",
+    "data": {
+      "credentials": [],
+      "messages": [["s-2", 1, "{\"error\":{\"type\":\"provider.auth\",\"status\":403}}"]]
+    },
+    "replies": [
+      {
+        "status": 200,
+        "body": {
+          "usage": {
+            "rolling": {
+              "percent": 30,
+              "resetsAt": "2026-12-10T15:00:00Z"
+            },
+            "weekly": {
+              "percent": 40,
+              "resetsAt": "2026-12-14T00:00:00Z"
+            }
+          }
+        }
+      },
+      {
+        "status": 500
+      }
+    ]
+  },
+  "opencode-own-key": {
+    "model": "opencode-go/glm-5",
+    "apiKey": "app-key",
+    "data": {
+      "credentials": [["1", "opencode-go", "{\"type\":\"key\",\"key\":\"own-key\"}", 1, 1]],
+      "messages": []
+    },
+    "replies": [
+      {
+        "status": 401
+      }
+    ]
+  },
+  "opencode-provider-key": {
+    "model": "anthropic/claude-sonnet",
+    "apiKey": null,
+    "data": {
+      "credentials": [["1", "anthropic", "{}", 1, 1]],
+      "messages": []
+    },
+    "replies": []
+  },
+  "opencode-no-provider-key": {
+    "model": "openrouter/some-model",
+    "apiKey": "app-key",
+    "data": {
+      "credentials": [],
+      "messages": []
+    },
+    "replies": [
+      {
+        "status": 403
+      }
+    ]
+  }
+}
