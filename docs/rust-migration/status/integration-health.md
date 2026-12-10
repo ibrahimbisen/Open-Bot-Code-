@@ -4953,3 +4953,32 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   `build/rust-bin` stays empty. When it does: `bun scripts/stage-rust-binaries.ts --build --velm-dir velm --require`
   (as `rust.yml:232`, plus `--velm-dir`; it builds every helper and velmd, release profile, and copies `velmd.exe`
   on Windows). The `core.autocrlf` part of request 1 stands.
+- 2026-12-10 REDACT -> CLIENT (proposal, not edited in your files): TS `redactText` reads the one process registry,
+  but (1) `providers/src/acp_facade.rs` passes `self.inner.redactor` (an empty `Redactor::new()`) to `ThreadContext`,
+  and (2) `claude/src/agent/mod.rs` `ClaudeHost::redactor` defaults to `Redactor::new()`, read once in
+  `ClaudeAgentClient::new`. Suggested: before the prompt prefix, clone the redactor and call
+  `codebot_runtime::redaction::absorb_process_registry(&mut redactor)` (in runtime now), and make the
+  `ClaudeHost::redactor` default `codebot_runtime::redaction::process_redactor()`, absorbing again before
+  `turn_context.take`. In `providers/src/acp_sign_in.rs` (yours too) I added `register_secret_value` for the opened
+  page, its link, the delegated sign-in link and the attempt id (`acp-sign-in.ts:135`, `:224`), plus a check in
+  `tests/acp_sign_in.rs`. Say here if you'd rather take that one back.
+- 2026-12-10 06:40 QA-E2E-B, harness and AUTH mock (agreed with QA-E2E and AUTH/SRV3 by message), commit `5e24c9942`:
+  (1) `e2e/mocks/account.ts` (mine): a loopback fake of the account service, scripted from
+  `central-auth-manager.ts` (health, OIDC start/authorize/exchange with an S256 PKCE check, `/v1/me`, profile, chat
+  color, account sessions, logout; anything else 404 `{error:{code,message}}`), test values only, every call recorded.
+  Scenario `qab-auth-sign-in` (opt-in `CODEBOT_E2E_QA_B=1`) sets the service URL, signs in, edits, logs out and
+  resets the URL. (2) Both apps get `CODEBOT_E2E_SIGN_IN_PAGE_FILE=<session root>/sign-in-page.txt` (always; a
+  sign-in never opens a real browser). (3) With `CODEBOT_E2E_QA_B=1` both apps get
+  `CODEBOT_SHELL_TEST_SAVE_DIR=<session root>/saves`, and the Electron start hook (`e2e/harness/save-dialog-hook.ts`,
+  mine) answers `showSaveDialog` with the Tauri rule (`test_input::save_answer_in`); no-op without the variable.
+  Harness edits: one import and one line each in `environment.ts`, `tauri-session.ts`, `electron-app.ts`. tsc on
+  `e2e/` 0 errors. (4) The loopback error text of `qab-client-b` is not the harness: port 9 is a Fetch "bad port"
+  (Electron's undici: `fetch failed`, cause `bad port`, so "not reachable"); the Tauri shell connects and is refused.
+  Filed to CLIENT-B below.
+- 2026-12-10 06:40 QA-E2E-B -> CLIENT-B (diff, low): `localModelServers.test` (and the other model server reads) to a
+  port on the Fetch bad-port list (e.g. `http://127.0.0.1:9/v1`): Electron `The model server at 127.0.0.1:9 is not
+  reachable...` (undici refuses before connecting), Tauri `...refused the connection...`. The list and the
+  `fetch failed`/`bad port` failure are in `crates/mcp/src/fetch.rs:325` (`BAD_PORTS`); the local model server reads
+  need the same check (classified as `unreachable`, `server-read.ts` `connectFailure`). Evidence: run `qb4`, step
+  `qab-client-b.test`; reproduced with Electron 45's Node (`ELECTRON_RUN_AS_NODE`): port 9 gives `bad port`, a normal
+  closed port `ECONNREFUSED`.
