@@ -287,14 +287,14 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 963 |
+| TAURI | 970 |
 | TAURI-FLAG | 0 |
-| PORT | 38 |
+| PORT | 31 |
 | SHELL-FEAT | 2 |
 
-Coverage: 963 of 1001 channels in scope (96.2%) are TAURI. With TAURI-FLAG: 963 (96.2%).
+Coverage: 970 of 1001 channels in scope (96.9%) are TAURI. With TAURI-FLAG: 970 (96.9%).
 
-Local server only: 75 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 82 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
@@ -339,7 +339,7 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 4 | 0 | 0 | 2 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 74 | 0 | 18 | 0 | 73 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 81 | 0 | 11 | 0 | 80 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
 | `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
@@ -926,18 +926,18 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:get-usage` | request | `agent.getUsage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list` | request | `agent.listAgents` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:session-settings:read` | request | `agent.readAgentSessionSettings` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:session-settings:set` | request | `agent.setAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:session-settings:reset` | request | `agent.resetAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:session-settings:read` | request | `agent.readAgentSessionSettings` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:session-settings:set` | request | `agent.setAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:session-settings:reset` | request | `agent.resetAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-installed-skills` | request | `agent.listInstalledSkills` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:list` | request | `agent.listChannels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:read` | request | `agent.readChannel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:command` | request | `agent.channelCommand` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:delete` | request | `agent.deleteChannel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:delete-message` | request | `agent.deleteChannelMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:set-image` | request | `agent.setChannelImage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:clear-context` | request | `agent.clearChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:delete-history` | request | `agent.deleteChannelHistory` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:delete-message` | request | `agent.deleteChannelMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:channels:set-image` | request | `agent.setChannelImage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:channels:clear-context` | request | `agent.clearChannelContext` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:channels:delete-history` | request | `agent.deleteChannelHistory` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:compact-context` | request | `agent.compactChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:compact-availability` | request | `agent.channelCompactAvailability` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:get-sidebar-layout` | request | `agent.getSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |

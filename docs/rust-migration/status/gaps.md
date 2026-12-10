@@ -100,3 +100,14 @@ Open, not taken (owner or size):
   (REV-BD). Large port, needs a go-ahead.
 - `computer-use:*` 5 permission-help rows: need a shell window (permission help) + drag; WS-B / design choice.
 - `codebot-live-page:*`, `codebot-team-webrtc-port`: preload/sync/MessagePort, not `invoke`; need a shim design.
+
+GAPS2, round 2 (manager: take over the old owners' rows):
+- `agent:session-settings:read|set|reset`: module `session_settings` enabled; parity test `agent-host/tests/session_settings.rs`
+  replays `fixtures/session_settings.json` (12+ scenarios with step logs, 20 decoder cases).
+- `agent:channels:delete-message|set-image|clear-context|delete-history`: handlers and `channel_store` parity existed; only
+  the core group did not list them.
+- `acpRegistry` remove: `ProviderRuntime::with_custom_agent_runtime_removal` (held ACP runtime, `registryRemoveBusy`),
+  test `agent-host/tests/runtime_removal.rs`. The `withRuntimeRemoval` difference above is closed.
+- Still open (each is an AgentService port, no Rust handler yet): `agent:channels:list|command|delete|compact-context|
+  compact-availability`, `agent:generate-profile`, `agent:ask-side-question` (both call a model), `agent:save-skill-suggestion`,
+  `agent:create`, `agent:steer-queued-message`.
