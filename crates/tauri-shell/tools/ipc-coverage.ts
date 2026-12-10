@@ -350,11 +350,31 @@ function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8");
 }
 
+/**
+ * What the tool could not read as it expects (a list it cannot find, a file without a GROUP): it warns and goes on,
+ * never stops on one file. The warnings are on stderr and under the totals of the doc (those rows count as PORT).
+ */
+const warnings: string[] = [];
+function warn(problem: string): void {
+  warnings.push(problem);
+  console.error(`warning: ${problem}`);
+}
+
+/** The strings of `const NAME: &[&str] = &[..]` or `const NAME: [&str; N] = [..]` in a file; none (a warning) else. */
 function stringsOfConst(path: string, name: string): string[] {
+  if (!existsSync(join(ROOT, path))) {
+    warn(`${path} is missing (the list ${name})`);
+    return [];
+  }
   const text = read(path);
-  const start = text.search(new RegExp(`const ${name}: &\\[&str\\]\\s*=`));
-  if (start < 0) throw new Error(`${name} is not in ${path}`);
-  const open = text.indexOf("&[", text.indexOf("=", start));
+  const start = text.search(
+    new RegExp(`const ${name}:\\s*&?\\[\\s*&(?:'static\\s+)?str\\s*(?:;\\s*\\d+\\s*)?\\]\\s*=`),
+  );
+  if (start < 0) {
+    warn(`${name} is not a list of strings in ${path}`);
+    return [];
+  }
+  const open = text.indexOf("[", text.indexOf("=", start));
   const close = text.indexOf("];", open);
   return [...text.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
 }
@@ -369,15 +389,20 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
     const close = block.indexOf("]", open);
     return [...block.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
   };
-  // A list of a GROUP field: `&[...]`, or a constant: of the module (`REQUESTS`), of the core
+  // A list of a GROUP field: `&[...]`, or a constant (`&CONST` too): of the module (`REQUESTS`), of the core
   // (`crate::prefs::remote::AGENT_ADMIN`, `super::x::LIST`) or of a crate that the module imports (`skills::METHODS`
-  // after `use codebot_app_catalog::skills::{self, ..}`).
+  // after `use codebot_app_catalog::skills::{self, ..}`, `&local_servers::CHANNELS`). Anything else: a warning.
   const listOf = (file: string, text: string, block: string, field: string): string[] => {
-    if (new RegExp(`\\b${field}:\\s*&\\[`).test(block)) return strings(block, field);
-    const path = new RegExp(`\\b${field}:\\s*((?:[a-z_][a-z0-9_]*::)*)([A-Z_][A-Z0-9_]*)\\b`).exec(block);
-    if (!path) throw new Error(`the ${field} of the GROUP of ${folder}/${file} is neither a list nor a constant`);
-    const segments = (path[1] ?? "").split("::").filter(Boolean);
-    return stringsOfConst(moduleFile(file, text, segments), path[2] ?? "");
+    try {
+      if (new RegExp(`\\b${field}:\\s*&\\[`).test(block)) return strings(block, field);
+      const path = new RegExp(`\\b${field}:\\s*&?((?:[a-z_][a-z0-9_]*::)*)([A-Z_][A-Z0-9_]*)\\b`).exec(block);
+      if (!path) throw new Error(`the ${field} of the GROUP of ${folder}/${file} is neither a list nor a constant`);
+      const segments = (path[1] ?? "").split("::").filter(Boolean);
+      return stringsOfConst(moduleFile(file, text, segments), path[2] ?? "");
+    } catch (error) {
+      warn(`${folder}/${file}: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
   };
   // The file of a module path of `crates/core/src/channels/<file>`.
   const moduleFile = (file: string, text: string, segments: string[]): string => {
@@ -408,21 +433,29 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
   return readdirSync(join(ROOT, folder))
     .filter((file) => file.endsWith(".rs") && file !== "mod.rs" && file !== "tests.rs")
     .sort()
-    .map((file) => {
+    .flatMap((file) => {
       const text = read(`${folder}/${file}`).replace(/\/\/.*$/gm, "");
       // rustfmt may break the line after `=` (`pub const GROUP: Group =\n    Group { ... };`).
       const start = text.search(/\bpub const GROUP: Group\s*=\s*Group\s*\{/);
-      if (start < 0) throw new Error(`${folder}/${file} has no \`pub const GROUP: Group\``);
+      if (start < 0) {
+        warn(`${folder}/${file} has no \`pub const GROUP: Group\` (skipped)`);
+        return [];
+      }
       const block = text.slice(start, text.indexOf("};", start));
       const name = /\bname:\s*"([a-zA-Z]+)"/.exec(block)?.[1];
-      if (!name) throw new Error(`the GROUP of ${folder}/${file} has no name`);
-      return {
-        file,
-        name,
-        requests: listOf(file, text, block, "requests"),
-        events: listOf(file, text, block, "events"),
-        remote: listOf(file, text, block, "remote"),
-      };
+      if (!name) {
+        warn(`the GROUP of ${folder}/${file} has no name (skipped)`);
+        return [];
+      }
+      return [
+        {
+          file,
+          name,
+          requests: listOf(file, text, block, "requests"),
+          events: listOf(file, text, block, "events"),
+          remote: listOf(file, text, block, "remote"),
+        },
+      ];
     });
 }
 
@@ -642,6 +675,12 @@ lines.push("");
 lines.push(
   `Coverage: ${done} of ${inScope} channels in scope (${percent(done)}) are TAURI. With TAURI-FLAG: ${done + count(rows, "TAURI-FLAG")} (${percent(done + count(rows, "TAURI-FLAG"))}).`,
 );
+if (warnings.length > 0) {
+  lines.push("");
+  lines.push(
+    `Tool warnings (${warnings.length}; their channels count as PORT until the tool or the file is fixed): ${warnings.join("; ")}.`,
+  );
+}
 lines.push("");
 lines.push(
   `Local server only: ${localRows.length} of the TAURI rows are scoped requests of the core that no group routes to another server (no \`GROUP.remote\`), so the shell refuses every other server. ${localRows.filter((row) => row.local?.rp013).length} of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).`,

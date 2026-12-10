@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 939 |
+| TAURI | 947 |
 | TAURI-FLAG | 0 |
-| PORT | 56 |
+| PORT | 48 |
 | SHELL-FEAT | 8 |
 
-Coverage: 939 of 995 channels in scope (94.4%) are TAURI. With TAURI-FLAG: 939 (94.4%).
+Coverage: 947 of 995 channels in scope (95.2%) are TAURI. With TAURI-FLAG: 947 (95.2%).
 
 Local server only: 70 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -309,7 +309,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 |  | inline dock in the page; no overlay view (the Rust browser is a pane) |
 | `agentDock` | ISLAND-DOCK | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 13 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
 | `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 0 | 0 | 2 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
-| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 1 | 0 | 6 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
+| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 5 | 0 | 2 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
 | `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | all | 1 | 0 | 0 | 0 |  | Apple Events permission request |
 | `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 2 | 0 | 0 | 0 | 2 | `background-processes.ts` |
 | `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  | `leftover-limits/leftover-service.ts` |
@@ -332,7 +332,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `vault` | CONN | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | connectors (`crates/connectors`) | all | 17 | 0 | 0 | 0 |  | the Vault service, the CSV import and the remote branches (vault v1 to v4) are Rust |
 | `onePasswordConnector` | CONN | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | connectors (`crates/connectors`) | all | 12 | 0 | 0 | 0 |  | the 1Password service and the remote branches are Rust |
 | `routineFeed` | WF-PORT | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 3 | 0 | 0 | 0 |  | `routine-feed-server.ts` |
-| `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 |  | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
+| `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 3 | 0 | 0 | 0 |  | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
 | `marketplaceAgents` | CATALOG | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 7 | 0 | 0 | 0 |  | `agent-marketplace-service.ts` (HTTP) is TS |
 | `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 6 | 0 | 1 | 0 |  | `agent-template-service.ts` publishes |
 | `auth` | AUTH | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | all | 31 | 0 | 0 | 0 |  | account sign-in, central auth, mobile connect |
@@ -350,7 +350,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 |  | `backend/crm` |
 | `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 27 | 0 | 0 | 0 |  |  |
 | `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 5 | 0 | 0 | 0 |  | `backend/routine-results` |
-| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 13 | 0 | 1 | 0 |  | file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS |
+| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 14 | 0 | 0 | 0 |  | file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS |
 | `agentFolders` | WS | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | all | 8 | 0 | 0 | 0 |  | the core reads the agent folders from `codebot.db` (`app_config.rs`) |
 | `agentInstructions` | PREFS | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 3 | 0 | 0 | 0 |  |  |
 | `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 2 | 0 | 0 | 0 |  |  |
@@ -543,11 +543,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | - (target: shell (`ws_groups/`)) | PORT |
 | `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | - (target: shell (`ws_groups/`)) | PORT |
 | `computer-use:get-state` | request | `computerUse.getState` |  | `main/ipc/computer-use-handlers.ts` | core `channels/computer_use.rs` | TAURI |
-| `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
 | `computer-use:start-permission-app-drag` | request | `computerUse.startPermissionAppDrag` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
+| `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
 | `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | - (target: remote + os) | PORT |
 | `mac-automation:request` | request | `macAutomation.request` |  | `main/ipc/mac-automation-handlers.ts` | core `channels/mac_automation.rs` | TAURI |
 | `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
@@ -851,9 +851,9 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `routine-feed:get` | request | `routineFeed.get` |  | `main/ipc/routine-feed-handlers.ts` | core `channels/routine_feed.rs` | TAURI |
 | `routine-feed:create` | request | `routineFeed.create` |  | `main/ipc/routine-feed-handlers.ts` | core `channels/routine_feed.rs` | TAURI |
 | `routine-feed:remove` | request | `routineFeed.remove` |  | `main/ipc/routine-feed-handlers.ts` | core `channels/routine_feed.rs` | TAURI |
-| `local-servers:create` | request | `localServers.create` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
-| `local-servers:restart` | request | `localServers.restart` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
-| `local-servers:delete` | request | `localServers.delete` |  | `main/ipc/local-server-handlers.ts` | - (target: workspace) | PORT |
+| `local-servers:create` | request | `localServers.create` |  | `main/ipc/local-server-handlers.ts` | core `channels/local_servers.rs` | TAURI |
+| `local-servers:restart` | request | `localServers.restart` |  | `main/ipc/local-server-handlers.ts` | core `channels/local_servers.rs` | TAURI |
+| `local-servers:delete` | request | `localServers.delete` |  | `main/ipc/local-server-handlers.ts` | core `channels/local_servers.rs` | TAURI |
 | `marketplace-agents:list` | request | `marketplaceAgents.list` |  | `main/ipc/marketplace-agent-handlers.ts` | core `channels/marketplace_agents.rs` | TAURI |
 | `marketplace-agents:get` | request | `marketplaceAgents.get` |  | `main/ipc/marketplace-agent-handlers.ts` | core `channels/marketplace_agents.rs` | TAURI |
 | `marketplace-agents:get-listing` | request | `marketplaceAgents.getListing` |  | `main/ipc/marketplace-agent-handlers.ts` | core `channels/marketplace_agents.rs` | TAURI |
@@ -1121,7 +1121,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:import-attachment-data` | request | `agentAttachments.importAttachmentData` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:choose-attachments` | request | `agentAttachments.chooseAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:discard-draft-attachment` | request | `agentAttachments.discardDraftAttachment` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
-| `agent:download-attachments` | request | `agentAttachments.downloadAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:download-attachments` | request | `agentAttachments.downloadAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:open-attachment` | request | `agentAttachments.openAttachment` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:stop-attachment-download` | request | `agentAttachments.stopAttachmentDownload` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:attachment-download` | event | `agentAttachments.attachmentDownload` |  | `main/renderer-forwarders.ts` | core event | TAURI |
