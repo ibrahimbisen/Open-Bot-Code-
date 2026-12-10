@@ -276,14 +276,18 @@ pub(crate) mod test {
     #[derive(Default)]
     pub(crate) struct Doubles {
         pub deletable: Mutex<HashMap<String, AppResult<()>>>,
+        /// The answer for an agent that `deletable` does not name.
+        pub deletes: Mutex<Option<Arc<dyn Fn(&str) -> AppResult<()> + Send + Sync>>>,
         pub chat_ids: Mutex<Option<HashSet<String>>>,
         pub sidebar: Mutex<Option<Arc<FakeSidebar>>>,
         pub authorize: Mutex<Option<Arc<dyn Fn(&str, &Value) -> AppResult<String> + Send + Sync>>>,
         pub routes: Mutex<Option<Answer<Value>>>,
         pub unlinks: Mutex<Option<Arc<dyn Fn(&str, &str, &str) -> AppResult<()> + Send + Sync>>>,
         pub telegram_links: Mutex<Option<Arc<dyn Fn(&str) -> AppResult<Value> + Send + Sync>>>,
-        pub opened: Mutex<Option<Vec<String>>>,
+        pub opens: Mutex<Option<Arc<dyn Fn(&str) -> AppResult<()> + Send + Sync>>>,
         pub threads: Mutex<Option<Arc<dyn Fn(&str, &Value) -> AppResult<Value> + Send + Sync>>>,
+        /// Notes of calls that have no double of their own (the relayed installs a page remembers).
+        pub notes: Mutex<Option<Arc<dyn Fn(Value) + Send + Sync>>>,
     }
 
     /// A sidebar layout: `{ sections: [{ id, name }], agentAssignments: { agentId: sectionId } }`, and the actions it
@@ -339,7 +343,11 @@ pub(crate) mod test {
 
     impl Doubles {
         pub(crate) fn ensure_deletable(&self, agent_id: &str) -> Option<AppResult<()>> {
-            self.deletable.lock().unwrap().get(agent_id).cloned()
+            if let Some(answer) = self.deletable.lock().unwrap().get(agent_id).cloned() {
+                return Some(answer);
+            }
+            let answer = self.deletes.lock().unwrap().clone()?;
+            Some(answer(agent_id))
         }
         pub(crate) fn sidebar_chat_ids(&self) -> Option<HashSet<String>> {
             self.chat_ids.lock().unwrap().clone()
@@ -365,11 +373,14 @@ pub(crate) mod test {
             Some(answer(call, input))
         }
         pub(crate) fn open(&self, url: &str) -> Option<AppResult<()>> {
-            let mut opened = self.opened.lock().unwrap();
-            opened.as_mut().map(|list| {
-                list.push(url.to_owned());
-                Ok(())
-            })
+            let answer = self.opens.lock().unwrap().clone()?;
+            Some(answer(url))
+        }
+        pub(crate) fn note(&self, note: Value) {
+            let notes = self.notes.lock().unwrap().clone();
+            if let Some(notes) = notes {
+                notes(note);
+            }
         }
     }
 }

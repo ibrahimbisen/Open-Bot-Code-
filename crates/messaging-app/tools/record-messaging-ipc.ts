@@ -73,6 +73,7 @@ interface AdapterSpec {
 interface Setup {
   connections?: Json[];
   credentials?: Record<string, Record<string, string>>;
+  /** The token file could not be decrypted: these are its connections (src/credentials.rs keeps them until a write). */
   unreadable?: string[];
   roles?: Record<string, Json[]>;
   agents?: string[];
@@ -252,26 +253,34 @@ function environment(setup: Setup) {
   const values = new Map<string, Record<string, string>>(
     Object.entries(setup.credentials ?? {}).map(([id, value]) => [id, { ...value }]),
   );
+  // The token file as the app's store keeps it: a file it could not decrypt stays as it is (its connections are
+  // `unreadable`) until a write; a clear takes one connection out of it; a set starts a new file.
   const unreadable = new Set(setup.unreadable ?? []);
   const credentials = {
     keys: () => [...values.keys()],
-    status: (id: string) => (unreadable.has(id) ? "unreadable" : values.has(id) ? "saved" : "missing"),
+    status: (id: string) => (values.has(id) ? "saved" : unreadable.has(id) ? "unreadable" : "missing"),
     get: (id: string) => {
-      if (unreadable.has(id)) return null;
       const value = values.get(id);
       return value ? { ...value } : null;
     },
     set: (id: string, value: Record<string, string>) =>
       Effect.sync(() => {
-        unreadable.delete(id);
+        if (unreadable.size > 0) {
+          unreadable.clear();
+          values.clear();
+        }
         values.set(id, { ...value });
       }),
     clear: (id: string) =>
       Effect.sync(() => {
-        unreadable.delete(id);
-        values.delete(id);
+        if (unreadable.size > 0) unreadable.delete(id);
+        else values.delete(id);
       }),
-    retain: () => Effect.void,
+    retain: (ids: ReadonlySet<string>) =>
+      Effect.sync(() => {
+        if (unreadable.size > 0) return;
+        for (const id of [...values.keys()]) if (!ids.has(id)) values.delete(id);
+      }),
   };
 
   // The sidebar layout store (as FakeSidebar of src/bindings.rs).
@@ -568,6 +577,7 @@ function environment(setup: Setup) {
     connections: records.map((record) => ({ ...record })),
     roles: Object.fromEntries([...roles.keys()].sort().map((connectionId) => [connectionId, listRoles(connectionId)])),
     credentials: Object.fromEntries([...values.entries()].sort(([a], [b]) => (a < b ? -1 : 1))),
+    unreadable: [...unreadable].sort(),
     forgotten: [...forgotten],
     agents: [...agentIds].sort(),
     sidebar: layout === null ? null : structuredClone(layout),
@@ -689,7 +699,7 @@ const base: Setup = {
   credentials: {
     [SLACK]: { botToken: "xoxb-1", botUserId: "UB1", appId: "A1", workspaceId: "T0001" },
     [SLACK_OFF]: { botToken: "xoxb-2", botUserId: "UB2", appId: "A1", workspaceId: "T0002" },
-    [SLACK_UNREADABLE]: { botToken: "xoxb-3" },
+    [SLACK_UNREADABLE]: { botUserId: "UB3" },
     [SLACK_INVALID]: { botToken: "xoxb-5", botUserId: "UB5", appId: "A1", workspaceId: "T0005" },
     [DISCORD]: { guildId: GUILD, guildName: "Guild One", appId: "D1" },
     [DISCORD_DIRECT]: {
@@ -705,7 +715,6 @@ const base: Setup = {
     [TELEGRAM_REMOVED]: { botId: "7001" },
     [WHATSAPP]: { whatsappStoreKey: "a2V5", storeId: "store-1" },
   },
-  unreadable: [SLACK_UNREADABLE],
   roles: { [DISCORD]: [{ id: "111", name: "Admins" }] },
   agents: ["agent-tg", "agent-other"],
   hostId: "host-1",
@@ -801,6 +810,40 @@ const decodeCorpus: Json[] = [
 const scenarios: Json[] = [];
 
 scenarios.push(await scenario("decode", base, decodeCorpus));
+
+scenarios.push(
+  await scenario(
+    "unreadable",
+    with_({
+      credentials: {},
+      unreadable: [SLACK, DISCORD, TELEGRAM],
+      direct: {
+        probe: {
+          slack: {
+            botUserId: "UB7",
+            botName: "codebot",
+            appId: "A7",
+            places: [],
+            place: { id: "T0007", name: "Seven", kind: "workspace" },
+            missingScopes: [],
+          },
+        },
+      },
+    }),
+    [
+      local("messaging:get-slack-overview"),
+      local("messaging:get-discord-overview"),
+      local("messaging:set-slack-enabled", S("T0001", { enabled: true })),
+      local("messaging:get-slack-overview"),
+      local("messaging:disconnect-slack-workspace", S("T0001")),
+      local("messaging:get-slack-overview"),
+      local("messaging:get-telegram-overview"),
+      local("messaging:connect-direct", { platform: "slack", botToken: "xoxb-7", appToken: "xapp-7" }),
+      local("messaging:get-slack-overview"),
+      local("messaging:get-discord-overview"),
+    ],
+  ),
+);
 
 scenarios.push(
   await scenario("overview", base, [

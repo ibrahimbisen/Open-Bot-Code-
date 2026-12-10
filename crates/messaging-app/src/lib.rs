@@ -12,6 +12,8 @@ mod flows;
 pub mod grant;
 mod inputs;
 mod ipc;
+#[cfg(all(test, feature = "ipc-replay"))]
+mod ipc_tests;
 mod orchestrator;
 mod ports;
 pub mod queue_key;

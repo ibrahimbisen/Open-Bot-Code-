@@ -271,6 +271,10 @@ impl MessagingApp {
         };
         if let (Some(relayed), Some(nonce)) = (relayed, page.get("nonce").and_then(Value::as_str)) {
             self.relayed.remember(relayed, nonce, server_id);
+            #[cfg(test)]
+            self.bindings.test.note(
+                json!({ "call": "remember", "platform": relayed.as_str(), "nonce": nonce, "serverId": server_id }),
+            );
         }
         self.bindings.open_link(&address).await
     }

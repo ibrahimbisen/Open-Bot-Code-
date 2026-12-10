@@ -3,6 +3,9 @@
 //! checks of the TypeScript handlers.
 use codebot_app_services::{Decoder, RemoteRequestInit, RemoteServers};
 use serde_json::{Value, json};
+use std::future::Future;
+use std::pin::Pin;
+use std::task::Poll;
 
 use super::contracts::{
     CONNECTOR_CAPABILITY, READ_ONLY_CAPABILITY, STATUS_REACTIONS_CAPABILITY, WORKING_MESSAGE_CAPABILITY,
@@ -18,6 +21,39 @@ use codebot_whatsapp::app::connect::{LinkMethod, StartLinkInput, WhatsAppSender}
 /// `error.team.connectorsUnsupported`.
 fn unsupported() -> AppError {
     AppError::new(texts::CONNECTORS_UNSUPPORTED)
+}
+
+/// One call of [`all`].
+type Call<'a> = Pin<Box<dyn Future<Output = AppResult<Option<Value>>> + Send + 'a>>;
+
+/// `Promise.all`: every call runs from the start (each is polled in every round, so each sends its request even when
+/// another one failed already); the first failure is the error, else the answers in order.
+async fn all(mut calls: Vec<Call<'_>>) -> AppResult<Vec<Option<Value>>> {
+    let mut answers: Vec<Option<Option<Value>>> = calls.iter().map(|_| None).collect();
+    std::future::poll_fn(move |context| {
+        let mut pending = false;
+        let mut failure = None;
+        for (call, answer) in calls.iter_mut().zip(answers.iter_mut()) {
+            if answer.is_some() {
+                continue;
+            }
+            match call.as_mut().poll(context) {
+                Poll::Ready(Ok(value)) => *answer = Some(value),
+                Poll::Ready(Err(error)) => {
+                    failure.get_or_insert(error);
+                }
+                Poll::Pending => pending = true,
+            }
+        }
+        if let Some(error) = failure {
+            return Poll::Ready(Err(error));
+        }
+        if pending {
+            return Poll::Pending;
+        }
+        Poll::Ready(Ok(answers.iter_mut().map(|answer| answer.take().flatten()).collect()))
+    })
+    .await
 }
 
 /// A remote server, as the handlers of one call use it.
@@ -58,18 +94,22 @@ impl Remote<'_> {
         self.post(path, decoder, json!({})).await.map(Some)
     }
 
-    /// `hostGetWhatsAppOverview`: the overview and the settings lists the server has, together (`Promise.all`: the
-    /// first failure is the error), merged.
+    /// `hostGetWhatsAppOverview`: the overview and the settings lists the server has, asked together (`Promise.all`:
+    /// every call starts, the first failure is the error), merged.
     pub(crate) async fn overview(&self) -> AppResult<Value> {
         if !self.supports(CONNECTOR_CAPABILITY).await {
             return Err(unsupported());
         }
-        let (overview, working_messages, status_reactions, read_only) = tokio::try_join!(
-            self.post(routes::OVERVIEW, decode_host_whatsapp_overview, json!({})),
-            self.optional_list(WORKING_MESSAGE_CAPABILITY, routes::WORKING_MESSAGE_LIST, decode_working_messages),
-            self.optional_list(STATUS_REACTIONS_CAPABILITY, routes::STATUS_REACTIONS_LIST, decode_status_reactions),
-            self.optional_list(READ_ONLY_CAPABILITY, routes::READ_ONLY_LIST, decode_read_only),
-        )?;
+        let calls: Vec<Call<'_>> = vec![
+            Box::pin(async { self.post(routes::OVERVIEW, decode_host_whatsapp_overview, json!({})).await.map(Some) }),
+            Box::pin(self.optional_list(WORKING_MESSAGE_CAPABILITY, routes::WORKING_MESSAGE_LIST, decode_working_messages)),
+            Box::pin(self.optional_list(STATUS_REACTIONS_CAPABILITY, routes::STATUS_REACTIONS_LIST, decode_status_reactions)),
+            Box::pin(self.optional_list(READ_ONLY_CAPABILITY, routes::READ_ONLY_LIST, decode_read_only)),
+        ];
+        let mut answers = all(calls).await?.into_iter();
+        let mut next = || answers.next().flatten();
+        let overview = next().unwrap_or(Value::Null);
+        let (working_messages, status_reactions, read_only) = (next(), next(), next());
         Ok(merge_overview(overview, working_messages.as_ref(), status_reactions.as_ref(), read_only.as_ref()))
     }
 

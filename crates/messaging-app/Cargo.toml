@@ -38,6 +38,10 @@ url = "2"
 regex = "1"
 uuid = { version = "1", features = ["v4"] }
 
+[features]
+# Builds the replay of tests/fixtures/messaging-ipc.json (src/ipc_tests.rs) while it is being written.
+ipc-replay = []
+
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "net", "io-util", "test-util"] }

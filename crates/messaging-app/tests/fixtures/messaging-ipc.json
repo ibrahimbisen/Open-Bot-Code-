@@ -129,7 +129,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -166,9 +166,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -361,7 +358,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -382,6 +379,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -437,7 +435,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -2081,6 +2079,808 @@
       ]
     },
     {
+      "name": "unreadable",
+      "setup": {
+        "connections": [
+          {
+            "connectionId": "messaging-slack-1",
+            "platform": "slack",
+            "workspaceId": "T0001",
+            "workspaceName": "Acme",
+            "botUserId": "UB1",
+            "appId": "A1"
+          },
+          {
+            "connectionId": "messaging-slack-2",
+            "platform": "slack",
+            "workspaceId": "T0002",
+            "workspaceName": "Beta",
+            "enabled": false
+          },
+          {
+            "connectionId": "messaging-slack-3",
+            "platform": "slack",
+            "workspaceId": "T0003",
+            "workspaceName": "Gamma"
+          },
+          {
+            "connectionId": "messaging-slack-4",
+            "platform": "slack",
+            "workspaceId": "T0004",
+            "workspaceName": "Delta"
+          },
+          {
+            "connectionId": "messaging-slack-5",
+            "platform": "slack",
+            "workspaceId": "T0005",
+            "workspaceName": "Eps",
+            "lastErrorCode": "invalid_token"
+          },
+          {
+            "connectionId": "messaging-discord-1",
+            "platform": "discord",
+            "workspaceId": "100000000000000001",
+            "workspaceName": "Guild One",
+            "appId": "D1"
+          },
+          {
+            "connectionId": "messaging-discord-2",
+            "platform": "discord",
+            "workspaceId": "100000000000000002",
+            "workspaceName": "Guild Two"
+          },
+          {
+            "connectionId": "messaging-discord-3",
+            "platform": "discord",
+            "workspaceId": "100000000000000003",
+            "workspaceName": "Guild Three",
+            "lastErrorCode": "sleeping"
+          },
+          {
+            "connectionId": "messaging-telegram-1",
+            "platform": "telegram",
+            "workspaceId": "-100200",
+            "workspaceName": "Team chat",
+            "appId": "7001",
+            "orchestratorAgentId": "agent-tg"
+          },
+          {
+            "connectionId": "messaging-telegram-2",
+            "platform": "telegram",
+            "workspaceId": "-100300",
+            "workspaceName": "Old chat",
+            "lastErrorCode": "removed"
+          },
+          {
+            "connectionId": "messaging-wa-1",
+            "platform": "whatsapp",
+            "workspaceId": "15550001111",
+            "workspaceName": "Ann"
+          }
+        ],
+        "credentials": {},
+        "roles": {
+          "messaging-discord-1": [
+            {
+              "id": "111",
+              "name": "Admins"
+            }
+          ]
+        },
+        "agents": [
+          "agent-tg",
+          "agent-other"
+        ],
+        "hostId": "host-1",
+        "account": {
+          "/v2/slack/authorize": {
+            "authorizeUrl": "https://slack.com/oauth/v2/authorize?client_id=1"
+          },
+          "/v2/discord/authorize": {
+            "authorizeUrl": "https://discord.com/oauth2/authorize?client_id=2"
+          }
+        },
+        "ingress": {
+          "state": "online",
+          "telegram": true
+        },
+        "unreadable": [
+          "messaging-slack-1",
+          "messaging-discord-1",
+          "messaging-telegram-1"
+        ],
+        "direct": {
+          "probe": {
+            "slack": {
+              "botUserId": "UB7",
+              "botName": "codebot",
+              "appId": "A7",
+              "places": [],
+              "place": {
+                "id": "T0007",
+                "name": "Seven",
+                "kind": "workspace"
+              },
+              "missingScopes": []
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "start": true,
+          "calls": [],
+          "state": {
+            "connections": [
+              {
+                "botUserId": "UB1",
+                "appId": "A1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-1",
+                "platform": "slack",
+                "workspaceId": "T0001",
+                "workspaceName": "Acme"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": false,
+                "connectionId": "messaging-slack-2",
+                "platform": "slack",
+                "workspaceId": "T0002",
+                "workspaceName": "Beta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-3",
+                "platform": "slack",
+                "workspaceId": "T0003",
+                "workspaceName": "Gamma"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-4",
+                "platform": "slack",
+                "workspaceId": "T0004",
+                "workspaceName": "Delta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "invalid_token",
+                "enabled": true,
+                "connectionId": "messaging-slack-5",
+                "platform": "slack",
+                "workspaceId": "T0005",
+                "workspaceName": "Eps"
+              },
+              {
+                "botUserId": null,
+                "appId": "D1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-1",
+                "platform": "discord",
+                "workspaceId": "100000000000000001",
+                "workspaceName": "Guild One"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-2",
+                "platform": "discord",
+                "workspaceId": "100000000000000002",
+                "workspaceName": "Guild Two"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "sleeping",
+                "enabled": true,
+                "connectionId": "messaging-discord-3",
+                "platform": "discord",
+                "workspaceId": "100000000000000003",
+                "workspaceName": "Guild Three"
+              },
+              {
+                "botUserId": null,
+                "appId": "7001",
+                "orchestratorAgentId": "agent-tg",
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-telegram-1",
+                "platform": "telegram",
+                "workspaceId": "-100200",
+                "workspaceName": "Team chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "removed",
+                "enabled": true,
+                "connectionId": "messaging-telegram-2",
+                "platform": "telegram",
+                "workspaceId": "-100300",
+                "workspaceName": "Old chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-wa-1",
+                "platform": "whatsapp",
+                "workspaceId": "15550001111",
+                "workspaceName": "Ann"
+              }
+            ],
+            "roles": {
+              "messaging-discord-1": [
+                {
+                  "id": "111",
+                  "name": "Admins"
+                }
+              ]
+            },
+            "credentials": {},
+            "unreadable": [
+              "messaging-discord-1",
+              "messaging-slack-1",
+              "messaging-telegram-1"
+            ],
+            "forgotten": [],
+            "agents": [
+              "agent-other",
+              "agent-tg"
+            ],
+            "sidebar": {
+              "sections": [],
+              "agentAssignments": {}
+            },
+            "sidebarActions": [],
+            "holds": 0,
+            "reconnects": 0
+          }
+        },
+        {
+          "channel": "messaging:get-slack-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": [
+                {
+                  "workspaceId": "T0001",
+                  "platform": "slack",
+                  "enabled": true,
+                  "state": "secret_storage_unavailable",
+                  "workspaceName": "Acme",
+                  "botUserId": "UB1",
+                  "missingScopes": [],
+                  "retryAt": null,
+                  "credentials": "unreadable",
+                  "orchestratorAgentId": null
+                }
+              ]
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:get-discord-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": [
+                {
+                  "workspaceId": "100000000000000001",
+                  "platform": "discord",
+                  "enabled": true,
+                  "state": "secret_storage_unavailable",
+                  "workspaceName": "Guild One",
+                  "botUserId": null,
+                  "missingScopes": [],
+                  "retryAt": null,
+                  "credentials": "unreadable",
+                  "orchestratorAgentId": null
+                }
+              ]
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:set-slack-enabled",
+          "payload": {
+            "workspaceId": "T0001",
+            "enabled": true
+          },
+          "result": {
+            "ok": null
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:get-slack-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": [
+                {
+                  "workspaceId": "T0001",
+                  "platform": "slack",
+                  "enabled": true,
+                  "state": "secret_storage_unavailable",
+                  "workspaceName": "Acme",
+                  "botUserId": "UB1",
+                  "missingScopes": [],
+                  "retryAt": null,
+                  "credentials": "unreadable",
+                  "orchestratorAgentId": null
+                }
+              ]
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:disconnect-slack-workspace",
+          "payload": {
+            "workspaceId": "T0001"
+          },
+          "result": {
+            "ok": null
+          },
+          "calls": [
+            {
+              "call": "unlink",
+              "what": "slack",
+              "hostId": "host-1",
+              "id": "T0001"
+            }
+          ],
+          "state": {
+            "connections": [
+              {
+                "botUserId": "UB1",
+                "appId": "A1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": false,
+                "connectionId": "messaging-slack-1",
+                "platform": "slack",
+                "workspaceId": "T0001",
+                "workspaceName": "Acme"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": false,
+                "connectionId": "messaging-slack-2",
+                "platform": "slack",
+                "workspaceId": "T0002",
+                "workspaceName": "Beta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-3",
+                "platform": "slack",
+                "workspaceId": "T0003",
+                "workspaceName": "Gamma"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-4",
+                "platform": "slack",
+                "workspaceId": "T0004",
+                "workspaceName": "Delta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "invalid_token",
+                "enabled": true,
+                "connectionId": "messaging-slack-5",
+                "platform": "slack",
+                "workspaceId": "T0005",
+                "workspaceName": "Eps"
+              },
+              {
+                "botUserId": null,
+                "appId": "D1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-1",
+                "platform": "discord",
+                "workspaceId": "100000000000000001",
+                "workspaceName": "Guild One"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-2",
+                "platform": "discord",
+                "workspaceId": "100000000000000002",
+                "workspaceName": "Guild Two"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "sleeping",
+                "enabled": true,
+                "connectionId": "messaging-discord-3",
+                "platform": "discord",
+                "workspaceId": "100000000000000003",
+                "workspaceName": "Guild Three"
+              },
+              {
+                "botUserId": null,
+                "appId": "7001",
+                "orchestratorAgentId": "agent-tg",
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-telegram-1",
+                "platform": "telegram",
+                "workspaceId": "-100200",
+                "workspaceName": "Team chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "removed",
+                "enabled": true,
+                "connectionId": "messaging-telegram-2",
+                "platform": "telegram",
+                "workspaceId": "-100300",
+                "workspaceName": "Old chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-wa-1",
+                "platform": "whatsapp",
+                "workspaceId": "15550001111",
+                "workspaceName": "Ann"
+              }
+            ],
+            "roles": {
+              "messaging-discord-1": [
+                {
+                  "id": "111",
+                  "name": "Admins"
+                }
+              ]
+            },
+            "credentials": {},
+            "unreadable": [
+              "messaging-discord-1",
+              "messaging-telegram-1"
+            ],
+            "forgotten": [],
+            "agents": [
+              "agent-other",
+              "agent-tg"
+            ],
+            "sidebar": {
+              "sections": [],
+              "agentAssignments": {}
+            },
+            "sidebarActions": [],
+            "holds": 0,
+            "reconnects": 1
+          }
+        },
+        {
+          "channel": "messaging:get-slack-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": []
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:get-telegram-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": [
+                {
+                  "workspaceId": "-100200",
+                  "platform": "telegram",
+                  "enabled": true,
+                  "state": "secret_storage_unavailable",
+                  "workspaceName": "Team chat",
+                  "botUserId": null,
+                  "missingScopes": [],
+                  "retryAt": null,
+                  "credentials": "unreadable",
+                  "orchestratorAgentId": "agent-tg"
+                }
+              ]
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:connect-direct",
+          "payload": {
+            "platform": "slack",
+            "botToken": "xoxb-7",
+            "appToken": "xapp-7"
+          },
+          "result": {
+            "ok": {
+              "ok": true,
+              "workspaceId": "T0007",
+              "workspaceName": "Seven",
+              "missingScopes": []
+            }
+          },
+          "calls": [
+            {
+              "call": "direct.probe",
+              "platform": "slack",
+              "tokens": {
+                "botToken": "xoxb-7",
+                "appToken": "xapp-7"
+              },
+              "place": null
+            },
+            {
+              "call": "direct.save",
+              "connectionId": "messaging-new-1",
+              "platform": "slack",
+              "tokens": {
+                "botToken": "xoxb-7",
+                "appToken": "xapp-7"
+              }
+            }
+          ],
+          "state": {
+            "connections": [
+              {
+                "botUserId": "UB1",
+                "appId": "A1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": false,
+                "connectionId": "messaging-slack-1",
+                "platform": "slack",
+                "workspaceId": "T0001",
+                "workspaceName": "Acme"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": false,
+                "connectionId": "messaging-slack-2",
+                "platform": "slack",
+                "workspaceId": "T0002",
+                "workspaceName": "Beta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-3",
+                "platform": "slack",
+                "workspaceId": "T0003",
+                "workspaceName": "Gamma"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-slack-4",
+                "platform": "slack",
+                "workspaceId": "T0004",
+                "workspaceName": "Delta"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "invalid_token",
+                "enabled": true,
+                "connectionId": "messaging-slack-5",
+                "platform": "slack",
+                "workspaceId": "T0005",
+                "workspaceName": "Eps"
+              },
+              {
+                "botUserId": null,
+                "appId": "D1",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-1",
+                "platform": "discord",
+                "workspaceId": "100000000000000001",
+                "workspaceName": "Guild One"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-discord-2",
+                "platform": "discord",
+                "workspaceId": "100000000000000002",
+                "workspaceName": "Guild Two"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "sleeping",
+                "enabled": true,
+                "connectionId": "messaging-discord-3",
+                "platform": "discord",
+                "workspaceId": "100000000000000003",
+                "workspaceName": "Guild Three"
+              },
+              {
+                "botUserId": null,
+                "appId": "7001",
+                "orchestratorAgentId": "agent-tg",
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-telegram-1",
+                "platform": "telegram",
+                "workspaceId": "-100200",
+                "workspaceName": "Team chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": "removed",
+                "enabled": true,
+                "connectionId": "messaging-telegram-2",
+                "platform": "telegram",
+                "workspaceId": "-100300",
+                "workspaceName": "Old chat"
+              },
+              {
+                "botUserId": null,
+                "appId": null,
+                "orchestratorAgentId": null,
+                "lastErrorCode": null,
+                "enabled": true,
+                "connectionId": "messaging-wa-1",
+                "platform": "whatsapp",
+                "workspaceId": "15550001111",
+                "workspaceName": "Ann"
+              },
+              {
+                "connectionId": "messaging-new-1",
+                "platform": "slack",
+                "workspaceId": "T0007",
+                "workspaceName": "Seven",
+                "enabled": true,
+                "botUserId": "bot",
+                "appId": "app",
+                "orchestratorAgentId": null,
+                "lastErrorCode": null
+              }
+            ],
+            "roles": {
+              "messaging-discord-1": [
+                {
+                  "id": "111",
+                  "name": "Admins"
+                }
+              ]
+            },
+            "credentials": {
+              "messaging-new-1": {
+                "mode": "direct",
+                "connectionId": "messaging-new-1",
+                "appId": "A7",
+                "botUserId": "UB7",
+                "workspaceId": "T0007"
+              }
+            },
+            "unreadable": [],
+            "forgotten": [],
+            "agents": [
+              "agent-other",
+              "agent-tg"
+            ],
+            "sidebar": {
+              "sections": [],
+              "agentAssignments": {}
+            },
+            "sidebarActions": [],
+            "holds": 0,
+            "reconnects": 1
+          }
+        },
+        {
+          "channel": "messaging:get-slack-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": [
+                {
+                  "workspaceId": "T0007",
+                  "platform": "slack",
+                  "enabled": true,
+                  "state": "connected",
+                  "workspaceName": "Seven",
+                  "botUserId": "bot",
+                  "missingScopes": [],
+                  "retryAt": null,
+                  "credentials": "saved",
+                  "orchestratorAgentId": null,
+                  "mode": "direct"
+                }
+              ]
+            }
+          },
+          "calls": []
+        },
+        {
+          "channel": "messaging:get-discord-overview",
+          "payload": null,
+          "result": {
+            "ok": {
+              "connections": []
+            }
+          },
+          "calls": []
+        }
+      ]
+    },
+    {
       "name": "overview",
       "setup": {
         "connections": [
@@ -2174,7 +2974,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -2211,9 +3011,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -2406,7 +3203,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -2427,6 +3224,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -2480,7 +3278,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -2627,7 +3425,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -2846,7 +3644,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -2883,9 +3681,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -3113,7 +3908,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -3134,6 +3929,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -3320,7 +4116,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -3341,6 +4137,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -3396,7 +4193,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -3588,7 +4385,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -3609,6 +4406,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -3662,7 +4460,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -3959,7 +4757,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -3980,6 +4778,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -4213,7 +5012,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -4234,6 +5033,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -4287,7 +5087,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -4357,7 +5157,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -4609,7 +5409,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -4630,6 +5430,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -4855,7 +5656,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -4876,6 +5677,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -5065,7 +5867,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -5086,6 +5888,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -5141,7 +5944,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -5257,7 +6060,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -5294,9 +6097,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -5489,7 +6289,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -5510,6 +6310,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -5722,7 +6523,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -5759,9 +6560,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -5954,7 +6752,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -5975,6 +6773,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -6107,7 +6906,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -6144,9 +6943,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -6337,7 +7133,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -6358,6 +7154,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -6510,7 +7307,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -6547,9 +7344,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -6747,7 +7541,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -6768,6 +7562,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -6920,7 +7715,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -6957,9 +7752,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -7168,7 +7960,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -7189,6 +7981,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -7419,7 +8212,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -7440,6 +8233,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -7511,7 +8305,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": "agent-new-1"
                 },
                 {
@@ -7780,7 +8574,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -7801,6 +8595,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -8060,7 +8855,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -8081,6 +8876,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -8250,7 +9046,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -8287,9 +9083,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -8482,7 +9275,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -8503,6 +9296,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other"
@@ -8729,7 +9523,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -8750,6 +9544,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -8978,7 +9773,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -8999,6 +9794,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -9142,7 +9938,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -9179,9 +9975,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -9375,7 +10168,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -9396,6 +10189,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -9623,7 +10417,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -9644,6 +10438,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-new-1",
@@ -9765,7 +10560,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -9802,9 +10597,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -10004,7 +10796,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -10025,6 +10817,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -10229,7 +11022,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -10250,6 +11043,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -10305,7 +11099,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -10497,7 +11291,7 @@
                 "guildName": "Guild Three"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -10518,6 +11312,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -10720,7 +11515,7 @@
                 "guildName": "Guild Three"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -10741,6 +11536,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -10922,7 +11718,7 @@
                 "guildName": "Guild Three"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -10943,6 +11739,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -11157,7 +11954,7 @@
                 "guildName": "Guild Three"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -11173,6 +11970,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [
               "messaging-telegram-1"
             ],
@@ -11359,7 +12157,7 @@
                 "guildName": "Guild Three"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -11372,6 +12170,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [
               "messaging-telegram-1",
               "messaging-telegram-2"
@@ -11529,7 +12328,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -11566,9 +12365,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -11797,7 +12593,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -11818,6 +12614,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -12041,7 +12838,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-telegram-1": {
                 "botId": "7001",
@@ -12056,6 +12853,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -12270,7 +13068,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-telegram-1": {
                 "botId": "7001",
@@ -12285,6 +13083,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -12489,7 +13288,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-telegram-2": {
                 "botId": "7001"
@@ -12499,6 +13298,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [
               "messaging-telegram-1"
             ],
@@ -12703,7 +13503,7 @@
                 "workspaceId": "T0001"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-telegram-2": {
                 "botId": "7001"
@@ -12713,6 +13513,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [
               "messaging-telegram-1"
             ],
@@ -12846,7 +13647,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -12883,9 +13684,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -13090,7 +13888,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -13111,6 +13909,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -13309,7 +14108,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -13330,6 +14129,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -13518,7 +14318,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -13539,6 +14339,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-chat",
@@ -13665,7 +14466,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -13702,9 +14503,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -13915,7 +14713,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -13936,6 +14734,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -14011,12 +14810,12 @@
             "ok": {
               "allowedRoles": [
                 {
-                  "id": "2",
-                  "name": "Two"
-                },
-                {
                   "id": "3",
                   "name": "Three"
+                },
+                {
+                  "id": "2",
+                  "name": "Two"
                 }
               ]
             }
@@ -14149,12 +14948,12 @@
             "roles": {
               "messaging-discord-1": [
                 {
-                  "id": "2",
-                  "name": "Two"
-                },
-                {
                   "id": "3",
                   "name": "Three"
+                },
+                {
+                  "id": "2",
+                  "name": "Two"
                 }
               ]
             },
@@ -14188,7 +14987,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -14209,6 +15008,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -14232,12 +15032,12 @@
             "ok": {
               "allowedRoles": [
                 {
-                  "id": "2",
-                  "name": "Two"
-                },
-                {
                   "id": "3",
                   "name": "Three"
+                },
+                {
+                  "id": "2",
+                  "name": "Two"
                 }
               ]
             }
@@ -14320,12 +15120,12 @@
             "ok": {
               "allowedRoles": [
                 {
-                  "id": "2",
-                  "name": "Two"
-                },
-                {
                   "id": "3",
                   "name": "Three"
+                },
+                {
+                  "id": "2",
+                  "name": "Two"
                 }
               ]
             }
@@ -14504,7 +15304,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -14525,6 +15325,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -14675,7 +15476,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -14712,9 +15513,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -14914,7 +15712,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -14935,6 +15733,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -15069,7 +15868,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -15106,9 +15905,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -15308,7 +16104,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -15329,6 +16125,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -15463,7 +16260,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -15500,9 +16297,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -15699,7 +16493,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -15720,6 +16514,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -15914,7 +16709,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -15935,6 +16730,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -16110,7 +16906,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -16147,9 +16943,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -16342,7 +17135,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -16363,6 +17156,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -16486,7 +17280,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -16523,9 +17317,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -16725,7 +17516,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -16746,6 +17537,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -16874,7 +17666,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -16911,9 +17703,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -17112,7 +17901,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -17133,6 +17922,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -17261,7 +18051,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -17298,9 +18088,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -17493,7 +18280,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -17514,6 +18301,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -17637,7 +18425,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -17674,9 +18462,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -17990,7 +18775,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -18011,6 +18796,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -18432,7 +19218,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -18453,6 +19239,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -18795,7 +19582,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -18816,6 +19603,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -18869,7 +19657,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -19108,7 +19896,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -19129,6 +19917,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -19182,7 +19971,7 @@
                   "botUserId": null,
                   "missingScopes": [],
                   "retryAt": null,
-                  "credentials": "unreadable",
+                  "credentials": "saved",
                   "orchestratorAgentId": null
                 },
                 {
@@ -19298,7 +20087,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -19335,9 +20124,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -19562,7 +20348,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -19583,6 +20369,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -19833,7 +20620,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -19870,9 +20657,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -20141,7 +20925,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -20162,6 +20946,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -20624,7 +21409,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -20661,9 +21446,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -20904,7 +21686,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -20925,6 +21707,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
@@ -21232,7 +22015,7 @@
             "workspaceId": "T0002"
           },
           "messaging-slack-3": {
-            "botToken": "xoxb-3"
+            "botUserId": "UB3"
           },
           "messaging-slack-5": {
             "botToken": "xoxb-5",
@@ -21269,9 +22052,6 @@
             "storeId": "store-1"
           }
         },
-        "unreadable": [
-          "messaging-slack-3"
-        ],
         "roles": {
           "messaging-discord-1": [
             {
@@ -21464,7 +22244,7 @@
                 "workspaceId": "T0002"
               },
               "messaging-slack-3": {
-                "botToken": "xoxb-3"
+                "botUserId": "UB3"
               },
               "messaging-slack-5": {
                 "botToken": "xoxb-5",
@@ -21485,6 +22265,7 @@
                 "storeId": "store-1"
               }
             },
+            "unreadable": [],
             "forgotten": [],
             "agents": [
               "agent-other",
