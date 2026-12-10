@@ -1351,7 +1351,8 @@ async function checks(
     }
   });
 
-  await singleInstanceCheck(page, pid, launch, exited);
+  // A/B (`QA_SKIP_SINGLE=1`): no second start before the quit check.
+  if (process.env.QA_SKIP_SINGLE !== "1") await singleInstanceCheck(page, pid, launch, exited);
 
   await check("safety: the shell window never went full screen or on screen, and never took the focus", async () => {
     const record = await fullscreen();
@@ -1617,6 +1618,12 @@ async function quitCheck(
       await sleep(30);
     }
     await page.input([{ kind: "mouse", phase: "up", x: to.x, y: to.y }]);
+    // A/B (`QA_QUIT_CARET=close`): the new frame's name field is shut (Escape) before ⌘Q, so no text field has focus.
+    if (process.env.QA_QUIT_CARET === "close") {
+      await sleep(500);
+      await page.press("escape");
+      await sleep(500);
+    }
     const velmd = velmdOf(pid);
     // Where the ⌘Q goes: every same-origin frame records whether it saw the key and whether a page handler took it,
     // so a failure says whether the page, the shell or the injection kept it.

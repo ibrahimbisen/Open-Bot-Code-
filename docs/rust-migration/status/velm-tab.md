@@ -340,16 +340,30 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   the window to `item.click`), `shell_test_processes` (the web view's WebContent, GPU and Networking pids, for the
   memory numbers; WebKit's services are children of launchd and their "responsible" process is the terminal app),
   `shell_test_window` (native full screen and focus of the calling window; the page may not ask any more).
-- E2E: `~/Developer/heavy-lock.sh e2e/velm/run.sh --tauri <absolute out folder>` (`SKIP_BUILD=1` to reuse the
-  shell; `RUNS=2` for two runs). It builds a shell with the identifier `dev.codebot.velm-qa` and the staged bundle
-  (`e2e/velm/build-tauri.sh`), then `e2e/velm/tauri-app.ts` drives it through `e2e/velm/tauri-page.js` (a page agent
-  that long-polls the driver on loopback). Windows stay at alpha 0 and click-through; a watchdog kills the shell if
-  a window of it is ever visible, full screen or in front; `requestFullscreen` is refused or faked in the page.
-  24 checks: the 16 of the Electron run (click calibration, 7a ×2, deep link, memory and the hidden-tab pause, 7e
-  ⌘K / ⌘, / app menu, the frame, 7b ⇧⌘P / exitFullscreen / hide while presenting, 7c ×4, safety, page errors) plus
-  WebGPU, theme following, PNG and SVG export, CSP, single instance, and ⌘Q (the page pushes an edit made just
-  before, velmd stops in order, `runtime.json` is gone, no process is left, the board on disk has the edit).
-- Last run 2026-12-10 01:02 and 01:04, two in a row: 24/24 and 24/24 (`.codebot-build/velm-tauri/final3`).
+- E2E (OBC-Finish Mac, `. $OBC/tools/env.sh` first): `e2e/velm/run.sh --tauri <absolute out folder>`, run as is (each
+  heavy step takes its own lane through `$OBC/tools/heavy.sh`; temp folders in `$OBC/data/velm`). `SKIP_BUILD=1`
+  reuses the shell, `RUNS=2` drives it twice. It builds a shell with the identifier `dev.codebot.velm-qa` and the
+  staged bundle (`e2e/velm/build-tauri.sh`) in a target folder of its own (`$OBC/target/velm-qa`), so the lanes'
+  default shell is never replaced. `VELM_QA_SRC=<export>` builds the Rust part from an export of a commit (`git
+  archive HEAD | tar -x -C <dir>`) while the shared tree does not compile; `CODEBOT_VELM_WEB_DIST=<dist>` stages
+  another Velm bundle (the default is staged again afterwards); `QA_SHELL`, `QA_VELMD` pick binaries. Then
+  `e2e/velm/tauri-app.ts` drives it through `e2e/velm/tauri-page.js` (a page agent that long-polls the driver on
+  loopback). Windows stay at alpha 0 and click-through; a watchdog kills the shell if a window of it is ever visible,
+  full screen or in front; `requestFullscreen` is refused or faked in the page. 25 checks: the 16 of the Electron run
+  (click calibration, 7a ×2, deep link, memory and the hidden-tab pause, 7e ⌘K / ⌘, / app menu, the frame, 7b ⇧⌘P /
+  exitFullscreen / hide while presenting, 7c ×4, safety, page errors) plus WebGPU, theme following, PNG and SVG
+  export, CSP, single instance, search (a hit on the open board brings its words to its find bar, `velm:reveal`), and
+  ⌘Q (the page pushes an edit made just before, velmd stops in order, `runtime.json` is gone, no process is left, the
+  board on disk has the edit). A/B switches: `QA_SKIP_SEARCH=1`, `QA_SKIP_SINGLE=1`, `QA_QUIT_CARET=close` (the new
+  frame's name field shut before ⌘Q), `CODEBOT_TAURI_OVERLAYS=0`.
+- Last runs 2026-12-10 (VA), shell from an export of HEAD `950358601` (the working tree did not compile, see
+  integration-health.md 04:08): 04:39 24/25 (`.codebot-build/velm-tauri/va7`): all pass but ⌘Q; 04:16 23/24 with
+  search skipped (`va2`). Before: 01:02 and 01:04, 24/24 twice (REV-VOBC, before the search check).
+- ⌘Q fails since about 02:48, and not because of Velm: the shell's `unstable` Tauri feature makes the main window's
+  web view a wry child web view, whose `performKeyEquivalent:` answers NO, so the e2e's injected ⌘Q reaches the page
+  only, never the menu or the quit monitor. Shown with a probe build and A/B runs (overlays off, no second start,
+  no focused text field: all still fail). Request to the shell owners for `test_input.rs`: integration-health.md
+  (VA 04:45). Do not make the check pass by quitting through the menu.
 - Memory (velm-qa shell, debug build, a board of 13 items, median of 3): 492 to 517 MiB with the tab shown
   (WebContent about 370, GPU about 47, Networking 6, shell about 65, velmd 5 to 24), 425 to 471 MiB after 30 s
   hidden (0 frames while hidden), the first frame about 20 ms after showing again.
