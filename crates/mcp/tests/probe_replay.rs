@@ -1,8 +1,7 @@
 //! Replays `tests/fixtures/mcp-probe.json` (recorded by `tools/record-probe.ts` from the TypeScript probe and the MCP
 //! SDK client) against the same local mock servers (`tools/mock-mcp-server.mjs`), so the Rust probe must give the
 //! same tool counts, names, needs and texts. The mocks run on Node (`node` on the PATH); without it the test only
-//! says so. Run: `$OBC/tools/heavy.sh cargo test -p codebot-mcp --features mcp-wip --test probe_replay`.
-#![cfg(feature = "mcp-wip")]
+//! says so. Run: `$OBC/tools/heavy.sh cargo test -p codebot-mcp --test probe_replay`.
 
 use codebot_mcp::probe::{CallOutcome, ProbeEnv, SignInPlace, call_mcp_server_tool, inspect_mcp_server};
 use codebot_mcp::shapes::{McpToolRuntimes, Platform};

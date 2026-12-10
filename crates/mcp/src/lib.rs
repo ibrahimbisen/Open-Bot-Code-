@@ -12,27 +12,20 @@
 use std::future::Future;
 use std::pin::Pin;
 
-// AGENT-ATTN: modules not yet clean behind the off-by-default feature `mcp-wip` (each loses its cfg once it compiles
-// without warnings).
-#[cfg(feature = "mcp-wip")]
+// AGENT-ATTN: `store` and `gateway` stay behind the off-by-default feature `mcp-wip` until their replays
+// (`crates/agent-host/tests/pending/mcp_store.rs`, `mcp_gateway.rs`) run in the agent host.
 pub mod client;
 pub mod fetch;
 #[cfg(feature = "mcp-wip")]
 pub mod gateway;
-#[cfg(feature = "mcp-wip")]
 pub mod http;
 pub mod js;
-#[cfg(feature = "mcp-wip")]
 pub mod net;
-#[cfg(feature = "mcp-wip")]
 pub mod probe;
 pub mod redaction;
-#[cfg(feature = "mcp-wip")]
 pub mod schema;
 pub mod shapes;
-#[cfg(feature = "mcp-wip")]
 pub mod sse;
-#[cfg(feature = "mcp-wip")]
 pub mod stdio;
 #[cfg(feature = "mcp-wip")]
 pub mod store;
