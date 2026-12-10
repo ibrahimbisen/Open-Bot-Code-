@@ -56,7 +56,10 @@ All under `packages/contracts/src/team-protocol/` (about 10.4k lines): `v1.ts` (
 4. webrtc-rs host peer behind a feature, only for the headless server.
 
 
-## Remaining after round 4 (exact list)
+## Remaining after round 4 (historic; all done in rounds 5-7 below)
+Update 2026-12-10 (TEAM-PROTO): items 2, 3 and 4 below are DONE (round 5: `webrtc_adapter.rs`, `side.rs`, v3;
+rounds 6-7: `events.rs`, `v1_events.rs`, `event_adapter.rs`, `agent_events.rs`). The codec is complete for v1..v10.
+What is left for the protocol stream is the main-process part of `@codebot/team-client` (see "TEAM-PROTO" at the end).
 - Item 2 (not started in code): `src/webrtc_adapter.rs` for vN-webrtc-adapter v3..v10 (request/response encode/decode wrapping `Adapter` and `v2_adapter`; bodyless GET/DELETE/routine-test/remote-viewer routes; 204 gives `{}`), `http-codecs.ts` (`team_http_codec(protocol)`), `side-routes.ts` (channels, mcp, storage, attachment-preview, channel-* helpers, many-servers/accounts, routine-results-whatsapp), v9/v10 HTTP (`decode_support_v9/v10`, `decode_agent_create_operation`). Needs recorder `tests/ts/record-webrtc.ts`.
 - Item 3 (not started): event codecs (`decodeTeamProtocolV1Event`, provider-aware events, vN-base-adapter event helpers, `createTeamProtocolVNEvent`, `decodeTeamProtocolVNCurrentEvent`).
 - Item 4 (DONE in round 5): v3 adapter (`v3-adapter.ts`, `v3.ts`): v4 minus browser/remote desktop/secret; profile v1 codec, v3 duplicate decoders. Item 2's V3 codec depends on it, so do it first.

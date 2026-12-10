@@ -3965,3 +3965,27 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   `conversation-writer.ts` does; the side-thread branch goes through `ports::database::persist_conversation_changes`
   (same ids). The second marker is stored now; AGENT-PROV can drop `MARKER_NOT_STORED` in `tests/agent_update.rs`.
   `agent:list-installed-skills` and `agent:channels:read` are in the core agent group (dadbc6ab3).
+- 2026-12-10 TEAM-PROTO (for SRV2, SRV3, TEAM-RTC; FYI SRV1): the team protocol codec in `crates/team` is complete
+  for v1..v10 (rounds 5-7 of `p4-team.md`; "Remaining after round 4" there was stale and is fixed). Use these, do not
+  write your own:
+  - Frames (v2 framing, reused by v3..v10): `framing::{decode_rpc_frame, decode_auth_frame, decode_event_frame,
+    decode_file_control_frame, encode_frame, encode_frame_value, authentication_transcript, encode_file_chunk,
+    decode_file_chunk}`.
+  - Version support and capabilities: `support::{decode_support*, ...}`, `capabilities`, `routes` (`is*Route`).
+  - HTTP bodies by negotiated version: `webrtc_adapter::team_http_codec(protocol) -> HttpCodec` with
+    `encode_request/decode_request/encode_response/decode_response(method, path, [status,] value, &HttpCodecOptions)`
+    (= `http-codecs.ts`); the per-version functions under it: `v3_*`, `v4_adapter::{V3..V8}.webrtc_*`, `v9_webrtc_*`,
+    `v10_webrtc_decode_response`, `bodyless_request`, `is_bodyless_route`, `is_v3_only_route`,
+    `decode_agent_create_operation`. Side routes: `side::team_side_route_codec(path) -> SideCodec` (`request`,
+    `response`, `SideOptions`). Optional feature routes: `wire::route_codec`.
+  - Events: `event_adapter::{create_event(Version, sequence, value, &EventOptions), create_v2_event,
+    encode_current_event, decode_current_event, decode_current_event_frame(Version, frame), decode_v2_current_event_frame,
+    decode_v1_current_event, encode_v1_current_event}` (v3 = v2 functions, v9/v10 = v8); `v1_events::{decode_event,
+    encode_event, decode_event_text}` (v1 and provider-aware profiles); `events::{optional_team_event,
+    optional_team_event_to_current, with_agent_task_event_ui_blocks}`; validators `agent_events::{is_agent_event,
+    is_team_realtime_event, is_conversation_snapshot, ...}`; websocket client events `client_events`.
+  - Every function is replayed against TS-recorded cases (`crates/team/tests/fixtures/adapter-*.json`, `validators.json`,
+    `client-events.json`). If you need a codec that is not here, ask TEAM-PROTO; I add it with a recording.
+  Next for TEAM-PROTO: the `@codebot/team-client` modules that main-process code imports (the renderer and mobile keep
+  the TS package), as `codebot_team::client::*`, starting with what SRV1 and TEAM-RTC use. If your stream already has a
+  Rust copy of one of these, tell me; we keep one copy.
