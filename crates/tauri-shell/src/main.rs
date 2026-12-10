@@ -20,6 +20,7 @@ mod overlays;
 mod prefs;
 mod routes;
 mod shell;
+mod test_render;
 mod update;
 mod velm;
 mod velm_save;
@@ -229,7 +230,12 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![ipc_invoke, velm_save_file, spike_report])
+        .invoke_handler(tauri::generate_handler![
+            ipc_invoke,
+            velm_save_file,
+            spike_report,
+            test_render::shell_test_snapshot
+        ])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri shell");
     // Test mode: no Dock icon from the first moment. Set before `run`, so the event loop has it when macOS finishes

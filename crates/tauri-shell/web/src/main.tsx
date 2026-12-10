@@ -9,12 +9,12 @@ import { installDropPaths } from "./drop-paths";
 // Overlay windows (Dynamic Island, agent dock, Picture in Picture) when the shell has them on.
 import { overlayGroups, useOverlayGroups } from "./overlays/groups";
 import { isOverlaySurface, startOverlaySurface } from "./overlays/surface";
+import { markWebKitEngine } from "./webkit-engine";
 import { installImeKeyNormalization } from "./webkit-keys";
 import { installWindowDrag } from "./window-drag";
 
 // requestIdleCallback is guarded in the renderer now (completion-sound.ts), so no polyfill here.
-// TAURI-COMPAT: WebKit reports the Enter that commits an IME composition as key "Enter" with keyCode 229 (Chromium:
-// "Process"), so every plain `key === "Enter"` handler would submit while a user types Japanese or Chinese.
+markWebKitEngine();
 installImeKeyNormalization();
 installWindowDrag();
 installDropPaths();
@@ -50,8 +50,6 @@ async function startMock(realExplorer = false) {
     return mock;
   };
   window.codebot = createMock().api;
-  // TAURI-COMPAT: the rest of the start-up of the Electron renderer (src/renderer/src/index.tsx), so the shell
-  // behaves the same: focus rings after clicks, copy of formulas and selections, zoom, action sounds, timings.
   const [{ installPointerFocusGuard }, { syncWindowZoom }, { startActionSounds }, { startRendererTiming }] = await Promise.all([
     import("@codebot/ui/pointer-focus"),
     import("../../../../src/renderer/src/window-zoom"),

@@ -38,7 +38,9 @@ pub const TEST_MODE_ENV: &str = "CODEBOT_SHELL_TEST";
 /// window, no tray icon is made, on macOS the app has no Dock icon and its start does not take the focus from the
 /// active app (`main.rs`: `ActivationPolicy::Accessory` and `activate_ignoring_other_apps(false)`, both given to the
 /// event loop before it runs), and the `SPIKE_EVAL_FILE` script runs once, when the main page has finished loading
-/// (not after a fixed 8 s). The script must wait for the app state that it needs itself.
+/// (not after a fixed 8 s). The script must wait for the app state that it needs itself. With
+/// `CODEBOT_SHELL_TEST_RENDER=1` too, the windows render while nobody sees them, and the harness can take snapshots
+/// (`test_render`).
 pub fn test_mode() -> bool {
     static MODE: OnceLock<bool> = OnceLock::new();
     *MODE.get_or_init(|| test_mode_from(std::env::var(TEST_MODE_ENV).ok().as_deref()))
@@ -87,8 +89,10 @@ pub fn render_mode() -> String {
 fn builder<'a>(app: &'a AppHandle, label: &str, query: &str) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     let url = WebviewUrl::App(format!("index.html?mode={}{query}", render_mode()).into());
     let builder = WebviewWindowBuilder::new(app, label, url);
-    // Test mode: never shown and never focused.
+    // Test mode: never shown and never focused. The rendering test mode (`test_render`) also turns off the background
+    // throttling, and puts the window in the window list after `build`, invisible.
     let builder = if test_mode() { builder.visible(false).focused(false) } else { builder };
+    let builder = crate::test_render::builder_options(builder);
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -116,7 +120,9 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         }
         None => builder,
     };
-    builder.build()
+    let window = builder.build()?;
+    crate::test_render::order_in(&window);
+    Ok(window)
 }
 
 /// Shows and focuses a window, except in the test mode.
@@ -146,16 +152,19 @@ pub fn open_chat_window(app: &AppHandle, server_id: &str, agent_id: &str) -> tau
         return Ok(());
     }
     let query = format!("&window=chat&server={}&agent={}", encode(server_id), encode(agent_id));
-    builder(app, &label, &query).title("OpenBot Code").inner_size(560.0, 760.0).min_inner_size(380.0, 480.0).build()?;
+    let window = builder(app, &label, &query)
+        .title("OpenBot Code")
+        .inner_size(560.0, 760.0)
+        .min_inner_size(380.0, 480.0)
+        .build()?;
+    crate::test_render::order_in(&window);
     announce_chat_windows(app);
     let handle = app.clone();
-    if let Some(window) = app.get_webview_window(&label) {
-        window.on_window_event(move |event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) {
-                announce_chat_windows(&handle);
-            }
-        });
-    }
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            announce_chat_windows(&handle);
+        }
+    });
     Ok(())
 }
 
