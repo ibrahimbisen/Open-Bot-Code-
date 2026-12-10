@@ -11,7 +11,7 @@ use crate::probe::{
     inspect_mcp_server, mcp_oauth_account_key,
 };
 use crate::redaction::{mcp_secret_values, redact_mcp_values};
-use crate::shapes::{EndpointAnswer, EndpointSource, McpEndpoint, McpToolRuntimes};
+use crate::shapes::{EndpointAnswer, McpEndpoint, McpToolRuntimes};
 use crate::store::{McpServerStore, mcp_server_error};
 use crate::texts::{Param, text, text_with};
 use crate::{BoxFuture, net};
@@ -241,14 +241,14 @@ impl McpGateway {
         self.state().handoff.record(configs)
     }
 
-    /// `list()`.
-    pub fn list(&self) -> Vec<McpServerConfig> {
+    /// `list()` (the store throws when the database fails).
+    pub fn list(&self) -> Result<Vec<McpServerConfig>, Failure> {
         self.servers().list()
     }
 
     /// `save({ config })`.
     pub async fn save(&self, config: &McpServerConfig) -> Result<Vec<McpServerConfig>, Failure> {
-        let previous = self.list().into_iter().find(|row| row.id == config.id);
+        let previous = self.list()?.into_iter().find(|row| row.id == config.id);
         self.servers().save(config, &(self.inner.options.now)())?;
         let timing = if previous.is_some() { RefreshTiming::Now } else { RefreshTiming::AfterBackgroundWork };
         let names = [Some(config.name.clone()), previous.map(|row| row.name)];
@@ -257,7 +257,7 @@ impl McpGateway {
 
     /// `remove({ mcpServerId })`.
     pub async fn remove(&self, mcp_server_id: &str) -> Result<Vec<McpServerConfig>, Failure> {
-        let removed = self.list().into_iter().find(|row| row.id == mcp_server_id);
+        let removed = self.list()?.into_iter().find(|row| row.id == mcp_server_id);
         self.servers().remove(mcp_server_id)?;
         self.state().provider_failed_starts.remove(mcp_server_id);
         let list = self.changed(RefreshTiming::Now, &[removed.as_ref().map(|row| row.name.clone())]).await?;
@@ -275,7 +275,7 @@ impl McpGateway {
 
     /// `setEnabled({ mcpServerId, enabled })`.
     pub async fn set_enabled(&self, mcp_server_id: &str, enabled: bool) -> Result<Vec<McpServerConfig>, Failure> {
-        let changed = self.list().into_iter().find(|row| row.id == mcp_server_id);
+        let changed = self.list()?.into_iter().find(|row| row.id == mcp_server_id);
         self.servers().set_enabled(mcp_server_id, enabled, &(self.inner.options.now)())?;
         let timing = if enabled { RefreshTiming::AfterBackgroundWork } else { RefreshTiming::Now };
         self.changed(timing, &[changed.map(|row| row.name)]).await
@@ -295,7 +295,7 @@ impl McpGateway {
             }
         }
         self.hooks().refresh_all_agent_runtimes(timing).await?;
-        Ok(self.list())
+        self.list()
     }
 
     /// `migrateCatalogRows()`.
@@ -332,7 +332,7 @@ impl McpGateway {
         if outcome.error.is_some() {
             return Ok(());
         }
-        let saved = self.servers().list_enabled().into_iter().find(|row| row.id == config.id);
+        let saved = self.servers().list_enabled()?.into_iter().find(|row| row.id == config.id);
         let Some(saved) = saved else { return Ok(()) };
         let key = fingerprint(&saved);
         let mut enabled = config.clone();
@@ -397,9 +397,9 @@ impl McpGateway {
             TestOptions { interactive: true, stored_credentials: false, sign_in_place: Some(SignInPlace::Here) };
         let (tool_count, error) = self.test(config, options).await?;
         let resource = mcp_oauth_account_key(&config.url);
+        let enabled = self.servers().list_enabled()?;
         let in_use = resource.as_ref().is_some_and(|resource| {
-            self.servers()
-                .list_enabled()
+            enabled
                 .iter()
                 .any(|row| row.transport == "http" && mcp_oauth_account_key(&row.url).as_ref() == Some(resource))
         });
@@ -441,7 +441,7 @@ impl McpGateway {
     }
 
     /// `signOut({ mcpServerId })`.
-    pub fn sign_out(&self, _mcp_server_id: &str) -> Vec<Value> {
+    pub fn sign_out(&self, _mcp_server_id: &str) -> Result<Vec<Value>, Failure> {
         self.sign_ins()
     }
 
@@ -453,23 +453,24 @@ impl McpGateway {
     /// `saveSignInApp(input)` and `removeSignInApp(input)`: the server must be a saved web server, and this computer
     /// keeps no sign-in app.
     pub fn sign_in_app_target(&self, mcp_server_id: &str) -> Result<McpServerConfig, Failure> {
-        if self.http_row(mcp_server_id).is_none() {
+        if self.http_row(mcp_server_id)?.is_none() {
             return Err(mcp_server_error(text("error.backend.mcpSignInAppNoServer")));
         }
         Err(mcp_server_error(text("error.backend.mcpSignInAppUnavailable")))
     }
 
-    fn http_row(&self, mcp_server_id: &str) -> Option<McpServerConfig> {
-        self.list().into_iter().find(|row| row.id == mcp_server_id && row.transport == "http")
+    fn http_row(&self, mcp_server_id: &str) -> Result<Option<McpServerConfig>, Failure> {
+        Ok(self.list()?.into_iter().find(|row| row.id == mcp_server_id && row.transport == "http"))
     }
 
     /// `signIns()`: `McpSignInState` of every web server.
-    pub fn sign_ins(&self) -> Vec<Value> {
-        self.list()
+    pub fn sign_ins(&self) -> Result<Vec<Value>, Failure> {
+        Ok(self
+            .list()?
             .into_iter()
             .filter(|row| row.transport == "http")
             .map(|row| json!({ "mcpServerId": row.id, "signedIn": false, "needsSignIn": false }))
-            .collect()
+            .collect())
     }
 
     /// `signInOffer(config)`.
@@ -478,16 +479,16 @@ impl McpGateway {
     }
 
     /// `enabled()`: the saved enabled servers and the built-in ones, noted in the handoff log.
-    pub fn enabled(&self) -> Vec<McpServerConfig> {
-        let configured = self.servers().list_enabled();
+    pub fn enabled(&self) -> Result<Vec<McpServerConfig>, Failure> {
+        let configured = self.servers().list_enabled()?;
         let mut all = configured.clone();
         all.extend(self.built_in_of(&configured));
-        self.record(&all)
+        Ok(self.record(&all))
     }
 
     /// `builtIn()`.
-    pub fn built_in(&self) -> Vec<McpServerConfig> {
-        self.built_in_of(&self.servers().list_enabled())
+    pub fn built_in(&self) -> Result<Vec<McpServerConfig>, Failure> {
+        Ok(self.built_in_of(&self.servers().list_enabled()?))
     }
 
     fn built_in_of(&self, configured: &[McpServerConfig]) -> Vec<McpServerConfig> {
@@ -538,7 +539,9 @@ impl McpGateway {
     /// `reportSignInFailure(provider, name, signInText)`: a server that takes a key, not a sign-in, gets the key text
     /// (the check runs for at most 5 seconds in the background).
     pub fn report_sign_in_failure(&self, provider: &str, name: &str, sign_in_text: &str) {
-        let config = self.servers().list_enabled().into_iter().find(|row| row.transport == "http" && row.name == name);
+        // A store that cannot be read counts as "no such server" (TS would throw out of the drop report).
+        let enabled = self.servers().list_enabled().unwrap_or_default();
+        let config = enabled.into_iter().find(|row| row.transport == "http" && row.name == name);
         let Some(config) = config else {
             self.hooks().emit_error(MCP_SERVER_NOT_STARTED, sign_in_text);
             return;
@@ -573,7 +576,8 @@ impl McpGateway {
     }
 
     fn secret_values(&self) -> Vec<String> {
-        let mut values = mcp_secret_values(&self.list());
+        // A store that cannot be read masks only the handed-off values.
+        let mut values = mcp_secret_values(&self.list().unwrap_or_default());
         values.extend(self.state().handoff.values());
         values
     }
