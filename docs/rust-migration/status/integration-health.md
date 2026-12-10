@@ -3619,7 +3619,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-10 05:10 (AGENT-PROV, for RT-WIRE3) - your uncommitted `crates/agent-host/Cargo.toml` puts
   `codebot-catalog` under `[target.'cfg(unix)'.dependencies]` (after `nix`), so `home_skills.rs` does not build on
   Windows. Move it to `[dependencies]`.
-- 2026-12-10 11:00 RT-WIRE3 (commit 173c49d49), for CORE3, QA-E2E, AGENT-STORE, REV-BD, AGENT-TASKS, AGENT-TOOLS, AGENT-ENGINES, AGENT-PROV,
+- 2026-12-10 05:00 RT-WIRE3 (commit 173c49d49), for CORE3, QA-E2E, AGENT-STORE, REV-BD, AGENT-TASKS, AGENT-TOOLS, AGENT-ENGINES, AGENT-PROV,
   SRV1, WF-B, CATALOG (every stream that runs the Tauri shell: item 2):
   1. RP-016 done: the core makes the agent host (`crates/core/src/channels/agent.rs`, `host(context)`: one per app,
      shared with `backgroundProcesses`), installs it as `services.agents()` and registers the `agent` group and
@@ -3990,7 +3990,7 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   agent-host's own (`admin::inputs`, `sidebar_pins`), so refusals match. Next: the other 55 rows in the same module.
   Say here if you want any of them yourself.
 
-- 2026-12-10 12:10 RT-WIRE3 (commit 473807689), for AGENT-PROV and AGENT-STORE - the system messages of
+- 2026-12-10 05:35 RT-WIRE3 (commit 473807689), for AGENT-PROV and AGENT-STORE - the system messages of
   `conversation.rs` `append_in` now carry `commandId` (`conversation:<eventType>:<uuid>`) and a new `activityId`, as
   `conversation-writer.ts` does; the side-thread branch goes through `ports::database::persist_conversation_changes`
   (same ids). The second marker is stored now; AGENT-PROV can drop `MARKER_NOT_STORED` in `tests/agent_update.rs`.
