@@ -157,10 +157,10 @@ export const bootMain: Scenario = {
     }
     // Past first-run: what the main view shows (the labels of its buttons, a part of the page both sides share), so
     // that a view that loads but is empty or different shows as a difference to Electron.
-    const workspace =
-      reached && source === "page" ? await withTimeout(workspaceShape(context.page), DRIVER_BACK_MS) : null;
+    const workspace = reached ? await withTimeout(workspaceShape(context.page), DRIVER_BACK_MS) : null;
     return {
       outcome: {
+        workspace,
         saveError,
         setupCompleted: setup.completed === true,
         mainView: reached,
@@ -170,8 +170,6 @@ export const bootMain: Scenario = {
       },
       evidence: {
         source,
-        // Evidence only: the Tauri shell runs the page script once, so after the reload it cannot be read there.
-        workspace,
         before,
         after: last,
         seen,

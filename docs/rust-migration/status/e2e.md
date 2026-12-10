@@ -749,3 +749,6 @@ harness, not the app, and are not filed.
   also records the main view's button labels as evidence; on Tauri that is null, because the shell runs the harness's page script
   once (first load), so the page cannot be read after the reload. Comparing the main view's content needs a second page script run
   in the shell (SHELL-FEAT / harness) and is not done.
+- BOOT 4 (run boot15): the test-mode shell (`CODEBOT_SHELL_TEST=1` only; `shell::eval_script`, tests `eval_tests`) now runs
+  `SPIKE_EVAL_FILE` after every finished page load, so the harness driver restarts after a reload. `boot-main` compares the main
+  view (sorted button labels, sidebar, composer) in its outcome: pass, "same" as Electron, 5/5, 1.9 s.
