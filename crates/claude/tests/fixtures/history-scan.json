@@ -1,0 +1,2376 @@
+{
+  "thread": "thread-1",
+  "bridgedInput": "codebot.channel_history",
+  "scenarios": [
+    {
+      "name": "basic",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:06.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there\"},\"uuid\":\"u-1\"}\n{\"parentUuid\":\"u-1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:07.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Let me look.\"},{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"Read\",\"input\":{\"file\":\"a\"}}]},\"uuid\":\"u-2\"}\n{\"parentUuid\":\"u-2\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:08.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"file text\"}]},\"uuid\":\"u-3\"}\n{\"parentUuid\":\"u-3\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:09.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Before.\"},{\"type\":\"thinking\",\"thinking\":\"Hmm.\"},{\"type\":\"text\",\"text\":\"The answer.\"}]},\"uuid\":\"u-4\"}\n{\"parentUuid\":\"u-4\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:10.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Second question\"}]},\"uuid\":\"u-5\"}\n{\"parentUuid\":\"u-5\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:11.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Think.\"},{\"type\":\"text\",\"text\":\"Short.\"}]},\"uuid\":\"u-6\"}\n{\"parentUuid\":\"u-6\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:12.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Final second.\"}]},\"uuid\":\"u-7\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-5",
+              "status": "completed",
+              "startedAt": 1767323050,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-5",
+                  "type": "userMessage",
+                  "clientId": "u-5",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Second question"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-6:reasoning",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Think."
+                },
+                {
+                  "id": "u-6",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Short."
+                },
+                {
+                  "id": "u-7",
+                  "type": "agentMessage",
+                  "text": "Final second."
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-1",
+              "status": "completed",
+              "startedAt": 1767323046,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-1",
+                  "type": "userMessage",
+                  "clientId": "u-1",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hello there"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-2",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Let me look."
+                },
+                {
+                  "id": "t1",
+                  "type": "toolCall",
+                  "name": "Read",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "t1",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "file text"
+                },
+                {
+                  "id": "u-4:narration",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Before.\n"
+                },
+                {
+                  "id": "u-4:reasoning",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Hmm."
+                },
+                {
+                  "id": "u-4",
+                  "type": "agentMessage",
+                  "text": "The answer."
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "none",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-5",
+              "status": "completed",
+              "startedAt": 1767323050,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-1",
+              "status": "completed",
+              "startedAt": 1767323046,
+              "items": [],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "full",
+            "stopAfter": 1,
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-5",
+              "status": "completed",
+              "startedAt": 1767323050,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-5",
+                  "type": "userMessage",
+                  "clientId": "u-5",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Second question"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-6:reasoning",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Think."
+                },
+                {
+                  "id": "u-6",
+                  "type": "agentMessage",
+                  "phase": "commentary",
+                  "text": "Short."
+                },
+                {
+                  "id": "u-7",
+                  "type": "agentMessage",
+                  "text": "Final second."
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "resume",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:13.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"One\"},\"uuid\":\"u-8\"}\n{\"parentUuid\":\"u-8\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:14.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"A1\"}]},\"uuid\":\"u-9\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "resumeKey": "k",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-8",
+              "status": "completed",
+              "startedAt": 1767323053,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-8",
+                  "type": "userMessage",
+                  "clientId": "u-8",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "One"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-9",
+                  "type": "agentMessage",
+                  "text": "A1"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "append": "{\"parentUuid\":\"u-9\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:15.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Two\"},\"uuid\":\"u-10\"}\n{\"parentUuid\":\"u-10\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:16.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"A2\"}]},\"uuid\":\"u-11\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "resumeKey": "k",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-10",
+              "status": "completed",
+              "startedAt": 1767323055,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-10",
+                  "type": "userMessage",
+                  "clientId": "u-10",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Two"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-11",
+                  "type": "agentMessage",
+                  "text": "A2"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-8",
+              "status": "completed",
+              "startedAt": 1767323053,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-8",
+                  "type": "userMessage",
+                  "clientId": "u-8",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "One"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-9",
+                  "type": "agentMessage",
+                  "text": "A1"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "append": "{\"parentUuid\":\"u-11\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:17.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Three\"},\"uuid\":\"u-12\"}\n{\"parentUuid\":\"u-12\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:18.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"A3\"}]},\"uuid\":\"u-13\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "resumeKey": "other",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-12",
+              "status": "completed",
+              "startedAt": 1767323057,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-12",
+                  "type": "userMessage",
+                  "clientId": "u-12",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Three"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-13",
+                  "type": "agentMessage",
+                  "text": "A3"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-10",
+              "status": "completed",
+              "startedAt": 1767323055,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-10",
+                  "type": "userMessage",
+                  "clientId": "u-10",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Two"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-11",
+                  "type": "agentMessage",
+                  "text": "A2"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-8",
+              "status": "completed",
+              "startedAt": 1767323053,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-8",
+                  "type": "userMessage",
+                  "clientId": "u-8",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "One"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-9",
+                  "type": "agentMessage",
+                  "text": "A1"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "full",
+            "resumeKey": "k",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-12",
+              "status": "completed",
+              "startedAt": 1767323057,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-12",
+                  "type": "userMessage",
+                  "clientId": "u-12",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Three"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-13",
+                  "type": "agentMessage",
+                  "text": "A3"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-10",
+              "status": "completed",
+              "startedAt": 1767323055,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-10",
+                  "type": "userMessage",
+                  "clientId": "u-10",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Two"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-11",
+                  "type": "agentMessage",
+                  "text": "A2"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-8",
+              "status": "completed",
+              "startedAt": 1767323053,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-8",
+                  "type": "userMessage",
+                  "clientId": "u-8",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "One"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-9",
+                  "type": "agentMessage",
+                  "text": "A1"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "full",
+            "resumeKey": "k",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-12",
+              "status": "completed",
+              "startedAt": 1767323057,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-12",
+                  "type": "userMessage",
+                  "clientId": "u-12",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Three"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-13",
+                  "type": "agentMessage",
+                  "text": "A3"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "partial-line",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:19.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Partial start\"},\"uuid\":\"u-14\"}\n{\"parentUuid\":\"u-14\""
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-14",
+              "status": "completed",
+              "startedAt": 1767323059,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-14",
+                  "type": "userMessage",
+                  "clientId": "u-14",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Partial start"
+                    }
+                  ]
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "append": ",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:20.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Partial answer\"}]},\"uuid\":\"u-15\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-14",
+              "status": "completed",
+              "startedAt": 1767323059,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-14",
+                  "type": "userMessage",
+                  "clientId": "u-14",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Partial start"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-15",
+                  "type": "agentMessage",
+                  "text": "Partial answer"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "compaction",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:21.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Old question\"},\"uuid\":\"u-16\"}\n{\"parentUuid\":\"u-16\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:22.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Old answer\"}]},\"uuid\":\"u-17\"}\n{\"parentUuid\":\"u-17\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:23.000Z\",\"type\":\"system\",\"subtype\":\"compact_boundary\",\"compactMetadata\":{},\"uuid\":\"u-18\"}\n{\"parentUuid\":\"u-18\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:24.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"This session is being continued from a previous conversation that ran out of context. Summary...\"},\"uuid\":\"u-19\"}\n{\"parentUuid\":\"u-19\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:25.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"After compaction\"},\"uuid\":\"u-20\"}\n{\"parentUuid\":\"u-20\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:26.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"New answer\"}]},\"uuid\":\"u-21\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-20",
+              "status": "completed",
+              "startedAt": 1767323065,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-20",
+                  "type": "userMessage",
+                  "clientId": "u-20",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "After compaction"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-21",
+                  "type": "agentMessage",
+                  "text": "New answer"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-16",
+              "status": "completed",
+              "startedAt": 1767323061,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-16",
+                  "type": "userMessage",
+                  "clientId": "u-16",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Old question"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-17",
+                  "type": "agentMessage",
+                  "text": "Old answer"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "none",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-20",
+              "status": "completed",
+              "startedAt": 1767323065,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-16",
+              "status": "completed",
+              "startedAt": 1767323061,
+              "items": [],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "preserved-segment",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:27.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Kept head\"},\"uuid\":\"u-22\"}\n{\"parentUuid\":\"u-22\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:28.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Kept tail\"}]},\"uuid\":\"u-23\"}\n{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:29.000Z\",\"type\":\"system\",\"subtype\":\"compact_boundary\",\"compactMetadata\":{\"preservedSegment\":{\"headUuid\":\"u-22\",\"anchorUuid\":\"anchor-x\",\"tailUuid\":\"u-23\"}},\"uuid\":\"anchor-x\"}\n{\"parentUuid\":\"anchor-x\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:30.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"After segment\"},\"uuid\":\"u-24\"}\n{\"parentUuid\":\"u-24\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:31.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Segment answer\"}]},\"uuid\":\"u-25\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-24",
+              "status": "completed",
+              "startedAt": 1767323070,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-24",
+                  "type": "userMessage",
+                  "clientId": "u-24",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "After segment"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-25",
+                  "type": "agentMessage",
+                  "text": "Segment answer"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-22",
+              "status": "completed",
+              "startedAt": 1767323067,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-22",
+                  "type": "userMessage",
+                  "clientId": "u-22",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kept head"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-23",
+                  "type": "agentMessage",
+                  "text": "Kept tail"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "preserved-messages",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:32.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Pm one\"},\"uuid\":\"u-26\"}\n{\"parentUuid\":\"u-26\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:33.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Pm two\"}]},\"uuid\":\"u-27\"}\n{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:34.000Z\",\"type\":\"system\",\"subtype\":\"compact_boundary\",\"uuid\":\"p-anchor\",\"compactMetadata\":{\"preservedMessages\":{\"uuids\":[\"u-26\",\"u-27\"],\"anchorUuid\":\"p-anchor\"}}}\n{\"parentUuid\":\"p-anchor\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:35.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Pm next\"},\"uuid\":\"u-28\"}\n{\"parentUuid\":\"u-28\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:36.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Pm answer\"}]},\"uuid\":\"u-29\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-28",
+              "status": "completed",
+              "startedAt": 1767323075,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-28",
+                  "type": "userMessage",
+                  "clientId": "u-28",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pm next"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-29",
+                  "type": "agentMessage",
+                  "text": "Pm answer"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-26",
+              "status": "completed",
+              "startedAt": 1767323072,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-26",
+                  "type": "userMessage",
+                  "clientId": "u-26",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pm one"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-27",
+                  "type": "agentMessage",
+                  "text": "Pm two"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "branches",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:37.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Branch root\"},\"uuid\":\"u-30\"}\n{\"parentUuid\":\"u-30\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:38.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Branch A\"}]},\"uuid\":\"u-31\"}\n{\"parentUuid\":\"u-30\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:39.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Branch B\"}]},\"uuid\":\"u-32\"}\n{\"parentUuid\":\"u-32\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:40.000Z\",\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"side\"}]},\"uuid\":\"u-33\"}\n{\"parentUuid\":\"u-33\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:41.000Z\",\"type\":\"user\",\"isMeta\":true,\"message\":{\"role\":\"user\",\"content\":\"meta text\"},\"uuid\":\"u-34\"}\n{\"parentUuid\":\"u-34\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:42.000Z\",\"type\":\"assistant\",\"teamName\":\"t\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"team\"}]},\"uuid\":\"u-35\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-30",
+              "status": "completed",
+              "startedAt": 1767323077,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-30",
+                  "type": "userMessage",
+                  "clientId": "u-30",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Branch root"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-31",
+                  "type": "agentMessage",
+                  "text": "Branch A"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "markers",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:43.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Real start\"},\"uuid\":\"u-36\"}\n{\"parentUuid\":\"u-36\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:44.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Working\"}]},\"uuid\":\"u-37\"}\n{\"parentUuid\":\"u-37\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:45.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"[Request interrupted by user]\"},\"uuid\":\"u-38\"}\n{\"parentUuid\":\"u-38\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:46.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<command-name>/clear</command-name>\"},\"uuid\":\"u-39\"}\n{\"parentUuid\":\"u-39\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:47.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"<synthetic>\",\"content\":[{\"type\":\"text\",\"text\":\"No response requested.\"}]},\"uuid\":\"u-40\"}\n{\"parentUuid\":\"u-40\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:48.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<task-notification><task-id>job-7</task-id><status>completed</status></task-notification>\"},\"origin\":{\"kind\":\"task-notification\",\"runId\":\"run-9\"},\"uuid\":\"u-41\"}\n{\"parentUuid\":\"u-41\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:49.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Task done\"}]},\"uuid\":\"u-42\"}\n{\"parentUuid\":\"u-42\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:50.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<codebot_turn_style>\\nbe brief\\n</codebot_turn_style>\"},{\"type\":\"text\",\"text\":\"Visible part\"}]},\"uuid\":\"u-43\"}\n{\"parentUuid\":\"u-43\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:51.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]},\"uuid\":\"u-44\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-43",
+              "status": "completed",
+              "startedAt": 1767323090,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-43",
+                  "type": "userMessage",
+                  "clientId": "u-43",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Visible part"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-44",
+                  "type": "agentMessage",
+                  "text": "Done."
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-41",
+              "liveTurnId": "2e74ee80-6943-80a5-b18f-0fb0980109d4",
+              "status": "completed",
+              "startedAt": 1767323088,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-42",
+                  "type": "agentMessage",
+                  "text": "Task done"
+                }
+              ],
+              "complete": true
+            },
+            {
+              "turnId": "u-39",
+              "status": "completed",
+              "startedAt": 1767323086,
+              "itemOffset": 0,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-36",
+              "status": "completed",
+              "startedAt": 1767323083,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-36",
+                  "type": "userMessage",
+                  "clientId": "u-36",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Real start"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-37",
+                  "type": "agentMessage",
+                  "text": "Working"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "none",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-43",
+              "status": "completed",
+              "startedAt": 1767323090,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-41",
+              "status": "completed",
+              "startedAt": 1767323088,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-39",
+              "status": "completed",
+              "startedAt": 1767323086,
+              "items": [],
+              "complete": true
+            },
+            {
+              "turnId": "u-36",
+              "status": "completed",
+              "startedAt": 1767323083,
+              "items": [],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "many-items",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:52.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Many tools\"},\"uuid\":\"u-45\"}\n{\"parentUuid\":\"u-45\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:53.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc0\",\"name\":\"mcp__codebot__tool_call\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-46\"}\n{\"parentUuid\":\"u-46\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:54.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc0\",\"content\":[{\"type\":\"text\",\"text\":\"out 0\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-47\"}\n{\"parentUuid\":\"u-47\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:55.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc1\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-48\"}\n{\"parentUuid\":\"u-48\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:56.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc1\",\"content\":[{\"type\":\"text\",\"text\":\"out 1\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-49\"}\n{\"parentUuid\":\"u-49\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:57.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc2\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-50\"}\n{\"parentUuid\":\"u-50\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:58.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc2\",\"content\":[{\"type\":\"text\",\"text\":\"out 2\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-51\"}\n{\"parentUuid\":\"u-51\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:04:59.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc3\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-52\"}\n{\"parentUuid\":\"u-52\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:00.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc3\",\"content\":[{\"type\":\"text\",\"text\":\"out 3\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-53\"}\n{\"parentUuid\":\"u-53\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:01.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc4\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-54\"}\n{\"parentUuid\":\"u-54\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:02.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc4\",\"content\":[{\"type\":\"text\",\"text\":\"out 4\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-55\"}\n{\"parentUuid\":\"u-55\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:03.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc5\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-56\"}\n{\"parentUuid\":\"u-56\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:04.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc5\",\"content\":[{\"type\":\"text\",\"text\":\"out 5\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-57\"}\n{\"parentUuid\":\"u-57\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:05.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc6\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-58\"}\n{\"parentUuid\":\"u-58\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:06.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc6\",\"content\":[{\"type\":\"text\",\"text\":\"out 6\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-59\"}\n{\"parentUuid\":\"u-59\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:07.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc7\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-60\"}\n{\"parentUuid\":\"u-60\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:08.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc7\",\"content\":[{\"type\":\"text\",\"text\":\"out 7\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-61\"}\n{\"parentUuid\":\"u-61\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:09.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc8\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-62\"}\n{\"parentUuid\":\"u-62\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:10.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc8\",\"content\":[{\"type\":\"text\",\"text\":\"out 8\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-63\"}\n{\"parentUuid\":\"u-63\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:11.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc9\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-64\"}\n{\"parentUuid\":\"u-64\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:12.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc9\",\"content\":[{\"type\":\"text\",\"text\":\"out 9\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-65\"}\n{\"parentUuid\":\"u-65\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:13.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc10\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-66\"}\n{\"parentUuid\":\"u-66\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:14.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc10\",\"content\":[{\"type\":\"text\",\"text\":\"out 10\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-67\"}\n{\"parentUuid\":\"u-67\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:15.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc11\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-68\"}\n{\"parentUuid\":\"u-68\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:16.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc11\",\"content\":[{\"type\":\"text\",\"text\":\"out 11\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-69\"}\n{\"parentUuid\":\"u-69\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:17.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc12\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-70\"}\n{\"parentUuid\":\"u-70\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:18.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc12\",\"content\":[{\"type\":\"text\",\"text\":\"out 12\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-71\"}\n{\"parentUuid\":\"u-71\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:19.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc13\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-72\"}\n{\"parentUuid\":\"u-72\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:20.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc13\",\"content\":[{\"type\":\"text\",\"text\":\"out 13\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-73\"}\n{\"parentUuid\":\"u-73\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:21.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc14\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-74\"}\n{\"parentUuid\":\"u-74\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:22.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc14\",\"content\":[{\"type\":\"text\",\"text\":\"out 14\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-75\"}\n{\"parentUuid\":\"u-75\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:23.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc15\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-76\"}\n{\"parentUuid\":\"u-76\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:24.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc15\",\"content\":[{\"type\":\"text\",\"text\":\"out 15\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-77\"}\n{\"parentUuid\":\"u-77\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:25.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc16\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-78\"}\n{\"parentUuid\":\"u-78\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:26.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc16\",\"content\":[{\"type\":\"text\",\"text\":\"out 16\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-79\"}\n{\"parentUuid\":\"u-79\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:27.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc17\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-80\"}\n{\"parentUuid\":\"u-80\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:28.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc17\",\"content\":[{\"type\":\"text\",\"text\":\"out 17\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-81\"}\n{\"parentUuid\":\"u-81\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:29.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc18\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-82\"}\n{\"parentUuid\":\"u-82\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:30.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc18\",\"content\":[{\"type\":\"text\",\"text\":\"out 18\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-83\"}\n{\"parentUuid\":\"u-83\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:31.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc19\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-84\"}\n{\"parentUuid\":\"u-84\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:32.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc19\",\"content\":[{\"type\":\"text\",\"text\":\"out 19\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-85\"}\n{\"parentUuid\":\"u-85\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:33.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc20\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-86\"}\n{\"parentUuid\":\"u-86\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:34.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc20\",\"content\":[{\"type\":\"text\",\"text\":\"out 20\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-87\"}\n{\"parentUuid\":\"u-87\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:35.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc21\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-88\"}\n{\"parentUuid\":\"u-88\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:36.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc21\",\"content\":[{\"type\":\"text\",\"text\":\"out 21\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-89\"}\n{\"parentUuid\":\"u-89\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:37.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc22\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-90\"}\n{\"parentUuid\":\"u-90\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:38.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc22\",\"content\":[{\"type\":\"text\",\"text\":\"out 22\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-91\"}\n{\"parentUuid\":\"u-91\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:39.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc23\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-92\"}\n{\"parentUuid\":\"u-92\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:40.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc23\",\"content\":[{\"type\":\"text\",\"text\":\"out 23\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-93\"}\n{\"parentUuid\":\"u-93\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:41.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc24\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-94\"}\n{\"parentUuid\":\"u-94\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:42.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc24\",\"content\":[{\"type\":\"text\",\"text\":\"out 24\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-95\"}\n{\"parentUuid\":\"u-95\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:43.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc25\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-96\"}\n{\"parentUuid\":\"u-96\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:44.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc25\",\"content\":[{\"type\":\"text\",\"text\":\"out 25\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-97\"}\n{\"parentUuid\":\"u-97\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:45.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc26\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-98\"}\n{\"parentUuid\":\"u-98\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:46.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc26\",\"content\":[{\"type\":\"text\",\"text\":\"out 26\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-99\"}\n{\"parentUuid\":\"u-99\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:47.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc27\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-100\"}\n{\"parentUuid\":\"u-100\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:48.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc27\",\"content\":[{\"type\":\"text\",\"text\":\"out 27\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-101\"}\n{\"parentUuid\":\"u-101\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:49.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc28\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-102\"}\n{\"parentUuid\":\"u-102\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:50.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc28\",\"content\":[{\"type\":\"text\",\"text\":\"out 28\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-103\"}\n{\"parentUuid\":\"u-103\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:51.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc29\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-104\"}\n{\"parentUuid\":\"u-104\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:52.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc29\",\"content\":[{\"type\":\"text\",\"text\":\"out 29\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-105\"}\n{\"parentUuid\":\"u-105\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:53.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc30\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-106\"}\n{\"parentUuid\":\"u-106\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:54.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc30\",\"content\":[{\"type\":\"text\",\"text\":\"out 30\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-107\"}\n{\"parentUuid\":\"u-107\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:55.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc31\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-108\"}\n{\"parentUuid\":\"u-108\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:56.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc31\",\"content\":[{\"type\":\"text\",\"text\":\"out 31\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-109\"}\n{\"parentUuid\":\"u-109\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:57.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc32\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-110\"}\n{\"parentUuid\":\"u-110\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:58.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc32\",\"content\":[{\"type\":\"text\",\"text\":\"out 32\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-111\"}\n{\"parentUuid\":\"u-111\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:05:59.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc33\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-112\"}\n{\"parentUuid\":\"u-112\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:00.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc33\",\"content\":[{\"type\":\"text\",\"text\":\"out 33\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-113\"}\n{\"parentUuid\":\"u-113\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:01.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc34\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-114\"}\n{\"parentUuid\":\"u-114\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:02.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc34\",\"content\":[{\"type\":\"text\",\"text\":\"out 34\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-115\"}\n{\"parentUuid\":\"u-115\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:03.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc35\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-116\"}\n{\"parentUuid\":\"u-116\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:04.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc35\",\"content\":[{\"type\":\"text\",\"text\":\"out 35\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-117\"}\n{\"parentUuid\":\"u-117\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:05.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc36\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-118\"}\n{\"parentUuid\":\"u-118\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:06.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc36\",\"content\":[{\"type\":\"text\",\"text\":\"out 36\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-119\"}\n{\"parentUuid\":\"u-119\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:07.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc37\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-120\"}\n{\"parentUuid\":\"u-120\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:08.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc37\",\"content\":[{\"type\":\"text\",\"text\":\"out 37\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-121\"}\n{\"parentUuid\":\"u-121\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:09.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc38\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-122\"}\n{\"parentUuid\":\"u-122\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:10.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc38\",\"content\":[{\"type\":\"text\",\"text\":\"out 38\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-123\"}\n{\"parentUuid\":\"u-123\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:11.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc39\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-124\"}\n{\"parentUuid\":\"u-124\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:12.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc39\",\"content\":[{\"type\":\"text\",\"text\":\"out 39\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-125\"}\n{\"parentUuid\":\"u-125\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:13.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc40\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-126\"}\n{\"parentUuid\":\"u-126\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:14.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc40\",\"content\":[{\"type\":\"text\",\"text\":\"out 40\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-127\"}\n{\"parentUuid\":\"u-127\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:15.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc41\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-128\"}\n{\"parentUuid\":\"u-128\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:16.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc41\",\"content\":[{\"type\":\"text\",\"text\":\"out 41\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-129\"}\n{\"parentUuid\":\"u-129\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:17.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc42\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-130\"}\n{\"parentUuid\":\"u-130\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:18.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc42\",\"content\":[{\"type\":\"text\",\"text\":\"out 42\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-131\"}\n{\"parentUuid\":\"u-131\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:19.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc43\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-132\"}\n{\"parentUuid\":\"u-132\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:20.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc43\",\"content\":[{\"type\":\"text\",\"text\":\"out 43\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-133\"}\n{\"parentUuid\":\"u-133\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:21.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc44\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-134\"}\n{\"parentUuid\":\"u-134\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:22.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc44\",\"content\":[{\"type\":\"text\",\"text\":\"out 44\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-135\"}\n{\"parentUuid\":\"u-135\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:23.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc45\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-136\"}\n{\"parentUuid\":\"u-136\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:24.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc45\",\"content\":[{\"type\":\"text\",\"text\":\"out 45\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-137\"}\n{\"parentUuid\":\"u-137\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:25.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc46\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-138\"}\n{\"parentUuid\":\"u-138\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:26.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc46\",\"content\":[{\"type\":\"text\",\"text\":\"out 46\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-139\"}\n{\"parentUuid\":\"u-139\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:27.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc47\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-140\"}\n{\"parentUuid\":\"u-140\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:28.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc47\",\"content\":[{\"type\":\"text\",\"text\":\"out 47\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-141\"}\n{\"parentUuid\":\"u-141\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:29.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc48\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-142\"}\n{\"parentUuid\":\"u-142\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:30.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc48\",\"content\":[{\"type\":\"text\",\"text\":\"out 48\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-143\"}\n{\"parentUuid\":\"u-143\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:31.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc49\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-144\"}\n{\"parentUuid\":\"u-144\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:32.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc49\",\"content\":[{\"type\":\"text\",\"text\":\"out 49\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-145\"}\n{\"parentUuid\":\"u-145\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:33.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc50\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-146\"}\n{\"parentUuid\":\"u-146\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:34.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc50\",\"content\":[{\"type\":\"text\",\"text\":\"out 50\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-147\"}\n{\"parentUuid\":\"u-147\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:35.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc51\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-148\"}\n{\"parentUuid\":\"u-148\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:36.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc51\",\"content\":[{\"type\":\"text\",\"text\":\"out 51\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-149\"}\n{\"parentUuid\":\"u-149\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:37.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc52\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-150\"}\n{\"parentUuid\":\"u-150\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:38.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc52\",\"content\":[{\"type\":\"text\",\"text\":\"out 52\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-151\"}\n{\"parentUuid\":\"u-151\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:39.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc53\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-152\"}\n{\"parentUuid\":\"u-152\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:40.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc53\",\"content\":[{\"type\":\"text\",\"text\":\"out 53\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-153\"}\n{\"parentUuid\":\"u-153\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:41.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc54\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-154\"}\n{\"parentUuid\":\"u-154\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:42.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc54\",\"content\":[{\"type\":\"text\",\"text\":\"out 54\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-155\"}\n{\"parentUuid\":\"u-155\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:43.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc55\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-156\"}\n{\"parentUuid\":\"u-156\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:44.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc55\",\"content\":[{\"type\":\"text\",\"text\":\"out 55\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-157\"}\n{\"parentUuid\":\"u-157\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:45.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc56\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-158\"}\n{\"parentUuid\":\"u-158\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:46.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc56\",\"content\":[{\"type\":\"text\",\"text\":\"out 56\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-159\"}\n{\"parentUuid\":\"u-159\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:47.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc57\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-160\"}\n{\"parentUuid\":\"u-160\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:48.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc57\",\"content\":[{\"type\":\"text\",\"text\":\"out 57\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-161\"}\n{\"parentUuid\":\"u-161\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:49.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc58\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-162\"}\n{\"parentUuid\":\"u-162\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:50.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc58\",\"content\":[{\"type\":\"text\",\"text\":\"out 58\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-163\"}\n{\"parentUuid\":\"u-163\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:51.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tc59\",\"name\":\"Bash\",\"input\":{\"name\":\"codebot.channel_history\"}}]},\"uuid\":\"u-164\"}\n{\"parentUuid\":\"u-164\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:52.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tc59\",\"content\":[{\"type\":\"text\",\"text\":\"out 59\"},{\"type\":\"image\"}]}]},\"uuid\":\"u-165\"}\n{\"parentUuid\":\"u-165\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:53.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"All done\"}]},\"uuid\":\"u-166\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-45",
+              "status": "completed",
+              "startedAt": 1767323092,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-45",
+                  "type": "userMessage",
+                  "clientId": "u-45",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Many tools"
+                    }
+                  ]
+                },
+                {
+                  "id": "tc0",
+                  "type": "toolCall",
+                  "name": "mcp__codebot__channel_history",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc0",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 0"
+                },
+                {
+                  "id": "tc1",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc1",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 1"
+                },
+                {
+                  "id": "tc2",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc2",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 2"
+                },
+                {
+                  "id": "tc3",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc3",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 3"
+                },
+                {
+                  "id": "tc4",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc4",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 4"
+                },
+                {
+                  "id": "tc5",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc5",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 5"
+                },
+                {
+                  "id": "tc6",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc6",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 6"
+                },
+                {
+                  "id": "tc7",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc7",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 7"
+                },
+                {
+                  "id": "tc8",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc8",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 8"
+                },
+                {
+                  "id": "tc9",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc9",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 9"
+                },
+                {
+                  "id": "tc10",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc10",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 10"
+                },
+                {
+                  "id": "tc11",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc11",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 11"
+                },
+                {
+                  "id": "tc12",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc12",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 12"
+                },
+                {
+                  "id": "tc13",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc13",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 13"
+                },
+                {
+                  "id": "tc14",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc14",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 14"
+                },
+                {
+                  "id": "tc15",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc15",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 15"
+                },
+                {
+                  "id": "tc16",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc16",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 16"
+                },
+                {
+                  "id": "tc17",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc17",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 17"
+                },
+                {
+                  "id": "tc18",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc18",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 18"
+                },
+                {
+                  "id": "tc19",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc19",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 19"
+                },
+                {
+                  "id": "tc20",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc20",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 20"
+                },
+                {
+                  "id": "tc21",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc21",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 21"
+                },
+                {
+                  "id": "tc22",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc22",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 22"
+                },
+                {
+                  "id": "tc23",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc23",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 23"
+                },
+                {
+                  "id": "tc24",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                }
+              ],
+              "complete": false
+            },
+            {
+              "turnId": "u-45",
+              "status": "completed",
+              "startedAt": 1767323092,
+              "itemOffset": 50,
+              "items": [
+                {
+                  "id": "tc24",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 24"
+                },
+                {
+                  "id": "tc25",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc25",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 25"
+                },
+                {
+                  "id": "tc26",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc26",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 26"
+                },
+                {
+                  "id": "tc27",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc27",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 27"
+                },
+                {
+                  "id": "tc28",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc28",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 28"
+                },
+                {
+                  "id": "tc29",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc29",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 29"
+                },
+                {
+                  "id": "tc30",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc30",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 30"
+                },
+                {
+                  "id": "tc31",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc31",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 31"
+                },
+                {
+                  "id": "tc32",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc32",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 32"
+                },
+                {
+                  "id": "tc33",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc33",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 33"
+                },
+                {
+                  "id": "tc34",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc34",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 34"
+                },
+                {
+                  "id": "tc35",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc35",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 35"
+                },
+                {
+                  "id": "tc36",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc36",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 36"
+                },
+                {
+                  "id": "tc37",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc37",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 37"
+                },
+                {
+                  "id": "tc38",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc38",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 38"
+                },
+                {
+                  "id": "tc39",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc39",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 39"
+                },
+                {
+                  "id": "tc40",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc40",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 40"
+                },
+                {
+                  "id": "tc41",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc41",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 41"
+                },
+                {
+                  "id": "tc42",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc42",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 42"
+                },
+                {
+                  "id": "tc43",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc43",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 43"
+                },
+                {
+                  "id": "tc44",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc44",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 44"
+                },
+                {
+                  "id": "tc45",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc45",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 45"
+                },
+                {
+                  "id": "tc46",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc46",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 46"
+                },
+                {
+                  "id": "tc47",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc47",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 47"
+                },
+                {
+                  "id": "tc48",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc48",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 48"
+                },
+                {
+                  "id": "tc49",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                }
+              ],
+              "complete": false
+            },
+            {
+              "turnId": "u-45",
+              "status": "completed",
+              "startedAt": 1767323092,
+              "itemOffset": 100,
+              "items": [
+                {
+                  "id": "tc49",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 49"
+                },
+                {
+                  "id": "tc50",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc50",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 50"
+                },
+                {
+                  "id": "tc51",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc51",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 51"
+                },
+                {
+                  "id": "tc52",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc52",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 52"
+                },
+                {
+                  "id": "tc53",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc53",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 53"
+                },
+                {
+                  "id": "tc54",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc54",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 54"
+                },
+                {
+                  "id": "tc55",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc55",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 55"
+                },
+                {
+                  "id": "tc56",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc56",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 56"
+                },
+                {
+                  "id": "tc57",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc57",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 57"
+                },
+                {
+                  "id": "tc58",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc58",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 58"
+                },
+                {
+                  "id": "tc59",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc59",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 59"
+                },
+                {
+                  "id": "u-166",
+                  "type": "agentMessage",
+                  "text": "All done"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "full",
+            "stopAfter": 1,
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-45",
+              "status": "completed",
+              "startedAt": 1767323092,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-45",
+                  "type": "userMessage",
+                  "clientId": "u-45",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Many tools"
+                    }
+                  ]
+                },
+                {
+                  "id": "tc0",
+                  "type": "toolCall",
+                  "name": "mcp__codebot__channel_history",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc0",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 0"
+                },
+                {
+                  "id": "tc1",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc1",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 1"
+                },
+                {
+                  "id": "tc2",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc2",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 2"
+                },
+                {
+                  "id": "tc3",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc3",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 3"
+                },
+                {
+                  "id": "tc4",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc4",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 4"
+                },
+                {
+                  "id": "tc5",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc5",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 5"
+                },
+                {
+                  "id": "tc6",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc6",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 6"
+                },
+                {
+                  "id": "tc7",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc7",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 7"
+                },
+                {
+                  "id": "tc8",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc8",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 8"
+                },
+                {
+                  "id": "tc9",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc9",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 9"
+                },
+                {
+                  "id": "tc10",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc10",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 10"
+                },
+                {
+                  "id": "tc11",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc11",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 11"
+                },
+                {
+                  "id": "tc12",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc12",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 12"
+                },
+                {
+                  "id": "tc13",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc13",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 13"
+                },
+                {
+                  "id": "tc14",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc14",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 14"
+                },
+                {
+                  "id": "tc15",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc15",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 15"
+                },
+                {
+                  "id": "tc16",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc16",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 16"
+                },
+                {
+                  "id": "tc17",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc17",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 17"
+                },
+                {
+                  "id": "tc18",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc18",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 18"
+                },
+                {
+                  "id": "tc19",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc19",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 19"
+                },
+                {
+                  "id": "tc20",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc20",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 20"
+                },
+                {
+                  "id": "tc21",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc21",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 21"
+                },
+                {
+                  "id": "tc22",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc22",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 22"
+                },
+                {
+                  "id": "tc23",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                },
+                {
+                  "id": "tc23",
+                  "type": "toolCall",
+                  "status": "completed",
+                  "text": "out 23"
+                },
+                {
+                  "id": "tc24",
+                  "type": "toolCall",
+                  "name": "Bash",
+                  "status": "in_progress"
+                }
+              ],
+              "complete": false
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "crlf",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:54.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Windows line\"},\"uuid\":\"u-167\"}\r\n{\"parentUuid\":\"u-167\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:55.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"CRLF answer\"}]},\"uuid\":\"u-168\"}\r\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-167",
+              "status": "completed",
+              "startedAt": 1767323214,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-167",
+                  "type": "userMessage",
+                  "clientId": "u-167",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Windows line"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-168",
+                  "type": "agentMessage",
+                  "text": "CRLF answer"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "rewrite",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:56.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Before rewrite\"},\"uuid\":\"u-169\"}\n{\"parentUuid\":\"u-169\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:57.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Old\"}]},\"uuid\":\"u-170\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-169",
+              "status": "completed",
+              "startedAt": 1767323216,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-169",
+                  "type": "userMessage",
+                  "clientId": "u-169",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Before rewrite"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-170",
+                  "type": "agentMessage",
+                  "text": "Old"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:58.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"New file\"},\"uuid\":\"u-171\"}\n{\"parentUuid\":\"u-171\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:06:59.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"New\"}]},\"uuid\":\"u-172\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-171",
+              "status": "completed",
+              "startedAt": 1767323218,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-171",
+                  "type": "userMessage",
+                  "clientId": "u-171",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "New file"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-172",
+                  "type": "agentMessage",
+                  "text": "New"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "remove": true
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "other-project",
+      "project": "-elsewhere",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:00.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Found elsewhere\"},\"uuid\":\"u-173\"}\n{\"parentUuid\":\"u-173\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:01.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Yes\"}]},\"uuid\":\"u-174\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-173",
+              "status": "completed",
+              "startedAt": 1767323220,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-173",
+                  "type": "userMessage",
+                  "clientId": "u-173",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Found elsewhere"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-174",
+                  "type": "agentMessage",
+                  "text": "Yes"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": null
+          },
+          "fragments": [
+            {
+              "turnId": "u-173",
+              "status": "completed",
+              "startedAt": 1767323220,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-173",
+                  "type": "userMessage",
+                  "clientId": "u-173",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Found elsewhere"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-174",
+                  "type": "agentMessage",
+                  "text": "Yes"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "junk-lines",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "not json\n{\"type\":\"user\"}\n{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:02.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Valid\"},\"uuid\":\"u-175\"}\n{\"uuid\":\"x\",\"type\":\"other\"}\n\n{\"parentUuid\":\"u-175\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:03.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"Fine\"}]},\"uuid\":\"u-176\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-175",
+              "status": "completed",
+              "startedAt": 1767323222,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-175",
+                  "type": "userMessage",
+                  "clientId": "u-175",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Valid"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-176",
+                  "type": "agentMessage",
+                  "text": "Fine"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "duplicate-uuid",
+      "project": "-work-proj",
+      "steps": [
+        {
+          "write": "{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:04.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Dupe\"},\"uuid\":\"u-177\"}\n{\"parentUuid\":\"u-177\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:05.000Z\",\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"claude\",\"content\":[{\"type\":\"text\",\"text\":\"First\"}]},\"uuid\":\"u-178\"}\n{\"parentUuid\":null,\"sessionId\":\"s1\",\"timestamp\":\"2026-01-02T03:07:04.000Z\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Dupe\"},\"uuid\":\"u-177\"}\n"
+        },
+        {
+          "read": {
+            "items": "full",
+            "cwd": "/work/proj"
+          },
+          "fragments": [
+            {
+              "turnId": "u-177",
+              "status": "completed",
+              "startedAt": 1767323224,
+              "itemOffset": 0,
+              "items": [
+                {
+                  "id": "u-177",
+                  "type": "userMessage",
+                  "clientId": "u-177",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Dupe"
+                    }
+                  ]
+                },
+                {
+                  "id": "u-178",
+                  "type": "agentMessage",
+                  "text": "First"
+                }
+              ],
+              "complete": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}
