@@ -107,7 +107,7 @@ impl AcpFacade {
     }
 
     pub(super) fn abandon_turn(&self, session: &str, held: &Arc<Mutex<Thread>>, serial: u64, status: &str, error: Option<String>, cause: Option<&'static str>) {
-        if !self.is_current(session, held) {
+        if !self.is_live(session, held) {
             return;
         }
         let reopens = self.supports_session_resume() || self.loads_sessions();
@@ -128,7 +128,7 @@ impl AcpFacade {
             Self::note_turn_end(&mut guard, &notes);
             self.with_history(guard.started_at, &mapper, notes)
         };
-        self.emit_thread(session, notes);
+        self.emit_turn_end(session, Some(held), notes);
         if self.is_current(session, held) {
             self.mark_idle(session);
         }
@@ -222,8 +222,10 @@ impl AcpFacade {
             Self::note_turn_end(&mut guard, &notes);
             self.with_history(guard.started_at, &mapper, notes)
         };
-        self.emit_thread(session, failed);
-        self.mark_idle(session);
+        self.emit_turn_end(session, Some(held), failed);
+        if self.is_current(session, held) {
+            self.mark_idle(session);
+        }
         None
     }
 

@@ -109,6 +109,20 @@ impl Run {
         }
     }
 
+    /// Wait until the events seen so far pass `test`.
+    async fn until(&mut self, test: impl Fn(&[Value]) -> bool) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            self.drain();
+            if test(&self.seen) {
+                return;
+            }
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            let event = tokio::time::timeout(left, self.events.recv()).await.expect("timed out waiting for events").expect("event stream closed");
+            self.take(&event);
+        }
+    }
+
     fn completed(event: &Value) -> bool {
         event["event"] == "notification" && event["method"] == "turn/completed"
     }
@@ -117,10 +131,12 @@ impl Run {
 fn normalize(value: &Value) -> Value {
     let uuid = Regex::new(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
     let millis = Regex::new(r"\d+ ms").unwrap();
+    let time = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap();
     let fixtures = format!("{}/tests/fixtures/img", env!("CARGO_MANIFEST_DIR"));
     let text = value.to_string().replace(&fixtures, "/FIX/img");
     let text = uuid.replace_all(&text, "<uuid>");
     let text = millis.replace_all(&text, "N ms");
+    let text = time.replace_all(&text, "<time>");
     serde_json::from_str(&text).unwrap()
 }
 
@@ -824,3 +840,49 @@ async fn a_restart_notice_flavor_tells_the_model_about_the_idle_stop_once() {
     run.call("codebot/releaseThread", json!({"threadId": thread})).await;
     finish("idle-reload-note", run, agent).await;
 }
+
+async fn kimi_turns(name: &str, texts: &[&str]) {
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, options()).await;
+    let thread = start(&mut run, json!({})).await;
+    for (index, text) in texts.iter().enumerate() {
+        turn(&mut run, &thread, json!({}), text).await;
+        run.done(index + 1).await;
+    }
+    finish(name, run, agent).await;
+}
+
+#[tokio::test]
+async fn kimi_subagent_cards_match_ts() {
+    kimi_turns("kimi-subagents", &["delegate", "fail", "open", "background", "content", "ended", "text"]).await;
+}
+
+#[tokio::test]
+async fn kimi_subagent_cards_are_clamped_like_ts() {
+    kimi_turns("kimi-subagents-many", &["many"]).await;
+}
+
+#[tokio::test]
+async fn kimi_subagents_stop_when_the_thread_is_released() {
+    let name = "kimi-subagent-release";
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, options()).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "hold").await;
+    let updates = |seen: &[Value]| seen.iter().filter(|e| e["method"] == "turn/subagents/updated").count();
+    run.until(|seen| updates(seen) >= 1).await;
+    run.call("codebot/releaseThread", json!({"threadId": thread})).await;
+    run.until(|seen| updates(seen) >= 2).await;
+    run.facade.stop().await;
+    finish(name, run, agent).await;
+}
+
+#[tokio::test]
+async fn kimi_subagents_and_the_turn_end_when_the_client_stops() {
+    let name = "kimi-subagent-stop";
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, options()).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "hold").await;
+    run.until(|seen| seen.iter().any(|e| e["method"] == "turn/subagents/updated")).await;
+    run.facade.stop().await;
+    finish(name, run, agent).await;
+}
+

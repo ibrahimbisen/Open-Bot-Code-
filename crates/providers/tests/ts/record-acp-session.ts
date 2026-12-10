@@ -1164,4 +1164,103 @@ await run({
     await Promise.all([c.request("thread/resume", open), c.request("thread/resume", open)]);
   },
 });
+
+// ---- Kimi subagent cards (`subagentTools: ["Agent"]`): start, change, end, fail, background, content input, release ----
+const agentCall = (id: string, input: Json, extra: Json = {}) => ({ sessionUpdate: "tool_call", toolCallId: id, title: "Agent", kind: "other", status: "in_progress", rawInput: input, ...extra });
+const agentUpdate = (id: string, fields: Json) => ({ sessionUpdate: "tool_call_update", toolCallId: id, ...fields });
+const explore = { description: "Look around", prompt: "List the files", subagent_type: "explorer" };
+const contentText = (text: string) => [{ type: "content", content: { type: "text", text } }];
+const kimiSubagentPrompts = {
+  delegate: {
+    updates: [
+      agentCall("a1", explore),
+      agentUpdate("a1", { status: "in_progress", rawInput: { ...explore, description: "Look around more", prompt: "List all files" } }),
+      agentUpdate("a1", { status: "completed", rawOutput: { output: "Found 3 files." } }),
+      chunk("Done."),
+    ],
+  },
+  fail: { updates: [agentCall("a2", { description: "Try", prompt: "p" }), agentUpdate("a2", { status: "failed", rawOutput: { error: "Boom." } }), chunk("It failed.")] },
+  open: { updates: [agentCall("a3", { description: "Still going", prompt: "p", agent: "coder" }), chunk("Answer while it runs.")] },
+  background: {
+    updates: [
+      agentCall("a4", { description: "Bg", prompt: "p", run_in_background: true }),
+      agentCall("a5", { description: "Fg", prompt: "p" }),
+      agentUpdate("a5", { status: "in_progress", rawInput: { description: "Fg", prompt: "p", background: true } }),
+      chunk("Background."),
+    ],
+  },
+  content: {
+    updates: [
+      { sessionUpdate: "tool_call", toolCallId: "a6", title: "Agent", kind: "other", status: "pending", content: contentText('{"title":"From content","task":"do it","role":"helper"}') },
+      agentUpdate("a6", { status: "completed", content: contentText("Report from content.") }),
+      chunk("Content."),
+    ],
+  },
+  ended: {
+    updates: [
+      agentUpdate("zz", { status: "completed", rawOutput: "x" }),
+      { sessionUpdate: "tool_call", toolCallId: "a7", title: "Agent", kind: "other", status: "completed", rawInput: explore, rawOutput: "already done" },
+      agentCall("a8", explore, { title: "Search" }),
+      chunk("Ended."),
+    ],
+  },
+  text: { updates: [agentCall("a9", { description: "Text out", prompt: "p" }), agentUpdate("a9", { status: "completed", rawOutput: "plain text result" }), chunk("Text.")] },
+  hold: { updates: [agentCall("h1", explore)], silent: true },
+  many: {
+    updates: [
+      ...Array.from({ length: 26 }, (_, i) => agentCall(`m${i}`, { description: `Task ${i}`, prompt: "p" })),
+      ...Array.from({ length: 26 }, (_, i) => agentUpdate(`m${i}`, { status: "completed", rawOutput: `r${i}` })),
+      chunk("Many."),
+    ],
+  },
+};
+await run({
+  name: "kimi-subagents",
+  flavor: KIMI_ACP_FLAVOR,
+  agent: { prompts: kimiSubagentPrompts },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    const names = ["delegate", "fail", "open", "background", "content", "ended", "text"];
+    for (const [index, name] of names.entries()) {
+      await turn(c, thread, {}, name);
+      await done(c, index + 1);
+    }
+  },
+});
+await run({
+  name: "kimi-subagents-many",
+  flavor: KIMI_ACP_FLAVOR,
+  agent: { prompts: kimiSubagentPrompts },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "many");
+    await done(c);
+  },
+});
+await run({
+  name: "kimi-subagent-release",
+  flavor: KIMI_ACP_FLAVOR,
+  agent: { capabilities: lifeCapabilities, prompts: kimiSubagentPrompts },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "hold");
+    await c.waitFor((e) => e.event === "notification" && e.method === "turn/subagents/updated");
+    await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
+    await c.waitFor(() => c.events.filter((e) => e.event === "notification" && e.method === "turn/subagents/updated").length >= 2);
+  },
+});
+await run({
+  name: "kimi-subagent-stop",
+  flavor: KIMI_ACP_FLAVOR,
+  agent: { capabilities: lifeCapabilities, prompts: kimiSubagentPrompts },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "hold");
+    await c.waitFor((e) => e.event === "notification" && e.method === "turn/subagents/updated");
+  },
+});
 process.exit(0);

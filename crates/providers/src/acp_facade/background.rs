@@ -83,6 +83,12 @@ impl AcpFacade {
         self.thread(session).is_some_and(|thread| Arc::ptr_eq(&thread, held))
     }
 
+    /// The thread is current, or the app closed it during the turn that still runs on it: the turn still ends
+    /// (`#completeTurn` checks the turn, not the thread list).
+    pub(super) fn is_live(&self, session: &str, held: &Arc<Mutex<Thread>>) -> bool {
+        self.is_current(session, held) || self.inner.detached.lock().unwrap().iter().any(|(_, thread)| Arc::ptr_eq(thread, held))
+    }
+
     pub(super) fn next_started_at(&self) -> f64 {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
         let mut last = self.inner.last_turn_started.lock().unwrap();

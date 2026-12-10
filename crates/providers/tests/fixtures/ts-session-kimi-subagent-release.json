@@ -1,0 +1,140 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/subagents/updated",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+    "subagents": [
+     {
+      "id": "h1",
+      "title": "Look around",
+      "agentType": "explorer",
+      "prompt": "List the files",
+      "status": "running",
+      "startedAt": "2026-12-10T08:28:01.588Z",
+      "endedAt": null,
+      "steps": [],
+      "error": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+    "item": {
+     "id": "h1",
+     "type": "toolCall",
+     "name": "Agent",
+     "toolKind": "other",
+     "status": "in_progress",
+     "arguments": {
+      "description": "Look around",
+      "prompt": "List the files",
+      "subagent_type": "explorer"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/subagents/updated",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+    "subagents": [
+     {
+      "id": "h1",
+      "title": "Look around",
+      "agentType": "explorer",
+      "prompt": "List the files",
+      "status": "stopped",
+      "startedAt": "2026-12-10T08:28:01.588Z",
+      "endedAt": "2026-12-10T08:28:01.592Z",
+      "steps": [],
+      "error": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+    "message": "Error: ACP connection closed",
+    "causeCode": "unknown"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "bbad5e5e-11ec-4972-bf1a-da801234cca7",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "codebot/releaseThread",
+   "params": {
+    "threadId": "s-2"
+   },
+   "ok": true,
+   "result": {}
+  }
+ ]
+}

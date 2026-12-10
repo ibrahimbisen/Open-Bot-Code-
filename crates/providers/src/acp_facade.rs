@@ -63,6 +63,8 @@ const SWEEP_REQUEST: Duration = Duration::from_millis(1_000);
 const SWEEP_CLEANUP: Duration = Duration::from_millis(1_000);
 const PROBE_START_RETRY: Duration = Duration::from_millis(1_000);
 const STEER_FIRST_UPDATE_WAIT: Duration = Duration::from_secs(10);
+/// `String(error)` of the error the ACP SDK fails open requests with when its connection closes.
+const ACP_CONNECTION_CLOSED: &str = "Error: ACP connection closed";
 
 /// Settings of one facade.
 #[derive(Debug, Clone)]
@@ -272,6 +274,9 @@ struct Inner {
     /// Efforts the agent reported per model id (`answeredEfforts`).
     answered_efforts: Mutex<HashMap<String, Reasoning>>,
     threads: Mutex<HashMap<String, Arc<Mutex<Thread>>>>,
+    /// Threads the app closed during a turn (`#threads.close` keeps the thread object): the turn still ends when its
+    /// prompt ends, or when the client stops.
+    detached: Mutex<Vec<(String, Arc<Mutex<Thread>>)>>,
     replays: Mutex<HashMap<String, Replay>>,
     contexts: Mutex<crate::acp_context::TurnContext>,
     redactor: crate::acp_context::Redactor,
@@ -366,6 +371,7 @@ impl AcpFacade {
             models: Mutex::new(Vec::new()),
             answered_efforts: Mutex::new(HashMap::new()),
             threads: Mutex::new(HashMap::new()),
+            detached: Mutex::new(Vec::new()),
             replays: Mutex::new(HashMap::new()),
             contexts: Mutex::new(crate::acp_context::TurnContext::new()),
             redactor: crate::acp_context::Redactor::new(),
@@ -426,12 +432,18 @@ impl AcpFacade {
     /// Events of one thread's turn: a failed turn or a compaction makes the instructions and the turn context
     /// go out again with the next prompt (`#compacted`, `#completeTurn`).
     fn emit_thread(&self, session: &str, notes: Vec<Notification>) {
+        let thread = self.thread(session);
+        self.emit_turn_end(session, thread.as_ref(), notes);
+    }
+
+    /// [`Self::emit_thread`] for the thread object of the turn, also one that the app closed during the turn.
+    fn emit_turn_end(&self, session: &str, held: Option<&Arc<Mutex<Thread>>>, notes: Vec<Notification>) {
         let again = notes.iter().any(|n| {
             n.method == "codebot/context-compaction"
                 || (n.method == "turn/completed" && n.params.pointer("/turn/status").and_then(Value::as_str) == Some("failed"))
         });
         if again {
-            if let Some(thread) = self.thread(session) {
+            if let Some(thread) = held {
                 thread.lock().unwrap().instructions.forget_sent();
             }
             self.inner.contexts.lock().unwrap().resend(session);
@@ -1014,9 +1026,34 @@ impl AcpFacade {
     /// End the agent process and forget the threads.
     pub async fn stop(&self) {
         *self.inner.private_session.lock().unwrap() = None;
+        self.fail_open_turns();
         self.forget_threads();
         self.inner.client.stop().await;
         self.forget_threads();
+    }
+
+    /// The connection closes under the running turns, also those of threads the app closed: each one ends with the
+    /// SDK's error for a closed connection (`Error: ACP connection closed`), or as interrupted when the app stopped
+    /// it, as the prompts of the TS client fail.
+    fn fail_open_turns(&self) {
+        let mut threads: Vec<(String, Arc<Mutex<Thread>>)> = self.inner.threads.lock().unwrap().iter().map(|(id, thread)| (id.clone(), thread.clone())).collect();
+        threads.extend(std::mem::take(&mut *self.inner.detached.lock().unwrap()));
+        for (session, thread) in threads {
+            let notes = {
+                let mut guard = thread.lock().unwrap();
+                if guard.mapper.as_ref().is_none_or(|mapper| mapper.is_completing()) {
+                    continue;
+                }
+                let Some(mut mapper) = guard.mapper.take() else { continue };
+                let notes = mapper.finish_failure(ACP_CONNECTION_CLOSED);
+                guard.config_options = mapper.config_options().to_vec();
+                guard.context_used = mapper.context_used();
+                guard.steer_replies.clear();
+                Self::note_turn_end(&mut guard, &notes);
+                self.with_history(guard.started_at, &mapper, notes)
+            };
+            self.emit_turn_end(&session, Some(&thread), notes);
+        }
     }
 
     fn forget_threads(&self) {
@@ -1026,6 +1063,7 @@ impl AcpFacade {
                 timer.abort();
             }
         }
+        self.inner.detached.lock().unwrap().clear();
         self.inner.released.lock().unwrap().clear();
         self.inner.pending.lock().unwrap().clear();
         *self.inner.initialization.lock().unwrap() = None;
@@ -1319,6 +1357,7 @@ impl AcpFacade {
         if let Some(thread) = &removed {
             self.note_idle_stop(thread_id, thread);
             self.stop_thread_subagents(thread_id);
+            self.detach_running_turn(thread_id, thread);
         }
         if removed.is_none() || !self.inner.client.is_running() {
             return;
@@ -1328,6 +1367,16 @@ impl AcpFacade {
             params.as_object_mut().unwrap().extend(extra.clone());
         }
         let _ = self.inner.client.request("session/close", params).await;
+    }
+
+    /// Keep the thread object of a running turn after the app closed the thread: the turn ends when its prompt ends.
+    /// Threads whose turns ended are dropped from the list here.
+    fn detach_running_turn(&self, thread_id: &str, thread: &Arc<Mutex<Thread>>) {
+        let mut detached = self.inner.detached.lock().unwrap();
+        detached.retain(|(_, held)| held.lock().unwrap().mapper.is_some());
+        if thread.lock().unwrap().mapper.is_some() {
+            detached.push((thread_id.to_string(), thread.clone()));
+        }
     }
 
     /// `releaseThread`: the app is done with the thread; its turn context and session go.
@@ -1695,7 +1744,7 @@ impl AcpFacade {
         }
         // Updates sent before the answer must be mapped first.
         self.settle().await;
-        if !self.is_current(&session, &thread) {
+        if !self.is_live(&session, &thread) {
             return;
         }
         let Some(retried) = self.retry_unstarted(&session, &thread, serial, result, &resend.prompt).await else { return };
@@ -1762,13 +1811,13 @@ impl AcpFacade {
             let notes = self.with_history(guard.started_at, &mapper, notes);
             (notes, mapper.sign_in_lost())
         };
-        self.emit_thread(&session, notes.0);
+        self.emit_turn_end(&session, Some(&thread), notes.0);
         if refused == Some(crate::kimi::Refusal::Lasting) {
             *self.inner.signed_in.lock().unwrap() = false;
             self.end_agent_process(self.inner.options.sign_in_message.clone());
         } else if notes.1 {
             self.end_agent_process(text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label));
-        } else {
+        } else if self.is_current(&session, &thread) {
             self.mark_idle(&session);
         }
     }
@@ -2039,7 +2088,7 @@ impl AcpFacade {
         tokio::spawn(async move {
             loop {
                 let limit = facade.stall_limit();
-                if !facade.is_current(&session, &thread) {
+                if !facade.is_live(&session, &thread) {
                     return;
                 }
                 let (silent, silence) = {
