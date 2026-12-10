@@ -37,11 +37,35 @@ pub const SELECT_ALL: &str = "Select All";
 pub const RENDERER_STOPPED_TITLE: &str = "OpenBot Code stopped working";
 pub const RENDERER_STOPPED_BODY: &str = "The window stopped several times. Your chats are saved, and your agents keep working.";
 pub const RENDERER_STOPPED_RELOAD: &str = "Reload";
+pub const RECOVERY_WINDOW_TITLE: &str = "OpenBot Code recovery";
+pub const RECOVERY_TITLE: &str = "OpenBot Code did not open";
+pub const RECOVERY_BODY_ONE: &str =
+    "OpenBot Code {version} stopped before it opened, {count} time in a row. Your local data was not reset or overwritten.";
+pub const RECOVERY_BODY_OTHER: &str =
+    "OpenBot Code {version} stopped before it opened, {count} times in a row. Your local data was not reset or overwritten.";
+pub const RECOVERY_HINT: &str =
+    "Try again, or install the last version that opened. To get help, export the diagnostics and send the file with your report.";
+pub const RECOVERY_HINT_LATEST: &str = "OpenBot Code found no earlier version that can open your data. Try again, or install the latest version. To get help, export the diagnostics and send the file with your report.";
+pub const RECOVERY_RETRY: &str = "Try again";
+pub const RECOVERY_PREVIOUS_VERSION: &str = "Download previous version";
+pub const RECOVERY_LATEST_VERSION: &str = "Download latest version";
+pub const RECOVERY_EXPORT_DIAGNOSTICS: &str = "Export diagnostics";
+pub const RECOVERY_OPEN_DATA_FOLDER: &str = "Open data folder";
+pub const RECOVERY_QUIT: &str = "Quit";
+pub const RECOVERY_DIAGNOSTICS_SAVED: &str = "The diagnostics file is saved.";
+pub const RECOVERY_ACTION_FAILED: &str = "OpenBot Code could not do this action.";
+pub const JSON_DOCUMENT_FILTER: &str = "JSON document";
 
 /// `menu.closeWorkingTitle` with `{count}` (English plural rules: one for 1, other for the rest).
 pub fn close_working_title(count: usize) -> String {
     let pattern = if count == 1 { CLOSE_WORKING_ONE } else { CLOSE_WORKING_OTHER };
     pattern.replace("{count}", &count.to_string())
+}
+
+/// `startup.recoveryBody` with `{version}` and `{count}` (English plural rules).
+pub fn recovery_body(version: &str, count: u64) -> String {
+    let pattern = if count == 1 { RECOVERY_BODY_ONE } else { RECOVERY_BODY_OTHER };
+    pattern.replace("{version}", version).replace("{count}", &count.to_string())
 }
 
 /// `remoteDesktop.host.trayControlledBy` with `{name}`.
@@ -103,6 +127,33 @@ mod tests {
         ] {
             assert!(window.contains(&format!("\"{key}\": {}", serde_json::to_string(value).unwrap())), "{key} changed in the catalog");
         }
+        let startup = catalog("startup.ts");
+        for (key, value) in [
+            ("startup.recoveryWindowTitle", RECOVERY_WINDOW_TITLE),
+            ("startup.recoveryTitle", RECOVERY_TITLE),
+            ("startup.recoveryHint", RECOVERY_HINT),
+            ("startup.recoveryHintLatest", RECOVERY_HINT_LATEST),
+            ("startup.recoveryRetry", RECOVERY_RETRY),
+            ("startup.recoveryPreviousVersion", RECOVERY_PREVIOUS_VERSION),
+            ("startup.recoveryLatestVersion", RECOVERY_LATEST_VERSION),
+            ("startup.recoveryExportDiagnostics", RECOVERY_EXPORT_DIAGNOSTICS),
+            ("startup.recoveryOpenDataFolder", RECOVERY_OPEN_DATA_FOLDER),
+            ("startup.recoveryQuit", RECOVERY_QUIT),
+            ("startup.recoveryDiagnosticsSaved", RECOVERY_DIAGNOSTICS_SAVED),
+            ("startup.recoveryActionFailed", RECOVERY_ACTION_FAILED),
+        ] {
+            let value = serde_json::to_string(value).unwrap();
+            assert!(
+                startup.contains(&format!("\"{key}\": {value}")) || startup.contains(&format!("\"{key}\":\n    {value}")),
+                "{key} changed in the catalog"
+            );
+        }
+        assert!(startup.contains(&format!(
+            "\"startup.recoveryBody\": {{\n    one: {},\n    other:\n      {},\n  }}",
+            serde_json::to_string(RECOVERY_BODY_ONE).unwrap(),
+            serde_json::to_string(RECOVERY_BODY_OTHER).unwrap()
+        )));
+        assert!(catalog("dialog.ts").contains(&format!("\"dialog.filter.jsonDocument\": {}", serde_json::to_string(JSON_DOCUMENT_FILTER).unwrap())));
         assert!(catalog("common.ts").contains(&format!("\"common.cancel\": {}", serde_json::to_string(CANCEL).unwrap())));
         let remote = catalog("remoteDesktop.ts");
         for (key, value) in [
@@ -120,5 +171,7 @@ mod tests {
         assert_eq!(close_working_title(0), "0 agents are still working");
         assert_eq!(close_working_title(3), "3 agents are still working");
         assert_eq!(remote_controlled_by("Ada"), "Ada controls this computer");
+        assert_eq!(recovery_body("1.0.0", 1), "OpenBot Code 1.0.0 stopped before it opened, 1 time in a row. Your local data was not reset or overwritten.");
+        assert!(recovery_body("1.0.0", 4).contains(", 4 times in a row."));
     }
 }

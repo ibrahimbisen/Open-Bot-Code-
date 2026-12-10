@@ -80,6 +80,49 @@ pub const RENDERER_METHODS: &[&str] = &[
     "app:set-external-link-preference",
     "app:get-appearance-preference",
     "app:set-appearance-preference",
+    // `crate::agent_groups::METHODS` (a test compares them).
+    "agent:get-memory-selection",
+    "agent:set-memory-inclusion",
+    "agent:list-memories",
+    "agent:create-memory",
+    "agent:update-memory",
+    "agent:delete-memory",
+    "agent:clear-memories",
+    "agent:channel-memories:list",
+    "agent:channel-memories:create",
+    "agent:channel-memories:update",
+    "agent:channel-memories:delete",
+    "agent:channel-memories:clear",
+    "shared:list-tables",
+    "shared:delete-table",
+    // `crate::prefs::METHODS` (a test compares them).
+    "agent:admin:get-host-settings",
+    "agent:admin:update-host-settings",
+    "agent:admin:get-backup-models",
+    "agent:admin:update-backup-models",
+    "agent:admin:get-new-chat",
+    "agent:admin:update-new-chat",
+    "agent:admin:get-plan-card",
+    "agent:admin:update-plan-card",
+    "agent:admin:get-builtin-memory",
+    "agent:admin:update-builtin-memory",
+    "agent:admin:get-fast-mode",
+    "agent:admin:update-fast-mode",
+    "agent:admin:get-agent-defaults",
+    "agent:admin:update-agent-defaults",
+    "agent:admin:set-agent-default-choice",
+    "agent:admin:get-browser-computer-sharing",
+    "agent:admin:set-browser-computer-sharing",
+    "agent:admin:get-settings",
+    "agent:admin:update-settings",
+    "agent:instructions:read",
+    "agent:instructions:save",
+    "agent:instructions:reveal",
+    "replies:get-rule",
+    "replies:set-rule",
+    "replies:get-working-style",
+    "replies:set-working-style",
+    "replies:read-turn-steps",
 ];
 
 /// Core events that are ALSO app IPC events of the renderer (`event<...>()("<channel>")` in
@@ -98,6 +141,11 @@ pub const RENDERER_EVENTS: &[&str] = &[
     "app:logo-color-preference",
     "app:interface-size-preference",
     "app:appearance-preference",
+    // `IPC_ENDPOINTS.agent.scopedEvent` (`ScopedAgentEvent`): the agent data channels (`crate::agent_groups`) send it
+    // after a change, and so does the agent host of the Tauri app for its own events.
+    "agent:event",
+    // `crate::prefs::EVENTS`: the approval preference after a change.
+    "app:approval-automation",
 ];
 
 /// True when the Tauri shell may pass the core event `event` to the renderer: only the names of [`RENDERER_EVENTS`].
@@ -345,6 +393,25 @@ mod tests {
         let allowed: Vec<&str> = RENDERER_METHODS.iter().copied().filter(|m| m.starts_with("app:")).collect();
         assert_eq!(allowed, crate::app_prefs::METHODS);
         for event in crate::app_prefs::EVENTS {
+            assert!(renderer_may_receive(event), "{event}");
+        }
+    }
+
+    #[test]
+    fn the_agent_data_channels_are_renderer_channels() {
+        let groups: Vec<&str> =
+            RENDERER_METHODS.iter().copied().filter(|m| crate::agent_groups::METHODS.contains(m)).collect();
+        assert_eq!(groups, crate::agent_groups::METHODS);
+        for event in crate::agent_groups::EVENTS {
+            assert!(renderer_may_receive(event), "{event}");
+        }
+    }
+
+    #[test]
+    fn the_preference_channels_are_renderer_channels() {
+        let prefs: Vec<&str> = RENDERER_METHODS.iter().copied().filter(|m| crate::prefs::METHODS.contains(m)).collect();
+        assert_eq!(prefs, crate::prefs::METHODS);
+        for event in crate::prefs::EVENTS {
             assert!(renderer_may_receive(event), "{event}");
         }
     }

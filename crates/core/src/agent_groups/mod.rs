@@ -1,0 +1,282 @@
+//! The renderer's agent data channels, answered by the core in an app without a TypeScript main process (the Tauri
+//! shell): `agentMemories`, `channelMemories` and `sharedTables`. Each channel takes the Electron payload
+//! (`{ serverId, payload }`), checks it with the rules and texts of `src/main/ipc/agent-inputs.ts`, does on `codebot.db`
+//! and the data folders what the TypeScript service does (`AgentMemories`, `ChannelService`, `AgentTables`), and
+//! sends the same `agent:event` events (`{ serverId: "local", event }`, `ScopedAgentEvent`). Errors keep Electron's
+//! text and reference (`withReference` in `src/main/trusted-ipc.ts`).
+//!
+//! Only the local server is served: the Tauri shell has no client for other servers yet, so a call for another server
+//! fails with the shell's text (the shell refuses it before it reaches the core as well).
+//!
+//! Parity: `tests/agent_groups_parity.rs` replays what `src/main/rust-bridge/agent-groups-parity.test.ts` recorded from
+//! the TypeScript handlers (results, errors, events and table dumps).
+use codebot_bridge::protocol::{RpcError, code};
+use codebot_bridge::server::{Call, Registry};
+use codebot_db::endpoints::MainDb;
+use codebot_db::schema::DbError;
+use codebot_db::store::CodeBotDb;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+mod channel_memories;
+pub mod inputs;
+mod memories;
+pub mod reference;
+mod tables;
+pub mod texts;
+
+/// The channels of this module (all are also in `domain_endpoints::RENDERER_METHODS`).
+pub const METHODS: &[&str] = &[
+    "agent:get-memory-selection",
+    "agent:set-memory-inclusion",
+    "agent:list-memories",
+    "agent:create-memory",
+    "agent:update-memory",
+    "agent:delete-memory",
+    "agent:clear-memories",
+    "agent:channel-memories:list",
+    "agent:channel-memories:create",
+    "agent:channel-memories:update",
+    "agent:channel-memories:delete",
+    "agent:channel-memories:clear",
+    "shared:list-tables",
+    "shared:delete-table",
+];
+
+/// `IPC_ENDPOINTS.agent.scopedEvent`: the agent events of every server (`ScopedAgentEvent`).
+pub const AGENT_EVENT: &str = "agent:event";
+pub const EVENTS: &[&str] = &[AGENT_EVENT];
+
+/// The text of a call for another server (`text::REMOTE_SERVER_NOT_FOUND` of the Tauri shell).
+pub const REMOTE_SERVER_NOT_FOUND: &str = "Remote server not found.";
+
+/// A failed channel: the message the renderer reads, and the reference Electron's `withReference` would carry
+/// (`errorReference` of packages/user-errors; the Tauri shell reads it from `data.reference`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub message: String,
+    pub reference: Option<String>,
+}
+
+impl Failure {
+    /// `new Error(message)`: the reference comes from the message alone.
+    pub fn plain(message: impl Into<String>) -> Self {
+        let message = message.into();
+        Self { reference: reference::error_reference(&message, None, None), message }
+    }
+
+    /// An Effect tagged error (`AgentTablesError`): the message rules, else `error/<tag>`.
+    pub fn tagged(message: impl Into<String>, tag: &str) -> Self {
+        let message = message.into();
+        Self { reference: reference::error_reference(&message, None, Some(tag)), message }
+    }
+
+    /// An error with a `code` field.
+    fn coded(message: String, code: &str) -> Self {
+        Self { reference: reference::error_reference(&message, Some(code), None), message }
+    }
+
+    /// A database error as the TypeScript stores throw it: a selection error is an `AgentMemorySelectionError` with
+    /// its code (`code/<code>`), a SQLite error node:sqlite's error with code `ERR_SQLITE_ERROR`, a text a plain error.
+    pub fn from_db(error: DbError) -> Self {
+        match error {
+            DbError::Memory { code, message } => Self::coded(message, code),
+            DbError::Sqlite(error) => Self::coded(sqlite_message(&error), "ERR_SQLITE_ERROR"),
+            other => Self::plain(other.to_string()),
+        }
+    }
+}
+
+/// node:sqlite's message: SQLite's text of the error.
+fn sqlite_message(error: &rusqlite::Error) -> String {
+    match error {
+        rusqlite::Error::SqliteFailure(e, None) => e.to_string(),
+        rusqlite::Error::SqliteFailure(_, Some(message)) => message.clone(),
+        other => other.to_string(),
+    }
+}
+
+impl From<Failure> for RpcError {
+    fn from(failure: Failure) -> Self {
+        let mut error = RpcError::new(code::INTERNAL, failure.message);
+        if let Some(reference) = failure.reference {
+            error.data = Some(json!({ "reference": reference }));
+        }
+        error
+    }
+}
+
+/// A result as JSON (`serde_json::to_value`).
+fn json_value(value: serde_json::Result<Value>) -> Result<Value, Failure> {
+    value.map_err(|error| Failure::plain(error.to_string()))
+}
+
+/// What a channel gives back: its result and the events it sent (in order, before the result).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answer {
+    pub value: Value,
+    pub events: Vec<(&'static str, Value)>,
+}
+
+impl Answer {
+    pub fn value(value: Value) -> Self {
+        Self { value, events: Vec::new() }
+    }
+
+    fn agent_event(&mut self, event: Value) {
+        self.events.push((AGENT_EVENT, json!({ "serverId": inputs::LOCAL_SERVER_ID, "event": event })));
+    }
+}
+
+pub type Outcome = Result<Answer, Failure>;
+
+/// Where the data of the groups lives.
+pub struct Folders {
+    /// The app database (`codebot.db` of the data folder).
+    pub db: Arc<MainDb>,
+    /// `<codebot root>/Shared` (`AgentStore.sharedRoot`; the root is `~/CodeBot`): the shared tables are in
+    /// `Data/agent-data.db` there.
+    pub shared_root: PathBuf,
+}
+
+pub struct AgentGroups {
+    db: Arc<MainDb>,
+    /// The agent memory limit (`AgentMemoryLimitPreferenceStore`); `None`: the default, 256.
+    memory_limit: Option<Arc<crate::app_prefs::Preference>>,
+    tables: tables::SharedTables,
+}
+
+impl AgentGroups {
+    pub fn new(folders: Folders, memory_limit: Option<Arc<crate::app_prefs::Preference>>) -> Self {
+        Self { db: folders.db, memory_limit, tables: tables::SharedTables::new(&folders.shared_root) }
+    }
+
+    /// Opens `codebot.db` now (Electron main opens it at its start), so the first call does not wait for the
+    /// migrations. `app_version` names the backup made before an upgrade. A failure is logged; each call then tries
+    /// again and reports it.
+    pub fn open(&self, app_version: Option<&str>) {
+        let init = match app_version {
+            Some(version) => json!({ "appVersion": version }),
+            None => json!({}),
+        };
+        if let Err(error) = self.db.call("db:init", &init) {
+            tracing::warn!(error = %error.message, "the app database did not open");
+        }
+    }
+
+    /// Runs `work` on the open app database.
+    fn with_db<T>(&self, work: impl FnOnce(&CodeBotDb) -> Result<T, Failure>) -> Result<T, Failure> {
+        self.db.call("db:init", &json!({})).map_err(|error| Failure::plain(error.message))?;
+        self.db.with_db(work).unwrap_or_else(|| Err(Failure::plain("The database is not open.")))
+    }
+
+    /// `AgentMemoryLimitPreferenceStore.get().limit`.
+    fn memory_limit(&self) -> Result<usize, Failure> {
+        let Some(preference) = &self.memory_limit else { return Ok(codebot_db::memory::DEFAULT_AGENT_MEMORY_LIMIT) };
+        let value = preference.get().map_err(Failure::plain)?;
+        Ok(value.get("limit").and_then(Value::as_u64).map_or(codebot_db::memory::DEFAULT_AGENT_MEMORY_LIMIT, |l| l as usize))
+    }
+
+    /// One channel, blocking (database and file work). Unknown names are not answered (`None`).
+    pub fn answer(&self, method: &str, params: &Value) -> Option<Outcome> {
+        Some(match method {
+            "agent:get-memory-selection"
+            | "agent:set-memory-inclusion"
+            | "agent:list-memories"
+            | "agent:create-memory"
+            | "agent:update-memory"
+            | "agent:delete-memory"
+            | "agent:clear-memories" => memories::answer(self, method, params),
+            "agent:channel-memories:list"
+            | "agent:channel-memories:create"
+            | "agent:channel-memories:update"
+            | "agent:channel-memories:delete"
+            | "agent:channel-memories:clear" => channel_memories::answer(self, method, params),
+            "shared:list-tables" | "shared:delete-table" => tables::answer(self, method, params),
+            _ => return None,
+        })
+    }
+
+    /// One channel through the bridge: the work on a blocking thread, then the events, then the result.
+    pub async fn call(self: Arc<Self>, call: Call) -> Result<Value, RpcError> {
+        let Call { method, params, events, .. } = call;
+        let groups = Arc::clone(&self);
+        let outcome = tokio::task::spawn_blocking(move || groups.answer(&method, &params))
+            .await
+            .map_err(|error| RpcError::internal(format!("The agent data task failed: {error}")))?
+            .ok_or_else(|| RpcError::new(code::METHOD_NOT_FOUND, "Unknown agent data channel."))?;
+        let answer = outcome.map_err(RpcError::from)?;
+        for (event, payload) in answer.events {
+            events.emit(event, payload).await;
+        }
+        Ok(answer.value)
+    }
+}
+
+/// `<home>/CodeBot`, the root of the agents' folders (`AgentStore`: `join(homedir(), "CodeBot")`; Node's `homedir()`
+/// reads `USERPROFILE` on Windows and `HOME` elsewhere).
+pub fn codebot_root() -> PathBuf {
+    let home = if cfg!(windows) { std::env::var_os("USERPROFILE") } else { std::env::var_os("HOME") };
+    home.filter(|home| !home.is_empty()).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("CodeBot")
+}
+
+/// The local server only (see the module text). `parse` is the payload check of the channel.
+fn local<T>(params: &Value, parse: impl FnOnce(&Value) -> inputs::Checked<T>) -> Result<T, Failure> {
+    let (server, payload) = inputs::agent_request(params, parse).map_err(Failure::plain)?;
+    if server != inputs::LOCAL_SERVER_ID {
+        return Err(Failure::plain(REMOTE_SERVER_NOT_FOUND));
+    }
+    Ok(payload)
+}
+
+/// `scopedQueryHandler`: only the server is read.
+fn local_query(params: &Value) -> Result<(), Failure> {
+    let server = inputs::agent_scope(params).map_err(Failure::plain)?;
+    if server != inputs::LOCAL_SERVER_ID {
+        return Err(Failure::plain(REMOTE_SERVER_NOT_FOUND));
+    }
+    Ok(())
+}
+
+/// `ConversationRuntime.requireKnownAgent`: the agent is in the agent list (`projection_agents`).
+fn require_known_agent(db: &CodeBotDb, agent_id: &str) -> Result<(), Failure> {
+    let found = db
+        .connection()
+        .prepare_cached("SELECT 1 FROM projection_agents WHERE agent_id = ?")
+        .and_then(|mut statement| statement.exists([agent_id]))
+        .map_err(|error| Failure::from_db(DbError::Sqlite(error)))?;
+    if found { Ok(()) } else { Err(Failure::plain(texts::unknown_agent(agent_id))) }
+}
+
+/// Registers [`METHODS`] for `groups`.
+pub fn register(registry: &mut Registry, groups: &Arc<AgentGroups>) {
+    for method in METHODS {
+        let groups = Arc::clone(groups);
+        registry.register(method, move |call: Call| Arc::clone(&groups).call(call));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failures_keep_the_electron_reference() {
+        let selection = Failure::from_db(DbError::Memory { code: "conflict", message: "changed".into() });
+        assert_eq!(selection.reference.as_deref(), Some("code/conflict"));
+        let error: RpcError = selection.into();
+        assert_eq!(error.data, Some(json!({"reference": "code/conflict"})));
+        let plain: RpcError = Failure::plain("x").into();
+        assert_eq!(plain.data, None);
+        assert_eq!(Failure::tagged("There is no table called t.", "AgentTablesError").reference.as_deref(), Some("error/AgentTablesError"));
+    }
+
+    #[test]
+    fn another_server_is_refused() {
+        let params = json!({"serverId": "other", "payload": "a1"});
+        assert_eq!(local(&params, inputs::agent_id), Err(Failure::plain(REMOTE_SERVER_NOT_FOUND)));
+        assert_eq!(local_query(&json!({"serverId": "other"})), Err(Failure::plain(REMOTE_SERVER_NOT_FOUND)));
+        assert_eq!(local(&json!({"serverId": "local", "payload": ""}), inputs::agent_id), Err(Failure::plain("agentId is required.")));
+    }
+}

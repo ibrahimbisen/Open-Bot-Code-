@@ -15,11 +15,13 @@ pub mod deep_links;
 pub mod keys;
 pub mod lifecycle;
 pub mod logs;
+pub mod navigation;
 pub mod login_item;
 pub mod notifications;
 pub mod permissions;
 pub mod power;
 pub mod renderer_recovery;
+pub mod single_instance;
 pub mod text;
 pub mod tray;
 pub mod update_feed;
@@ -389,12 +391,14 @@ pub fn main_window_built(window: &WebviewWindow) {
     window.on_window_event(move |event| lifecycle::on_main_window_event(&events, event));
     app_menu::attach(window);
     renderer_recovery::window_made(window);
+    navigation::guard(window);
 }
 
 /// A built chat window: its menu (Windows, Linux).
 pub fn chat_window_built(window: &WebviewWindow) {
     app_menu::attach(window);
     renderer_recovery::window_made(window);
+    navigation::guard(window);
     #[cfg(target_os = "macos")]
     {
         let (app, label) = (window.app_handle().clone(), window.label().to_owned());
@@ -407,9 +411,13 @@ pub fn chat_window_built(window: &WebviewWindow) {
 }
 
 /// The builder of each main and chat window: the key input and context menu script (`app_input`), and no new windows
-/// from the page (`setWindowOpenHandler(() => ({ action: "deny" }))`; WebView2 would open its own popup window).
+/// from the page (`setWindowOpenHandler(() => ({ action: "deny" }))`; WebView2 would open its own popup window). On
+/// Windows the main-frame navigation guard is the builder's (`navigation`).
 pub fn app_window_builder<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
-    builder.initialization_script(app_input::script()).on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+    let builder = builder.initialization_script(app_input::script()).on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+    #[cfg(windows)]
+    let builder = builder.on_navigation(navigation::allowed);
+    builder
 }
 
 /// `rememberMainWindowBounds(window.getNormalBounds())`.

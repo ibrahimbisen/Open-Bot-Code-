@@ -240,8 +240,9 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>) -> bool {
 pub fn on_exit(app: &AppHandle) {
     super::flush_window_state(app);
     super::power::stop(app);
+    super::single_instance::on_exit();
     let Some(arguments) = life(app).and_then(|early| early.life.take_relaunch()) else { return };
-    tauri_plugin_single_instance::destroy(app);
+    super::single_instance::release();
     match tauri::process::current_binary(&app.env()) {
         Ok(program) => {
             if let Err(error) = std::process::Command::new(program).args(arguments).spawn() {

@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 codebot-bridge = { path = "../bridge" }
+# The shared services of the app (agent service, account, host, remote servers) for the channel groups (`channels`).
+codebot-app-services = { path = "../app-services" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
@@ -30,6 +32,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 tracing = "0.1"
+# The message rules of `errorReference` (packages/user-errors) for the agent data channels (`agent_groups`).
+regex = "1"
 # Data frames of the egress links travel as base64 in the line protocol (`team:egress.*`).
 base64 = "0.22"
 # The theme palette folder of the appearance preference is followed (`fs.watch` in the Electron app).

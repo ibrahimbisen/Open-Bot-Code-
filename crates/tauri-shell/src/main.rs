@@ -203,7 +203,9 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     // `shell::ALL_WINDOW_EVENTS` to every window, as in Electron.
     // The core also keeps the app's preference files of the data folder (`codebot_core::app_prefs`).
     let core = Core::start(
-        core::services_config().with_user_data(user_data_dir(handle)),
+        core::services_config()
+            .with_user_data(user_data_dir(handle))
+            .with_app_version(handle.package_info().version.to_string()),
         core::renderer_events(move |channel, value| {
             // A new interface size zooms the app windows (`applyInterfaceSize`) and a new appearance sets the system
             // look (`setWindowAppearance`) before the renderers hear of it.
@@ -295,12 +297,10 @@ fn main() {
     if shell::test_mode() {
         builder = builder.activate_ignoring_other_apps(false);
     }
-    // Single instance must be the first plugin. A second launch (or a codebot:// click on Windows/Linux, which
-    // starts a new process) hands its arguments to the running one: its link, then the main window (Electron
-    // `second-instance`, `features::lifecycle`).
-    builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-        features::lifecycle::on_second_instance(app, &argv);
-    }));
+    // Single instance must be the first plugin. One app per data folder (Electron's `requestSingleInstanceLock`): a
+    // second launch (or a codebot:// click on Windows/Linux, which starts a new process) hands its arguments to the
+    // running one: its link, then the main window (Electron `second-instance`, `features::single_instance`).
+    builder = builder.plugin(features::single_instance::plugin());
     builder = builder.plugin(tauri_plugin_deep_link::init());
     builder = builder.plugin(tauri_plugin_dialog::init());
     builder = builder.plugin(tauri_plugin_opener::init());

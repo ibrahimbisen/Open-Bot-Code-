@@ -111,7 +111,7 @@ pub const EVENTS: &[&str] = &[LANGUAGE_EVENT, LOGO_COLOR_EVENT, INTERFACE_SIZE_E
 
 /// What a store does with a file that it cannot read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Damage {
+pub(crate) enum Damage {
     /// `PreferenceStore.load`: a missing file or one that is not JSON keeps the default; other errors are errors.
     KeepDefaultIfMissingOrInvalid,
     /// The language, logo color and interface size reads: every error keeps the default.
@@ -121,10 +121,10 @@ enum Damage {
 /// One kind of preference file.
 pub struct Kind {
     pub file: &'static str,
-    default: fn() -> Value,
+    pub(crate) default: fn() -> Value,
     /// The kept value of a parsed file, or `None` for the default.
-    decode: fn(&Value) -> Option<Value>,
-    damage: Damage,
+    pub(crate) decode: fn(&Value) -> Option<Value>,
+    pub(crate) damage: Damage,
 }
 
 pub static BUSY_MESSAGE_MODE: Kind = Kind {
@@ -426,6 +426,14 @@ impl Preference {
         let _one_at_a_time = self.writes.lock().unwrap_or_else(PoisonError::into_inner);
         codebot_services::fsutil::write_atomically(&self.path, &file_text(1, &value), false)
             .map_err(|error| error.to_string())?;
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(Kept { value: value.clone(), saved: true });
+        Ok(value)
+    }
+
+    /// The same with the caller's write of the file text (blocking), for errors in the caller's terms (`prefs`).
+    pub(crate) fn set_with<E>(&self, value: Value, write: impl FnOnce(&Path, &str) -> Result<(), E>) -> Result<Value, E> {
+        let _one_at_a_time = self.writes.lock().unwrap_or_else(PoisonError::into_inner);
+        write(&self.path, &file_text(1, &value))?;
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(Kept { value: value.clone(), saved: true });
         Ok(value)
     }

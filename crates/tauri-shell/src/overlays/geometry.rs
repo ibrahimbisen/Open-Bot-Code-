@@ -79,9 +79,11 @@ impl Display {
     }
 }
 
-/// JavaScript `Math.round`: halves go up (towards +infinity), also for negative numbers.
+/// JavaScript `Math.round`: halves go up (towards +infinity), also for negative numbers. (Not `(value + 0.5).floor()`:
+/// that is 1 for the largest number below 0.5.)
 pub fn js_round(value: f64) -> f64 {
-    (value + 0.5).floor()
+    let floor = value.floor();
+    if value - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
 /// `display.getDisplayMatching(rect)` (Chromium): the display with the largest intersection, else the primary one.

@@ -1,0 +1,120 @@
+//! The English `sourceText` templates these channels show (packages/i18n/src/messages/en). A test reads the message
+//! files and compares, so a changed text fails here first.
+
+/// Every `sourceText` key the agent data channels use, with its English template.
+pub const SOURCE_TEXTS: &[(&str, &str)] = &[
+    ("error.agent.unknown", "Unknown agent: {id}"),
+    ("error.backend.memoryGone", "This memory no longer exists."),
+    ("error.backend.channelNotFound", "Channel not found."),
+    ("error.backend.sharedDataUnavailable", "Shared data is unavailable."),
+    ("error.backend.memoryTextRequired", "Memory text is required."),
+    ("error.backend.memoryTextTooLong", "Memory text is too long."),
+    ("error.backend.channelMemoryLimit", "A channel can have up to {limit} memories."),
+    ("error.backend.agentMemoryLimit", "An agent can have up to {limit} memories."),
+];
+
+fn template(key: &str) -> &'static str {
+    SOURCE_TEXTS.iter().find(|(name, _)| *name == key).map_or("", |(_, text)| text)
+}
+
+/// `sourceText(key, values)`: `{name}` placeholders replaced.
+pub fn source_text(key: &str, values: &[(&str, &str)]) -> String {
+    values.iter().fold(template(key).to_owned(), |text, (name, value)| text.replace(&format!("{{{name}}}"), value))
+}
+
+pub fn unknown_agent(id: &str) -> String {
+    source_text("error.agent.unknown", &[("id", id)])
+}
+
+pub fn memory_gone() -> String {
+    source_text("error.backend.memoryGone", &[])
+}
+
+pub fn channel_not_found() -> String {
+    source_text("error.backend.channelNotFound", &[])
+}
+
+pub fn shared_data_unavailable() -> String {
+    source_text("error.backend.sharedDataUnavailable", &[])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    /// `"key": "text"` pairs of the English message files (a text may start on the next line).
+    fn english_messages() -> HashMap<String, String> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/i18n/src/messages/en");
+        let mut files = vec![root];
+        let mut texts = HashMap::new();
+        while let Some(path) = files.pop() {
+            if path.is_dir() {
+                files.extend(std::fs::read_dir(&path).expect("read the folder").map(|entry| entry.expect("entry").path()));
+            } else if path.extension().is_some_and(|ext| ext == "ts") {
+                let source = std::fs::read_to_string(&path).expect("read the file");
+                for (key, text) in pairs(&source) {
+                    texts.insert(key, text);
+                }
+            }
+        }
+        texts
+    }
+
+    /// The JSON string that starts at `at` (a `"`), and the index after it.
+    fn json_string(source: &str, at: usize) -> Option<(String, usize)> {
+        let mut escaped = false;
+        for (offset, c) in source[at + 1..].char_indices() {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => {
+                    let end = at + 1 + offset + 1;
+                    return serde_json::from_str(&source[at..end]).ok().map(|text| (text, end));
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// Every `"key": "text"` of a message file.
+    fn pairs(source: &str) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let mut at = 0;
+        while let Some(found) = source[at..].find('"') {
+            let start = at + found;
+            let Some((key, after)) = json_string(source, start) else { break };
+            at = after;
+            let rest = source[after..].trim_start();
+            if let Some(value) = rest.strip_prefix(':') {
+                let value_start = source.len() - value.trim_start().len();
+                if source[value_start..].starts_with('"')
+                    && let Some((text, end)) = json_string(source, value_start)
+                {
+                    out.push((key, text));
+                    at = end;
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_texts_are_those_of_the_english_messages() {
+        let english = english_messages();
+        for (key, text) in SOURCE_TEXTS {
+            assert_eq!(english.get(*key).map(String::as_str), Some(*text), "{key}");
+        }
+        assert_eq!(unknown_agent("a1"), "Unknown agent: a1");
+        // The db crate keeps its own copies of the memory texts.
+        assert_eq!(codebot_db::channel_memory::MEMORY_GONE, memory_gone());
+        assert_eq!(codebot_db::channel_memory::MEMORY_TEXT_REQUIRED, source_text("error.backend.memoryTextRequired", &[]));
+        assert_eq!(codebot_db::channel_memory::MEMORY_TEXT_TOO_LONG, source_text("error.backend.memoryTextTooLong", &[]));
+        assert_eq!(
+            codebot_db::channel_memory::channel_memory_limit_message(32),
+            source_text("error.backend.channelMemoryLimit", &[("limit", "32")])
+        );
+    }
+}

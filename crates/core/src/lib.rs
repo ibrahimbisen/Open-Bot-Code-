@@ -13,6 +13,8 @@
 //!   messaging service; idle until `whatsapp:init`, main process only).
 //! - `app:*` (the app's preference files, the setup state, the renderer timing) -> `app_prefs`, only with an app data
 //!   folder in the config (the Tauri shell; the Electron app serves these channels itself).
+//! - the renderer's agent data channels (`agentMemories`, `channelMemories`, `sharedTables`) -> `agent_groups`, also
+//!   only with an app data folder: the core then opens `codebot.db` of that folder (every area) at the start.
 //! - `velm:*` -> codebot-velm-host (Velm's board server `velmd` as a supervised child; off unless `CODEBOT_VELM=1`,
 //!   macOS and Windows only); `velm:tools.*` -> codebot-velm-tools (the agents' board tools, main process only).
 //!
@@ -25,13 +27,16 @@ use codebot_velm_host::VelmHost;
 use codebot_whatsapp::host::WhatsAppHost;
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
 
+pub mod agent_groups;
 pub mod app_config;
 pub mod app_prefs;
 pub mod appearance;
+pub mod channels;
 pub mod db_endpoints;
 pub mod domain_endpoints;
 pub mod egress_endpoints;
 pub mod messaging_endpoints;
+pub mod prefs;
 pub mod routine_scheduler;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -43,18 +48,41 @@ pub struct ServicesConfig {
     /// The app data folder of an app that has no TypeScript main process (the Tauri shell): the core then serves the
     /// app's preference files itself (`app_prefs`). `None` for the sidecar of the Electron app.
     pub user_data: Option<PathBuf>,
+    /// The app's version (`package.json`), for the name of the backup made before a database upgrade
+    /// (`codebot.db.pre-rust-<version>`). `None`: the version of this crate.
+    pub app_version: Option<String>,
+    /// Where the app events of the channel groups go outside of a call (`channels::Context::emit`): the Tauri shell's
+    /// renderer windows. `None`: they are dropped.
+    pub app_events: Option<channels::Emit>,
 }
 
 impl ServicesConfig {
     /// Every agent scope resolves to the same folders (a test setting).
     pub fn with_shared_folders(folders: Vec<String>) -> Self {
         let source: codebot_workspace::handlers::FolderSource = Arc::new(move |_agent| Some(folders.clone()));
-        Self { workspace: WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() }, user_data: None }
+        Self {
+            workspace: WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() },
+            user_data: None,
+            app_version: None,
+            app_events: None,
+        }
     }
 
     /// The same with the app data folder (see [`ServicesConfig::user_data`]).
     pub fn with_user_data(mut self, folder: PathBuf) -> Self {
         self.user_data = Some(folder);
+        self
+    }
+
+    /// The app's version (see [`ServicesConfig::app_version`]).
+    pub fn with_app_version(mut self, version: impl Into<String>) -> Self {
+        self.app_version = Some(version.into());
+        self
+    }
+
+    /// Where the app events of the channel groups go (see [`ServicesConfig::app_events`]).
+    pub fn with_app_events(mut self, emit: channels::Emit) -> Self {
+        self.app_events = Some(emit);
         self
     }
 
@@ -66,7 +94,7 @@ impl ServicesConfig {
         if let Some(dir) = app_config::user_data_from_env() {
             workspace.folders = Some(app_config::folder_source(dir));
         }
-        Self { workspace, user_data: None }
+        Self { workspace, user_data: None, app_version: None, app_events: None }
     }
 }
 
@@ -94,6 +122,14 @@ pub struct Background {
     /// The app's preference files (`app:*`), when the core knows the app data folder ([`ServicesConfig::user_data`]).
     /// The palette folder of the appearance preference is followed until the shutdown.
     pub app: Option<Arc<app_prefs::AppPreferences>>,
+    /// The agent settings, reply and instructions channels (`prefs`), with the app data folder. The agent host
+    /// attaches itself here (`Prefs::attach_agents`).
+    pub prefs: Option<Arc<prefs::Prefs>>,
+    /// The shared services of the app (agent service, account, host, remote servers; `codebot_app_services`). Not
+    /// ready until their owners install them (`channels`).
+    pub services: codebot_app_services::AppServices,
+    /// The stop steps of the channel groups (`channels::Context::on_shutdown`), run first at the shutdown.
+    pub teardown: channels::Teardown,
 }
 
 impl Background {
@@ -106,7 +142,8 @@ impl Background {
     /// and it watches the parent process). The app normally stopped it before, with `velm:stop` (the page pushes its
     /// edits first); then this returns at once.
     pub async fn shutdown(self) {
-        let Self { workspace, routines, messaging, whatsapp, egress, velm, app } = self;
+        let Self { workspace, routines, messaging, whatsapp, egress, velm, app, prefs: _, services: _, teardown } = self;
+        teardown.run().await;
         if let Some(app) = app {
             app.stop();
         }
@@ -133,7 +170,15 @@ impl Services {
         codebot_workspace::handlers::register(&mut registry, workspace.clone());
         codebot_catalog::endpoints::register(&mut registry);
         register_os(&mut registry);
-        let main_db = db_endpoints::register_db(&mut registry);
+        // With an app data folder (the Tauri shell) the one database of the process has every area; the sidecar of the
+        // Electron app keeps the `CODEBOT_RUST_DB_*` switches.
+        let main_db = match &config.user_data {
+            Some(folder) => Arc::new(codebot_db::endpoints::MainDb::new(Some(folder.clone()))),
+            None => db_endpoints::register_db(&mut registry),
+        };
+        if config.user_data.is_some() {
+            db_endpoints::register_db_with(&mut registry, Arc::clone(&main_db), codebot_db::endpoints::Areas::from_env());
+        }
         domain_endpoints::register_runtime(&mut registry, Arc::clone(&main_db));
         domain_endpoints::register_workflows(&mut registry);
         domain_endpoints::register_services(&mut registry);
@@ -147,7 +192,7 @@ impl Services {
         messaging_endpoints::register_messaging_host(&mut registry, Arc::clone(&messaging), messaging_events);
         let (whatsapp, whatsapp_events) = codebot_whatsapp::host::app_host(history);
         codebot_whatsapp::host::register(&mut registry, Arc::clone(&whatsapp), whatsapp_events);
-        let routines = routine_scheduler::RoutineScheduler::new(main_db);
+        let routines = routine_scheduler::RoutineScheduler::new(Arc::clone(&main_db));
         routine_scheduler::register(&mut registry, Arc::clone(&routines));
         // Settings from the environment (`CODEBOT_VELM`, ...): off by default, and then every method answers
         // `VELM_DISABLED` and nothing starts.
@@ -155,6 +200,8 @@ impl Services {
         // The agents' board tools (`velm:tools.list`, `velm:tools.call`; on the same switch) and the locator that gives
         // every tool call of this process, also the runtime's tool router, the velmd of this host.
         codebot_velm_tools::rpc::register(&mut registry, &velm);
+        // The agent settings, reply and instructions channels, for an app without a TypeScript main process.
+        let prefs_folder = config.user_data.clone();
         // The app's preference files, for an app without a TypeScript main process (the Tauri shell).
         let app = config.user_data.map(|folder| {
             let preferences = Arc::new(app_prefs::AppPreferences::new(folder));
@@ -162,7 +209,37 @@ impl Services {
             preferences.start();
             preferences
         });
-        Self { registry, background: Background { workspace, routines, messaging, whatsapp, egress, velm, app } }
+        // The agent data channels, for an app without a TypeScript main process. `codebot.db` opens now, off the
+        // runtime threads, as Electron main opens it at its start.
+        if let Some(preferences) = &app {
+            let folders = agent_groups::Folders { db: Arc::clone(&main_db), shared_root: agent_groups::codebot_root().join("Shared") };
+            let groups = Arc::new(agent_groups::AgentGroups::new(folders, Some(Arc::clone(&preferences.agent_memory_limit))));
+            agent_groups::register(&mut registry, &groups);
+            let version = config.app_version.clone();
+            tokio::task::spawn_blocking(move || groups.open(version.as_deref()));
+        }
+        let prefs = app.as_ref().zip(prefs_folder.clone()).map(|(preferences, folder)| {
+            let prefs = Arc::new(prefs::Prefs::new(&folder, Arc::clone(preferences), Arc::clone(&main_db)));
+            prefs::register(&mut registry, &prefs);
+            prefs
+        });
+        let services = codebot_app_services::AppServices::not_ready();
+        let teardown = channels::Teardown::default();
+        let background = Background { workspace, routines, messaging, whatsapp, egress, velm, app, prefs, services, teardown };
+        // The renderer's app channels of the groups (`channels`, one module per contract group), for an app without a
+        // TypeScript main process.
+        if let (Some(folder), Some(preferences)) = (prefs_folder, background.app.clone()) {
+            let context = channels::Context::new(
+                folder,
+                config.app_version.clone(),
+                Arc::clone(&main_db),
+                preferences,
+                background.clone(),
+                config.app_events.clone(),
+            );
+            channels::register(&mut registry, &context);
+        }
+        Self { registry, background }
     }
 }
 

@@ -4,11 +4,12 @@ import { type OverlayGroups, useOverlayGroups } from "./groups";
 import { isOverlaySurface } from "./surface";
 
 describe("overlay groups of the Tauri shell", () => {
-  it("puts the real island, dock and Picture in Picture calls into the mock and keeps the other browser calls", () => {
+  it("puts the real island, dock, browser dock and Picture in Picture calls into the mock and keeps the other browser calls", () => {
     const mockBrowser = { openPictureInPicture: () => "mock", listTabs: () => "mock tabs" };
     const api = {
       dynamicIsland: "mock",
       agentDock: "mock",
+      browserDock: "mock",
       browser: mockBrowser,
       getAppInfo: async () => ({ platform: "darwin" }),
     } as unknown as CodeBotDesktopApi;
@@ -17,6 +18,7 @@ describe("overlay groups of the Tauri shell", () => {
       available: true,
       dynamicIsland: { getPreference: real },
       agentDock: { getPresentation: real },
+      browserDock: { publishPresentation: real },
       browser: {
         openPictureInPicture: real,
         closePictureInPicture: real,
@@ -28,6 +30,7 @@ describe("overlay groups of the Tauri shell", () => {
     useOverlayGroups(api, groups);
     expect(api.dynamicIsland).toBe(groups.dynamicIsland);
     expect(api.agentDock).toBe(groups.agentDock);
+    expect(api.browserDock).toBe(groups.browserDock);
     expect(api.browser.openPictureInPicture).toBe(real);
     expect(api.browser.onPictureInPictureEvent).toBe(real);
     expect((api.browser as unknown as typeof mockBrowser).listTabs()).toBe("mock tabs");

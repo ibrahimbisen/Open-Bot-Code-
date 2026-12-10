@@ -27,7 +27,6 @@ pub const DOCK_RESULTS_LIMIT: usize = 24;
 pub const DOCK_BACKUP_MODEL_KEY_LIMIT: usize = 400;
 const SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 const ISLAND_SHORT_TEXT: usize = 160;
-const ISLAND_MODES: [&str; 7] = ["idle", "working", "message", "question", "approval", "takeover", "failed"];
 
 pub fn js_len(text: &str) -> usize {
     text.encode_utf16().count()
@@ -227,17 +226,11 @@ pub fn island_interactive(value: &Value) -> Result<IslandInteractive, String> {
 
 /// `isDynamicIslandPresentation`, as far as the shell acts on it: the server, a known mode, a board object.
 pub fn island_presentation(value: &Value) -> Result<Value, String> {
-    let fail = || "Dynamic Island presentation is invalid.".to_owned();
-    let record = value.as_object().ok_or_else(fail)?;
-    short(record.get("serverId").unwrap_or(&Value::Null), ISLAND_SHORT_TEXT).ok_or_else(fail)?;
-    if record.get("board").is_some_and(|board| !board.is_object()) {
-        return Err(fail());
+    if super::checks::island_presentation(Some(value)) {
+        Ok(value.clone())
+    } else {
+        Err("Dynamic Island presentation is invalid.".to_owned())
     }
-    let mode = record.get("mode").and_then(Value::as_str).ok_or_else(fail)?;
-    if !ISLAND_MODES.contains(&mode) {
-        return Err(fail());
-    }
-    Ok(value.clone())
 }
 
 /// The kinds of `DynamicIslandAction`. The four critical ones reach the agent service; the others go to the main
@@ -484,6 +477,9 @@ pub fn dock_presentation(value: &Value) -> Result<Option<DockPlacement>, String>
 }
 
 fn parse_dock_presentation(value: &Value) -> Option<DockPlacement> {
+    if !super::checks::dock_presentation(Some(value)) {
+        return None;
+    }
     let record = value.as_object()?;
     let server_id = identifier(record.get("serverId")?)?.to_owned();
     let display = dock_display_choice(record.get("display")?)?;
@@ -522,7 +518,7 @@ fn seat_ref(value: &Value) -> bool {
 }
 
 /// `isPromptAnswers` (ipc-browser-dock.ts).
-fn prompt_answers(value: &Value) -> bool {
+pub(super) fn prompt_answers(value: &Value) -> bool {
     let Some(record) = value.as_object() else { return false };
     if record.len() > PROMPT_QUESTIONS_LIMIT {
         return false;

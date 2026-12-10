@@ -203,6 +203,8 @@ fn other_computer_message(why: &str) -> String {
 fn decide(outcome: &Outcome, data: &Path, lock_ignored: bool) -> (Next, Option<AppLock>) {
     let lock = || if lock_ignored { ElectronLock::Free } else { electron_lock::check(data) };
     match next_step(outcome, lock) {
+        // The single-instance check of the start took this same lock (`features::single_instance`).
+        Next::Start if crate::features::single_instance::holds(data) => (Next::Start, None),
         Next::Start => match codebot_migrate::engine::hold_app_lock(data) {
             Ok(file) => (Next::Start, Some(AppLock { _file: file })),
             Err(why) => {

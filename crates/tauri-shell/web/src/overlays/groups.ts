@@ -1,7 +1,8 @@
-// The overlay windows of the Tauri shell (Dynamic Island, agent dock, browser Picture in Picture). When the shell has
-// them on (CODEBOT_TAURI_OVERLAYS=1, see crates/tauri-shell/src/overlays), the app keeps the preview mock for the rest of
-// window.codebot but takes the real preload groups for these three features, so the renderer publishes to Rust and
-// Rust opens the windows.
+// The overlay windows of the Tauri shell (Dynamic Island, agent dock, browser Picture in Picture) and the browser
+// dock group (its presentation; the shell's browser is a pane, so the inline dock shows). When the shell has
+// them on (the default; CODEBOT_TAURI_OVERLAYS=0 turns them off, see crates/tauri-shell/src/overlays), the preview
+// mock keeps the rest of window.codebot but takes the real preload groups for these features, so the renderer
+// publishes to Rust and Rust opens the windows.
 import type { CodeBotDesktopApi } from "@codebot/contracts/ipc";
 
 type Browser = CodeBotDesktopApi["browser"];
@@ -11,6 +12,7 @@ export interface OverlayGroups {
   available: boolean;
   dynamicIsland: CodeBotDesktopApi["dynamicIsland"];
   agentDock: CodeBotDesktopApi["agentDock"];
+  browserDock: CodeBotDesktopApi["browserDock"];
   browser: Pick<
     Browser,
     | "openPictureInPicture"
@@ -43,6 +45,7 @@ async function load(): Promise<OverlayGroups | null> {
     available: state.available === true,
     dynamicIsland: real.dynamicIsland,
     agentDock: real.agentDock,
+    browserDock: real.browserDock,
     browser: {
       openPictureInPicture: real.browser.openPictureInPicture,
       closePictureInPicture: real.browser.closePictureInPicture,
@@ -61,5 +64,6 @@ export function useOverlayGroups(api: CodeBotDesktopApi, groups: OverlayGroups):
   }
   api.dynamicIsland = groups.dynamicIsland;
   api.agentDock = groups.agentDock;
+  api.browserDock = groups.browserDock;
   Object.assign(api.browser, groups.browser);
 }

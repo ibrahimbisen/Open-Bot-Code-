@@ -59,6 +59,8 @@ pub enum Timer {
     IslandCatchUp { display: u64 },
     /// The hidden dock windows have waited [`RECLAIM_AFTER_MS`]: they close when their pages hold nothing to keep.
     DockReclaim { generation: u64 },
+    /// The browser dock shrinks to a lower frame (`browser_dock::SHRINK_DELAY_MS`).
+    BrowserDockShrink { generation: u64 },
 }
 
 /// How long a window that shows nothing stays before it closes to give its memory back (a WebKit page of the island

@@ -3,11 +3,16 @@
 //! `browser-picture-in-picture.ts` and their IPC handlers). The pages are the existing SolidJS surfaces
 //! (`src/renderer/src/helper.tsx`), mounted by `web/src/overlays/surface.ts`.
 //!
-//! Off unless `CODEBOT_TAURI_OVERLAYS=1`: then [`handles`] takes the channels of the `dynamicIsland` and `agentDock`
+//! On by default, as in Electron: [`handles`] takes the channels of the `dynamicIsland`, `agentDock` and `browserDock`
 //! groups and the Picture in Picture channels of the `browser` group, and the renderer uses the real preload groups
-//! for them. The controllers (`island.rs`, `dock.rs`, `pip.rs`) are plain state machines over [`host::Host`]; every
-//! call into them runs on the main thread through one job queue ([`Overlays::run`]), so a window event that AppKit
-//! sends while a job changes a window waits for that job instead of re-entering it.
+//! for them. `CODEBOT_TAURI_OVERLAYS=0` (or `false`, `off`, `no`) turns them off. The controllers (`island.rs`,
+//! `dock.rs`, `pip.rs`, `browser_dock.rs`) are plain state machines over [`host::Host`]; every call into them runs on
+//! the main thread through one job queue ([`Overlays::run`]), so a window event that AppKit sends while a job changes a
+//! window waits for that job instead of re-entering it. The island's and dock's agent actions go to the core
+//! (`agents.rs`).
+pub mod agents;
+pub mod browser_dock;
+pub mod checks;
 pub mod contract;
 pub mod dock;
 pub mod geometry;
@@ -35,6 +40,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tokio::sync::oneshot;
 
+use browser_dock::BrowserDock;
 use contract::{DockAction, IslandAction, IslandPreference};
 use dock::Dock;
 use geometry::WindowKind;
@@ -48,8 +54,8 @@ pub const FLAG_ENV: &str = "CODEBOT_TAURI_OVERLAYS";
 pub const MENU_HIDE_ISLAND: &str = "overlay-hide-dynamic-island";
 const DISPLAY_WATCH_MS: u64 = 1000;
 const WAKE_GAP: Duration = Duration::from_secs(5);
-/// `error.app.notReady`: the agent service is not part of the Tauri shell yet, as in Electron before its services
-/// have started.
+/// `error.app.notReady`: the core has no agent service method for the action yet (`agents.rs`), as in Electron before
+/// its services have started.
 pub const TEXT_NOT_READY: &str = "OpenBot Code is not ready.";
 
 /// The channels of the overlay windows: the Electron channels, and three of the shell (`shell:overlays-*`) for the
@@ -75,6 +81,10 @@ pub const CHANNELS: &[&str] = &[
     "agent-dock:set-xwayland",
     "agent-dock:list-displays",
     "agent-dock:drag",
+    "browser-dock:publish-presentation",
+    "browser-dock:get-presentation",
+    "browser-dock:perform-action",
+    "browser-dock:set-frame",
     "browser:picture-in-picture-open",
     "browser:picture-in-picture-close",
     "browser:picture-in-picture-dock",
@@ -86,10 +96,15 @@ pub const CHANNELS: &[&str] = &[
     "shell:overlays-reclaim",
 ];
 
-/// Whether the overlay windows are on (`CODEBOT_TAURI_OVERLAYS`, off by default).
+/// Whether the overlay windows are on: yes, unless [`FLAG_ENV`] turns them off ([`enabled_from`]).
 pub fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| crate::shell::test_mode_from(std::env::var(FLAG_ENV).ok().as_deref()))
+    *ON.get_or_init(|| enabled_from(std::env::var(FLAG_ENV).ok().as_deref()))
+}
+
+/// On for every value but the false values of the app's switches (`0`, `false`, `off`, `no`).
+pub fn enabled_from(value: Option<&str>) -> bool {
+    !value.is_some_and(|value| ["0", "false", "off", "no"].contains(&value.trim().to_ascii_lowercase().as_str()))
 }
 
 pub fn handles(channel: &str) -> bool {
@@ -148,6 +163,7 @@ pub struct Controllers {
     pub island: Island,
     pub dock: Dock,
     pub pip: PictureInPicture,
+    pub browser_dock: BrowserDock,
     /// The XWayland markers (Linux).
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     user_data: PathBuf,
@@ -188,6 +204,7 @@ impl Controllers {
                 self.island.on_closed(&label);
                 self.dock.on_closed(host, &label);
                 self.pip.on_closed(host, &label);
+                self.browser_dock.on_closed(host, &label);
                 host.data.borrow_mut().forget(&label);
             }
             Event::MainMoved => self.dock.on_main_moved(host),
@@ -220,6 +237,7 @@ impl Controllers {
             Timer::IslandReclaim { display, generation } => self.island.reclaim_due(host, display, generation),
             Timer::IslandCatchUp { display } => self.island.catch_up_due(host, display),
             Timer::DockReclaim { generation } => self.dock.reclaim_due(host, generation),
+            Timer::BrowserDockShrink { generation } => self.browser_dock.shrink_due(host, generation),
         }
     }
 
@@ -314,6 +332,7 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
                 island,
                 dock,
                 pip: PictureInPicture::new(),
+                browser_dock: BrowserDock::new(),
                 user_data,
                 display_signature: String::new(),
                 last_watch: None,
@@ -335,6 +354,7 @@ pub fn shutdown(app: &AppHandle) {
     if let Some(overlays) = app.try_state::<Arc<Overlays>>() {
         Arc::clone(overlays.inner()).run(Box::new(|controllers, host| {
             controllers.pip.close(host);
+            controllers.browser_dock.destroy(host);
             controllers.dock.destroy(host);
             controllers.island.destroy(host);
         }));
@@ -424,10 +444,11 @@ impl Overlays {
         result
     }
 
-    /// The agent service behind the island's critical actions and the dock's messages. The Tauri shell has no agent
-    /// service yet (the app runs on the preview data), so these fail as Electron's do before its services start.
-    async fn agent_action(&self, _action: Value) -> Result<(), String> {
-        Err(TEXT_NOT_READY.into())
+    /// The agent service behind the island's critical actions and the dock's messages (`agents.rs`): the core's
+    /// method of the renderer's channel for each one; "not ready" until the core has it.
+    async fn agent_call(&self, call: agents::AgentCall) -> Result<Value, String> {
+        let core = self.app.try_state::<Arc<crate::core::Core>>().map(|core| Arc::clone(core.inner()));
+        agents::run(core.as_ref().map(|core| core as &dyn agents::AgentService), call).await
     }
 
     async fn island_critical(self: &Arc<Self>, action: IslandAction) -> Result<(), String> {
@@ -438,7 +459,7 @@ impl Overlays {
             if tells_main {
                 overlays.ask(|_, host| host.ensure_main_window()).await??;
             }
-            overlays.agent_action(action.value.clone()).await?;
+            overlays.agent_call(agents::island_call(&action)).await?;
             if tells_main {
                 overlays.ask(move |controllers, host| controllers.island.after_critical_action(host, &action)).await?;
             }
@@ -450,7 +471,23 @@ impl Overlays {
     async fn dock_send(self: &Arc<Self>, action: DockAction) -> Result<(), String> {
         let key = action.send_key();
         let overlays = Arc::clone(self);
-        self.once(key, async move { overlays.agent_action(action.value).await }).await
+        self.once(key, async move {
+            let answer = overlays.agent_call(agents::dock_call(&action)).await?;
+            if action.kind != "start-thread" {
+                return Ok(());
+            }
+            // A new thread opens in the main window (Electron: `performAction(0, open-thread)`).
+            let open = json!({
+                "type": "open-thread",
+                "serverId": action.value["serverId"],
+                "agentId": action.value["agentId"],
+                "threadId": answer.get("id").cloned().unwrap_or(Value::Null),
+                "started": true,
+            });
+            let open = contract::dock_action(&open)?;
+            overlays.ask(move |controllers, host| controllers.dock.route_action(host, "", &open)).await?
+        })
+        .await
     }
 }
 
@@ -698,6 +735,41 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
                 })
                 .await
         }
+        // The browser dock (`browser_dock.rs`): the main renderer publishes, the overlay view acts (the Tauri shell
+        // attaches no view: its browser is a pane of the main renderer, so the inline dock shows).
+        "browser-dock:publish-presentation" => {
+            if !from_main {
+                return Err(browser_dock::rejected(browser_dock::MAIN_RENDERER));
+            }
+            let presentation = browser_dock::parse_presentation(&input)?;
+            overlays.ask(move |controllers, host| controllers.browser_dock.publish(host, presentation)).await.map(null)
+        }
+        "browser-dock:get-presentation" => {
+            overlays
+                .ask(move |controllers, _| {
+                    if controllers.browser_dock.is_overlay(&sender) {
+                        Ok(controllers.browser_dock.presentation())
+                    } else {
+                        Err(browser_dock::rejected(browser_dock::OVERLAY_RENDERER))
+                    }
+                })
+                .await?
+        }
+        "browser-dock:perform-action" | "browser-dock:set-frame" => {
+            let check = sender.clone();
+            if !overlays.ask(move |controllers, _| controllers.browser_dock.is_overlay(&check)).await? {
+                return Err(browser_dock::rejected(browser_dock::OVERLAY_RENDERER));
+            }
+            if channel == "browser-dock:perform-action" {
+                let action = browser_dock::parse_action(&input)?;
+                return overlays
+                    .ask(move |controllers, host| controllers.browser_dock.perform_action(host, action))
+                    .await
+                    .map(null);
+            }
+            let frame = browser_dock::parse_frame(&input)?;
+            overlays.ask(move |controllers, host| controllers.browser_dock.set_frame(host, frame)).await.map(null)
+        }
         // The answer of a dock page to `RECLAIM_QUERY`: whether it holds nothing to keep.
         "shell:overlays-reclaim" => {
             let clean = input.get("clean").and_then(Value::as_bool).unwrap_or(false);
@@ -744,10 +816,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_overlays_are_off_by_default() {
+    fn the_overlays_are_on_unless_the_switch_turns_them_off() {
+        for value in [None, Some(""), Some("1"), Some("true"), Some("on"), Some("yes")] {
+            assert!(enabled_from(value), "{value:?}");
+        }
+        for value in ["0", "false", "off", "no", " OFF ", "No"] {
+            assert!(!enabled_from(Some(value)), "{value}");
+        }
         if std::env::var_os(FLAG_ENV).is_none() {
-            assert!(!enabled());
-            assert!(!handles("dynamic-island:get-preference"));
+            assert!(enabled());
+            assert!(handles("dynamic-island:get-preference"));
+            assert!(handles("agent-dock:publish-presentation"));
         }
     }
 

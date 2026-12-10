@@ -22,7 +22,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # `devtools`: the View menu's Toggle Developer Tools in every build, as in the Electron app (features/app_menu.rs).
 tauri = { version = "2", features = ["tray-icon", "image-png", "devtools"] }
-tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-deep-link = "2"
 # Native file and message dialogs (Electron's dialog.*) and opening links in the system browser (shell.openExternal).
 tauri-plugin-dialog = "2"
@@ -45,7 +44,7 @@ codebot-messaging = { path = "../messaging" }
 codebot-velm-host = { path = "../velm-host" }
 # The first-run migration from the Electron app (src/migration.rs; off unless CODEBOT_TAURI_MIGRATE=1).
 codebot-migrate = { path = "../migrate" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
 # The web data profile of a data folder in the test mode: UUID v5 of its path (src/web_data.rs).
 uuid = { version = "1", features = ["v5"] }
 tokio-util = { version = "0.7", features = ["rt"] }
