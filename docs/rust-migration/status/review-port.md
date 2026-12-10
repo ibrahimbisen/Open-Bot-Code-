@@ -814,6 +814,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:15 SRV1 `020314b98` remote pictures: every folder and file name is a SHA-256 prefix of the account,
+  server, key and version (`servers/src/pictures.rs:50`-`:77`, `:97`), so no name from a server reaches a path; writes
+  go to a temp file then rename (`:145`-`:146`); only png, jpeg, webp (`:16`). QA-E2E `18d93d7d9` (W-18): the
+  unsandboxed browser run is skipped when the sandboxed run's shell log names an outside URL (`e2e/loop.sh`); WebKit's
+  network process stays outside the sandbox (QA-E2E notes it). WS `d31c38500` local servers tests: temp folders, a
+  recording spawn port, `api.example.test`; no real child or network.
 - 2026-12-10 06:03 SRV3 `e00de0c13` Team API vault routes (`host/src/api_routes/vault.rs:125`-`:167` =
   `team-api/route-vault.ts:91`-`:130`): POST only, capability check before `require_admin`, admin before the body is
   read, the v1 API-key delete refusal, reset only when `unreadable` (409), `codes` only on v3/v4, `reveal` gives
