@@ -21,12 +21,14 @@ import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { AgentMemories } from "../../backend/agent/agent-memories";
-import type { AgentDatabaseHostMessage } from "../../backend/agent-data/agent-database-protocol";
-import { AgentDatabaseSupervisor, type AgentDatabaseHostProcess } from "../../backend/agent-data/agent-database-supervisor";
+import type {
+  AgentDatabaseHostMessage,
+  AgentDatabaseHostProcess,
+} from "../../backend/agent-data/agent-database-protocol";
+import { AgentDatabaseSupervisor } from "../../backend/agent-data/agent-database-supervisor";
 import { AgentTables } from "../../backend/agent-data/agent-tables";
 import { ChannelService } from "../../backend/channel-service";
 import { CodeBotDatabase } from "../../backend/codebot-database";
-import { runCauseEffect } from "../../backend/effect-boundary";
 import { channelMemoryIpcHandlers } from "../ipc/channel-memory-handlers";
 import { registerIpcGroup } from "../ipc/define-ipc-group";
 import { memoryIpcHandlers } from "../ipc/memory-handlers";
@@ -51,7 +53,17 @@ vi.mock("node:crypto", async (importOriginal) => {
   return { ...original, randomUUID: () => `uuid-${String(++counter).padStart(6, "0")}` };
 });
 
-const FIXTURES = join(import.meta.dirname, "..", "..", "..", "crates", "core", "tests", "agent_groups", "fixtures.json");
+const FIXTURES = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "..",
+  "crates",
+  "core",
+  "tests",
+  "agent_groups",
+  "fixtures.json",
+);
 const HOST = resolve(import.meta.dirname, "..", "..", "backend", "agent-data", "agent-database-host.ts");
 const TRUSTED = { senderFrame: { url: "codebot-app://app/index.html" }, sender: { id: 1 } };
 
@@ -75,9 +87,13 @@ const json = <T>(value: T): T => JSON.parse(JSON.stringify(value ?? null));
 const children: ChildProcess[] = [];
 
 function stdioHost(): AgentDatabaseHostProcess {
-  const child = spawn(process.platform === "win32" ? "node.exe" : "node", ["--disable-warning=ExperimentalWarning", HOST], {
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  const child = spawn(
+    process.platform === "win32" ? "node.exe" : "node",
+    ["--disable-warning=ExperimentalWarning", HOST],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+    },
+  );
   children.push(child);
   const listeners: ((message: AgentDatabaseHostMessage) => void)[] = [];
   createInterface({ input: child.stdout }).on("line", (line) => {
@@ -167,7 +183,8 @@ class Recorder {
 
   dump(): void {
     const tables: Record<string, Record<string, unknown>[]> = {};
-    for (const [table, query] of Object.entries(DUMPS)) tables[table] = json(this.database.connection.prepare(query).all());
+    for (const [table, query] of Object.entries(DUMPS))
+      tables[table] = json(this.database.connection.prepare(query).all());
     this.steps.push({ kind: "dump", tables });
   }
 }
@@ -192,9 +209,14 @@ async function record(): Promise<Step[]> {
     emitError: () => undefined,
     limit: () => recorder.limit,
   });
-  const channels = new ChannelService(database, {} as never, {} as never, {
-    memoriesChanged: (channelId) => recorder.emit({ type: "channel-memories-changed", channelId }),
-  } as never);
+  const channels = new ChannelService(
+    database,
+    {} as never,
+    {} as never,
+    {
+      memoriesChanged: (channelId: string) => recorder.emit({ type: "channel-memories-changed", channelId }),
+    } as never,
+  );
   const tables = new AgentTables({
     sharedRoot: join(root, "CodeBot", "Shared"),
     supervisor: new AgentDatabaseSupervisor({ spawnHost: stdioHost }),
@@ -214,7 +236,8 @@ async function record(): Promise<Step[]> {
     deleteChannelMemory: (input: never) => channels.deleteMemory(input),
     clearChannelMemories: (channelId: string) => channels.clearMemories(channelId),
     listTables: () => tables.listShared().pipe(Effect.mapError((cause) => ({ cause }))),
-    deleteTable: (input: { name: string }) => tables.removeAsUser(input.name).pipe(Effect.mapError((cause) => ({ cause }))),
+    deleteTable: (input: { name: string }) =>
+      tables.removeAsUser(input.name).pipe(Effect.mapError((cause) => ({ cause }))),
   };
   const remoteServers = {
     supportsCapability: () => false,
@@ -264,7 +287,10 @@ async function agentMemoryScenario(r: Recorder): Promise<void> {
   await r.call("agent:delete-memory", local({ agentId: "agent-a" }));
   await r.call("agent:delete-memory", 5);
   await r.call("agent:set-memory-inclusion", local({ agentId: "agent-a", changes: [] }));
-  await r.call("agent:set-memory-inclusion", local({ agentId: "agent-a", changes: [{ memoryId: "m", inclusion: "x", expectedRevision: 0 }] }));
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({ agentId: "agent-a", changes: [{ memoryId: "m", inclusion: "x", expectedRevision: 0 }] }),
+  );
   await r.call(
     "agent:set-memory-inclusion",
     local({
@@ -279,9 +305,14 @@ async function agentMemoryScenario(r: Recorder): Promise<void> {
 
   // Create, list, read the selection.
   await r.call("agent:list-memories", local("agent-a"));
-  const tea = (await r.call("agent:create-memory", local({ agentId: "agent-a", text: "  Likes green tea  " }))) as { id: string };
+  const tea = (await r.call("agent:create-memory", local({ agentId: "agent-a", text: "  Likes green tea  " }))) as {
+    id: string;
+  };
   r.clock(at("08:00:01"));
-  const unicode = (await r.call("agent:create-memory", local({ agentId: "agent-a", text: `${"é😀".repeat(166)}xy` }))) as {
+  const unicode = (await r.call(
+    "agent:create-memory",
+    local({ agentId: "agent-a", text: `${"é😀".repeat(166)}xy` }),
+  )) as {
     id: string;
   };
   await r.call("agent:create-memory", local({ agentId: "agent-a", text: "  Likes green tea  " }));
@@ -291,28 +322,46 @@ async function agentMemoryScenario(r: Recorder): Promise<void> {
   await r.call("agent:get-memory-selection", local("nobody"));
 
   // Selections: a change, a stale revision, the essential budget.
-  await r.call("agent:set-memory-inclusion", local({ agentId: "agent-a", changes: [{ memoryId: tea.id, inclusion: "essential", expectedRevision: 0 }] }));
-  await r.call("agent:set-memory-inclusion", local({ agentId: "agent-a", changes: [{ memoryId: tea.id, inclusion: "searchable", expectedRevision: 0 }] }));
-  await r.call("agent:set-memory-inclusion", local({ agentId: "agent-a", changes: [{ memoryId: "missing", inclusion: "essential", expectedRevision: 0 }] }));
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({ agentId: "agent-a", changes: [{ memoryId: tea.id, inclusion: "essential", expectedRevision: 0 }] }),
+  );
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({ agentId: "agent-a", changes: [{ memoryId: tea.id, inclusion: "searchable", expectedRevision: 0 }] }),
+  );
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({ agentId: "agent-a", changes: [{ memoryId: "missing", inclusion: "essential", expectedRevision: 0 }] }),
+  );
   const large: string[] = [];
   for (let index = 0; index < 18; index += 1) {
     r.clock(at(`08:01:${String(index).padStart(2, "0")}`));
-    const memory = (await r.call("agent:create-memory", local({ agentId: "agent-a", text: `${index} ${"w".repeat(480)}` }))) as {
+    const memory = (await r.call(
+      "agent:create-memory",
+      local({ agentId: "agent-a", text: `${index} ${"w".repeat(480)}` }),
+    )) as {
       id: string;
     };
     large.push(memory.id);
   }
-  await r.call("agent:set-memory-inclusion", local({
-    agentId: "agent-a",
-    changes: large.map((memoryId) => ({ memoryId, inclusion: "essential", expectedRevision: 0 })).slice(0, 18),
-  }));
-  await r.call("agent:set-memory-inclusion", local({
-    agentId: "agent-a",
-    changes: [
-      { memoryId: unicode.id, inclusion: "essential", expectedRevision: 0 },
-      { memoryId: tea.id, inclusion: "automatic", expectedRevision: 1 },
-    ],
-  }));
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({
+      agentId: "agent-a",
+      changes: large.map((memoryId) => ({ memoryId, inclusion: "essential", expectedRevision: 0 })).slice(0, 18),
+    }),
+  );
+  await r.call(
+    "agent:set-memory-inclusion",
+    local({
+      agentId: "agent-a",
+      changes: [
+        { memoryId: unicode.id, inclusion: "essential", expectedRevision: 0 },
+        { memoryId: tea.id, inclusion: "automatic", expectedRevision: 1 },
+      ],
+    }),
+  );
   await r.call("agent:get-memory-selection", local("agent-a"));
 
   // Update and delete.
@@ -365,7 +414,11 @@ async function channelMemoryScenario(r: Recorder): Promise<void> {
     revision: 1,
     createdAt: at("07:00:00"),
   };
-  r.sql("INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, ?)", "channel-1", JSON.stringify(channel));
+  r.sql(
+    "INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, ?)",
+    "channel-1",
+    JSON.stringify(channel),
+  );
   r.sql(
     "INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, ?)",
     "channel-2",
@@ -377,13 +430,22 @@ async function channelMemoryScenario(r: Recorder): Promise<void> {
   await r.call("agent:channel-memories:create", local({ agentId: "agent-a", text: "x" }));
   await r.call("agent:channel-memories:create", local({ channelId: "channel-1", text: "" }));
   await r.call("agent:channel-memories:create", local({ channelId: "missing", text: "x" }));
-  const first = (await r.call("agent:channel-memories:create", local({ channelId: "channel-1", text: " Deploys on Fridays " }))) as {
+  const first = (await r.call(
+    "agent:channel-memories:create",
+    local({ channelId: "channel-1", text: " Deploys on Fridays " }),
+  )) as {
     id: string;
   };
   await r.call("agent:channel-memories:create", local({ channelId: "channel-1", text: " Deploys on Fridays " }));
   r.clock(at("11:00:01"));
-  await r.call("agent:channel-memories:update", local({ channelId: "channel-1", memoryId: first.id, text: "Deploys on Mondays" }));
-  await r.call("agent:channel-memories:update", local({ channelId: "channel-1", memoryId: first.id, text: "Deploys on Mondays" }));
+  await r.call(
+    "agent:channel-memories:update",
+    local({ channelId: "channel-1", memoryId: first.id, text: "Deploys on Mondays" }),
+  );
+  await r.call(
+    "agent:channel-memories:update",
+    local({ channelId: "channel-1", memoryId: first.id, text: "Deploys on Mondays" }),
+  );
   await r.call("agent:channel-memories:update", local({ channelId: "channel-2", memoryId: first.id, text: "x" }));
   await r.call("agent:channel-memories:update", local({ channelId: "channel-1", memoryId: "missing", text: "x" }));
   await r.call("agent:channel-memories:list", local("channel-1"));
@@ -431,7 +493,9 @@ async function sharedTableScenario(r: Recorder): Promise<void> {
   await r.call("shared:list-tables", local(null));
   const database = new DatabaseSync(join(r.sharedRoot, "Data", "agent-data.db"), { readOnly: true });
   try {
-    const owners = json(database.prepare("SELECT table_name, owner_agent_id FROM codebot_metadata ORDER BY table_name").all());
+    const owners = json(
+      database.prepare("SELECT table_name, owner_agent_id FROM codebot_metadata ORDER BY table_name").all(),
+    );
     r.steps.push({ kind: "dump", tables: { codebot_metadata: owners } });
   } finally {
     database.close();
