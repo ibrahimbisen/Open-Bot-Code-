@@ -25,7 +25,7 @@ use codebot_db::endpoints::MainDb;
 use codebot_runtime::agent_client::Capabilities;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -353,7 +353,7 @@ async fn wait_until(host: &Arc<AgentHost>, what: &str, mut done: impl FnMut() ->
 
 /// The fake Kimi CLI: the fake ACP agent, copied to `folder` with the run permission (Node runs it).
 #[cfg(unix)]
-fn fake_kimi(folder: &Path) -> Option<PathBuf> {
+fn fake_kimi(folder: &Path) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let node = std::process::Command::new("node").arg("--version").output();
     if !node.is_ok_and(|output| output.status.success()) {

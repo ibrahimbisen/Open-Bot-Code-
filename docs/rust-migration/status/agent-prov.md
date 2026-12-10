@@ -21,11 +21,12 @@ This session:
   1. a real switch Codex -> Kimi -> Codex where Kimi runs through `DriverFactory`, the facade and the fake CLI:
      initialize and model discovery seen by the CLI, Kimi `available` with its models, the same agent id and main
      thread, old sessions kept inactive, a `kill -9` of the CLI restarts it, the CLI ends when the providers stop;
-  2. the host hooks' effects: `isProviderAssigned`, `sharedRoot`, `isAgentBusy`, `isProviderBusy`,
-     `isProviderBusyApartFrom` before and during a running turn; `onProvidersUnready` sends a runtime snapshot only
-     while a usage limit holds an agent; `onProvidersReady`, `onProviderResumed`, `onProviderHeld`,
-     `onAccountsChanged`, `clearLoadedThreads` run without an error event; a lost provider is started again and the
-     agents keep it; a gone host answers as an empty service;
+  2. the host hooks: effects asserted for the query hooks (`isProviderAssigned`, `sharedRoot`, `isAgentBusy`,
+     `isProviderBusy`, `isProviderBusyApartFrom` before and during a running turn; a gone host answers as an empty
+     service) and for `onProvidersUnready` (a runtime snapshot only while a usage limit holds an agent). The mutating
+     hooks are smoke-tested only: `onProvidersReady`, `onProviderResumed`, `onProviderHeld`, `onAccountsChanged`,
+     `clearLoadedThreads` run without an error event; `onProviderLost` is seen only through the runtime's restart;
+     `onClientStopped` is not called by a test;
   3. the queued-switch stall test: a busy agent queues a switch to Claude, Claude's process ends and its new start
      waits; the drain hook (`engine_routes::limits::start_pending_runtime`) follows the switch; meanwhile the agent
      list, another agent's update and the provider status answer within 5 s; when the start goes on, the switch ends
@@ -66,7 +67,8 @@ From `$OBC/repo` after `. $OBC/tools/env.sh`:
 
 Results (05:45, in a clean worktree at HEAD `$OBC/wt/agent-prov` with my files, because the shared tree had other
 streams' WIP that did not compile: `lifecycle/removal.rs`, an untracked `analytics.rs`): `provider_switch` 3/3,
-`agent_update` 2/2 + 1 ignored (the account scenario: 24 differences, all from the missing ProviderAccounts),
+`agent_update` 2/2 + 1 ignored (the account scenario: 24 differences, not triaged; expected from the missing
+ProviderAccounts),
 `--lib providers::acp_client` 3/3. Clippy `--all-targets`: 0 warnings in my files after the `KimiReaders` fix.
 Known deviation marked in the replay: `MARKER_NOT_STORED` (4 steps; RT-WIRE3 `append_in` passes no `commandId`, so a
 second model-switch marker is not stored); remove the marks when it is fixed.
@@ -94,6 +96,10 @@ second model-switch marker is not stored); remove the marks when it is fixed.
   (`MARKER_NOT_STORED`).
 - RT-WIRE3's uncommitted `Cargo.toml` puts `codebot-catalog` under `cfg(unix)` (breaks Windows; integration-health
   05:10).
+- Not asserted: the effects of the mutating host hooks (`onProviderLost` orphans, attention and turn interrupts,
+  `onClientStopped`, `onProvidersReady` drains). A real probe needs a turn started through the runtime: a turn seeded
+  in the database is not in the turn registry, so `interrupt_turns_of` has nothing to end.
+- Not recorded yet: the account pool moves and the task-thread handover branches of `#applyAgentUpdate`.
 - Unverified: the facade adapter on Windows (the Kimi test is unix-only: it needs Node and a runnable script) and with
   the real Kimi CLI; `agentEnvironment` is empty in the app until the shell sets it; Kimi's region env for the Python
   CLI is unit-tested only through `facade_spec`.
