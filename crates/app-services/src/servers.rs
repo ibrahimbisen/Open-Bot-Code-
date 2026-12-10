@@ -161,6 +161,10 @@ pub trait RemoteServers: Send + Sync {
         not_found()
     }
 
+    /// `forgetSavedPictures()`: the saved pictures of the joined servers are removed (Electron's sign-out in
+    /// `index.ts`). No servers: nothing is saved.
+    async fn forget_saved_pictures(&self) {}
+
     /// `downloadServerLogo(serverId, version): RemotePicture` (the `codebot-remote-server-logo` scheme of the shell).
     async fn download_server_logo(&self, server_id: &str, version: &str) -> Result<Value, ServiceError> {
         not_found()

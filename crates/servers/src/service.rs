@@ -33,6 +33,15 @@ fn caller_decoder(decode: codebot_app_services::servers::Decoder) -> Decoder {
     Arc::new(move |value: Value| decode(&value))
 }
 
+/// A `RemotePicture` as the shell's schemes get it: `{ bytes: <base64>, mimeType }`.
+pub fn picture_value(picture: &crate::pictures::Picture) -> Value {
+    use base64::Engine;
+    json!({
+        "bytes": base64::engine::general_purpose::STANDARD.encode(&picture.bytes),
+        "mimeType": picture.mime_type,
+    })
+}
+
 #[async_trait]
 impl RemoteServers for RemoteServerManager {
     async fn list(&self) -> Vec<Value> {
@@ -127,6 +136,46 @@ impl RemoteServers for RemoteServerManager {
         RemoteServerManager::download_attachment_preview(self, attachment_id, server_id)
             .await
             .map(|attachment| crate::files::attachment_value(&attachment))
+            .map_err(service_error)
+    }
+
+    /// Electron reports the transfers of its WebRTC transport only; this app has no WebRTC: none.
+    async fn has_active_transfers(&self) -> bool {
+        false
+    }
+
+    async fn download_agent_avatar(
+        &self,
+        agent_id: &str,
+        server_id: &str,
+        version: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        RemoteServerManager::download_agent_avatar(self, agent_id, server_id, version)
+            .await
+            .map(|picture| picture_value(&picture))
+            .map_err(service_error)
+    }
+
+    async fn download_channel_image(
+        &self,
+        channel_id: &str,
+        server_id: &str,
+        version: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        RemoteServerManager::download_channel_image(self, channel_id, server_id, version.unwrap_or_default())
+            .await
+            .map(|picture| picture_value(&picture))
+            .map_err(service_error)
+    }
+
+    async fn forget_saved_pictures(&self) {
+        RemoteServerManager::forget_saved_pictures(self).await;
+    }
+
+    async fn download_server_logo(&self, server_id: &str, version: &str) -> Result<Value, ServiceError> {
+        RemoteServerManager::download_server_logo(self, server_id, version)
+            .await
+            .map(|picture| picture_value(&picture))
             .map_err(service_error)
     }
 

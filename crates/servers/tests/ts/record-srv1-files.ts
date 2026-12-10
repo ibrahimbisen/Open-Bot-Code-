@@ -6,7 +6,7 @@
 //   TZ=UTC $OBC/tools/heavy.sh bun --preload ./crates/servers/tests/ts/srv1b-electron-stub.ts \
 //     crates/servers/tests/ts/record-srv1-files.ts
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
@@ -85,9 +85,14 @@ type Route = {
   status: number;
   body?: unknown;
   raw?: string;
+  rawBase64?: string;
   headers?: Record<string, string>;
   hold?: boolean;
 };
+
+const LOGO_VERSION = "logo-1";
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]).toString("base64");
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]).toString("base64");
 
 const ROUTES: Record<string, Route> = {
   "GET /v1/compatibility": {
@@ -95,7 +100,7 @@ const ROUTES: Record<string, Route> = {
     body: {
       appVersion: "9.9.9",
       protocol: { minimum: 1, maximum: 7 },
-      capabilities: ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"],
+      capabilities: ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1", "channel-picture-v1"],
     },
   },
   "POST /v1/join/account": {
@@ -151,6 +156,19 @@ const ROUTES: Record<string, Route> = {
     headers: { "content-type": "text/markdown" },
   },
   "GET /v1/workspace-files?botId=a-1&path=notes%2Fb.md": { status: 200, raw: "bee" },
+  "GET /v1/agents/a-1/avatar?v=3": {
+    status: 200,
+    rawBase64: PNG,
+    headers: { "content-type": "image/png; charset=binary" },
+  },
+  "GET /v1/agents/a-1/avatar": { status: 200, rawBase64: PNG },
+  "GET /v1/channels/image?channelId=c-1&v=7": {
+    status: 200,
+    rawBase64: JPEG,
+    headers: { "content-type": "image/jpeg" },
+  },
+  "GET /v1/channels/image?channelId=c-2&v=1": { status: 200, raw: "nope", headers: { "content-type": "image/png" } },
+  "GET /v1/team/logo?v=logo-1": { status: 200, rawBase64: PNG, headers: { "content-type": " image/png " } },
   "POST /v1/agent-import/stage": { status: 200, body: IMPORT_PREVIEW },
   "POST /v1/agent-import/v2/open": { status: 200, body: { uploadId: "u-1" } },
   "POST /v1/agent-import/v2/chunk?upload=u-1&offset=0": { status: 200, body: { received: 10 } },
@@ -218,7 +236,7 @@ const host = Bun.serve({
         enabledOnLaunch: true,
         challenge,
         signature: sign(null, Buffer.from(challenge), PRIVATE_KEY).toString("base64url"),
-        logoVersion: null,
+        logoVersion: LOGO_VERSION,
       });
     }
     if (url.pathname === "/v1/events") await Bun.sleep(EVENTS_DELAY_MS);
@@ -226,8 +244,12 @@ const host = Bun.serve({
     const route = overrides[key] ?? ROUTES[key];
     if (!route) return Response.json({ error: "Not found." }, { status: 404 });
     if (route.status === 204) return new Response(null, { status: 204 });
-    if (route.raw === undefined) return Response.json(route.body, { status: route.status });
-    const raw = new TextEncoder().encode(route.raw);
+    if (route.raw === undefined && route.rawBase64 === undefined)
+      return Response.json(route.body, { status: route.status });
+    const raw =
+      route.rawBase64 === undefined
+        ? new TextEncoder().encode(route.raw)
+        : new Uint8Array(Buffer.from(route.rawBase64, "base64"));
     if (!route.hold) return new Response(raw, { status: route.status, headers: route.headers ?? {} });
     const stream = new ReadableStream({
       start(controller) {
@@ -374,6 +396,15 @@ async function call(current: World, op: string, args: any[]): Promise<unknown> {
     }
     case "downloadAttachmentPreview":
       return runCauseEffect(manager.downloadAttachmentPreview(args[0], args[1]));
+    case "downloadAgentAvatar":
+      return runCauseEffect(manager.downloadAgentAvatar(args[0], args[1], args[2] ?? undefined));
+    case "downloadChannelImage":
+      return runCauseEffect(manager.downloadChannelImage(args[0], args[1], args[2]));
+    case "downloadServerLogo":
+      return runCauseEffect(manager.downloadServerLogo(args[0], args[1]));
+    case "forgetSavedPictures":
+      await Effect.runPromise(manager.forgetSavedPictures());
+      return null;
     case "forgetCachedAttachments":
       manager.forgetCachedAttachments(args[0]);
       return null;
@@ -407,6 +438,21 @@ async function call(current: World, op: string, args: any[]): Promise<unknown> {
   }
 }
 
+/** The saved picture files, relative to the remote pictures folder, sorted. */
+function pictureFiles(root: string): string[] | null {
+  if (!existsSync(root)) return null;
+  const out: string[] = [];
+  const walk = (folder: string, prefix: string) => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name);
+      if (statSync(path).isDirectory()) walk(path, `${prefix}${name}/`);
+      else out.push(`${prefix}${name}`);
+    }
+  };
+  walk(root, "");
+  return out.sort();
+}
+
 async function run(name: string, localLevels: boolean, steps: Step[]) {
   const current = world(localLevels);
   if (current.levels) await Effect.runPromise(current.levels.load());
@@ -437,6 +483,7 @@ async function run(name: string, localLevels: boolean, steps: Step[]) {
       events: wire(current.events),
       progress: current.progress.length ? current.progress[current.progress.length - 1] : null,
       levels: existsSync(levelsFile) ? JSON.parse(readFileSync(levelsFile, "utf8")) : null,
+      pictures: pictureFiles(join(current.scratch, "remote-pictures")),
     });
   }
   await Effect.runPromise(current.manager.stop());
@@ -484,6 +531,18 @@ const scenarios = [
     op("uploadAttachment", ["a bé.png", "image/png", "png-bytes", SERVER_ID], {
       "POST /v1/attachments?name=a+b%C3%A9.png&mime=image%2Fpng": failed(500, { error: "Disk full." }),
     }),
+    op("downloadAgentAvatar", ["a-1", SERVER_ID, "3"]),
+    op("downloadAgentAvatar", ["a-1", SERVER_ID, "3"]),
+    op("downloadAgentAvatar", ["a-1", SERVER_ID]),
+    op("downloadAgentAvatar", ["a 2", SERVER_ID, "1"]),
+    op("downloadAgentAvatar", ["a-1", "unknown-server", "3"]),
+    op("downloadChannelImage", ["c-1", SERVER_ID, "7"]),
+    op("downloadChannelImage", ["c-1", SERVER_ID, "7"]),
+    op("downloadChannelImage", ["c-2", SERVER_ID, "1"]),
+    op("downloadServerLogo", [SERVER_ID, LOGO_VERSION]),
+    op("downloadServerLogo", [SERVER_ID, "old"]),
+    op("forgetSavedPictures", []),
+    op("downloadAgentAvatar", ["a-1", SERVER_ID, "3"]),
     op("downloadSharedFile", ["docs/a b.txt", SERVER_ID]),
     op("downloadSharedFile", ["docs/plain.md", SERVER_ID]),
     op("downloadSharedFile", ["docs/a b.txt", SERVER_ID, 4]),
@@ -564,7 +623,7 @@ const scenarios = [
 host.stop(true);
 writeFileSync(
   join(fixtures, "servers_files.json"),
-  `${JSON.stringify({ seedHex: SEED_HEX, publicKeyPem: PUBLIC_KEY_PEM, serverId: SERVER_ID, inviteToken: INVITE_TOKEN, routes: ROUTES, hostStatus: HOST_STATUS, scenarios }, null, 2)}\n`,
+  `${JSON.stringify({ seedHex: SEED_HEX, logoVersion: LOGO_VERSION, publicKeyPem: PUBLIC_KEY_PEM, serverId: SERVER_ID, inviteToken: INVITE_TOKEN, routes: ROUTES, hostStatus: HOST_STATUS, scenarios }, null, 2)}\n`,
 );
 console.log("wrote servers_files.json");
 process.exit(0);

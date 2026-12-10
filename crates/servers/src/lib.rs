@@ -28,6 +28,7 @@ pub mod invite;
 pub mod js;
 pub mod levels;
 pub mod manager;
+pub mod pictures;
 pub mod ports;
 pub mod refresh;
 pub mod remote_desktop;

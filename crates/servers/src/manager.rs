@@ -124,6 +124,8 @@ pub(crate) struct Inner {
     pub(crate) refresh: Mutex<crate::refresh::RefreshState>,
     /// The attachment caches and the stops of the running downloads.
     pub(crate) files: crate::files::FileState,
+    /// `#pictures`: the saved agent and channel pictures (`<userData>/remote-pictures`).
+    pub(crate) pictures: crate::pictures::PictureCache,
     /// The owned operations that run (`#operations`): `stop` waits for them.
     operations: AtomicUsize,
     operations_done: tokio::sync::Notify,
@@ -161,6 +163,9 @@ impl RemoteServerManager {
         let hub = Arc::clone(config.services.server_events());
         let file = StoreFile::new(config.path.clone());
         let connections = Connections::new(config.app_version.clone());
+        let pictures = crate::pictures::PictureCache::new(
+            config.path.parent().unwrap_or_else(|| std::path::Path::new("")).join(REMOTE_PICTURES_DIRECTORY),
+        );
         let manager = Self(Arc::new_cyclic(|this| Inner {
             config,
             store: Mutex::new(StoreState::default()),
@@ -183,6 +188,7 @@ impl RemoteServerManager {
             stream: Mutex::new(crate::events::StreamState::default()),
             refresh: Mutex::new(crate::refresh::RefreshState::default()),
             files: crate::files::FileState::default(),
+            pictures,
             operations: AtomicUsize::new(0),
             operations_done: tokio::sync::Notify::new(),
             hub,
@@ -949,7 +955,7 @@ fn join_parts(value: Value) -> (String, String) {
 }
 
 /// `getSignedInUser().email.trim().toLowerCase()`.
-async fn account_email(services: &AppServices) -> Outcome<String> {
+pub(crate) async fn account_email(services: &AppServices) -> Outcome<String> {
     let user = services.account().get_signed_in_user().await?;
     let email = user.get("email").and_then(Value::as_str).unwrap_or_default();
     Ok(codebot_team::js::js_trim(email).to_lowercase())
@@ -957,13 +963,6 @@ async fn account_email(services: &AppServices) -> Outcome<String> {
 
 /// `REMOTE_PICTURES_DIRECTORY`.
 const REMOTE_PICTURES_DIRECTORY: &str = "remote-pictures";
-
-/// The folder of a server in an account folder of the picture cache: `hash(serverId)` of `remote-picture-cache.ts`.
-fn picture_server_folder(server_id: &str) -> String {
-    use sha2::Digest;
-    let digest = sha2::Sha256::digest(server_id.as_bytes());
-    digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>()[..32].to_string()
-}
 
 /// `sameAppearance(left, right)`.
 fn same_appearance(left: Option<&Value>, right: &Value) -> bool {
@@ -1248,28 +1247,12 @@ impl Inner {
     }
 
     /// `#forgetPictures(serverId)`: the saved pictures of the server in every account folder of
-    /// `<userData>/remote-pictures` (`<account>/<sha256(serverId) in hex, 32 characters>`).
+    /// `<userData>/remote-pictures`; downloads of the server that run now are not saved.
     pub(crate) fn forget_pictures(&self, server_id: &str) {
-        let Some(root) = self.config.path.parent().map(|parent| parent.join(REMOTE_PICTURES_DIRECTORY)) else { return };
-        let folder = picture_server_folder(server_id);
-        self.background(async move {
-            let _ = tokio::task::spawn_blocking(move || {
-                let Ok(accounts) = std::fs::read_dir(&root) else { return };
-                for account in accounts.flatten() {
-                    let path = account.path().join(&folder);
-                    match std::fs::symlink_metadata(&path) {
-                        Ok(metadata) if metadata.is_dir() => {
-                            let _ = std::fs::remove_dir_all(&path);
-                        }
-                        Ok(_) => {
-                            let _ = std::fs::remove_file(&path);
-                        }
-                        Err(_) => {}
-                    }
-                }
-            })
-            .await;
-        });
+        let Some(inner) = self.this.upgrade() else { return };
+        inner.pictures.forget_downloads(server_id);
+        let server_id = server_id.to_string();
+        self.background(async move { inner.pictures.remove_server(&server_id).await });
     }
 
     /// `#withMemberChatColors(serverId, snapshot)`.

@@ -15,6 +15,7 @@ use crate::error::{Failure, Outcome, ProtocolCode};
 use crate::http::{self, BodyRead, FileResponse, RawRequest};
 use crate::js;
 use crate::manager::{Inner, RemoteServerManager, lock};
+use crate::pictures::{Picture, PictureKey};
 use crate::store::{StoredServer, io_failure_at};
 use crate::texts::{format_text, text};
 use crate::urls;
@@ -42,7 +43,12 @@ pub const ATTACHMENT_PREVIEW_CAPABILITY: &str = "attachment-preview-v1";
 /// `WORKSPACE_FILE_EXACT_PATH_QUERY`.
 const WORKSPACE_FILE_EXACT_PATH_QUERY: &str = "exact";
 
+/// `CHANNEL_PICTURE_CAPABILITY`.
+pub const CHANNEL_PICTURE_CAPABILITY: &str = "channel-picture-v1";
+
 const ATTACHMENTS_ROUTE: &str = "/v1/attachments";
+const CHANNEL_IMAGE_ROUTE: &str = "/v1/channels/image";
+const TEAM_LOGO_ROUTE: &str = "/v1/team/logo";
 const SHARED_FILES_ROUTE: &str = "/v1/shared-files";
 const WORKSPACE_FILES_ROUTE: &str = "/v1/workspace-files";
 const AGENT_IMPORT_STAGE_ROUTE: &str = "/v1/agent-import/stage";
@@ -538,6 +544,44 @@ impl Inner {
         Ok(Attachment { bytes: Arc::new(response.body?), name, mime_type })
     }
 
+    /// `#savedPicture(serverId, kind, id, version, download)`: the saved picture of this version for the signed-in
+    /// account, else the download, saved. No signed-in account: the download only.
+    async fn saved_picture(
+        self: &Arc<Self>,
+        server_id: &str,
+        kind: &'static str,
+        id: &str,
+        version: &str,
+        download: impl Future<Output = Outcome<Picture>>,
+    ) -> Outcome<Picture> {
+        let account = crate::manager::account_email(&self.config.services).await.unwrap_or_default();
+        if account.is_empty() {
+            return download.await;
+        }
+        let key = PictureKey {
+            account,
+            server_id: server_id.to_string(),
+            kind,
+            id: id.to_string(),
+            version: version.to_string(),
+        };
+        if let Some(saved) = self.pictures.read(&key).await {
+            return Ok(saved);
+        }
+        let token = self.pictures.token(server_id);
+        let picture = download.await?;
+        self.pictures.write(&key, &picture, &token).await;
+        Ok(picture)
+    }
+
+    /// One picture download: the bytes, and the content type without its parameters (`fallback` when empty).
+    async fn fetch_picture(self: &Arc<Self>, server: &StoredServer, url: &str, fallback: &str) -> Outcome<Picture> {
+        let response = self.client_fetch(server, url, FetchInit::get(), true, None, BodyRead::All).await?;
+        let mime_type = picture_mime_type(response.content_type.as_deref());
+        let mime_type = if mime_type.is_empty() { fallback.to_string() } else { mime_type };
+        Ok(Picture { bytes: response.body?, mime_type })
+    }
+
     /// `post(route, contentType, body)` of `stageAgentImportInParts`: the answer's JSON.
     async fn post_json(self: &Arc<Self>, server: &StoredServer, route: &str, content_type: &'static str, body: Vec<u8>) -> Outcome<Value> {
         let url = http::resolve_url(server.api_url(), route)?;
@@ -553,6 +597,11 @@ impl Inner {
             .await?;
         response_json(&response)
     }
+}
+
+/// `contentType?.split(";", 1)[0]?.trim() ?? ""`.
+fn picture_mime_type(content_type: Option<&str>) -> String {
+    content_type.and_then(|value| value.split(';').next()).map(|value| codebot_team::js::js_trim(value).to_string()).unwrap_or_default()
 }
 
 /// Sets the flag when the download it guards ends or is dropped (the abort `signal` of `remoteCall`).
@@ -659,6 +708,62 @@ impl RemoteServerManager {
             Ok(preview) => Ok(preview),
             Err(_) => self.download_attachment(attachment_id, server_id, true, None, true).await,
         }
+    }
+
+    /// `downloadAgentAvatar(agentId, serverId, version?)`: the agent's picture; with a version, saved for the account.
+    pub async fn download_agent_avatar(&self, agent_id: &str, server_id: &str, version: Option<&str>) -> Outcome<Picture> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        let server = lock(&inner.store).require(server_id)?;
+        let version = version.filter(|version| !version.is_empty());
+        let route = format!("/v1/agents/{}/avatar", urls::encode_uri_component(agent_id));
+        let params: Vec<(&str, &str)> = version.map(|version| ("v", version)).into_iter().collect();
+        let url = route_url(&server, &route, &params)?;
+        let download = inner.fetch_picture(&server, &url, "application/octet-stream");
+        match version {
+            Some(version) => inner.saved_picture(server.id(), "agent", agent_id, version, download).await,
+            None => download.await,
+        }
+    }
+
+    /// `downloadChannelImage(channelId, serverId, version)`: the channel's picture, saved for the account.
+    pub async fn download_channel_image(&self, channel_id: &str, server_id: &str, version: &str) -> Outcome<Picture> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        if !inner.supports_capability(server_id, CHANNEL_PICTURE_CAPABILITY) {
+            return Err(Failure::text("error.team.channelPictureUnsupported"));
+        }
+        let server = lock(&inner.store).require(server_id)?;
+        let url = route_url(&server, CHANNEL_IMAGE_ROUTE, &[("channelId", channel_id), ("v", version)])?;
+        let download = async {
+            let picture = inner.fetch_picture(&server, &url, "").await?;
+            if !codebot_account::inputs::is_valid_avatar_image(&picture.mime_type, &picture.bytes) {
+                return Err(Failure::plain("Channel image response is invalid."));
+            }
+            Ok(picture)
+        };
+        inner.saved_picture(server.id(), "channel", channel_id, version, download).await
+    }
+
+    /// `downloadServerLogo(serverId, version)`: the logo of the server's current logo version.
+    pub async fn download_server_logo(&self, server_id: &str, version: &str) -> Outcome<Picture> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        let server = lock(&inner.store).require(server_id)?;
+        if server.logo_version().flatten() != Some(version) {
+            return Err(Failure::plain("Server logo version is not current."));
+        }
+        let url = route_url(&server, TEAM_LOGO_ROUTE, &[("v", version)])?;
+        let picture = inner.fetch_picture(&server, &url, "").await?;
+        if !codebot_account::inputs::is_valid_avatar_image(&picture.mime_type, &picture.bytes) {
+            return Err(Failure::plain("Server logo response is invalid."));
+        }
+        Ok(picture)
+    }
+
+    /// `forgetSavedPictures()`: every saved picture (at the sign-out).
+    pub async fn forget_saved_pictures(&self) {
+        self.0.pictures.clear().await;
     }
 
     /// `stopAttachmentDownload(attachmentId, serverId)`.

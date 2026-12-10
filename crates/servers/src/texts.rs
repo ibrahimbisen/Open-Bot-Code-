@@ -57,6 +57,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("error.storage.unreadableFile", "OpenBot Code cannot read {path}. The file is damaged."),
     ("error.team.agentNotificationLevelsUnsupported", "This server cannot keep your own notification level for each agent. Update OpenBot Code on the computer that runs it."),
     ("error.team.agentSettingsUnsupported", "Agent settings are not supported by this connection."),
+    ("error.team.channelPictureUnsupported", "Channel pictures are not supported by this connection."),
     ("error.team.hostUpdateRequired", "Update OpenBot Code on the host before connecting."),
     ("error.team.ownerTransferUnsupported", "Transferring ownership is not supported by this server."),
     ("error.team.serverSafeMode", "This server is in safe mode because OpenBot Code on it does not start."),

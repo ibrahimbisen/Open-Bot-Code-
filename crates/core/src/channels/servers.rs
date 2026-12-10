@@ -271,4 +271,67 @@ mod tests {
         assert_eq!(GROUP.requests, rpc::REQUESTS);
         assert_eq!(GROUP.remote, rpc::REMOTE);
     }
+
+    /// The renderer waits for `servers:list` before it leaves "Connecting…" (`servers-context.tsx`), and reads the
+    /// local presence and direct threads at the start: each answers through the registered core, with the local entry
+    /// first and the presence of a host that has no team (Electron: `{ serverId: null, members: [], updatedAt }`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn list_and_presence_answer_through_the_core() {
+        use codebot_bridge::server::{ServerConfig, serve};
+        use serde_json::json;
+        use std::time::Duration;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        crate::channels::use_test_keys(None);
+        let data = tempfile::tempdir().unwrap();
+        let config = crate::ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf());
+        let services = crate::Services::register_with(config);
+        let background = services.background.clone();
+        let (client, server_side) = tokio::io::duplex(1 << 16);
+        let (read, write) = tokio::io::split(server_side);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        tokio::spawn(serve(BufReader::new(read), write, services.registry, ServerConfig::default(), cancel));
+        let (client_read, mut client_write) = tokio::io::split(client);
+        let mut lines = BufReader::new(client_read).lines();
+        let mut answers = Vec::new();
+        let calls = [
+            (1, "servers:list", json!([])),
+            (2, "servers:get-presence", json!([])),
+            (3, "servers:get-presence", json!([])),
+            (4, "servers:list-direct-threads", json!([])),
+            (5, "servers:list", json!([])),
+        ];
+        for (id, method, params) in calls {
+            let request = json!({ "id": id, "method": method, "params": params });
+            client_write.write_all(format!("{request}\n").as_bytes()).await.unwrap();
+            let answer = loop {
+                let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line())
+                    .await
+                    .unwrap_or_else(|_| panic!("{method} answers within 10 s"))
+                    .unwrap()
+                    .unwrap();
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == id {
+                    break message;
+                }
+            };
+            answers.push(answer);
+        }
+        tokio::time::timeout(Duration::from_secs(10), background.shutdown()).await.expect("the background stops");
+        for index in [0, 4] {
+            let list = answers[index]["result"].as_array().unwrap_or_else(|| panic!("{}", answers[index]));
+            assert_eq!(list.len(), 1, "{}", answers[index]);
+            assert_eq!(list[0]["id"], json!("local"), "{}", answers[index]);
+            assert_eq!(list[0]["kind"], json!("local"), "{}", answers[index]);
+            assert_eq!(list[0]["active"], json!(true), "{}", answers[index]);
+        }
+        for index in [1, 2] {
+            let presence = &answers[index]["result"];
+            assert_eq!(presence["serverId"], Value::Null, "{}", answers[index]);
+            assert_eq!(presence["members"], json!([]), "{}", answers[index]);
+            assert!(presence["updatedAt"].is_string(), "{}", answers[index]);
+        }
+        // The direct threads are the host's (SRV2): any answer, not a hang.
+        assert!(answers[3].get("result").is_some() || answers[3].get("error").is_some(), "{}", answers[3]);
+    }
 }

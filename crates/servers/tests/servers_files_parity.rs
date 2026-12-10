@@ -4,7 +4,7 @@
 //! helpers, and `setAgentNotificationLevel` (remote, and local with the level store). Each step compares the result
 //! or error (text and reference), the requests that reached the fake host (method, path, JSON body or byte count and
 //! SHA-256, CodeBot and authorization headers), the manager's `changed` events, the last `attachmentDownload` progress
-//! event and the local level file.
+//! event, the local level file and the saved picture files (agent avatars, channel images; the server logo).
 //!
 //! To record again, from the repository root: `TZ=UTC $OBC/tools/heavy.sh bun --preload
 //! ./crates/servers/tests/ts/srv1b-electron-stub.ts crates/servers/tests/ts/record-srv1-files.ts`.
@@ -56,6 +56,7 @@ struct FakeHost {
     public_key_pem: String,
     server_id: String,
     fingerprint: String,
+    logo_version: Value,
 }
 
 /// As the recorder's `bodyRecord`: JSON bodies as JSON, other bodies as their size and SHA-256.
@@ -110,7 +111,7 @@ async fn serve(State(host): State<Arc<FakeHost>>, method: Method, uri: Uri, head
             "enabledOnLaunch": true,
             "challenge": challenge,
             "signature": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signature.as_ref()),
-            "logoVersion": null,
+            "logoVersion": host.logo_version,
         }))
         .into_response();
     }
@@ -126,10 +127,11 @@ async fn serve(State(host): State<Arc<FakeHost>>, method: Method, uri: Uri, head
     if status == StatusCode::NO_CONTENT {
         return status.into_response();
     }
-    let Some(raw) = route["raw"].as_str() else {
-        return (status, axum::Json(route["body"].clone())).into_response();
+    let raw = match (route["raw"].as_str(), route["rawBase64"].as_str()) {
+        (Some(raw), _) => Bytes::from(raw.as_bytes().to_vec()),
+        (None, Some(encoded)) => Bytes::from(base64::engine::general_purpose::STANDARD.decode(encoded).unwrap()),
+        (None, None) => return (status, axum::Json(route["body"].clone())).into_response(),
     };
-    let raw = Bytes::from(raw.as_bytes().to_vec());
     let body = if route["hold"] == true {
         let first = futures_util::stream::once(async move { Ok::<_, std::io::Error>(raw) });
         let end = futures_util::stream::once(async {
@@ -237,6 +239,17 @@ async fn call(manager: &RemoteServerManager, scratch: &Path, op: &str, args: &[V
             result
         }
         "downloadAttachmentPreview" => service.download_attachment_preview(text(&args[0]), text(&args[1])).await,
+        "downloadAgentAvatar" => {
+            service.download_agent_avatar(text(&args[0]), text(&args[1]), arg(2).as_str()).await
+        }
+        "downloadChannelImage" => {
+            service.download_channel_image(text(&args[0]), text(&args[1]), args[2].as_str()).await
+        }
+        "downloadServerLogo" => service.download_server_logo(text(&args[0]), text(&args[1])).await,
+        "forgetSavedPictures" => {
+            service.forget_saved_pictures().await;
+            Ok(Value::Null)
+        }
         "forgetCachedAttachments" => {
             service.forget_cached_attachments(text(&args[0])).await;
             Ok(Value::Null)
@@ -283,6 +296,27 @@ async fn call(manager: &RemoteServerManager, scratch: &Path, op: &str, args: &[V
     }
 }
 
+/// The recorder's `pictureFiles`: the saved picture files, relative and sorted, or null without the folder.
+fn picture_files(root: &Path) -> Value {
+    fn walk(folder: &Path, prefix: &str, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() {
+                walk(&entry.path(), &format!("{prefix}{name}/"), out);
+            } else {
+                out.push(format!("{prefix}{name}"));
+            }
+        }
+    }
+    if !root.exists() {
+        return Value::Null;
+    }
+    let mut out = Vec::new();
+    walk(root, "", &mut out);
+    out.sort();
+    json!(out)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_file_helpers_and_levels_answer_as_electron() {
     let fixture = fixture();
@@ -300,6 +334,7 @@ async fn the_file_helpers_and_levels_answer_as_electron() {
         public_key_pem,
         server_id: server_id.clone(),
         fingerprint: fingerprint.clone(),
+        logo_version: fixture["logoVersion"].clone(),
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let api = format!("http://localhost:{}", listener.local_addr().unwrap().port());
@@ -379,6 +414,7 @@ async fn the_file_helpers_and_levels_answer_as_electron() {
             let requests = replace_all(&Value::Array(host.requests.lock().unwrap().clone()), &api, &scratch_text);
             let changed = replace_all(&Value::Array(events.lock().unwrap().clone()), &api, &scratch_text);
             let last_progress = progress.lock().unwrap().last().cloned().unwrap_or(Value::Null);
+            let pictures = picture_files(&scratch.join("remote-pictures"));
             let levels = std::fs::read_to_string(&levels_file)
                 .ok()
                 .map(|text| serde_json::from_str::<Value>(&text).unwrap())
@@ -389,6 +425,7 @@ async fn the_file_helpers_and_levels_answer_as_electron() {
                 ("events", changed),
                 ("progress", last_progress),
                 ("levels", levels),
+                ("pictures", pictures),
             ] {
                 if step[part] != actual {
                     failures.push(format!("{name} #{index} {label} {part}\n  expected {}\n  actual   {}", step[part], actual));

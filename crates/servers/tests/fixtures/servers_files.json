@@ -1,5 +1,6 @@
 {
   "seedHex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "logoVersion": "logo-1",
   "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
   "serverId": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
   "inviteToken": "invite-token-0123456789abcdef0123456789",
@@ -12,7 +13,12 @@
           "minimum": 1,
           "maximum": 7
         },
-        "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+        "capabilities": [
+          "member-leave-v1",
+          "agent-notification-levels-v1",
+          "attachment-preview-v1",
+          "channel-picture-v1"
+        ]
       }
     },
     "POST /v1/join/account": {
@@ -112,6 +118,38 @@
     "GET /v1/workspace-files?botId=a-1&path=notes%2Fb.md": {
       "status": 200,
       "raw": "bee"
+    },
+    "GET /v1/agents/a-1/avatar?v=3": {
+      "status": 200,
+      "rawBase64": "iVBORw0KGgoAAQ==",
+      "headers": {
+        "content-type": "image/png; charset=binary"
+      }
+    },
+    "GET /v1/agents/a-1/avatar": {
+      "status": 200,
+      "rawBase64": "iVBORw0KGgoAAQ=="
+    },
+    "GET /v1/channels/image?channelId=c-1&v=7": {
+      "status": 200,
+      "rawBase64": "/9j/4AA=",
+      "headers": {
+        "content-type": "image/jpeg"
+      }
+    },
+    "GET /v1/channels/image?channelId=c-2&v=1": {
+      "status": 200,
+      "raw": "nope",
+      "headers": {
+        "content-type": "image/png"
+      }
+    },
+    "GET /v1/team/logo?v=logo-1": {
+      "status": 200,
+      "rawBase64": "iVBORw0KGgoAAQ==",
+      "headers": {
+        "content-type": " image/png "
+      }
     },
     "POST /v1/agent-import/stage": {
       "status": 200,
@@ -259,7 +297,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "channel": "servers:join",
@@ -277,7 +316,7 @@
               "state": "online",
               "apiUrl": "{api}/",
               "remoteDesktopAvailable": false,
-              "logoUrl": null,
+              "logoUrl": "codebot-remote-server-logo://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/logo?v=logo-1",
               "role": "admin",
               "active": true,
               "compatibility": {
@@ -292,7 +331,12 @@
                   "maximum": 7
                 },
                 "negotiatedProtocol": 7,
-                "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                "capabilities": [
+                  "member-leave-v1",
+                  "agent-notification-levels-v1",
+                  "attachment-preview-v1",
+                  "channel-picture-v1"
+                ]
               },
               "issue": null,
               "connectionSequence": 0,
@@ -362,7 +406,7 @@
                 "state": "online",
                 "apiUrl": "{api}/",
                 "remoteDesktopAvailable": false,
-                "logoUrl": null,
+                "logoUrl": "codebot-remote-server-logo://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/logo?v=logo-1",
                 "role": "admin",
                 "active": true,
                 "compatibility": {
@@ -377,7 +421,12 @@
                     "maximum": 7
                   },
                   "negotiatedProtocol": 7,
-                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                  "capabilities": [
+                    "member-leave-v1",
+                    "agent-notification-levels-v1",
+                    "attachment-preview-v1",
+                    "channel-picture-v1"
+                  ]
                 },
                 "issue": null,
                 "connectionSequence": 0,
@@ -386,7 +435,8 @@
             ]
           ],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "uploadAttachment",
@@ -421,7 +471,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -436,7 +487,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "uploadAttachment",
@@ -471,7 +523,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -497,7 +550,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -524,7 +578,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -539,7 +594,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -577,7 +633,8 @@
             "received": 5,
             "total": 5
           },
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -598,7 +655,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -624,7 +682,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -638,7 +697,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadThenStop",
@@ -669,7 +729,8 @@
             "received": 0,
             "total": 10
           },
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -696,7 +757,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -711,7 +773,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -738,7 +801,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -765,7 +829,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -802,7 +867,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -816,7 +882,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "forgetCachedAttachments",
@@ -827,7 +894,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -853,7 +921,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachment",
@@ -880,7 +949,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "downloadAttachmentPreview",
@@ -907,7 +977,8 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "uploadAttachment",
@@ -945,7 +1016,296 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "3"],
+          "outcome": {
+            "result": {
+              "bytes": "iVBORw0KGgoAAQ==",
+              "mimeType": "image/png"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/agents/a-1/avatar?v=3",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "3"],
+          "outcome": {
+            "result": {
+              "bytes": "iVBORw0KGgoAAQ==",
+              "mimeType": "image/png"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "iVBORw0KGgoAAQ==",
+              "mimeType": "application/octet-stream"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/agents/a-1/avatar",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a 2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "1"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/agents/a%202/avatar?v=1",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a-1", "unknown-server", "3"],
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
+        },
+        {
+          "op": "downloadChannelImage",
+          "args": ["c-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "7"],
+          "outcome": {
+            "result": {
+              "bytes": "/9j/4AA=",
+              "mimeType": "image/jpeg"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/channels/image?channelId=c-1&v=7",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png",
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/992baa44d7edd6be62ab3b5690bcb4ea.7902699be42c8a8e46fbbb4501726517.jpg"
+          ]
+        },
+        {
+          "op": "downloadChannelImage",
+          "args": ["c-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "7"],
+          "outcome": {
+            "result": {
+              "bytes": "/9j/4AA=",
+              "mimeType": "image/jpeg"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png",
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/992baa44d7edd6be62ab3b5690bcb4ea.7902699be42c8a8e46fbbb4501726517.jpg"
+          ]
+        },
+        {
+          "op": "downloadChannelImage",
+          "args": ["c-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "1"],
+          "outcome": {
+            "error": {
+              "message": "Channel image response is invalid.",
+              "reference": null
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/channels/image?channelId=c-2&v=1",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png",
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/992baa44d7edd6be62ab3b5690bcb4ea.7902699be42c8a8e46fbbb4501726517.jpg"
+          ]
+        },
+        {
+          "op": "downloadServerLogo",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "logo-1"],
+          "outcome": {
+            "result": {
+              "bytes": "iVBORw0KGgoAAQ==",
+              "mimeType": "image/png"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/team/logo?v=logo-1",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png",
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/992baa44d7edd6be62ab3b5690bcb4ea.7902699be42c8a8e46fbbb4501726517.jpg"
+          ]
+        },
+        {
+          "op": "downloadServerLogo",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "old"],
+          "outcome": {
+            "error": {
+              "message": "Server logo version is not current.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png",
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/992baa44d7edd6be62ab3b5690bcb4ea.7902699be42c8a8e46fbbb4501726517.jpg"
+          ]
+        },
+        {
+          "op": "forgetSavedPictures",
+          "args": [],
+          "outcome": {
+            "result": null
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": null
+        },
+        {
+          "op": "downloadAgentAvatar",
+          "args": ["a-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "3"],
+          "outcome": {
+            "result": {
+              "bytes": "iVBORw0KGgoAAQ==",
+              "mimeType": "image/png"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/agents/a-1/avatar?v=3",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadSharedFile",
@@ -971,7 +1331,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadSharedFile",
@@ -997,7 +1360,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadSharedFile",
@@ -1023,7 +1389,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadSharedFile",
@@ -1049,7 +1418,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadWorkspaceFile",
@@ -1075,7 +1447,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadWorkspaceFile",
@@ -1101,7 +1476,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadWorkspaceFile",
@@ -1135,7 +1513,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImport",
@@ -1183,7 +1564,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImport",
@@ -1221,7 +1605,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImport",
@@ -1259,7 +1646,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImportInParts",
@@ -1335,7 +1725,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImportInParts",
@@ -1379,7 +1772,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImportInParts",
@@ -1416,7 +1812,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageAgentImportInParts",
@@ -1453,7 +1852,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageInstanceTransfer",
@@ -1502,7 +1904,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageInstanceTransfer",
@@ -1541,7 +1946,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadInstanceTransfer",
@@ -1574,7 +1982,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadInstanceTransfer",
@@ -1616,7 +2027,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "sendInstanceTransferPart",
@@ -1651,7 +2065,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "sendInstanceTransferPart",
@@ -1689,7 +2106,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "readInstanceTransferPart",
@@ -1722,7 +2142,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "readInstanceTransferPart",
@@ -1766,7 +2189,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "stageInstanceTransfer",
@@ -1780,7 +2206,10 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -1821,7 +2250,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -1892,7 +2324,7 @@
                 "state": "online",
                 "apiUrl": "{api}/",
                 "remoteDesktopAvailable": false,
-                "logoUrl": null,
+                "logoUrl": "codebot-remote-server-logo://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/logo?v=logo-1",
                 "role": "admin",
                 "active": true,
                 "compatibility": {
@@ -1907,7 +2339,12 @@
                     "maximum": 7
                   },
                   "negotiatedProtocol": 7,
-                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                  "capabilities": [
+                    "member-leave-v1",
+                    "agent-notification-levels-v1",
+                    "attachment-preview-v1",
+                    "channel-picture-v1"
+                  ]
                 },
                 "issue": null,
                 "connectionSequence": 0,
@@ -1916,7 +2353,10 @@
             ]
           ],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -1971,7 +2411,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "notificationLevels",
@@ -1998,7 +2441,10 @@
           ],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2018,7 +2464,10 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2038,7 +2487,10 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2109,7 +2561,7 @@
                 "state": "error",
                 "apiUrl": "{api}/",
                 "remoteDesktopAvailable": false,
-                "logoUrl": null,
+                "logoUrl": "codebot-remote-server-logo://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/logo?v=logo-1",
                 "role": "admin",
                 "active": true,
                 "compatibility": {
@@ -2124,7 +2576,12 @@
                     "maximum": 7
                   },
                   "negotiatedProtocol": 7,
-                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                  "capabilities": [
+                    "member-leave-v1",
+                    "agent-notification-levels-v1",
+                    "attachment-preview-v1",
+                    "channel-picture-v1"
+                  ]
                 },
                 "issue": {
                   "code": "protocol_error",
@@ -2138,7 +2595,10 @@
             ]
           ],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "uploadAttachment",
@@ -2187,7 +2647,7 @@
                 "state": "error",
                 "apiUrl": "{api}/",
                 "remoteDesktopAvailable": false,
-                "logoUrl": null,
+                "logoUrl": "codebot-remote-server-logo://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/logo?v=logo-1",
                 "role": "admin",
                 "active": true,
                 "compatibility": {
@@ -2202,7 +2662,12 @@
                     "maximum": 7
                   },
                   "negotiatedProtocol": null,
-                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                  "capabilities": [
+                    "member-leave-v1",
+                    "agent-notification-levels-v1",
+                    "attachment-preview-v1",
+                    "channel-picture-v1"
+                  ]
                 },
                 "issue": {
                   "code": "protocol_error",
@@ -2216,7 +2681,10 @@
             ]
           ],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         },
         {
           "op": "downloadSharedFile",
@@ -2230,7 +2698,10 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": [
+            "6ee1fc187cdf889e1cd072382d9c8cfd/44feff0a2d9408d60d56d8ec3465e5e9/7d43f0fdb1822a3dc49c82ba64c44e82.4e07408562bedb8b60ce05c1decfe3ad.png"
+          ]
         }
       ]
     },
@@ -2249,7 +2720,8 @@
           "requests": [],
           "events": [],
           "progress": null,
-          "levels": null
+          "levels": null,
+          "pictures": null
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2303,7 +2775,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2362,7 +2835,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2421,7 +2895,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "notificationLevels",
@@ -2455,7 +2930,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2509,7 +2985,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "setAgentNotificationLevel",
@@ -2563,7 +3040,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "channel": "servers:set-notification-level",
@@ -2642,7 +3120,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         },
         {
           "op": "notificationLevels",
@@ -2671,7 +3150,8 @@
                 }
               }
             }
-          }
+          },
+          "pictures": null
         }
       ]
     }
