@@ -5,7 +5,10 @@
 //! Owner: AGENT-STORE. Each channel is added to [`METHODS`] when its handler is registered here (the Tauri shell passes
 //! only these names to the core). The state of the lifecycle parts of `AgentService` (the `DuplicationGate` sets and
 //! the `AgentRemoval` set) is [`Lifecycle`], on the host.
+pub mod context;
 pub mod inputs;
+pub mod removal;
+pub mod service;
 
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
@@ -18,9 +21,14 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 const LIST: &str = "agent:list";
+const UPDATE: &str = "agent:update";
 const SET_AVATAR: &str = "agent:set-avatar";
+const DELETE: &str = "agent:delete";
+const CLEAR_CONTEXT: &str = "agent:clear-context";
+const DELETE_HISTORY: &str = "agent:delete-history";
+const COMPACT_CONTEXT: &str = "agent:compact-context";
 
-pub const METHODS: &[&str] = &[LIST, SET_AVATAR];
+pub const METHODS: &[&str] = &[LIST, UPDATE, SET_AVATAR, DELETE, CLEAR_CONTEXT, DELETE_HISTORY, COMPACT_CONTEXT];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -35,6 +43,8 @@ pub struct Lifecycle {
     duplicating: Mutex<HashSet<String>>,
     /// `AgentRemoval.#deleting`: the agents whose deletion runs.
     deleting: Mutex<HashSet<String>>,
+    /// `AgentRemoval.#heldFolders`: the agents whose delete failed because a provider process keeps their folder.
+    held_folders: Mutex<HashSet<String>>,
     /// The sidebar layout and pins ([`crate::admin`]).
     admin: crate::admin::Admin,
     /// The reader identity ([`crate::identity`]).
@@ -69,6 +79,41 @@ impl Lifecycle {
     /// `AgentRemoval.deleting()`.
     pub fn deleting(&self) -> HashSet<String> {
         lock(&self.deleting).clone()
+    }
+
+    /// `AgentRemoval.#deleting.has(agentId)`.
+    pub fn is_deleting(&self, agent_id: &str) -> bool {
+        lock(&self.deleting).contains(agent_id)
+    }
+
+    /// The acquire step of `AgentRemoval.#deleteAgent`: `duplication.releaseForDelete(agentId)` (whether the agent is
+    /// a pending copy), then the agent joins `#deleting`. A pending copy has no release of its own until
+    /// `agent:duplicate` lands.
+    pub fn begin_delete(&self, agent_id: &str) -> bool {
+        let was_pending = self.is_pending(agent_id);
+        lock(&self.deleting).insert(agent_id.to_string());
+        was_pending
+    }
+
+    /// The release step of `AgentRemoval.#deleteAgent`: the agent leaves `#deleting`.
+    pub fn end_delete(&self, agent_id: &str) {
+        lock(&self.deleting).remove(agent_id);
+    }
+
+    /// `DuplicationGate.forget(agentId)`.
+    pub fn forget_pending(&self, agent_id: &str) {
+        lock(&self.pending).retain(|id| id != agent_id);
+    }
+
+    /// The exit step of `AgentRemoval.delete`: a delete that failed on a folder in use keeps the agent in
+    /// `#heldFolders`; any other end removes it.
+    pub fn set_held_folder(&self, agent_id: &str, held: bool) {
+        let mut held_folders = lock(&self.held_folders);
+        if held {
+            held_folders.insert(agent_id.to_string());
+        } else {
+            held_folders.remove(agent_id);
+        }
     }
 
     /// The sidebar layout and pins.
@@ -169,8 +214,23 @@ fn channel<T: Send + 'static>(
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     // `scopedQueryHandler`: the payload is not read.
     channel(registry, host, LIST, |_| Ok(()), |host, ()| Box::pin(async move { list_agents_value(&host) }));
+    channel(registry, host, UPDATE, inputs::parse_update_agent, |host, input| {
+        Box::pin(async move { Ok(Value::Object(service::update(&host, input, None, true).await?)) })
+    });
     channel(registry, host, SET_AVATAR, inputs::parse_set_agent_avatar, |host, input| {
         Box::pin(async move { set_avatar(&host, &input) })
+    });
+    channel(registry, host, DELETE, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move { removal::delete_with_places(&host, &agent_id).await })
+    });
+    channel(registry, host, CLEAR_CONTEXT, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move { context::clear_agent_context(&host, &agent_id, &[]).await.map(|()| Value::Null) })
+    });
+    channel(registry, host, DELETE_HISTORY, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move { context::delete_agent_history(&host, &agent_id).await.map(|()| Value::Null) })
+    });
+    channel(registry, host, COMPACT_CONTEXT, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move { context::compact_agent_context(&host, &agent_id).await.map(|()| Value::Null) })
     });
 }
 

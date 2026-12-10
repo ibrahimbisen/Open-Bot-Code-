@@ -8,6 +8,7 @@
 //! For the other parts: [`read_state`] (`reads.readState(memberId, snapshot)` of `readConversationFor`),
 //! [`read_thread`] and [`mark_thread_read`] (`ConversationReader.readThread` / `markThreadRead` of the tasks),
 //! [`list_reads`], [`adopt_conversation_reads`].
+pub mod message_deletion;
 pub mod read_store;
 
 use crate::error::{AgentError, AgentResult};
@@ -28,6 +29,7 @@ const CANCEL_MESSAGE_LINK: &str = "agent:cancel-message-link";
 const LIST_CONVERSATION_READS: &str = "agent:list-conversation-reads";
 const MARK_CONVERSATION_READ: &str = "agent:mark-conversation-read";
 const MARK_CONVERSATION_UNREAD: &str = "agent:mark-conversation-unread";
+const DELETE_CONVERSATION_MESSAGE: &str = "agent:delete-conversation-message";
 
 pub const METHODS: &[&str] = &[
     READ_CONVERSATION_PAGE,
@@ -39,6 +41,7 @@ pub const METHODS: &[&str] = &[
     LIST_CONVERSATION_READS,
     MARK_CONVERSATION_READ,
     MARK_CONVERSATION_UNREAD,
+    DELETE_CONVERSATION_MESSAGE,
 ];
 
 /// `LOCAL_SERVER_ID`.
@@ -511,6 +514,16 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
             mark_unread(&host, &agent_id, &reader, Some(&from), &json!({}))
         })
     });
+    // `runMessageDelete(service.deleteConversationMessage(input, { memberId: null, deleteAny: true }))`.
+    channel(registry, host, DELETE_CONVERSATION_MESSAGE, message_deletion::parse, |host, input| {
+        Box::pin(async move {
+            let access = message_deletion::Access { member_id: None, delete_any: true };
+            message_deletion::delete_conversation_message(&host, &input, access)
+                .await
+                .map_err(message_deletion::Failure::into_error)?;
+            Ok(Value::Null)
+        })
+    });
 }
 
 #[cfg(test)]
@@ -549,7 +562,8 @@ mod tests {
 
     #[test]
     fn codebot_source() {
-        assert_eq!(with_codebot_source("https://example.com/a"), "https://example.com/a");
+        assert_eq!(with_codebot_source("https://example.com/a"), "https://example.com/a?utm_source=codebot");
+        assert_eq!(with_codebot_source("https://site.example/a"), "https://site.example/a");
         assert_eq!(with_codebot_source("https://docs.rs/a"), "https://docs.rs/a?utm_source=codebot");
         assert_eq!(with_codebot_source("https://docs.rs/a?x=1#f"), "https://docs.rs/a?x=1&utm_source=codebot#f");
         assert_eq!(with_codebot_source("https://docs.rs/a?"), "https://docs.rs/a?utm_source=codebot");

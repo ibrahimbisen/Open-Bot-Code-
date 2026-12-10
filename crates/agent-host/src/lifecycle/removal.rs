@@ -1,0 +1,351 @@
+//! `AgentRemoval` (`src/backend/agent/agent-removal.ts`) and `AgentService.deleteAgent`: the delete of an agent with all
+//! its data, the checks before it (`ensureDeletable`, `#assertIdle`), and `deleteData`, which the create and duplicate
+//! rollbacks use too.
+//!
+//! Owner: AGENT-STORE. The steps of other parts call their owners' functions. A part that the host does not have yet is
+//! a seam: it does what the TypeScript app does when that part has nothing for the agent (no channels, no messaging
+//! lanes, no routines, no API keys, no browser session, no memory review, no step details, no library folders), and
+//! it logs once at debug level.
+use crate::engine_routes::thread_calls;
+use crate::error::{AgentError, AgentResult};
+use crate::host::AgentHost;
+use crate::store::Agent;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// `WORK_SETTLE_WAIT_MS`.
+const WORK_SETTLE_WAIT: Duration = Duration::from_secs(30);
+
+/// A step of another part that the host does not have yet.
+fn seam(name: &str) {
+    tracing::debug!(seam = name, "This step of the agent removal has no Rust part yet. CodeBot skips it.");
+}
+
+/// The cause kinds of `AgentRemovalFailed` that the delete keeps (`AgentFolderInUse`, `AgentFolderLocked`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FolderCause {
+    InUse,
+    Locked,
+}
+
+/// A failure of the removal: the error and, for the folder causes, their kind.
+struct RemovalFailure {
+    error: AgentError,
+    folder: Option<FolderCause>,
+}
+
+impl From<AgentError> for RemovalFailure {
+    fn from(error: AgentError) -> Self {
+        Self { error, folder: None }
+    }
+}
+
+fn folder_failure(key: &str, folder: FolderCause) -> RemovalFailure {
+    RemovalFailure { error: AgentError::text(key), folder: Some(folder) }
+}
+
+/// `removalErrorCode(failure)`: the code of a Node error (`EBUSY`, ...), here the errno part of the reference.
+fn error_code(error: &AgentError) -> Option<&str> {
+    error.reference.as_deref().and_then(|reference| reference.strip_prefix("errno/"))
+}
+
+// ---------- the checks ----------
+
+/// `#assertIdle(agentId)`: no unfinished delivery (or, while a usage limit holds the agent, no started delivery and no
+/// channel queue hold), no working turn, no held compaction.
+fn assert_idle(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    let usage_limit_holds = !host.usage_limits().may_drain(agent_id);
+    let pending_work = if usage_limit_holds {
+        // `channels.queueHold(agentId) !== null`: no channel holds a queue until the channels part lands.
+        host.mailbox().with(|mailbox| mailbox.has_started_delivery(agent_id))
+    } else {
+        host.mailbox().with(|mailbox| mailbox.has_unfinished_delivery(agent_id))
+    };
+    let working = host
+        .conversation()
+        .with(host, |runtime| runtime.any_working_snapshot(agent_id))
+        .map_err(AgentError::new)?
+        .is_some_and(|snapshot| snapshot.get("activeTurnId").and_then(Value::as_str).is_some_and(|turn| !turn.is_empty()));
+    if pending_work || working || !host.compaction().held_threads(agent_id).is_empty() {
+        return Err(AgentError::text("error.agent.stopBeforeDelete"));
+    }
+    Ok(())
+}
+
+/// `#deletable(agentId)`: not being deleted, idle; the agent (none when the store does not have it).
+fn deletable(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Option<Agent>> {
+    if host.lifecycle().is_deleting(agent_id) {
+        return Err(AgentError::text("error.agent.deletionBusy"));
+    }
+    assert_idle(host, agent_id)?;
+    Ok(host.store()?.get(agent_id))
+}
+
+/// `ensureDeletable(agentId)`.
+pub fn ensure_deletable(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    deletable(host, agent_id).map(drop)
+}
+
+// ---------- delete ----------
+
+/// `AgentService.deleteAgent(agentId)`: the plan continuation of the agent ends, the removal runs, then the step details
+/// of the agent go (RT-WIRE3's step details: a seam).
+pub async fn delete_agent(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    cancel_plan_continuation(host, agent_id).await;
+    delete(host, agent_id).await?;
+    seam("stepDetails.deleteAgent");
+    Ok(())
+}
+
+/// `#planContinuation.cancel(agentId)` (every lane of the agent) on the Rust plan continuation.
+async fn cancel_plan_continuation(host: &Arc<AgentHost>, agent_id: &str) {
+    if let Err(error) = host.engine_call("runtime:planContinuation.cancel", json!({ "agentId": agent_id })).await {
+        tracing::warn!(error = %error.message, "The plan continuation of a deleted agent was not cancelled.");
+    }
+}
+
+/// `AgentRemoval.delete(agentId)`: a folder in use becomes `error.agent.deleteWhenFolderFree`, and the agent is kept
+/// in the held folders until a delete ends otherwise.
+pub async fn delete(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    let outcome = delete_now(host, agent_id).await;
+    let in_use = matches!(&outcome, Err(RemovalFailure { folder: Some(FolderCause::InUse), .. }));
+    host.lifecycle().set_held_folder(agent_id, in_use);
+    outcome.map_err(|failure| {
+        if failure.folder == Some(FolderCause::InUse) {
+            AgentError::text("error.agent.deleteWhenFolderFree")
+        } else {
+            failure.error
+        }
+    })
+}
+
+/// `#deleteAgent(agentId)` (`Effect.acquireUseRelease`): the agent is marked as being deleted and its deliveries are
+/// blocked; its work settles, then its data goes; the release runs in every case.
+async fn delete_now(host: &Arc<AgentHost>, agent_id: &str) -> Result<(), RemovalFailure> {
+    let agent = deletable(host, agent_id)?;
+    let was_pending = host.lifecycle().begin_delete(agent_id);
+    host.mailbox().with(|mailbox| mailbox.block_agent_deliveries(agent_id));
+    let used = remove_settled(host, agent_id, agent, was_pending).await;
+    host.mailbox().with(|mailbox| mailbox.release_agent_deliveries(agent_id));
+    host.lifecycle().end_delete(agent_id);
+    seam("routines.arm");
+    if host.store().is_ok_and(|store| store.has(agent_id)) {
+        crate::engine_routes::drain::schedule_drain(host, agent_id);
+    }
+    used
+}
+
+/// The use part of `#deleteAgent`.
+async fn remove_settled(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    agent: Option<Agent>,
+    was_pending: bool,
+) -> Result<(), RemovalFailure> {
+    settle_work(host).await?;
+    assert_idle(host, agent_id)?;
+    let current = host.store()?.get(agent_id).or(agent);
+    seam("routines.arm");
+    let target = current.unwrap_or_else(|| {
+        let mut stub = Agent::new();
+        stub.insert("id".into(), json!(agent_id));
+        stub.insert("threadId".into(), Value::Null);
+        stub
+    });
+    delete_data(host, &target).await?;
+    // `channels.removeDeletedMembers(ids)`: no channel has members until the channels part lands.
+    seam("channels.removeDeletedMembers");
+    host.lifecycle().forget_pending(agent_id);
+    if !was_pending {
+        super::emit_agents_changed(host)?;
+    }
+    Ok(())
+}
+
+/// `#settleWork(agentId)`: the drain requests sent so far end, then the model moves settle (`endpoints.runExclusive`,
+/// RT-WIRE3: no endpoint lock yet), within 30 s.
+async fn settle_work(host: &Arc<AgentHost>) -> Result<(), RemovalFailure> {
+    let settle = async {
+        if let Some(drained) = crate::engine_routes::drain::task_for(host) {
+            drained.await;
+        }
+        seam("endpoints.runExclusive");
+    };
+    tokio::time::timeout(WORK_SETTLE_WAIT, settle).await.map_err(|_| AgentError::text("error.agent.stopBeforeDelete").into())
+}
+
+/// `deleteData(agent)`: the data of the agent (`deleteWithRevokedApproval`: the approval automation of the app removes
+/// its rules of the agent around it; no rule exists until that part lands). A failure other than a folder in use or
+/// locked becomes `error.agent.deleteIncomplete`.
+async fn delete_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), RemovalFailure> {
+    seam("approvalAutomation.deleteAgent");
+    remove_agent_data(host, agent).await.map_err(|failure| match failure.folder {
+        Some(_) => failure,
+        None => AgentError::text("error.agent.deleteIncomplete").into(),
+    })
+}
+
+/// `deleteData(agent)` for the rollbacks of create and duplicate.
+pub async fn delete_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> AgentResult<()> {
+    delete_data(host, agent).await.map_err(|failure| failure.error)
+}
+
+/// The provider sessions of a thread (`store.database.listProviderSessions(threadId)`).
+fn provider_sessions(host: &AgentHost, thread_id: Option<&str>) -> AgentResult<Vec<Value>> {
+    let Some(thread_id) = thread_id else { return Ok(Vec::new()) };
+    host.store()?.database().with(|db| codebot_db::thread_misc::ProviderSessions::new(db).list(thread_id))
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+/// `threads.deleteProviderSessionFiles(session.externalSessionId, session.id)`.
+async fn delete_session_files(host: &Arc<AgentHost>, session: &Value) -> AgentResult<()> {
+    let database_id = session.get("id").and_then(Value::as_str);
+    thread_calls::delete_provider_session_files(host, text(session, "externalSessionId"), database_id).await
+}
+
+/// `#removeAgentDataEffect(agent)`.
+async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), RemovalFailure> {
+    let agent_id = crate::store::agent::id(agent).to_string();
+    let thread_id = agent.get("threadId").and_then(Value::as_str).filter(|thread| !thread.is_empty()).map(str::to_string);
+    seam("memoryReview.cancel");
+    let sessions = provider_sessions(host, thread_id.as_deref())?;
+    let recorded: Vec<Value> = sessions
+        .iter()
+        .map(|session| {
+            let client = host
+                .providers()
+                .current_client(text(session, "provider"))
+                .map_or(Value::Null, |client| thread_calls::describe_client(host, &client));
+            json!({ "externalThreadId": text(session, "externalSessionId"), "client": client })
+        })
+        .collect();
+    thread_calls::release_agent_sessions(host, &agent_id, &Value::Array(recorded)).await?;
+    let mut stage = "provider-files";
+    let mut process_kept_for_work = false;
+    let removed: Result<(), AgentError> = async {
+        for session in &sessions {
+            delete_session_files(host, session).await?;
+        }
+        // Stage "messaging", `messaging.deleteForAgent(agentId)`: no messaging lane until that part lands (no
+        // orchestrator role to give back after a failure).
+        seam("messaging.deleteForAgent");
+        stage = "tasks";
+        delete_tasks(host, &agent_id).await?;
+        stage = "mailbox";
+        // `channels.store.allContextThreads()`: no channel context until the channels part lands.
+        host.mailbox().delete_agent_data(&agent_id, &[], crate::mailbox::Io::Spawn).await?;
+        // Stages "channel-contexts" (`hooks.clearChannelContexts`) and "api-keys" (`apiKeys.removeAgent`): no
+        // channel context and no agent API key until those parts land.
+        seam("channels.clearAgentContexts");
+        seam("apiKeys.removeAgent");
+        // `hooks.stopAgentProcess(agentId)`: the provider runtime has no per-agent process yet (AGENT-PROV), and only
+        // Windows keeps a shared process for work.
+        seam("providers.stopAgentProcess");
+        stage = "agent-files-and-record";
+        if let Err(error) = host.store()?.delete_agent(&agent_id).await {
+            if error_code(&error) != Some("EBUSY") {
+                return Err(error);
+            }
+            // `releaseFolderHolders(agentId)`: only Windows holds a folder in a provider process.
+            if release_folder_holders() {
+                process_kept_for_work = true;
+            }
+            host.store()?.delete_agent(&agent_id).await?;
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(error) = removed {
+        tracing::warn!(stage, code = error_code(&error).unwrap_or_default(), "Agent deletion failed.");
+        if stage == "agent-files-and-record" && error_code(&error) == Some("EBUSY") {
+            if process_kept_for_work {
+                return Err(folder_failure("error.agent.deleteFolderInUse", FolderCause::InUse));
+            }
+            if cfg!(windows) {
+                return Err(folder_failure("error.agent.deleteFolderLocked", FolderCause::Locked));
+            }
+        }
+        return Err(AgentError::text("error.agent.deleteIncomplete").into());
+    }
+    super::close_browser_tabs(host, agent);
+    seam("memoryReview.cancel");
+    seam("browser.clearAgentSession");
+    let external_ids: Vec<String> = sessions.iter().map(|session| text(session, "externalSessionId").to_string()).collect();
+    host.conversation().with(host, |runtime| runtime.forget_agent(&agent_id)).map_err(AgentError::new)?;
+    host.turns().forget_agent(host, &agent_id);
+    crate::engine_routes::drain::forget_agent(host, &agent_id);
+    if thread_id.is_some() {
+        host.conversation()
+            .with(host, |runtime| {
+                for external in &external_ids {
+                    runtime.registry.unbind_thread(external);
+                    runtime.registry.unload_thread(external);
+                }
+            })
+            .map_err(AgentError::new)?;
+    }
+    if thread_id.is_some() {
+        for external in &external_ids {
+            host.compaction().forget_thread(external);
+        }
+    }
+    host.compaction().forget_agent(&agent_id);
+    Ok(())
+}
+
+/// `releaseFolderHolders(agentId)`: false off Windows (no provider process holds the agent's folder there). On
+/// Windows the provider runtime (AGENT-PROV) has no folder release yet, so nothing is kept for work.
+fn release_folder_holders() -> bool {
+    seam("providers.releaseFolderProcesses");
+    false
+}
+
+/// The `deleteTasks` hook: the detached prompts of the agent expire, each task thread is forgotten
+/// (`#forgetExecutionThread`), then the tasks go.
+async fn delete_tasks(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    crate::attention::step(host, |registry, ports| registry.expire_detached(ports, Some(agent_id), None))?;
+    for thread_id in crate::threads::tasks::thread_ids_for_agent(host, agent_id)? {
+        forget_execution_thread(host, &thread_id).await?;
+    }
+    crate::threads::tasks::delete_for_agent(host, agent_id)
+}
+
+/// `#forgetExecutionThread(threadId)`: the provider sessions of the thread are released and their files deleted, the
+/// conversation forgets them and the thread, the compaction ends them, and the file history forgets the thread
+/// (step details: RT-WIRE3, a seam).
+pub async fn forget_execution_thread(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<()> {
+    let sessions = provider_sessions(host, Some(thread_id))?;
+    for session in &sessions {
+        thread_calls::release_deleted_session(host, text(session, "externalSessionId")).await?;
+    }
+    for session in &sessions {
+        delete_session_files(host, session).await?;
+    }
+    for session in &sessions {
+        let external = text(session, "externalSessionId").to_string();
+        host.conversation()
+            .with(host, |runtime| {
+                runtime.registry.unbind_thread(&external);
+                runtime.registry.unload_thread(&external);
+            })
+            .map_err(AgentError::new)?;
+        host.compaction().end_thread(&external);
+    }
+    host.conversation().with(host, |runtime| runtime.forget_execution_thread(thread_id)).map_err(AgentError::new)?;
+    host.file_history().forget_thread(thread_id);
+    seam("stepDetails.deleteThread");
+    Ok(())
+}
+
+/// `agent:delete` (`deleteAgent` of agent-handlers.ts): the agent goes, then its place in the sidebar and in the
+/// library folders (library folders: no Rust part yet).
+pub async fn delete_with_places(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
+    delete_agent(host, agent_id).await?;
+    crate::admin::remove_agent_from_layout(host, agent_id)?;
+    seam("libraryFolders.removeAgent");
+    Ok(Value::Null)
+}
