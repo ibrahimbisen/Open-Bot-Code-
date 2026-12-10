@@ -1,0 +1,33 @@
+[package]
+name = "codebot-mcp"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The MCP servers of the agents for the app without a TypeScript main process: the server shapes, the MCP client (stdio and HTTP), the probe, OAuth sign-ins, the sign-in proxy, the stdio relay and the redaction"
+
+[lib]
+name = "codebot_mcp"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# `McpServerConfig`, `normalizeMcpConfig`, `isReservedMcpServerName`, `isSecretName` and `redactText` (one port each).
+codebot-runtime = { path = "../runtime" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# WHATWG URLs (`new URL(...)`).
+url = "2"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time", "process", "io-util", "net", "fs"] }
+regex = "1"
+sha2 = "0.10"
+tracing = "0.1"
+
+# `access(path, X_OK)` of the command lookup, without `unsafe`.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["fs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "net", "fs"] }
+tempfile = "3"
