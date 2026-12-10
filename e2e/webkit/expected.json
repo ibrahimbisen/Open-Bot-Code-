@@ -175,6 +175,10 @@
       {
         "match": "chat-action-marker-time",
         "reason": "Intl date style: WebKit's ICU writes 'Aug 19, 2026 at 4:44 AM', Chromium 'Aug 19, 2026, 4:44 AM'"
+      },
+      {
+        "match": "textarea:",
+        "reason": "Monaco types through the EditContext API in Chromium (a native-edit-context div plus a hidden ime-text-area textarea) and through its classic inputarea textarea (\"Editor content\") in WebKit, which has no EditContext"
       }
     ],
     "ignoreErrors": [

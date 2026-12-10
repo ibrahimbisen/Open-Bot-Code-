@@ -7,6 +7,7 @@ struct Options {
   var root = ""
   var page = "index.html?mode=mock"
   var drivers: [String] = []
+  var inits: [String] = []
   var out = ""
   var width = 1200.0
   var height = 820.0
@@ -25,6 +26,7 @@ func parseOptions() -> Options {
     case "--root": options.root = value
     case "--page": options.page = value
     case "--driver": options.drivers.append(value)
+    case "--init": options.inits.append(value)
     case "--out": options.out = value
     case "--width": options.width = Double(value) ?? options.width
     case "--height": options.height = Double(value) ?? options.height
@@ -378,6 +380,13 @@ if #available(macOS 14.0, *) {
 }
 let controller = configuration.userContentController
 controller.addUserScript(WKUserScript(source: pageErrorsScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+for path in options.inits {
+  guard let source = try? String(contentsOfFile: path, encoding: .utf8) else {
+    log("init script missing \(path)")
+    exit(2)
+  }
+  controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+}
 
 let frame = NSRect(x: 0, y: 0, width: options.width, height: options.height)
 let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)

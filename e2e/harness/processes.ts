@@ -71,6 +71,15 @@ export function rustSidecars(rows: ProcessInfo[]): string[] {
   return [...names].sort();
 }
 
+export function browserExecutables(rows: ProcessInfo[]): string[] {
+  const paths = new Set<string>();
+  for (const row of rows) {
+    if (!row.command.includes("--headless") || row.command.includes("--type=")) continue;
+    paths.add(row.command.split(" --")[0] ?? row.command);
+  }
+  return [...paths].sort();
+}
+
 export function stillRunning(rows: ProcessInfo[]): ProcessInfo[] {
   const live = new Map(processTable().map((row) => [row.pid, row]));
   return rows.filter((row) => live.get(row.pid)?.command === row.command);

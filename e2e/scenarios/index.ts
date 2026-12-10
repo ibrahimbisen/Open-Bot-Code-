@@ -14,7 +14,7 @@ import {
   sendAndWait,
   waitForReply,
 } from "../harness/codebot";
-import { rustSidecars } from "../harness/processes";
+import { browserExecutables, rustSidecars } from "../harness/processes";
 import {
   type Json,
   type Scenario,
@@ -467,7 +467,7 @@ const browser: Scenario = {
           })
         : "the tab is not in the list";
       throw new Error(
-        `The tab never showed the page title "${PAGE_TITLE}" within 60 s (the page was fetched: ${context.mocks.web.requests.slice(before).some((line) => line.includes("/page"))}). The tab: ${seen}`,
+        `The tab never showed the page title "${PAGE_TITLE}" within 60 s (the page was fetched: ${context.mocks.web.requests.slice(before).some((line) => line.includes("/page"))}). The tab: ${seen}. Browser: ${browserExecutables(context.app.tree()).join(", ") || "none headless"}`,
         { cause: error },
       );
     });
@@ -487,7 +487,12 @@ const browser: Scenario = {
         closed: !after.some((entry) => entry.id === tab.id),
         mockPageFetched: context.mocks.web.requests.slice(before).some((line) => line.includes("/page")),
       },
-      evidence: { url: shown?.url ?? null, hosted: shown?.hosted ?? false, sidecars: rustSidecars(context.app.tree()) },
+      evidence: {
+        url: shown?.url ?? null,
+        hosted: shown?.hosted ?? false,
+        sidecars: rustSidecars(context.app.tree()),
+        browsers: browserExecutables(context.app.tree()),
+      },
     };
   },
 };

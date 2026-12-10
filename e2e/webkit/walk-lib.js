@@ -31,7 +31,9 @@
   };
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const label = (element) =>
-    (element.getAttribute("aria-label") || element.getAttribute("title") || element.textContent || "").replace(/\s+/gu, " ").trim();
+    (element.getAttribute("aria-label") || element.getAttribute("title") || element.textContent || "")
+      .replace(/\s+/gu, " ")
+      .trim();
   const waitFor = async (find, timeout = 10_000, what = "condition") => {
     const started = performance.now();
     for (;;) {
@@ -50,9 +52,10 @@
     const wanted = typeof text === "string" ? text.toLowerCase() : null;
     return all(selector, root).find((element) => {
       if (!visible(element)) return false;
+      if (text instanceof RegExp) return text.test(label(element));
       if (wanted === null) return true;
       const value = label(element).toLowerCase();
-      return text instanceof RegExp ? text.test(label(element)) : value === wanted || value.startsWith(wanted);
+      return value === wanted || value.startsWith(wanted);
     });
   };
   const centre = (element) => {
@@ -118,12 +121,19 @@
   };
   const key = async (target, keyName, options = {}) => {
     const element = target ?? document.activeElement ?? document.body;
-    const init = { key: keyName, code: options.code ?? keyName, bubbles: true, cancelable: true, composed: true, ...options };
+    const init = {
+      key: keyName,
+      code: options.code ?? keyName,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ...options,
+    };
     element.dispatchEvent(new KeyboardEvent("keydown", init));
     if (options.press !== false) element.dispatchEvent(new KeyboardEvent("keyup", init));
     await settle(options.wait ?? 200);
   };
-  const escape = () => key(document.activeElement, "Escape", { code: "Escape" });
+  const pressEscape = () => key(document.activeElement, "Escape", { code: "Escape" });
   const typeText = async (element, text) => {
     element.focus();
     if (element.isContentEditable) {
@@ -136,7 +146,9 @@
     await settle(150);
   };
   const interactive = () =>
-    all("button, a[href], [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], input, select, textarea, [contenteditable=true]")
+    all(
+      "button, a[href], [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], input, select, textarea, [contenteditable=true]",
+    )
       .filter(visible)
       .map((element) => {
         const rect = element.getBoundingClientRect();
@@ -151,6 +163,15 @@
           h: Math.round(rect.height),
         };
       });
+  const scrollState = () =>
+    all(".conversation-scroll, .app-frame-panes, [role=tree]").map((element) => ({
+      cls: String(element.className).slice(0, 60),
+      top: Math.round(element.scrollTop),
+      left: Math.round(element.scrollLeft),
+      height: element.scrollHeight,
+      client: element.clientHeight,
+      width: element.clientWidth,
+    }));
   const layout = (root = document.body) => {
     const items = [];
     const walk = (element, depth) => {
@@ -188,23 +209,58 @@
       record.error = `${String(error?.message ?? error)}\n${String(error?.stack ?? "")}`.slice(0, 1500);
     }
     record.ms = Math.round(performance.now() - started);
-    record.newErrors = errors().slice(errorCount).filter((entry) => entry.kind !== "console.warn");
+    record.newErrors = errors()
+      .slice(errorCount)
+      .filter((entry) => entry.kind !== "console.warn");
     results.push(record);
-    await runner.call({ cmd: "log", text: `step ${name}: ${record.ok ? "ok" : `FAILED ${record.error}`} (${record.ms} ms, ${record.newErrors.length} errors)` });
+    await runner.call({
+      cmd: "log",
+      text: `step ${name}: ${record.ok ? "ok" : `FAILED ${record.error}`} (${record.ms} ms, ${record.newErrors.length} errors)`,
+    });
     return record;
   };
   const shot = async (name, options = {}) => {
     await settle(options.wait ?? 350);
     const reply = await runner.call({ cmd: "snapshot", name, rect: options.rect });
     if (options.layout !== false) {
-      await runner.call({ cmd: "write", name: `${name}.layout.json`, text: JSON.stringify({ name, interactive: interactive(), layout: layout() }) });
+      await runner.call({
+        cmd: "write",
+        name: `${name}.layout.json`,
+        text: JSON.stringify({ name, interactive: interactive(), layout: layout(), scroll: scrollState() }),
+      });
     }
     return reply;
   };
-  const write = (name, value) => runner.call({ cmd: "write", name, text: typeof value === "string" ? value : JSON.stringify(value, null, 1) });
+  const write = (name, value) =>
+    runner.call({ cmd: "write", name, text: typeof value === "string" ? value : JSON.stringify(value, null, 1) });
   const done = async (code = 0) => {
     await write("steps.json", { host: runner.host, results, errors: errors() });
     await runner.call({ cmd: "done", code });
   };
-  window.__walk = { sleep, frame, settle, visible, all, label, waitFor, find, click, nativeClick, nativeType, hover, key, escape, typeText, interactive, layout, errors, step, shot, write, done, results, host: runner.host };
+  window.__walk = {
+    sleep,
+    frame,
+    settle,
+    visible,
+    all,
+    label,
+    waitFor,
+    find,
+    click,
+    nativeClick,
+    nativeType,
+    hover,
+    key,
+    escape: pressEscape,
+    typeText,
+    interactive,
+    layout,
+    errors,
+    step,
+    shot,
+    write,
+    done,
+    results,
+    host: runner.host,
+  };
 })();

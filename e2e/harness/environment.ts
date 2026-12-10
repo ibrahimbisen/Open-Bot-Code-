@@ -96,6 +96,8 @@ export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
   const chrome = chromeRoot();
   if (chrome) env.CODEBOT_CHROME_ROOT = chrome;
   env.CODEBOT_CHROME_DOWNLOAD = "0";
+  // The agents' browser is the test Chrome under CODEBOT_CHROME_ROOT, never a browser installed on this computer.
+  env.CODEBOT_BROWSER_SYSTEM = "0";
   env.RUST_BACKTRACE = "1";
   for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]) {
     env[name] = input.proxyUrl;

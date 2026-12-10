@@ -1,4 +1,4 @@
-(async () => {
+void (async () => {
   const w = window.__walk;
   const shots = [];
   const only = new URLSearchParams(location.search).get("walk");
@@ -13,7 +13,10 @@
     try {
       return await need(MENU_ITEMS, text, `menu item ${String(text)}`, 5_000);
     } catch (error) {
-      const shown = w.all(MENU_ITEMS).filter(w.visible).map((item) => w.label(item));
+      const shown = w
+        .all(MENU_ITEMS)
+        .filter(w.visible)
+        .map((item) => w.label(item));
       throw new Error(`${error.message}; visible items: ${JSON.stringify(shown).slice(0, 400)}`);
     }
   };
@@ -103,12 +106,18 @@
     document.body.append(field);
     const seen = [];
     field.addEventListener("keydown", (event) => seen.push({ key: event.key, composing: event.isComposing }));
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 229, bubbles: true, cancelable: true }));
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 229, bubbles: true, cancelable: true }),
+    );
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }),
+    );
     field.remove();
     const [ime, plain] = seen;
-    if (ime?.key !== "Process" || ime.composing !== true) throw new Error(`IME Enter reached handlers as ${JSON.stringify(ime)}`);
-    if (plain?.key !== "Enter" || plain.composing !== false) throw new Error(`plain Enter changed: ${JSON.stringify(plain)}`);
+    if (ime?.key !== "Process" || ime.composing !== true)
+      throw new Error(`IME Enter reached handlers as ${JSON.stringify(ime)}`);
+    if (plain?.key !== "Enter" || plain.composing !== false)
+      throw new Error(`plain Enter changed: ${JSON.stringify(plain)}`);
   });
 
   await check("check-side-panel-reveal", async () => {
@@ -117,15 +126,82 @@
     await w.click(await w.waitFor(() => w.find("button", /^Chief, /u), 5_000, "Chief row"), { wait: 500 });
     for (const name of ["Preview AGENTS.md", "Preview start-types.d.ts"]) {
       await w.click(await needButton(name), { wait: 1_200 });
-      const header = await w.waitFor(() => w.find(".conversation-panel > .side-panel-header"), 5_000, "side panel header");
+      const header = await w.waitFor(
+        () => w.find(".conversation-panel > .side-panel-header"),
+        5_000,
+        "side panel header",
+      );
       const panel = header.parentElement.getBoundingClientRect();
       const box = header.getBoundingClientRect();
-      if (Math.abs(box.right - panel.right) > 1) throw new Error(`side panel header sits at ${box.left}-${box.right}, panel ends at ${panel.right}`);
+      if (Math.abs(box.right - panel.right) > 1)
+        throw new Error(`side panel header sits at ${box.left}-${box.right}, panel ends at ${panel.right}`);
       const scrolled = w.all(".app-frame-panes").find((element) => element.scrollLeft !== 0);
       if (scrolled) throw new Error(`.app-frame-panes scrolled to ${scrolled.scrollLeft}`);
     }
     const close = button("Close side panel");
     if (close) await w.click(close, { wait: 600 });
+  });
+
+  await check("check-file-drag", async () => {
+    const tauri = window.__fakeTauri;
+    if (!tauri) throw new Error("the fake Tauri global is missing");
+    for (const name of ["tauri://drag-enter", "tauri://drag-over", "tauri://drag-leave", "tauri://drag-drop"]) {
+      const targets = tauri.targets(name);
+      if (targets.length !== 1 || targets[0] !== "main")
+        throw new Error(`${name} listeners have targets ${JSON.stringify(targets)}`);
+    }
+    await home();
+    const panel = await w.waitFor(() => w.find(".conversation-panel"), 5_000, "conversation panel");
+    const box = panel.getBoundingClientRect();
+    const scale = w.host === "webkit" ? 1 : window.devicePixelRatio;
+    const at = (x, y) => ({ x: x * scale, y: y * scale });
+    const inside = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const outside = { x: Math.max(4, box.left - 120), y: inside.y };
+    if (panel.contains(document.elementFromPoint(outside.x, outside.y)))
+      throw new Error("no point outside the chat to drag over");
+    const active = () => panel.classList.contains("conversation-drop-active");
+    const seen = [];
+    const record = (event) =>
+      seen.push({
+        type: event.type,
+        inPanel: panel.contains(event.target),
+        names: [...(event.dataTransfer?.files ?? [])].map((file) => file.name).join(),
+        kinds: [...(event.dataTransfer?.items ?? [])].map((item) => item.kind).join(),
+      });
+    const types = ["dragenter", "dragover", "dragleave", "drop"];
+    for (const type of types) window.addEventListener(type, record, true);
+    try {
+      const paths = ["/tmp/codebot-drag/notes.md", "/tmp/codebot-drag/pic.png"];
+      tauri.emit("tauri://drag-enter", { paths, position: at(outside.x, outside.y) });
+      await w.frame();
+      if (active()) throw new Error("the drop overlay showed while the files were over the sidebar");
+      tauri.emit("tauri://drag-over", { position: at(inside.x, inside.y) });
+      await w.frame();
+      if (!active()) throw new Error("the drop overlay did not show while the files were over the chat");
+      tauri.emit("tauri://drag-leave", null);
+      await w.frame();
+      if (active()) throw new Error("the drop overlay stayed after the files left the window");
+      tauri.emit("tauri://drag-enter", { paths, position: at(inside.x, inside.y) });
+      await w.frame();
+      tauri.emit("tauri://drag-over", { position: at(inside.x + 6, inside.y + 6) });
+      await w.frame();
+      if (!active()) throw new Error("the drop overlay did not show when the files entered over the chat");
+      tauri.emit("tauri://drag-drop", { paths, position: at(inside.x + 6, inside.y + 6) });
+      await w.settle(300);
+      const drops = seen.filter((event) => event.type === "drop");
+      if (
+        drops.length !== 1 ||
+        !drops[0].inPanel ||
+        drops[0].names !== "notes.md,pic.png" ||
+        drops[0].kinds !== "file,file"
+      )
+        throw new Error(`drop events: ${JSON.stringify(drops)}`);
+      if (active()) throw new Error("the drop overlay stayed after the drop");
+      if (!seen.some((event) => event.type === "dragover" && event.inPanel))
+        throw new Error("no dragover reached the chat");
+    } finally {
+      for (const type of types) window.removeEventListener(type, record, true);
+    }
   });
 
   await screen("chat-home", async () => {
@@ -161,37 +237,45 @@
     await w.waitFor(() => openLayer().length > 0, 5_000, "add menu");
   });
 
-  await screen("chat-composer-mention", async () => {
-    const composer = await need("[role=textbox][contenteditable=true], [contenteditable=true]", null, "composer");
-    await w.click(composer, { wait: 150 });
-    await w.typeText(composer, "Hello @");
-    await w.settle(500);
-  }, {
-    after: async () => {
-      const composer = w.find("[role=textbox][contenteditable=true], [contenteditable=true]");
-      if (!composer) return;
-      composer.focus();
-      document.execCommand("selectAll");
-      document.execCommand("delete");
-      await closeLayers();
+  await screen(
+    "chat-composer-mention",
+    async () => {
+      const composer = await need("[role=textbox][contenteditable=true], [contenteditable=true]", null, "composer");
+      await w.click(composer, { wait: 150 });
+      await w.typeText(composer, "Hello @");
+      await w.settle(500);
     },
-  });
+    {
+      after: async () => {
+        const composer = w.find("[role=textbox][contenteditable=true], [contenteditable=true]");
+        if (!composer) return;
+        composer.focus();
+        document.execCommand("selectAll");
+        document.execCommand("delete");
+        await closeLayers();
+      },
+    },
+  );
 
-  await screen("chat-composer-slash", async () => {
-    const composer = await need("[role=textbox][contenteditable=true], [contenteditable=true]", null, "composer");
-    await w.click(composer, { wait: 150 });
-    await w.typeText(composer, "/");
-    await w.settle(500);
-  }, {
-    after: async () => {
-      const composer = w.find("[role=textbox][contenteditable=true], [contenteditable=true]");
-      if (!composer) return;
-      composer.focus();
-      document.execCommand("selectAll");
-      document.execCommand("delete");
-      await closeLayers();
+  await screen(
+    "chat-composer-slash",
+    async () => {
+      const composer = await need("[role=textbox][contenteditable=true], [contenteditable=true]", null, "composer");
+      await w.click(composer, { wait: 150 });
+      await w.typeText(composer, "/");
+      await w.settle(500);
     },
-  });
+    {
+      after: async () => {
+        const composer = w.find("[role=textbox][contenteditable=true], [contenteditable=true]");
+        if (!composer) return;
+        composer.focus();
+        document.execCommand("selectAll");
+        document.execCommand("delete");
+        await closeLayers();
+      },
+    },
+  );
 
   await screen("chat-tasks-expanded", async () => {
     await w.click(await needButton(/^Tasks/u), { wait: 500 });
@@ -243,7 +327,10 @@
   });
 
   for (const page of ["Workflows", "Threads", "Usage", "Library", "Live Pages", /^Browsers/u, "My computers", "CRM"]) {
-    const name = `page-${String(page).replace(/[^a-z]+/giu, "-").replace(/^-|-$/gu, "").toLowerCase()}`;
+    const name = `page-${String(page)
+      .replace(/[^a-z]+/giu, "-")
+      .replace(/^-|-$/gu, "")
+      .toLowerCase()}`;
     await screen(name, async () => {
       await railPage(page);
       await w.settle(900);
@@ -285,7 +372,8 @@
     await w.click(await menuItem("Add a server"), { wait: 900 });
   });
 
-  const settingsTabs = async () => w.all("[role=tab]").filter((tab) => w.visible(tab) && tab.closest("nav, [role=tablist], aside"));
+  const settingsTabs = async () =>
+    w.all("[role=tab]").filter((tab) => w.visible(tab) && tab.closest("nav, [role=tablist], aside"));
 
   if (wanted("settings")) {
     await home();
@@ -293,13 +381,20 @@
     const tabs = (await settingsTabs()).map((tab) => w.label(tab));
     await w.write("settings-tabs.json", tabs);
     for (const label of tabs) {
-      const name = `settings-${label.replace(/[^a-z]+/giu, "-").replace(/^-|-$/gu, "").toLowerCase()}`;
-      await screen(name, async () => {
-        if (!w.find("input", "Search settings")) await w.click(await needButton("Settings"), { wait: 900 });
-        const tab = (await settingsTabs()).find((element) => w.label(element) === label);
-        if (!tab) throw new Error(`settings tab ${label} is gone`);
-        await w.click(tab, { wait: 700 });
-      }, { home: false });
+      const name = `settings-${label
+        .replace(/[^a-z]+/giu, "-")
+        .replace(/^-|-$/gu, "")
+        .toLowerCase()}`;
+      await screen(
+        name,
+        async () => {
+          if (!w.find("input", "Search settings")) await w.click(await needButton("Settings"), { wait: 900 });
+          const tab = (await settingsTabs()).find((element) => w.label(element) === label);
+          if (!tab) throw new Error(`settings tab ${label} is gone`);
+          await w.click(tab, { wait: 700 });
+        },
+        { home: false },
+      );
     }
     await closeLayers();
   }
@@ -311,18 +406,28 @@
     const tabs = (await settingsTabs()).map((tab) => w.label(tab));
     await w.write("server-settings-tabs.json", tabs);
     for (const label of tabs) {
-      const name = `server-settings-${label.replace(/[^a-z]+/giu, "-").replace(/^-|-$/gu, "").toLowerCase()}`;
-      await screen(name, async () => {
-        const tab = (await settingsTabs()).find((element) => w.label(element) === label);
-        if (!tab) throw new Error(`server settings tab ${label} is gone`);
-        await w.click(tab, { wait: 800 });
-      }, { home: false });
+      const name = `server-settings-${label
+        .replace(/[^a-z]+/giu, "-")
+        .replace(/^-|-$/gu, "")
+        .toLowerCase()}`;
+      await screen(
+        name,
+        async () => {
+          const tab = (await settingsTabs()).find((element) => w.label(element) === label);
+          if (!tab) throw new Error(`server settings tab ${label} is gone`);
+          await w.click(tab, { wait: 800 });
+        },
+        { home: false },
+      );
     }
   }
 
   const treeItem = (name) =>
     w.waitFor(
-      () => w.all("[role=treeitem]").find((row) => w.visible(row) && (row.textContent ?? "").replace(/\s+/gu, " ").trim().startsWith(name)),
+      () =>
+        w
+          .all("[role=treeitem]")
+          .find((row) => w.visible(row) && (row.textContent ?? "").replace(/\s+/gu, " ").trim().startsWith(name)),
       8_000,
       `tree item ${name}`,
     );
@@ -332,7 +437,10 @@
     for (let attempt = 0; attempt < 8 && !button(name); attempt += 1) {
       const tabClose = w
         .all(".side-panel-header button")
-        .find((element) => w.visible(element) && /^Close /u.test(w.label(element)) && w.label(element) !== "Close side panel");
+        .find(
+          (element) =>
+            w.visible(element) && /^Close /u.test(w.label(element)) && w.label(element) !== "Close side panel",
+        );
       if (!tabClose) break;
       await w.click(tabClose, { wait: 400 });
     }
@@ -354,7 +462,12 @@
   }
 
   const monacoReady = () =>
-    w.waitFor(() => w.all(".monaco-editor .view-lines").find((lines) => w.visible(lines) && lines.textContent.trim().length > 0), 15_000, "monaco text");
+    w.waitFor(
+      () =>
+        w.all(".monaco-editor .view-lines").find((lines) => w.visible(lines) && lines.textContent.trim().length > 0),
+      15_000,
+      "monaco text",
+    );
 
   await screen("explorer-tree", async () => {
     await openExplorer();
@@ -387,13 +500,22 @@
     await w.nativeClick(lines.querySelector(".view-line") ?? lines, { wait: 400 });
     await w.nativeType("const typed = 1;\n", { wait: 600 });
     const text = w.find(".monaco-editor .view-lines").textContent.replace(/\u00a0/gu, " ");
-    if (!text.includes("const typed = 1;")) throw new Error(`typing into Monaco did not change its text: ${text.slice(0, 120)}`);
+    if (!text.includes("const typed = 1;"))
+      throw new Error(`typing into Monaco did not change its text: ${text.slice(0, 120)}`);
   });
 
   await screen("explorer-changes-diff", async () => {
     await openPane("Open Changes & Git");
     const row = await w.waitFor(
-      () => w.all("button, [role=button], [role=treeitem], li").find((element) => w.visible(element) && /\.(tsx?|py|json|md|css)\b/u.test(w.label(element)) && element.closest("[class*=changes]")),
+      () =>
+        w
+          .all("button, [role=button], [role=treeitem], li")
+          .find(
+            (element) =>
+              w.visible(element) &&
+              /\.(tsx?|py|json|md|css)\b/u.test(w.label(element)) &&
+              element.closest("[class*=changes]"),
+          ),
       8_000,
       "changed file",
     );
@@ -436,6 +558,15 @@
     const math = w.all(".katex").filter(w.visible).at(-1);
     math?.scrollIntoView({ block: "center" });
     await w.settle(1_500);
+    const scroller = w.find(".conversation-scroll");
+    await w.write("chat-markdown-scroll.json", {
+      katex: w.all(".katex").filter(w.visible).length,
+      top: scroller?.scrollTop,
+      height: scroller?.scrollHeight,
+      client: scroller?.clientHeight,
+      math: math ? Math.round(math.getBoundingClientRect().top) : null,
+      messages: w.all(".message-entry").length,
+    });
   });
 
   await screen("agent-settings-skills", async () => {
@@ -449,7 +580,8 @@
     await w.click(await need("[role=tab]", "Advanced features", "Advanced features tab"), { wait: 700 });
     const switches = w.all("[role=switch]").filter(w.visible);
     for (const toggle of switches) {
-      if (toggle.getAttribute("aria-checked") !== "true" && !toggle.hasAttribute("disabled")) await w.click(toggle, { wait: 400 });
+      if (toggle.getAttribute("aria-checked") !== "true" && !toggle.hasAttribute("disabled"))
+        await w.click(toggle, { wait: 400 });
     }
     await screen("advanced-settings-all-on", async () => {}, { home: false });
     await closeLayers();
@@ -469,11 +601,28 @@
       }
     });
 
+    await screen("advanced-new-channel", async () => {
+      await w.click(await needButton("Agents"), { wait: 500 });
+      await w.click(await needButton(/^New agent, channel or folder$/u), { wait: 600 });
+      await w.click(await menuItem("New channel"), { wait: 900 });
+      await w.waitFor(() => w.find("[role=dialog]"), 5_000, "new channel dialog");
+    });
+
     await screen("advanced-chat-app-connections", async () => {
       await w.click(await needButton("Settings"), { wait: 900 });
       await w.click(await need("[role=tab]", "Advanced features", "Advanced features tab"), { wait: 700 });
       const row = await w.waitFor(
-        () => w.all("button").find((element) => w.visible(element) && w.label(element) === "Open" && element.closest("[class*=item], li, div")?.textContent?.includes("Chat app connections")),
+        () =>
+          w.all("button").find(
+            (element) =>
+              w.visible(element) &&
+              w.label(element) === "Open" &&
+              [1, 2, 3, 4].some((depth) => {
+                let parent = element;
+                for (let step = 0; step < depth && parent; step += 1) parent = parent.parentElement;
+                return parent?.textContent?.includes("Chat app connections") === true;
+              }),
+          ),
         6_000,
         "chat app connections button",
       );

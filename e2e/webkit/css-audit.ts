@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import postcss, { type AtRule, type ChildNode, type Container, type Declaration, type Rule } from "postcss";
+import postcss, { type AtRule, type ChildNode, type Container, type Document, type Rule } from "postcss";
 import { REPO } from "../harness/paths";
 
 export type CssItemKind = "declaration" | "selector" | "media" | "supports" | "at-rule";
@@ -37,7 +37,19 @@ const BUILD_TIME_AT_RULES = new Set([
   "namespace",
 ]);
 
-const COLLECTED_AT_RULES = new Set(["container", "property", "layer", "starting-style", "scope", "font-face", "view-transition", "counter-style", "font-feature-values", "page", "position-try"]);
+const COLLECTED_AT_RULES = new Set([
+  "container",
+  "property",
+  "layer",
+  "starting-style",
+  "scope",
+  "font-face",
+  "view-transition",
+  "counter-style",
+  "font-feature-values",
+  "page",
+  "position-try",
+]);
 
 class Collector {
   readonly items: CssItem[] = [];
@@ -63,31 +75,30 @@ class Collector {
   }
 }
 
+const isAtRule = (node: Container | Document): node is AtRule => node.type === "atrule";
+const isRule = (node: Container | Document): node is Rule => node.type === "rule";
+
+function ancestors(node: ChildNode): Array<Container | Document> {
+  const found: Array<Container | Document> = [];
+  for (
+    let parent: Container | Document | undefined = node.parent;
+    parent && parent.type !== "root";
+    parent = parent.parent
+  )
+    found.push(parent);
+  return found;
+}
+
 function insideKeyframes(node: ChildNode): boolean {
-  let parent: Container | undefined = node.parent as Container | undefined;
-  while (parent && parent.type !== "root") {
-    if (parent.type === "atrule" && /keyframes$/u.test((parent as AtRule).name)) return true;
-    parent = parent.parent as Container | undefined;
-  }
-  return false;
+  return ancestors(node).some((parent) => isAtRule(parent) && /keyframes$/u.test(parent.name));
 }
 
 function insideBuildTimeAtRule(node: ChildNode): boolean {
-  let parent: Container | undefined = node.parent as Container | undefined;
-  while (parent && parent.type !== "root") {
-    if (parent.type === "atrule" && BUILD_TIME_AT_RULES.has((parent as AtRule).name)) return true;
-    parent = parent.parent as Container | undefined;
-  }
-  return false;
+  return ancestors(node).some((parent) => isAtRule(parent) && BUILD_TIME_AT_RULES.has(parent.name));
 }
 
 function hasNestedSelectorParent(rule: Rule): boolean {
-  let parent: Container | undefined = rule.parent as Container | undefined;
-  while (parent && parent.type !== "root") {
-    if (parent.type === "rule") return true;
-    parent = parent.parent as Container | undefined;
-  }
-  return false;
+  return ancestors(rule).some(isRule);
 }
 
 export function collectCss(files: string[], base: string): CssItem[] {
@@ -106,16 +117,17 @@ export function collectCss(files: string[], base: string): CssItem[] {
     root.walk((node) => {
       if (insideBuildTimeAtRule(node)) return;
       if (node.type === "atrule") {
-        const atRule = node as AtRule;
+        const atRule = node;
         const name = atRule.name.toLowerCase();
         if (BUILD_TIME_AT_RULES.has(name) || /keyframes$/u.test(name)) return;
         if (name === "media") collector.add("media", atRule.params.trim(), at(node));
         else if (name === "supports") collector.add("supports", atRule.params.trim(), at(node));
-        else if (COLLECTED_AT_RULES.has(name)) collector.add("at-rule", `@${name} ${atRule.params.trim()}`.trim(), at(node));
+        else if (COLLECTED_AT_RULES.has(name))
+          collector.add("at-rule", `@${name} ${atRule.params.trim()}`.trim(), at(node));
         return;
       }
       if (node.type === "rule") {
-        const rule = node as Rule;
+        const rule = node;
         if (insideKeyframes(node)) return;
         ruleIds.set(rule, collector.nextRule());
         if (hasNestedSelectorParent(rule) && /&/u.test(rule.selector)) return;
@@ -126,11 +138,11 @@ export function collectCss(files: string[], base: string): CssItem[] {
         return;
       }
       if (node.type === "decl") {
-        const decl = node as Declaration;
+        const decl = node;
         if (decl.prop.startsWith("--") || insideKeyframes(node)) return;
         const property = decl.prop.toLowerCase();
         const value = decl.value.trim();
-        const parentRule = decl.parent?.type === "rule" ? ruleIds.get(decl.parent as Rule) : undefined;
+        const parentRule = decl.parent && isRule(decl.parent) ? ruleIds.get(decl.parent) : undefined;
         collector.add("declaration", `${property}: ${value}`, at(node), { property, value, rule: parentRule });
       }
     });
@@ -251,17 +263,22 @@ async function main(): Promise<void> {
   }
   if (command === "compare") {
     const items: CssItem[] = JSON.parse(readFileSync(resolve(values.items ?? ""), "utf8"));
-    const chromium = JSON.parse(readFileSync(resolve(values.chromium ?? ""), "utf8")).results as CssItemResult[];
-    const webkit = JSON.parse(readFileSync(resolve(values.webkit ?? ""), "utf8")).results as CssItemResult[];
+    const chromium: CssItemResult[] = JSON.parse(readFileSync(resolve(values.chromium ?? ""), "utf8")).results;
+    const webkit: CssItemResult[] = JSON.parse(readFileSync(resolve(values.webkit ?? ""), "utf8")).results;
     const differences = compareCss(items, chromium, webkit);
     const out = resolve(values.out ?? "css-differences.json");
     writeFileSync(out, `${JSON.stringify(differences, null, 2)}\n`);
     const open = differences.filter((difference) => !difference.coveredBy);
-    process.stdout.write(`${differences.length} items only Chromium accepts; ${open.length} not covered by a prefixed twin -> ${out}\n`);
-    for (const difference of open) process.stdout.write(`  [${difference.kind}] ${difference.text}  @ ${difference.where.slice(0, 4).join(", ")}\n`);
+    process.stdout.write(
+      `${differences.length} items only Chromium accepts; ${open.length} not covered by a prefixed twin -> ${out}\n`,
+    );
+    for (const difference of open)
+      process.stdout.write(`  [${difference.kind}] ${difference.text}  @ ${difference.where.slice(0, 4).join(", ")}\n`);
     return;
   }
-  process.stderr.write("usage: css-audit.ts extract <css files or dirs...> --out items.json | compare --items --chromium --webkit --out\n");
+  process.stderr.write(
+    "usage: css-audit.ts extract <css files or dirs...> --out items.json | compare --items --chromium --webkit --out\n",
+  );
   process.exitCode = 2;
 }
 

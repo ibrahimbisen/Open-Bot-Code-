@@ -1,4 +1,4 @@
-(async () => {
+void (async () => {
   const names = (target) => {
     const found = new Set();
     let current = target;
@@ -27,12 +27,45 @@
     if (value?.prototype) surfaces[`${name}.prototype`] = names(value.prototype);
     surfaces[name] = Object.getOwnPropertyNames(value).sort();
   }
-  for (const path of ["navigator", "document", "CSS", "Intl", "Math", "JSON", "Reflect", "Atomics", "WebAssembly", "console", "performance", "crypto", "crypto.subtle", "screen", "location", "history", "visualViewport", "Iterator.prototype", "AsyncIterator.prototype", "scheduler", "navigation"]) {
+  for (const path of [
+    "navigator",
+    "document",
+    "CSS",
+    "Intl",
+    "Math",
+    "JSON",
+    "Reflect",
+    "Atomics",
+    "WebAssembly",
+    "console",
+    "performance",
+    "crypto",
+    "crypto.subtle",
+    "screen",
+    "location",
+    "history",
+    "visualViewport",
+    "Iterator.prototype",
+    "AsyncIterator.prototype",
+    "scheduler",
+    "navigation",
+  ]) {
     const value = read(path);
     if (value !== undefined && value !== null) surfaces[path] = names(value);
   }
   const intl = {};
-  for (const key of ["DateTimeFormat", "NumberFormat", "Collator", "PluralRules", "RelativeTimeFormat", "ListFormat", "DisplayNames", "Segmenter", "Locale", "DurationFormat"]) {
+  for (const key of [
+    "DateTimeFormat",
+    "NumberFormat",
+    "Collator",
+    "PluralRules",
+    "RelativeTimeFormat",
+    "ListFormat",
+    "DisplayNames",
+    "Segmenter",
+    "Locale",
+    "DurationFormat",
+  ]) {
     intl[key] = typeof Intl[key] === "function";
   }
   const timeZones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
@@ -50,28 +83,41 @@
   for (const [key, spec] of Object.entries(formats)) {
     if (!spec) continue;
     try {
-      dateSamples[key] = new Intl.DateTimeFormat(spec[0], { ...spec[1], timeZone: spec[1].timeZone ?? "UTC" }).format(sampleDate);
+      dateSamples[key] = new Intl.DateTimeFormat(spec[0], { ...spec[1], timeZone: spec[1].timeZone ?? "UTC" }).format(
+        sampleDate,
+      );
     } catch (error) {
       dateSamples[key] = `error ${error}`;
     }
   }
   try {
     const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
-    dateSamples.relative = [-1, -3, 2].map((n) => relative.format(n, "day")).concat([relative.format(-5, "minute"), relative.format(-2, "month")]);
+    dateSamples.relative = [-1, -3, 2]
+      .map((n) => relative.format(n, "day"))
+      .concat([relative.format(-5, "minute"), relative.format(-2, "month")]);
   } catch (error) {
     dateSamples.relative = `error ${error}`;
   }
   try {
-    dateSamples.compact = [1234, 15300, 2_500_000].map((n) => new Intl.NumberFormat("en", { notation: "compact" }).format(n));
+    dateSamples.compact = [1234, 15300, 2_500_000].map((n) =>
+      new Intl.NumberFormat("en", { notation: "compact" }).format(n),
+    );
     dateSamples.currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(1234.5);
     dateSamples.percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(0.1234);
-    dateSamples.unit = new Intl.NumberFormat("en", { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(12.5);
+    dateSamples.unit = new Intl.NumberFormat("en", { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(
+      12.5,
+    );
     dateSamples.list = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(["a", "b", "c"]);
     dateSamples.region = new Intl.DisplayNames(["en"], { type: "region" }).of("TR");
     dateSamples.language = new Intl.DisplayNames(["en"], { type: "language" }).of("pt-BR");
     dateSamples.resolved = Intl.DateTimeFormat().resolvedOptions();
-    dateSamples.segments = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment("One. Two? Three!")].map((part) => part.segment);
-    dateSamples.durationFormat = typeof Intl.DurationFormat === "function" ? new Intl.DurationFormat("en", { style: "short" }).format({ hours: 1, minutes: 2 }) : "missing";
+    dateSamples.segments = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment("One. Two? Three!")].map(
+      (part) => part.segment,
+    );
+    dateSamples.durationFormat =
+      typeof Intl.DurationFormat === "function"
+        ? new Intl.DurationFormat("en", { style: "short" }).format({ hours: 1, minutes: 2 })
+        : "missing";
     dateSamples.localeMaximize = new Intl.Locale("jv").maximize().toString();
     dateSamples.hourCycleLocale = new Intl.Locale("en-US", { hourCycle: "h23" }).toString();
     dateSamples.toLocaleString = sampleDate.toLocaleString();
@@ -82,11 +128,27 @@
     dateSamples.error = String(error);
   }
   const media = {};
-  for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/mp4;codecs=mp4a.40.2", "audio/ogg;codecs=opus", "video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/mp4"]) {
+  for (const type of [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/mp4;codecs=mp4a.40.2",
+    "audio/ogg;codecs=opus",
+    "video/webm;codecs=vp8",
+    "video/webm;codecs=vp9",
+    "video/mp4",
+  ]) {
     media[`MediaRecorder:${type}`] = typeof MediaRecorder === "function" ? MediaRecorder.isTypeSupported(type) : false;
   }
   const audio = document.createElement("audio");
-  for (const type of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mpeg", "audio/wav", "audio/mp4", "audio/flac"]) {
+  for (const type of [
+    "audio/webm;codecs=opus",
+    "audio/ogg;codecs=opus",
+    "audio/mpeg",
+    "audio/wav",
+    "audio/mp4",
+    "audio/flac",
+  ]) {
     media[`canPlay:${type}`] = audio.canPlayType(type);
   }
   const video = document.createElement("video");
@@ -166,7 +228,16 @@
     })(),
     temporal: typeof globalThis.Temporal,
   };
-  const result = { host: window.__runner.host, ua: navigator.userAgent, surfaces, intl, timeZones, dateSamples, media, features };
+  const result = {
+    host: window.__runner.host,
+    ua: navigator.userAgent,
+    surfaces,
+    intl,
+    timeZones,
+    dateSamples,
+    media,
+    features,
+  };
   await window.__runner.call({ cmd: "write", name: "api-surface.json", text: JSON.stringify(result) });
   await window.__runner.call({ cmd: "done", code: 0 });
 })();

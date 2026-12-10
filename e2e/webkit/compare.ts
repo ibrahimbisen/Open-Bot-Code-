@@ -42,11 +42,14 @@ export interface ScreenComparison {
   moved: Array<{ path: string; text: string; chromium: string; webkit: string; delta: number }>;
   interactiveOnlyChromium: string[];
   interactiveOnlyWebkit: string[];
+  relabelled: string[];
 }
 
 const GENERATED_ID = /(#|-)cl-\d+(-[a-z-]+)?/gu;
 const stablePath = (path: string) => path.replace(GENERATED_ID, "");
-const key = (item: LayoutItem) => `${item.depth}|${stablePath(item.path)}|${item.text}`;
+const CLOCK_TIME = /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?/gu;
+const stableText = (text: string) => text.replace(CLOCK_TIME, "<time>");
+const key = (item: LayoutItem) => `${item.depth}|${stablePath(item.path)}|${stableText(item.text)}`;
 const VIEWPORT = { width: 1200, height: 820 };
 const onScreen = (item: LayoutItem) =>
   item.x < VIEWPORT.width && item.y < VIEWPORT.height && item.x + item.w > 0 && item.y + item.h > 0;
@@ -68,7 +71,8 @@ function align(chromium: LayoutItem[], webkit: LayoutItem[]) {
     if (match) pairs.push([item, match]);
     else missingInWebkit.push(`${item.path} "${item.text}" @ ${box(item)}`);
   }
-  for (const list of rest.values()) for (const item of list) missingInChromium.push(`${item.path} "${item.text}" @ ${box(item)}`);
+  for (const list of rest.values())
+    for (const item of list) missingInChromium.push(`${item.path} "${item.text}" @ ${box(item)}`);
   return { pairs, missingInWebkit, missingInChromium };
 }
 
@@ -76,7 +80,13 @@ function readPng(file: string): PNG | null {
   return existsSync(file) ? PNG.sync.read(readFileSync(file)) : null;
 }
 
-export function compareScreen(chromiumDir: string, webkitDir: string, screen: string, outDir: string, tolerance = 2): ScreenComparison {
+export function compareScreen(
+  chromiumDir: string,
+  webkitDir: string,
+  screen: string,
+  outDir: string,
+  tolerance = 2,
+): ScreenComparison {
   const result: ScreenComparison = {
     screen,
     pixelsDifferent: 0,
@@ -88,6 +98,7 @@ export function compareScreen(chromiumDir: string, webkitDir: string, screen: st
     moved: [],
     interactiveOnlyChromium: [],
     interactiveOnlyWebkit: [],
+    relabelled: [],
   };
   const chromiumPng = readPng(join(chromiumDir, `${screen}.png`));
   const webkitPng = readPng(join(webkitDir, `${screen}.png`));
@@ -96,11 +107,18 @@ export function compareScreen(chromiumDir: string, webkitDir: string, screen: st
       result.sizeMismatch = `${chromiumPng.width}x${chromiumPng.height} vs ${webkitPng.width}x${webkitPng.height}`;
     } else {
       const diff = new PNG({ width: chromiumPng.width, height: chromiumPng.height });
-      result.pixelsDifferent = pixelmatch(chromiumPng.data, webkitPng.data, diff.data, chromiumPng.width, chromiumPng.height, {
-        threshold: 0.15,
-        includeAA: false,
-        alpha: 0.2,
-      });
+      result.pixelsDifferent = pixelmatch(
+        chromiumPng.data,
+        webkitPng.data,
+        diff.data,
+        chromiumPng.width,
+        chromiumPng.height,
+        {
+          threshold: 0.15,
+          includeAA: false,
+          alpha: 0.2,
+        },
+      );
       result.pixelShare = Number((result.pixelsDifferent / (chromiumPng.width * chromiumPng.height)).toFixed(4));
       writeFileSync(join(outDir, `${screen}.diff.png`), PNG.sync.write(diff));
     }
@@ -113,7 +131,10 @@ export function compareScreen(chromiumDir: string, webkitDir: string, screen: st
   const webkitLayout = layoutFile(webkitDir);
   if (chromiumLayout && webkitLayout) {
     result.layoutItems = { chromium: chromiumLayout.layout.length, webkit: webkitLayout.layout.length };
-    const { pairs, missingInWebkit, missingInChromium } = align(chromiumLayout.layout.filter(onScreen), webkitLayout.layout.filter(onScreen));
+    const { pairs, missingInWebkit, missingInChromium } = align(
+      chromiumLayout.layout.filter(onScreen),
+      webkitLayout.layout.filter(onScreen),
+    );
     result.missingInWebkit = missingInWebkit.slice(0, 40);
     result.missingInChromium = missingInChromium.slice(0, 40);
     for (const [a, b] of pairs) {
@@ -122,11 +143,28 @@ export function compareScreen(chromiumDir: string, webkitDir: string, screen: st
     }
     result.moved.sort((left, right) => right.delta - left.delta);
     result.moved = result.moved.slice(0, 60);
-    const names = (items: InteractiveItem[]) => new Set(items.map((item) => `${item.role ?? item.tag}:${item.label}`));
-    const chromiumNames = names(chromiumLayout.interactive);
-    const webkitNames = names(webkitLayout.interactive);
-    result.interactiveOnlyChromium = [...chromiumNames].filter((name) => !webkitNames.has(name)).slice(0, 40);
-    result.interactiveOnlyWebkit = [...webkitNames].filter((name) => !chromiumNames.has(name)).slice(0, 40);
+    const name = (item: InteractiveItem) => `${item.role ?? item.tag}:${stableText(item.label)}`;
+    const chromiumNames = new Set(chromiumLayout.interactive.map(name));
+    const webkitNames = new Set(webkitLayout.interactive.map(name));
+    const chromiumOnly = chromiumLayout.interactive.filter((item) => !webkitNames.has(name(item)));
+    const webkitOnly = webkitLayout.interactive.filter((item) => !chromiumNames.has(name(item)));
+    const sameControl = (a: InteractiveItem, b: InteractiveItem) =>
+      a.tag === b.tag &&
+      a.role === b.role &&
+      Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h)) <=
+        Math.max(tolerance, 4);
+    const unmatched = new Set(webkitOnly);
+    for (const item of chromiumOnly) {
+      const twin = [...unmatched].find((candidate) => sameControl(item, candidate));
+      if (twin) {
+        unmatched.delete(twin);
+        result.relabelled.push(`${name(item)} -> ${twin.label}`);
+      } else result.interactiveOnlyChromium.push(name(item));
+    }
+    result.interactiveOnlyWebkit = [...unmatched].map(name);
+    result.relabelled = result.relabelled.slice(0, 40);
+    result.interactiveOnlyChromium = [...new Set(result.interactiveOnlyChromium)].slice(0, 40);
+    result.interactiveOnlyWebkit = [...new Set(result.interactiveOnlyWebkit)].slice(0, 40);
   }
   return result;
 }
@@ -147,7 +185,9 @@ async function main(): Promise<void> {
     .filter((file) => file.endsWith(".png") && !file.endsWith(".diff.png"))
     .map((file) => file.slice(0, -4))
     .sort();
-  const comparisons = screens.map((screen) => compareScreen(chromiumDir, webkitDir, screen, outDir, Number(values.tolerance)));
+  const comparisons = screens.map((screen) =>
+    compareScreen(chromiumDir, webkitDir, screen, outDir, Number(values.tolerance)),
+  );
   writeFileSync(join(outDir, "comparison.json"), `${JSON.stringify(comparisons, null, 2)}\n`);
   for (const comparison of comparisons) {
     process.stdout.write(

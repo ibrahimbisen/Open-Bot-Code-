@@ -1,4 +1,4 @@
-(async () => {
+void (async () => {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   async function decode(blob) {
@@ -48,8 +48,16 @@
   }
 
   const result = { host: window.__runner.host, mediaRecorder: typeof MediaRecorder, cases: [] };
-  const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/mp4;codecs=mp4a.40.2", "audio/webm", "audio/ogg;codecs=opus"];
-  result.supported = Object.fromEntries(types.map((type) => [type, typeof MediaRecorder === "function" && MediaRecorder.isTypeSupported(type)]));
+  const types = [
+    "audio/webm;codecs=opus",
+    "audio/mp4",
+    "audio/mp4;codecs=mp4a.40.2",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+  ];
+  result.supported = Object.fromEntries(
+    types.map((type) => [type, typeof MediaRecorder === "function" && MediaRecorder.isTypeSupported(type)]),
+  );
   if (typeof MediaRecorder === "function") {
     for (const [options, timeslice] of [
       [undefined, 250],

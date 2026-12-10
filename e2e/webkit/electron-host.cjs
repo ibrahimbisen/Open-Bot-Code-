@@ -4,7 +4,18 @@ const { join, resolve, normalize, sep } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 function parseOptions(argv) {
-  const options = { root: "", page: "index.html?mode=mock", drivers: [], out: "", width: 1200, height: 820, timeout: 600, scale: 1, dark: false };
+  const options = {
+    root: "",
+    page: "index.html?mode=mock",
+    drivers: [],
+    inits: [],
+    out: "",
+    width: 1200,
+    height: 820,
+    timeout: 600,
+    scale: 1,
+    dark: false,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     const value = argv[index + 1] ?? "";
@@ -13,6 +24,7 @@ function parseOptions(argv) {
     if (key === "--root") options.root = value;
     else if (key === "--page") options.page = value;
     else if (key === "--driver") options.drivers.push(value);
+    else if (key === "--init") options.inits.push(resolve(value));
     else if (key === "--out") options.out = value;
     else if (key === "--width") options.width = Number(value);
     else if (key === "--height") options.height = Number(value);
@@ -26,7 +38,9 @@ function parseOptions(argv) {
 const separator = process.argv.indexOf("--");
 const options = parseOptions(separator >= 0 ? process.argv.slice(separator + 1) : process.argv.slice(2));
 if (!options.root || !options.out) {
-  process.stderr.write("usage: electron electron-host.cjs -- --root <dist> --out <dir> [--page <path?query>] [--driver <js>]...\n");
+  process.stderr.write(
+    "usage: electron electron-host.cjs -- --root <dist> --out <dir> [--page <path?query>] [--driver <js>]...\n",
+  );
   process.exit(2);
 }
 const root = resolve(options.root);
@@ -51,7 +65,17 @@ app.commandLine.appendSwitch("lang", "en-US");
 app.commandLine.appendSwitch("force-color-profile", "srgb");
 app.setPath("userData", join(outDir, ".electron-user-data"));
 protocol.registerSchemesAsPrivileged([
-  { scheme: "tauri", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
+  {
+    scheme: "tauri",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+      codeCache: true,
+    },
+  },
 ]);
 if (process.platform === "darwin") {
   try {
@@ -86,6 +110,7 @@ app.whenReady().then(async () => {
       sandbox: false,
       backgroundThrottling: false,
       spellcheck: false,
+      additionalArguments: options.inits.map((path) => `--codebot-runner-init=${path}`),
     },
   });
   window.webContents.setFrameRate(60);
@@ -120,7 +145,12 @@ app.whenReady().then(async () => {
       case "snapshot": {
         const name = sanitize(message.name ?? "shot");
         const rect = message.rect
-          ? { x: Math.round(message.rect.x), y: Math.round(message.rect.y), width: Math.round(message.rect.width), height: Math.round(message.rect.height) }
+          ? {
+              x: Math.round(message.rect.x),
+              y: Math.round(message.rect.y),
+              width: Math.round(message.rect.width),
+              height: Math.round(message.rect.height),
+            }
           : undefined;
         contents.invalidate();
         await new Promise((done) => setTimeout(done, 50));

@@ -1,11 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { ensureElectron } from "../harness/electron-dist";
 import { CACHE, E2E_OUT, HEAVY_LOCK, NODE_BIN, REPO } from "../harness/paths";
-import { type CssItemResult, collectCss, compareCss, cssFilesUnder, cssSupportDriver } from "./css-audit";
 import { compareScreen, type ScreenComparison } from "./compare";
+import { type CssItemResult, collectCss, compareCss, cssFilesUnder, cssSupportDriver } from "./css-audit";
 
 const HERE = import.meta.dirname;
 const CHECKS = ["source", "css", "api", "media", "walk"] as const;
@@ -44,8 +53,12 @@ const { values } = parseArgs({
 const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
 const runDir = join(E2E_OUT, "webkit", runId);
 const dist = values.dist ? join(process.cwd(), values.dist) : join(E2E_OUT, "webkit", "web-dist");
-const checks = new Set(values.checks.split(",").map((name) => name.trim()) as Check[]);
-for (const check of checks) if (!CHECKS.includes(check)) throw new Error(`Unknown check ${check}; use ${CHECKS.join(", ")}.`);
+const isCheck = (name: string): name is Check => CHECKS.some((check) => check === name);
+const checks = new Set<Check>();
+for (const name of values.checks.split(",").map((part) => part.trim())) {
+  if (!isCheck(name)) throw new Error(`Unknown check ${name}; use ${CHECKS.join(", ")}.`);
+  checks.add(name);
+}
 const expected: Expected = JSON.parse(readFileSync(join(HERE, "expected.json"), "utf8"));
 const findings: Finding[] = [];
 const say = (message: string) => process.stdout.write(`[webkit] ${message}\n`);
@@ -88,7 +101,18 @@ function ensureDist(): void {
   say(`building the Tauri web bundle into ${relative(REPO, dist)} (one heavy-lock call; waits for the lock)`);
   const vite = join(REPO, "node_modules", "vite", "bin", "vite.js");
   const config = join(REPO, "crates", "tauri-shell", "web", "vite.config.ts");
-  const code = run(HEAVY_LOCK, [NODE_BIN, vite, "build", "--config", config, "--outDir", dist, "--emptyOutDir", "--logLevel", "warn"]);
+  const code = run(HEAVY_LOCK, [
+    NODE_BIN,
+    vite,
+    "build",
+    "--config",
+    config,
+    "--outDir",
+    dist,
+    "--emptyOutDir",
+    "--logLevel",
+    "warn",
+  ]);
   if (code !== 0 || !existsSync(join(dist, "index.html"))) throw new Error(`vite build failed (${code})`);
 }
 
@@ -96,6 +120,7 @@ interface HostRun {
   root: string;
   page: string;
   drivers: string[];
+  inits?: string[];
   out: string;
   timeout: number;
 }
@@ -105,8 +130,18 @@ let electron = "";
 
 function runHost(host: Host, options: HostRun): number {
   mkdirSync(options.out, { recursive: true });
-  const args = ["--root", options.root, "--page", options.page, "--out", options.out, "--timeout", String(options.timeout)];
+  const args = [
+    "--root",
+    options.root,
+    "--page",
+    options.page,
+    "--out",
+    options.out,
+    "--timeout",
+    String(options.timeout),
+  ];
   for (const driver of options.drivers) args.push("--driver", driver);
+  for (const init of options.inits ?? []) args.push("--init", init);
   const log = join(options.out, "host.log");
   if (host === "webkit") return run("nice", ["-n", "19", webkitRunner, ...args], log);
   const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: "true" };
@@ -114,7 +149,9 @@ function runHost(host: Host, options: HostRun): number {
 }
 
 function readJson<T>(file: string): T | null {
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : null;
+  if (!existsSync(file)) return null;
+  const parsed: T = JSON.parse(readFileSync(file, "utf8"));
+  return parsed;
 }
 
 function blankRoot(): string {
@@ -124,20 +161,38 @@ function blankRoot(): string {
   return root;
 }
 
-function bothHosts(name: string, root: string, page: string, drivers: string[], timeout = 120): Record<Host, string> {
+function bothHosts(
+  check: Check,
+  name: string,
+  root: string,
+  page: string,
+  drivers: string[],
+  timeout = 120,
+  inits: string[] = [],
+): Record<Host, string> {
   const dirs = { webkit: join(runDir, name, "webkit"), chromium: join(runDir, name, "chromium") };
   for (const host of ["webkit", "chromium"] as const) {
-    const code = runHost(host, { root, page, drivers, out: dirs[host], timeout });
-    if (code !== 0) note(name as Check, `${host} host exited with ${code} (see ${relative(REPO, join(dirs[host], "host.log"))})`);
+    const code = runHost(host, { root, page, drivers, inits, out: dirs[host], timeout });
+    if (code !== 0)
+      note(check, `${host} host exited with ${code} (see ${relative(REPO, join(dirs[host], "host.log"))})`);
   }
   return dirs;
 }
 
-const SOURCE_DIRS = ["src/renderer/src", "packages/ui/src", "packages/i18n/src", "packages/contracts/src", "crates/tauri-shell/web/src"];
+const SOURCE_DIRS = [
+  "src/renderer/src",
+  "packages/ui/src",
+  "packages/i18n/src",
+  "packages/contracts/src",
+  "crates/tauri-shell/web/src",
+];
 const CHROMIUM_ONLY: Array<{ id: string; pattern: RegExp }> = [
   { id: "requestIdleCallback", pattern: /\b(request|cancel)IdleCallback\b/u },
   { id: "userAgentData", pattern: /\buserAgentData\b/u },
-  { id: "file-system-access", pattern: /\b(showOpenFilePicker|showSaveFilePicker|showDirectoryPicker|getAsFileSystemHandle)\b/u },
+  {
+    id: "file-system-access",
+    pattern: /\b(showOpenFilePicker|showSaveFilePicker|showDirectoryPicker|getAsFileSystemHandle)\b/u,
+  },
   { id: "EyeDropper", pattern: /\bEyeDropper\b/u },
   { id: "keyboard-layout", pattern: /\bnavigator\.keyboard\b|\bgetLayoutMap\b/u },
   { id: "SpeechRecognition", pattern: /\b(webkit)?SpeechRecognition\b/u },
@@ -162,7 +217,8 @@ function walkFiles(dir: string, out: string[]): void {
     if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) walkFiles(path, out);
-    else if (/\.(ts|tsx|js|css)$/u.test(entry.name) && !/\.(test|stories|dom\.test)\.tsx?$/u.test(entry.name)) out.push(path);
+    else if (/\.(ts|tsx|js|css)$/u.test(entry.name) && !/\.(test|stories|dom\.test)\.tsx?$/u.test(entry.name))
+      out.push(path);
   }
 }
 
@@ -183,10 +239,15 @@ function sourceCheck(): void {
   writeFileSync(join(runDir, "source-hits.json"), `${JSON.stringify(hits, null, 2)}\n`);
   for (const hit of hits) {
     const allowed = expected.source.some((entry) => entry.pattern === hit.pattern && entry.file === hit.file);
-    if (!allowed) fail("source", `${hit.pattern} at ${hit.file}:${hit.line} is not in expected.json (guard it for WebKit, then list it): ${hit.text}`);
+    if (!allowed)
+      fail(
+        "source",
+        `${hit.pattern} at ${hit.file}:${hit.line} is not in expected.json (guard it for WebKit, then list it): ${hit.text}`,
+      );
   }
   for (const entry of expected.source) {
-    if (!hits.some((hit) => hit.pattern === entry.pattern && hit.file === entry.file)) note("source", `stale allowlist entry ${entry.pattern} in ${entry.file}`);
+    if (!hits.some((hit) => hit.pattern === entry.pattern && hit.file === entry.file))
+      note("source", `stale allowlist entry ${entry.pattern} in ${entry.file}`);
   }
   say(`source: ${files.length} files, ${hits.length} Chromium-only API uses`);
 }
@@ -204,8 +265,9 @@ function cssCheck(): void {
     const driver = join(dir, "driver.js");
     writeFileSync(join(dir, "items.json"), `${JSON.stringify(items)}\n`);
     writeFileSync(driver, cssSupportDriver(items, "css-support.json"));
-    const dirs = bothHosts(`css-${name}`, root, "index.html", [driver]);
-    const results = (host: Host) => readJson<{ results: CssItemResult[] }>(join(dirs[host], "css-support.json"))?.results;
+    const dirs = bothHosts("css", `css-${name}`, root, "index.html", [driver]);
+    const results = (host: Host) =>
+      readJson<{ results: CssItemResult[] }>(join(dirs[host], "css-support.json"))?.results;
     const chromium = results("chromium");
     const webkit = results("webkit");
     if (!chromium || !webkit) {
@@ -217,15 +279,20 @@ function cssCheck(): void {
     const open = differences.filter((difference) => !difference.coveredBy);
     for (const difference of open) {
       if (expected.css.some((entry) => entry.text === difference.text)) continue;
-      fail("css", `css-${name}: WebKit rejects ${difference.kind} "${difference.text}" (${difference.where.slice(0, 3).join(", ")}) with no prefixed twin or fallback`);
+      fail(
+        "css",
+        `css-${name}: WebKit rejects ${difference.kind} "${difference.text}" (${difference.where.slice(0, 3).join(", ")}) with no prefixed twin or fallback`,
+      );
     }
-    say(`css-${name}: ${files.length} files, ${items.length} items, ${differences.length} Chromium-only (${open.length} without a prefixed twin)`);
+    say(
+      `css-${name}: ${files.length} files, ${items.length} items, ${differences.length} Chromium-only (${open.length} without a prefixed twin)`,
+    );
   }
 }
 
 function apiCheck(): void {
-  const dirs = bothHosts("api", blankRoot(), "index.html", [join(HERE, "api-surface.js")]);
-  type Surface = { features: Record<string, unknown> };
+  const dirs = bothHosts("api", "api", blankRoot(), "index.html", [join(HERE, "api-surface.js")]);
+  type Surface = { features: Record<string, string | number | boolean | null> };
   const chromium = readJson<Surface>(join(dirs.chromium, "api-surface.json"));
   const webkit = readJson<Surface>(join(dirs.webkit, "api-surface.json"));
   if (!chromium || !webkit) {
@@ -237,14 +304,25 @@ function apiCheck(): void {
     if (JSON.stringify(actual) === JSON.stringify(value)) continue;
     const allowed = expected.api[feature];
     if (allowed && JSON.stringify(allowed.webkit) === JSON.stringify(actual)) continue;
-    fail("api", `${feature}: Chromium ${JSON.stringify(value)}, WebKit ${JSON.stringify(actual)} (not in expected.json)`);
+    fail(
+      "api",
+      `${feature}: Chromium ${JSON.stringify(value)}, WebKit ${JSON.stringify(actual)} (not in expected.json)`,
+    );
   }
   say(`api: ${Object.keys(chromium.features).length} features compared`);
 }
 
 function mediaCheck(): void {
-  const dirs = bothHosts("media", blankRoot(), "index.html", [join(HERE, "media-probe.js")]);
-  type Probe = { cases: Array<{ requested: string; mimeType?: string; error?: string; partial?: Array<{ ok: boolean }>; final?: { ok: boolean; seconds: number } }> };
+  const dirs = bothHosts("media", "media", blankRoot(), "index.html", [join(HERE, "media-probe.js")]);
+  type Probe = {
+    cases: Array<{
+      requested: string;
+      mimeType?: string;
+      error?: string;
+      partial?: Array<{ ok: boolean }>;
+      final?: { ok: boolean; seconds: number };
+    }>;
+  };
   const probe = readJson<Probe>(join(dirs.webkit, "media-probe.json"));
   if (!probe || probe.cases.length === 0) {
     fail("media", "WebKit recorded nothing");
@@ -252,8 +330,10 @@ function mediaCheck(): void {
   }
   for (const entry of probe.cases) {
     if (entry.error) fail("media", `${entry.requested}: ${entry.error}`);
-    else if (!entry.final?.ok || entry.final.seconds < 1) fail("media", `${entry.requested} (${entry.mimeType}): the recording does not decode`);
-    else if (entry.partial?.some((part) => !part.ok)) fail("media", `${entry.requested} (${entry.mimeType}): a partial recording does not decode (live transcript)`);
+    else if (!entry.final?.ok || entry.final.seconds < 1)
+      fail("media", `${entry.requested} (${entry.mimeType}): the recording does not decode`);
+    else if (entry.partial?.some((part) => !part.ok))
+      fail("media", `${entry.requested} (${entry.mimeType}): a partial recording does not decode (live transcript)`);
   }
   say(`media: ${probe.cases.map((entry) => entry.mimeType ?? entry.requested).join(", ")}`);
 }
@@ -270,14 +350,17 @@ const BENIGN_ERRORS = [/^ResizeObserver loop (completed with undelivered notific
 function walkCheck(): void {
   const page = `index.html?mode=mock${values.walk ? `&walk=${encodeURIComponent(values.walk)}` : ""}`;
   const drivers = [join(HERE, "walk-lib.js"), join(HERE, "walk-screens.js")];
-  const dirs = bothHosts("walk", dist, page, drivers, Number(values.timeout));
+  const dirs = bothHosts("walk", "walk", dist, page, drivers, Number(values.timeout), [join(HERE, "fake-tauri.js")]);
   const steps = (host: Host) => readJson<{ results: StepRecord[] }>(join(dirs[host], "steps.json"))?.results ?? [];
   const chromium = new Map(steps("chromium").map((step) => [step.name, step]));
   const webkitSteps = steps("webkit");
   if (webkitSteps.length === 0) fail("walk", "WebKit ran no steps");
   for (const step of webkitSteps) {
     const twin = chromium.get(step.name);
-    if (!step.ok && twin?.ok) fail("walk", `${step.name}: fails in WebKit only: ${step.error?.split("\n")[0]}`);
+    if (twin && !twin.ok && step.name.startsWith("check-"))
+      fail("walk", `${step.name}: fails in Chromium: ${twin.error?.split("\n")[0]}`);
+    if (!step.ok && step.name.startsWith("check-")) fail("walk", `${step.name}: ${step.error?.split("\n")[0]}`);
+    else if (!step.ok && twin?.ok) fail("walk", `${step.name}: fails in WebKit only: ${step.error?.split("\n")[0]}`);
     else if (!step.ok) note("walk", `${step.name}: fails in both hosts: ${step.error?.split("\n")[0]}`);
     const known = new Set((twin?.newErrors ?? []).map((error) => error.text));
     for (const error of step.newErrors) {
@@ -302,11 +385,24 @@ function walkCheck(): void {
     comparisons.push(comparison);
     const limit = expected.walk.screens[screen]?.maxPixelShare ?? expected.walk.maxPixelShare;
     if (comparison.sizeMismatch) fail("walk", `${screen}: screenshot sizes differ (${comparison.sizeMismatch})`);
-    if (comparison.pixelShare > limit) fail("walk", `${screen}: ${(comparison.pixelShare * 100).toFixed(2)}% of pixels differ (limit ${(limit * 100).toFixed(2)}%)`);
+    if (comparison.pixelShare > limit)
+      fail(
+        "walk",
+        `${screen}: ${(comparison.pixelShare * 100).toFixed(2)}% of pixels differ (limit ${(limit * 100).toFixed(2)}%)`,
+      );
     const missing = comparison.interactiveOnlyChromium.filter((name) => !ignored(name));
     if (missing.length > 0) fail("walk", `${screen}: controls only Chromium shows: ${missing.slice(0, 6).join("; ")}`);
+    if (comparison.relabelled.length > 0)
+      note(
+        "walk",
+        `${screen}: ${comparison.relabelled.length} controls named differently (first: ${comparison.relabelled[0]})`,
+      );
     const moved = comparison.moved.filter((item) => !ignored(`${item.path} ${item.text}`) && item.delta > 8);
-    if (moved.length > 0) note("walk", `${screen}: ${moved.length} elements moved more than 8 px (first: ${moved[0]?.path} ${moved[0]?.chromium} -> ${moved[0]?.webkit})`);
+    if (moved.length > 0)
+      note(
+        "walk",
+        `${screen}: ${moved.length} elements moved more than 8 px (first: ${moved[0]?.path} ${moved[0]?.chromium} -> ${moved[0]?.webkit})`,
+      );
   }
   writeFileSync(join(compareDir, "comparison.json"), `${JSON.stringify(comparisons, null, 2)}\n`);
   say(`walk: ${webkitSteps.length} steps, ${comparisons.length} screens compared`);
@@ -331,7 +427,10 @@ function writeSummary(): boolean {
     lines.push("");
   }
   writeFileSync(join(runDir, "summary.md"), `${lines.join("\n")}\n`);
-  writeFileSync(join(runDir, "result.json"), `${JSON.stringify({ runId, dist, checks: [...checks], findings }, null, 2)}\n`);
+  writeFileSync(
+    join(runDir, "result.json"),
+    `${JSON.stringify({ runId, dist, checks: [...checks], findings }, null, 2)}\n`,
+  );
   return failed.length === 0;
 }
 
@@ -344,7 +443,13 @@ say(`run ${runId} -> ${relative(REPO, runDir)}`);
 webkitRunner = ensureWebKitRunner();
 electron = await ensureElectron();
 if (checks.has("walk") || checks.has("css")) ensureDist();
-const steps: Record<Check, () => void> = { source: sourceCheck, css: cssCheck, api: apiCheck, media: mediaCheck, walk: walkCheck };
+const steps: Record<Check, () => void> = {
+  source: sourceCheck,
+  css: cssCheck,
+  api: apiCheck,
+  media: mediaCheck,
+  walk: walkCheck,
+};
 for (const check of CHECKS) {
   if (!checks.has(check)) continue;
   try {
