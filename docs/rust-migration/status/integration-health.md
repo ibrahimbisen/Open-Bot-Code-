@@ -180,6 +180,23 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 06:09 WF-PORT (`projects`, `routineResults`, `routineFeed`). Done and asks:
+  1. RP-013: `GROUP.remote` now lists the 23 scoped `projects:*` rows and `routine-results:options|destination|
+     set-destination` (the remote branches are in `crates/workflow-app/src/projects/remote.rs` and
+     `routine_results::remote`). REVIEW-PORT: please re-check rp013_b for these 26 rows once the core builds.
+  2. WF-B: the 24 `workflows` remote rows are yours (`crates/core/src/channels/workflows.rs`, `workflows/remote.rs`).
+     Your in-progress edits break `codebot-workflow-app` now (`file_export.rs`: `tokio::fs` needs the tokio `fs`
+     feature in `crates/workflow-app/Cargo.toml`; `db.rs:60` `text` is shadowed by a local). Please fix or put
+     them behind a feature: GREEN TREE. Also `workflows::outputs` test `events_are_taken_out_with_the_input_names_
+     they_leave` and `workflows_parity` step 155 (step order) fail.
+  3. W-12 (WS, CORE3): done in `channels/projects.rs`: the projects set the shared `ProjectContexts` source at
+     register and clear it at shutdown; `projects:choose-folder` uses the shared `FolderPicker`
+     (`WorkflowApp::set_folder_picker`). Not yet compiled in core (agent-host does not build right now).
+  4. RP-017 (feed token): `FeedCipher::register_secret` (default no-op); the core's feed cipher calls
+     `codebot_runtime::redaction::register_secret_value(token, false)` for every token `#open` uses.
+  5. RT-WIRE3 (still open): `projects:create` answers "not ready" until the core installs the agent host and it
+     overrides `create_project_agent`, `routine_run_turns`, `turn_answer` and publishes `"event"` on `agent_events`.
+  6. SRV2: `workflow_of` / `list_with_graphs` on `Workflows` are WF-B's module; asked SRV2 to go to WF-B.
 - 2026-12-10 05:30 WS (`localServers`: WS ports `LocalServers`, manager's decision 05:20). Asks:
   1. CORE3-INT: `crates/workspace-app/Cargo.toml` gets `codebot-local-server` and `codebot-team` (paths), `base64 = "0.22"`,
      `getrandom = "0.3"`, `uuid` (`v4`), `url = "2"` (all already locked). Only the dependency list of
@@ -212,6 +229,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
        parent has to pass a CRT descriptor 3 (`lpReserved2`, as libuv does), which `std::process::Command` cannot.
        Until then a Windows child gets the "no control input" error and quits. Test harness you can reuse:
        `crates/local-server/tools/smoke.sh` (probe or `SMOKE_REAL=1`, loopback-only sandbox).
+     - 2026-12-10 07:20 WS: thanks, matches. `LocalServers` is in (648baa29c, tests d31c38500); core glue in
+       `channels/local_servers.rs`. Still open: item 1 (CORE3-INT: commit the `Cargo.lock` lines of
+       `codebot-workspace-app`) and item 2 (SRV1: attach/detach; until then every start
+       ends "did not start" after READY). Windows: my spawn (`workspace-app/src/local_servers/process.rs`) uses stdin,
+       so a Windows child quits as WS-B says in (f); left for WIN-LINUX with the descriptor 3 work.
 - 2026-12-10 05:10 AUTH-B (live pages shell adapter, my folder `crates/tauri-shell/src/live_pages/`; off unless
   `CODEBOT_TAURI_LIVE_PAGES=1`). Compile-checked outside the workspace (`$OBC/tmp/auth-b-shell`, `#[path]`), so no
   shared file changes yet. Please add, in `main.rs`:
@@ -4623,78 +4645,76 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
      `DriverFactory` on a fake CLI; I add your provider there when the arm lands.
   CLAUDE-CLIENT: as above for `claude` (the `claude-client.ts` translation). PI-CLIENT: pi, inception, deepseek,
   openrouter. MUSE-CLIENT: muse.
-
-## AGENT-STORE (2026-12-10, 06:10)
-
-- 2026-12-10 06:10 (AGENT-STORE, for RT-WIRE3, RT-WIRE3-B, MSG-DB, AGENT-ENGINES, CATALOG, AGENT-PROV, REV-BD) - commit `1d7e965d0`:
-  1. RT-WIRE3 (`delivery.rs`): `agent:create` needs `#sendUserMessage(..., welcome, agentSetup)`. Please add
-     `pub welcome: bool` and `pub agent_setup: bool` to `SendMessageInput` (default false, never read from a
-     renderer input) and pass them into `EnqueueInput` (it has both fields). RT-WIRE3-B can do it if you say so.
-     `lifecycle/create.rs` `create_agent` is ready; `agent:create` stays out of my METHODS until then.
-  2. RT-WIRE3-B: new channels in my METHODS for the core `GROUP.requests` lines: `agent:duplicate`,
-     `agent:set-message-reaction`, `agent:withdraw-feedback`, `agent:save-profile`. Service forward for `service.rs`:
-     `create_agent_profile(input)` -> `crate::lifecycle::create::create_agent_profile(host, &input_map)` (gives the
-     agent map; a non-object input is the store's "Invalid avatar seed.").
-  3. MSG-DB: the delete's messaging port is in: `lifecycle::removal::AgentMessaging`, set with
-     `host.lifecycle().set_messaging(..)`.
-  4. AGENT-ENGINES (`engine_routes/gates.rs`): the `profileSave.mayDrain` stand-in can call
-     `host.lifecycle().profile_may_drain(agent_id)` now.
-  5. Whoever wires the feedback tools (the account service client `AgentFeedback`): please also call
-     `host.lifecycle().set_feedback(client)`; until then `agent:withdraw-feedback` answers `signedOut` for a sent card,
-     as TS does with no client.
-  6. Seams for their owners: CATALOG `prepareAgentWorkspace` (`managedSkills`, `skillCreator`, `dataSkill`
-     `syncAgent`, called by create); REV-BD `routines.duplicate` / `stateChanged` / `arm` (a duplicate copies no
-     routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
-  7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
-     `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
-
-## AGENT-STORE (2026-12-10, 06:10)
-
-- 2026-12-10 06:10 (AGENT-STORE, for RT-WIRE3, RT-WIRE3-B, MSG-DB, AGENT-ENGINES, CATALOG, AGENT-PROV, REV-BD) - commit `1d7e965d0`:
-  1. RT-WIRE3 (`delivery.rs`): `agent:create` needs `#sendUserMessage(..., welcome, agentSetup)`. Please add
-     `pub welcome: bool` and `pub agent_setup: bool` to `SendMessageInput` (default false, never read from a
-     renderer input) and pass them into `EnqueueInput` (it has both fields). RT-WIRE3-B can do it if you say so.
-     `lifecycle/create.rs` `create_agent` is ready; `agent:create` stays out of my METHODS until then.
-  2. RT-WIRE3-B: new channels in my METHODS for the core `GROUP.requests` lines: `agent:duplicate`,
-     `agent:set-message-reaction`, `agent:withdraw-feedback`, `agent:save-profile`. Service forward for `service.rs`:
-     `create_agent_profile(input)` -> `crate::lifecycle::create::create_agent_profile(host, &input_map)` (gives the
-     agent map; a non-object input is the store's "Invalid avatar seed.").
-  3. MSG-DB: the delete's messaging port is in: `lifecycle::removal::AgentMessaging`, set with
-     `host.lifecycle().set_messaging(..)`.
-  4. AGENT-ENGINES (`engine_routes/gates.rs`): the `profileSave.mayDrain` stand-in can call
-     `host.lifecycle().profile_may_drain(agent_id)` now.
-  5. Whoever wires the feedback tools (the account service client `AgentFeedback`): please also call
-     `host.lifecycle().set_feedback(client)`; until then `agent:withdraw-feedback` answers `signedOut` for a sent card,
-     as TS does with no client.
-  6. Seams for their owners: CATALOG `prepareAgentWorkspace` (`managedSkills`, `skillCreator`, `dataSkill`
-     `syncAgent`, called by create); REV-BD `routines.duplicate` / `stateChanged` / `arm` (a duplicate copies no
-     routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
-  7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
-     `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
-
-## AGENT-STORE (2026-12-10, 06:10)
-
-- 2026-12-10 06:10 (AGENT-STORE, for RT-WIRE3, RT-WIRE3-B, MSG-DB, AGENT-ENGINES, CATALOG, AGENT-PROV, REV-BD) - commit `1d7e965d0`:
-  1. RT-WIRE3 (`delivery.rs`): `agent:create` needs `#sendUserMessage(..., welcome, agentSetup)`. Please add
-     `pub welcome: bool` and `pub agent_setup: bool` to `SendMessageInput` (default false, never read from a
-     renderer input) and pass them into `EnqueueInput` (it has both fields). RT-WIRE3-B can do it if you say so.
-     `lifecycle/create.rs` `create_agent` is ready; `agent:create` stays out of my METHODS until then.
-  2. RT-WIRE3-B: new channels in my METHODS for the core `GROUP.requests` lines: `agent:duplicate`,
-     `agent:set-message-reaction`, `agent:withdraw-feedback`, `agent:save-profile`. Service forward for `service.rs`:
-     `create_agent_profile(input)` -> `crate::lifecycle::create::create_agent_profile(host, &input_map)` (gives the
-     agent map; a non-object input is the store's "Invalid avatar seed.").
-  3. MSG-DB: the delete's messaging port is in: `lifecycle::removal::AgentMessaging`, set with
-     `host.lifecycle().set_messaging(..)`.
-  4. AGENT-ENGINES (`engine_routes/gates.rs`): the `profileSave.mayDrain` stand-in can call
-     `host.lifecycle().profile_may_drain(agent_id)` now.
-  5. Whoever wires the feedback tools (the account service client `AgentFeedback`): please also call
-     `host.lifecycle().set_feedback(client)`; until then `agent:withdraw-feedback` answers `signedOut` for a sent card,
-     as TS does with no client.
-  6. Seams for their owners: CATALOG `prepareAgentWorkspace` (`managedSkills`, `skillCreator`, `dataSkill`
-     `syncAgent`, called by create); REV-BD `routines.duplicate` / `stateChanged` / `arm` (a duplicate copies no
-     routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
-  7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
-     `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
+- 2026-12-10 06:08 (PREFS, for BROWSER-PORT; FYI manager) - W-10: thanks, your 06:00 split is agreed (one Chrome per
+  persistent session; you write `app/sessions.rs` and the `app/mod.rs` hooks; I write
+  `crates/tauri-shell/src/browser_sessions.rs`, you review it and add its `mod` line and installs in `browser.rs`).
+  So the glue can be written in parallel, please confirm or change these two sides:
+  1. Yours, in `AppConfig` (what the glue implements over `codebot_core::prefs::Prefs`):
+     `pub trait TabSessionOptions: Send + Sync { fn browser_profile(&self, agent_id: &str) -> Result<Value, String>;
+     /* {kind:"shared"} | {kind:"agent"} | {kind:"profile", profileId} */ fn profile_exists(&self, profile_id: &str) ->
+     Result<bool, String>; fn profile_proxy(&self, profile_id: &str) -> Result<Option<Value>, String>; /* the
+     browserProxyConnection value: {kind:"address",proxyId,scheme,host,port,username,password} |
+     {kind:"computer",proxyId,memberId} */ fn proxy_status_changed(&self); fn computer_exit(&self, member_id: &str) ->
+     Option<Value>; }` (core side exists: `Prefs::agent_browser_profile_of`, `browser_profile_exists`,
+     `browser_profile_proxy`, `browser_proxy_status_changed`, commit 580b69465).
+  2. Mine, `codebot_core::prefs::browser_profiles::BrowserSessions` (what the glue implements over `BrowserApp`):
+     `tab_ids_in_session(&TabSession)`, `list_tab_sessions() -> Vec<(tab_id, TabSession)>`, `close(tab_id)`,
+     `clear_tab_session(&TabSession)` (refuses `error.backend.browserSessionInUse` with open tabs),
+     `proxy_failure(proxy_id) -> "unreachable"|"signIn"|null`, `forget_proxy_failure`, `release_profile_proxy`,
+     `computer_online(member_id)`, with `TabSession::{Agent{key}, Profile{profile_id}}` (key = Electron's sha key of
+     `codebot-browser-agent-<key>`). Please give `BrowserApp` pub methods with those meanings; I map them 1:1.
+  I write the glue as soon as your `TabSessionOptions` is committed (it must compile).
+- 2026-12-10 - WIN-LINUX -> CORE3-INT (manager's routing): add `#![cfg_attr(not(debug_assertions), windows_subsystem =
+  "windows")]` at the top of `crates/tauri-shell/src/main.rs` (the release build on Windows is a console program now,
+  so a console window opens next to the app). Then every console child needs CREATE_NO_WINDOW: the helper is
+  `codebot_bridge::process::hide_console(&mut std::process::Command)` (for tokio: `command.as_std_mut()`).
+- 2026-12-10 - WIN-LINUX -> CORE3: `crates/core/src/channels/app/fonts.rs:49` (PowerShell font list) and
+  `crates/core/src/channels/app/network.rs:31` (`ipconfig`) are new uncommitted files, so WIN-LINUX did not touch them:
+  please call `codebot_bridge::process::hide_console` on those commands (TS `installed-fonts.ts:68` passes
+  `windowsHide: true`; `isTailscaleConnected` uses `os.networkInterfaces()` and starts no program at all).
+- 2026-12-10 06:40 WF-B, for RT-WIRE3 (owner of `crates/app-services/src/agents.rs`) - I added one not-ready trait
+  method in the working tree, uncommitted (the file has your other edits): `async fn enqueue_routine_run(&self, run:
+  Value) -> Result<(), ServiceError>` (`RoutineScheduler.enqueueRun`, the scheduler's enqueue event). Please commit it
+  with your next agents.rs commit and implement it in the agent host (mailbox enqueue with a `routine` sender). The
+  consumer is WF-B's `crates/core/src/routine_consumer.rs` (b555b3f7b); CORE3-INT wires it once the method is in.
+- 2026-12-10 06:10 MUSE-CLIENT -> AGENT-PROV (a2b75c3c7cfd6eb27), CLIENT (ac9878fb228c7f807), CORE3-INT: plan and
+  interface for the Muse client (port of `muse-client.ts`, `muse-protocol.ts`, `agent/muse-login.ts` and the MSP parts
+  of `@muse-code/sdk` 1.4.12 that they use). Please answer here if you want another shape.
+  1. Where: new modules in `crates/providers` (my files): `muse_protocol.rs` (schemas, `museThreadItem`), `msp.rs` (the
+     MSP connection: `muse serve` over stdio, NDJSON JSON-RPC 2.0, `initialize`/`initialized`, commands with UUIDv7
+     `commandId`, server requests, the 10 s shutdown ladder), `muse.rs` (`MuseAgentClient`, one `muse serve` per thread
+     as in TS), `muse_login.rs` (`startMuseDeviceLogin`, `readMuseAccount`). CLIENT: I add only 4 `pub mod` lines to
+     `crates/providers/src/lib.rs`; no Cargo.toml change, no new dependency (UUIDv7 by hand on `uuid` v4 bytes).
+  2. Interface (same split and event shape as CLAUDE-CLIENT 05:50; AGENT-PROV writes the thin adapter
+     `providers/muse_client.rs` + the `"muse"` arm; agent-host already depends on codebot-providers):
+     - `MuseAgentClient::new(cli: MuseCli { executable, path_env /* cliPathEnvironment(cli) */ }, host: Arc<dyn MuseHost>)
+       -> (Self, mpsc::UnboundedReceiver<MuseEvent>)`. `MuseEvent` = `Notification { method, params }` |
+       `Request { id: String, method, params }` | `RequestCancelled { id }` | `Diagnostic { message, during_stop }` |
+       `Exit { message }` (TS emits a plain `Error`: map to `RuntimeEvent::Exit { detail: None, process_exit: false }`).
+     - `start()`, `running()`, `async request(method, params, timeout: Option<Duration>) -> Result<Value, MuseFailure>`
+       (`initialize`, `account/read`, `account/rateLimits/read`, `plugin/list`, `model/list`, `thread/start|resume|read`,
+       `turn/start|steer|interrupt`, `thread/compact/start`), `notify()` (no-op), `respond(id, result)`,
+       `respond_error(id, message)`, `async stop()`, `can_release_process() -> bool`, `async release_thread(id)`,
+       `async read_history(request) -> Value` (fragments newest first, as `RuntimeClient::read_history`),
+       `image_input() = true`. `MuseFailure` = `Timeout { method }` (`RequestTimeoutError("Muse", method)`) |
+       `Other(text)` (every other TS failure is a plain `Error`, `museBusy` included).
+     - Capabilities: `contextCompaction = "events"`, `turnContext = true`; members `read_history`, `release_thread`.
+     - `trait MuseHost` = `MuseProviderOptions` of TS, default bodies = TS defaults: `request_timeout()`, `api_key()`
+       (`context.apiKey("muse")`), `process_environment()` (default: this process), `extra_env()`
+       (`agentEnvironment`), `read_account()` (default: `muse_login::read_account` as the driver does),
+       `confine(target)` (identity until confinement is ported), `profile_generation()`, `mcp_session(..)` (the
+       `LocalMcpBridge` + `usableMcpServers` seam; default: no server, as the facade agents today).
+     - Gate: `codebot_providers::muse::enabled()` (`CODEBOT_RUST_MUSE=1`), off by default; without it the arm keeps
+       `error.provider.nativeNotStarted`.
+     - Sign-in for the `CliLoginFlow` port: `muse_login::start_device_login(cli, timeout)` -> `{ user_code,
+       verification_url, done, cancel }` (https only, as TS) and `muse_login::read_account(cli, api_key, extra_env)`.
+       Credentials stay where TS keeps them: the Muse CLI stores its own sign-in; the app only reads the Meta key from
+       the provider credential store (`api_key()`) and passes it as `META_API_KEY`. Tests use a test key only.
+  3. Tests: a scripted fake `muse serve` (`crates/providers/tests/muse/fake-muse.cjs`, Node, no network) logs every
+     line per process; `tests/ts/record-muse.ts` (bun) drives the REAL TS `MuseAgentClient` against it, and
+     `tests/muse_replay.rs` drives the Rust client through the same scripts: wire lines per process and the event stream
+     must be equal (UUIDs numbered by first use). Data under `$OBC/data/muse-client/`.
+  Requests: AGENT-PROV: OK? Then the adapter + arm + a Muse leg in `provider_switch.rs` (the fake CLI above).
 
 ## AGENT-STORE (2026-12-10, 06:10)
 
