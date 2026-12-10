@@ -5,7 +5,8 @@
 //!   desktop-notifications.ts): notify-rust only reports actions on Linux, and macOS clicks need the app bundle's
 //!   UNUserNotificationCenter delegate (tauri-plugin-notification or the shell's own delegate).
 //! - the macOS permission prompt (`requestNotificationPermission`): needs the signed bundle identifier.
-//! - Windows toast attribution: needs the app's AUMID (installed shortcut), otherwise toasts show as PowerShell.
+//! - Windows toast attribution: the app's AUMID (that of the installed shortcut), set once by the shell with
+//!   [`set_windows_app_id`]; without it, toasts show as Windows PowerShell.
 //! - `Notification.isSupported()`: approximated here by "a notification daemon / platform backend is usable".
 //!
 //! The pure level filter (`desktopAgentEventLevel`) stays in TypeScript until the agent event types move to Rust.
@@ -38,6 +39,20 @@ pub fn notification_settings_url(platform: &str) -> Option<&'static str> {
     }
 }
 
+/// The Windows AppUserModelID of the app's toasts (Electron `app.setAppUserModelId`).
+static WINDOWS_APP_ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Sets the AppUserModelID that every Windows toast names (the shell calls it once, at its start). Only the first call
+/// counts; false for a later one.
+pub fn set_windows_app_id(app_id: &str) -> bool {
+    WINDOWS_APP_ID.set(app_id.to_owned()).is_ok()
+}
+
+/// The AppUserModelID of the Windows toasts, when the shell has set it.
+pub fn windows_app_id() -> Option<&'static str> {
+    WINDOWS_APP_ID.get().map(String::as_str)
+}
+
 pub fn show(request: &NotificationRequest) -> Result<(), NotifyError> {
     if request.title.trim().is_empty() {
         return Err(NotifyError::EmptyTitle);
@@ -47,6 +62,10 @@ pub fn show(request: &NotificationRequest) -> Result<(), NotifyError> {
     #[cfg(target_os = "macos")]
     if !request.silent {
         notification.sound_name("default");
+    }
+    #[cfg(windows)]
+    if let Some(app_id) = windows_app_id() {
+        notification.app_id(app_id);
     }
     notification.show().map(|_| ()).map_err(|error| NotifyError::Failed(error.to_string()))
 }
@@ -72,6 +91,13 @@ mod tests {
         assert_eq!(notification_settings_url("win32"), Some("ms-settings:notifications"));
         assert!(notification_settings_url("darwin").unwrap().starts_with("x-apple.systempreferences:"));
         assert_eq!(notification_settings_url("linux"), None);
+    }
+
+    #[test]
+    fn the_windows_app_id_is_set_once() {
+        assert!(set_windows_app_id("app.codebot.desktop"));
+        assert!(!set_windows_app_id("other"));
+        assert_eq!(windows_app_id(), Some("app.codebot.desktop"));
     }
 
     #[test]
