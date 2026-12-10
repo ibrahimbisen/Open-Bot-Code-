@@ -153,10 +153,32 @@ impl Redactor {
         if self.secrets.len() == size {
             return;
         }
+        self.rebuild_pattern();
+    }
+
+    fn rebuild_pattern(&mut self) {
         let mut sorted: Vec<&String> = self.secrets.iter().collect();
         sorted.sort_by_key(|s| std::cmp::Reverse(utf16_len(s)));
         let alternatives: Vec<String> = sorted.iter().map(|s| fancy_regex::escape(s).into_owned()).collect();
         self.pattern = Some(js_regex(&alternatives.join("|"), true, false));
+    }
+
+    /// Takes the secrets (all their forms) and public values of `other` that this redactor does not have yet.
+    pub fn absorb(&mut self, other: &Redactor) {
+        for value in &other.public {
+            if !self.public.contains(value) {
+                self.public.insert(value.clone());
+            }
+        }
+        let size = self.secrets.len();
+        for form in &other.secrets {
+            if !self.secrets.contains(form) {
+                self.secrets.push(form.clone());
+            }
+        }
+        if self.secrets.len() != size {
+            self.rebuild_pattern();
+        }
     }
 
     pub fn register_secret_value(&mut self, value: &str, allow_short: bool) {
@@ -651,6 +673,14 @@ pub fn register_secret_value(value: &str, allow_short: bool) {
 /// reach the copy).
 pub fn process_redactor() -> Redactor {
     read_process_registry().clone()
+}
+
+/// Gives `redactor` the secrets and public values registered in the process so far. TS has one registry
+/// (`@codebot/logging`); an engine or service of this crate keeps its own `Redactor` (the values the TypeScript side
+/// sends with `runtime:redaction.register*`), so in the Tauri app, where the app registers in the process registry, it
+/// takes those too before it redacts.
+pub fn absorb_process_registry(redactor: &mut Redactor) {
+    redactor.absorb(&read_process_registry());
 }
 
 /// `redactText` with the secrets and public values of the process.

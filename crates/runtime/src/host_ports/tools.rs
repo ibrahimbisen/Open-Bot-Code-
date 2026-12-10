@@ -1,9 +1,11 @@
 //! `runtime:tools.*`: the CodeBot tool router ([`crate::tools`]) for the app's `item/tool/call` requests (app part
 //! `tools`).
 //!
-//! - `runtime:tools.list` → `{tools}`: the tools Rust answers. The app sends only these and keeps its own path for
-//!   every other tool. The list does not change while the sidecar runs (the Velm tools are in it only while
-//!   `CODEBOT_VELM` is on).
+//! - `runtime:tools.list {net?}` → `{tools}`: the tools Rust answers. The app sends only these and keeps its own path
+//!   for every other tool. The list does not change while the sidecar runs (the Velm tools are in it only while
+//!   `CODEBOT_VELM` is on). `net` (optional, the same in `list` and `call`) names the network handlers whose ports the
+//!   app answers, besides the Velm tools: `"web"` (`web_search`, `read_video`). Only the Rust agent host sends it; without
+//!   it the engine owns no other network tool, so the TS app is unchanged.
 //! - `runtime:tools.call {id, call, agentId, gate, sidebar, tables}`: one call of the `codebot` namespace, after the
 //!   gates the app runs first (the deferred-tool resolution, the advanced features, the history tools). `call` is the
 //!   `DynamicToolCallParams`, `agentId` is `conversation.agentForThread(call.threadId)` and `gate` the switches
@@ -29,6 +31,9 @@
 //! | `sidebar.getSnapshot []`, `sidebar.mutate [action, knownIds]` | the layout |
 //! | `ids.agents []`, `ids.channels []` | the ids |
 //! | `tables.list []`, `tables.query [sql, params]`, `tables.execute [agentId, sql, params]`, `tables.remove [agentId, name]` | `{ok, value}` or `{ok: false, message}`; a failed operation is the error `String(error)` |
+//! | `web.searchWeb [agentId, query]` (`net: ["web"]`) | `{ok, value: text}` or `{ok: false, message}` (`ToolOperationFailed`) |
+//! | `web.hasVideoReader []` | a boolean (without an answer: no reader) |
+//! | `web.readVideo [url, frames]` | `{ok, value: VideoReading}` or `{ok: false, message}` (`VideoReadFailed`) |
 //!
 //! Threads: each call runs on its own blocking thread, and the network router runs there under `Handle::block_on`. A
 //! port waits for its host answer on a std channel while a runtime task makes the host call (a nested `block_on` would
@@ -42,7 +47,8 @@ use super::{HostCall, HostError, HostLink};
 use crate::tool_catalog::Gate;
 use crate::tools::data::{AgentTables, Check, DataTools};
 use crate::tools::net::velm::{VelmGuard, VelmRun, VelmTools};
-use crate::tools::net::{NetHandler, NetOutcome, NetRouter, NetRouterHost};
+use crate::tools::net::web::{VideoReading, WebHost, WebTools};
+use crate::tools::net::{BoxFuture, NetHandler, NetOutcome, NetRouter, NetRouterHost};
 use crate::tools::router::{Outcome, Router, RouterHost};
 use crate::tools::sidebar::{AgentSidebar, SidebarTools};
 use crate::tools::{Handler, ToolCall};
@@ -62,11 +68,24 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// What the app has (`sidebar`, `tables` of `runtime:tools.call`).
+/// What the app has (`sidebar`, `tables` of `runtime:tools.call`), and the network handlers whose ports it answers
+/// (`net`).
 #[derive(Debug, Clone, Copy, Default)]
 struct Have {
     sidebar: bool,
     tables: bool,
+    web: bool,
+}
+
+impl Have {
+    /// The `net` names of a `runtime:tools.list` or `runtime:tools.call` request.
+    fn with_net(mut self, p: &Value) -> Self {
+        let named = |name: &str| {
+            p.get("net").and_then(Value::as_array).is_some_and(|net| net.iter().any(|one| one.as_str() == Some(name)))
+        };
+        self.web = named("web");
+        self
+    }
 }
 
 #[derive(Default)]
@@ -125,7 +144,7 @@ impl ToolsEngine {
     /// One `runtime:tools.*` request.
     pub async fn request(self: &Arc<Self>, name: &str, p: Value) -> Result<Value, EngineError> {
         match name {
-            "list" => Ok(json!({ "tools": self.owned() })),
+            "list" => Ok(json!({ "tools": self.owned(Have { sidebar: true, tables: true, web: false }.with_net(&p)) })),
             "call" => self.call(p).await,
             "cancel" => {
                 let id = p.get("id").and_then(Value::as_str).ok_or_else(|| invalid("Missing string parameter id."))?;
@@ -137,22 +156,25 @@ impl ToolsEngine {
     }
 
     /// Every tool a handler owns, in handler order.
-    fn owned(&self) -> Vec<String> {
+    fn owned(&self, have: Have) -> Vec<String> {
         let host = Arc::new(CallHost::new(Arc::clone(&self.link), self.handle.clone(), String::new(), &Value::Null));
-        let have = Have { sidebar: true, tables: true };
         let mut tools: Vec<String> =
-            self.net_handlers(&host).iter().flat_map(|h| h.tools()).map(str::to_string).collect();
+            self.net_handlers(&host, have).iter().flat_map(|h| h.tools()).map(str::to_string).collect();
         tools.extend(sync_handlers(&host, have).iter().flat_map(|h| h.tools()));
         tools
     }
 
-    fn net_handlers(&self, host: &Arc<CallHost>) -> Vec<Arc<dyn NetHandler>> {
+    fn net_handlers(&self, host: &Arc<CallHost>, have: Have) -> Vec<Arc<dyn NetHandler>> {
         let guard: Arc<dyn VelmGuard> = Arc::new(HostGuard(Arc::clone(host)));
         let velm = match &self.velm {
             Some((on, run)) => VelmTools::with_runner(guard, *on, Arc::clone(run)),
             None => VelmTools::new(guard),
         };
-        vec![Arc::new(velm) as Arc<dyn NetHandler>]
+        let mut handlers = vec![Arc::new(velm) as Arc<dyn NetHandler>];
+        if have.web {
+            handlers.push(Arc::new(WebTools::new(Arc::new(HostWeb(Arc::clone(host))))));
+        }
+        handlers
     }
 
     fn cancel(&self, id: &str) -> bool {
@@ -177,7 +199,9 @@ impl ToolsEngine {
         let have = Have {
             sidebar: p.get("sidebar") == Some(&Value::Bool(true)),
             tables: p.get("tables") == Some(&Value::Bool(true)),
-        };
+            web: false,
+        }
+        .with_net(&p);
         let token = CancellationToken::new();
         {
             let mut early = lock(&self.early_cancels);
@@ -230,7 +254,7 @@ impl ToolsEngine {
         token: &CancellationToken,
     ) -> (Reply, Vec<Value>, u64, bool) {
         let host = Arc::new(CallHost::new(Arc::clone(&self.link), self.handle.clone(), ctx, p));
-        let net = NetRouter::new(Arc::clone(&host) as Arc<dyn NetRouterHost>, self.net_handlers(&host));
+        let net = NetRouter::new(Arc::clone(&host) as Arc<dyn NetRouterHost>, self.net_handlers(&host, have));
         let reply = match self.handle.block_on(net.call(call, token)) {
             NetOutcome::NotHandled => {
                 let mut router = Router::new(SyncHost(Arc::clone(&host)), sync_handlers(&host, have));
@@ -333,6 +357,44 @@ impl CallHost {
             Ok(Ok(value)) => Ok(value),
             Ok(Err(error)) => Err(error.message()),
             Err(_) => Err(HostError::Closed.message()),
+        }
+    }
+
+    /// [`CallHost::port`] for an async trait method: the call waits on the runtime, so a cancellation can end it.
+    async fn port_async(&self, name: &str, args: Vec<Value>) -> Result<Value, String> {
+        if let Some(failure) = self.failure() {
+            return Err(failure);
+        }
+        self.host_calls.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let link = Arc::clone(&self.link);
+        let call = HostCall::new(TOOLS_SCOPE, Some(&self.ctx), name, args);
+        self.handle.spawn(async move {
+            let _ = tx.send(link.call(call).await);
+        });
+        match rx.await {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(error.message()),
+            Err(_) => Err(HostError::Closed.message()),
+        }
+    }
+
+    /// `{ok: true, value} | {ok: false, message}` of an async port. A host failure is kept: the call ends with it.
+    async fn check_async(&self, name: &str, args: Vec<Value>) -> Result<Value, String> {
+        let answer = match self.port_async(name, args).await {
+            Ok(answer) => answer,
+            Err(message) => {
+                self.keep_failure(name, &message);
+                return Err(self.failure().unwrap_or(message));
+            }
+        };
+        match answer.get("ok").and_then(Value::as_bool) {
+            Some(true) => Ok(answer.get("value").cloned().unwrap_or(Value::Null)),
+            Some(false) => Err(answer.get("message").and_then(Value::as_str).unwrap_or_default().to_string()),
+            None => {
+                self.keep_failure(name, "The answer is not {ok, value} or {ok: false, message}.");
+                Err(self.failure().unwrap_or_default())
+            }
         }
     }
 
@@ -482,6 +544,41 @@ impl VelmGuard for HostGuard {
     }
 }
 
+/// The web tools' part of the app (`net: ["web"]`).
+struct HostWeb(Arc<CallHost>);
+
+impl WebHost for HostWeb {
+    fn search_web<'a>(&'a self, agent_id: &'a str, query: &'a str) -> BoxFuture<'a, Result<String, String>> {
+        Box::pin(async move {
+            match self.0.check_async("web.searchWeb", vec![json!(agent_id), json!(query)]).await? {
+                Value::String(text) => Ok(text),
+                _ => {
+                    self.0.keep_failure("web.searchWeb", "The answer is not a text.");
+                    Err(self.0.failure().unwrap_or_default())
+                }
+            }
+        })
+    }
+
+    fn has_video_reader(&self) -> bool {
+        self.0.read_flag("web.hasVideoReader", Vec::new()).unwrap_or(false)
+    }
+
+    fn read_video<'a>(&'a self, url: &'a str, frames: u32) -> BoxFuture<'a, Result<VideoReading, String>> {
+        Box::pin(async move {
+            let reading = self.0.check_async("web.readVideo", vec![json!(url), json!(frames)]).await?;
+            VideoReading::from_json(&reading).ok_or_else(|| {
+                self.0.keep_failure("web.readVideo", "The answer is not a VideoReading.");
+                self.0.failure().unwrap_or_default()
+            })
+        })
+    }
+
+    fn redact_mcp(&self, text: &str) -> String {
+        self.0.read_text("hooks.redactMcp", text)
+    }
+}
+
 /// The sidebar layout store of the app.
 struct HostSidebar(Arc<CallHost>);
 
@@ -595,6 +692,51 @@ mod tests {
         let tools: Vec<&str> = listed["tools"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(tools.starts_with(&codebot_velm_tools::TOOL_NAMES), "{tools:?}");
         assert_eq!(tools.len(), codebot_velm_tools::TOOL_NAMES.len() + 9);
+        task.abort();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_web_tools_are_the_engines_only_when_the_app_answers_their_ports() {
+        let (link, seen, task) = app(|name, args| match name {
+            "web.searchWeb" if args[1] == "rust" => Ok(json!({ "ok": true, "value": "answer:rust" })),
+            "web.searchWeb" if args[1] == "down" => Err("The search service stopped.".to_string()),
+            "web.searchWeb" => Ok(json!({ "ok": false, "message": "No web search for this agent." })),
+            "web.hasVideoReader" => Ok(json!(false)),
+            "hooks.redactMcp" => Ok(args[0].clone()),
+            _ => Err(format!("no port {name}")),
+        });
+        let engine = velm_off(link);
+        let plain = engine.request("list", json!({})).await.unwrap();
+        assert!(!plain["tools"].as_array().unwrap().contains(&json!("web_search")), "{plain}");
+        let listed = engine.request("list", json!({ "net": ["web"] })).await.unwrap();
+        assert_eq!(listed["tools"].as_array().unwrap()[..2], [json!("web_search"), json!("read_video")]);
+        let web = |tool: &str, arguments: Value| {
+            let mut p = params(tool, arguments, Some("a1"));
+            p["id"] = json!(format!("call-{tool}-{}", p["call"]["arguments"]));
+            p["net"] = json!(["web"]);
+            p
+        };
+        // Without `net`, the engine does not take the call.
+        let not_handled = engine.request("call", params("web_search", json!({ "query": "rust" }), Some("a1"))).await.unwrap();
+        assert_eq!(not_handled["outcome"], "notHandled", "{not_handled}");
+        let found = engine.request("call", web("web_search", json!({ "query": "rust" }))).await.unwrap();
+        assert_eq!(found["outcome"], "answer", "{found}");
+        assert_eq!(found["answer"], json!({ "success": true, "contentItems": [{ "type": "inputText", "text": "answer:rust" }] }));
+        let refused = engine.request("call", web("web_search", json!({ "query": "other" }))).await.unwrap();
+        assert_eq!(refused["outcome"], "answer", "{refused}");
+        assert_eq!(refused["answer"]["success"], false);
+        assert_eq!(refused["remembered"].as_array().map(Vec::len), Some(1));
+        // A port the app could not answer ends the call with that failure (fail closed).
+        let down = engine.request("call", web("web_search", json!({ "query": "down" }))).await.unwrap();
+        assert_eq!(down["outcome"], "error", "{down}");
+        assert!(down["message"].as_str().unwrap().contains("web.searchWeb"), "{down}");
+        let video = engine.request("call", web("read_video", json!({ "url": "https://example.com/v" }))).await.unwrap();
+        assert_eq!(video["outcome"], "answer", "{video}");
+        assert_eq!(video["answer"]["success"], false);
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [r#"web.searchWeb ["a1","rust"]"#, r#"web.searchWeb ["a1","other"]"#, r#"hooks.redactMcp ["No web search for this agent."]"#, r#"web.searchWeb ["a1","down"]"#, "web.hasVideoReader []"]
+        );
         task.abort();
     }
 

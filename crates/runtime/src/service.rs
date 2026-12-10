@@ -392,6 +392,9 @@ impl RuntimeService {
             return Err(ServiceError { code: METHOD_NOT_FOUND, message: format!("No such method: runtime:{method}") });
         };
         let mut state = self.lock();
+        if matches!(group, "stepDetails" | "threadItems" | "stepLabels" | "displayReferences") {
+            crate::redaction::absorb_process_registry(&mut state.redactor);
+        }
         let reply = match group {
             "planContinuation" => {
                 let state = &mut *state;

@@ -252,13 +252,15 @@ struct TurnEngine {
 /// The `runtime:redaction.register*` calls in order: `(method, params)`.
 type RedactionLog = Arc<std::sync::Mutex<Vec<(String, Value)>>>;
 
-/// Gives `redactor` the registrations after the first `applied` ones.
+/// Gives `redactor` the registrations after the first `applied` ones, and the process registry's.
 fn apply_redaction(log: &RedactionLog, applied: &mut usize, redactor: &mut Redactor) {
     let log = log.lock().unwrap_or_else(|e| e.into_inner());
     for (method, params) in log.iter().skip(*applied) {
         let _ = crate::redaction::call(redactor, method, params);
     }
     *applied = log.len();
+    // And what the app registered in the process (the Tauri app registers there, not through `runtime:redaction`).
+    crate::redaction::absorb_process_registry(redactor);
 }
 
 /// The abort-poll and deadline tasks of the finish checks that wait, by turn (with the number of the watch, so that a
