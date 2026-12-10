@@ -438,6 +438,22 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-21 (for AUTH-B, CORE3; 2026-12-10 06:14, SECURITY, none now (live pages are off by default and not in the mod tree),
+  HIGH once `CODEBOT_TAURI_LIVE_PAGES` is on; code read only, Tauri ACL rule from the Tauri capability docs, not run):
+  AUTH-B `2bd37cec2` puts each live page in a child web view of the main window (`tauri-shell/src/live_pages/mod.rs:246`,
+  `:290` `window.add_child`). `capabilities/default.json` grants by `"windows": ["main", ...]`, and Tauri applies a
+  window capability to every web view in that window; the `codebot-live` scheme counts as a local origin. The `guard`
+  (`mod.rs:117`-`:130`) wraps only the app's invoke handler, not plugin commands, and the bridge keeps
+  `__TAURI_INTERNALS__` and `webkit.messageHandlers.ipc` reachable (`bridge.js:8`, `:383`). So a page script (made by an
+  agent or shared by another person) can call `plugin:event|listen` with an `Any` target or `AnyLabel main` and get
+  every app event the main window gets (`shell.rs:255`-`:268`: a listener without a target passes the filter): chat
+  text, agent events, settings. Electron's live page preload has no access to the app's IPC events. Fix proposal: grant
+  `default.json` by `"webviews"` (the window's own web view has the window's label) so `live-page-*` gets nothing, and
+  a test that a `live-page-x` web view in `main` is refused `plugin:event|listen`. Second gap (AUTH-B knows,
+  `auth-b.md:80`): no request filter in WKWebView, and app pages have only `webrtc 'block'`
+  (`cloud-sync/src/live/host.rs:33`), so a page can fetch loopback and LAN addresses; TS refuses every network request
+  that does not reach the public network (`live-page-host.ts:258`-`:267`). Both must be closed before the flag is on.
+  Read, no bug: permissions denied, new windows denied, previews in their own window with `connect-src 'none'`.
 - W-20 (for SRV2; FYI HOST-SRV owners; 2026-12-10 05:29, SECURITY, low now, high once agent events are served): the Rust
   Team API host has no agent access store. SRV2 `2ac686665` `/v1/events` (`host/src/api_events.rs:7`-`:9`) treats every
   agent as `manage` for every member. TS passes `options.agentAccess` in the app (`application-services.ts:821`,
