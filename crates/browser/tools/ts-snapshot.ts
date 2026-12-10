@@ -1,5 +1,5 @@
 // Reference run of the REAL TS snapshot code (src/backend/browser-cdp-snapshot.ts) against a Chrome
-// that the Rust spike launched. Usage (from repo root): bun run --tsconfig-override crates/browser-spike/tools/tsconfig.json crates/browser-spike/tools/ts-snapshot.ts <browserWsUrl> <targetId> <outFile>
+// that the Rust spike launched. Usage (from repo root): bun run --tsconfig-override crates/browser/tools/tsconfig.json crates/browser/tools/ts-snapshot.ts <browserWsUrl> <targetId> <outFile>
 import { Effect } from "effect";
 import { collectBoundedSnapshot } from "../../../src/backend/browser-cdp-snapshot";
 
