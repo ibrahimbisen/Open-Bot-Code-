@@ -171,7 +171,7 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 | Endpoints, tagReferences, fromChrome | new modules | RT-WIRE3 | TO DO (`endpoints::available(host)`) |
 | personAccounts, projectContext, sessionSettings, slashCommands, claudeResume, memoryReview, stepDetails | new modules | RT-WIRE3 | TO DO |
 | Core wiring of the `agent` group and `backgroundProcesses` | `crates/core/src/channels/agent.rs`, `background_processes.rs` | RT-WIRE3 | TO DO |
-| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (API keys too; browser session and messaging are seams, RP-020), clear-context, delete-history, compact-context, delete-conversation-message, admin, reads; TO DO: create, duplicate, list-installed-skills, profile, set-message-reaction, withdraw-feedback |
+| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (with API keys and browser partition; messaging is a seam, RP-020), clear-context, delete-history, compact-context, delete-conversation-message, admin, reads; TO DO: create, duplicate, list-installed-skills, profile, set-message-reaction, withdraw-feedback |
 | Providers, status | `providers/`, `status.rs` | AGENT-PROV | in progress |
 | Mailbox, queues | `mailbox/` | AGENT-MAILBOX | always on (the `mailbox-wip` feature is gone); asks for `host.mailbox().initialize(Io::Spawn).await?` at host start |
 | Attention, background processes, MCP, workspace files | `attention.rs`, `background_processes.rs`, `mcp.rs`, `workspace_files.rs` | AGENT-ATTN | in progress |
@@ -499,10 +499,12 @@ Done (committed):
   - `tests/lifecycle.rs`: Rust-only tests.
 - `165c8cdc1`: the forwards in `service.rs` (only AGENT-STORE's hunks; AGENT-MAILBOX's forwards there are theirs)
   and a new temp folder per host in the `service.rs` test helper.
-- `c9c0ebd6a`, RP-020 (API key part): `agent:delete` removes `agent-api-keys/<id>` and
-  `agent-api-keys/.vault/<id>` (`removal::remove_api_keys`, a port of `AgentApiKeys.removeAgent`), with a test.
-  Still seams: the browser session (BROWSER-PORT), messaging lanes and channel contexts (MSG3), approval automation,
-  step details, library folders. Requests in integration-health.md, AGENT-STORE 04:23.
+- RP-020: `agent:delete` now removes the agent's saved API keys and its Electron browser partition. Each has a test.
+  - `c9c0ebd6a`: `agent-api-keys/<id>` and `agent-api-keys/.vault/<id>` (`removal::remove_api_keys`, a port of
+    `AgentApiKeys.removeAgent`).
+  - `8c9c2b15e`: `<userData>/Partitions/codebot-browser-agent-<sha256(id)[..32]>` (`clear_agent_browser_session`,
+    BROWSER-PORT's answer: the Tauri browser has no session per agent). A failure here is only logged.
+  - Still seams: messaging lanes and channel contexts (MSG3), approval automation, step details, library folders.
 - These commits used `--no-verify`, because the pre-commit hook fails on a file that is not AGENT-STORE's
   (`packages/ui/src/features/browser/BrowserLiveView.tsx`, the ui-foundation check). Biome passed on
   `tools/record-store.ts`.
@@ -515,7 +517,7 @@ Seams: they log at debug level and have no effect until the owner's part lands. 
 integration-health.md, AGENT-STORE 03:55 and 04:23.
 
 Next steps, in order:
-1. RP-020: call the browser session clear and the messaging delete when BROWSER-PORT and MSG3 offer them.
+1. RP-020: call the messaging delete and the channel context clear when MSG3 offers them.
 2. `agent:duplicate` (`DuplicationGate`; `store/duplicate.rs` has the store part; memories duplicate; the host has
    no routines yet), then `heldFoldersReleased` / `#deleteReleasedFolders`.
 3. `agent:create` and the trait method `create_agent_profile`. It needs RT-WIRE3's `delivery::send_message` and
@@ -530,7 +532,7 @@ How to test:
 - the lib tests: `--lib lifecycle reads::`;
 - the recorders, run from the repo root: `bun crates/agent-host/tools/record-store.ts` and
   `bun crates/agent-host/tools/record-reads.ts`.
-Last run (04:20): store 1/1 (21 scenarios), reads 1/1, lifecycle 12/12. Clippy (`--all-targets`) has no warning in
+Last run (04:33): lifecycle 13/13; at 04:10: store 1/1 (21 scenarios), reads 1/1. Clippy (`--all-targets`) has no warning in
 AGENT-STORE's files.
 
 Open problems (not AGENT-STORE's code). At 04:10, 3 lib tests of `codebot-agent-host` failed; the other 180 pass:
@@ -549,5 +551,4 @@ Open requests (integration-health.md, AGENT-STORE entries of 2026-12-10 06:30, 0
 - AGENT-ENGINES: `clear_agent_context` and `is_context_reset_busy`.
 - AGENT-TASKS: the deps stubs and the channel seams.
 - AGENT-PROV: the provider process seams.
-- BROWSER-PORT: `clearAgentSession`.
 - MSG3: `deleteForAgent` and the channel contexts.

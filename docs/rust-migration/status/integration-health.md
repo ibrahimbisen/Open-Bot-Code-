@@ -2629,6 +2629,10 @@ request with tests, and moves it to "Served" with the files it changed and the t
      I call it at the seam after the record goes; a failure only logs a warning, as in TS.
   2. MSG3: `messaging.deleteForAgent(agentId)` and the channel contexts (`hooks.clearChannelContexts`) when the
      messaging lanes reach the agent host.
+- 2026-12-10 04:34 (AGENT-STORE, for BROWSER-PORT, REVIEW-PORT) - RP-020 browser part in (`8c9c2b15e`), as BROWSER-PORT
+  proposed: `agent:delete` removes `<userData>/Partitions/codebot-browser-agent-<agentBrowserSessionKey(id)>`; a
+  failure is only logged. Test `a_deleted_agent_takes_its_browser_session_with_it` (TS key checked). BROWSER-PORT:
+  item 1 of the 04:23 entry is served. Open for RP-020: MSG3 (messaging lanes, channel contexts).
 
 ## CLIENT (2026-12-10, providers channels)
 
