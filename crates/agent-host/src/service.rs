@@ -26,6 +26,58 @@ impl AgentService for AgentHost {
         self.instructions().saving(agent_id, text)
     }
 
+    // ---------- agents (AGENT-STORE, `crate::lifecycle::service`) ----------
+
+    async fn list_agents(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::lifecycle::service::list_agents(self).await?)
+    }
+
+    async fn list_hidden_agents(&self) -> Result<Value, ServiceError> {
+        Ok(crate::lifecycle::service::list_hidden_agents(self).await?)
+    }
+
+    async fn update_agent(
+        &self,
+        input: Value,
+        initiating_agent_id: Option<&str>,
+        queue_while_busy: bool,
+    ) -> Result<Value, ServiceError> {
+        Ok(crate::lifecycle::service::update_agent(self, input, initiating_agent_id, queue_while_busy).await?)
+    }
+
+    async fn delete_agent(&self, agent_id: &str) -> Result<(), ServiceError> {
+        Ok(crate::lifecycle::service::delete_agent(self, agent_id).await?)
+    }
+
+    async fn shared_root(&self) -> Result<std::path::PathBuf, ServiceError> {
+        Ok(crate::lifecycle::service::shared_root(self).await?)
+    }
+
+    async fn notify_agents_changed(&self) {
+        crate::lifecycle::service::notify_agents_changed(self).await;
+    }
+
+    fn agents_loaded(&self) -> bool {
+        crate::lifecycle::service::agents_loaded(self)
+    }
+
+    async fn adopt_conversation_reads(&self, source_member_id: &str, target_member_id: &str) -> Result<(), ServiceError> {
+        Ok(crate::lifecycle::service::adopt_conversation_reads(self, source_member_id, target_member_id).await?)
+    }
+
+    async fn set_avatar(&self, agent_id: &str, image: Option<codebot_app_services::AvatarImage>) -> Result<Value, ServiceError> {
+        let image = image.map(|image| (image.mime_type, image.bytes));
+        Ok(crate::lifecycle::service::set_avatar(self, agent_id, image).await?)
+    }
+
+    async fn resolve_avatar(&self, agent_id: &str) -> Option<Value> {
+        crate::lifecycle::service::resolve_avatar(self, agent_id).await
+    }
+
+    async fn set_marketplace_source(&self, agent_id: &str, source: Value) -> Result<Value, ServiceError> {
+        Ok(crate::lifecycle::service::set_marketplace_source(self, agent_id, source).await?)
+    }
+
     // ---------- workspace files (AGENT-ATTN, `crate::workspace_files`) ----------
 
     async fn list_local_workspace_directory(&self, agent_id: &str, path: &str) -> Result<Value, ServiceError> {
@@ -138,11 +190,13 @@ mod tests {
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
 
+    /// A host on its own new folder (the agent store starts there at its first use). The folder lives as long as the
+    /// test process (the host has no stop yet).
     fn host(services: AppServices) -> Arc<AgentHost> {
-        let folder = std::env::temp_dir();
+        let folder = tempfile::tempdir().expect("temp folder").keep();
         AgentHost::new(AgentHostConfig {
-            user_data: folder.clone(),
-            home: folder,
+            user_data: folder.join("user-data"),
+            home: folder.join("home"),
             app_version: "0.0.0".into(),
             db: Arc::new(MainDb::new(None)),
             services,
