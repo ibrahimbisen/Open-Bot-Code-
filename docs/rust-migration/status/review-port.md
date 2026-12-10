@@ -393,7 +393,8 @@ Update 04:14 (VOICE, AUTH-B, working trees): VOICE's `ApiKeyStore::with_secret_s
 key at load and at save, and not a save that the cipher refuses, as `voice-api-key-store.ts:44` and `:62`-`:66`;
 `channels/voice.rs` passes the process registry. Its test `prefs::tests::api_keys_reach_the_log_redaction` is queued
 (`$OBC/logs/review-port/voice-shell-1.log`). AUTH-B: cloud sync registers the poll token and the app passwords
-through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`).
+through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: committed: cloud sync (`ef3d7313b`), the voice key stores
+(`ad118523b`); still uncommitted: the voice hookup to the process registry (`core/src/channels/voice.rs`).
 ## Watch (not a bug yet; check when the named part lands)
 
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
@@ -618,6 +619,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:19 `ad118523b` (VOICE tests, test safety): the recorders and `rpc_wire.rs` send every voice host
+  (`huggingface.co`, `api.groq.com`, `api.x.ai`, `api.elevenlabs.io`, the only hosts in `crates/voice/src`) to a
+  `127.0.0.1` mock; keys are test values with `FakeCipher`; no model is downloaded for real.
 - 2026-12-10 04:17 CONN remote lists (staged, uncommitted): `vault` 8, `passwordManagers` 5, `bitwardenConnector` 3
   in `GROUP.remote`; the rows left out are the unscoped `request` channels (local by contract,
   `ipc-endpoints.ts:1498`-`:1533`). `vault/remote.rs` `save` registers the login password (short ok), the two-step
