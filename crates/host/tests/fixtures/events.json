@@ -1,0 +1,202 @@
+{
+ "status": {
+  "ok": {
+   "supported": true,
+   "connected": true
+  }
+ },
+ "scope-null": {
+  "error": "Error: serverId is required."
+ },
+ "agent-missing": {
+  "error": "Error: The agent does not exist."
+ },
+ "channel-missing": {
+  "error": "Error: Channel not found."
+ },
+ "owner-invalid": {
+  "error": "Error: Check the webhook settings and try again."
+ },
+ "save-webhook": {
+  "ok": {
+   "routine": {
+    "id": "r1",
+    "name": "Hook",
+    "instruction": "Do it",
+    "active": true,
+    "timezone": "UTC",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "owner": {
+     "kind": "agent",
+     "id": "a1"
+    },
+    "trigger": {
+     "kind": "webhook",
+     "eventType": "push",
+     "filters": [
+      {
+       "pointer": "/ref",
+       "value": "main"
+      }
+     ]
+    }
+   },
+   "secret": "whsec_<44>"
+  }
+ },
+ "list-after-save": {
+  "ok": [
+   {
+    "id": "r1",
+    "name": "Hook",
+    "instruction": "Do it",
+    "active": true,
+    "timezone": "UTC",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "owner": {
+     "kind": "agent",
+     "id": "a1"
+    },
+    "trigger": {
+     "kind": "webhook",
+     "eventType": "push",
+     "filters": [
+      {
+       "pointer": "/ref",
+       "value": "main"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "save-schedule": {
+  "ok": {
+   "routine": {
+    "id": "r2",
+    "name": "Daily",
+    "instruction": "Do it",
+    "active": true,
+    "timezone": "UTC",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "owner": {
+     "kind": "agent",
+     "id": "a1"
+    },
+    "trigger": {
+     "kind": "schedule",
+     "schedule": {
+      "kind": "daily",
+      "time": "09:00"
+     }
+    }
+   },
+   "secret": null
+  }
+ },
+ "rotate-schedule": {
+  "error": "Error: Check the webhook settings and try again."
+ },
+ "set-secret-short": {
+  "error": "Error: Paste the complete signing secret from the sender. It has 16 to 1024 characters and no spaces."
+ },
+ "rotate-missing": {
+  "error": "Error: This routine no longer exists."
+ },
+ "give-channel": {
+  "error": "Error: Check the webhook settings and try again."
+ },
+ "activity": {
+  "ok": [
+   {
+    "limit": 50
+   }
+  ]
+ },
+ "runs-limit": {
+  "error": "Error: Check the webhook settings and try again."
+ },
+ "activity-gone": {
+  "error": "Error: This routine no longer exists."
+ },
+ "remote-status": {
+  "ok": {
+   "supported": false,
+   "connected": false
+  }
+ },
+ "remote-list": {
+  "error": "Error: Events are not available on this host."
+ },
+ "remote-runs": {
+  "error": "Error: Events are not available on this host."
+ },
+ "route-limit": {
+  "error": "Error: A host can have at most 64 webhook routines."
+ },
+ "test-save": {
+  "ok": {
+   "routine": {
+    "id": "r1",
+    "name": "Hook",
+    "instruction": "Do it",
+    "active": true,
+    "timezone": "UTC",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "owner": {
+     "kind": "agent",
+     "id": "a1"
+    },
+    "trigger": {
+     "kind": "webhook",
+     "eventType": "push",
+     "filters": [
+      {
+       "pointer": "/ref",
+       "value": "main"
+      }
+     ]
+    }
+   },
+   "secret": "whsec_<44>"
+  }
+ },
+ "test-started": {
+  "ok": {
+   "eventType": "push",
+   "status": "started",
+   "reason": null,
+   "runId": "run-1"
+  }
+ },
+ "test-event-data": {
+  "ref": "main"
+ },
+ "test-ignored": {
+  "ok": {
+   "eventType": "push",
+   "status": "ignored",
+   "reason": "filter",
+   "runId": null
+  }
+ },
+ "test-busy": {
+  "error": "Error: The test event did not reach the routine. Try again."
+ },
+ "give-agent": {
+  "ok": {
+   "name": "WEBHOOK_SECRET_R1"
+  }
+ },
+ "rotate-key-fails": {
+  "error": "Error: The API key could not be saved."
+ },
+ "test-signed-out": {
+  "error": "Error: The host cannot take the test event now. Make sure it is signed in, then try again."
+ },
+ "signature": "sha256=24f1c3c178f9b59232c2c034e22ff5b53ee130c0f98abfddd9d741a4a5a840ae"
+}

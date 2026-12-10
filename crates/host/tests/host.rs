@@ -1,0 +1,341 @@
+//! The host channels against a host in a temporary data folder and a fake account (the fake of
+//! `tools/record-host.ts`): the Electron recording `tests/fixtures/host.json` replayed, plus the events and the start.
+use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use async_trait::async_trait;
+use codebot_app_services::{AppServices, CentralAuth, ServiceError};
+use codebot_host::app::open_team_store;
+use codebot_host::ports::{IdleRemoteScreen, LocalTeamApi, LockedScreenAccess, NoBrowser, NoMemberStores, NoRuntimeLockedAccess};
+use codebot_host::rpc;
+use codebot_host::service::{HostConfig, HostOptions, HostPorts, HostService, StatusListener, central_user};
+use codebot_team::auth::TeamRole;
+use codebot_team::store::SharedTeamStore;
+use serde_json::{Map, Value, json};
+
+const API_URL: &str = "https://api.example.test/";
+
+fn user() -> Value {
+    json!({ "id": "u1", "email": "owner@example.test", "name": "Owner", "avatarUrl": null })
+}
+
+#[derive(Default)]
+struct Account {
+    signed_in: Mutex<bool>,
+    fail_register: Mutex<bool>,
+    calls: Mutex<Vec<String>>,
+    store: OnceLock<SharedTeamStore>,
+}
+
+impl Account {
+    fn call(&self, text: String) {
+        self.calls.lock().unwrap().push(text);
+    }
+    fn owner_id(&self) -> String {
+        let store = self.store.get().expect("the store").lock();
+        store
+            .list_members()
+            .ok()
+            .and_then(|members| members.into_iter().find(|member| member.role == TeamRole::Owner))
+            .map_or_else(|| "none".to_string(), |owner| owner.id)
+    }
+}
+
+#[async_trait]
+impl CentralAuth for Account {
+    async fn get_state(&self) -> Result<Value, ServiceError> {
+        Ok(if *self.signed_in.lock().unwrap() {
+            json!({ "status": "signed_in", "user": user() })
+        } else {
+            json!({ "status": "signed_out" })
+        })
+    }
+    async fn get_signed_in_user(&self) -> Result<Value, ServiceError> {
+        if *self.signed_in.lock().unwrap() { Ok(user()) } else { Err(ServiceError::sign_in_first()) }
+    }
+    async fn resolve_api_url(&self, path: &str) -> Result<String, ServiceError> {
+        codebot_app_services::account::resolve_url(API_URL, path)
+    }
+    async fn register_remote_host(&self, input: Value) -> Result<Value, ServiceError> {
+        if *self.fail_register.lock().unwrap() {
+            return Err(ServiceError::with_reference("The account service is down.", "http/503/unavailable"));
+        }
+        let automatic = input.get("automatic").and_then(Value::as_bool).unwrap_or(false);
+        self.call(format!("register {} {automatic}", input["name"].as_str().unwrap_or_default()));
+        Ok(Value::Null)
+    }
+    async fn hand_over_remote_host_key(&self, _host_id: &str, _handover: Value) -> Result<String, ServiceError> {
+        Ok("accepted".into())
+    }
+    async fn list_remote_members(&self, _host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        self.call("list members".into());
+        Ok(vec![
+            json!({
+                "membershipId": self.owner_id(), "email": "owner@example.test", "name": "Owner", "avatarUrl": null,
+                "role": "owner", "status": "active", "createdAt": 1_700_000_000_000_i64,
+            }),
+            json!({
+                "membershipId": "m2", "email": "bob@example.test", "name": "Bob", "avatarUrl": null, "chatColor": "blue",
+                "role": "member", "status": "active", "createdAt": 1_700_000_100_000_i64,
+            }),
+        ])
+    }
+    async fn update_remote_member(
+        &self,
+        _host_id: &str,
+        membership_id: &str,
+        role: &str,
+        reactivate: bool,
+    ) -> Result<(), ServiceError> {
+        self.call(format!("update member {membership_id} {role} {reactivate}"));
+        Ok(())
+    }
+    async fn remove_remote_member(&self, _host_id: &str, membership_id: &str) -> Result<(), ServiceError> {
+        self.call(format!("remove member {membership_id}"));
+        Ok(())
+    }
+    async fn list_remote_invites(&self, _host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Ok(vec![
+            json!({ "inviteId": "i1", "role": "member", "email": null, "expiresAt": 1_800_000_000_000_i64, "usedAt": null, "revokedAt": null, "permanent": false, "useCount": 0 }),
+            json!({ "inviteId": "i2", "role": "admin", "email": "x@example.test", "expiresAt": 1_800_000_000_000_i64, "usedAt": 1_700_000_000_000_i64, "revokedAt": null, "permanent": true, "useCount": 3 }),
+            json!({ "inviteId": "i3", "role": "member", "email": null, "expiresAt": 1_800_000_000_000_i64, "usedAt": null, "revokedAt": 1_700_000_000_000_i64, "permanent": false, "useCount": 0 }),
+        ])
+    }
+    async fn create_remote_invite(&self, _host_id: &str, input: Value) -> Result<Value, ServiceError> {
+        self.call(format!("create invite {}", input["role"].as_str().unwrap_or_default()));
+        Ok(json!({ "inviteId": "i9", "token": "tok_abcdefghijklmnop", "expiresAt": 1_800_000_000_000_i64, "permanent": false, "useCount": 0 }))
+    }
+    async fn revoke_remote_invite(&self, invite_id: &str) -> Result<(), ServiceError> {
+        self.call(format!("revoke invite {invite_id}"));
+        Ok(())
+    }
+    async fn send_team_invite_email(&self, input: Value) -> Result<(), ServiceError> {
+        self.call(format!("email {} {}", input["email"].as_str().unwrap_or_default(), input["role"].as_str().unwrap_or_default()));
+        Ok(())
+    }
+    async fn update_remote_host_appearance(&self, _host_id: &str, _appearance: Value) -> Result<(), ServiceError> {
+        self.call("appearance".into());
+        Ok(())
+    }
+    async fn update_remote_host_logo(
+        &self,
+        _host_id: &str,
+        _image: Option<(String, Vec<u8>)>,
+        _version: Option<String>,
+    ) -> Result<Option<String>, ServiceError> {
+        self.call("logo".into());
+        Ok(None)
+    }
+}
+
+struct Fixture {
+    _dir: tempfile::TempDir,
+    account: Arc<Account>,
+    service: Arc<HostService>,
+    statuses: Arc<Mutex<Vec<Value>>>,
+}
+
+/// The host of `HostApp::new` on macOS (the platform of the recording), with the fake account.
+async fn fixture(signed_in: bool) -> Fixture {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let services = AppServices::not_ready();
+    let account = Arc::new(Account::default());
+    *account.signed_in.lock().unwrap() = signed_in;
+    services.install_account(account.clone());
+    let store = open_team_store(dir.path());
+    account.store.set(store.clone()).ok();
+    let locked: Arc<dyn LockedScreenAccess> = Arc::new(NoRuntimeLockedAccess { platform: "darwin".into() });
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&statuses);
+    let on_status: StatusListener = Arc::new(move |status| seen.lock().unwrap().push(status.clone()));
+    let service = HostService::new(HostConfig {
+        store,
+        services,
+        policy: Some(codebot_host::remote_control::policy_store(dir.path())),
+        ports: HostPorts {
+            screen: Arc::new(IdleRemoteScreen::new("darwin", false, false, Some(Arc::clone(&locked)))),
+            api: Arc::new(LocalTeamApi::default()),
+            webrtc: None,
+            browser: Arc::new(NoBrowser),
+            locked: Some(locked),
+            members: Arc::new(NoMemberStores),
+        },
+        options: HostOptions::default(),
+        on_status: Some(on_status),
+    });
+    if signed_in {
+        service.apply_signed_in_account(central_user(&user())).await.expect("the account applies");
+    }
+    Fixture { _dir: dir, account, service, statuses }
+}
+
+fn is_iso(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    text.len() == 24
+        && text.ends_with('Z')
+        && bytes[4] == b'-'
+        && bytes[10] == b'T'
+        && bytes[19] == b'.'
+        && text.chars().filter(char::is_ascii_digit).count() == 17
+}
+
+fn normalize(value: Value, secrets: &[(String, &str)]) -> Value {
+    match value {
+        Value::String(text) => {
+            if is_iso(&text) && !text.starts_with("2023-11-14") && !text.starts_with("2027-01-15") {
+                return json!("<now>");
+            }
+            let mut text = text;
+            for (secret, name) in secrets {
+                if !secret.is_empty() {
+                    text = text.replace(secret.as_str(), name);
+                }
+            }
+            Value::String(text)
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(|item| normalize(item, secrets)).collect()),
+        Value::Object(map) => {
+            Value::Object(map.into_iter().map(|(key, item)| (key, normalize(item, secrets))).collect::<Map<_, _>>())
+        }
+        other => other,
+    }
+}
+
+fn secrets(service: &HostService) -> Vec<(String, &'static str)> {
+    let store = service.store().lock();
+    let Some(identity) = store.identity() else { return Vec::new() };
+    let owner = store
+        .list_members()
+        .ok()
+        .and_then(|members| members.into_iter().find(|member| member.role == TeamRole::Owner))
+        .map(|owner| owner.id)
+        .unwrap_or_default();
+    vec![
+        (identity.server_id, "<server>"),
+        (identity.fingerprint, "<fingerprint>"),
+        (identity.public_key, "<key>"),
+        (owner, "<owner>"),
+    ]
+}
+
+async fn record(got: &mut Map<String, Value>, f: &Fixture, name: &str, channel: &str, payload: Value) {
+    let before = secrets(&f.service);
+    let answer = match rpc::handle(&f.service, channel, &payload).await {
+        Ok(value) => {
+            let mut all = before;
+            all.extend(secrets(&f.service));
+            json!({ "ok": normalize(value, &all) })
+        }
+        Err(error) => json!({ "error": error.ipc_text() }),
+    };
+    got.insert(name.into(), answer);
+    let calls = std::mem::take(&mut *f.account.calls.lock().unwrap());
+    got.insert(format!("{name} calls"), json!(calls));
+}
+
+/// The cases of `tools/record-host.ts`, answered by the Rust host and compared with the Electron recording.
+#[tokio::test]
+async fn the_answers_match_the_electron_recording() {
+    let expected: Map<String, Value> =
+        serde_json::from_str(include_str!("fixtures/host.json")).expect("tests/fixtures/host.json");
+    let mut got = Map::new();
+    let g = &mut got;
+    {
+        let f = fixture(false).await;
+        let none = Value::Null;
+        record(g, &f, "out status", "host:get-status", none.clone()).await;
+        record(g, &f, "out presence", "host:get-presence", none.clone()).await;
+        record(g, &f, "out sessions", "host:list-sessions", none.clone()).await;
+        record(g, &f, "out members", "host:list-members", none.clone()).await;
+        record(g, &f, "out invites", "host:list-invites", none.clone()).await;
+        record(g, &f, "out policy", "host:get-remote-control-policy", none.clone()).await;
+        record(g, &f, "out set policy", "host:set-remote-control-policy", json!({ "access": "admins", "askOnHost": false })).await;
+        record(g, &f, "out policy after", "host:get-remote-control-policy", none.clone()).await;
+        record(g, &f, "out bad policy", "host:set-remote-control-policy", json!({ "access": "all", "askOnHost": false })).await;
+        record(g, &f, "out locked", "host:get-locked-screen-access", none.clone()).await;
+        record(g, &f, "out set locked", "host:set-locked-screen-access", json!({ "enabled": true })).await;
+        record(g, &f, "out bad locked", "host:set-locked-screen-access", json!({ "enabled": "yes" })).await;
+        record(g, &f, "out stop control", "host:stop-remote-control", none.clone()).await;
+        record(g, &f, "out recheck", "host:recheck-screen-recording", none.clone()).await;
+        record(g, &f, "out configure", "host:configure", json!({ "serverName": "Studio" })).await;
+        record(g, &f, "out configure bad", "host:configure", json!({ "serverName": "" })).await;
+        record(g, &f, "out identity", "host:update-identity", json!({ "serverName": "Other" })).await;
+        record(g, &f, "out rotate", "host:rotate-identity-key", none.clone()).await;
+        record(g, &f, "out start", "host:start", none.clone()).await;
+        record(g, &f, "out stop", "host:stop", none.clone()).await;
+        record(g, &f, "out invite", "host:create-invite", json!({ "role": "member" })).await;
+        record(g, &f, "out invite bad", "host:create-invite", json!({ "role": "owner" })).await;
+        record(g, &f, "out revoke invite bad", "host:revoke-invite", json!({})).await;
+        record(g, &f, "out remove bad", "host:remove-member", json!({ "memberId": 4 })).await;
+        record(g, &f, "out revoke session", "host:revoke-session", json!({ "sessionId": "s1" })).await;
+        record(g, &f, "out update bad", "host:update-member", json!({ "memberId": "m1" })).await;
+    }
+    {
+        let f = fixture(true).await;
+        let none = Value::Null;
+        record(g, &f, "in configure", "host:configure", json!({ "serverName": "Studio" })).await;
+        record(g, &f, "in status", "host:get-status", none.clone()).await;
+        record(g, &f, "in presence", "host:get-presence", none.clone()).await;
+        record(g, &f, "in members", "host:list-members", none.clone()).await;
+        record(g, &f, "in invites", "host:list-invites", none.clone()).await;
+        record(g, &f, "in invite", "host:create-invite", json!({ "role": "member" })).await;
+        record(g, &f, "in invite email", "host:create-invite", json!({ "role": "admin", "email": "new@example.test" })).await;
+        record(g, &f, "in revoke invite", "host:revoke-invite", json!({ "inviteId": "i1" })).await;
+        let identity = json!({ "serverName": "Studio Two", "appearance": { "color": "green" } });
+        record(g, &f, "in identity", "host:update-identity", identity).await;
+        let first = f.service.store().lock().list_members().unwrap()[0].id.clone();
+        record(g, &f, "in update owner", "host:update-member", json!({ "memberId": first, "role": "member" })).await;
+        record(g, &f, "in update bob", "host:update-member", json!({ "memberId": "m2", "role": "admin" })).await;
+        record(g, &f, "in disable bob", "host:update-member", json!({ "memberId": "m2", "disabled": true })).await;
+        record(g, &f, "in update nobody", "host:update-member", json!({ "memberId": "nobody", "role": "admin" })).await;
+        record(g, &f, "in remove bob", "host:remove-member", json!({ "memberId": "m2" })).await;
+        record(g, &f, "in remove nobody", "host:remove-member", json!({ "memberId": "nobody" })).await;
+        record(g, &f, "in rotate", "host:rotate-identity-key", none.clone()).await;
+        record(g, &f, "in sessions", "host:list-sessions", none.clone()).await;
+        record(g, &f, "in stop", "host:stop", none.clone()).await;
+        record(g, &f, "in status after stop", "host:get-status", none.clone()).await;
+        *f.account.fail_register.lock().unwrap() = true;
+        record(g, &f, "in identity fails", "host:update-identity", json!({ "serverName": "Studio Three" })).await;
+        *f.account.signed_in.lock().unwrap() = false;
+        record(g, &f, "in identity signed out", "host:update-identity", json!({ "serverName": "Studio Four" })).await;
+    }
+    let mut differences = Vec::new();
+    for (name, value) in &expected {
+        if got.get(name) != Some(value) {
+            differences.push(format!("{name}:\n  electron {value}\n  rust     {}", got.get(name).unwrap_or(&Value::Null)));
+        }
+    }
+    assert!(differences.is_empty(), "{} differences:\n{}", differences.len(), differences.join("\n"));
+    assert_eq!(got.len(), expected.len());
+}
+
+#[tokio::test]
+async fn a_configured_host_sends_its_status_and_a_signed_in_start_needs_webrtc() {
+    let f = fixture(true).await;
+    rpc::handle(&f.service, "host:configure", &json!({ "serverName": "Studio" })).await.expect("configured");
+    let statuses = f.statuses.lock().unwrap().clone();
+    assert!(statuses.len() >= 2, "{statuses:?}");
+    assert_eq!(statuses.last().unwrap()["message"], codebot_host::texts::text("status.host.registered"));
+    assert_eq!(statuses.last().unwrap()["configured"], true);
+    let started = rpc::handle(&f.service, "host:start", &Value::Null).await;
+    assert_eq!(started.unwrap_err().message, codebot_host::texts::text("error.host.webRtcNotConfigured"));
+    let stopped = rpc::handle(&f.service, "host:stop", &Value::Null).await.expect("stopped");
+    assert_eq!(stopped["phase"], "idle");
+    assert_eq!(stopped["enabledOnLaunch"], false);
+}
+
+#[tokio::test]
+async fn the_team_file_and_the_policy_are_kept_in_the_data_folder() {
+    let f = fixture(true).await;
+    rpc::handle(&f.service, "host:configure", &json!({ "serverName": "Studio" })).await.expect("configured");
+    rpc::handle(&f.service, "host:set-remote-control-policy", &json!({ "access": "members", "askOnHost": true }))
+        .await
+        .expect("saved");
+    let dir: &Path = f._dir.path();
+    let policy: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("codebot-remote-control-policy-v1.json")).unwrap()).unwrap();
+    assert_eq!(policy, json!({ "version": 1, "access": "members", "askOnHost": true }));
+    let reopened = open_team_store(dir);
+    let identity = reopened.lock().identity().expect("the identity is kept");
+    assert_eq!(identity.server_name, "Studio");
+}

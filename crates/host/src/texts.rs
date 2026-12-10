@@ -177,21 +177,49 @@ mod tests {
         assert!(checked > 20, "the scan found the keys");
     }
 
-    /// The catalog file is the generator's output for the current English catalog (same keys for the families).
+    /// The double quoted text that a message file gives a key (on its line or the next), when it is one literal.
+    fn string_literal(rest: &str) -> Option<String> {
+        let rest = rest.trim_start();
+        let body = rest.strip_prefix('"')?;
+        let mut escaped = false;
+        let end = body.char_indices().find_map(|(index, letter)| {
+            let closes = letter == '"' && !escaped;
+            escaped = letter == '\\' && !escaped;
+            closes.then_some(index)
+        })?;
+        let after = body[end + 1..].trim_start();
+        if !after.starts_with(',') && !after.starts_with('}') {
+            return None;
+        }
+        match serde_json::from_str::<Value>(&rest[..end + 2]) {
+            Ok(Value::String(text)) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// The catalog file is the generator's output for the current English catalog: each key is in its message file
+    /// (`en/<family>/<area>.ts`) with the same text (checked where the text is one string literal on the key's line).
     #[test]
     fn the_catalog_matches_the_english_source() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/i18n/src/messages/en");
         let mut found = 0;
+        let mut compared = 0;
         for (key, value) in catalog() {
-            let family = key.split('.').take(2).collect::<Vec<_>>().join(".");
-            let file = root.join(key.split('.').next().unwrap_or_default());
-            let _ = (family, file);
-            if let Value::String(text) = value {
-                assert!(!text.is_empty(), "{key}");
+            let mut parts = key.split('.');
+            let (family, area) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+            let file = std::fs::read_to_string(root.join(family).join(format!("{area}.ts")))
+                .unwrap_or_else(|_| panic!("no message file for {key}"));
+            let marker = format!("\"{key}\":");
+            let at = file.find(&marker).unwrap_or_else(|| panic!("{key} is not in its message file"));
+            if let Some(source) = string_literal(&file[at + marker.len()..]) {
+                assert_eq!(Some(source.as_str()), value.as_str(), "{key}");
+                compared += 1;
             }
             found += 1;
         }
         assert!(found > 500);
+        // The others are plural forms (`{ one, other }`) and single quoted texts.
+        assert!(compared * 100 > found * 95, "only {compared} of {found} texts compared");
         assert_eq!(text("error.host.nameBeforePublish"), catalog()["error.host.nameBeforePublish"].as_str().unwrap());
         assert_eq!(text("no.such.key"), "no.such.key");
     }
