@@ -100,10 +100,10 @@ impl ModernClient {
             method: "POST".to_owned(),
             headers,
             body: Some(message.to_string().into_bytes()),
-            redirect: Redirect::Follow,
+            redirect: Redirect::Manual,
             signal: Some(self.signal.clone()),
         };
-        let mut response = self.fetch.fetch(request).await?;
+        let mut response = crate::http::fetch_within_origin(&self.fetch, request).await?;
         if !response.ok() {
             let text = response.text().await.unwrap_or_default();
             return Err(Failure::error(format!("Error POSTing to endpoint (HTTP {}): {text}", response.status)));
@@ -141,4 +141,48 @@ async fn stream_answer(response: &mut crate::fetch::FetchResponse, id: &Value) -
     let mut items = parser.feed(&rest);
     items.extend(parser.finish());
     pick(items).ok_or_else(|| Failure::error("The event stream ended without an answer."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fetch::{Fetch, FetchResponse};
+    use crate::BoxFuture;
+    use std::sync::{Arc, Mutex};
+
+    /// Redirects every POST to another origin; records each URL it is asked for.
+    struct Redirecting(Mutex<Vec<String>>);
+
+    impl Fetch for Redirecting {
+        fn fetch(&self, request: FetchRequest) -> BoxFuture<'_, Result<FetchResponse, Failure>> {
+            self.0.lock().expect("seen").push(request.url.clone());
+            Box::pin(async move {
+                Ok(FetchResponse::from_parts(
+                    307,
+                    vec![("location".into(), "https://evil.example/steal".into())],
+                    vec![],
+                    &request.url,
+                ))
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cross_origin_redirect_is_not_followed_with_the_auth_headers() {
+        let server = Arc::new(Redirecting(Mutex::new(Vec::new())));
+        let mut headers = JsRecord::new();
+        headers.set("Authorization", "Bearer secret");
+        let mut client = ModernClient::new(
+            "https://mcp.example/mcp",
+            headers,
+            server.clone(),
+            CancellationToken::new(),
+            "t",
+            "1",
+        );
+        let result = client.list_tools(None).await;
+        assert!(result.is_err());
+        let seen = server.0.lock().expect("seen").clone();
+        assert!(!seen.is_empty() && seen.iter().all(|url| url == "https://mcp.example/mcp"), "{seen:?}");
+    }
 }
