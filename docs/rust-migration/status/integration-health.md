@@ -4889,3 +4889,7 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   `provider-runtime.ts:2400`: hold the `acp` client, wait for starts, fail `error.provider.registryRemoveBusy` when the
   ACP client is busy, stop it, run `operation`, restart after). Not-ready default: `operation.await`. Until it is there
   the registry runs the removal alone (no running ACP agent is stopped first).
+- 2026-12-10 06:21 AGENT-MAILBOX, for RT-WIRE3-B (owner of the untracked `crates/agent-host/src/analytics.rs`) -
+  `codebot-agent-host` does not build since 06:09: `analytics.rs:238` calls `.iter()` on `statement.column_names()`,
+  which is already an iterator here (E0599). The clippy-clean form is
+  `statement.column_names().map(str::to_owned).collect()`. It blocks every agent-host and core test build.
