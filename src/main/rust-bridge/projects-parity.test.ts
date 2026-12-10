@@ -235,6 +235,7 @@ class Recorder {
   readonly agents: AgentHost;
   sender: ConversationMessageSender | null = null;
   service: ProjectService | null = null;
+  providerUse: ReturnType<typeof createProjectProviderUseStore> | null = null;
   emitted: Emitted[] = [];
 
   constructor(root: string, database: CodeBotDatabase) {
@@ -282,10 +283,11 @@ class Recorder {
   }
 
   build(): ProjectService {
+    this.providerUse = createProjectProviderUseStore(join(this.userData, "codebot-project-provider-use-v1.json"));
     const service = new ProjectService({
       database: this.database,
       agents: this.agents.host() as never,
-      providerUse: createProjectProviderUseStore(join(this.userData, "codebot-project-provider-use-v1.json")),
+      providerUse: this.providerUse,
       readerId: () => this.sender?.id ?? null,
       isProtectedFolder: (path) => isProtectedFolder(path, [], this.agents.sharedRoot, this.userData),
       rustRules: null,
@@ -308,6 +310,8 @@ class Recorder {
 
   async start(): Promise<void> {
     const service = this.service ?? this.build();
+    // application-services.ts loads the file before it makes the project service.
+    if (this.providerUse) await Effect.runPromise(this.providerUse.load());
     this.emitted.length = 0;
     await Effect.runPromise(service.start());
     const events = this.emitted.splice(0);

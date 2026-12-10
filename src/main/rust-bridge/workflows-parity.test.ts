@@ -497,21 +497,21 @@ async function scenario(r: Recorder): Promise<void> {
   // The GitHub history.
   r.sql(
     `INSERT INTO workflow_github_runs (run_id, workflow_id, node_id, delivery_id, repository, number, pull_request, title,
-       caused_by_bot, started_at) VALUES ('run-2', ?, 'g1', 'gh-1', 'octo/app', 12, 1, 'Fix it', 0, ?)`,
+       caused_by_bot, started_at) VALUES ('run-2', ?, 't', 'gh-1', 'octo/app', 12, 1, 'Fix it', 0, ?)`,
     betaId,
     at("10:00:02"),
   );
   r.sql(
     `INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number, pull_request,
        title, received_at, outcome, reason, run_id, payload, caused_by_bot)
-     VALUES (?, 'g1', 'gh-1', 'pr.opened', 'octo/app', 12, 1, 'Fix it', ?, 'started', NULL, 'run-2', NULL, 0)`,
+     VALUES (?, 't', 'gh-1', 'pr.opened', 'octo/app', 12, 1, 'Fix it', ?, 'started', NULL, 'run-2', NULL, 0)`,
     betaId,
     at("10:00:02"),
   );
   r.sql(
     `INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number, pull_request,
        title, received_at, outcome, reason, run_id, payload, caused_by_bot)
-     VALUES (?, 'g1', 'gh-2', 'comment', NULL, NULL, NULL, NULL, ?, 'skipped', 'filter', NULL, NULL, 0)`,
+     VALUES (?, 't', 'gh-2', 'comment', NULL, NULL, NULL, NULL, ?, 'skipped', 'filter', NULL, NULL, 0)`,
     betaId,
     at("10:00:05"),
   );

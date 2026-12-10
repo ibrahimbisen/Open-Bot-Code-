@@ -191,7 +191,7 @@ async function runCase(spec: Case): Promise<unknown[]> {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(root, workspace, name), text);
   }
   const agents = new RecordingAgents(
-    spec.agents.map((agent) =>
+    structuredClone(spec.agents).map((agent) =>
       typeof agent.workspacePath === "string" ? { ...agent, workspacePath: join(root, agent.workspacePath) } : agent,
     ),
   );
@@ -289,7 +289,7 @@ async function runCase(spec: Case): Promise<unknown[]> {
           step.refuse.reference ? { reference: step.refuse.reference } : {},
         ),
       );
-    agents.calls = [];
+    agents.calls.length = 0;
     events.length = 0;
     revealed.length = 0;
     const listener = registrations.get(step.channel);
@@ -849,7 +849,7 @@ describe("prefs parity fixture", () => {
     const recorded: Record<string, unknown> = {};
     for (const spec of cases)
       recorded[spec.name] = {
-        agents: spec.agents,
+        agents: structuredClone(spec.agents),
         files: spec.files ?? {},
         workspaces: spec.workspaces ?? {},
         steps: await runCase(spec),

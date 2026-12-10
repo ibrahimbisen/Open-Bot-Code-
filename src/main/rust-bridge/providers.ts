@@ -1309,7 +1309,9 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         this.#disposeTemp();
         this.emit(
           "exit",
-          new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
+          event.byClient === true
+            ? new Error(String(event.message))
+            : new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
         );
         return;
       default:

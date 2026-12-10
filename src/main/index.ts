@@ -1762,6 +1762,8 @@ if (!hasSingleInstanceLock) {
       });
       registerIpcHandlers(built);
       void startRustBridge({
+        // The app itself: the sidecar may use the system key store (review W-11).
+        systemKeyStore: true,
         logger: {
           info: (message) => logger.info(message),
           warn: (message) => logger.warn(message),

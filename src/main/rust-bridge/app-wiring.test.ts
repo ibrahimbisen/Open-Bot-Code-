@@ -18,6 +18,8 @@ import {
   attachRustBrowserEgress,
   readyRustBridge,
   rustVelmForApp,
+  SYSTEM_KEY_STORE_ARGUMENT,
+  sidecarArguments,
   startRustBridge,
   stopRustBridge,
   velmRendererSender,
@@ -38,6 +40,15 @@ function fakeClient(status: string): RustBridgeClient {
 afterEach(async () => {
   useRustWorkflows(null);
   await stopRustBridge();
+});
+
+describe("sidecarArguments (review W-11)", () => {
+  it("lets the sidecar use the system key store only when the app itself asks", () => {
+    expect(SYSTEM_KEY_STORE_ARGUMENT).toBe("--system-key-store");
+    expect(sidecarArguments({})).toEqual([]);
+    expect(sidecarArguments({ systemKeyStore: false })).toEqual([]);
+    expect(sidecarArguments({ systemKeyStore: true })).toEqual([SYSTEM_KEY_STORE_ARGUMENT]);
+  });
 });
 
 describe("readyRustBridge and useRustWorkflows", () => {

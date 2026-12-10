@@ -189,9 +189,25 @@ export function locateCoreBinary(flags: RustBridgeFlags, options: LocateOptions 
   return candidates.find((candidate) => exists(candidate));
 }
 
+/**
+ * The argument with which the app starts the sidecar when it may use the system key store
+ * (`codebot_os::system_key_store::ARGUMENT`; review W-11).
+ */
+export const SYSTEM_KEY_STORE_ARGUMENT = "--system-key-store";
+
 export interface StartOptions extends LocateOptions {
   readonly logger?: RustBridgeLogger;
   readonly createClient?: (command: string) => RustBridgeClient;
+  /**
+   * The app itself only: the sidecar may use the system key store ("OpenBot Code Safe Storage") for the app's secrets.
+   * Tests and tools leave it off, so the sidecar uses test keys and never opens a key store (review W-11).
+   */
+  readonly systemKeyStore?: boolean;
+}
+
+/** The arguments of the sidecar: `--system-key-store` only when the app itself starts it. */
+export function sidecarArguments(options: Pick<StartOptions, "systemKeyStore">): string[] {
+  return options.systemKeyStore === true ? [SYSTEM_KEY_STORE_ARGUMENT] : [];
 }
 
 /** Start the sidecar when the flag is on. Returns undefined (and does nothing) when it is off or the binary is missing. */
@@ -206,7 +222,7 @@ export async function startRustBridge(options: StartOptions = {}): Promise<RustB
   }
   const client = options.createClient
     ? options.createClient(command)
-    : new RustBridgeClient({ command, logger: options.logger });
+    : new RustBridgeClient({ command, args: sidecarArguments(options), logger: options.logger });
   active = client;
   activeFlags = flags;
   try {

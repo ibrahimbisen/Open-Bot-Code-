@@ -15,8 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { createConnection, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AppTranslate } from "@codebot/i18n";
-import { sourceText } from "@codebot/i18n/source-text";
+import { translateFor } from "@codebot/i18n";
 import { Effect, Result } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentService } from "../../backend/agent-service";
@@ -202,7 +201,7 @@ function agentServiceDouble(): AgentService {
 }
 
 async function documents(): Promise<Json[]> {
-  const document = localRoutineFeedDocument(agentServiceDouble(), sourceText as unknown as AppTranslate);
+  const document = localRoutineFeedDocument(agentServiceDouble(), translateFor("en"));
   const out: Json[] = [];
   for (const now of ["2026-03-01T12:00:00.000Z", "2026-10-20T00:00:00.000Z"]) {
     for (const agentId of [null, "a1", "a2", "a3", "missing", ""]) {
@@ -409,7 +408,8 @@ class Recorder {
     }
     try {
       const parsed = JSON.parse(text);
-      if (parsed?.version !== 1 || typeof parsed.token !== "string" || typeof parsed.port !== "number") return { text };
+      if (parsed?.version !== 1 || typeof parsed.token !== "string" || typeof parsed.port !== "number")
+        return { text: this.labelled(text) };
       return {
         keys: Object.keys(parsed),
         version: parsed.version,
@@ -419,7 +419,7 @@ class Recorder {
         newline: text.endsWith("}\n"),
       };
     } catch {
-      return { text };
+      return { text: this.labelled(text) };
     }
   }
 

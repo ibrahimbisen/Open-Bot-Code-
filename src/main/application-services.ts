@@ -2400,6 +2400,8 @@ export async function createApplicationServices({
   });
   // CODEBOT_RUST_RUNTIME (+ CODEBOT_RUST_CORE): plan chains and context budgets live in the Rust sidecar; null keeps the TS classes.
   const rustRuntime = await rustRuntimeForApp({
+    // The app itself: the sidecar may use the system key store (review W-11).
+    systemKeyStore: true,
     logger: { info: (m) => logger.info(m), warn: (m) => logger.warn(m), error: (m) => logger.error(m) },
     app: { userData: app.getPath("userData"), appVersion: app.getVersion() },
   });
