@@ -736,3 +736,9 @@ harness, not the app, and are not filed.
 - Fix `c2c877eb4` (`crates/agent-host/src/service.rs`, test `save_setup_sets_the_preferred_provider_and_starts_the_service`).
 - boot11 (shell 16:57Z, after the fix): `boot-main` pass, "same" as Electron flags off, 4/4 steps, 16.9 s (Electron 11.2 s).
 - Left: `agent:get-usage` (not implemented), `projects:create` ("not ready", RP-016 `create_project_agent`), quit not re-timed.
+- BOOT 2 (runs boot12, boot13; commits b4ddbd6b7, 598ec053b, 5b4b10ac7): `create_project_agent` ported (`lifecycle/create.rs`,
+  test `create_project_agent_makes_a_titled_agent_in_the_project`); `agent:get-usage` registered (host + core group) answering
+  `{ limits: [] }` and "Agent not found." for an unknown agent (live provider usage reads are not ported: `read_pool_usage` is a stub).
+  `port-projects` alone (boot13): pass, "same" as Electron, 11/11 (was "differs"); no "Not implemented" channel left. Still failing
+  only: `agent:tasks:reads` (not ready). boot12 ran `boot-main,port-projects` in one session and `port-projects` hung 300 s: run
+  `boot-main` alone, as its header says (it changes the profile's setup). `boot-main` not extended past first-run.
