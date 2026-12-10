@@ -6,9 +6,11 @@
 //! Bytes cross the bridge as JSON arrays of numbers (a `Uint8Array` of the TypeScript contracts): the `bytes` of an
 //! imported file and of a preview.
 //!
-//! Not here yet (they need shell effects the core does not have: `shell.openPath`, `shell.showItemInFolder`, the
-//! Downloads folder, and `mailbox.resolveAttachment`): `agent:open-attachment`, `agent:open-shared-file`,
-//! `agent:open-workspace-file`, `agent:download-attachments`.
+//! Opening, showing and saving a file (`agent:open-attachment`, `agent:open-shared-file`, `agent:open-workspace-file`)
+//! go through the shell's effects (`open_path`, `show_item_in_folder`, the save dialog, the Downloads folder); a file
+//! of another server is first written to the remote cache (`<data>/remote-*/<sha256(key)>-<name>`, mode 0600).
+//! `agent:download-attachments` zips 3 to 10 attachments (`saveAttachmentArchive`: deflate level 6, entries
+//! `./<unique name>`) into the chosen file through a private temporary file.
 use super::inputs::{self, Checked, IDENTIFIER, LOCAL_SERVER_ID, require_string};
 use super::preview_pages::{self, CHAT_VISUAL_PAGE_LIMIT, FILE_BYTES, FilePreviewPages};
 use super::texts::source_text;
@@ -37,6 +39,10 @@ pub const METHODS: &[&str] = &[
     "agent:preview-workspace-file",
     "agent:release-file-preview",
     "agent:add-preview-page",
+    "agent:open-attachment",
+    "agent:open-shared-file",
+    "agent:open-workspace-file",
+    "agent:download-attachments",
 ];
 
 /// `INPUT_LIMITS`.
@@ -335,6 +341,227 @@ fn decode_workspace_directory(value: &Value) -> Result<Value, String> {
     if fits { Ok(value.clone()) } else { Err("Invalid workspace directory.".into()) }
 }
 
+/// `parseOpenSharedFile`: `{ path, action }`.
+fn parse_open_shared(value: &Value) -> Checked<Value> {
+    let record = inputs::object(value).ok_or("Invalid shared file request.")?;
+    Ok(json!({ "path": require_string(record.get("path"), "path", PATH)?, "action": file_action(record.get("action"))? }))
+}
+
+/// `parseOpenAttachment`: `{ attachmentId, action, size? }` (`open`, `reveal` or `download`).
+fn parse_open_attachment(value: &Value) -> Checked<Value> {
+    let record = inputs::object(value).ok_or("Invalid attachment action.")?;
+    let action = match record.get("action").and_then(Value::as_str) {
+        Some(action @ ("open" | "reveal" | "download")) => action,
+        _ => return Err("Invalid attachment action.".into()),
+    };
+    let size = match record.get("size") {
+        None => None,
+        Some(size) => Some(
+            size.as_f64()
+                .filter(|size| size.fract() == 0.0 && (0.0..=9_007_199_254_740_991.0).contains(size))
+                .ok_or("Invalid attachment size.")?,
+        ),
+    };
+    let mut parsed = json!({ "attachmentId": require_string(record.get("attachmentId"), "attachmentId", IDENTIFIER)?, "action": action });
+    if let Some(size) = size {
+        parsed["size"] = json!(size as i64);
+    }
+    Ok(parsed)
+}
+
+/// `parseDownloadAttachments`: 3 to 10 different attachments, `(id, name)`.
+fn parse_download_attachments(value: &Value) -> Checked<Vec<(String, String)>> {
+    let list = inputs::object(value)
+        .and_then(|record| record.get("attachments"))
+        .and_then(Value::as_array)
+        .filter(|list| (3..=ATTACHMENTS).contains(&list.len()))
+        .ok_or("Invalid attachment list.")?;
+    let mut items = Vec::new();
+    for item in list {
+        let record = inputs::object(item).ok_or("Invalid attachment.")?;
+        let id = require_string(record.get("id"), "attachmentId", IDENTIFIER)?;
+        items.push((id, require_string(record.get("name"), "attachment name", ATTACHMENT_NAME)?));
+    }
+    let ids: std::collections::HashSet<&str> = items.iter().map(|(id, _)| id.as_str()).collect();
+    if ids.len() != items.len() {
+        return Err("Duplicate attachments.".into());
+    }
+    Ok(items)
+}
+
+/// Node's `extname(name)` of a file name: from the last dot, `""` when there is none or only dots before it.
+fn node_extname(name: &str) -> &str {
+    match name.rfind('.') {
+        Some(dot) if !name[..dot].chars().all(|c| c == '.') => &name[dot..],
+        _ => "",
+    }
+}
+
+/// The archive's entry name of an attachment: its safe name (`attachment` when empty), made unique without regard to
+/// case with ` (2)`, ` (3)`, ... before the extension (and never `__proto__`).
+fn archive_name(name: &str, used: &mut std::collections::HashSet<String>) -> String {
+    let safe = Some(safe_file_name(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| "attachment".into());
+    let extension = node_extname(&safe).to_owned();
+    let stem = safe[..safe.len() - extension.len()].to_owned();
+    let (mut unique, mut suffix) = (safe, 2);
+    while used.contains(&unique.to_lowercase()) || unique == "__proto__" {
+        unique = format!("{stem} ({suffix}){extension}");
+        suffix += 1;
+    }
+    used.insert(unique.to_lowercase());
+    unique
+}
+
+/// `zip(files, { level: 6 })` with the entries `./<name>`.
+fn zip_entries(entries: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>, Failure> {
+    use std::io::Write;
+    let failed = |error: &dyn std::fmt::Display| Failure::plain(error.to_string());
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .compression_level(Some(6));
+    for (name, bytes) in entries {
+        writer.start_file(format!("./{name}"), options).map_err(|error| failed(&error))?;
+        writer.write_all(&bytes).map_err(|error| failed(&error))?;
+    }
+    Ok(writer.finish().map_err(|error| failed(&error))?.into_inner())
+}
+
+/// `writeFile(temporary, archive, { mode: 0o600, flag: "wx" })`, `rename(temporary, destination)`, and the temporary
+/// file removed in every case.
+fn write_through_temporary(destination: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut temporary = destination.as_os_str().to_owned();
+    temporary.push(format!(".{}.tmp", uuid::Uuid::new_v4()));
+    let temporary = PathBuf::from(temporary);
+    let written = (|| {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(&temporary)?.write_all(bytes)?;
+        std::fs::rename(&temporary, destination)
+    })();
+    let _ = std::fs::remove_file(&temporary);
+    written
+}
+
+/// What the `open` action of a local file does: `openPath`, `openOrRevealPath` or `shell.showItemInFolder`.
+#[derive(Clone, Copy)]
+enum Open {
+    Directly,
+    OrReveal,
+    Reveal,
+}
+
+/// `error instanceof AttachmentDownloadStopped`.
+fn is_download_stopped(error: &ServiceError) -> bool {
+    use codebot_servers::files::{ATTACHMENT_DOWNLOAD_STOPPED, ATTACHMENT_DOWNLOAD_STOPPED_REFERENCE};
+    error.reference.as_deref() == Some(ATTACHMENT_DOWNLOAD_STOPPED_REFERENCE) || error.message == ATTACHMENT_DOWNLOAD_STOPPED
+}
+
+/// `OPENABLE_ATTACHMENT_EXTENSIONS`.
+const OPENABLE: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "avif", "mp3", "mov", "m4a", "wav", "aac", "ogg", "oga", "opus", "flac", "mp4",
+    "pdf", "docx", "odt", "rtf", "xlsx", "ods", "pptx", "odp", "eml", "txt", "md", "markdown", "csv", "log",
+];
+
+/// `isOpenableAttachmentName`.
+fn is_openable_name(name: &str) -> bool {
+    has_extension(name, OPENABLE)
+}
+
+/// `isHtmlFileName`.
+fn is_html_file_name(name: &str) -> bool {
+    has_extension(name, &["html", "htm"])
+}
+
+/// `safeFileName(name)`: the last segment, without `<>:"|?*` and control characters, without trailing dots and spaces.
+fn safe_file_name(name: &str) -> String {
+    let last = name.replace('\\', "/").rsplit('/').next().unwrap_or_default().to_owned();
+    let cleaned: String =
+        last.chars().map(|c| if "<>:\"|?*".contains(c) || c.is_control() { '-' } else { c }).collect();
+    cleaned.trim_end_matches(['.', ' ']).to_owned()
+}
+
+/// `.replace(/[^a-z0-9_-]/gi, "-")`.
+fn non_word_to_dash(text: &str) -> String {
+    text.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '-' }).collect()
+}
+
+/// The bytes of a `RemoteAttachment` (`bytes` in base64).
+fn downloaded_bytes(downloaded: &Value) -> Result<Vec<u8>, Failure> {
+    use base64::Engine;
+    let text = downloaded["bytes"].as_str().ok_or_else(|| Failure::plain("Invalid attachment download."))?;
+    base64::engine::general_purpose::STANDARD.decode(text).map_err(|error| Failure::plain(error.to_string()))
+}
+
+/// `mkdir(root, { recursive: true, mode: 0o700 })`.
+fn private_folder(root: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(root)
+}
+
+/// `writeFile(path, bytes, { mode: 0o600 })`: a new file is made with mode 0600 (an existing one keeps its mode).
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(bytes)
+}
+
+/// `chmod(path, 0o600)` (the remote cache).
+fn make_private(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// `copyFile(source, target)`, with the source opened as the attachment reads open it ([`open_regular`]: a regular
+/// file only, without waiting, so a FIFO or a device cannot block or fill the copy); no size limit, as in TS.
+fn copy_regular(source: &Path, target: &Path) -> Result<(), Failure> {
+    let io = |error: std::io::Error| Failure::plain(error.to_string());
+    let mut file = open_regular(source, usize::MAX, "error.attachment.fileTooLarge")?;
+    let permissions = file.metadata().map_err(io)?.permissions();
+    let mut copy = std::fs::File::create(target).map_err(io)?;
+    std::io::copy(&mut file, &mut copy).map_err(io)?;
+    std::fs::set_permissions(target, permissions).map_err(io)
+}
+
+/// Runs [`copy_regular`] off the async threads.
+async fn copy_file(source: PathBuf, target: PathBuf) -> Result<(), Failure> {
+    tokio::task::spawn_blocking(move || copy_regular(&source, &target))
+        .await
+        .map_err(|error| Failure::plain(error.to_string()))?
+}
+
+/// Runs file work off the async threads.
+async fn blocking(work: impl FnOnce() -> std::io::Result<()> + Send + 'static) -> Result<(), Failure> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| Failure::plain(error.to_string()))?
+        .map_err(|error| Failure::plain(error.to_string()))
+}
+
 /// `decodeVoid`.
 fn decode_void(value: &Value) -> Result<Value, String> {
     if value.is_null() { Ok(Value::Null) } else { Err("The remote server returned data.".into()) }
@@ -348,11 +575,19 @@ fn service_error(error: ServiceError) -> Failure {
 pub struct AttachmentChannels {
     services: AppServices,
     pages: Arc<FilePreviewPages>,
+    /// The app's data folder (`app.getPath("userData")`): the root of the remote cache.
+    user_data: PathBuf,
 }
 
 impl AttachmentChannels {
     pub fn new(services: AppServices, pages: Arc<FilePreviewPages>) -> Self {
-        Self { services, pages }
+        Self { services, pages, user_data: std::env::temp_dir().join("codebot-remote-cache") }
+    }
+
+    /// The data folder that holds the remote cache.
+    pub fn with_user_data(mut self, user_data: PathBuf) -> Self {
+        self.user_data = user_data;
+        self
     }
 
     /// Answers one channel of [`METHODS`]; `None` for another name.
@@ -451,8 +686,218 @@ impl AttachmentChannels {
                     .await?;
                 preview_from_bytes(&self.pages, &name, &bytes, generation)
             }
+            "agent:open-shared-file" => {
+                let (server, parsed) = scoped(parse_open_shared)?;
+                let (path, action) = (parsed["path"].as_str().unwrap_or_default(), parsed["action"].as_str().unwrap_or("open"));
+                if server == LOCAL_SERVER_ID {
+                    let file = agents.resolve_shared_file(path, action == "reveal", true).await.map_err(service_error)?;
+                    let local = PathBuf::from(file["path"].as_str().unwrap_or_default());
+                    let open = if is_html_file_name(&local.to_string_lossy()) { Open::Directly } else { Open::OrReveal };
+                    return self.deliver_local(&local, file["name"].as_str().unwrap_or_default(), action, open).await;
+                }
+                let (bytes, name) = self.services.servers().download_shared_file(path, &server, None).await?;
+                self.deliver_remote("remote-shared-files", &format!("{server}:{path}"), &name, bytes, action).await
+            }
+            "agent:open-workspace-file" => {
+                let (server, parsed) = scoped(parse_workspace_file)?;
+                let (agent, path) = (parsed["agentId"].as_str().unwrap_or_default(), parsed["path"].as_str().unwrap_or_default());
+                let action = parsed["action"].as_str().unwrap_or("open");
+                if server == LOCAL_SERVER_ID {
+                    let file = agents.resolve_local_workspace_file(agent, path, false).await.map_err(service_error)?;
+                    let local = PathBuf::from(file["path"].as_str().unwrap_or_default());
+                    let direct = file["insideWorkspace"] == true || is_html_file_name(&local.to_string_lossy());
+                    let open = if direct { Open::Directly } else { Open::Reveal };
+                    return self.deliver_local(&local, file["name"].as_str().unwrap_or_default(), action, open).await;
+                }
+                let (bytes, name) = self.services.servers().download_workspace_file(agent, path, &server, None, false).await?;
+                let key = format!("{server}:{agent}:{path}");
+                self.deliver_remote("remote-workspace-files", &key, &name, bytes, action).await
+            }
+            "agent:download-attachments" => {
+                let (server, items) = inputs::agent_request(params, parse_download_attachments).map_err(Failure::plain)?;
+                self.download_attachments(&server, items).await
+            }
+            "agent:open-attachment" => {
+                let (server, parsed) = scoped(parse_open_attachment)?;
+                self.open_attachment(&server, &parsed).await
+            }
             _ => Err(Failure::plain(format!("Unknown attachment channel: {method}"))),
         }
+    }
+
+    fn shell(&self) -> Arc<dyn codebot_app_services::ShellEffects> {
+        self.services.shell()
+    }
+
+    /// `openPath(path)`: the shell's error text fails the call (on Linux, where `xdg-open` failed,
+    /// `error.attachment.noApp`).
+    async fn open_path(&self, path: &Path) -> Result<(), Failure> {
+        let error = self.shell().open_path(path).await.map_err(service_error)?;
+        match error.is_empty() {
+            true => Ok(()),
+            false if cfg!(target_os = "linux") => Err(Failure::plain(source_text("error.attachment.noApp", &[]))),
+            false => Err(Failure::plain(error)),
+        }
+    }
+
+    /// `openOrRevealPath(path)`: open what the system can show, else show it in its folder.
+    async fn open_or_reveal(&self, path: &Path) -> Result<(), Failure> {
+        if is_openable_name(&path.to_string_lossy()) {
+            self.open_path(path).await
+        } else {
+            self.shell().show_item_in_folder(path).await.map_err(service_error)
+        }
+    }
+
+    /// `chooseSavePath(mainWindow, translate, suggestedName)`.
+    async fn choose_save_path(&self, suggested: &str) -> Result<Option<PathBuf>, Failure> {
+        let extension = Path::new(suggested).extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let default_path = self.shell().downloads_folder().map_or_else(|| PathBuf::from(suggested), |folder| folder.join(suggested));
+        let options = json!({
+            "defaultPath": default_path,
+            "filters": [{
+                "name": source_text("dialog.filter.attachment", &[]),
+                "extensions": if extension.is_empty() { vec!["*".to_owned()] } else { vec![extension] },
+            }],
+            "showsTagField": false,
+        });
+        let chosen = self.shell().show_save_dialog(options).await.map_err(service_error)?;
+        let path = chosen["filePath"].as_str().filter(|path| chosen["canceled"] != true && !path.is_empty());
+        Ok(path.map(PathBuf::from))
+    }
+
+    /// `deliverLocalFile(path, name, action, open)`; `open` is what the caller's `open` does.
+    async fn deliver_local(&self, path: &Path, name: &str, action: &str, open: Open) -> Result<Value, Failure> {
+        match action {
+            "reveal" => self.shell().show_item_in_folder(path).await.map_err(service_error)?,
+            "download" => {
+                let suggested = Some(basename(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| basename(&path.to_string_lossy()));
+                if let Some(target) = self.choose_save_path(&suggested).await? {
+                    let source = path.to_owned();
+                    copy_file(source, target).await?;
+                }
+            }
+            _ => match open {
+                Open::Directly => self.open_path(path).await?,
+                Open::OrReveal => self.open_or_reveal(path).await?,
+                Open::Reveal => self.shell().show_item_in_folder(path).await.map_err(service_error)?,
+            },
+        }
+        Ok(Value::Null)
+    }
+
+    /// `deliverRemoteFile(directory, cacheKey, downloaded, action)`.
+    async fn deliver_remote(&self, directory: &str, key: &str, name: &str, bytes: Vec<u8>, action: &str) -> Result<Value, Failure> {
+        if action == "download" {
+            let suggested = Some(basename(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| "file".to_owned());
+            if let Some(target) = self.choose_save_path(&suggested).await? {
+                blocking(move || write_private(&target, &bytes)).await?;
+            }
+            return Ok(Value::Null);
+        }
+        let cached = self.cache_remote_file(directory, key, name, bytes).await?;
+        if action == "reveal" {
+            self.shell().show_item_in_folder(&cached).await.map_err(service_error)?;
+        } else {
+            self.open_or_reveal(&cached).await?;
+        }
+        Ok(Value::Null)
+    }
+
+    /// `cacheRemoteFile(directory, cacheKeyInput, downloaded)`: `<data>/<directory>/<sha256(key)>-<safe name>`.
+    async fn cache_remote_file(&self, directory: &str, key: &str, name: &str, bytes: Vec<u8>) -> Result<PathBuf, Failure> {
+        let root = self.user_data.join(directory);
+        let safe = Some(safe_file_name(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| "file".to_owned());
+        let target = root.join(format!("{}-{safe}", codebot_runtime::thread_lifecycle::ctx::sha256_hex(key)));
+        let written = target.clone();
+        blocking(move || {
+            private_folder(&root)?;
+            write_private(&written, &bytes)?;
+            make_private(&written)
+        })
+        .await?;
+        Ok(target)
+    }
+
+    /// `saveAttachmentArchive(input, chooseDestination, readAttachment)`: nothing when the dialog is canceled.
+    async fn download_attachments(&self, server: &str, items: Vec<(String, String)>) -> Result<Value, Failure> {
+        let Some(destination) = self.choose_save_path("attachments.zip").await? else { return Ok(Value::Null) };
+        let mut entries = Vec::new();
+        let mut used = std::collections::HashSet::new();
+        let mut total = 0;
+        for (id, name) in items {
+            let bytes = self.archive_bytes(server, &id).await?;
+            total += bytes.len();
+            if bytes.len() > FILE_BYTES {
+                return Err(Failure::plain(source_text("error.attachment.fileTooLarge", &[])));
+            }
+            if total > TOTAL_BYTES {
+                return Err(Failure::plain(source_text("error.attachment.totalTooLarge", &[])));
+            }
+            entries.push((archive_name(&name, &mut used), bytes));
+        }
+        let archive = tokio::task::spawn_blocking(move || zip_entries(entries))
+            .await
+            .map_err(|error| Failure::plain(error.to_string()))??;
+        blocking(move || write_through_temporary(&destination, &archive)).await?;
+        Ok(Value::Null)
+    }
+
+    /// The `readAttachment` of the archive: the local file (`error.attachment.notFound` when unknown, read as
+    /// [`read_bounded`]) or the remote download.
+    async fn archive_bytes(&self, server: &str, id: &str) -> Result<Vec<u8>, Failure> {
+        if server != LOCAL_SERVER_ID {
+            let downloaded = self.services.servers().download_attachment(id, server, Value::Null).await?;
+            return downloaded_bytes(&downloaded);
+        }
+        let attachment = self.services.agents().resolve_attachment(id).await.map_err(service_error)?;
+        let attachment = attachment.ok_or_else(|| Failure::plain(source_text("error.attachment.notFound", &[])))?;
+        let path = PathBuf::from(attachment["path"].as_str().unwrap_or_default());
+        tokio::task::spawn_blocking(move || read_bounded(&path, FILE_BYTES, "error.attachment.fileTooLarge"))
+            .await
+            .map_err(|error| Failure::plain(error.to_string()))?
+    }
+
+    /// `openAttachmentForServer(deps, serverId, input)` (the channel's actions: open, reveal, download).
+    async fn open_attachment(&self, server: &str, input: &Value) -> Result<Value, Failure> {
+        let id = input["attachmentId"].as_str().unwrap_or_default();
+        let action = input["action"].as_str().unwrap_or("open");
+        if server == LOCAL_SERVER_ID {
+            let attachment = self.services.agents().resolve_attachment(id).await.map_err(service_error)?;
+            let attachment = attachment.ok_or_else(|| Failure::plain(source_text("error.attachment.unavailable", &[])))?;
+            let path = PathBuf::from(attachment["path"].as_str().unwrap_or_default());
+            let name = attachment["name"].as_str().unwrap_or_default();
+            if action == "download" {
+                let safe_id = Some(non_word_to_dash(&basename(id))).filter(|id| !id.is_empty()).unwrap_or_else(|| "attachment".into());
+                let suggested = Some(basename(name)).filter(|name| !name.is_empty()).unwrap_or_else(|| format!("attachment-{safe_id}"));
+                if let Some(target) = self.choose_save_path(&suggested).await? {
+                    copy_file(path, target).await?;
+                }
+                return Ok(Value::Null);
+            }
+            if action == "reveal" {
+                self.shell().show_item_in_folder(&path).await.map_err(service_error)?;
+            } else if is_html_file_name(&path.to_string_lossy()) {
+                self.open_path(&path).await?;
+            } else {
+                self.open_or_reveal(&path).await?;
+            }
+            return Ok(Value::Null);
+        }
+        let mut options = json!({ "preview": false });
+        if let Some(size) = input.get("size") {
+            options["size"] = size.clone();
+        }
+        let downloaded = match self.services.servers().download_attachment(id, server, options).await {
+            Ok(downloaded) => downloaded,
+            Err(error) if is_download_stopped(&error) => return Ok(Value::Null),
+            Err(error) => return Err(error.into()),
+        };
+        let bytes = downloaded_bytes(&downloaded)?;
+        let name = Some(basename(downloaded["name"].as_str().unwrap_or_default()))
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| format!("attachment-{id}"));
+        self.deliver_remote("remote-attachments", &format!("{server}:{id}"), &name, bytes, action).await
     }
 
     /// The preview of a resolved local file (`{ path, name, size }`).
@@ -775,6 +1220,231 @@ mod tests {
         });
         let refused = receiver.recv_timeout(std::time::Duration::from_secs(5)).expect("the open does not block");
         assert_eq!(refused.unwrap_err().message, "This file is no longer available.");
+    }
+
+    /// Values recorded from the TypeScript expressions (`$OBC/data/revbd/ts-open-parity.ts`, bun, 2026-12-10).
+    #[test]
+    fn cache_names_and_open_rules_match_typescript() {
+        let key = |text: &str| codebot_runtime::thread_lifecycle::ctx::sha256_hex(text);
+        assert_eq!(key("s1:docs/a.txt"), "804906250b40c89353adda8b5efa57eb0b630c7338d831cbbf666f68109cb095");
+        assert_eq!(key("s1:a1:src/x.md"), "55ddfcd347ad805688006531bb715d95ba836b632f8212d7cb63cda2db7ebda9");
+        let safe: Vec<String> =
+            ["docs/a.txt", "a\\b<c>:d.txt. ", "x\u{7}y\u{9f}.md", "...", "", "dir/"].iter().map(|n| safe_file_name(n)).collect();
+        assert_eq!(safe, ["a.txt", "b-c--d.txt", "x-y-.md", "", "", ""]);
+        let openable: Vec<bool> = ["a.TXT", "a.html", "a.bin", "a.", ".md", "x/y.flac"].iter().map(|n| is_openable_name(n)).collect();
+        assert_eq!(openable, [true, false, false, false, true, true]);
+        assert_eq!([is_html_file_name("a.HTM"), is_html_file_name("a.html.txt")], [true, false]);
+        assert_eq!([non_word_to_dash(&basename("../x y")), non_word_to_dash("ok_id-1")], ["x-y", "ok_id-1"]);
+        let size = |value: Value| parse_open_attachment(&value);
+        assert_eq!(size(json!({ "attachmentId": "a", "action": "save" })).unwrap_err(), "Invalid attachment action.");
+        assert_eq!(size(json!({ "attachmentId": "a", "action": "open", "size": 1.5 })).unwrap_err(), "Invalid attachment size.");
+        assert_eq!(size(json!({ "attachmentId": "a", "action": "open", "size": null })).unwrap_err(), "Invalid attachment size.");
+        assert_eq!(size(json!({ "action": "open" })).unwrap_err(), "attachmentId is required.");
+        assert_eq!(size(json!({ "attachmentId": "a", "action": "reveal", "size": 3 })).unwrap(), json!({ "attachmentId": "a", "action": "reveal", "size": 3 }));
+        assert_eq!(parse_open_shared(&json!({ "path": "p", "action": "x" })).unwrap_err(), "Invalid file action.");
+    }
+
+    /// The shell of the open channels: records what it was asked, answers the save dialog with `save`.
+    #[derive(Default)]
+    struct Opener {
+        calls: Mutex<Vec<(String, Value)>>,
+        save: Option<PathBuf>,
+        open_error: String,
+    }
+
+    #[async_trait]
+    impl ShellEffects for Opener {
+        async fn show_save_dialog(&self, options: Value) -> Result<Value, ServiceError> {
+            self.calls.lock().unwrap().push(("save".into(), options));
+            Ok(match &self.save {
+                Some(path) => json!({ "canceled": false, "filePath": path }),
+                None => json!({ "canceled": true }),
+            })
+        }
+        async fn open_path(&self, path: &Path) -> Result<String, ServiceError> {
+            self.calls.lock().unwrap().push(("open".into(), json!(path)));
+            Ok(self.open_error.clone())
+        }
+        async fn show_item_in_folder(&self, path: &Path) -> Result<(), ServiceError> {
+            self.calls.lock().unwrap().push(("reveal".into(), json!(path)));
+            Ok(())
+        }
+        fn downloads_folder(&self) -> Option<PathBuf> {
+            Some(PathBuf::from("/Downloads"))
+        }
+    }
+
+    struct Downloads;
+
+    #[async_trait]
+    impl RemoteServers for Downloads {
+        async fn download_shared_file(&self, path: &str, _: &str, _: Option<u64>) -> Result<(Vec<u8>, String), ServiceError> {
+            Ok((b"hello".to_vec(), path.to_owned()))
+        }
+        async fn download_attachment(&self, id: &str, _: &str, options: Value) -> Result<Value, ServiceError> {
+            assert!(options == json!({ "preview": false }) || options.is_null());
+            if id == "stopped" {
+                let reference = Some(codebot_servers::files::ATTACHMENT_DOWNLOAD_STOPPED_REFERENCE.to_owned());
+                return Err(ServiceError { message: "The download was stopped.".into(), reference });
+            }
+            Ok(json!({ "name": "", "mimeType": "application/octet-stream", "bytes": "aGk=" }))
+        }
+    }
+
+    fn opener_setup(shell: Opener) -> (AttachmentChannels, Arc<Opener>, tempfile::TempDir) {
+        let services = AppServices::default();
+        services.install_servers(Arc::new(Downloads));
+        let shell = Arc::new(shell);
+        services.install_shell(shell.clone());
+        let data = tempfile::tempdir().unwrap();
+        let channels = AttachmentChannels::new(services, Arc::new(FilePreviewPages::default())).with_user_data(data.path().into());
+        (channels, shell, data)
+    }
+
+    #[tokio::test]
+    async fn remote_files_are_cached_privately_then_opened_shown_or_saved() {
+        let (channels, shell, data) = opener_setup(Opener { save: None, ..Opener::default() });
+        let open = json!({ "path": "docs/a.txt" });
+        assert_eq!(call(&channels, "agent:open-shared-file", open).await.unwrap(), Value::Null);
+        let cached = data.path().join("remote-shared-files/804906250b40c89353adda8b5efa57eb0b630c7338d831cbbf666f68109cb095-a.txt");
+        assert_eq!(std::fs::read(&cached).unwrap(), b"hello");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&cached).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(std::fs::metadata(cached.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        let reveal = json!({ "path": "docs/a.txt", "action": "reveal" });
+        call(&channels, "agent:open-shared-file", reveal).await.unwrap();
+        // Not openable (`.bin`): shown in its folder.
+        call(&channels, "agent:open-shared-file", json!({ "path": "b.bin" })).await.unwrap();
+        // A remote attachment without a name is `attachment-<id>` (no extension: shown in its folder).
+        call(&channels, "agent:open-attachment", json!({ "attachmentId": "att1", "action": "open" })).await.unwrap();
+        // A stopped download is no error.
+        let stopped = json!({ "attachmentId": "stopped", "action": "open" });
+        assert_eq!(call(&channels, "agent:open-attachment", stopped).await.unwrap(), Value::Null);
+        // Download, canceled: the dialog is asked, nothing is written.
+        call(&channels, "agent:open-shared-file", json!({ "path": "docs/a.txt", "action": "download" })).await.unwrap();
+        let calls = shell.calls.lock().unwrap().clone();
+        let attachment = data.path().join("remote-attachments/aabcc2fdc1f9623eba164c6b8c8539df8d178009984fd62b623b51661ef3c1cc-attachment-att1");
+        assert_eq!(calls[0], ("open".into(), json!(cached)));
+        assert_eq!(calls[1], ("reveal".into(), json!(cached)));
+        assert_eq!(calls[2].0, "reveal");
+        assert_eq!(calls[3], ("reveal".into(), json!(attachment)));
+        assert_eq!(std::fs::read(&attachment).unwrap(), b"hi");
+        let dialog = json!({
+            "defaultPath": Path::new("/Downloads").join("a.txt"),
+            "filters": [{ "name": "Attachment", "extensions": ["txt"] }],
+            "showsTagField": false,
+        });
+        assert_eq!(calls[4], ("save".into(), dialog));
+        assert_eq!(calls.len(), 5);
+    }
+
+    #[tokio::test]
+    async fn a_download_writes_the_chosen_file_and_a_failed_open_gives_the_shell_text() {
+        let target = tempfile::tempdir().unwrap();
+        let saved = target.path().join("out.txt");
+        let shell = Opener { save: Some(saved.clone()), open_error: "Failed to open".into(), ..Opener::default() };
+        let (channels, _shell, _data) = opener_setup(shell);
+        call(&channels, "agent:open-shared-file", json!({ "path": "a.txt", "action": "download" })).await.unwrap();
+        assert_eq!(std::fs::read(&saved).unwrap(), b"hello");
+        let failed = call(&channels, "agent:open-shared-file", json!({ "path": "a.txt" })).await.unwrap_err();
+        let expected = if cfg!(target_os = "linux") { source_text("error.attachment.noApp", &[]) } else { "Failed to open".into() };
+        assert_eq!(failed.message, expected);
+    }
+
+    /// A local shared file: its path as the agent service resolves it.
+    struct SharedFile(PathBuf);
+
+    #[async_trait]
+    impl codebot_app_services::AgentService for SharedFile {
+        async fn resolve_shared_file(&self, _: &str, _: bool, _: bool) -> Result<Value, ServiceError> {
+            Ok(json!({ "path": self.0, "name": "a.txt" }))
+        }
+    }
+
+    /// A local download copies the file (as `copyFile`); a FIFO in its place is refused at once, not waited on.
+    #[tokio::test]
+    async fn local_downloads_copy_regular_files_only() {
+        let folder = tempfile::tempdir().unwrap();
+        let (source, saved) = (folder.path().join("a.txt"), folder.path().join("saved.txt"));
+        std::fs::write(&source, b"local").unwrap();
+        let (channels, _shell, _data) = opener_setup(Opener { save: Some(saved.clone()), ..Opener::default() });
+        channels.services.install_agents(Arc::new(SharedFile(source.clone())));
+        let local = |action: &str| json!({ "serverId": LOCAL_SERVER_ID, "payload": { "path": "a.txt", "action": action } });
+        channels.call("agent:open-shared-file", &local("download")).await.unwrap().unwrap();
+        assert_eq!(std::fs::read(&saved).unwrap(), b"local");
+        #[cfg(unix)]
+        {
+            std::fs::remove_file(&source).unwrap();
+            assert!(std::process::Command::new("mkfifo").arg(&source).status().unwrap().success());
+            let download = local("download");
+            let refused = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                channels.call("agent:open-shared-file", &download),
+            );
+            let refused = refused.await.expect("the copy does not wait on the FIFO").unwrap().unwrap_err();
+            assert_eq!(refused.message, "This file is no longer available.");
+        }
+    }
+
+    /// Entry names recorded from the TypeScript loop (`$OBC/data/revbd/ts-archive-names.ts`, bun, 2026-12-10).
+    #[test]
+    fn archive_entries_are_named_as_typescript_names_them() {
+        let mut used = std::collections::HashSet::new();
+        let names: Vec<String> = ["a.txt", "A.TXT", "a.txt", "__proto__", "", "x/.bashrc", "b<c>.md", "...", "a (2).txt"]
+            .iter()
+            .map(|name| archive_name(name, &mut used))
+            .collect();
+        let expected =
+            ["a.txt", "A (2).TXT", "a (3).txt", "__proto__ (2)", "attachment", ".bashrc", "b-c-.md", "attachment (2)", "a (2) (2).txt"];
+        assert_eq!(names, expected);
+        let list = |count: usize| json!({ "attachments": (0..count).map(|i| json!({ "id": format!("a{i}"), "name": "n" })).collect::<Vec<_>>() });
+        assert_eq!(parse_download_attachments(&list(2)).unwrap_err(), "Invalid attachment list.");
+        assert_eq!(parse_download_attachments(&list(11)).unwrap_err(), "Invalid attachment list.");
+        assert_eq!(parse_download_attachments(&list(3)).unwrap().len(), 3);
+        let same = json!({ "attachments": [{ "id": "a", "name": "n" }, { "id": "a", "name": "n" }, { "id": "b", "name": "n" }] });
+        assert_eq!(parse_download_attachments(&same).unwrap_err(), "Duplicate attachments.");
+        let odd = json!({ "attachments": [1, 2, 3] });
+        assert_eq!(parse_download_attachments(&odd).unwrap_err(), "Invalid attachment.");
+        let unnamed = json!({ "attachments": [{ "id": "a" }, { "id": "b" }, { "id": "c" }] });
+        assert_eq!(parse_download_attachments(&unnamed).unwrap_err(), "attachment name is required.");
+    }
+
+    /// The archive as fflate writes it (recorded with `$OBC/data/revbd/ts-zip-parity.ts`): deflated entries `./<name>`.
+    #[tokio::test]
+    async fn downloaded_attachments_are_zipped_into_the_chosen_file() {
+        let target = tempfile::tempdir().unwrap();
+        let saved = target.path().join("attachments.zip");
+        let (channels, shell, _data) = opener_setup(Opener { save: Some(saved.clone()), ..Opener::default() });
+        let items = json!({ "attachments": [
+            { "id": "x1", "name": "a.txt" }, { "id": "x2", "name": "A.txt" }, { "id": "x3", "name": "..." },
+        ] });
+        assert_eq!(call(&channels, "agent:download-attachments", items).await.unwrap(), Value::Null);
+        let dialog = shell.calls.lock().unwrap()[0].clone();
+        assert_eq!(dialog.1["defaultPath"], json!(Path::new("/Downloads").join("attachments.zip")));
+        assert_eq!(dialog.1["filters"][0]["extensions"], json!(["zip"]));
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&saved).unwrap()).unwrap();
+        let mut entries = Vec::new();
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).unwrap();
+            let mut bytes = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut bytes).unwrap();
+            entries.push((String::from_utf8_lossy(entry.name_raw()).into_owned(), entry.compression(), bytes));
+        }
+        let deflated = zip::CompressionMethod::Deflated;
+        assert_eq!(entries, [
+            ("./a.txt".to_owned(), deflated, b"hi".to_vec()),
+            ("./A (2).txt".to_owned(), deflated, b"hi".to_vec()),
+            ("./attachment".to_owned(), deflated, b"hi".to_vec()),
+        ]);
+        assert_eq!(std::fs::read_dir(target.path()).unwrap().count(), 1, "no temporary file is left");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&saved).unwrap().permissions().mode() & 0o777, 0o600);
+        }
     }
 
     #[tokio::test]
