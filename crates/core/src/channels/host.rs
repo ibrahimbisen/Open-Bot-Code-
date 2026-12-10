@@ -9,7 +9,7 @@
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
 use codebot_bridge::server::{Call, Registry};
-use codebot_host::app::HostApp;
+use codebot_host::app::{HostApp, HostAppOptions};
 use codebot_host::service::StatusListener;
 use std::sync::Arc;
 
@@ -55,7 +55,12 @@ pub(super) fn app_host(context: &Context) -> Arc<HostApp> {
     let shared = context.shared(|context| {
         let sender = context.clone();
         let on_status: StatusListener = Arc::new(move |status| sender.emit(codebot_host::rpc::EVENT, status.clone()));
-        let app = HostApp::new(&context.user_data, context.services.clone(), Some(on_status));
+        let options = HostAppOptions {
+            app_version: context.app_version.clone(),
+            local_server_child: context.local_server_child.is_some(),
+            db: Some(Arc::clone(&context.db)),
+        };
+        let app = HostApp::with_options(&context.user_data, context.services.clone(), Some(on_status), options);
         app.bind();
         let stopping = Arc::clone(&app);
         context.on_shutdown(TEARDOWN_ORDER, "host", move || async move { stopping.shutdown().await });
@@ -80,6 +85,51 @@ fn register(registry: &mut Registry, context: &Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The renderer reads `host:get-status` at the start (`servers-context.tsx`) and `host:get-presence` for the
+    /// local server: both answer through the registered core, with a status of an unconfigured host.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn get_status_and_presence_answer_through_the_core() {
+        use codebot_bridge::server::{ServerConfig, serve};
+        use serde_json::{Value, json};
+        use std::time::Duration;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        crate::channels::use_test_keys(None);
+        let data = tempfile::tempdir().unwrap();
+        let config = crate::ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf());
+        let services = crate::Services::register_with(config);
+        let background = services.background.clone();
+        let (client, server_side) = tokio::io::duplex(1 << 16);
+        let (read, write) = tokio::io::split(server_side);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        tokio::spawn(serve(BufReader::new(read), write, services.registry, ServerConfig::default(), cancel));
+        let (client_read, mut client_write) = tokio::io::split(client);
+        let mut lines = BufReader::new(client_read).lines();
+        let mut answers = Vec::new();
+        for (id, method) in [(1, "host:get-status"), (2, "host:get-presence")] {
+            let request = json!({ "id": id, "method": method, "params": [] });
+            client_write.write_all(format!("{request}\n").as_bytes()).await.unwrap();
+            let answer = loop {
+                let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line())
+                    .await
+                    .expect("an answer within 10 s")
+                    .unwrap()
+                    .unwrap();
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == id {
+                    break message;
+                }
+            };
+            answers.push(answer);
+        }
+        tokio::time::timeout(Duration::from_secs(10), background.shutdown()).await.expect("the background stops");
+        let status = &answers[0]["result"];
+        assert_eq!(status["configured"], json!(false), "{}", answers[0]);
+        assert_eq!(status["phase"], json!("unconfigured"), "{}", answers[0]);
+        assert_eq!(status["apiOnline"], json!(false), "{}", answers[0]);
+        assert_eq!(answers[1]["result"]["serverId"], Value::Null, "{}", answers[1]);
+    }
 
     #[test]
     fn the_requests_are_those_of_the_host_crate() {

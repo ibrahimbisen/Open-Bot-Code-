@@ -65,6 +65,11 @@ impl SecretCipher for AppSecretCipher {
         let cipher = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         cipher.decrypt(sealed).map_err(|error| HostError::plain(error.message))
     }
+
+    /// `registerSecretValue(secret)` (RP-017): the webhook signing secrets are hidden in every log line.
+    fn register_secret(&self, secret: &str) {
+        codebot_runtime::redaction::register_secret_value(secret, false);
+    }
 }
 
 /// The host events of the app, made once.
