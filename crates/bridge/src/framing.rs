@@ -118,9 +118,7 @@ mod tests {
     async fn a_long_line_keeps_its_first_bytes() {
         let mut input = br#"{"id":42,"method":"echo","params":""#.to_vec();
         input.extend(std::iter::repeat_n(b'x', 1000));
-        input.extend_from_slice(b""}
-next
-");
+        input.extend_from_slice(b"\"}\nnext\n");
         for capacity in [1, 7, 64, 4096] {
             let got = frames(&input, 100, capacity).await;
             let Frame::TooLong { skipped, head } = &got[0] else { panic!("{got:?}") };
