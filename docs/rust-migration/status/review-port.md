@@ -668,6 +668,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:36 `3b8aeb82b` (SRV2 Team API server): binds `Ipv4Addr::LOCALHOST` only (preferred port, else
+  any; `team/src/server.rs:116`-`:120`), as `listen-loopback.ts:19`; routes it does not serve answer 404 and their
+  capabilities are not advertised; webhook secrets go to the process registry (`97e6e5733`). `ebfb2f1e2` (VOICE-B
+  live voice): the tool replies, the agent name and the relayed answer go through `host.redact_mcp`, as
+  `live-voice.ts:217`, `:518`, `:522` with `#mcp.redact` (`agent-service.ts:899`). The local server child of the shell
+  (working tree, `tauri-shell/src/main.rs`) uses `with_system_key_store(!shell::test_mode())`.
 - 2026-12-10 04:32 `46fd5f770` (CLIENT): `acpRegistry` (2 of the 6 TS rows: `installed`, `status`),
   `providerDetection` 2, `slashCommands` 3 are all in `GROUP.remote`, and each has a TS remote branch
   (`acp-registry-handlers.ts:37`-`:43`, `provider-detection-handlers.ts`, `slash-command-handlers.ts`); the 27
