@@ -92,12 +92,14 @@ impl MessagingDriver for WhatsAppDriver {
         "whatsappStoreKey"
     }
 
+    /// `LazyWhatsAppAdapter`: the connection opens on first use, while the service runs it (`is_current`).
     fn create_adapter(
         &self,
         credentials: &HashMap<String, String>,
-        _options: DriverOptions,
+        options: DriverOptions,
     ) -> Result<Arc<dyn MessagingAdapter>, AdapterError> {
-        Ok(Arc::new(WhatsAppAdapter::new(Arc::clone(&self.runtime), whatsapp_credentials(credentials))))
+        let adapter = WhatsAppAdapter::new(Arc::clone(&self.runtime), whatsapp_credentials(credentials));
+        Ok(Arc::new(adapter.current_while(options.is_current)))
     }
 
     fn create_transport(

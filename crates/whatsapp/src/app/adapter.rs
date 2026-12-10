@@ -1,6 +1,7 @@
 //! Port of `whatsapp-adapter.ts` (with the laziness of `LazyWhatsAppAdapter` in `whatsapp-driver.ts`): posts, edits,
 //! deletes, reactions, files, history and places of one WhatsApp number. The connection opens on first use.
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
@@ -107,6 +108,18 @@ pub struct WhatsAppAdapter {
     sent_at: Mutex<IndexMap<String, i64>>,
     /// `#accounts`: the numbers known to have WhatsApp, for one connection (a new connection checks again).
     accounts: Mutex<Option<(Weak<Client>, IndexSet<String>)>>,
+    /// `isCurrent` of the driver options: the service still runs this connection with this adapter.
+    is_current: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// `#adapter` of `LazyWhatsAppAdapter` is made: a first use came while the service ran the connection, so later
+    /// uses open the connection (again, after a failed open) without asking `is_current`.
+    made: AtomicBool,
+}
+
+/// Why the connection did not open on first use.
+enum Unopened {
+    /// `isCurrent` is false: the service no longer runs this connection (`not_connected`, as `#create` fails).
+    NotCurrent,
+    Store(StoreError),
 }
 
 impl WhatsAppAdapter {
@@ -117,23 +130,46 @@ impl WhatsAppAdapter {
             opened: Mutex::new(None),
             sent_at: Mutex::new(IndexMap::new()),
             accounts: Mutex::new(None),
+            is_current: Arc::new(|| true),
+            made: AtomicBool::new(false),
         }
     }
 
-    /// `#handle`: opens the connection once.
-    fn handle(&self) -> Result<Arc<ConnectionHandle>, StoreError> {
+    /// The adapter of a service connection: its first use fails with `not_connected` and opens nothing once
+    /// `is_current` (the driver options' `isCurrent`) is false, as `LazyWhatsAppAdapter.#create`.
+    pub fn current_while(mut self, is_current: Arc<dyn Fn() -> bool + Send + Sync>) -> Self {
+        self.is_current = is_current;
+        self
+    }
+
+    /// `#handle`: opens the connection once (`#create` of the lazy adapter first: not after the service let go of
+    /// the connection).
+    fn handle(&self) -> Result<Arc<ConnectionHandle>, Unopened> {
         let mut opened = self.opened.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(handle) = opened.as_ref() {
             return Ok(Arc::clone(handle));
         }
-        let handle = self.runtime.open(&self.credentials.store_id, &self.credentials.store_key, false)?;
+        // Under the `opened` lock: the first use asks `is_current` once.
+        if !self.made.load(Ordering::Relaxed) {
+            if !(self.is_current)() {
+                return Err(Unopened::NotCurrent);
+            }
+            self.made.store(true, Ordering::Relaxed);
+        }
+        let handle = self
+            .runtime
+            .open(&self.credentials.store_id, &self.credentials.store_key, false)
+            .map_err(Unopened::Store)?;
         *opened = Some(Arc::clone(&handle));
         Ok(handle)
     }
 
     /// The connection, for calls that need it (an open failure is the call's error).
     fn use_handle(&self) -> AdapterResult<Arc<ConnectionHandle>> {
-        self.handle().map_err(|error| AdapterError::Other(error.to_string()))
+        self.handle().map_err(|unopened| match unopened {
+            Unopened::NotCurrent => other("not_connected"),
+            Unopened::Store(error) => AdapterError::Other(error.to_string()),
+        })
     }
 
     /// The connection when a call already opened it (`this.#adapter?.…` of the lazy adapter).
@@ -396,8 +432,11 @@ impl MessagingAdapter for WhatsAppAdapter {
     async fn identify(&self) -> AdapterResult<ConnectionIdentity> {
         let handle = match self.handle() {
             Ok(handle) => handle,
-            Err(StoreError::Unreadable) => return Err(AdapterError::Connection(ConnectionState::InvalidToken)),
-            Err(error) => return Err(AdapterError::Other(error.to_string())),
+            Err(Unopened::NotCurrent) => return Err(other("not_connected")),
+            Err(Unopened::Store(StoreError::Unreadable)) => {
+                return Err(AdapterError::Connection(ConnectionState::InvalidToken))
+            }
+            Err(Unopened::Store(error)) => return Err(AdapterError::Other(error.to_string())),
         };
         let creds = handle.store.creds();
         let identity = whatsapp_identity(creds.me.as_ref())
