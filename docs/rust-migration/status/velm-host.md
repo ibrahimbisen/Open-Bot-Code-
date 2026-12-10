@@ -179,7 +179,10 @@ Velm clone (`/Users/omerbisen/Developer/velm`).
 - Windows and Linux (VELM-WIN, VA 2026-12-10): `DEFAULT_APP_ORIGINS` now also holds `https://tauri.localhost` (a
   Tauri window with `useHttpsScheme`), and `check_data_dir` also refuses `$XDG_DATA_HOME/Vellum` (the native app's
   Linux folder when that variable is set; `check_data_dir_with`). Windows/Linux clippy of this crate is clean; what
-  only a real run can show, in order, is in `velm-tab.md` "Windows and Linux".
+  only a real run can show, in order, is in `velm-tab.md` "Windows and Linux". Tests with a real velmd
+  (`CODEBOT_VELM_TEST_REQUIRE=1`, `-p codebot-velm-host -p codebot-velm-tools --features codebot-velm-tools/host`,
+  an export of `b4e9c22ad` plus this change): 143 passed, 0 failed; the 2 "ignored" are the doc examples marked
+  `ignore` in `rpc.rs:3` of both crates, not tests.
 - Tried in the app since: the Electron run (`e2e/velm/real-app.ts`, packaged-like `codebot-app://app`) and the Tauri
   run (`e2e/velm/tauri-app.ts`, velm-qa debug shell) start, use and stop velmd through this crate (velm-tab.md).
 - The Velm web client and velmd need the embed commits of the Velm repository (web `embed.js`, velmd sidecar mode).

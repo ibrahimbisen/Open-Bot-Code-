@@ -238,8 +238,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   variable unset, 10/10, the 7 checks skipped, no full screen asked or granted (`.codebot-build/velm-qa/va3`).
 - Done in the Tauri run since (velm-qa shell, "The Velm tab in the Tauri shell" below): the `tauri://localhost`
   origin is not `"null"` and Velm embeds; the shim's `velm:*` events and methods work; PNG and SVG exports reach the
-  shell's save answer through `velm:save-file` (test mode, no real save panel); request 7 (⌘K, ⌘, and the menu's
-  Settings item) passes there (VA 04:39), with keys injected into the page.
+  shell's save answer through `velm:save-file` (test mode, no real save panel); request 7 passes there: ⌘K reaches
+  the page, and since `489d00a5b` the check asserts that ⌘, goes to the app menu (Settings), not to the page (va9).
 - Still open: a real keyboard in either app (the runs inject keys; since 02:48 a real ⌘ key in the Tauri shell
   reaches the app menu before the page, see the ⌘Q note below); a real save panel and a failed save; WebView2.
 
@@ -378,8 +378,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   only, never the menu or the quit monitor. Shown with a probe build and A/B runs (overlays off, no second start,
   no focused text field: all still fail). Request to the shell owners for `test_input.rs`: integration-health.md
   (VA 04:45, 05:16). A patch that routes a ⌘ key as AppKit does (web view, then main menu, then `keyDown:`) is
-  tested on a private build: ⌘Q passes, 24/25, the one failure being "7e ⌘," (the menu takes it first and its
-  handler needs a focused window). That patched run quit with `reason="menu"` (the Quit item), not through the
+  tested on a private build: ⌘Q passes, 24/25 at first, the one failure being "7e ⌘," (the menu takes it first);
+  check 7e now asserts exactly that, 25/25 (va9), and CORE3 applied the patch. That patched run quit with `reason="menu"` (the Quit item), not through the
   `keys.rs` monitor that a real ⌘Q meets first, so it shows the routing, not the shortcut path; delivering the key
   through `NSApp` (monitor path) is not tried. Do not make the check pass by quitting through the menu.
 - Memory (velm-qa shell, debug build, a board of 13 items, median of 3): 492 to 517 MiB with the tab shown
@@ -431,24 +431,43 @@ Windows first (HANDOFF D6), Linux later. Nothing here ran on Windows or Linux: c
   - Tauri: `stage-velm-web.ts` copies it into the renderer's public folder, the shell's Vite build copies that into
     the exe, and `.wasm` is served as `application/wasm` (tauri-utils `mime_type.rs:222`).
   - Electron's Windows release builds the client with `scripts/build-web.sh` in Git Bash. Two Windows breaks there
-    are fixed (Velm `b578528`): a CRLF checkout (new `.gitattributes`), and the target folder path.
+    are fixed by reading, not run on Windows (Velm `b578528`): a CRLF checkout (new `.gitattributes`), and the
+    target folder path. The pages' CSP uses no hashes (`script-src 'self'`), so CRLF in HTML breaks nothing.
 
 **Type-checks** (WIN-LINUX's stub tools, `$OBC/tools/win-linux/fake-tools`, read-only, own target folder): `cargo
 clippy -p codebot-velm-host -p codebot-velm-tools --features codebot-velm-tools/host --all-targets -- -D warnings`
 for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`: clean. In the Velm repo, `cargo +1.97.1 clippy -p velmd -p
 vellum-store -p vellum-link -p vellum-words --all-targets -- -D warnings`, both targets: clean. VB's gnu check builds
-real `.exe` files (Velm `vb.md` 19).
+real `.exe` files (Velm `vb.md` 19). Not covered: the shell's Velm glue (`tauri-shell/src/velm.rs`, the core's
+`configure_velm`, `ExitGate`), because `codebot-tauri-shell` does not compile for Windows yet (`win-linux.md`:
+`crash_note.rs:112`, `icons/icon.ico`); type-checks say nothing about linking with MSVC or about running.
 
-**Filed** (integration-health VA 05:55):
-1. `release.yml` builds no velmd for Windows or macOS.
+**Config merge.** `tauri.release.conf.json` and `tauri.updater.conf.json` set no `csp`, `externalBin`,
+`useHttpsScheme` or browser arguments (read 06:30), so "no CSP" holds in a release too. Tauri merges a platform file
+as a JSON merge patch (tauri-utils 2.11.0 `config/parse.rs:185`, `json_patch::merge`; the CLI's `--config` is
+believed to merge the same way, not read), so an array is replaced, not joined: a `tauri.windows.conf.json`
+(planned in `win-linux.md`) or a later config that sets `bundle.externalBin` drops velmd unless it lists it again.
+
+**Full-screen safety, tested without a window:** `e2e/velm/fullscreen-guard.check.ts` (through heavy.sh: `node
+node_modules/tsx/dist/cli.mjs e2e/velm/fullscreen-guard.check.ts`) checks the `QA_FULLSCREEN=1` gate and runs the
+Electron start hook (`e2e/velm/electron-hook.ts`) against a fake `electron`: without the variable every
+`fullscreen` question gets no, before and after the app sets its handler, and the app's handler never sees it.
+Passes with the variable unset and set.
+
+**Filed** (integration-health VA 05:55, corrected 06:35):
+1. `release.yml` ships no Rust helpers at all, so no core to host velmd and no velmd (Electron).
 2. `rust-shell-package.yml` has no Velm.
 3. A WebView2 LNA plan for after the first run.
 
 **First real Windows run, in order**
+0. **Before it can start:** the shell compiles for Windows (CORE3: `crash_note.rs:112` needs `Win32_System_IO`,
+   `icons/icon.ico`), and is a GUI program (`windows_subsystem = "windows"`, else a console window opens;
+   `win-linux.md` 136). Then clippy `codebot-tauri-shell` for Windows again, which covers the Velm glue.
 1. **Build.**
-   - Velm at `b578528` or later: `scripts/build-web.sh` in Git Bash, then `cargo build --release -p velmd`.
+   - Velm at `b578528` or later: `scripts/build-web.sh` in Git Bash.
    - Here: `bun scripts/stage-velm-web.ts --source <velm>/web/dist --require` and `bun scripts/stage-rust-binaries.ts
-     --velm-dir <velm> --tauri --require`.
+     --build --velm-dir <velm> --tauri --require` (`--build` builds every helper and velmd, release profile; without
+     it `--require` fails on any helper not built yet).
    - Then `cargo tauri build --config tauri.release.conf.json --config tauri.velm.conf.json`, and start with
      `CODEBOT_VELM=1`.
 2. **Start.**
