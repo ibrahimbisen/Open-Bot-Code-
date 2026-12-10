@@ -1,7 +1,7 @@
 void (async () => {
   const w = window.__walk;
   const shots = [];
-  const only = new URLSearchParams(location.search).get("walk");
+  const only = window.__runner.walk ?? new URLSearchParams(location.search).get("walk");
   const wanted = (name) => !only || only.split(",").some((part) => name.startsWith(part));
 
   const button = (text, root) => w.find("button, [role=button], a[href]", text, root);
@@ -87,7 +87,12 @@ void (async () => {
   await w.waitFor(() => window.codebot?.agent?.listAgents, 30_000, "codebot api");
   const agents = await window.codebot.agent.listAgents();
   const first = agents[0]?.name;
-  await w.waitFor(() => first && document.body.textContent.includes(first), 30_000, "first agent");
+  const projectBar = () => w.find("button", "Collapse the project bar");
+  await w.waitFor(
+    () => projectBar() || (first && document.body.textContent.includes(first)),
+    30_000,
+    "first agent or the project bar",
+  );
   await w.settle(1_200);
 
   async function check(name, action) {
@@ -97,7 +102,7 @@ void (async () => {
 
   await check("check-engine-flag", async () => {
     const flag = document.documentElement.dataset.codebotEngine ?? null;
-    const want = w.host === "webkit" ? "webkit" : null;
+    const want = w.webkit ? "webkit" : null;
     if (flag !== want) throw new Error(`data-codebot-engine is ${flag}, expected ${want}`);
   });
 
@@ -144,6 +149,8 @@ void (async () => {
 
   await check("check-file-drag", async () => {
     const tauri = window.__fakeTauri;
+    if (!tauri && w.shell)
+      w.skip("replays Tauri's drag events through the stand-in global; the shell runs check-shell-drop");
     if (!tauri) throw new Error("the fake Tauri global is missing");
     for (const name of ["tauri://drag-enter", "tauri://drag-over", "tauri://drag-leave", "tauri://drag-drop"]) {
       const targets = tauri.targets(name);
@@ -221,11 +228,116 @@ void (async () => {
     }
   });
 
+  const shellDrag = async (args) => {
+    try {
+      return { answer: await window.__TAURI__.core.invoke("shell_test_drag", args) };
+    } catch (error) {
+      return { refused: String(error?.message ?? error) };
+    }
+  };
+  const dragEvents = ["dragenter", "dragover", "dragleave", "drop"];
+
+  if (w.shell) {
+    await check("check-shell-drop", async () => {
+      const paths = window.__runner.dropPaths;
+      if (!Array.isArray(paths) || paths.length !== 2) throw new Error("the harness gave no folder and file to drop");
+      await home();
+      const panel = await w.waitFor(() => w.find(".conversation-panel"), 5_000, "conversation panel");
+      const box = panel.getBoundingClientRect();
+      const x = Math.round(box.left + box.width / 2);
+      const y = Math.round(box.top + box.height / 2);
+      const active = () => panel.classList.contains("conversation-drop-active");
+      const seen = [];
+      const record = (event) =>
+        seen.push({
+          type: event.type,
+          inPanel: panel.contains(event.target),
+          names: [...(event.dataTransfer?.files ?? [])].map((file) => file.name).join(),
+          folders:
+            event.type === "drop"
+              ? [...(event.dataTransfer?.items ?? [])]
+                  .map((item) => String(item.webkitGetAsEntry()?.isDirectory))
+                  .join()
+              : "",
+        });
+      for (const type of dragEvents) window.addEventListener(type, record, true);
+      try {
+        const entered = await shellDrag({ phase: "enter", x, y, paths });
+        if (entered.refused) w.skip(`the shell cannot drag in its test mode: ${entered.refused}`);
+        await w.settle(200);
+        await shellDrag({ phase: "over", x: x + 6, y: y + 6, paths });
+        await w.settle(200);
+        if (!active())
+          throw new Error(`the drop overlay did not show while the files were over the chat: ${JSON.stringify(seen)}`);
+        await shellDrag({ phase: "drop", x: x + 6, y: y + 6, paths });
+        await w.settle(800);
+        const drops = seen.filter((event) => event.type === "drop");
+        const names = paths.map((path) => path.split("/").pop()).join();
+        if (drops.length !== 1 || !drops[0].inPanel || drops[0].names !== names || drops[0].folders !== "true,false")
+          throw new Error(`the drop reached the page as ${JSON.stringify(drops)}`);
+        if (active()) throw new Error("the drop overlay stayed after the drop");
+      } finally {
+        for (const type of dragEvents) window.removeEventListener(type, record, true);
+      }
+    });
+
+    await check("check-shell-page-drag", async () => {
+      await home();
+      const panel = await w.waitFor(() => w.find(".conversation-panel"), 5_000, "conversation panel");
+      const box = panel.getBoundingClientRect();
+      const x = Math.round(box.left + box.width / 2);
+      const y = Math.round(box.top + box.height / 2);
+      const text = "codebot page drag";
+      const seen = [];
+      const take = (event) => {
+        seen.push({
+          type: event.type,
+          types: [...(event.dataTransfer?.types ?? [])].join(),
+          text: event.type === "drop" ? event.dataTransfer?.getData("text/plain") : "",
+        });
+        if (event.type !== "dragleave") event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+      for (const type of dragEvents) window.addEventListener(type, take, true);
+      try {
+        const entered = await shellDrag({ phase: "enter", x, y, text });
+        if (entered.refused) w.skip(`the shell cannot drag in its test mode: ${entered.refused}`);
+        await w.settle(150);
+        await shellDrag({ phase: "over", x: x + 6, y: y + 6, text });
+        await w.settle(150);
+        await shellDrag({ phase: "drop", x: x + 6, y: y + 6, text });
+        await w.settle(400);
+        const kinds = seen.map((event) => event.type);
+        if (!kinds.includes("dragenter") || !kinds.includes("dragover"))
+          throw new Error(`a drag without files did not reach the page: ${JSON.stringify(seen)}`);
+        if (!seen.some((event) => event.type === "dragover" && event.types.split(",").includes("text/plain")))
+          throw new Error(`the page did not see text/plain: ${JSON.stringify(seen)}`);
+        const drop = seen.find((event) => event.type === "drop");
+        if (drop?.text !== text) throw new Error(`the page got the drop as ${JSON.stringify(drop)}`);
+      } finally {
+        for (const type of dragEvents) window.removeEventListener(type, take, true);
+      }
+    });
+  }
+
+  const shellColour = async () => {
+    try {
+      return { colour: await window.__TAURI__.core.invoke("shell_pick_color") };
+    } catch (error) {
+      return { refused: String(error?.message ?? error) };
+    }
+  };
+
   await check("check-eye-dropper", async () => {
     if (typeof window.EyeDropper !== "function") throw new Error("EyeDropper is missing");
-    if (w.host !== "webkit") return;
+    if (!w.webkit) return;
+    if (w.shell) {
+      const answer = await shellColour();
+      if (answer.refused) w.skip(`the shell does not pick colours in its test mode: ${answer.refused}`);
+    }
     const picked = await new window.EyeDropper().open();
     if (picked?.sRGBHex !== "#336699") throw new Error(`the eyedropper answered ${JSON.stringify(picked)}`);
+    if (w.shell) return;
     const asked = window.__fakeTauri.invokes.filter((entry) => entry.cmd === "shell_pick_color");
     if (asked.length !== 1) throw new Error(`the eyedropper asked the shell ${asked.length} times`);
   });
@@ -699,17 +811,88 @@ void (async () => {
     });
   }
 
+  const skipAll = async (names, reason) => {
+    for (const name of names) if (wanted(name)) await w.step(name, async () => w.skip(reason));
+  };
+
+  if (wanted("projects")) {
+    const names = ["projects-home", "projects-create-dialog", "projects-dock"];
+    if (!projectBar())
+      await skipAll(names, "the project shell is off in this bundle (WorkspaceShell.tsx projectShell)");
+    else {
+      await screen("projects-home", async () => closeLayers(), { home: false });
+      await screen(
+        "projects-create-dialog",
+        async () => {
+          await closeLayers();
+          await w.click(await needButton("Create a project"), { wait: 700 });
+          await w.waitFor(() => w.find("[role=dialog]"), 5_000, "project dialog");
+        },
+        { home: false },
+      );
+      await screen(
+        "projects-dock",
+        async () => {
+          if (!w.find("[role=dialog]")) await w.click(await needButton("Create a project"), { wait: 700 });
+          await w.click(await needButton("Select folder"), { wait: 500 });
+          await w.click(await needButton("Create project"), { wait: 1_500 });
+          await w.waitFor(() => w.find(".project-dock-view"), 8_000, "project dock");
+          await w.settle(900);
+        },
+        { home: false },
+      );
+    }
+  }
+
+  if (wanted("people")) {
+    const names = ["people-sidebar", "people-direct-unread", "people-direct-online"];
+    await home();
+    if (!w.find("button", "People")) await skipAll(names, "People is off in this bundle (peopleEnabled)");
+    else {
+      await screen("people-sidebar", async () => {});
+      await screen("people-direct-unread", async () => {
+        await w.click(await needButton(/^Alice Chen\./u), { wait: 900 });
+        await w.waitFor(() => w.find(".direct-message-list"), 5_000, "direct messages");
+      });
+      await screen("people-direct-online", async () => {
+        await w.click(await needButton(/^Maya Singh\./u), { wait: 900 });
+        await w.waitFor(() => w.find(".direct-message-list, .direct-conversation"), 5_000, "direct conversation");
+      });
+    }
+  }
+
+  if (wanted("velm")) {
+    await home();
+    if (!w.find("button", "Velm")) await skipAll(["page-velm"], "no Velm tab in this host (CODEBOT_VELM and velmd)");
+    else
+      await screen("page-velm", async () => {
+        await w.click(await needButton("Velm"), { wait: 900 });
+        const frame = await w.waitFor(() => w.find("iframe.velm-frame"), 15_000, "Velm frame");
+        await w.waitFor(
+          () => frame.contentDocument?.readyState === "complete" && frame.contentDocument.body?.childElementCount > 0,
+          30_000,
+          "Velm page",
+        );
+        await w.settle(2_000);
+      });
+  }
+
   if (wanted("dark")) {
-    await window.__runner.call({ cmd: "appearance", dark: true });
-    await w.settle(800);
-    for (const [name, open] of [
+    const darkScreens = [
       ["dark-chat-home", async () => {}],
       ["dark-model-picker", async () => w.click(await needButton(/^Agent model/u), { wait: 600 })],
       ["dark-page-usage", async () => railPage("Usage")],
-    ]) {
-      await screen(name, open);
+    ];
+    const dark = await window.__runner.call({ cmd: "appearance", dark: true });
+    if (dark?.unsupported) {
+      for (const [name] of darkScreens)
+        if (wanted(name))
+          await w.step(name, async () => w.skip(`no dark appearance in this host: ${dark.unsupported}`));
+    } else {
+      await w.settle(800);
+      for (const [name, open] of darkScreens) await screen(name, open);
+      await window.__runner.call({ cmd: "appearance", dark: false });
     }
-    await window.__runner.call({ cmd: "appearance", dark: false });
   }
 
   await check("check-eye-dropper-button", async () => {
@@ -720,7 +903,11 @@ void (async () => {
     await w.click(appearance, { wait: 700 });
     await w.click(await needButton("Chat color"), { wait: 700 });
     const dropper = await needButton("Pick a color from the screen");
-    if (w.host !== "webkit") return;
+    if (!w.webkit) return;
+    if (w.shell) {
+      const answer = await shellColour();
+      if (answer.refused) w.skip(`the shell does not pick colours in its test mode: ${answer.refused}`);
+    }
     await w.click(dropper, { wait: 600 });
     const hex = await need("input", "Hex color", "hex field", 3_000);
     if (hex.value.replace("#", "").toLowerCase() !== "336699")

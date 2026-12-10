@@ -6,6 +6,7 @@ import { splitProfileList } from "./flags";
 import { NODE_BIN, REPO, TSX_CLI } from "./paths";
 import { manifestPath, planPath, prepareRun, type RunPlan } from "./prepare";
 import { errorText } from "./scenario";
+import { TAURI_SCENARIOS, tauriBaselineFolder } from "./tauri";
 
 const { values } = parseArgs({
   options: {
@@ -19,6 +20,7 @@ const { values } = parseArgs({
     tauri: { type: "boolean", default: false },
     "tauri-mode": { type: "string" },
     "tauri-scenarios": { type: "string" },
+    "tauri-baseline": { type: "string", default: "all" },
   },
 });
 
@@ -27,7 +29,7 @@ const runDir = values["run-dir"];
 const profiles = splitProfileList(values.profiles ?? "");
 if (!runDir || (profiles.length === 0 && !values.shell && !values.tauri))
   throw new Error(
-    "Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell] [--tauri [--tauri-mode m] [--tauri-scenarios a,b]]",
+    "Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell] [--tauri [--tauri-mode m] [--tauri-scenarios a,b] [--tauri-baseline <flag set>|none]]",
   );
 
 if (values.prepare) {
@@ -39,7 +41,8 @@ if (values.prepare) {
     process.exit(3);
   }
 }
-if (profiles.length > 0 && !existsSync(manifestPath(runDir))) {
+const tauriBaseline = values.tauri && values["tauri-baseline"] !== "none" ? values["tauri-baseline"] : null;
+if ((profiles.length > 0 || tauriBaseline) && !existsSync(manifestPath(runDir))) {
   say("no manifest.json in the run folder: nothing to run");
   process.exit(3);
 }
@@ -60,6 +63,26 @@ if (values.shell) {
   if (values.keep) args.push("--keep");
   const check = spawnSync(NODE_BIN, args, { cwd: REPO, stdio: "inherit", timeout: 4 * 60_000 });
   if (check.status !== 0) say(`shell check ended with ${check.status ?? check.signal}`);
+}
+if (values.tauri && tauriBaseline) {
+  const ids = values["tauri-scenarios"] ?? TAURI_SCENARIOS.join(",");
+  const args = [
+    TSX_CLI,
+    join(REPO, "e2e", "harness", "session.ts"),
+    "--run-dir",
+    runDir,
+    "--profile",
+    tauriBaseline,
+    "--only",
+    ids,
+    "--exact",
+    "--out-dir",
+    tauriBaselineFolder(runDir),
+  ];
+  if (values.keep) args.push("--keep");
+  say(`Electron baseline for the Tauri scenarios: flag set ${tauriBaseline}, scenarios ${ids}`);
+  const base = spawnSync(NODE_BIN, args, { cwd: REPO, stdio: "inherit", timeout: 20 * 60_000 });
+  if (base.status !== 0) say(`the Electron baseline session ended with ${base.status ?? base.signal}`);
 }
 if (values.tauri) {
   const args = [TSX_CLI, join(REPO, "e2e", "harness", "tauri-session.ts"), "--run-dir", runDir];

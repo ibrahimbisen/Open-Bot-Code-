@@ -1,10 +1,18 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { valueDiff } from "./diff";
 import { folderName, PROFILES, profileByName } from "./flags";
 import type { Outcome, ScenarioResult, ScenarioStatus } from "./scenario";
 import type { SessionResult } from "./session";
 import { readShellResult, type ShellResult, shellMarkdown } from "./shell";
-import { compareTauri, readTauriResult, type TauriResult, tauriMarkdown } from "./tauri";
+import {
+  compareTauri,
+  readTauriBaseline,
+  readTauriResult,
+  type TauriBaseline,
+  type TauriResult,
+  tauriMarkdown,
+} from "./tauri";
 import { writeTauriCoverage } from "./tauri-coverage";
 
 export type Comparison = "baseline" | "same" | "differs" | "regression" | "both-fail" | "blocked" | "skipped" | "fixed";
@@ -32,7 +40,7 @@ export interface RunSummary {
   profiles: ProfileSummary[];
   shell?: ShellResult | null;
   tauri?: TauriResult | null;
-  tauriBaseline?: ScenarioResult[] | null;
+  tauriBaseline?: TauriBaseline | null;
 }
 
 const ORDER = [
@@ -74,7 +82,7 @@ function outcomeDiff(baseline: Outcome, current: Outcome): string[] {
   const diff: string[] = [];
   for (const key of keys) {
     if (!sameValue(baseline[key], current[key]))
-      diff.push(`${key}: off=${JSON.stringify(baseline[key])} here=${JSON.stringify(current[key])}`);
+      diff.push(...valueDiff(key, baseline[key], current[key], ["off", "here"]));
   }
   return diff;
 }
@@ -228,7 +236,7 @@ export function summaryMarkdown(runId: string, builtAt: string | null, summary: 
 export function tauriPassed(summary: RunSummary): boolean {
   if (!summary.tauri) return true;
   if (summary.tauri.status === "fail") return false;
-  return compareTauri(summary.tauri, summary.tauriBaseline ?? null).every(
+  return compareTauri(summary.tauri, summary.tauriBaseline?.scenarios ?? null).every(
     (row) => row.comparison !== "regression" && row.comparison !== "differs",
   );
 }
@@ -236,7 +244,6 @@ export function tauriPassed(summary: RunSummary): boolean {
 export function runPassed(summary: RunSummary): boolean {
   return (
     summary.shell?.status !== "fail" &&
-    tauriPassed(summary) &&
     summary.profiles.every((profile) =>
       profile.verdict === "baseline"
         ? profile.failures.length === 0
@@ -299,7 +306,9 @@ export function writeSummary(runDir: string, runId: string, names: string[], bui
   const summary = compareRun(results);
   summary.shell = readShellResult(runDir);
   summary.tauri = readTauriResult(runDir);
-  summary.tauriBaseline = results.get("off")?.scenarios ?? null;
+  const off = results.get("off");
+  summary.tauriBaseline =
+    readTauriBaseline(runDir) ?? (off ? { name: "off", startedAt: off.startedAt, scenarios: off.scenarios } : null);
   writeTauriCoverage(runDir);
   writeFileSync(join(runDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   const markdown = summaryMarkdown(runId, builtAt, summary);

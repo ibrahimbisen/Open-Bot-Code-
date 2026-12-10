@@ -1,5 +1,5 @@
 import type { CodeBotDesktopApi } from "@codebot/contracts/ipc";
-import { type Json, type PageLike, until } from "./scenario";
+import { errorText, type Json, NOT_IMPLEMENTED_IN_SHELL, NotReady, type PageLike, until } from "./scenario";
 
 declare global {
   interface Window {
@@ -26,22 +26,27 @@ export interface Conversation {
 }
 
 export async function call<T>(page: PageLike, path: string, ...args: Json[]): Promise<T> {
-  const result = await page.evaluate(
-    async ({ path, argsJson }) => {
-      const input: Json[] = JSON.parse(argsJson);
-      let owner: object = window;
-      let target: unknown = window.codebot;
-      for (const part of path.split(".")) {
-        if (typeof target !== "object" || target === null) throw new Error(`window.codebot has no ${path}.`);
-        owner = target;
-        target = Object.entries(target).find(([key]) => key === part)?.[1];
-      }
-      if (typeof target !== "function") throw new Error(`window.codebot.${path} is not a function.`);
-      const value = await target.apply(owner, input);
-      return JSON.stringify(value === undefined ? null : value);
-    },
-    { path, argsJson: JSON.stringify(args) },
-  );
+  const result = await page
+    .evaluate(
+      async ({ path, argsJson }) => {
+        const input: Json[] = JSON.parse(argsJson);
+        let owner: object = window;
+        let target: unknown = window.codebot;
+        for (const part of path.split(".")) {
+          if (typeof target !== "object" || target === null) throw new Error(`window.codebot has no ${path}.`);
+          owner = target;
+          target = Object.entries(target).find(([key]) => key === part)?.[1];
+        }
+        if (typeof target !== "function") throw new Error(`window.codebot.${path} is not a function.`);
+        const value = await target.apply(owner, input);
+        return JSON.stringify(value === undefined ? null : value);
+      },
+      { path, argsJson: JSON.stringify(args) },
+    )
+    .catch((error: unknown) => {
+      const missing = NOT_IMPLEMENTED_IN_SHELL.exec(errorText(error));
+      throw missing?.[1] ? new NotReady(missing[1]) : error;
+    });
   return JSON.parse(result);
 }
 

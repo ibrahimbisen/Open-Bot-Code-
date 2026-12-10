@@ -26,6 +26,7 @@ import {
 } from "../harness/scenario";
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
 import { LATER_TITLE, PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
+import { PORT_SCENARIOS } from "./ports";
 import { PROVIDER_RESTART_SCENARIOS, PROVIDER_SCENARIOS } from "./providers";
 
 export const FAKE_MODEL = "gpt-5.5";
@@ -786,6 +787,7 @@ export const SCENARIOS: Scenario[] = [
   boot,
   agent,
   explorer,
+  ...PORT_SCENARIOS,
   skills,
   turn,
   tools,

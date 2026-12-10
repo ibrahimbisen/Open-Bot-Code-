@@ -14,7 +14,7 @@ export function toJson<T>(value: T): Json {
 
 export type ScenarioStatus = "pass" | "fail" | "skip" | "blocked";
 export type ScenarioPhase = "first" | "restart" | "crash";
-export type Outcome = Record<string, string | number | boolean | null | string[]>;
+export type Outcome = Record<string, Json>;
 
 export interface ScenarioResult {
   id: string;
@@ -75,6 +75,14 @@ export class Blocked extends Error {
 }
 
 export class Skipped extends Error {}
+
+export const NOT_IMPLEMENTED_IN_SHELL = /channel not implemented in the Rust shell: ([^\s'"]+)/u;
+
+export class NotReady extends Blocked {
+  constructor(readonly channel: string) {
+    super(`The Tauri shell does not answer ${channel} yet.`, { notReady: [channel] });
+  }
+}
 
 export async function until<T>(
   label: string,

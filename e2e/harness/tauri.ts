@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { notReadyChannel, PORT_SCENARIO_IDS } from "../scenarios/ports";
+import { valueDiff } from "./diff";
 import type { Outcome, ScenarioResult } from "./scenario";
 import type { PageHello } from "./step-server";
 
 export const TAURI_OWNER = "CORE3 (Tauri shell)";
-export const TAURI_SCENARIOS = ["explorer"];
+export const TAURI_SCENARIOS = ["explorer", ...PORT_SCENARIO_IDS];
 
 export interface TauriIpcChannel {
   channel: string;
@@ -57,18 +59,39 @@ export interface TauriResult {
   error: string | null;
 }
 
-export type TauriComparison = "same" | "differs" | "regression" | "both-fail" | "no-baseline" | "skipped";
+export type TauriComparison = "same" | "differs" | "not-ready" | "regression" | "both-fail" | "no-baseline" | "skipped";
 
 export interface TauriRow {
   id: string;
   status: ScenarioResult["status"];
   comparison: TauriComparison;
   diff: string[];
+  notReady: string[];
+  ready: string;
   ms: number;
+}
+
+export interface TauriBaseline {
+  name: string;
+  startedAt: string | null;
+  scenarios: ScenarioResult[];
 }
 
 export function tauriFolder(runDir: string): string {
   return join(runDir, "tauri");
+}
+
+export function tauriBaselineFolder(runDir: string): string {
+  return join(tauriFolder(runDir), "electron-base");
+}
+
+export function readTauriBaseline(runDir: string): TauriBaseline | null {
+  const path = join(tauriBaselineFolder(runDir), "result.json");
+  if (!existsSync(path)) return null;
+  const parsed: { profile?: { name?: string }; startedAt?: string; scenarios?: ScenarioResult[] } = JSON.parse(
+    readFileSync(path, "utf8"),
+  );
+  return { name: parsed.profile?.name ?? "?", startedAt: parsed.startedAt ?? null, scenarios: parsed.scenarios ?? [] };
 }
 
 export function readTauriResult(runDir: string): TauriResult | null {
@@ -149,37 +172,54 @@ function webDataMarkdown(data: TauriWebData): string {
   return `Web data: profile ${data.profile ?? "not logged"}; store seen during the run: ${seen}; removed at the quit: ${data.removed ? "yes" : "no"}; store left afterwards: ${left}${data.problem ? `; ${data.problem}` : ""}.`;
 }
 
-function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+function notReadyOf(entry: ScenarioResult): string[] {
+  const fromOutcome = Object.values(entry.outcome)
+    .map(notReadyChannel)
+    .filter((channel): channel is string => channel !== null);
+  const listed = entry.evidence?.notReady;
+  const fromEvidence = Array.isArray(listed)
+    ? listed.filter((channel): channel is string => typeof channel === "string")
+    : [];
+  return [...new Set([...fromOutcome, ...fromEvidence])].sort();
 }
 
 function outcomeDiff(baseline: Outcome, current: Outcome): string[] {
   const keys = [...new Set([...Object.keys(baseline), ...Object.keys(current)])].sort();
   return keys
-    .filter((key) => !sameValue(baseline[key], current[key]))
-    .map(
-      (key) =>
-        `${key}: Electron=${JSON.stringify(baseline[key] ?? null)} Tauri=${JSON.stringify(current[key] ?? null)}`,
-    );
+    .filter((key) => notReadyChannel(current[key]) === null)
+    .flatMap((key) => valueDiff(key, baseline[key], current[key], ["Electron", "Tauri"]));
 }
 
 export function compareTauri(result: TauriResult, baseline: ScenarioResult[] | null): TauriRow[] {
   return result.scenarios.map((entry) => {
     const base = baseline?.find((row) => row.id === entry.id) ?? null;
-    const row: TauriRow = { id: entry.id, status: entry.status, comparison: "no-baseline", diff: [], ms: entry.ms };
-    if (entry.status === "skip" || entry.status === "blocked") row.comparison = "skipped";
+    const notReady = notReadyOf(entry);
+    const keys = Object.keys(entry.outcome);
+    const ready = keys.filter((key) => notReadyChannel(entry.outcome[key]) === null).length;
+    const row: TauriRow = {
+      id: entry.id,
+      status: entry.status,
+      comparison: "no-baseline",
+      diff: [],
+      notReady,
+      ready: keys.length > 0 ? `${ready}/${keys.length}` : "",
+      ms: entry.ms,
+    };
+    if (entry.status === "skip") row.comparison = "skipped";
+    else if (entry.status === "blocked") row.comparison = notReady.length > 0 ? "not-ready" : "skipped";
     else if (!base) row.comparison = "no-baseline";
     else if (entry.status === "fail") row.comparison = base.status === "fail" ? "both-fail" : "regression";
+    else if (base.status !== "pass") row.comparison = "no-baseline";
     else {
       row.diff = outcomeDiff(base.outcome, entry.outcome);
-      row.comparison = row.diff.length === 0 ? "same" : "differs";
+      row.comparison = row.diff.length > 0 ? "differs" : notReady.length > 0 ? "not-ready" : "same";
     }
     return row;
   });
 }
 
-export function tauriMarkdown(result: TauriResult, baseline: ScenarioResult[] | null): string[] {
-  const rows = compareTauri(result, baseline);
+export function tauriMarkdown(result: TauriResult, baseline: TauriBaseline | null): string[] {
+  const rows = compareTauri(result, baseline?.scenarios ?? null);
   const lines = [
     "",
     "## Scenarios on the Tauri shell",
@@ -197,12 +237,25 @@ export function tauriMarkdown(result: TauriResult, baseline: ScenarioResult[] | 
     ...(result.webData ? [webDataMarkdown(result.webData)] : []),
     ...(result.ipc ? ipcMarkdown(result.ipc) : []),
     "",
-    "| scenario | Tauri | vs Electron flags off | ms |",
-    "|---|---|---|---|",
+    baseline
+      ? `Baseline: the same scenarios in the Electron app, flag set \`${baseline.name}\`${baseline.startedAt ? ` (started ${baseline.startedAt})` : ""}.`
+      : "Baseline: none.",
+    "",
+    "| scenario | Tauri | vs Electron | steps answered | not ready | ms |",
+    "|---|---|---|---|---|---|",
   ];
   for (const row of rows) {
-    const detail = row.diff.length > 0 ? ` (${row.diff.slice(0, 4).join("; ")})` : "";
-    lines.push(`| ${row.id} | ${row.status} | ${row.comparison}${detail} | ${row.ms} |`);
+    const missing = row.notReady.length > 0 ? row.notReady.map((channel) => `\`${channel}\``).join(", ") : "";
+    const count = row.diff.length > 0 ? ` (${row.diff.length})` : "";
+    lines.push(`| ${row.id} | ${row.status} | ${row.comparison}${count} | ${row.ready} | ${missing} | ${row.ms} |`);
+  }
+  const differing = rows.filter((row) => row.diff.length > 0);
+  if (differing.length > 0) {
+    lines.push("", "Differences (Electron, then Tauri; paths in the normalized outcome):");
+    for (const row of differing) {
+      for (const line of row.diff.slice(0, 12)) lines.push(`- ${row.id}: ${line}`);
+      if (row.diff.length > 12) lines.push(`- ${row.id}: ${row.diff.length - 12} more`);
+    }
   }
   const failed = result.scenarios.filter((entry) => entry.detail);
   if (failed.length > 0) {

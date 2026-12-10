@@ -9,15 +9,19 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { ensureElectron } from "../harness/electron-dist";
 import { CACHE, E2E_OUT, HEAVY_LOCK, NODE_BIN, REPO } from "../harness/paths";
+import { SHELL_BINARY } from "../harness/shell";
 import { compareScreen, type ScreenComparison } from "./compare";
 import { type CssItemResult, collectCss, compareCss, cssFilesUnder, cssSupportDriver } from "./css-audit";
+import { runShellHost } from "./shell-host";
 
 const HERE = import.meta.dirname;
-const CHECKS = ["source", "css", "api", "media", "walk"] as const;
+const CHECKS = ["source", "css", "api", "media", "walk", "shell"] as const;
+const DEFAULT_CHECKS = ["source", "css", "api", "media", "walk"];
 type Check = (typeof CHECKS)[number];
 type Host = "webkit" | "chromium";
 
@@ -43,8 +47,12 @@ const { values } = parseArgs({
   options: {
     dist: { type: "string" },
     build: { type: "boolean", default: false },
-    checks: { type: "string", default: CHECKS.join(",") },
+    checks: { type: "string", default: DEFAULT_CHECKS.join(",") },
     walk: { type: "string" },
+    variant: { type: "string" },
+    shell: { type: "string", default: SHELL_BINARY },
+    "shell-mode": { type: "string", default: "mock" },
+    "shell-velm": { type: "boolean", default: false },
     "run-id": { type: "string" },
     timeout: { type: "string", default: "900" },
   },
@@ -52,7 +60,15 @@ const { values } = parseArgs({
 
 const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
 const runDir = join(E2E_OUT, "webkit", runId);
-const dist = values.dist ? join(process.cwd(), values.dist) : join(E2E_OUT, "webkit", "web-dist");
+const SHELL_DIST = join(REPO, "crates", "tauri-shell", "web", "dist");
+const variant = (values.variant ?? "")
+  .split(",")
+  .map((part) => part.trim())
+  .filter(Boolean)
+  .sort();
+const dist = values.dist
+  ? join(process.cwd(), values.dist)
+  : join(E2E_OUT, "webkit", variant.length > 0 ? `web-${variant.join("-")}` : "web-dist");
 const isCheck = (name: string): name is Check => CHECKS.some((check) => check === name);
 const checks = new Set<Check>();
 for (const name of values.checks.split(",").map((part) => part.trim())) {
@@ -100,19 +116,17 @@ function ensureDist(): void {
   if (!values.build && existsSync(join(dist, "index.html"))) return;
   say(`building the Tauri web bundle into ${relative(REPO, dist)} (one heavy-lock call; waits for the lock)`);
   const vite = join(REPO, "node_modules", "vite", "bin", "vite.js");
-  const config = join(REPO, "crates", "tauri-shell", "web", "vite.config.ts");
-  const code = run(HEAVY_LOCK, [
-    NODE_BIN,
-    vite,
-    "build",
-    "--config",
-    config,
-    "--outDir",
-    dist,
-    "--emptyOutDir",
-    "--logLevel",
-    "warn",
-  ]);
+  const config =
+    variant.length > 0
+      ? join(HERE, "vite.variant.config.ts")
+      : join(REPO, "crates", "tauri-shell", "web", "vite.config.ts");
+  const env = { ...process.env, CODEBOT_WEBKIT_VARIANT: variant.join(",") };
+  const code = run(
+    HEAVY_LOCK,
+    [NODE_BIN, vite, "build", "--config", config, "--outDir", dist, "--emptyOutDir", "--logLevel", "warn"],
+    undefined,
+    env,
+  );
   if (code !== 0 || !existsSync(join(dist, "index.html"))) throw new Error(`vite build failed (${code})`);
 }
 
@@ -341,71 +355,151 @@ function mediaCheck(): void {
 interface StepRecord {
   name: string;
   ok: boolean;
+  skipped?: string;
   error: string | null;
   newErrors: Array<{ kind: string; text: string }>;
 }
 
 const BENIGN_ERRORS = [/^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/u];
 
-function walkCheck(): void {
-  const page = `index.html?mode=mock${values.walk ? `&walk=${encodeURIComponent(values.walk)}` : ""}`;
-  const drivers = [join(HERE, "walk-lib.js"), join(HERE, "walk-screens.js")];
-  const dirs = bothHosts("walk", "walk", dist, page, drivers, Number(values.timeout), [join(HERE, "fake-tauri.js")]);
-  const steps = (host: Host) => readJson<{ results: StepRecord[] }>(join(dirs[host], "steps.json"))?.results ?? [];
-  const chromium = new Map(steps("chromium").map((step) => [step.name, step]));
-  const webkitSteps = steps("webkit");
-  if (webkitSteps.length === 0) fail("walk", "WebKit ran no steps");
-  for (const step of webkitSteps) {
+function walkPage(mode: string): string {
+  return `index.html?mode=${mode}${values.walk ? `&walk=${encodeURIComponent(values.walk)}` : ""}`;
+}
+
+const WALK_DRIVERS = [join(HERE, "walk-lib.js"), join(HERE, "walk-screens.js")];
+
+function judgeWalk(check: Check, label: string, chromiumDir: string, otherDir: string, compareDir: string): void {
+  const steps = (dir: string) => readJson<{ results: StepRecord[] }>(join(dir, "steps.json"))?.results ?? [];
+  const chromium = new Map(steps(chromiumDir).map((step) => [step.name, step]));
+  const otherSteps = steps(otherDir);
+  if (otherSteps.length === 0) fail(check, `${label} ran no steps`);
+  for (const step of otherSteps) {
     const twin = chromium.get(step.name);
+    if (step.skipped) note(check, `${step.name}: skipped in ${label}: ${step.skipped}`);
     if (twin && !twin.ok && step.name.startsWith("check-"))
-      fail("walk", `${step.name}: fails in Chromium: ${twin.error?.split("\n")[0]}`);
-    if (!step.ok && step.name.startsWith("check-")) fail("walk", `${step.name}: ${step.error?.split("\n")[0]}`);
-    else if (!step.ok && twin?.ok) fail("walk", `${step.name}: fails in WebKit only: ${step.error?.split("\n")[0]}`);
-    else if (!step.ok) note("walk", `${step.name}: fails in both hosts: ${step.error?.split("\n")[0]}`);
+      fail(check, `${step.name}: fails in Chromium: ${twin.error?.split("\n")[0]}`);
+    if (!step.ok && step.name.startsWith("check-")) fail(check, `${step.name}: ${step.error?.split("\n")[0]}`);
+    else if (!step.ok && twin?.ok) fail(check, `${step.name}: fails in ${label} only: ${step.error?.split("\n")[0]}`);
+    else if (!step.ok) note(check, `${step.name}: fails in both hosts: ${step.error?.split("\n")[0]}`);
     const known = new Set((twin?.newErrors ?? []).map((error) => error.text));
     for (const error of step.newErrors) {
       if (known.has(error.text) || BENIGN_ERRORS.some((pattern) => pattern.test(error.text))) continue;
       if (expected.walk.ignoreErrors.some((entry) => new RegExp(entry.match, "u").test(error.text))) continue;
-      fail("walk", `${step.name}: WebKit page error ${error.kind}: ${error.text.slice(0, 200)}`);
+      fail(check, `${step.name}: ${label} page error ${error.kind}: ${error.text.slice(0, 200)}`);
     }
   }
-  const compareDir = join(runDir, "walk", "compare");
   mkdirSync(compareDir, { recursive: true });
-  const screens = readdirSync(dirs.webkit)
+  const screens = readdirSync(otherDir)
     .filter((file) => file.endsWith(".png") && !file.includes(".failed"))
     .map((file) => file.slice(0, -4));
   const comparisons: ScreenComparison[] = [];
   const ignored = (text: string) => expected.walk.ignoreLayout.some((entry) => text.includes(entry.match));
   for (const screen of screens) {
-    if (!existsSync(join(dirs.chromium, `${screen}.png`))) {
-      note("walk", `${screen}: no Chromium twin`);
+    if (!existsSync(join(chromiumDir, `${screen}.png`))) {
+      note(check, `${screen}: no Chromium twin`);
       continue;
     }
-    const comparison = compareScreen(dirs.chromium, dirs.webkit, screen, compareDir);
+    const comparison = compareScreen(chromiumDir, otherDir, screen, compareDir);
     comparisons.push(comparison);
     const limit = expected.walk.screens[screen]?.maxPixelShare ?? expected.walk.maxPixelShare;
-    if (comparison.sizeMismatch) fail("walk", `${screen}: screenshot sizes differ (${comparison.sizeMismatch})`);
+    if (comparison.sizeMismatch) fail(check, `${screen}: screenshot sizes differ (${comparison.sizeMismatch})`);
     if (comparison.pixelShare > limit)
       fail(
-        "walk",
+        check,
         `${screen}: ${(comparison.pixelShare * 100).toFixed(2)}% of pixels differ (limit ${(limit * 100).toFixed(2)}%)`,
       );
     const missing = comparison.interactiveOnlyChromium.filter((name) => !ignored(name));
-    if (missing.length > 0) fail("walk", `${screen}: controls only Chromium shows: ${missing.slice(0, 6).join("; ")}`);
+    if (missing.length > 0) fail(check, `${screen}: controls only Chromium shows: ${missing.slice(0, 6).join("; ")}`);
     if (comparison.relabelled.length > 0)
       note(
-        "walk",
+        check,
         `${screen}: ${comparison.relabelled.length} controls named differently (first: ${comparison.relabelled[0]})`,
       );
     const moved = comparison.moved.filter((item) => !ignored(`${item.path} ${item.text}`) && item.delta > 8);
     if (moved.length > 0)
       note(
-        "walk",
+        check,
         `${screen}: ${moved.length} elements moved more than 8 px (first: ${moved[0]?.path} ${moved[0]?.chromium} -> ${moved[0]?.webkit})`,
       );
   }
   writeFileSync(join(compareDir, "comparison.json"), `${JSON.stringify(comparisons, null, 2)}\n`);
-  say(`walk: ${webkitSteps.length} steps, ${comparisons.length} screens compared`);
+  say(`${check}: ${otherSteps.length} steps, ${comparisons.length} screens compared`);
+}
+
+function walkCheck(): void {
+  const dirs = bothHosts("walk", "walk", dist, walkPage("mock"), WALK_DRIVERS, Number(values.timeout), [
+    join(HERE, "fake-tauri.js"),
+  ]);
+  judgeWalk("walk", "WebKit", dirs.chromium, dirs.webkit, join(runDir, "walk", "compare"));
+}
+
+const VELMD = join(homedir(), "Developer", ".cargo-target-velm", "debug", "velmd");
+const NOT_IMPLEMENTED = /channel not implemented in the Rust shell: ([\w:.-]+)/u;
+
+function judgeAppPage(dir: string): void {
+  const steps = readJson<{ results: StepRecord[] }>(join(dir, "steps.json"))?.results ?? [];
+  if (steps.length === 0) fail("shell", "the app page ran no steps");
+  const missing = new Set<string>();
+  for (const step of steps) {
+    if (step.skipped) note("shell", `${step.name}: skipped: ${step.skipped}`);
+    if (!step.ok) fail("shell", `${step.name}: ${step.error?.split("\n")[0]}`);
+    for (const error of step.newErrors) {
+      if (BENIGN_ERRORS.some((pattern) => pattern.test(error.text))) continue;
+      const channel = NOT_IMPLEMENTED.exec(error.text)?.[1];
+      if (channel) missing.add(channel);
+      else note("shell", `${step.name}: page error ${error.kind}: ${error.text.slice(0, 240)}`);
+    }
+  }
+  if (missing.size > 0) note("shell", `page errors from channels not implemented yet: ${[...missing].join(", ")}`);
+  say(`shell: app page, ${steps.length} steps`);
+}
+
+async function shellCheck(): Promise<void> {
+  const mode = values["shell-mode"];
+  const app = mode === "app";
+  const velmd = values["shell-velm"] ? VELMD : null;
+  if (velmd && !existsSync(velmd)) fail("shell", `no velmd at ${velmd}`);
+  const out = join(runDir, "shell", "tauri");
+  const shell = await runShellHost({
+    binary: values.shell,
+    pageDist: SHELL_DIST,
+    mode,
+    out,
+    drivers: app ? [join(HERE, "walk-lib.js"), join(HERE, "walk-app.js")] : WALK_DRIVERS,
+    walk: values.walk ?? null,
+    timeout: Number(values.timeout),
+    ...(velmd && existsSync(velmd) ? { velmd } : {}),
+  });
+  say(
+    `shell: ${shell.status}${shell.error ? ` (${shell.error})` : ""}; page built ${shell.pageBuiltAt}, shell built ${shell.binaryBuiltAt}`,
+  );
+  if (shell.status === "blocked" || shell.status === "missing") {
+    note("shell", `not run: ${shell.error}`);
+    return;
+  }
+  if (shell.pageBuiltAt && shell.binaryBuiltAt && shell.pageBuiltAt > shell.binaryBuiltAt)
+    note("shell", "the page bundle is newer than the shell, which embeds the page it was built with");
+  if (shell.status !== "pass") fail("shell", shell.error ?? "the shell run failed");
+  const refused = (shell.ipc ?? []).filter((row) => row.notImplemented > 0).map((row) => row.channel);
+  const failed = (shell.ipc ?? []).filter((row) => row.failed > 0);
+  if (refused.length > 0) note("shell", `channels the shell does not implement yet: ${refused.join(", ")}`);
+  for (const row of failed) note("shell", `channel ${row.channel} failed ${row.failed} time(s): ${row.message ?? ""}`);
+  if (shell.egressBlocked.length > 0) note("shell", `blocked network hosts: ${shell.egressBlocked.join(", ")}`);
+  if (app) {
+    judgeAppPage(out);
+    return;
+  }
+  const chromiumDir = join(runDir, "shell", "chromium");
+  const code = runHost("chromium", {
+    root: SHELL_DIST,
+    page: walkPage(mode),
+    drivers: WALK_DRIVERS,
+    inits: [join(HERE, "fake-tauri.js")],
+    out: chromiumDir,
+    timeout: Number(values.timeout),
+  });
+  if (code !== 0) note("shell", `chromium host exited with ${code}`);
+  judgeWalk("shell", "the shell", chromiumDir, out, join(runDir, "shell", "compare"));
 }
 
 function writeSummary(): boolean {
@@ -413,7 +507,9 @@ function writeSummary(): boolean {
   const lines = [
     `# WebKit compatibility run ${runId}`,
     "",
-    `Bundle: ${relative(REPO, dist) || dist}`,
+    checks.has("shell") && checks.size === 1
+      ? `Bundle: ${relative(REPO, SHELL_DIST)} (the one the shell embeds), shell ${relative(REPO, values.shell) || values.shell}, page mode ${values["shell-mode"]}`
+      : `Bundle: ${relative(REPO, dist) || dist}${variant.length > 0 ? ` (variant: ${variant.join(", ")})` : ""}`,
     `Checks: ${[...checks].join(", ")}`,
     `Result: ${failed.length === 0 ? "pass" : `${failed.length} failures`}`,
     "",
@@ -443,17 +539,18 @@ say(`run ${runId} -> ${relative(REPO, runDir)}`);
 webkitRunner = ensureWebKitRunner();
 electron = await ensureElectron();
 if (checks.has("walk") || checks.has("css")) ensureDist();
-const steps: Record<Check, () => void> = {
+const steps: Record<Check, () => void | Promise<void>> = {
   source: sourceCheck,
   css: cssCheck,
   api: apiCheck,
   media: mediaCheck,
   walk: walkCheck,
+  shell: shellCheck,
 };
 for (const check of CHECKS) {
   if (!checks.has(check)) continue;
   try {
-    steps[check]();
+    await steps[check]();
   } catch (error) {
     fail(check, `crashed: ${String(error instanceof Error ? error.stack : error)}`);
   }

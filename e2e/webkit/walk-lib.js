@@ -206,8 +206,11 @@
     try {
       await action();
     } catch (error) {
-      record.ok = false;
-      record.error = `${String(error?.message ?? error)}\n${String(error?.stack ?? "")}`.slice(0, 1500);
+      if (error?.skipped === true) record.skipped = String(error.message);
+      else {
+        record.ok = false;
+        record.error = `${String(error?.message ?? error)}\n${String(error?.stack ?? "")}`.slice(0, 1500);
+      }
     }
     record.ms = Math.round(performance.now() - started);
     record.newErrors = errors()
@@ -216,7 +219,7 @@
     results.push(record);
     await runner.call({
       cmd: "log",
-      text: `step ${name}: ${record.ok ? "ok" : `FAILED ${record.error}`} (${record.ms} ms, ${record.newErrors.length} errors)`,
+      text: `step ${name}: ${record.skipped ? `skipped: ${record.skipped}` : record.ok ? "ok" : `FAILED ${record.error}`} (${record.ms} ms, ${record.newErrors.length} errors)`,
     });
     return record;
   };
@@ -263,5 +266,10 @@
     done,
     results,
     host: runner.host,
+    webkit: runner.host !== "chromium",
+    shell: runner.host === "tauri",
+    skip: (reason) => {
+      throw Object.assign(new Error(reason), { skipped: true });
+    },
   };
 })();

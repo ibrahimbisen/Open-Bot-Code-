@@ -30,8 +30,12 @@ const { values } = parseArgs({
     "tauri-only": { type: "boolean", default: false },
     "tauri-mode": { type: "string" },
     "tauri-scenarios": { type: "string" },
+    "tauri-baseline": { type: "string", default: "all" },
   },
 });
+
+const tauriBaseline = values["tauri-baseline"];
+if (tauriBaseline !== "none") profileByName(tauriBaseline);
 
 function tauriArgs(): string[] {
   if (values["no-tauri"]) return [];
@@ -43,7 +47,7 @@ function tauriArgs(): string[] {
         .filter(Boolean)
     : TAURI_SCENARIOS.filter((id) => only === null || only.has(id));
   if (ids.length === 0) return [];
-  const args = ["--tauri", "--tauri-scenarios", ids.join(",")];
+  const args = ["--tauri", "--tauri-scenarios", ids.join(","), "--tauri-baseline", tauriBaseline];
   if (values["tauri-mode"]) args.push("--tauri-mode", values["tauri-mode"]);
   return args;
 }
@@ -73,6 +77,17 @@ if (values["tauri-only"]) {
   const extra = tauriArgs();
   if (extra.length === 0) throw new Error("No Tauri scenario chosen (--tauri-scenarios, --only).");
   const args = [NODE_BIN, TSX_CLI, join(REPO, "e2e", "harness", "batch.ts"), "--run-dir", runDir, ...extra];
+  if (tauriBaseline !== "none") {
+    const plan: RunPlan = {
+      runId,
+      electron: await ensureElectron(),
+      profiles: [tauriBaseline],
+      buildRust: values["build-rust"] && !values["no-build-rust"],
+      buildApp: !values["no-build-app"],
+    };
+    writeFileSync(planPath(runDir), `${JSON.stringify(plan, null, 2)}\n`);
+    args.push("--prepare");
+  }
   if (values.keep) args.push("--keep");
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
   const summary = writeSummary(runDir, runId, profileNamesIn(runDir), builtAtOf(runDir));

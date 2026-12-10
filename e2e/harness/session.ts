@@ -62,6 +62,8 @@ const { values } = parseArgs({
     "run-dir": { type: "string" },
     profile: { type: "string" },
     only: { type: "string" },
+    exact: { type: "boolean", default: false },
+    "out-dir": { type: "string" },
     keep: { type: "boolean", default: false },
   },
 });
@@ -69,11 +71,14 @@ const { values } = parseArgs({
 const runDir = values["run-dir"];
 const profileName = values.profile;
 if (!runDir || !profileName)
-  throw new Error("Usage: session.ts --run-dir <dir> --profile <name> [--only a,b] [--keep]");
+  throw new Error(
+    "Usage: session.ts --run-dir <dir> --profile <name> [--only a,b [--exact]] [--out-dir <dir>] [--keep]",
+  );
 const manifest: RunManifest = JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8"));
 const profile = profileByName(profileName);
-const only = values.only ? new Set(["boot", "agent", ...values.only.split(",").map((id) => id.trim())]) : null;
-const outDir = join(runDir, "profiles", folderName(profile.name));
+const chosenIds = values.only ? values.only.split(",").map((id) => id.trim()) : null;
+const only = chosenIds ? new Set(values.exact ? chosenIds : ["boot", "agent", ...chosenIds]) : null;
+const outDir = values["out-dir"] ?? join(runDir, "profiles", folderName(profile.name));
 await mkdir(outDir, { recursive: true });
 
 const log = (message: string) => process.stdout.write(`[${profile.name}] ${message}\n`);
