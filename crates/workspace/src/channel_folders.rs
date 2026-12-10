@@ -19,10 +19,16 @@ pub const MEMBER_FOLDERS_SQL: &str = "SELECT json_extract(channel_json, '$.folde
 /// `CHANNEL_FOLDER_LIMIT` of packages/contracts/src/ipc-channel-folders.ts.
 pub const CHANNEL_FOLDER_LIMIT: usize = 8;
 
+/// The JSON of a column, read like `JSON.parse`: the app stores `JSON.stringify` text, which keeps a lone UTF-16
+/// surrogate (possible in a Windows path) as an escape that serde_json refuses; it becomes U+FFFD here.
+fn parse_json(text: &str) -> Option<Value> {
+    codebot_bridge::line_json::parse_value(text.as_bytes()).ok()
+}
+
 /// `storedFolders`: a JSON array of at most 8 paths, each 1 to 4096 UTF-16 units long; anything else counts as none.
 fn stored_folders(value: &SqlValue) -> Option<Vec<String>> {
     let SqlValue::Text(text) = value else { return None };
-    let Ok(Value::Array(items)) = serde_json::from_str::<Value>(text) else { return None };
+    let Some(Value::Array(items)) = parse_json(text) else { return None };
     if items.len() > CHANNEL_FOLDER_LIMIT {
         return None;
     }
@@ -38,8 +44,8 @@ fn stored_folders(value: &SqlValue) -> Option<Vec<String>> {
 /// `storedMemberAgentIds`: the string `agentId` of every member object.
 fn stored_member_ids(value: &SqlValue) -> Vec<String> {
     let SqlValue::Text(text) = value else { return Vec::new() };
-    match serde_json::from_str::<Value>(text) {
-        Ok(Value::Array(members)) => members.iter().filter_map(|member| member.as_object()?.get("agentId")?.as_str().map(str::to_owned)).collect(),
+    match parse_json(text) {
+        Some(Value::Array(members)) => members.iter().filter_map(|member| member.as_object()?.get("agentId")?.as_str().map(str::to_owned)).collect(),
         _ => Vec::new(),
     }
 }
@@ -103,6 +109,8 @@ mod tests {
         let long = "\u{1f600}".repeat(2048);
         assert!(stored_folders(&text(&serde_json::to_string(&vec![long.clone()]).unwrap())).is_some());
         assert!(stored_folders(&text(&serde_json::to_string(&vec![format!("{long}a")]).unwrap())).is_none());
+        // `JSON.stringify` of a path with a lone surrogate: JS keeps the channel, so it is kept here too.
+        assert_eq!(stored_folders(&text(r#"["/ok","/bad\ud800"]"#)), Some(vec!["/ok".to_owned(), "/bad\u{fffd}".to_owned()]));
         assert_eq!(stored_member_ids(&text(r#"[{"agentId":"a"},{"agentId":2},"b",null,[{"agentId":"c"}],{"agentId":"d"}]"#)), ["a", "d"]);
         assert!(stored_member_ids(&text(r#"{"agentId":"a"}"#)).is_empty());
         assert!(archived(&SqlValue::Integer(1)) && archived(&SqlValue::Real(1.0)));

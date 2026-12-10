@@ -108,6 +108,18 @@
       }
     },
     {
+      "name": "a path with a lone surrogate keeps its channel",
+      "rows": [
+        "{\"id\":\"c1\",\"folders\":[\"/ok\",\"/bad\\ud800\"],\"members\":[{\"agentId\":\"a1\",\"joinedAt\":\"2026-01-01T00:00:00.000Z\"}]}"
+      ],
+      "folders": {
+        "a1": [
+          "/ok",
+          "/bad\ud800"
+        ]
+      }
+    },
+    {
       "name": "paths are kept as written",
       "rows": [
         "{\"id\":\"c1\",\"folders\":[\"relative/path\",\"/trailing/\",\"C:\\\\Users\\\\Ann\\\\Work\",\"/café/naïve\"],\"members\":[{\"agentId\":\"a1\",\"joinedAt\":\"2026-01-01T00:00:00.000Z\"}]}"

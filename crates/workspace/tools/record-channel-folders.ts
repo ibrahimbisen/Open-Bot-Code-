@@ -81,6 +81,12 @@ const cases: Case[] = [
     agents: ["a1"],
   },
   {
+    // `JSON.stringify` stores the lone surrogate as an escape; JS reads it back, so the channel counts.
+    name: "a path with a lone surrogate keeps its channel",
+    channels: [{ id: "c1", folders: ["/ok", "/bad\ud800"], members: [member("a1")] }],
+    agents: ["a1"],
+  },
+  {
     name: "paths are kept as written",
     channels: [
       {

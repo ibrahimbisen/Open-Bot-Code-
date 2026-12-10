@@ -11,9 +11,11 @@ const TABLE: &str = "CREATE TABLE projection_channels (channel_id TEXT PRIMARY K
 #[test]
 fn recorded_channel_folders_replay() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/channel-folders.json");
-    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // Read like `JSON.parse`: the lone surrogate case keeps an escape that serde_json refuses (it becomes U+FFFD, as the
+    // Rust side reads the stored JSON).
+    let fixture: Value = codebot_bridge::line_json::parse_value(&std::fs::read(path).unwrap()).unwrap();
     let cases = fixture["cases"].as_array().unwrap();
-    assert!(cases.len() >= 6);
+    assert!(cases.len() >= 7);
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let connection = Connection::open_in_memory().unwrap();
