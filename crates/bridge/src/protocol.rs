@@ -97,13 +97,14 @@ pub fn leading_id(frame: &[u8]) -> Option<Id> {
 
 /// Parse one frame. Text from `JSON.stringify` is read like `JSON.parse` reads it, except that a lone UTF-16 surrogate
 /// becomes U+FFFD (see [`crate::line_json`]). A frame that is not JSON is a parse error; a wrong shape is an invalid
-/// request. Both keep the request id when the frame shows one.
-pub fn parse_incoming(frame: &[u8]) -> Result<Incoming, BadFrame> {
-    let value = crate::line_json::parse_value(frame).map_err(|error| BadFrame {
-        id: leading_id(frame),
-        error: RpcError::new(code::PARSE_ERROR, format!("Cannot read the request: {error}")),
+/// request. Both keep the request id when the frame shows one. (The error is boxed: it is rare and large.)
+pub fn parse_incoming(frame: &[u8]) -> Result<Incoming, Box<BadFrame>> {
+    let value = crate::line_json::parse_value(frame).map_err(|error| {
+        Box::new(BadFrame { id: leading_id(frame), error: RpcError::new(code::PARSE_ERROR, format!("Cannot read the request: {error}")) })
     })?;
-    let invalid = |id: Option<Id>, why: &str| BadFrame { id, error: RpcError::new(code::INVALID_REQUEST, format!("Cannot read the request: {why}")) };
+    let invalid = |id: Option<Id>, why: &str| {
+        Box::new(BadFrame { id, error: RpcError::new(code::INVALID_REQUEST, format!("Cannot read the request: {why}")) })
+    };
     let Value::Object(mut fields) = value else {
         return Err(invalid(None, "it is not a JSON object"));
     };
@@ -149,7 +150,7 @@ mod tests {
     #[test]
     fn classifies_errors() {
         let error = |frame: &[u8]| parse_incoming(frame).unwrap_err();
-        assert_eq!(error(b"{nope"), BadFrame { id: None, error: error(b"{nope").error });
+        assert_eq!(*error(b"{nope"), BadFrame { id: None, error: error(b"{nope").error });
         assert_eq!(error(b"{nope").error.code, code::PARSE_ERROR);
         // A wrong shape keeps the id when there is one.
         assert_eq!(error(br#"{"id":1}"#).error.code, code::INVALID_REQUEST);

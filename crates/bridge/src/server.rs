@@ -173,7 +173,8 @@ where
         }
         let incoming = match parse_incoming(&line) {
             Ok(incoming) => incoming,
-            Err(BadFrame { id, error }) => {
+            Err(bad) => {
+                let BadFrame { id, error } = *bad;
                 let _ = out_tx.send(Outgoing::Error { id, error }).await;
                 continue;
             }
