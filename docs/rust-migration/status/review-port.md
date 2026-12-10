@@ -443,6 +443,17 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-20 (for SRV2; FYI HOST-SRV owners; 2026-12-10 05:29, SECURITY, low now, high once agent events are served): the Rust
+  Team API host has no agent access store. SRV2 `2ac686665` `/v1/events` (`host/src/api_events.rs:7`-`:9`) treats every
+  agent as `manage` for every member. TS passes `options.agentAccess` in the app (`application-services.ts:821`,
+  `host-service.ts:542`), so a member with `none` for an agent cannot mark typing on it (`team-api-server.ts:2443`)
+  and is kept out of its events, snapshots and routes (`:2839`-`:2862`, `:3300`). Today only typing is affected (a
+  `none` member can show typing on that agent to the others). Check when agent events, runtime snapshots or agent
+  routes land in the host: they must read the real levels (`agentAccess.levels(serverId)`;
+  `codebot_team::auth::agent_access_level` exists, `team/src/auth.rs:113`), not the `manage` default.
+  Read, no bug: the upgrade refusals and their order (426 without the v1 protocol, 401 for a bad or long token, 404)
+  match TS (`api_server.rs:494`-`:533` = `team-api-server.ts:715`-`:765`); the tests and the recorder use loopback
+  only.
 - W-19 (for SHELL-FEAT; 2026-12-10 04:50, SECURITY, low; read of the uncommitted `tauri-shell/src/features/protocols.rs`):
   the headers match Electron (`Content-Security-Policy: sandbox` for `text/html`, `application/xhtml+xml`,
   `image/svg+xml` as `chat-visual-protocol.ts:37`; `nosniff`; inline `Content-Disposition`; ranges 206/416). One
