@@ -49,7 +49,9 @@ pub fn channel_files(host: &AgentHost, channel_id: &str) -> AgentResult<Option<V
 
 /// `WorkflowFoldersStore` as the scan sees it: the folders `(id, name)` and the placement of the workflows, read from
 /// the stored file (a missing, damaged or newer file is empty, or the `.v1` file next to a newer one).
-fn read_folders(path: &Path) -> Option<(Vec<(String, String)>, Map<String, Value>)> {
+type Folders = (Vec<(String, String)>, Map<String, Value>);
+
+fn read_folders(path: &Path) -> Option<Folders> {
     let bytes = std::fs::read(path).ok()?;
     let contents = String::from_utf8_lossy(&bytes).into_owned();
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(&contents);

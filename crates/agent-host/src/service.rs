@@ -164,7 +164,7 @@ impl AgentService for AgentHost {
     async fn get_usage(&self, agent_id: Option<&str>) -> Result<Value, ServiceError> {
         let mut scope = None;
         if let Some(agent_id) = agent_id.filter(|id| !id.is_empty()) {
-            let store = self.store().map_err(AgentError::from)?;
+            let store = self.store()?;
             let Some(agent) = store.get(agent_id) else { return Err(AgentError::text("error.team.agentNotFound").into()) };
             let text = |key: &str| agent.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(str::to_string);
             scope = Some(crate::providers::runtime::UsageScope {

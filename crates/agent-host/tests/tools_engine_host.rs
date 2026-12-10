@@ -242,10 +242,10 @@ async fn the_stand_ins_refuse() {
     let env = codebot_agent_host::tools::host_env::HostEnv::detached(&world.host);
     // HostService defaults (SRV2 flips these).
     for person in ["local", "local-user:u1", "member-1"] {
-        assert_eq!(env.remote_person(person).unwrap(), true, "{person}");
-        assert_eq!(env.person_can_administer(person).unwrap(), false, "{person}");
+        assert!(env.remote_person(person).unwrap(), "{person}");
+        assert!(!env.person_can_administer(person).unwrap(), "{person}");
     }
-    assert_eq!(env.crm_agent_visible_to_members("a1").unwrap(), true);
+    assert!(env.crm_agent_visible_to_members("a1").unwrap());
     // The MCP redactor is installed (AGENT-ATTN); the memory tools that need it still refuse below.
     assert_eq!(env.redact_mcp_for_agent("text").unwrap(), "text");
     let params = json!({

@@ -181,31 +181,6 @@ fn filter_for_agent(
         .collect()
 }
 
-#[cfg(test)]
-mod access_tests {
-    use super::*;
-
-    fn config(id: &str) -> McpServerConfig {
-        McpServerConfig::from_json(&json!({
-            "id": id, "name": id, "transport": "stdio", "enabled": true, "command": "c", "args": [], "env": [],
-            "envPassthrough": [], "workingDirectory": "", "url": "", "headers": [],
-        }))
-        .expect("config")
-    }
-
-    #[test]
-    fn an_agent_without_an_access_source_gets_only_the_built_in_servers() {
-        let configs = vec![config("saved-1"), config("builtin")];
-        let saved = vec!["saved-1".to_owned()];
-        let ids = |list: Vec<McpServerConfig>| list.into_iter().map(|config| config.id).collect::<Vec<_>>();
-        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", None)), ["builtin"]);
-        let allow: AgentAccess = Arc::new(|_, _| true);
-        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", Some(&allow))), ["saved-1", "builtin"]);
-        let deny: AgentAccess = Arc::new(|_, _| false);
-        assert_eq!(ids(filter_for_agent(configs, &saved, "a1", Some(&deny))), ["builtin"]);
-    }
-}
-
 // ---------------------------------------------------------------- the AgentService methods
 
 /// `listMcpServers()`.
@@ -406,4 +381,29 @@ pub fn install(host: &Arc<AgentHost>) {
         gateway(&host).report_drops(&provider, &drops_arg(request.arg(1)));
         Ok(Value::Null)
     });
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+
+    fn config(id: &str) -> McpServerConfig {
+        McpServerConfig::from_json(&json!({
+            "id": id, "name": id, "transport": "stdio", "enabled": true, "command": "c", "args": [], "env": [],
+            "envPassthrough": [], "workingDirectory": "", "url": "", "headers": [],
+        }))
+        .expect("config")
+    }
+
+    #[test]
+    fn an_agent_without_an_access_source_gets_only_the_built_in_servers() {
+        let configs = vec![config("saved-1"), config("builtin")];
+        let saved = vec!["saved-1".to_owned()];
+        let ids = |list: Vec<McpServerConfig>| list.into_iter().map(|config| config.id).collect::<Vec<_>>();
+        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", None)), ["builtin"]);
+        let allow: AgentAccess = Arc::new(|_, _| true);
+        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", Some(&allow))), ["saved-1", "builtin"]);
+        let deny: AgentAccess = Arc::new(|_, _| false);
+        assert_eq!(ids(filter_for_agent(configs, &saved, "a1", Some(&deny))), ["builtin"]);
+    }
 }

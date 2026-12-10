@@ -1010,7 +1010,7 @@ impl Lexer {
                 return None;
             }
             let stripped = rtrim_char(head(&trimmed, trimmed.len().saturating_sub(1)), '\\');
-            if (trimmed.len() - stripped.len()) % 2 == 0 {
+            if (trimmed.len() - stripped.len()).is_multiple_of(2) {
                 return None;
             }
         } else {
