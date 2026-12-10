@@ -56,6 +56,25 @@ impl Failure {
         )
     }
 
+    /// `new <name>(message)` of an error class of its own (`ProviderEnvironmentRefused`): the reference comes from the
+    /// message, else it is `error/<name>`.
+    pub fn refused(name: &str, message: impl Into<String>) -> Self {
+        let message = message.into();
+        let reference = crate::reference::error_reference(&message, None, Some(name));
+        Self { message, reference, invalid: false }
+    }
+
+    /// An Effect error with this `_tag` that carries `cause` and has no message of its own (what `runCauseEffect`
+    /// throws when the failure was wrapped twice): an empty message, the reference of the cause, else `error/<tag>`.
+    /// The not-ready failure of a service that is not there stays as it is.
+    pub fn wrapped(tag: &str, cause: Failure) -> Self {
+        if cause.message == crate::texts::NOT_READY && cause.reference.is_none() {
+            return cause;
+        }
+        let reference = crate::reference::error_reference("", cause.reference.as_deref(), Some(tag));
+        Self { message: String::new(), reference, invalid: false }
+    }
+
     pub fn into_rpc(self) -> RpcError {
         let mut error = RpcError::new(if self.invalid { code::INVALID_PARAMS } else { code::INTERNAL }, self.message);
         if let Some(reference) = self.reference {

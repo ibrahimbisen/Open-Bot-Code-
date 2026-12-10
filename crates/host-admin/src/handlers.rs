@@ -177,10 +177,7 @@ impl HostAdmin {
             "host-admin:set-agent-memory-limit" => {
                 let limit = set::parse_memory_limit_count(present(payload))?;
                 if local {
-                    let preference = set::agent_memory_limit_preference(limit)?;
-                    let shared = Arc::clone(&self.agent_memory_limit);
-                    let saved = blocking(move || shared.set(preference)).await?;
-                    self.services.agents().memory_limit_changed().await;
+                    let saved = self.set_agent_memory_limit(set::agent_memory_limit_preference(limit)?).await?;
                     return Ok(set::host_agent_memory_limit(&saved));
                 }
                 remote::admin(servers, &server_id, cap::AGENT_MEMORY_LIMIT, texts::AGENT_MEMORY_LIMIT_UNSUPPORTED, route::AGENT_MEMORY_LIMIT_UPDATE, json!({ "limit": limit }), decode::host_agent_memory_limit).await
@@ -390,7 +387,7 @@ impl HostAdmin {
                 self.model_visibility(channel, local, servers, &server_id, payload).await
             }
             "host-admin:get-agent-access" | "host-admin:set-agent-access" | "host-admin:get-audit-log" => {
-                self.access(channel, local, servers, &server_id, payload).await
+                self.agent_access(channel, local, servers, &server_id, payload).await
             }
             _ => Err(Failure::text(format!("Unknown hostAdmin channel: {channel}"))),
         }

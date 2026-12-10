@@ -85,9 +85,9 @@ pub fn write_atomically(path: &Path, content: &[u8]) -> Result<(), Failure> {
     result
 }
 
-/// `writeJsonFileAtomically(path, value)`: `JSON.stringify(value)` and a line end.
+/// `writeJsonFileAtomically(path, value)`: `JSON.stringify(value)` (JS key order and number text) and a line end.
 pub fn write_json_atomically(path: &Path, value: &serde_json::Value) -> Result<(), Failure> {
-    write_atomically(path, format!("{value}\n").as_bytes())
+    write_atomically(path, format!("{}\n", codebot_services::js::stringify(value)).as_bytes())
 }
 
 #[cfg(test)]

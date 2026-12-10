@@ -10,17 +10,23 @@
 //! - The remote branches check the server's capability and call its route through the shared remote servers
 //!   (`codebot_app_services::RemoteServers`); the local branches call the shared host and agent service.
 //! - The parts owned by other streams come in through [`ports`].
+pub mod access;
 pub mod decoders;
 pub mod fail;
 pub mod files;
 pub mod handlers;
 pub mod identity;
+pub mod models;
 pub mod ports;
+pub mod providers;
+pub mod reference;
 pub mod remote;
 pub mod settings;
+pub mod signal_home;
 pub mod store;
 pub mod texts;
 pub mod values;
+pub mod voice;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
@@ -29,8 +35,15 @@ use codebot_app_services::AppServices;
 use codebot_bridge::server::{Call, Registry};
 
 use crate::fail::Failure;
-use crate::ports::{BrowserControl, HostMemory, NoBrowser, NoHostMemory, NoUserBrowsing, SharedPreference, UserBrowsing};
+use crate::ports::{
+    BrowserControl, HostMemory, NoBrowser, NoHostMemory, NoSecrets, NoUserBrowsing, ProviderSecrets, SharedPreference, UserBrowsing,
+};
+use crate::access::{AgentAccessStore, ServerAuditStore};
+use crate::models::{ModelNames, ModelVisibility};
+use crate::providers::{ProviderEnvironment, ProviderInstances};
+use crate::signal_home::{HttpFetch, SignalHome};
 use crate::store::Store;
+use crate::voice::{NoVoice, VoiceModels};
 
 /// `LOCAL_SERVER_ID`.
 pub const LOCAL_SERVER_ID: &str = "local";
@@ -148,15 +161,23 @@ pub struct HostAdminConfig {
     /// `systemTimezone` of the timezone store: `localTimezone` in the desktop app (`None`), the zone of the start in
     /// server mode (`applyServerTimezone`).
     pub system_timezone: Option<Arc<dyn Fn() -> String + Send + Sync>>,
+    /// Where an app event goes to every window (Electron's `sendToRenderer` for each `BrowserWindow`):
+    /// `app:agent-memory-limit` after the agent memory limit is saved. `None`: no window.
+    pub events: Option<Events>,
 }
+
+/// An app event for the windows: the channel and the value.
+pub type Events = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;
 
 impl HostAdminConfig {
     pub fn new(user_data: impl Into<PathBuf>, services: AppServices) -> Self {
-        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None }
+        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None, events: None }
     }
 }
 
 struct Slots {
+    voice: RwLock<Arc<dyn VoiceModels>>,
+    secrets: RwLock<Arc<dyn ProviderSecrets>>,
     browser: RwLock<Arc<dyn BrowserControl>>,
     user_browsing: RwLock<Arc<dyn UserBrowsing>>,
     host_memory: RwLock<Arc<dyn HostMemory>>,
@@ -167,10 +188,14 @@ pub struct HostAdmin {
     stores: Stores,
     agent_memory_limit: Arc<dyn SharedPreference>,
     system_timezone: Arc<dyn Fn() -> String + Send + Sync>,
+    events: Events,
     slots: Slots,
-    /// `skillRevision` of application-services.ts: whether skill revision was on at the last change (`None` until the
-    /// store is first read).
-    skill_revision: std::sync::Mutex<Option<bool>>,
+    signal_home: SignalHome,
+    provider_environment: Arc<ProviderEnvironment>,
+    provider_instances: ProviderInstances,
+    models: Arc<ModelVisibility>,
+    access: Arc<AgentAccessStore>,
+    audit: Arc<ServerAuditStore>,
 }
 
 fn read<T: ?Sized>(slot: &RwLock<Arc<T>>) -> Arc<T> {
@@ -182,24 +207,34 @@ fn write<T: ?Sized>(slot: &RwLock<Arc<T>>, value: Arc<T>) {
 }
 
 impl HostAdmin {
-    pub fn new(config: HostAdminConfig) -> Arc<Self> {
+    pub fn new(config: HostAdminConfig) -> Self {
         let folder = config.user_data;
         let agent_memory_limit = config
             .agent_memory_limit
             .unwrap_or_else(|| Arc::new(Store::new(&settings::AGENT_MEMORY_LIMIT, &folder)) as Arc<dyn SharedPreference>);
         let system_timezone = config.system_timezone.unwrap_or_else(|| Arc::new(settings::local_timezone));
-        Arc::new(Self {
+        let signal_home = SignalHome::new(config.services.clone(), &folder, Arc::new(HttpFetch));
+        let events = config.events.unwrap_or_else(|| Arc::new(|_: &str, _| {}));
+        Self {
             services: config.services,
             stores: Stores::new(&folder),
             agent_memory_limit,
             system_timezone,
+            events,
+            signal_home,
+            provider_environment: Arc::new(ProviderEnvironment::new(&folder)),
+            provider_instances: ProviderInstances::new(&folder),
+            models: Arc::new(ModelVisibility::new(&folder, Arc::new(ModelNames::new(&folder)))),
+            access: Arc::new(AgentAccessStore::new(&folder)),
+            audit: Arc::new(ServerAuditStore::new(&folder)),
             slots: Slots {
+                voice: RwLock::new(Arc::new(NoVoice)),
+                secrets: RwLock::new(Arc::new(NoSecrets)),
                 browser: RwLock::new(Arc::new(NoBrowser)),
                 user_browsing: RwLock::new(Arc::new(NoUserBrowsing)),
                 host_memory: RwLock::new(Arc::new(NoHostMemory)),
             },
-            skill_revision: std::sync::Mutex::new(None),
-        })
+        }
     }
 
     pub fn stores(&self) -> &Stores {
@@ -214,10 +249,61 @@ impl HostAdmin {
         &self.agent_memory_limit
     }
 
+    /// `agentMemoryLimitSetting.set(preference)` (`reloadingAgentMemoryLimit`): the preference is saved, the agent
+    /// service reloads the limit, then every window gets `app:agent-memory-limit` with the saved preference. The team
+    /// API route of the host uses it too.
+    pub async fn set_agent_memory_limit(&self, preference: serde_json::Value) -> fail::Outcome<serde_json::Value> {
+        let shared = Arc::clone(&self.agent_memory_limit);
+        let saved = handlers::blocking(move || shared.set(preference)).await?;
+        self.services.agents().memory_limit_changed().await;
+        (self.events)("app:agent-memory-limit", saved.clone());
+        Ok(saved)
+    }
+
     /// `serverTimezone.effective()`: the chosen zone, else the system zone (blocking: the first call reads the file).
     pub fn effective_timezone(&self) -> fail::Outcome<String> {
         let chosen = self.stores.server_timezone.get()?;
         Ok(chosen.get("timezone").and_then(|zone| zone.as_str()).map_or_else(|| (self.system_timezone)(), str::to_owned))
+    }
+
+    /// The signal home service of the host (`HostSignalHomeService`; the host reads `preferred()` when it connects).
+    pub fn signal_home_service(&self) -> &SignalHome {
+        &self.signal_home
+    }
+
+    /// The voice service of the app (owner VOICE): `get-voice-model` and `change-voice-model` use it.
+    pub fn set_voice(&self, voice: Arc<dyn VoiceModels>) {
+        write(&self.slots.voice, voice);
+    }
+
+    /// The variables of the providers (the agent service reads `resolve` when it starts a provider).
+    pub fn provider_environment(&self) -> &Arc<ProviderEnvironment> {
+        &self.provider_environment
+    }
+
+    /// The setups of the provider instances (the agent service reads `resolve` and calls `remove`).
+    pub fn provider_instances(&self) -> &ProviderInstances {
+        &self.provider_instances
+    }
+
+    /// The hidden models and the model names (`agent:list-models` and the team API use the same objects).
+    pub fn models(&self) -> &Arc<ModelVisibility> {
+        &self.models
+    }
+
+    /// Who may use which agent (the team API of the host uses the same store).
+    pub fn access(&self) -> &Arc<AgentAccessStore> {
+        &self.access
+    }
+
+    /// The audit log of the servers (the team API of the host records member changes in it).
+    pub fn audit(&self) -> &Arc<ServerAuditStore> {
+        &self.audit
+    }
+
+    /// The provider credential store (owner PROV-ADMIN): the sensitive values of the provider variables.
+    pub fn set_secrets(&self, secrets: Arc<dyn ProviderSecrets>) {
+        write(&self.slots.secrets, secrets);
     }
 
     pub fn set_browser(&self, browser: Arc<dyn BrowserControl>) {
@@ -230,6 +316,14 @@ impl HostAdmin {
 
     pub fn set_host_memory(&self, memory: Arc<dyn HostMemory>) {
         write(&self.slots.host_memory, memory);
+    }
+
+    fn secrets(&self) -> Arc<dyn ProviderSecrets> {
+        read(&self.slots.secrets)
+    }
+
+    fn voice(&self) -> Arc<dyn VoiceModels> {
+        read(&self.slots.voice)
     }
 
     fn browser(&self) -> Arc<dyn BrowserControl> {
@@ -251,7 +345,7 @@ pub fn register(registry: &mut Registry, admin: &Arc<HostAdmin>) {
         let admin = Arc::clone(admin);
         registry.register(method, move |call: Call| {
             let admin = Arc::clone(&admin);
-            async move { admin.call(&call.method, &call.params).await.map_err(Failure::into_rpc) }
+            async move { admin.call(&call.method, &call.params).await.map(values::js_order).map_err(Failure::into_rpc) }
         });
     }
 }

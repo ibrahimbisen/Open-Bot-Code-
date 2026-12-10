@@ -36,12 +36,12 @@ pub fn file_text(value: &Value) -> String {
             file.insert(key.clone(), field.clone());
         }
     }
-    format!("{}\n", Value::Object(file))
+    format!("{}\n", codebot_services::js::stringify(&Value::Object(file)))
 }
 
 /// `JSON.parse` of the text of a file: `None` for a `SyntaxError` (a lone surrogate escape is read as JS reads it).
 pub fn parse(text: &str) -> Option<Value> {
-    codebot_bridge::line_json::parse_value(text.as_bytes()).ok()
+    codebot_bridge::line_json::parse_value(text.as_bytes()).ok().map(crate::values::js_order)
 }
 
 impl Store {

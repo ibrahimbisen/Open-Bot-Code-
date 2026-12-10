@@ -88,10 +88,54 @@ pub fn normalized(value: &Value) -> Value {
     }
 }
 
+/// Whether a key is an array index of JS (`"0"`, `"17"`; below 2^32 - 1, no leading zero): an object lists these first,
+/// in number order.
+fn index_key(key: &str) -> Option<u32> {
+    if key.is_empty() || (key.len() > 1 && key.starts_with('0')) || !key.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    key.parse::<u32>().ok().filter(|index| *index != u32::MAX)
+}
+
+/// The value with the property order of JS objects in every object: the index keys first in number order, then the
+/// other keys in the order they were added. Every answer and file of these handlers was a JS object before
+/// `JSON.stringify`, and a parsed file is read in this order.
+pub fn js_order(value: Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.into_iter().map(js_order).collect()),
+        Value::Object(fields) => {
+            let mut indexed = Vec::new();
+            let mut named = Map::new();
+            for (key, field) in fields {
+                match index_key(&key) {
+                    Some(index) => indexed.push((index, key, js_order(field))),
+                    None => {
+                        named.insert(key, js_order(field));
+                    }
+                }
+            }
+            if indexed.is_empty() {
+                return Value::Object(named);
+            }
+            indexed.sort_by_key(|(index, _, _)| *index);
+            let mut ordered: Map<String, Value> = indexed.into_iter().map(|(_, key, field)| (key, field)).collect();
+            ordered.extend(named);
+            Value::Object(ordered)
+        }
+        other => other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn javascript_property_order() {
+        let ordered = js_order(json!({ "b": 1, "10": 2, "a": { "z": 1, "2": 2, "01": 3 }, "1": 4, "4294967295": 5 }));
+        assert_eq!(ordered.to_string(), r#"{"1":4,"10":2,"b":1,"a":{"2":2,"z":1,"01":3},"4294967295":5}"#);
+    }
 
     #[test]
     fn javascript_number_rules() {

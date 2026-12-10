@@ -138,8 +138,6 @@ pub async fn admin(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     fn constants(source: &str) -> Vec<(String, String)> {
         let mut found = Vec::new();
         for line in source.lines() {

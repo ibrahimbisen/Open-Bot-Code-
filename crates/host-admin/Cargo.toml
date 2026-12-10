@@ -18,11 +18,17 @@ codebot-services = { path = "../services" }
 # The time zone names that `Intl.DateTimeFormat` accepts and gives (`validTimezone`, `localTimezone`).
 codebot-workflows = { path = "../workflows" }
 jiff = "1.1"
+# The patterns of `errorReference` (packages/user-errors/src/reference.ts).
+regex = "1"
 async-trait = "0.1"
 base64 = "0.22"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
+# The latency of the signal homes (`net.fetch` of `<origin>/health/ready`) and the WHATWG origin of their address.
+ureq = "3.6"
+url = "2"
 
 [dev-dependencies]
 tempfile = "3"

@@ -66,3 +66,34 @@ impl SharedPreference for Store {
         Store::set(self, value)
     }
 }
+
+/// A failed `setSecrets` (`CredentialStoreFailure`): the credential file would be too large
+/// (`CredentialFileTooLarge`), or another failure, as its cause.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SecretsFailure {
+    TooLarge,
+    Failed(crate::fail::Failure),
+}
+
+/// The provider credential store (`Pick<ProviderCredentialStore, "secret" | "setSecrets">` of
+/// src/main/provider-credential-store.ts; owner PROV-ADMIN): the sensitive values of the provider variables. The calls
+/// block. Default: no value is stored, and storing one fails with `error.app.notReady`.
+pub trait ProviderSecrets: Send + Sync {
+    /// `secret(name)`.
+    fn secret(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+
+    /// `setSecrets(changes)`: each value is set, `None` deletes it; one write of the file.
+    fn set_secrets(&self, changes: &[(String, Option<String>)]) -> Result<(), SecretsFailure> {
+        if changes.iter().all(|(_, value)| value.is_none()) {
+            return Ok(());
+        }
+        Err(SecretsFailure::Failed(crate::fail::Failure::text(crate::texts::NOT_READY)))
+    }
+}
+
+pub struct NoSecrets;
+
+impl ProviderSecrets for NoSecrets {}
