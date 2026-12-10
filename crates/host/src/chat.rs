@@ -406,7 +406,7 @@ fn decode_direct_cursor(value: &str) -> HostResult<i64> {
         return Err(invalid());
     }
     let sequence = parsed.get("sequence").and_then(Value::as_f64).ok_or_else(invalid)?;
-    if sequence.fract() != 0.0 || sequence < 0.0 || sequence > 9_007_199_254_740_991.0 {
+    if sequence.fract() != 0.0 || !(0.0..=9_007_199_254_740_991.0).contains(&sequence) {
         return Err(invalid());
     }
     Ok(sequence as i64)

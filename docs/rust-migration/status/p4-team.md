@@ -264,3 +264,10 @@ found. Nothing is committed. Flag-off paths are unchanged.
 ignore left), clippy `--all-targets` clean. Vitest with the real `codebot-core`: `rust-front.test.ts`,
 `rust-front.integration.test.ts` (sign-in, member routes, a WebRTC session listed, revoked and closed), and
 `team-store-file.test.ts` pass.
+
+## 2026-12-10 note (SRV2)
+
+The Team API loopback server of the Tauri host is owned by SRV2 now: `crates/team/src/server.rs`
+(`listen_loopback`, axum on 127.0.0.1) and `crates/host/src/api_server.rs` (`LoopbackTeamApi`, the `TeamHost`
+front plus the host's member routes). Some `host.rs` helpers became `pub` for it (`read_json`, `string_field`,
+`require_admin`, ...). Status and gaps: `srv2.md`.
