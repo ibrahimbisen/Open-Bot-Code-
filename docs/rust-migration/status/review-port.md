@@ -624,7 +624,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
-- 2026-12-10 04:27 `45982df97` host direct messages (`host/src/chat.rs`): `send_message` trims, checks empty, the
+- 2026-12-10 04:22 `45982df97` host direct messages (`host/src/chat.rs`): `send_message` trims, checks empty, the
   20 000 UTF-16 limit and self in the TS order with the same texts, same thread id, command id
   `direct-message:<sender>:<id>` and `sequence: 0` (`team-chat-store.ts:168`-`:198`). Test safety of the new
   recorders and tests: `record-engine-ports.ts` (`500e996c9`), `record-gateway.ts` (`f361c6509`; the probes use
