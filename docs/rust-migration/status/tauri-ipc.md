@@ -287,21 +287,21 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 920 |
+| TAURI | 927 |
 | TAURI-FLAG | 0 |
-| PORT | 75 |
+| PORT | 68 |
 | SHELL-FEAT | 8 |
 
-Coverage: 920 of 995 channels in scope (92.5%) are TAURI. With TAURI-FLAG: 920 (92.5%).
+Coverage: 927 of 995 channels in scope (93.2%) are TAURI. With TAURI-FLAG: 927 (93.2%).
 
-Local server only: 68 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 67 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
 | Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Local only (RP-013) | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 43 | 0 | 0 | 2 |  | done: `app:open-url`, chat windows, `app:get-approval-automation` and `app:get-sent-message-stats` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`) |
-| `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 2 | 0 | 0 | 0 |  | zip of the data folder and the logs |
+| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 43 | 0 | 0 | 2 |  | done: `app:open-url`, chat windows; `channels/app.rs` (CORE3-B): approval automation, sent stats, setup, network route, fonts, external pages, HTML copies (`setup-state` is sent by the owner of `defaultProvider.set` through `emit_setup_state`) |
+| `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | parts | 2 | 0 | 0 | 0 |  | `channels/maintenance.rs` (CORE3-B): backup zip of the manifest and attachments (secret-safe), counts-only diagnostics; Electron zips no raw data folder or logs |
 | `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 27 | 0 | 0 | 0 |  | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
 | `providerRuntimes` | PROV-ADMIN | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 7 | 0 | 0 | 0 |  |  |
 | `voice` | VOICE | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 34 | 0 | 0 | 0 |  | speech models, transcription, live voice |
@@ -317,7 +317,7 @@ Local server only: 68 of the TAURI rows are scoped requests of the core that no 
 | `skills` | CATALOG | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 15 | 0 | 0 | 0 |  | the marketplace calls (`skill-marketplace-service.ts`) are TS |
 | `customProviders` | PROV-ADMIN | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 4 | 0 | 0 | 0 |  |  |
 | `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 2 | 0 | 3 | 0 |  | scan and model lists are Rust; the settings store is TS |
-| `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 |  | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
+| `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 7 | 0 | 0 | 0 |  | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
 | `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 2 | 0 | 4 | 0 |  | `acp-registry.ts` (search, install) |
 | `customAgents` | CATALOG | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 5 | 0 | 0 | 0 |  |  |
 | `providerAdmin` | PROV-ADMIN | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 45 | 0 | 0 | 0 |  |  |
@@ -357,9 +357,9 @@ Local server only: 68 of the TAURI rows are scoped requests of the core that no 
 | `browser` | REV-BD | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 37 | 0 | 0 | 0 |  | Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process |
 | `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |  |
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 35 | 0 | 1 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
-| `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 | 1 |  |
+| `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 |  |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
-| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell), `storage:get-disk` and `storage:open-location` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS |
+| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 1 | 0 | 0 | 1 |  | SHELL-FEAT: deep links |
@@ -585,13 +585,13 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `provider-detection:get-settings` | request | `providerDetection.getSettings` | yes | `main/ipc/provider-detection-handlers.ts` | core `channels/provider_detection.rs` | TAURI |
 | `provider-detection:set-settings` | request | `providerDetection.setSettings` | yes | `main/ipc/provider-detection-handlers.ts` | core `channels/provider_detection.rs` | TAURI |
 | `provider-detection:scan-agents` | request | `providerDetection.scanAgents` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:list` | request | `localModelServers.list` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:refresh` | request | `localModelServers.refresh` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:watch` | request | `localModelServers.watch` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:test` | request | `localModelServers.test` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:scan-host` | request | `localModelServers.scanHost` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:save-settings` | request | `localModelServers.saveSettings` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `local-model-servers:statuses` | event | `localModelServers.statuses` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `local-model-servers:list` | request | `localModelServers.list` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:refresh` | request | `localModelServers.refresh` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:watch` | request | `localModelServers.watch` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:test` | request | `localModelServers.test` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:scan-host` | request | `localModelServers.scanHost` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:save-settings` | request | `localModelServers.saveSettings` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
+| `local-model-servers:statuses` | event | `localModelServers.statuses` |  | `main/ipc/local-model-servers-handlers.ts` | core event | TAURI |
 | `acp-registry:search` | request | `acpRegistry.search` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
 | `acp-registry:installed` | request | `acpRegistry.installed` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
 | `acp-registry:status` | request | `acpRegistry.status` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
@@ -1226,7 +1226,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:admin:update-backup-models` | request | `agentAdmin.updateAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-new-chat` | request | `agentAdmin.getAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-new-chat` | request | `agentAdmin.updateAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
-| `agent:admin:preview-template` | request | `agentAdmin.previewAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:preview-template` | request | `agentAdmin.previewAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:publish-template` | request | `agentAdmin.publishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:unpublish-template` | request | `agentAdmin.unpublishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-plan-card` | request | `agentAdmin.getAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |

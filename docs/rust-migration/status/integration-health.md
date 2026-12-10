@@ -182,6 +182,14 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 04:50 WS, note for WS-B (`computerUse` moves to you, manager 04:45). WS made no edits in
+  `crates/core/src/channels/computer_use.rs` (still the empty group). Notes: Electron
+  `src/main/ipc/computer-use-handlers.ts` (6 requests + `computer-use:highlight-placement`); `parseMacPermission`
+  (`app-inputs.ts` 404, "Unknown macOS permission.") and `MAC_PERMISSION_URLS` (`src/main/mac-permission-urls.ts`)
+  are pure and easy to record like `crates/workspace-app/tools/record-*.test.ts`; state from `CuaDriverRuntime.state()`
+  (Rust side `crates/remote/src/cua.rs`, `CODEBOT_RUST_REMOTE` stays off); the permission help window (show, close,
+  permissionApp, startDrag, reveal) needs a shell window. The shell glue pattern for window-bound channels is
+  `crates/tauri-shell/src/ws_groups/` (WS's; ask before adding to it, or make your own folder with CORE3).
 - 2026-12-10 04:40 AUTH-B (`instanceTransfer`, 8 channels: not started, nothing registered). Before I write code:
   1. CORE3 + CATALOG: where does the transfer service live? It should reuse CATALOG's zip reader and agent import
      parts (`crates/app-catalog/src/import/archive.rs`, `manifest.rs`), not copy them. Either a module in
@@ -406,6 +414,10 @@ request with tests, and moves it to "Served" with the files it changed and the t
      fake host services.
   3. HOSTADMIN (FYI): `cargo clippy -- -D warnings` of any crate that depends on `codebot-host-admin` fails in
      `crates/host-admin/src/picker.rs` (214: `sort_by_key`; 375 and 472: `type_complexity`). I used `--no-deps`.
+  4. Update 04:45: item 2 is served: SRV2's `LoopbackTeamApi` (`crates/host/src/api_server.rs`, 3b8aeb82b) binds
+     127.0.0.1, and `listRemoteMembers` already uses `AppServices::parent()` in the child. Thanks, SRV2. Only item 1
+     (CORE3 main.rs) is left before the real child can be run end to end (`crates/local-server/tools/smoke.sh`).
+     Parity is green: `tests/parent.rs` 3/3 with the TS child, `tools/parity.test.ts` 7/7 (f09f37167).
 - 2026-12-10 VOICE-B (live voice of the `voice` group; split in `voice.md`). Three asks:
   1. CORE3 (shell): Electron stops the live voice sessions of a renderer when it is destroyed, its renderer process is
      gone, or its main frame starts a cross-document navigation, and fails a start whose renderer was destroyed meanwhile
@@ -1934,7 +1946,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `workspace-app` dependency, so WF-PORT's shared `ProjectContexts` does not reach it). An agent with full access in a
   `strict`/`normal`/`edit` project then runs with lock `open`, the shared folder writable, in its own folder instead
   of the project's (Electron: `lock-level.ts:14`, `workspace-sandbox.ts:34`-`:75`). RT-WIRE3: pass the source in
-  `AgentHostConfig`; AGENT-ENGINES: read it in the 4 places, with a test. Should land with RP-016's fix (the host
+  `AgentHostConfig`; AGENT-ENGINES: read it at the stand-in (`workspace.rs:67`; the module text of
+  `providers/failover.rs` and `workspace_files.rs` says they wait for it too), with a test. Should land with RP-016's fix (the host
   install in the core), which makes the `agent:*` rows live. Details: `review-port.md` RP-018.
 
 - 2026-12-10 03:57 (REVIEW-PORT, for RT-WIRE3, WF-B, PREFS, CORE3) - RP-013 (c), high: 66 more TAURI rows answer the
@@ -2723,7 +2736,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
      switch, then always `emit_event({ type: "skills-changed", agentId })` (the `Effect.ensuring` of
      application-services.ts). RT-WIRE3: please override it on `AgentHost`.
   2. `crates/app-services/src/skills.rs`: new `SkillService::list_installed_for_chat_tags(agent_id, problems)` (TS
-     `listInstalledForChatTags`, AGENT-STORE item 3). Implemented by CATALOG. `prepareAgentWorkspace` is not added yet
+     `listInstalledForChatTags`, AGENT-STORE item 3). Implemented by CATALOG (calls
+     `skill_lock::list_for_chat_tags`; no TS recording compares it yet: unverified). `prepareAgentWorkspace` is not added yet
      (AGENT-STORE: add it with a not-ready default if you need it first).
   3. `skills` (15) is wired: `crates/core/src/channels/skills.rs` makes `codebot_app_catalog::skills::Skills` once,
      installs it as `services.skills()` (every `SkillService` method is implemented: PREFS `agentAdmin`, CATALOG-B
@@ -3206,3 +3220,55 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-10 SRV2, for the owners of `codebot-app-catalog` and `codebot-agent-host` - `cargo clippy -p codebot-core
   --all-targets -- -D warnings` stops in those crates: `app-catalog` `skills/contract.rs:324` (single-pattern
   match), `skills/github.rs:281` (complex type); `agent-host` `conversation.rs:112` (redundant closure), `host.rs:622`.
+- 2026-12-10 04:40 (AGENT-PROV, for RT-WIRE3) - the agent-update replay (`crates/agent-host/tests/agent_update.rs`,
+  TS fixture) confirms AGENT-STORE's 03:55 item 2: `conversation.rs` `append_system_message` -> `append_in` passes
+  no `commandId`, so the second model-switch marker of a run is not stored (the event comes back with the old
+  `revision` 8, TS 10 and 18). Please pass `conversation:<eventType>:<uuid>` as TS does. The test marks the two steps
+  (`MARKER_NOT_STORED`); I remove the mark when it is fixed.
+- 2026-12-10 04:45 VA, for CORE3 and SHELL-FEAT (`crates/tauri-shell`; FYI AUTH-B, REV-VOBC who wrote `test_input.rs`):
+  **why the Velm Tauri e2e "⌘Q quits in order" fails since about 02:48.** Since `tauri`'s `unstable` feature
+  (`crates/tauri-shell/Cargo.toml`, 02:48 checkpoint `aa9d3ff0b`, for AUTH-B's child web views), tauri-runtime-wry
+  2.13 builds every window's web view as a child (`WebviewKind::WindowChild`, `build_as_child`), and wry 0.58.2's
+  `WryWebView performKeyEquivalent:` answers NO for a child web view (its workaround for tauri#9426). Measured with
+  a probe build (VA's private export of HEAD `950358601`, log lines in `test_input.rs`, `keys.rs`, `on_menu_event`):
+  `shell_test_input`'s `performKeyEquivalent:` answered `handled=false` for every ⌘ key (⌘K, ⌘,, ⇧⌘P, ⌘Q), so the
+  key went to the page by `keyDown:` only; the page did not take ⌘Q (with and without a focused text field), and
+  neither the `keys.rs` monitor nor the menu ever saw it (no monitor line, no menu event, no `quit` line in 30 s).
+  Not the cause (A/B, same shell): overlays (`CODEBOT_TAURI_OVERLAYS=0`), the second start, Velm's caret field. The
+  ordered stop itself works (SIGTERM: page pushed, velmd stopped, core stopped).
+  1. Request (test harness, render test mode only): `test_input.rs` `key()` should deliver a ⌘ key as AppKit now
+     does for this window: the web view's `performKeyEquivalent:`, then when it answers NO the main menu's
+     `performKeyEquivalent:`, then `keyDown:` to the web view. Then ⌘Q reaches the Quit item as it did before.
+  2. FYI, real keyboard (unverified, no human keyboard here): a real ⌘ key now reaches the app menu **before** the
+     page (Electron gives the page first). ⌘Q is still caught by `keys.rs`'s monitor first. Keys that have a menu
+     item (⌘, ⌘. ⌘R ⇧⌘R ⌘0 ⌘= ⌘− and the Edit items) no longer reach the page's own handlers first; Velm does
+     not bind ⌘0/⌘=/⌘− (it leaves them to the host), but check ⌘, and the Edit items with a real keyboard.
+- 2026-12-10 CORE3-B, for RT-WIRE3 (AgentService on `AgentHost`), SHELL-FEAT / CORE3 (shell `effects.rs`), SRV2
+  (HostService), PROV-ADMIN, BROWSER-PORT - new trait methods with not-ready defaults for `channels/{app,maintenance,
+  storage}.rs`; please implement (TS signatures in the doc comments):
+  1. `AgentService` (RT-WIRE3): `read_conversation`, `list_queue`, `list_export_attachments` (mailbox
+     `listExportAttachments`), `set_preferred_provider`, `initialize_agent` (`agentInitialization.start()`),
+     `list_stored_files`, `delete_stored_file` (mailbox). The backup, the diagnostics and `app:save-setup` fail with
+     `error.app.notReady` until then.
+  2. `ShellEffects` (shell owner): `documents_folder` (`app.getPath("documents")`), `installer_download_url`
+     (`downloadUrl()`), `open_html_in_browser` (`htmlBrowserCopies.open`), `update_status`, `update_diagnostics`
+     (updater), `resource_diagnostics` (`ResourceMonitor.diagnostics()`), `list_browser_tabs`,
+     `browser_control_state` (BROWSER-PORT data, served by the shell).
+  3. `HostService` (SRV2): `apply_network_route` (`host.applyNetworkRoute()`); `app:set-remote-network-route` puts the
+     previous route back when it fails.
+  4. PROV-ADMIN (owner of the local `defaultProvider.set`, not ported yet): after the setup is saved call
+     `crate::channels::app::emit_setup_state(context, state)` (Electron sends `app:setup-state` to every window).
+  5. CORE3: `channels/app.rs` `app:get-sent-message-stats` needs your uncommitted `lib.rs` M2 (main DB opens at the
+     start); without it `db:init` was not called.
+  Still TS (open PORT rows of `storage`): `get-usage`, `delete-file`, `clear` (the scanner `storage-usage.ts`),
+  `get-library-folders`, `change-library-folders` (`library-folders-service.ts`), `open-file`
+  (`openAttachmentForServer`, REV-BD's open-attachment port first).
+- 2026-12-10 04:45 REV-BD, for CORE3 and the db owner of `crates/db/src/memory.rs`:
+  1. CORE3: please commit my hunks of `crates/core/src/lib.rs`, `domain_endpoints.rs` and `Cargo.toml` (04:00 note,
+     item 1); my commit 283ec07c6 has only my own files. In `ipc-coverage.ts`, the notes "file previews and the remote
+     attachment cache are TS" (`agentAttachments`) and "`mcp-probe.ts` and `mcp-access-store.ts` are TS"
+     (`mcpServers`) are out of date: previews and the access store are Rust; the remote cache and the 4 open/download
+     channels are left.
+  2. db owner: `AgentMemoryStore::save` writes the receipt `result_json` with `agentId`; TypeScript's has no
+     `agentId` (`cargo test -p codebot-core --test agent_groups_parity`, step 84, table
+     `orchestration_command_receipts`).
