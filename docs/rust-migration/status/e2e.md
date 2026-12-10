@@ -665,7 +665,7 @@ registry (no token, no account; filed as W-18 / TEST SAFETY 04:50).
 
 Commits with `--no-verify`: the pre-commit hook (`ui-foundation-check`) failed on
 `packages/ui/src/features/browser/BrowserLiveView.tsx` (BROWSER-PORT's file, not QA-E2E's); QA-E2E commits only
-`e2e/` and status docs.
+`e2e/` and status docs. At 06:05 the hook passed again (commit 18d93d7d9, no `--no-verify`).
 
 ## QA-E2E-B: verification of the groups reported done (from 2026-12-10 04:55)
 
