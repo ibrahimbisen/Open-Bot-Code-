@@ -570,3 +570,56 @@ async fn the_shared_service_keeps_the_host_credential_of_the_local_server() {
     assert!(!setup.file.exists(), "nothing is stored");
     assert!(events.lock().unwrap().is_empty(), "the state does not change");
 }
+
+/// `listAccountSessions`, `revokeAccountSession`, `revokeMobileConnectedDevice` and the owner transfers: the paths,
+/// methods and bearer token of `central-auth-manager.ts`, and the decoded answers.
+#[tokio::test]
+async fn account_sessions_devices_and_owner_transfers() {
+    let session = json!({
+        "sessionId": "0b7c6f1e-2f3a-4c5d-8e9f-0a1b2c3d4e5f", "name": "Mac", "kind": "desktop", "current": true,
+        "connectedAt": 1700000000000u64, "lastActiveAt": 1700000001000u64, "extra": 1,
+    });
+    let transfer = json!({
+        "transferId": "tr-1", "hostId": "host-1", "hostName": "Studio", "fromEmail": "a@example.com", "fromName": null,
+        "toEmail": "b@example.com", "createdAt": 1700000000000u64, "expiresAt": 1700000600000u64,
+    });
+    let answers = (session.clone(), transfer.clone());
+    let setup = Setup::new(Service::new(move |request| match (request.method, path_of(request).as_str()) {
+        ("GET", "/v1/me") => reply(200, user("Ada")),
+        ("GET", "/v1/mobile-auth/devices?includeDesktop=true") => reply(200, json!({ "sessions": [answers.0.clone()] })),
+        ("DELETE", "/v1/mobile-auth/devices/a%2Fb?includeDesktop=true" | "/v1/mobile-auth/devices/a%2Fb") => {
+            Ok(Response { status: 204, headers: vec![], body: vec![] })
+        }
+        ("GET", "/v2/remote/owner-transfers/") => reply(200, json!({ "transfers": [answers.1.clone()] })),
+        ("POST", "/v2/remote/owner-transfers/tr-1/accept") => reply(200, json!({ "hostId": "host-1", "hostName": "Studio" })),
+        ("POST", "/v2/remote/owner-transfers/tr-1/decline") => Ok(Response { status: 204, headers: vec![], body: vec![] }),
+        ("POST", "/v2/remote/owner-transfers/tr-2/decline") => reply(200, json!({ "ok": true })),
+        ("DELETE", "/v2/remote/hosts/host-1/") => Ok(Response { status: 204, headers: vec![], body: vec![] }),
+        ("DELETE", "/v2/remote/hosts/host-2/") => reply(404, json!({ "error": { "code": "host_not_found", "message": "No host." } })),
+        _ => reply(500, Value::Null),
+    }));
+    let (auth, _) = signed_in(&setup).await;
+    let mut expected = session;
+    expected.as_object_mut().unwrap().remove("extra");
+    assert_eq!(auth.list_account_sessions().await.unwrap(), json!([expected]), "zod drops unknown keys");
+    auth.revoke_account_session("a/b").await.unwrap();
+    auth.revoke_mobile_connected_device("a/b").await.unwrap();
+    let paths = setup.service.paths();
+    assert!(paths.contains(&"DELETE /v1/mobile-auth/devices/a%2Fb?includeDesktop=true".to_owned()), "{paths:?}");
+    assert!(paths.contains(&"DELETE /v1/mobile-auth/devices/a%2Fb".to_owned()), "{paths:?}");
+    let revoke = setup.service.last("DELETE", "/v1/mobile-auth/devices/a%2Fb");
+    assert_eq!(revoke.header("authorization"), Some("Bearer token-1"));
+    assert_eq!(auth.incoming_owner_transfers().await.unwrap(), json!([transfer]));
+    assert_eq!(auth.accept_owner_transfer("tr-1").await.unwrap(), json!({ "hostId": "host-1", "hostName": "Studio" }));
+    auth.decline_owner_transfer("tr-1").await.unwrap();
+    assert_eq!(setup.service.last("POST", "/v2/remote/owner-transfers/tr-1/decline").header("authorization"), Some("Bearer token-1"));
+    // `decodeVoid`: an answer with data is an error.
+    assert_eq!(auth.decline_owner_transfer("tr-2").await.unwrap_err().text(), "The account service returned data.");
+    // Through the shared service (`LocalServerAccount.remove`): the reference keeps the status for `isHostNotOnAccount`.
+    let shared: Arc<dyn codebot_app_services::CentralAuth> = Arc::new(auth.clone());
+    shared.remove_owned_remote_host("host-1").await.unwrap();
+    let error = shared.remove_owned_remote_host("host-2").await.unwrap_err();
+    assert_eq!((error.message.as_str(), error.reference.as_deref()), ("No host.", Some("http/404/host_not_found")));
+    assert_eq!(auth.get_state()["status"], "signed_in");
+    auth.dispose().await;
+}

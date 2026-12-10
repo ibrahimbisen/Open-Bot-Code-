@@ -109,8 +109,56 @@ impl AccountService for CentralAuth {
         CentralAuth::issue_remote_host_ticket(self, host_id, home.as_ref()).await.map_err(service_error)
     }
 
+    async fn register_webhook_route(&self, host_id: &str, route_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::register_webhook_route(self, host_id, route_id).await.map_err(service_error)
+    }
+
+    async fn revoke_webhook_route(&self, host_id: &str, route_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::revoke_webhook_route(self, host_id, route_id).await.map_err(service_error)
+    }
+
+    async fn issue_webhook_route(&self, host_id: &str) -> Result<String, ServiceError> {
+        CentralAuth::issue_webhook_route(self, host_id).await.map_err(service_error)
+    }
+
+    async fn issue_github_route(&self, host_id: &str, github_token: &str, repositories: &[String]) -> Result<Value, ServiceError> {
+        CentralAuth::issue_github_route(self, host_id, github_token, repositories).await.map_err(service_error)
+    }
+
+    async fn issue_slack_route(&self, host_id: &str) -> Result<Value, ServiceError> {
+        CentralAuth::issue_slack_route(self, host_id).await.map_err(service_error)
+    }
+
+    async fn unlink_slack_workspace(&self, host_id: &str, team_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::unlink_slack_workspace(self, host_id, team_id).await.map_err(service_error)
+    }
+
+    async fn issue_discord_route(&self, host_id: &str) -> Result<String, ServiceError> {
+        CentralAuth::issue_discord_route(self, host_id).await.map_err(service_error)
+    }
+
+    async fn unlink_discord_guild(&self, host_id: &str, guild_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::unlink_discord_guild(self, host_id, guild_id).await.map_err(service_error)
+    }
+
+    async fn issue_telegram_route(&self, host_id: &str) -> Result<Value, ServiceError> {
+        CentralAuth::issue_telegram_route(self, host_id).await.map_err(service_error)
+    }
+
+    async fn create_telegram_link(&self, host_id: &str) -> Result<Value, ServiceError> {
+        CentralAuth::create_telegram_link(self, host_id).await.map_err(service_error)
+    }
+
+    async fn unlink_telegram_chat(&self, host_id: &str, chat_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::unlink_telegram_chat(self, host_id, chat_id).await.map_err(service_error)
+    }
+
     async fn list_remote_members(&self, host_id: &str) -> Result<Vec<Value>, ServiceError> {
         CentralAuth::list_remote_members(self, host_id).await.map_err(service_error)
+    }
+
+    async fn remove_owned_remote_host(&self, host_id: &str) -> Result<(), ServiceError> {
+        CentralAuth::remove_owned_remote_host(self, host_id).await.map_err(service_error)
     }
 
     async fn update_remote_member(&self, host_id: &str, membership_id: &str, role: &str, reactivate: bool) -> Result<(), ServiceError> {

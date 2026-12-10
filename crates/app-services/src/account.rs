@@ -218,8 +218,67 @@ pub trait CentralAuth: Send + Sync {
         Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
     }
 
+    // The routes of the relay socket (`signal-ingress.ts`, `messaging-service.ts`; caller MSG3), each with the host's
+    // machine token (no token: `error.auth.hostCredentialUnavailable`).
+
+    /// `issueWebhookRoute(hostId): string` (the ticket of `POST /v2/remote/hosts/<id>/webhook-route`).
+    async fn issue_webhook_route(&self, host_id: &str) -> Result<String, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `issueGitHubRoute(hostId, githubToken, repositories): GitHubRouteTicket` (`{ ticket, repositories }`).
+    async fn issue_github_route(
+        &self,
+        host_id: &str,
+        github_token: &str,
+        repositories: &[String],
+    ) -> Result<Value, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `issueSlackRoute(hostId): { ticket, ids: string[] | null }`.
+    async fn issue_slack_route(&self, host_id: &str) -> Result<Value, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `unlinkSlackWorkspace(hostId, teamId)`.
+    async fn unlink_slack_workspace(&self, host_id: &str, team_id: &str) -> Result<(), ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `issueDiscordRoute(hostId): string` (the ticket).
+    async fn issue_discord_route(&self, host_id: &str) -> Result<String, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `unlinkDiscordGuild(hostId, guildId)`.
+    async fn unlink_discord_guild(&self, host_id: &str, guild_id: &str) -> Result<(), ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `issueTelegramRoute(hostId): { ticket, ids: string[] | null }`.
+    async fn issue_telegram_route(&self, host_id: &str) -> Result<Value, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `createTelegramLink(hostId): { botUsername, code }`.
+    async fn create_telegram_link(&self, host_id: &str) -> Result<Value, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `unlinkTelegramChat(hostId, chatId)`.
+    async fn unlink_telegram_chat(&self, host_id: &str, chat_id: &str) -> Result<(), ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
     /// `listRemoteMembers(hostId): RemoteMemberRecord[]` (`avatarUrl` already resolved on the API address).
     async fn list_remote_members(&self, host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `removeOwnedRemoteHost(hostId)` (`DELETE /v2/remote/hosts/<id>/`; the `remove` of `LocalServerAccount`). A host
+    /// that is not on the account (`isHostNotOnAccount`) fails with the reference `http/403/...` or `http/404/...`.
+    async fn remove_owned_remote_host(&self, host_id: &str) -> Result<(), ServiceError> {
         Err(sign_in_required())
     }
 

@@ -90,18 +90,11 @@ pub fn parse_chat_color(input: &Value) -> Result<Option<String>, AuthError> {
     }
 }
 
-/// A `Uint8Array` as it crosses the shell: `{"0":137,"1":80,...}` (`JSON.stringify` of a typed array), a list of
-/// numbers, or `{"$bytes":"<base64>"}`.
+/// A `Uint8Array` as it crosses the shell: `{"$bytes":"<base64>"}` (`crates/tauri-shell/web/src/ipc-bytes.ts`). Electron
+/// checks `instanceof Uint8Array`, so any other form (a list of numbers, an object with index keys) is not bytes.
 pub fn bytes_of(value: &Value) -> Option<Vec<u8>> {
-    let byte = |item: &Value| item.as_u64().filter(|n| *n <= 255).map(|n| n as u8);
-    match value {
-        Value::Array(items) => items.iter().map(byte).collect(),
-        Value::Object(map) => {
-            if let Some(Value::String(encoded)) = map.get("$bytes") {
-                return base64::engine::general_purpose::STANDARD.decode(encoded).ok();
-            }
-            (0..map.len()).map(|index| map.get(&index.to_string()).and_then(byte)).collect()
-        }
+    match value.as_object()?.get("$bytes")? {
+        Value::String(encoded) if value.as_object()?.len() == 1 => base64::engine::general_purpose::STANDARD.decode(encoded).ok(),
         _ => None,
     }
 }
@@ -196,11 +189,16 @@ mod tests {
     #[test]
     fn avatars_and_colors() {
         let png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0];
+        // The shim's form of a `Uint8Array` (`ipc-bytes.ts`).
+        let wire = json!({ "$bytes": base64::engine::general_purpose::STANDARD.encode(png) });
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": wire })).unwrap().unwrap().1, png.to_vec());
+        // Electron: `bytes instanceof Uint8Array`, so a plain list or an object with index keys is refused.
         let typed: Value = Value::Object(png.iter().enumerate().map(|(i, b)| (i.to_string(), json!(b))).collect());
-        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": typed })).unwrap().unwrap().1, png.to_vec());
-        assert!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": png })).unwrap().is_some());
-        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/gif", "bytes": png })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
-        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/jpeg", "bytes": png })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": typed })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": png })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/png", "bytes": "iVBORw0KGgoA" })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/gif", "bytes": wire })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
+        assert_eq!(parse_avatar_image(&json!({ "mimeType": "image/jpeg", "bytes": wire })).unwrap_err().text(), texts::TEAM_LOGO_INVALID);
         assert_eq!(parse_avatar_image(&Value::Null).unwrap(), None);
         assert_eq!(parse_chat_color(&json!("#00ff aa")).unwrap_err().text(), "chatColor must be null or a lower-case #rrggbb color.");
         assert_eq!(parse_chat_color(&json!("#00ffaa")).unwrap().as_deref(), Some("#00ffaa"));
