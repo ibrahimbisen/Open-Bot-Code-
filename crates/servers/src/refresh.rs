@@ -139,6 +139,22 @@ fn with_model_sources(status: &Value, sources: &Value) -> Value {
     Value::Object(record)
 }
 
+/// `JSON.stringify(value)` for the change checks.
+fn stringify(value: &Value) -> String {
+    serde_json::to_string(value).unwrap_or_default()
+}
+
+/// JavaScript truthiness.
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64().is_some_and(|number| number != 0.0 && !number.is_nan()),
+        Value::String(text) => !text.is_empty(),
+        _ => true,
+    }
+}
+
 fn text_of(value: &Value, field: &str) -> String {
     value.get(field).and_then(Value::as_str).unwrap_or_default().to_string()
 }
@@ -380,7 +396,7 @@ impl Inner {
                                 .map(|tab| {
                                     let mut sign_in = Map::new();
                                     sign_in.insert("origin".into(), tab.get("origin").cloned().unwrap_or(Value::Null));
-                                    if tab.get("refused").is_some_and(|refused| crate::js::truthy(refused)) {
+                                    if tab.get("refused").is_some_and(truthy) {
                                         sign_in.insert("refused".into(), json!(true));
                                     }
                                     (text_of(tab, "tabId"), Value::Object(sign_in))
@@ -447,13 +463,15 @@ impl Inner {
         }
         let agents = agents.as_array().cloned().unwrap_or_default();
         self.emit_roster(server_id, agents.clone(), false);
+        let keep = http::keep();
         let reads = agents.iter().map(|agent| {
             let agent_id = text_of(agent, "id");
+            let keep = &keep;
             async move {
                 let queue_path = format!("/v1/agents/{}/queue", urls::encode_uri_component(&agent_id));
                 let (page, queue) = futures_util::join!(
                     self.conversation_page(server_id, &agent_id, FALLBACK_CONVERSATION_LIMIT),
-                    self.client_request(server_id, &queue_path, &http::keep(), RequestInit::default())
+                    self.client_request(server_id, &queue_path, keep, RequestInit::default())
                 );
                 let (Ok(page), Ok(queue)) = (page, queue) else { return };
                 if self.refresh().generations.get(server_id) != Some(&generation) {
@@ -500,7 +518,7 @@ impl Inner {
                         break;
                     }
                     let previous = self.refresh().model_sources.insert(server_id.to_string(), sources.clone());
-                    if crate::js::stringify(&previous.unwrap_or_else(|| json!([]))) != crate::js::stringify(&sources) {
+                    if stringify(&previous.unwrap_or_else(|| json!([]))) != stringify(&sources) {
                         self.emit_status(server_id, false);
                     }
                 }
@@ -544,7 +562,7 @@ impl Inner {
                         break;
                     }
                     let previous = self.refresh().usage_limits.insert(server_id.to_string(), limits.clone());
-                    if previous.as_ref().map(crate::js::stringify) != Some(crate::js::stringify(&limits)) {
+                    if previous.as_ref().map(stringify) != Some(stringify(&limits)) {
                         self.emit_runtime_snapshot(server_id, false);
                     }
                 }
@@ -692,13 +710,13 @@ impl Inner {
         state.wait_reads.retain(|key, _| !key.starts_with(&prefix));
     }
 
-    /// `clear()` of the refresh.
+    /// `clear()` of the refresh: the statuses and model sources stay, as in TypeScript.
     pub(crate) fn clear_refresh(&self) {
         let mut state = self.refresh();
-        let colors_of_members = std::mem::take(&mut state.member_chat_colors);
-        *state = RefreshState::default();
-        // `clear()` keeps the member chat colors, as the TypeScript `clear` does not clear them.
-        state.member_chat_colors = colors_of_members;
+        let statuses = std::mem::take(&mut state.statuses);
+        let model_sources = std::mem::take(&mut state.model_sources);
+        let model_source_reads = std::mem::take(&mut state.model_source_reads);
+        *state = RefreshState { statuses, model_sources, model_source_reads, ..RefreshState::default() };
     }
 }
 

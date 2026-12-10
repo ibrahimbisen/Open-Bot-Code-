@@ -608,13 +608,18 @@ impl Drop for HostBorrowService {
     }
 }
 
-/// `text.slice(0, maximum)` (UTF-16 code units). A surrogate pair that the cut would split is left out.
+/// `text.slice(0, maximum)` (UTF-16 code units). When the cut splits a surrogate pair, JavaScript keeps a lone
+/// surrogate, which a Rust string cannot hold: it becomes U+FFFD, as the renderer shows it and as UTF-8 encodes it.
+/// The length in UTF-16 code units stays the same.
 pub fn utf16_prefix(text: &str, maximum: usize) -> String {
     let mut units = 0;
     let mut out = String::new();
     for character in text.chars() {
         units += character.len_utf16();
         if units > maximum {
+            if units - 1 == maximum && character.len_utf16() == 2 {
+                out.push(char::REPLACEMENT_CHARACTER);
+            }
             break;
         }
         out.push(character);

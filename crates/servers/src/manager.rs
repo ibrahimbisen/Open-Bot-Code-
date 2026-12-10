@@ -19,7 +19,6 @@ use crate::levels::{AgentNotificationLevelStore, OWNER_NOTIFICATION_KEY};
 use crate::ports::{LocalServers, NoLocalServers};
 use crate::status::Compatibility;
 use crate::store::{self, Loaded, StoreFile, StoreState, StoredServer, TokenCipher};
-use crate::texts::text;
 use crate::urls;
 use crate::{LOCAL_SERVER_ID, connections::Connections};
 use codebot_app_services::{AppServices, Events};
@@ -113,6 +112,8 @@ pub(crate) struct Inner {
     synced_levels: Mutex<HashMap<String, Value>>,
     presence: Mutex<HashMap<String, Value>>,
     this_computer_servers: Mutex<HashSet<String>>,
+    registered_this_computer_servers: Mutex<HashSet<String>>,
+    this_computer_members_changed: Mutex<Option<MembersListener>>,
     selections: tokio::sync::Mutex<()>,
     mute_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
     focus: Mutex<FocusUse>,
@@ -138,6 +139,8 @@ impl Drop for Operation {
         }
     }
 }
+
+type MembersListener = Box<dyn Fn(&str) + Send + Sync>;
 
 /// `createFocusUsePing`.
 #[derive(Default)]
@@ -167,6 +170,8 @@ impl RemoteServerManager {
             synced_levels: Mutex::new(HashMap::new()),
             presence: Mutex::new(HashMap::new()),
             this_computer_servers: Mutex::new(HashSet::new()),
+            registered_this_computer_servers: Mutex::new(HashSet::new()),
+            this_computer_members_changed: Mutex::new(None),
             selections: tokio::sync::Mutex::new(()),
             mute_timer: Mutex::new(None),
             focus: Mutex::new(FocusUse::default()),
@@ -253,14 +258,14 @@ impl RemoteServerManager {
 
     /// `request(serverId, path, decoder, init)`.
     pub async fn request(&self, server_id: &str, path: &str, decoder: &Decoder, init: RequestInit) -> Outcome<Value> {
-        self.0.owned()?;
+        let _operation = self.0.owned()?;
         self.0.client_request(server_id, path, decoder, init).await
     }
 
     /// `select(serverId)`.
     pub async fn select(&self, server_id: &str) -> Outcome<Vec<Value>> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let _permit = inner.selections.lock().await;
         if server_id != LOCAL_SERVER_ID && !lock(&inner.store).has(server_id) {
             return Err(Failure::text("error.remote.serverNotFound"));
@@ -284,7 +289,7 @@ impl RemoteServerManager {
     /// `setMuted(serverId, muted, durationMs)`.
     pub async fn set_muted(&self, server_id: &str, muted: bool, duration_ms: Option<f64>) -> Outcome<Vec<Value>> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let until = duration_ms.map(|duration| js::now_ms() + duration);
         inner
             .write_notifications(server_id, |state| {
@@ -299,14 +304,14 @@ impl RemoteServerManager {
 
     /// `setHidden(serverId, hidden)`: hiding a server is an account call of the WebRTC transport.
     pub async fn set_hidden(&self, _server_id: &str, _hidden: bool) -> Outcome<Vec<Value>> {
-        self.0.owned()?;
+        let _operation = self.0.owned()?;
         Err(Failure::text("error.remote.webRtcUnavailable"))
     }
 
     /// `setNotificationLevel(serverId, level)`.
     pub async fn set_notification_level(&self, server_id: &str, level: &str) -> Outcome<Vec<Value>> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         inner
             .write_notifications(server_id, |state| (state.muted_server_ids.clone(), state.level_change(server_id, level)))
             .await?;
@@ -332,7 +337,7 @@ impl RemoteServerManager {
     /// `reorder(serverIds)`.
     pub async fn reorder(&self, server_ids: &[String]) -> Outcome<Vec<Value>> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let changed = {
             let mut state = lock(&inner.store);
             if server_ids.len() != state.servers.len() {
@@ -366,7 +371,7 @@ impl RemoteServerManager {
     /// `previewInvite({ inviteUrl })`.
     pub async fn preview_invite(&self, invite_url: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let invite = inner.parse_invite(invite_url)?;
         let identity = inner.verify_identity(&invite.api_url, &invite.server_id, &invite.fingerprint).await?;
         let preview = http::request_json(
@@ -383,7 +388,8 @@ impl RemoteServerManager {
         let mut out = Map::new();
         out.insert("serverId".into(), json!(invite.server_id));
         out.insert("serverName".into(), json!(identity.server_name));
-        out.insert("apiHostname".into(), json!(urls::hostname(&invite.api_url)));
+        let hostname = url::Url::parse(&invite.api_url).ok().and_then(|url| url.host_str().map(str::to_string));
+        out.insert("apiHostname".into(), json!(hostname.unwrap_or_default()));
         if let Value::Object(preview) = preview {
             for (key, value) in preview {
                 js::set_key(&mut out, &key, value);
@@ -395,7 +401,7 @@ impl RemoteServerManager {
     /// `join({ inviteUrl })`.
     pub async fn join(&self, invite_url: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let invite = inner.parse_invite(invite_url)?;
         let identity = inner.verify_identity(&invite.api_url, &invite.server_id, &invite.fingerprint).await?;
         let account = inner.config.services.account();
@@ -451,7 +457,7 @@ impl RemoteServerManager {
     /// `login({ serverId })`.
     pub async fn login(&self, server_id: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let server = lock(&inner.store).require(server_id)?;
         lock(&inner.connections).set_state(server.id(), "connecting");
         inner.emit_changed();
@@ -506,7 +512,7 @@ impl RemoteServerManager {
     /// `retryConnection(serverId)` after `localServers.startStopped(serverId)` (the handler).
     pub async fn retry_connection(&self, server_id: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let server = lock(&inner.store).require(server_id)?;
         let (blocked_state, online) = {
             let connections = lock(&inner.connections);
@@ -543,7 +549,7 @@ impl RemoteServerManager {
     /// `remove(serverId)`.
     pub async fn remove(&self, server_id: &str) -> Outcome<()> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         if server_id == LOCAL_SERVER_ID {
             return Err(Failure::text("error.remote.localServerRemove"));
         }
@@ -579,16 +585,13 @@ impl RemoteServerManager {
     /// `getPresence(serverId = activeServerId)`.
     pub fn get_presence(&self, server_id: Option<&str>) -> Value {
         let server_id = server_id.map_or_else(|| self.active_server_id(), str::to_string);
-        let snapshot = lock(&self.0.presence).get(&server_id).cloned().unwrap_or_else(|| {
-            json!({ "serverId": server_id, "members": [], "updatedAt": js::iso_string(js::now_ms()) })
-        });
-        self.0.with_member_chat_colors(&server_id, snapshot)
+        self.0.presence_snapshot(&server_id)
     }
 
     /// `getPresenceFor(serverId)`.
     pub async fn get_presence_for(&self, server_id: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let fetched = inner
             .client_request(server_id, "/v1/team/presence", &decode::decoder(decode::presence_snapshot), RequestInit::default())
             .await;
@@ -605,7 +608,7 @@ impl RemoteServerManager {
     /// `refreshIdentity(serverId)`.
     pub async fn refresh_identity(&self, server_id: &str) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let server = lock(&inner.store).require(server_id)?;
         let identity = inner.verify_identity(server.api_url(), server.id(), server.fingerprint()).await?;
         {
@@ -624,12 +627,170 @@ impl RemoteServerManager {
     /// `applyAppearance(serverId, appearance)`.
     pub async fn apply_appearance(&self, server_id: &str, appearance: Value) -> Outcome<Value> {
         let inner = &self.0;
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let mut patch = Map::new();
         patch.insert("appearance".into(), appearance);
         inner.update(server_id, &patch).await?;
         inner.emit_changed();
         required_summary(inner.list(), server_id)
+    }
+
+    /// `listMembers(serverId)`.
+    pub async fn list_members(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        lock(&inner.store).require(server_id)?;
+        let members = inner
+            .client_request(server_id, "/v1/team/members", &decode::decoder(decode::team_members), RequestInit::default())
+            .await?;
+        Ok(Value::Array(inner.with_member_colors(server_id, members.as_array().cloned().unwrap_or_default())))
+    }
+
+    /// `updateMember(serverId, { memberId, role?, disabled? })`.
+    pub async fn update_member(&self, server_id: &str, input: &Value) -> Outcome<Value> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        let result = async {
+            lock(&inner.store).require(server_id)?;
+            let member_id = input.get("memberId").and_then(Value::as_str).unwrap_or_default();
+            let mut body = Map::new();
+            for field in ["role", "disabled"] {
+                if let Some(value) = input.get(field) {
+                    body.insert(field.into(), value.clone());
+                }
+            }
+            let path = format!("/v1/team/members/{}", urls::encode_uri_component(member_id));
+            let init = RequestInit { method: Some("PATCH".into()), body: Some(Value::Object(body)), timeout_ms: None };
+            inner.client_request(server_id, &path, &decode::decoder(decode::team_member), init).await
+        }
+        .await;
+        inner.members_changed(server_id);
+        let member = result?;
+        Ok(inner.with_member_colors(server_id, vec![member.clone()]).into_iter().next().unwrap_or(member))
+    }
+
+    /// `removeMember(serverId, memberId)`.
+    pub async fn remove_member(&self, server_id: &str, member_id: &str) -> Outcome<()> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        let result = async {
+            lock(&inner.store).require(server_id)?;
+            let path = format!("/v1/team/members/{}", urls::encode_uri_component(member_id));
+            inner.client_request(server_id, &path, &http::decode_void(), RequestInit::method("DELETE")).await
+        }
+        .await;
+        inner.members_changed(server_id);
+        result.map(|_| ())
+    }
+
+    /// `listInvites(serverId)`.
+    pub async fn list_invites(&self, server_id: &str) -> Outcome<Value> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        lock(&inner.store).require(server_id)?;
+        inner.client_request(server_id, "/v1/team/invites", &decode::decoder(decode::team_invites), RequestInit::default()).await
+    }
+
+    /// `revokeInvite(serverId, inviteId)`.
+    pub async fn revoke_invite(&self, server_id: &str, invite_id: &str) -> Outcome<()> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        lock(&inner.store).require(server_id)?;
+        let path = format!("/v1/team/invites/{}", urls::encode_uri_component(invite_id));
+        inner.client_request(server_id, &path, &http::decode_void(), RequestInit::method("DELETE")).await.map(|_| ())
+    }
+
+    /// `createInvite(serverId, { role, email?, permanent? })`: a host reached over HTTP makes no permanent invite.
+    pub async fn create_invite(&self, server_id: &str, input: Value) -> Outcome<Value> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        lock(&inner.store).require(server_id)?;
+        if input.get("permanent").is_some_and(|permanent| permanent.as_bool() == Some(true)) {
+            return Err(Failure::text("error.remote.permanentInviteUnsupported"));
+        }
+        inner
+            .client_request(server_id, "/v1/team/invites", &decode::decoder(decode::invite_summary), RequestInit::post(input))
+            .await
+    }
+
+    /// `setTyping({ agentId, typing }, serverId = activeServerId)`.
+    pub fn set_typing(&self, agent_id: Option<&str>, typing: bool) {
+        let server_id = self.active_server_id();
+        self.0.send_client_event(&server_id, &codebot_team::client_events::ClientEvent::TeamTyping {
+            target: agent_id.map(str::to_string),
+            typing,
+        });
+    }
+
+    /// `setDirectTyping({ memberId, typing }, serverId = activeServerId)`.
+    pub fn set_direct_typing(&self, member_id: &str, typing: bool) {
+        let server_id = self.active_server_id();
+        self.0.send_client_event(&server_id, &codebot_team::client_events::ClientEvent::TeamDirectTyping {
+            recipient_member_id: member_id.to_string(),
+            typing,
+        });
+    }
+
+    /// `listDirectThreads(serverId = activeServerId)`.
+    pub async fn list_direct_threads(&self) -> Outcome<Value> {
+        let server_id = self.active_server_id();
+        self.request(&server_id, "/v1/direct/threads", &decode::decoder(decode::direct_thread_summaries), RequestInit::default())
+            .await
+    }
+
+    /// `readDirectConversation(memberId, serverId = activeServerId)`.
+    pub async fn read_direct_conversation(&self, member_id: &str) -> Outcome<Value> {
+        let server_id = self.active_server_id();
+        let path = format!("/v1/direct/conversations/{}", urls::encode_uri_component(member_id));
+        self.request(&server_id, &path, &decode::decoder(decode::direct_conversation_snapshot), RequestInit::default()).await
+    }
+
+    /// `readDirectConversationPage(memberId, anchor, limit, serverId = activeServerId)`.
+    pub async fn read_direct_conversation_page(&self, member_id: &str, anchor: &Value, limit: i64) -> Outcome<Value> {
+        let server_id = self.active_server_id();
+        let path = format!(
+            "/v1/direct/conversations/{}/page{}",
+            urls::encode_uri_component(member_id),
+            urls::page_query(anchor, limit)
+        );
+        self.request(&server_id, &path, &decode::decoder(decode::direct_conversation_page), RequestInit::default()).await
+    }
+
+    /// `sendDirectMessage(input, serverId = activeServerId)`.
+    pub async fn send_direct_message(&self, input: Value) -> Outcome<Value> {
+        let server_id = self.active_server_id();
+        self.request(&server_id, "/v1/direct/messages", &decode::decoder(decode::direct_message), RequestInit::post(input)).await
+    }
+
+    /// `markDirectRead({ memberId, throughSequence }, serverId = activeServerId)`.
+    pub async fn mark_direct_read(&self, member_id: &str, through_sequence: Value) -> Outcome<Value> {
+        let server_id = self.active_server_id();
+        let path = format!("/v1/direct/conversations/{}/read", urls::encode_uri_component(member_id));
+        self.request(
+            &server_id,
+            &path,
+            &decode::decoder(decode::direct_read_state),
+            RequestInit::post(json!({ "throughSequence": through_sequence })),
+        )
+        .await
+    }
+
+    /// `refreshRuntimeSnapshots()`.
+    pub async fn refresh_runtime_snapshots(&self) {
+        if self.0.config.headless_host {
+            return;
+        }
+        self.0.refresh_runtime_snapshots();
+    }
+
+    /// `setRegisteredThisComputerServers(serverIds)`.
+    pub fn set_registered_this_computer_servers(&self, server_ids: impl IntoIterator<Item = String>) {
+        *lock(&self.0.registered_this_computer_servers) = server_ids.into_iter().collect();
+    }
+
+    /// `setThisComputerMembersListener(listener)`.
+    pub fn set_this_computer_members_listener(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
+        *lock(&self.0.this_computer_members_changed) = Some(Box::new(listener));
     }
 
     /// `notificationLevels(serverId)`.
@@ -638,7 +799,7 @@ impl RemoteServerManager {
         if server_id == LOCAL_SERVER_ID || !inner.supports_capability(server_id, AGENT_NOTIFICATION_LEVELS_CAPABILITY) {
             return Ok(inner.cached_levels(server_id));
         }
-        inner.owned()?;
+        let _operation = inner.owned()?;
         let snapshot = inner
             .client_request(
                 server_id,
@@ -733,7 +894,15 @@ impl RemoteServerManager {
             timer.abort();
         }
         inner.stop_stream();
+        inner.clear_refresh();
         lock(&inner.compatibility_requests).clear();
+        loop {
+            let done = inner.operations_done.notified();
+            if inner.operations.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            done.await;
+        }
         let _permit = inner.selections.lock().await;
         inner.stopped.store(true, Ordering::SeqCst);
     }
@@ -754,6 +923,26 @@ async fn account_email(services: &AppServices) -> Outcome<String> {
     let user = services.account().get_signed_in_user().await?;
     let email = user.get("email").and_then(Value::as_str).unwrap_or_default();
     Ok(codebot_team::js::js_trim(email).to_lowercase())
+}
+
+/// `REMOTE_PICTURES_DIRECTORY`.
+const REMOTE_PICTURES_DIRECTORY: &str = "remote-pictures";
+
+/// The folder of a server in an account folder of the picture cache: `hash(serverId)` of `remote-picture-cache.ts`.
+fn picture_server_folder(server_id: &str) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(server_id.as_bytes());
+    digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>()[..32].to_string()
+}
+
+/// `sameAppearance(left, right)`.
+fn same_appearance(left: Option<&Value>, right: &Value) -> bool {
+    let left = left.filter(|value| !value.is_null());
+    match (left, right.is_null()) {
+        (None, right_null) => right_null,
+        (Some(_), true) => false,
+        (Some(left), false) => left.get("shape") == right.get("shape") && left.get("color") == right.get("color"),
+    }
 }
 
 /// `requiredServerSummary(servers, serverId)`.
@@ -830,12 +1019,22 @@ fn summaries(
 }
 
 impl Inner {
-    /// `#owned`: a stopped manager refuses every operation.
-    pub(crate) fn owned(&self) -> Outcome<()> {
-        if self.stopped.load(Ordering::SeqCst) {
-            return Err(Failure::text("error.remote.connectionCancelled"));
-        }
-        Ok(())
+    /// `#owned`: a stopped manager refuses every operation; `stop` waits for the operations that run.
+    pub(crate) fn owned(&self) -> Outcome<Operation> {
+        let this = self.self_arc().filter(|_| !self.stopped.load(Ordering::SeqCst));
+        let Some(this) = this else { return Err(Failure::text("error.remote.connectionCancelled")) };
+        this.operations.fetch_add(1, Ordering::SeqCst);
+        Ok(Operation(this))
+    }
+
+    /// `#background(#owned(operation))`: the operation runs in the background; its failure is dropped.
+    pub(crate) fn background(&self, operation: impl std::future::Future<Output = ()> + Send + 'static) {
+        let Ok(guard) = self.owned() else { return };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        runtime.spawn(async move {
+            operation.await;
+            drop(guard);
+        });
     }
 
     pub(crate) fn list(&self) -> Vec<Value> {
@@ -902,9 +1101,7 @@ impl Inner {
     }
 
     fn set_active_server_id(&self, server_id: &str) -> u64 {
-        let mut state = lock(&self.store);
-        state.unreadable_active_server_id = None;
-        state.active_server_id = server_id.to_string();
+        lock(&self.store).set_active(server_id);
         self.revision.fetch_add(1, Ordering::SeqCst) + 1
     }
 
@@ -1002,7 +1199,8 @@ impl Inner {
     fn parse_invite(&self, invite_url: &str) -> Outcome<invite::InvitePayload> {
         let invite = invite::parse_invite_url(invite_url, &self.config.invites).map_err(Failure::plain)?;
         if let Some(service) = &self.config.invites.self_hosted_api_origin
-            && urls::origin(&invite.api_url).as_deref() != Some(service.as_str())
+            && url::Url::parse(&invite.api_url).map(|url| url.origin().ascii_serialization()).ok().as_deref()
+                != Some(service.as_str())
         {
             return Err(Failure::text("error.remote.inviteOtherService"));
         }
@@ -1012,26 +1210,39 @@ impl Inner {
     /// `#clearServerConnectionState(serverId)`.
     fn clear_server_connection_state(&self, server_id: &str) {
         self.forget_stream(server_id);
-        lock(&self.member_colors).remove(server_id);
+        self.forget_refresh(server_id);
         lock(&self.connections).forget(server_id);
         lock(&self.compatibility_requests).remove(server_id);
         lock(&self.presence).remove(server_id);
     }
 
-    /// `#forgetPictures(serverId)`: the saved pictures of the server (`<userData>/remote-pictures/<serverId>`).
-    fn forget_pictures(&self, server_id: &str) {
-        let Some(folder) = self.config.path.parent().map(|parent| parent.join("remote-pictures")) else { return };
-        let server = server_id.to_string();
-        let path = folder.join(crate::pictures::folder_name(&server));
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn_blocking(move || {
-                let _ = std::fs::remove_dir_all(path);
-            });
-        }
+    /// `#forgetPictures(serverId)`: the saved pictures of the server in every account folder of
+    /// `<userData>/remote-pictures` (`<account>/<sha256(serverId) in hex, 32 characters>`).
+    pub(crate) fn forget_pictures(&self, server_id: &str) {
+        let Some(root) = self.config.path.parent().map(|parent| parent.join(REMOTE_PICTURES_DIRECTORY)) else { return };
+        let folder = picture_server_folder(server_id);
+        self.background(async move {
+            let _ = tokio::task::spawn_blocking(move || {
+                let Ok(accounts) = std::fs::read_dir(&root) else { return };
+                for account in accounts.flatten() {
+                    let path = account.path().join(&folder);
+                    match std::fs::symlink_metadata(&path) {
+                        Ok(metadata) if metadata.is_dir() => {
+                            let _ = std::fs::remove_dir_all(&path);
+                        }
+                        Ok(_) => {
+                            let _ = std::fs::remove_file(&path);
+                        }
+                        Err(_) => {}
+                    }
+                }
+            })
+            .await;
+        });
     }
 
     /// `#withMemberChatColors(serverId, snapshot)`.
-    fn with_member_chat_colors(&self, server_id: &str, mut snapshot: Value) -> Value {
+    pub(crate) fn with_member_chat_colors(&self, server_id: &str, mut snapshot: Value) -> Value {
         if let Some(members) = snapshot.get_mut("members").and_then(Value::as_array_mut) {
             let colored = self.with_member_colors(server_id, std::mem::take(members));
             *members = colored;
@@ -1039,36 +1250,66 @@ impl Inner {
         snapshot
     }
 
-    /// `withMemberChatColors(serverId, members)`.
-    pub(crate) fn with_member_colors(&self, server_id: &str, members: Vec<Value>) -> Vec<Value> {
-        let colors = lock(&self.member_colors);
-        let Some(colors) = colors.get(server_id) else { return members };
-        members
-            .into_iter()
-            .map(|mut member| {
-                let id = member.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
-                if let Value::Object(record) = &mut member {
-                    match colors.iter().find(|(member_id, _)| *member_id == id) {
-                        Some((_, color)) => js::set_key(record, "chatColor", color.clone()),
-                        None => {
-                            record.shift_remove("chatColor");
-                        }
-                    }
-                }
-                member
-            })
-            .collect()
+    /// `getPresence(serverId)`: the kept snapshot (or an empty one) with the member chat colors.
+    pub(crate) fn presence_snapshot(&self, server_id: &str) -> Value {
+        let snapshot = lock(&self.presence).get(server_id).cloned().unwrap_or_else(|| {
+            json!({ "serverId": server_id, "members": [], "updatedAt": js::iso_string(js::now_ms()) })
+        });
+        self.with_member_chat_colors(server_id, snapshot)
     }
 
-    /// `rememberChatColors(serverId, colors)`: the member part; `true` when the member colors changed.
-    pub(crate) fn remember_member_colors(&self, server_id: &str, members: Vec<(String, Value)>) -> bool {
-        let mut colors = lock(&self.member_colors);
-        let same = colors.get(server_id).is_some_and(|previous| {
-            previous.len() == members.len()
-                && members.iter().all(|(id, color)| previous.iter().any(|(known, value)| known == id && value == color))
+    /// `#applyServerIdentity(serverId, identity)`.
+    pub(crate) fn apply_server_identity(&self, server_id: &str, server_name: Value, logo_version: Value) {
+        let Some(this) = self.self_arc() else { return };
+        let server_id = server_id.to_string();
+        self.background(async move {
+            let mut patch = Map::new();
+            patch.insert("name".into(), server_name);
+            patch.insert("logoVersion".into(), logo_version);
+            if this.update(&server_id, &patch).await.is_ok() {
+                this.emit_changed();
+            }
         });
-        colors.insert(server_id.to_string(), members);
-        !same
+    }
+
+    /// `#applyHostAppearance(serverId, { appearance })`.
+    pub(crate) fn apply_host_appearance(&self, server_id: &str, appearance: Value) {
+        let current = lock(&self.store).find(server_id).and_then(|server| server.appearance().cloned());
+        if same_appearance(current.as_ref(), &appearance) {
+            return;
+        }
+        let Some(this) = self.self_arc() else { return };
+        let server_id = server_id.to_string();
+        self.background(async move {
+            let mut patch = Map::new();
+            patch.insert("appearance".into(), appearance);
+            if this.update(&server_id, &patch).await.is_ok() {
+                this.emit_changed();
+            }
+        });
+    }
+
+    /// `#applyHostRestart(serverId, { state, version })`.
+    pub(crate) fn apply_host_restart(&self, server_id: &str, event: &Value) {
+        let state = event.get("state").and_then(Value::as_str).unwrap_or_default();
+        let restart = (state != "none").then(|| crate::connections::HostRestart {
+            state: state.to_string(),
+            version: event.get("version").and_then(Value::as_str).map(str::to_string),
+        });
+        let changed = lock(&self.connections).set_host_restart(server_id, restart);
+        if changed {
+            self.emit_changed();
+        }
+    }
+
+    /// `#membersChanged(serverId)`.
+    fn members_changed(&self, server_id: &str) {
+        if !lock(&self.this_computer_servers).contains(server_id) {
+            return;
+        }
+        if let Some(listener) = lock(&self.this_computer_members_changed).as_ref() {
+            listener(server_id);
+        }
     }
 
     /// `#presence.accept(serverId, snapshot)`.
@@ -1147,7 +1388,7 @@ impl Inner {
     }
 
     /// The `Arc` of this manager (timers keep it while they wait).
-    fn self_arc(&self) -> Option<Arc<Self>> {
-        lock(&self.stream).this.as_ref().and_then(std::sync::Weak::upgrade)
+    pub(crate) fn self_arc(&self) -> Option<Arc<Self>> {
+        self.this.upgrade()
     }
 }

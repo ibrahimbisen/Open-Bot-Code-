@@ -28,6 +28,11 @@ pub struct MemberLevels {
 
 type Listener = Arc<dyn Fn(&str) + Send + Sync>;
 
+/// `EMPTY_AGENT_NOTIFICATION_LEVELS`: `{ server: null, agents: [] }`.
+pub fn empty_snapshot() -> Value {
+    serde_json::json!({ "server": null, "agents": [] })
+}
+
 pub struct AgentNotificationLevelStore {
     path: PathBuf,
     members: Mutex<Vec<(String, MemberLevels)>>,

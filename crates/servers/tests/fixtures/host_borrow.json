@@ -1,0 +1,3739 @@
+{
+  "world": {
+    "serverId": "srv-1",
+    "members": [
+      {
+        "id": "m-owner",
+        "username": "olive",
+        "email": null,
+        "name": "Olive",
+        "avatarUrl": null,
+        "role": "owner",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "disabled": false
+      },
+      {
+        "id": "m-admin",
+        "username": "ada",
+        "email": null,
+        "name": "Ada",
+        "avatarUrl": null,
+        "role": "admin",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "disabled": false
+      },
+      {
+        "id": "m-1",
+        "username": "uma",
+        "email": null,
+        "name": "",
+        "avatarUrl": null,
+        "role": "member",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "disabled": false
+      },
+      {
+        "id": "m-2",
+        "username": "max",
+        "email": null,
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail",
+        "avatarUrl": null,
+        "role": "member",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "disabled": false
+      },
+      {
+        "id": "m-3",
+        "username": "",
+        "email": null,
+        "name": "",
+        "avatarUrl": null,
+        "role": "member",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "disabled": false
+      }
+    ],
+    "levels": {
+      "revision": 3,
+      "everyone": {},
+      "roles": [],
+      "owners": {
+        "agent-1": "m-1",
+        "agent-2": "m-2",
+        "agent-3": "m-admin",
+        "agent-4": "m-gone",
+        "agent-6": ""
+      }
+    },
+    "agents": [
+      {
+        "id": "agent-1",
+        "provider": "codex",
+        "providerAccountId": "a0000000000000002"
+      },
+      {
+        "id": "agent-2",
+        "provider": "claude"
+      },
+      {
+        "id": "agent-3",
+        "provider": "codex"
+      },
+      {
+        "id": "agent-4",
+        "provider": "codex",
+        "providerAccountId": "default"
+      },
+      {
+        "id": "agent-5",
+        "provider": "codex"
+      },
+      {
+        "id": "agent-6",
+        "provider": "codex"
+      }
+    ],
+    "rows": [
+      {
+        "provider": "codex",
+        "id": "a0000000000000001",
+        "label": "Work",
+        "state": "connected",
+        "email": null
+      },
+      {
+        "provider": "codex",
+        "id": "a0000000000000002",
+        "label": null,
+        "state": "connected",
+        "email": null
+      },
+      {
+        "provider": "claude",
+        "id": "a0000000000000003",
+        "label": "Home",
+        "state": "signed-out",
+        "email": null
+      },
+      {
+        "provider": "codex",
+        "id": "a00000000000000ff",
+        "label": "Fails",
+        "state": "connected",
+        "email": null
+      }
+    ],
+    "working": ["agent-2", "agent-5"],
+    "removeFails": {
+      "account": "a00000000000000ff",
+      "message": "The account could not be removed."
+    },
+    "updateFails": {
+      "agent": "agent-4",
+      "message": "The agent is busy."
+    },
+    "remote": {
+      "capable": ["srv-cap"],
+      "answers": {
+        "/v1/host/borrow/status": {
+          "borrowable": false,
+          "reason": "owner-active",
+          "mode": "idle",
+          "idleMinutes": 10,
+          "hours": null,
+          "fallback": true,
+          "accounts": [
+            {
+              "provider": "codex",
+              "accountId": "a0000000000000001",
+              "label": "Work",
+              "state": "connected",
+              "extra": 1
+            }
+          ],
+          "pools": [
+            {
+              "provider": "codex",
+              "enabled": true
+            }
+          ]
+        },
+        "/v1/host/borrow/pool/update": {
+          "borrowable": true
+        },
+        "/v1/host/borrow/accounts/remove": {
+          "borrowable": true,
+          "reason": "allowed",
+          "mode": "always",
+          "idleMinutes": 1,
+          "hours": {
+            "start": 60,
+            "end": 120
+          },
+          "fallback": false,
+          "accounts": [],
+          "pools": []
+        },
+        "/v1/admin/host/borrow": {
+          "settings": {
+            "mode": "never",
+            "idleMinutes": 3,
+            "fallback": ["m-1", "m-1"]
+          },
+          "ruleChosen": true,
+          "borrowable": false,
+          "reason": "never",
+          "idleSeconds": null,
+          "pausedUntil": 12,
+          "members": [
+            {
+              "memberId": "m-1",
+              "name": "",
+              "fallback": true,
+              "accounts": [],
+              "runningAgentIds": ["agent-1"]
+            }
+          ]
+        },
+        "/v1/admin/host/borrow/update": {
+          "settings": {
+            "mode": "never"
+          }
+        },
+        "/v1/admin/host/borrow/stop-all": {
+          "stopped": 2
+        }
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "empty",
+      "initialFile": null,
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": false,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": null,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": ["m-1", "m-1", "m-3"]
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "always",
+                "idleMinutes": 5,
+                "hours": null,
+                "fallback": ["m-1", "m-3"]
+              },
+              "ruleChosen": true,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": null,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": true,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": true,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "enabled": true,
+              "rule": {
+                "minLeftPercent": 20,
+                "resetWithinHours": 5
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"codex\":{\"minLeftPercent\":20,\"resetWithinHours\":5}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "claude",
+              "enabled": false,
+              "rule": {
+                "minLeftPercent": 1,
+                "resetWithinHours": 168
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"codex\":{\"minLeftPercent\":20,\"resetWithinHours\":5},\"claude\":{\"minLeftPercent\":1,\"resetWithinHours\":168}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "enabled": false,
+              "rule": {
+                "minLeftPercent": 25,
+                "resetWithinHours": 5
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"claude\":{\"minLeftPercent\":1,\"resetWithinHours\":168},\"codex\":{\"minLeftPercent\":25,\"resetWithinHours\":5}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "claude",
+              "enabled": true
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"codex\":{\"minLeftPercent\":25,\"resetWithinHours\":5}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "123",
+              "enabled": true,
+              "rule": {
+                "minLeftPercent": 2,
+                "resetWithinHours": 2
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"123\":{\"minLeftPercent\":2,\"resetWithinHours\":2},\"codex\":{\"minLeftPercent\":25,\"resetWithinHours\":5}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 5,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":5,\"hours\":null,\"fallback\":[\"m-1\",\"m-3\"]},\"ruleChosen\":true,\"owners\":{},\"pools\":{},\"hostRules\":{\"123\":{\"minLeftPercent\":2,\"resetWithinHours\":2},\"codex\":{\"minLeftPercent\":25,\"resetWithinHours\":5}}}\n"
+        }
+      ]
+    },
+    {
+      "name": "stored",
+      "initialFile": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "idle",
+          "seconds": 30.7,
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": ["m-2"]
+              },
+              "ruleChosen": false,
+              "borrowable": false,
+              "reason": "owner-active",
+              "idleSeconds": 30,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": true,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "personOf",
+          "args": ["agent-1"],
+          "outcome": {
+            "result": "m-1"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "personOf",
+          "args": ["agent-3"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "personOf",
+          "args": ["agent-4"],
+          "outcome": {
+            "result": "m-gone"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "personOf",
+          "args": ["agent-5"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "personOf",
+          "args": ["agent-6"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "ownerOf",
+          "args": ["a0000000000000001"],
+          "outcome": {
+            "result": "m-1"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "ownerOf",
+          "args": ["bad"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "fallback",
+          "args": ["m-2"],
+          "outcome": {
+            "result": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "fallback",
+          "args": ["m-1"],
+          "outcome": {
+            "result": false
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "hasOwnAccount",
+          "args": ["m-1", "codex"],
+          "outcome": {
+            "result": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "hasOwnAccount",
+          "args": ["m-1", "claude"],
+          "outcome": {
+            "result": false
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "poolOn",
+          "args": ["m-1", "codex"],
+          "outcome": {
+            "result": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "poolOn",
+          "args": ["m-1", "claude"],
+          "outcome": {
+            "result": false
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "rule",
+          "args": [null, "codex"],
+          "outcome": {
+            "result": {
+              "minLeftPercent": 50,
+              "resetWithinHours": 36
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "rule",
+          "args": [null, "claude"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "rule",
+          "args": ["m-1", "codex"],
+          "outcome": {
+            "result": {
+              "minLeftPercent": 30,
+              "resetWithinHours": 12
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "rule",
+          "args": ["m-2", "codex"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "mayStart",
+          "args": ["agent-1"],
+          "outcome": {
+            "result": false
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "mayStart",
+          "args": ["agent-3"],
+          "outcome": {
+            "result": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "borrowableFor",
+          "memberId": "m-1",
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "owner-active"
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "borrowableFor",
+          "memberId": "m-admin",
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed"
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "status",
+          "member": {
+            "id": "m-1",
+            "role": "member"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "owner-active",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": false,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a0000000000000001",
+                  "label": "Work",
+                  "state": "connected"
+                },
+                {
+                  "provider": "claude",
+                  "accountId": "a0000000000000003",
+                  "label": "Home",
+                  "state": "signed-out"
+                },
+                {
+                  "provider": "codex",
+                  "accountId": "a00000000000000ff",
+                  "label": "Fails",
+                  "state": "connected"
+                }
+              ],
+              "pools": [
+                {
+                  "provider": "codex",
+                  "enabled": true,
+                  "rule": {
+                    "minLeftPercent": 30,
+                    "resetWithinHours": 12
+                  }
+                },
+                {
+                  "provider": "claude",
+                  "enabled": false,
+                  "rule": null
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "status",
+          "member": {
+            "id": "m-2",
+            "role": "member"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "owner-active",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a0000000000000002",
+                  "label": null,
+                  "state": "connected"
+                }
+              ],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "tick",
+          "outcome": null,
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "tick",
+          "outcome": null,
+          "calls": [
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "idle",
+          "seconds": 601,
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "tick",
+          "outcome": null,
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "source",
+          "method": "mayStart",
+          "args": ["agent-1"],
+          "outcome": {
+            "result": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:stop-all",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "stopped": 3
+            }
+          },
+          "calls": [
+            {
+              "stopTurns": ["agent-1", "agent-2", "agent-4"]
+            },
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": ["m-2"]
+              },
+              "ruleChosen": false,
+              "borrowable": false,
+              "reason": "paused",
+              "idleSeconds": 601,
+              "pausedUntil": 1796909400000,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": true,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": true,
+              "borrowable": false,
+              "reason": "paused",
+              "idleSeconds": 601,
+              "pausedUntil": 1796909400000,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "always",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "always",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": true,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": 601,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "clock",
+          "nowMs": 1796909460000,
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "always",
+              "idleMinutes": 10,
+              "hours": {
+                "start": 600,
+                "end": 720
+              },
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "always",
+                "idleMinutes": 10,
+                "hours": {
+                  "start": 600,
+                  "end": 720
+                },
+                "fallback": []
+              },
+              "ruleChosen": true,
+              "borrowable": false,
+              "reason": "outside-hours",
+              "idleSeconds": 601,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":10,\"hours\":{\"start\":600,\"end\":720},\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "always",
+              "idleMinutes": 10,
+              "hours": {
+                "start": 1380,
+                "end": 900
+              },
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "always",
+                "idleMinutes": 10,
+                "hours": {
+                  "start": 1380,
+                  "end": 900
+                },
+                "fallback": []
+              },
+              "ruleChosen": true,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": 601,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"always\",\"idleMinutes\":10,\"hours\":{\"start\":1380,\"end\":900},\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "never",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "never",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": true,
+              "borrowable": false,
+              "reason": "never",
+              "idleSeconds": 601,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000001",
+                      "label": "Work",
+                      "state": "connected"
+                    },
+                    {
+                      "provider": "claude",
+                      "accountId": "a0000000000000003",
+                      "label": "Home",
+                      "state": "signed-out"
+                    },
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [
+            "peopleChanged",
+            {
+              "updateAgent": {
+                "input": {
+                  "agentId": "agent-1",
+                  "providerAccountId": "a0000000000000001"
+                },
+                "initiating": null,
+                "queue": false
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"never\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "status",
+          "member": {
+            "id": "m-1",
+            "role": "member"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "never",
+              "mode": "never",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": false,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a0000000000000001",
+                  "label": "Work",
+                  "state": "connected"
+                },
+                {
+                  "provider": "claude",
+                  "accountId": "a0000000000000003",
+                  "label": "Home",
+                  "state": "signed-out"
+                },
+                {
+                  "provider": "codex",
+                  "accountId": "a00000000000000ff",
+                  "label": "Fails",
+                  "state": "connected"
+                }
+              ],
+              "pools": [
+                {
+                  "provider": "codex",
+                  "enabled": true,
+                  "rule": {
+                    "minLeftPercent": 30,
+                    "resetWithinHours": 12
+                  }
+                },
+                {
+                  "provider": "claude",
+                  "enabled": false,
+                  "rule": null
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"never\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "setPool",
+          "member": {
+            "id": "m-1",
+            "role": "member"
+          },
+          "input": {
+            "provider": "codex",
+            "enabled": false,
+            "rule": null
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "never",
+              "mode": "never",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": false,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a0000000000000001",
+                  "label": "Work",
+                  "state": "connected"
+                },
+                {
+                  "provider": "claude",
+                  "accountId": "a0000000000000003",
+                  "label": "Home",
+                  "state": "signed-out"
+                },
+                {
+                  "provider": "codex",
+                  "accountId": "a00000000000000ff",
+                  "label": "Fails",
+                  "state": "connected"
+                }
+              ],
+              "pools": [
+                {
+                  "provider": "codex",
+                  "enabled": false,
+                  "rule": null
+                },
+                {
+                  "provider": "claude",
+                  "enabled": false,
+                  "rule": null
+                }
+              ]
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"never\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":false,\"rule\":null},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "setPool",
+          "member": {
+            "id": "m-9",
+            "role": "member"
+          },
+          "input": {
+            "provider": "kimi",
+            "enabled": true,
+            "rule": {
+              "minLeftPercent": 4,
+              "resetWithinHours": 4
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "never",
+              "mode": "never",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": false,
+              "accounts": [],
+              "pools": [
+                {
+                  "provider": "kimi",
+                  "enabled": true,
+                  "rule": {
+                    "minLeftPercent": 4,
+                    "resetWithinHours": 4
+                  }
+                }
+              ]
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"never\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":false,\"rule\":null},\"claude\":{\"enabled\":false,\"rule\":null}},\"m-9\":{\"kimi\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":4,\"resetWithinHours\":4}}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "setPool",
+          "member": {
+            "id": "m-admin",
+            "role": "admin"
+          },
+          "input": {
+            "provider": "codex",
+            "enabled": true,
+            "rule": null
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "never",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": ["peopleChanged"],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"never\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[]},\"ruleChosen\":true,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":false,\"rule\":null},\"claude\":{\"enabled\":false,\"rule\":null}},\"m-9\":{\"kimi\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":4,\"resetWithinHours\":4}}}},\"hostRules\":{}}\n"
+        }
+      ]
+    },
+    {
+      "name": "accounts",
+      "initialFile": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "accountId": "a0000000000000009"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "This account is not yours, so you cannot remove it.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "nope",
+              "accountId": "a0000000000000001"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Unknown provider.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "accountId": "a00000000000000ff"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The account could not be removed.",
+              "reference": null
+            }
+          },
+          "calls": [
+            {
+              "removeProviderAccount": {
+                "provider": "codex",
+                "accountId": "a00000000000000ff"
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "accountId": "a0000000000000001"
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [
+            {
+              "removeProviderAccount": {
+                "provider": "codex",
+                "accountId": "a0000000000000001"
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "removeAccount",
+          "member": {
+            "id": "m-2",
+            "role": "member"
+          },
+          "provider": "codex",
+          "accountId": "a0000000000000003",
+          "outcome": {
+            "error": true
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "removeAccount",
+          "member": {
+            "id": "m-1",
+            "role": "member"
+          },
+          "provider": "claude",
+          "accountId": "a0000000000000003",
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": false,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a00000000000000ff",
+                  "label": "Fails",
+                  "state": "connected"
+                }
+              ],
+              "pools": [
+                {
+                  "provider": "codex",
+                  "enabled": true,
+                  "rule": {
+                    "minLeftPercent": 30,
+                    "resetWithinHours": 12
+                  }
+                },
+                {
+                  "provider": "claude",
+                  "enabled": false,
+                  "rule": null
+                }
+              ]
+            }
+          },
+          "calls": [
+            {
+              "removeProviderAccount": {
+                "provider": "claude",
+                "accountId": "a0000000000000003"
+              }
+            }
+          ],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "beginSignIn",
+          "memberId": "m-3",
+          "provider": "codex",
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": "m-3"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["claude"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "claimNew",
+          "args": ["claude", "a00000000000000aa", "m-3"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": "m-3"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "claimNew",
+          "args": ["codex", "a00000000000000bb", "m-3"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "ownerOf",
+          "args": ["a00000000000000bb"],
+          "outcome": {
+            "result": "m-3"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "beginSignIn",
+          "memberId": "m-1",
+          "provider": "codex",
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "clock",
+          "nowMs": 1796906700000,
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "clock",
+          "nowMs": 1796905800000,
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "endSignIn",
+          "memberId": "m-2",
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": "m-1"
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "endSignIn",
+          "memberId": "m-1",
+          "outcome": null,
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "source",
+          "method": "pendingOwner",
+          "args": ["codex"],
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": ["m-2"]
+              },
+              "ruleChosen": false,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": null,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a00000000000000ff",
+                      "label": "Fails",
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": true,
+                  "accounts": [
+                    {
+                      "provider": "codex",
+                      "accountId": "a0000000000000002",
+                      "label": null,
+                      "state": "connected"
+                    }
+                  ],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000002\":\"m-2\",\"a00000000000000ff\":\"m-1\",\"a00000000000000aa\":\"m-3\",\"a00000000000000bb\":\"m-3\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36}}}\n"
+        }
+      ]
+    },
+    {
+      "name": "bad-payloads",
+      "initialFile": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": null,
+          "outcome": {
+            "error": {
+              "message": "Invalid agent request.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": [],
+          "outcome": {
+            "error": {
+              "message": "Invalid agent request.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "  "
+          },
+          "outcome": {
+            "error": {
+              "message": "serverId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "outcome": {
+            "error": {
+              "message": "serverId is too long.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": 4
+          },
+          "outcome": {
+            "error": {
+              "message": "serverId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "",
+              "enabled": true
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "enabled": "yes"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "enabled": true,
+              "rule": {
+                "minLeftPercent": 0,
+                "resetWithinHours": 3
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "srv-x"
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "provider": "codex",
+              "accountId": "A0000000000000001"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "sometimes",
+              "idleMinutes": 3,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 241,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 2.5,
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 2,
+              "fallback": "m-1"
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 2,
+              "fallback": [
+                "m0",
+                "m1",
+                "m2",
+                "m3",
+                "m4",
+                "m5",
+                "m6",
+                "m7",
+                "m8",
+                "m9",
+                "m10",
+                "m11",
+                "m12",
+                "m13",
+                "m14",
+                "m15",
+                "m16",
+                "m17",
+                "m18",
+                "m19",
+                "m20",
+                "m21",
+                "m22",
+                "m23",
+                "m24",
+                "m25",
+                "m26",
+                "m27",
+                "m28",
+                "m29",
+                "m30",
+                "m31",
+                "m32",
+                "m33",
+                "m34",
+                "m35",
+                "m36",
+                "m37",
+                "m38",
+                "m39",
+                "m40",
+                "m41",
+                "m42",
+                "m43",
+                "m44",
+                "m45",
+                "m46",
+                "m47",
+                "m48",
+                "m49",
+                "m50",
+                "m51",
+                "m52",
+                "m53",
+                "m54",
+                "m55",
+                "m56",
+                "m57",
+                "m58",
+                "m59",
+                "m60",
+                "m61",
+                "m62",
+                "m63",
+                "m64",
+                "m65",
+                "m66",
+                "m67",
+                "m68",
+                "m69",
+                "m70",
+                "m71",
+                "m72",
+                "m73",
+                "m74",
+                "m75",
+                "m76",
+                "m77",
+                "m78",
+                "m79",
+                "m80",
+                "m81",
+                "m82",
+                "m83",
+                "m84",
+                "m85",
+                "m86",
+                "m87",
+                "m88",
+                "m89",
+                "m90",
+                "m91",
+                "m92",
+                "m93",
+                "m94",
+                "m95",
+                "m96",
+                "m97",
+                "m98",
+                "m99",
+                "m100",
+                "m101",
+                "m102",
+                "m103",
+                "m104",
+                "m105",
+                "m106",
+                "m107",
+                "m108",
+                "m109",
+                "m110",
+                "m111",
+                "m112",
+                "m113",
+                "m114",
+                "m115",
+                "m116",
+                "m117",
+                "m118",
+                "m119",
+                "m120",
+                "m121",
+                "m122",
+                "m123",
+                "m124",
+                "m125",
+                "m126",
+                "m127",
+                "m128",
+                "m129",
+                "m130",
+                "m131",
+                "m132",
+                "m133",
+                "m134",
+                "m135",
+                "m136",
+                "m137",
+                "m138",
+                "m139",
+                "m140",
+                "m141",
+                "m142",
+                "m143",
+                "m144",
+                "m145",
+                "m146",
+                "m147",
+                "m148",
+                "m149",
+                "m150",
+                "m151",
+                "m152",
+                "m153",
+                "m154",
+                "m155",
+                "m156",
+                "m157",
+                "m158",
+                "m159",
+                "m160",
+                "m161",
+                "m162",
+                "m163",
+                "m164",
+                "m165",
+                "m166",
+                "m167",
+                "m168",
+                "m169",
+                "m170",
+                "m171",
+                "m172",
+                "m173",
+                "m174",
+                "m175",
+                "m176",
+                "m177",
+                "m178",
+                "m179",
+                "m180",
+                "m181",
+                "m182",
+                "m183",
+                "m184",
+                "m185",
+                "m186",
+                "m187",
+                "m188",
+                "m189",
+                "m190",
+                "m191",
+                "m192",
+                "m193",
+                "m194",
+                "m195",
+                "m196",
+                "m197",
+                "m198",
+                "m199",
+                "m200",
+                "m201",
+                "m202",
+                "m203",
+                "m204",
+                "m205",
+                "m206",
+                "m207",
+                "m208",
+                "m209",
+                "m210",
+                "m211",
+                "m212",
+                "m213",
+                "m214",
+                "m215",
+                "m216",
+                "m217",
+                "m218",
+                "m219",
+                "m220",
+                "m221",
+                "m222",
+                "m223",
+                "m224",
+                "m225",
+                "m226",
+                "m227",
+                "m228",
+                "m229",
+                "m230",
+                "m231",
+                "m232",
+                "m233",
+                "m234",
+                "m235",
+                "m236",
+                "m237",
+                "m238",
+                "m239",
+                "m240",
+                "m241",
+                "m242",
+                "m243",
+                "m244",
+                "m245",
+                "m246",
+                "m247",
+                "m248",
+                "m249",
+                "m250",
+                "m251",
+                "m252",
+                "m253",
+                "m254",
+                "m255",
+                "m256"
+              ]
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 2,
+              "hours": {
+                "start": 0,
+                "end": 1440
+              },
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "local",
+            "payload": {
+              "mode": "idle",
+              "idleMinutes": 2,
+              "hours": "night",
+              "fallback": []
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid sharing setting.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        }
+      ]
+    },
+    {
+      "name": "remote",
+      "initialFile": null,
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "srv-old"
+          },
+          "outcome": {
+            "error": {
+              "message": "This server cannot share its computer yet. Update the server.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "srv-cap",
+            "payload": {
+              "ignored": true
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": false,
+              "reason": "owner-active",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [
+                {
+                  "provider": "codex",
+                  "accountId": "a0000000000000001",
+                  "label": "Work",
+                  "state": "connected"
+                }
+              ],
+              "pools": [
+                {
+                  "provider": "codex",
+                  "enabled": true,
+                  "rule": null
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/host/borrow/status",
+              "method": "POST",
+              "body": {},
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "srv-cap",
+            "payload": {
+              "provider": "codex",
+              "enabled": true,
+              "rule": {
+                "minLeftPercent": 5,
+                "resetWithinHours": 6
+              },
+              "extra": 1
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/host/borrow/pool/update",
+              "method": "POST",
+              "body": {
+                "provider": "codex",
+                "enabled": true,
+                "rule": {
+                  "minLeftPercent": 5,
+                  "resetWithinHours": 6
+                }
+              },
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-pool",
+          "payload": {
+            "serverId": "srv-old",
+            "payload": {
+              "provider": "codex",
+              "enabled": true
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "This server cannot share its computer yet. Update the server.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:remove-account",
+          "payload": {
+            "serverId": "srv-cap",
+            "payload": {
+              "provider": "anything",
+              "accountId": "a0000000000000001"
+            }
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "always",
+              "idleMinutes": 1,
+              "hours": {
+                "start": 60,
+                "end": 120
+              },
+              "fallback": false,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/host/borrow/accounts/remove",
+              "method": "POST",
+              "body": {
+                "provider": "anything",
+                "accountId": "a0000000000000001"
+              },
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "srv-cap"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "never",
+                "idleMinutes": 3,
+                "hours": null,
+                "fallback": ["m-1"]
+              },
+              "ruleChosen": true,
+              "borrowable": false,
+              "reason": "never",
+              "idleSeconds": null,
+              "pausedUntil": 12,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "",
+                  "fallback": true,
+                  "accounts": [],
+                  "runningAgentIds": ["agent-1"]
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/admin/host/borrow",
+              "method": "POST",
+              "body": {},
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:set-settings",
+          "payload": {
+            "serverId": "srv-cap",
+            "payload": {
+              "mode": "never",
+              "idleMinutes": 9,
+              "fallback": ["m-1"]
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/admin/host/borrow/update",
+              "method": "POST",
+              "body": {
+                "mode": "never",
+                "idleMinutes": 9,
+                "hours": null,
+                "fallback": ["m-1"]
+              },
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        },
+        {
+          "op": "ipc",
+          "channel": "host-borrow:stop-all",
+          "payload": {
+            "serverId": "srv-cap"
+          },
+          "outcome": {
+            "result": {
+              "stopped": 2
+            }
+          },
+          "calls": [],
+          "requests": [
+            {
+              "serverId": "srv-cap",
+              "path": "/v1/admin/host/borrow/stop-all",
+              "method": "POST",
+              "body": {},
+              "timeoutMs": null
+            }
+          ],
+          "file": null
+        }
+      ]
+    },
+    {
+      "name": "unreadable-files",
+      "initialFile": "{not json",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": false,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": null,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{not json"
+        }
+      ]
+    },
+    {
+      "name": "bom-file",
+      "initialFile": "﻿{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-overview",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "settings": {
+                "mode": "idle",
+                "idleMinutes": 10,
+                "hours": null,
+                "fallback": []
+              },
+              "ruleChosen": false,
+              "borrowable": true,
+              "reason": "allowed",
+              "idleSeconds": null,
+              "pausedUntil": null,
+              "members": [
+                {
+                  "memberId": "m-1",
+                  "name": "uma",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-2",
+                  "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": ["agent-2"]
+                },
+                {
+                  "memberId": "m-gone",
+                  "name": "m-gone",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                },
+                {
+                  "memberId": "m-3",
+                  "name": "m-3",
+                  "fallback": false,
+                  "accounts": [],
+                  "runningAgentIds": []
+                }
+              ]
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "﻿{\"version\":1,\"settings\":{\"mode\":\"idle\",\"idleMinutes\":10,\"hours\":null,\"fallback\":[\"m-2\"]},\"ruleChosen\":false,\"owners\":{\"a0000000000000001\":\"m-1\",\"a0000000000000002\":\"m-2\",\"a0000000000000003\":\"m-1\",\"a00000000000000ff\":\"m-1\",\"bad\":\"m-1\"},\"pools\":{\"7\":{},\"m-1\":{\"codex\":{\"enabled\":true,\"rule\":{\"minLeftPercent\":30,\"resetWithinHours\":12}},\"claude\":{\"enabled\":false,\"rule\":null}}},\"hostRules\":{\"codex\":{\"minLeftPercent\":50,\"resetWithinHours\":36},\"claude\":{\"minLeftPercent\":0}}}"
+        }
+      ]
+    },
+    {
+      "name": "other-version",
+      "initialFile": "{\"version\":2,\"settings\":{\"mode\":\"never\",\"idleMinutes\":1,\"fallback\":[]}}",
+      "startMs": 1796905800000,
+      "loadError": null,
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": "{\"version\":2,\"settings\":{\"mode\":\"never\",\"idleMinutes\":1,\"fallback\":[]}}"
+        }
+      ]
+    },
+    {
+      "name": "directory",
+      "initialFile": "<directory>",
+      "startMs": 1796905800000,
+      "loadError": {
+        "failed": true,
+        "reference": "errno/EISDIR"
+      },
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "host-borrow:get-status",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "borrowable": true,
+              "reason": "allowed",
+              "mode": "idle",
+              "idleMinutes": 10,
+              "hours": null,
+              "fallback": true,
+              "accounts": [],
+              "pools": []
+            }
+          },
+          "calls": [],
+          "requests": [],
+          "file": null
+        }
+      ]
+    }
+  ],
+  "decoders": [
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": false,
+        "reason": "owner-active",
+        "mode": "idle",
+        "idleMinutes": 10,
+        "hours": null,
+        "fallback": true,
+        "accounts": [
+          {
+            "provider": "codex",
+            "accountId": "a0000000000000001",
+            "label": "Work",
+            "state": "connected",
+            "extra": 1
+          }
+        ],
+        "pools": [
+          {
+            "provider": "codex",
+            "enabled": true
+          }
+        ]
+      },
+      "result": {
+        "borrowable": false,
+        "reason": "owner-active",
+        "mode": "idle",
+        "idleMinutes": 10,
+        "hours": null,
+        "fallback": true,
+        "accounts": [
+          {
+            "provider": "codex",
+            "accountId": "a0000000000000001",
+            "label": "Work",
+            "state": "connected"
+          }
+        ],
+        "pools": [
+          {
+            "provider": "codex",
+            "enabled": true,
+            "rule": null
+          }
+        ]
+      }
+    },
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [],
+        "pools": []
+      },
+      "result": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [],
+        "pools": []
+      }
+    },
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": true,
+        "reason": "other",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [],
+        "pools": []
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [
+          {
+            "provider": "codex",
+            "accountId": "default",
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "state": "connected"
+          }
+        ],
+        "pools": []
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [],
+        "pools": [
+          {
+            "provider": "c",
+            "enabled": false,
+            "rule": {
+              "minLeftPercent": 100,
+              "resetWithinHours": 168
+            }
+          }
+        ]
+      },
+      "result": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": {
+          "start": 60,
+          "end": 120
+        },
+        "fallback": false,
+        "accounts": [],
+        "pools": [
+          {
+            "provider": "c",
+            "enabled": false,
+            "rule": {
+              "minLeftPercent": 100,
+              "resetWithinHours": 168
+            }
+          }
+        ]
+      }
+    },
+    {
+      "decoder": "status",
+      "input": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "fallback": false,
+        "accounts": [],
+        "pools": []
+      },
+      "result": {
+        "borrowable": true,
+        "reason": "allowed",
+        "mode": "always",
+        "idleMinutes": 1,
+        "hours": null,
+        "fallback": false,
+        "accounts": [],
+        "pools": []
+      }
+    },
+    {
+      "decoder": "status",
+      "input": null,
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "status",
+      "input": [],
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      },
+      "result": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "hours": null,
+          "fallback": ["m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      }
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": -1,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": 3.5,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "",
+            "name": "n",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": []
+          }
+        ]
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "never",
+          "idleMinutes": 3,
+          "fallback": ["m-1", "m-1"]
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m",
+            "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": []
+          }
+        ]
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "overview",
+      "input": {
+        "settings": {
+          "mode": "always",
+          "idleMinutes": 1,
+          "hours": {
+            "start": 1,
+            "end": 2
+          },
+          "fallback": []
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      },
+      "result": {
+        "settings": {
+          "mode": "always",
+          "idleMinutes": 1,
+          "hours": {
+            "start": 1,
+            "end": 2
+          },
+          "fallback": []
+        },
+        "ruleChosen": true,
+        "borrowable": false,
+        "reason": "never",
+        "idleSeconds": null,
+        "pausedUntil": 12,
+        "members": [
+          {
+            "memberId": "m-1",
+            "name": "",
+            "fallback": true,
+            "accounts": [],
+            "runningAgentIds": ["agent-1"]
+          }
+        ]
+      }
+    },
+    {
+      "decoder": "stop",
+      "input": {
+        "stopped": 0
+      },
+      "result": {
+        "stopped": 0
+      }
+    },
+    {
+      "decoder": "stop",
+      "input": {
+        "stopped": -1
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "stop",
+      "input": {
+        "stopped": 1.5
+      },
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "stop",
+      "input": {},
+      "error": "Invalid sharing setting."
+    },
+    {
+      "decoder": "stop",
+      "input": {
+        "stopped": 9007199254740992
+      },
+      "error": "Invalid sharing setting."
+    }
+  ]
+}

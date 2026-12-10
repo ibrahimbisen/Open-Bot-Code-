@@ -1,0 +1,1851 @@
+{
+  "world": {
+    "capable": ["srv-a", "srv-refuse", "srv-fail", "srv-bad", "srv-b"],
+    "answers": {
+      "srv-a": {
+        "/v1/remote-screen/setup": {
+          "platform": "darwin",
+          "hostName": "Mac",
+          "username": "me",
+          "checkedAt": "2026-12-10T12:00:00.000Z",
+          "screenRecording": "allowed",
+          "accessibility": "blocked",
+          "service": "allowed",
+          "displays": "allowed",
+          "guiSession": "allowed",
+          "restartRequired": false,
+          "activeSessions": 0,
+          "message": null,
+          "extra": true
+        },
+        "/v1/remote-screen/test": {
+          "active": true,
+          "mouse": false,
+          "keyboard": true,
+          "code": "1234"
+        },
+        "/v1/remote-screen/sessions": {
+          "id": "rs-a",
+          "serverId": "srv-a",
+          "viewerUrl": "https://viewer.test/rs-a",
+          "viewerGrant": "grant",
+          "displays": [
+            {
+              "id": "d1",
+              "label": "Main",
+              "width": 1920,
+              "height": 1080,
+              "primary": true
+            },
+            {
+              "id": "d2",
+              "label": "Side",
+              "width": 1280,
+              "height": 720,
+              "primary": false
+            }
+          ],
+          "selectedDisplayId": "d1",
+          "phase": "connected",
+          "transport": "p2p",
+          "errorCode": null,
+          "message": null,
+          "createdAt": "2026-12-10T12:00:00.000Z",
+          "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+        },
+        "/v1/remote-screen/display": null,
+        "/v1/remote-screen/sessions/rs-a": null
+      },
+      "srv-b": {
+        "/v1/remote-screen/sessions": {
+          "id": "rs/b 1",
+          "serverId": "srv-b",
+          "viewerUrl": "https://viewer.test/rs/b 1",
+          "viewerGrant": "grant",
+          "displays": [
+            {
+              "id": "d1",
+              "label": "Main",
+              "width": 1920,
+              "height": 1080,
+              "primary": true
+            },
+            {
+              "id": "d2",
+              "label": "Side",
+              "width": 1280,
+              "height": 720,
+              "primary": false
+            }
+          ],
+          "selectedDisplayId": "d1",
+          "phase": "connected",
+          "transport": "p2p",
+          "errorCode": null,
+          "message": null,
+          "createdAt": "2026-12-10T12:00:00.000Z",
+          "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+        },
+        "/v1/remote-screen/display": {
+          "unexpected": true
+        },
+        "/v1/remote-screen/sessions/rs%2Fb%201": {
+          "fail": {
+            "status": 500,
+            "message": "boom",
+            "code": null
+          }
+        }
+      },
+      "srv-bad": {
+        "/v1/remote-screen/setup": {
+          "platform": "beos",
+          "hostName": "Mac",
+          "username": "me",
+          "checkedAt": "2026-12-10T12:00:00.000Z",
+          "screenRecording": "allowed",
+          "accessibility": "blocked",
+          "service": "allowed",
+          "displays": "allowed",
+          "guiSession": "allowed",
+          "restartRequired": false,
+          "activeSessions": 0,
+          "message": null,
+          "extra": true
+        },
+        "/v1/remote-screen/test": {
+          "active": true,
+          "mouse": false,
+          "keyboard": true,
+          "code": "12a4"
+        },
+        "/v1/remote-screen/sessions": {
+          "id": "rs-bad",
+          "serverId": "srv-bad",
+          "viewerUrl": "https://viewer.test/rs-bad",
+          "viewerGrant": "grant",
+          "displays": [
+            {
+              "id": "d1",
+              "label": "Main",
+              "width": 1920,
+              "height": 1080,
+              "primary": true
+            },
+            {
+              "id": "d2",
+              "label": "Side",
+              "width": 1280,
+              "height": 720,
+              "primary": false
+            }
+          ],
+          "selectedDisplayId": "d1",
+          "phase": "sleeping",
+          "transport": "p2p",
+          "errorCode": null,
+          "message": null,
+          "createdAt": "2026-12-10T12:00:00.000Z",
+          "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+        }
+      },
+      "srv-refuse": {
+        "/v1/remote-screen/sessions": {
+          "fail": {
+            "status": 409,
+            "message": "The host has too many sessions.",
+            "code": "session_capacity_reached"
+          }
+        }
+      },
+      "srv-fail": {
+        "/v1/remote-screen/sessions": {
+          "fail": {
+            "status": 403,
+            "message": "Forbidden",
+            "code": "forbidden"
+          }
+        },
+        "/v1/remote-screen/setup": {
+          "fail": {
+            "status": 502,
+            "message": "Bad gateway",
+            "code": null
+          }
+        }
+      }
+    },
+    "host": {
+      "setup": {
+        "platform": "darwin",
+        "hostName": "Mac",
+        "username": "me",
+        "checkedAt": "2026-12-10T12:00:00.000Z",
+        "screenRecording": "allowed",
+        "accessibility": "blocked",
+        "service": "allowed",
+        "displays": "allowed",
+        "guiSession": "allowed",
+        "restartRequired": false,
+        "activeSessions": 0,
+        "message": null
+      },
+      "test": {
+        "active": false,
+        "mouse": false,
+        "keyboard": false,
+        "code": ""
+      },
+      "session": {
+        "id": "local-1",
+        "serverId": "local",
+        "viewerUrl": "https://viewer.test/local-1",
+        "viewerGrant": "grant",
+        "displays": [
+          {
+            "id": "d1",
+            "label": "Main",
+            "width": 1920,
+            "height": 1080,
+            "primary": true
+          },
+          {
+            "id": "d2",
+            "label": "Side",
+            "width": 1280,
+            "height": 720,
+            "primary": false
+          }
+        ],
+        "selectedDisplayId": "d1",
+        "phase": "connected",
+        "transport": "p2p",
+        "errorCode": null,
+        "message": null,
+        "createdAt": "2026-12-10T12:00:00.000Z",
+        "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+      },
+      "openFails": "reveal",
+      "openFailText": "The setup could not open."
+    }
+  },
+  "scenarios": [
+    {
+      "name": "setup-and-test",
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": "local",
+          "outcome": {
+            "result": {
+              "platform": "darwin",
+              "hostName": "Mac",
+              "username": "me",
+              "checkedAt": "2026-12-10T12:00:00.000Z",
+              "screenRecording": "allowed",
+              "accessibility": "blocked",
+              "service": "allowed",
+              "displays": "allowed",
+              "guiSession": "allowed",
+              "restartRequired": false,
+              "activeSessions": 0,
+              "message": null
+            }
+          },
+          "calls": ["checkRemoteDesktopSetup"],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": "srv-a",
+          "outcome": {
+            "result": {
+              "platform": "darwin",
+              "hostName": "Mac",
+              "username": "me",
+              "checkedAt": "2026-12-10T12:00:00.000Z",
+              "screenRecording": "allowed",
+              "accessibility": "blocked",
+              "service": "allowed",
+              "displays": "allowed",
+              "guiSession": "allowed",
+              "restartRequired": false,
+              "activeSessions": 0,
+              "message": null,
+              "extra": true
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/setup",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": "srv-old",
+          "outcome": {
+            "error": {
+              "message": "Update OpenBot Code on the host to check remote desktop setup.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": "srv-bad",
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-bad",
+                "path": "/v1/remote-screen/setup",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": "srv-fail",
+          "outcome": {
+            "error": {
+              "message": "Bad gateway",
+              "reference": "http/502"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-fail",
+                "path": "/v1/remote-screen/setup",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": " ",
+          "outcome": {
+            "error": {
+              "message": "serverId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:check-setup",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "error": {
+              "message": "serverId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:open-setup",
+          "payload": "accessibility",
+          "outcome": {
+            "result": null
+          },
+          "calls": [
+            {
+              "openRemoteDesktopSetup": "accessibility"
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:open-setup",
+          "payload": "reveal",
+          "outcome": {
+            "error": {
+              "message": "The setup could not open.",
+              "reference": null
+            }
+          },
+          "calls": [
+            {
+              "openRemoteDesktopSetup": "reveal"
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:open-setup",
+          "payload": "camera",
+          "outcome": {
+            "error": {
+              "message": "Unknown remote desktop setup action.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "local",
+            "sessionId": "s1",
+            "action": "start"
+          },
+          "outcome": {
+            "result": {
+              "active": false,
+              "mouse": false,
+              "keyboard": false,
+              "code": ""
+            }
+          },
+          "calls": [
+            {
+              "testLocalRemoteDesktop": ["s1", "start"]
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-a",
+            "sessionId": "s1",
+            "action": "status"
+          },
+          "outcome": {
+            "result": {
+              "active": true,
+              "mouse": false,
+              "keyboard": true,
+              "code": "1234"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/test",
+                "method": "POST",
+                "body": {
+                  "sessionId": "s1",
+                  "action": "status"
+                },
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-bad",
+            "sessionId": "s1",
+            "action": "stop"
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-bad",
+                "path": "/v1/remote-screen/test",
+                "method": "POST",
+                "body": {
+                  "sessionId": "s1",
+                  "action": "stop"
+                },
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-old",
+            "sessionId": "s1",
+            "action": "stop"
+          },
+          "outcome": {
+            "error": {
+              "message": "Update OpenBot Code on the host to test remote desktop setup.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-a",
+            "sessionId": "s1",
+            "action": "go"
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid remote desktop test action.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-a",
+            "action": "go"
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid remote desktop test action.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": {
+            "serverId": "srv-a",
+            "action": "start"
+          },
+          "outcome": {
+            "error": {
+              "message": "sessionId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:test",
+          "payload": "srv-a",
+          "outcome": {
+            "error": {
+              "message": "Invalid remote desktop test action.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "sessions",
+      "steps": [
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:list",
+          "payload": null,
+          "outcome": {
+            "result": []
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "status": "connected",
+              "session": {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            }
+          },
+          "calls": ["createLocalRemoteDesktopTestSession"],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "local"
+          },
+          "outcome": {
+            "result": {
+              "status": "connected",
+              "session": {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-a"
+          },
+          "outcome": {
+            "result": {
+              "status": "connected",
+              "session": {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-refuse"
+          },
+          "outcome": {
+            "result": {
+              "status": "refused",
+              "errorCode": "session_capacity_reached",
+              "message": "The host has too many sessions."
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-refuse",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-fail"
+          },
+          "outcome": {
+            "error": {
+              "message": "Forbidden",
+              "reference": "http/403/forbidden"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-fail",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-bad"
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-bad",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-unknown"
+          },
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-unknown",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-b"
+          },
+          "outcome": {
+            "result": {
+              "status": "connected",
+              "session": {
+                "id": "rs/b 1",
+                "serverId": "srv-b",
+                "viewerUrl": "https://viewer.test/rs/b 1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-b",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs/b 1",
+                "serverId": "srv-b",
+                "viewerUrl": "https://viewer.test/rs/b 1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": "srv-a",
+          "outcome": {
+            "error": {
+              "message": "Remote control details are required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {},
+          "outcome": {
+            "error": {
+              "message": "serverId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:list",
+          "payload": null,
+          "outcome": {
+            "result": [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs/b 1",
+                "serverId": "srv-b",
+                "viewerUrl": "https://viewer.test/rs/b 1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": {
+            "serverId": "local",
+            "displayId": "d2"
+          },
+          "outcome": {
+            "error": {
+              "message": "Finish the local test before switching displays.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": {
+            "serverId": "srv-a",
+            "displayId": "d2"
+          },
+          "outcome": {
+            "result": null
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/display",
+                "method": "PUT",
+                "body": {
+                  "displayId": "d2"
+                },
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d2",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs/b 1",
+                "serverId": "srv-b",
+                "viewerUrl": "https://viewer.test/rs/b 1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": {
+            "serverId": "srv-b",
+            "displayId": "d2"
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-b",
+                "path": "/v1/remote-screen/display",
+                "method": "PUT",
+                "body": {
+                  "displayId": "d2"
+                },
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": {
+            "serverId": "srv-none",
+            "displayId": "d2"
+          },
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-none",
+                "path": "/v1/remote-screen/display",
+                "method": "PUT",
+                "body": {
+                  "displayId": "d2"
+                },
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": {
+            "serverId": "srv-a"
+          },
+          "outcome": {
+            "error": {
+              "message": "displayId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:select-display",
+          "payload": null,
+          "outcome": {
+            "error": {
+              "message": "Remote display details are required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:list",
+          "payload": null,
+          "outcome": {
+            "result": [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d2",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs/b 1",
+                "serverId": "srv-b",
+                "viewerUrl": "https://viewer.test/rs/b 1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:disconnect",
+          "payload": "nothing",
+          "outcome": {
+            "result": null
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:disconnect",
+          "payload": "rs/b 1",
+          "outcome": {
+            "result": null
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-b",
+                "path": "/v1/remote-screen/sessions/rs%2Fb%201",
+                "method": "DELETE",
+                "body": null,
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d2",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:disconnect",
+          "payload": "rs-a",
+          "outcome": {
+            "result": null
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/sessions/rs-a",
+                "method": "DELETE",
+                "body": null,
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:disconnect",
+          "payload": "",
+          "outcome": {
+            "error": {
+              "message": "sessionId is required.",
+              "reference": null
+            }
+          },
+          "calls": [],
+          "events": []
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:connect",
+          "payload": {
+            "serverId": "srv-a"
+          },
+          "outcome": {
+            "result": {
+              "status": "connected",
+              "session": {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            }
+          },
+          "calls": [
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/sessions",
+                "method": "POST",
+                "body": {},
+                "timeoutMs": 60000
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local-1",
+                "serverId": "local",
+                "viewerUrl": "https://viewer.test/local-1",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              },
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "stop",
+          "outcome": null,
+          "calls": [
+            {
+              "closeLocalRemoteDesktopTestSession": "local-1"
+            },
+            {
+              "request": {
+                "serverId": "srv-a",
+                "path": "/v1/remote-screen/sessions/rs-a",
+                "method": "DELETE",
+                "body": null,
+                "timeoutMs": null
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "rs-a",
+                "serverId": "srv-a",
+                "viewerUrl": "https://viewer.test/rs-a",
+                "viewerGrant": "grant",
+                "displays": [
+                  {
+                    "id": "d1",
+                    "label": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "primary": true
+                  },
+                  {
+                    "id": "d2",
+                    "label": "Side",
+                    "width": 1280,
+                    "height": 720,
+                    "primary": false
+                  }
+                ],
+                "selectedDisplayId": "d1",
+                "phase": "connected",
+                "transport": "p2p",
+                "errorCode": null,
+                "message": null,
+                "createdAt": "2026-12-10T12:00:00.000Z",
+                "grantExpiresAt": "2026-12-10T13:00:00.000Z"
+              }
+            ],
+            []
+          ]
+        },
+        {
+          "op": "ipc",
+          "channel": "remote-desktop:list",
+          "payload": null,
+          "outcome": {
+            "result": []
+          },
+          "calls": [],
+          "events": []
+        }
+      ]
+    }
+  ]
+}

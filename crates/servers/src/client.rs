@@ -47,15 +47,6 @@ pub fn supports_semantic_tags(capabilities: &[String]) -> bool {
     capabilities.iter().any(|capability| capability == SEMANTIC_TAGS_CAPABILITY)
 }
 
-fn host_support(support: &codebot_team::support::ProtocolSupport) -> HostSupport {
-    HostSupport {
-        app_version: support.app_version.clone(),
-        minimum: i64::from(support.protocol.minimum),
-        maximum: i64::from(support.protocol.maximum),
-        capabilities: support.capabilities.clone(),
-    }
-}
-
 fn decode_support(value: Value) -> Result<Value, String> {
     codebot_team::support::decode_support_expanded(&value).map(|support| support.to_value()).map_err(|error| error.0)
 }

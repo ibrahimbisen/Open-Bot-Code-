@@ -467,7 +467,7 @@ impl StoreState {
     }
 
     /// `setActiveServerId` (without the revision, which the store keeps).
-    fn set_active(&mut self, server_id: &str) {
+    pub fn set_active(&mut self, server_id: &str) {
         self.unreadable_active_server_id = None;
         self.active_server_id = server_id.to_string();
     }

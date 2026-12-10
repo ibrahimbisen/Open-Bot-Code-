@@ -7,27 +7,29 @@
 //   TZ=UTC ~/Developer/heavy-lock.sh ~/.bun/bin/bun --preload ./crates/servers/tests/ts/srv1b-electron-stub.ts \
 //     crates/servers/tests/ts/record-srv1b.ts
 //
-// Writes `crates/servers/tests/fixtures/{host_borrow,remote_desktop}.json`. Uses only a temporary folder.
+// Writes `crates/servers/tests/fixtures/{host_borrow,remote_desktop}.json` (then format them:
+// `~/Developer/heavy-lock.sh node_modules/.bin/biome format --write crates/servers/tests/fixtures`). Uses only a
+// temporary folder.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@codebot/i18n/source";
+import { Effect } from "effect";
+import { IPC_ENDPOINTS } from "../../../../packages/contracts/src/ipc";
 import {
   decodeHostBorrowOverview,
   decodeHostBorrowStatus,
   decodeHostBorrowStopResult,
-  IPC_ENDPOINTS,
-} from "../../../../packages/contracts/src/ipc";
+} from "../../../../packages/contracts/src/ipc-host-borrow";
 import { errorReference } from "../../../../packages/user-errors/src/reference";
-import { sourceText } from "../../../../packages/i18n/src/source";
-import { Effect } from "effect";
 import { HostBorrowService } from "../../../../src/main/host-borrow-service";
 import { hostBorrowIpcHandlers } from "../../../../src/main/ipc/host-borrow-handlers";
 import { teamIpcHandlers } from "../../../../src/main/ipc/team-handlers";
 import { RemoteDesktopManager } from "../../../../src/main/remote-desktop-manager";
+import { decodeRemoteDesktopSession } from "../../../../src/main/remote-device-decoding";
 import { RemoteProtocolError, RemoteRequestError } from "../../../../src/main/remote-server-errors";
 import { RemoteServerManager } from "../../../../src/main/remote-server-manager";
 import { RemoteWorkflowError } from "../../../../src/main/remote-service-effects";
-import { decodeRemoteDesktopSession } from "../../../../src/main/remote-device-decoding";
 
 if (process.env.TZ !== "UTC") throw new Error("Run with TZ=UTC.");
 const handlers = (globalThis as any).__srv1bHandlers as Map<string, (event: unknown, payload: unknown) => unknown>;
@@ -68,11 +70,56 @@ const LONG_NAME = `${"x".repeat(199)}😀tail`;
 const WORLD = {
   serverId: "srv-1",
   members: [
-    { id: "m-owner", username: "olive", email: null, name: "Olive", avatarUrl: null, role: "owner", createdAt: "2026-01-01T00:00:00.000Z", disabled: false },
-    { id: "m-admin", username: "ada", email: null, name: "Ada", avatarUrl: null, role: "admin", createdAt: "2026-01-01T00:00:00.000Z", disabled: false },
-    { id: "m-1", username: "uma", email: null, name: "", avatarUrl: null, role: "member", createdAt: "2026-01-01T00:00:00.000Z", disabled: false },
-    { id: "m-2", username: "max", email: null, name: LONG_NAME, avatarUrl: null, role: "member", createdAt: "2026-01-01T00:00:00.000Z", disabled: false },
-    { id: "m-3", username: "", email: null, name: "", avatarUrl: null, role: "member", createdAt: "2026-01-01T00:00:00.000Z", disabled: false },
+    {
+      id: "m-owner",
+      username: "olive",
+      email: null,
+      name: "Olive",
+      avatarUrl: null,
+      role: "owner",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      disabled: false,
+    },
+    {
+      id: "m-admin",
+      username: "ada",
+      email: null,
+      name: "Ada",
+      avatarUrl: null,
+      role: "admin",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      disabled: false,
+    },
+    {
+      id: "m-1",
+      username: "uma",
+      email: null,
+      name: "",
+      avatarUrl: null,
+      role: "member",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      disabled: false,
+    },
+    {
+      id: "m-2",
+      username: "max",
+      email: null,
+      name: LONG_NAME,
+      avatarUrl: null,
+      role: "member",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      disabled: false,
+    },
+    {
+      id: "m-3",
+      username: "",
+      email: null,
+      name: "",
+      avatarUrl: null,
+      role: "member",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      disabled: false,
+    },
   ],
   levels: {
     revision: 3,
@@ -101,20 +148,34 @@ const WORLD = {
     capable: ["srv-cap"],
     answers: {
       "/v1/host/borrow/status": {
-        borrowable: false, reason: "owner-active", mode: "idle", idleMinutes: 10.0, hours: null, fallback: true,
+        borrowable: false,
+        reason: "owner-active",
+        mode: "idle",
+        idleMinutes: 10.0,
+        hours: null,
+        fallback: true,
         accounts: [{ provider: "codex", accountId: A1, label: "Work", state: "connected", extra: 1 }],
         pools: [{ provider: "codex", enabled: true }],
       },
       "/v1/host/borrow/pool/update": { borrowable: true },
       "/v1/host/borrow/accounts/remove": {
-        borrowable: true, reason: "allowed", mode: "always", idleMinutes: 1, hours: { start: 60, end: 120 }, fallback: false,
-        accounts: [], pools: [],
+        borrowable: true,
+        reason: "allowed",
+        mode: "always",
+        idleMinutes: 1,
+        hours: { start: 60, end: 120 },
+        fallback: false,
+        accounts: [],
+        pools: [],
       },
       "/v1/admin/host/borrow": {
-        settings: { mode: "never", idleMinutes: 3, fallback: ["m-1", "m-1"] }, ruleChosen: true, borrowable: false,
-        reason: "never", idleSeconds: null, pausedUntil: 12, members: [
-          { memberId: "m-1", name: "", fallback: true, accounts: [], runningAgentIds: ["agent-1"] },
-        ],
+        settings: { mode: "never", idleMinutes: 3, fallback: ["m-1", "m-1"] },
+        ruleChosen: true,
+        borrowable: false,
+        reason: "never",
+        idleSeconds: null,
+        pausedUntil: 12,
+        members: [{ memberId: "m-1", name: "", fallback: true, accounts: [], runningAgentIds: ["agent-1"] }],
       },
       "/v1/admin/host/borrow/update": { settings: { mode: "never" } },
       "/v1/admin/host/borrow/stop-all": { stopped: 2 },
@@ -177,10 +238,19 @@ function borrowWorld(initialFile: string | null) {
     supportsCapability: (serverId: string, capability: string) =>
       capability === "host-borrow-v1" && WORLD.remote.capable.includes(serverId),
     request: (serverId: string, path: string, decoder: (value: unknown) => unknown, init: any) => {
-      requests.push({ serverId, path, method: init?.method ?? null, body: init?.body ?? null, timeoutMs: init?.timeoutMs ?? null });
+      requests.push({
+        serverId,
+        path,
+        method: init?.method ?? null,
+        body: init?.body ?? null,
+        timeoutMs: init?.timeoutMs ?? null,
+      });
       return Effect.try({
         try: () => decoder(structuredClone(WORLD.remote.answers[path])),
-        catch: () => new RemoteWorkflowError({ cause: new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData")) }),
+        catch: () =>
+          new RemoteWorkflowError({
+            cause: new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData")),
+          }),
       });
     },
   };
@@ -190,7 +260,8 @@ function borrowWorld(initialFile: string | null) {
     ownerId: () => (team.configured ? team.getOwnerMemberId() : null) ?? "owner",
     remoteServers: remoteServers as any,
   }).hostBorrow;
-  for (const [name, bound] of Object.entries(group)) (bound as (channel: string) => void)((IPC_ENDPOINTS.hostBorrow as any)[name].channel);
+  for (const [name, bound] of Object.entries(group))
+    (bound as (channel: string) => void)((IPC_ENDPOINTS.hostBorrow as any)[name].channel);
   return { folder, path, state, calls, requests, borrow };
 }
 
@@ -224,7 +295,9 @@ async function runBorrow(name: string, initialFile: string | null, steps: Step[]
       outcome = { result: wire(world.borrow.borrowableFor(step.memberId as string)) };
     } else if (step.op === "setPool") {
       try {
-        outcome = { result: wire(await Effect.runPromise(world.borrow.setPool(step.member as any, step.input as any))) };
+        outcome = {
+          result: wire(await Effect.runPromise(world.borrow.setPool(step.member as any, step.input as any))),
+        };
       } catch (error) {
         outcome = { error: true };
       }
@@ -260,7 +333,13 @@ const STORED = JSON.stringify({
   settings: { mode: "idle", idleMinutes: 10, hours: null, fallback: ["m-2"] },
   ruleChosen: false,
   owners: { [A1]: "m-1", [A2]: "m-2", [A3]: "m-1", [A4]: "m-1", bad: "m-1" },
-  pools: { "m-1": { codex: { enabled: true, rule: { minLeftPercent: 30, resetWithinHours: 12 } }, claude: { enabled: false, rule: null } }, "7": {} },
+  pools: {
+    "m-1": {
+      codex: { enabled: true, rule: { minLeftPercent: 30, resetWithinHours: 12 } },
+      claude: { enabled: false, rule: null },
+    },
+    "7": {},
+  },
   hostRules: { codex: { minLeftPercent: 50, resetWithinHours: 36 }, claude: { minLeftPercent: 0 } },
 });
 
@@ -268,12 +347,32 @@ const borrowScenarios = [
   await runBorrow("empty", null, [
     { op: "ipc", channel: "host-borrow:get-status", payload: local() },
     { op: "ipc", channel: "host-borrow:get-overview", payload: local() },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "always", idleMinutes: 5.0, hours: null, fallback: ["m-1", "m-1", "m-3"] }) },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "codex", enabled: true, rule: { minLeftPercent: 20, resetWithinHours: 5 } }) },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "claude", enabled: false, rule: { minLeftPercent: 1, resetWithinHours: 168 } }) },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "codex", enabled: false, rule: { minLeftPercent: 25, resetWithinHours: 5 } }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "always", idleMinutes: 5.0, hours: null, fallback: ["m-1", "m-1", "m-3"] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: local({ provider: "codex", enabled: true, rule: { minLeftPercent: 20, resetWithinHours: 5 } }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: local({ provider: "claude", enabled: false, rule: { minLeftPercent: 1, resetWithinHours: 168 } }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: local({ provider: "codex", enabled: false, rule: { minLeftPercent: 25, resetWithinHours: 5 } }),
+    },
     { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "claude", enabled: true }) },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "123", enabled: true, rule: { minLeftPercent: 2, resetWithinHours: 2 } }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: local({ provider: "123", enabled: true, rule: { minLeftPercent: 2, resetWithinHours: 2 } }),
+    },
     { op: "ipc", channel: "host-borrow:get-status", payload: local() },
   ]),
   await runBorrow("stored", STORED, [
@@ -309,19 +408,51 @@ const borrowScenarios = [
     { op: "source", method: "mayStart", args: ["agent-1"] },
     { op: "ipc", channel: "host-borrow:stop-all", payload: local() },
     { op: "ipc", channel: "host-borrow:get-overview", payload: local() },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 10, hours: null, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "always", idleMinutes: 10, hours: null, fallback: [] }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 10, hours: null, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "always", idleMinutes: 10, hours: null, fallback: [] }),
+    },
     { op: "clock", nowMs: START_MS + 61 * 60_000 },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "always", idleMinutes: 10, hours: { start: 600, end: 720 }, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "always", idleMinutes: 10, hours: { start: 1380, end: 900 }, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "never", idleMinutes: 10, hours: null, fallback: [] }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "always", idleMinutes: 10, hours: { start: 600, end: 720 }, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "always", idleMinutes: 10, hours: { start: 1380, end: 900 }, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "never", idleMinutes: 10, hours: null, fallback: [] }),
+    },
     { op: "status", member: { id: "m-1", role: "member" } },
     { op: "setPool", member: { id: "m-1", role: "member" }, input: { provider: "codex", enabled: false, rule: null } },
-    { op: "setPool", member: { id: "m-9", role: "member" }, input: { provider: "kimi", enabled: true, rule: { minLeftPercent: 4, resetWithinHours: 4 } } },
-    { op: "setPool", member: { id: "m-admin", role: "admin" }, input: { provider: "codex", enabled: true, rule: null } },
+    {
+      op: "setPool",
+      member: { id: "m-9", role: "member" },
+      input: { provider: "kimi", enabled: true, rule: { minLeftPercent: 4, resetWithinHours: 4 } },
+    },
+    {
+      op: "setPool",
+      member: { id: "m-admin", role: "admin" },
+      input: { provider: "codex", enabled: true, rule: null },
+    },
   ]),
   await runBorrow("accounts", STORED, [
-    { op: "ipc", channel: "host-borrow:remove-account", payload: local({ provider: "codex", accountId: "a0000000000000009" }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:remove-account",
+      payload: local({ provider: "codex", accountId: "a0000000000000009" }),
+    },
     { op: "ipc", channel: "host-borrow:remove-account", payload: local({ provider: "nope", accountId: A1 }) },
     { op: "ipc", channel: "host-borrow:remove-account", payload: local({ provider: "codex", accountId: A4 }) },
     { op: "ipc", channel: "host-borrow:remove-account", payload: local({ provider: "codex", accountId: A1 }) },
@@ -353,32 +484,91 @@ const borrowScenarios = [
     { op: "ipc", channel: "host-borrow:get-status", payload: { serverId: 4 } },
     { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "", enabled: true }) },
     { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "codex", enabled: "yes" }) },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: local({ provider: "codex", enabled: true, rule: { minLeftPercent: 0, resetWithinHours: 3 } }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: local({ provider: "codex", enabled: true, rule: { minLeftPercent: 0, resetWithinHours: 3 } }),
+    },
     { op: "ipc", channel: "host-borrow:set-pool", payload: { serverId: "srv-x" } },
-    { op: "ipc", channel: "host-borrow:remove-account", payload: local({ provider: "codex", accountId: "A0000000000000001" }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "sometimes", idleMinutes: 3, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 241, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 2.5, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 2, fallback: "m-1" }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 2, fallback: Array.from({ length: 257 }, (_, i) => `m${i}`) }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 2, hours: { start: 0, end: 1440 }, fallback: [] }) },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: local({ mode: "idle", idleMinutes: 2, hours: "night", fallback: [] }) },
+    {
+      op: "ipc",
+      channel: "host-borrow:remove-account",
+      payload: local({ provider: "codex", accountId: "A0000000000000001" }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "sometimes", idleMinutes: 3, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 241, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 2.5, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 2, fallback: "m-1" }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 2, fallback: Array.from({ length: 257 }, (_, i) => `m${i}`) }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 2, hours: { start: 0, end: 1440 }, fallback: [] }),
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: local({ mode: "idle", idleMinutes: 2, hours: "night", fallback: [] }),
+    },
   ]),
   await runBorrow("remote", null, [
     { op: "ipc", channel: "host-borrow:get-status", payload: { serverId: "srv-old" } },
     { op: "ipc", channel: "host-borrow:get-status", payload: { serverId: "srv-cap", payload: { ignored: true } } },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: { serverId: "srv-cap", payload: { provider: "codex", enabled: true, rule: { minLeftPercent: 5, resetWithinHours: 6 }, extra: 1 } } },
-    { op: "ipc", channel: "host-borrow:set-pool", payload: { serverId: "srv-old", payload: { provider: "codex", enabled: true } } },
-    { op: "ipc", channel: "host-borrow:remove-account", payload: { serverId: "srv-cap", payload: { provider: "anything", accountId: A1 } } },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: {
+        serverId: "srv-cap",
+        payload: { provider: "codex", enabled: true, rule: { minLeftPercent: 5, resetWithinHours: 6 }, extra: 1 },
+      },
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-pool",
+      payload: { serverId: "srv-old", payload: { provider: "codex", enabled: true } },
+    },
+    {
+      op: "ipc",
+      channel: "host-borrow:remove-account",
+      payload: { serverId: "srv-cap", payload: { provider: "anything", accountId: A1 } },
+    },
     { op: "ipc", channel: "host-borrow:get-overview", payload: { serverId: "srv-cap" } },
-    { op: "ipc", channel: "host-borrow:set-settings", payload: { serverId: "srv-cap", payload: { mode: "never", idleMinutes: 9, fallback: ["m-1"] } } },
+    {
+      op: "ipc",
+      channel: "host-borrow:set-settings",
+      payload: { serverId: "srv-cap", payload: { mode: "never", idleMinutes: 9, fallback: ["m-1"] } },
+    },
     { op: "ipc", channel: "host-borrow:stop-all", payload: { serverId: "srv-cap" } },
   ]),
-  await runBorrow("unreadable-files", "{not json", [{ op: "ipc", channel: "host-borrow:get-overview", payload: local() }]),
-  await runBorrow("bom-file", `﻿${STORED}`, [{ op: "ipc", channel: "host-borrow:get-overview", payload: local() }]),
-  await runBorrow("other-version", JSON.stringify({ version: 2, settings: { mode: "never", idleMinutes: 1, fallback: [] } }), [
-    { op: "ipc", channel: "host-borrow:get-status", payload: local() },
+  await runBorrow("unreadable-files", "{not json", [
+    { op: "ipc", channel: "host-borrow:get-overview", payload: local() },
   ]),
+  await runBorrow("bom-file", `﻿${STORED}`, [{ op: "ipc", channel: "host-borrow:get-overview", payload: local() }]),
+  await runBorrow(
+    "other-version",
+    JSON.stringify({ version: 2, settings: { mode: "never", idleMinutes: 1, fallback: [] } }),
+    [{ op: "ipc", channel: "host-borrow:get-status", payload: local() }],
+  ),
   await runBorrow("directory", "<directory>", [{ op: "ipc", channel: "host-borrow:get-status", payload: local() }]),
 ];
 
@@ -394,8 +584,14 @@ const statusInputs = [
   WORLD.remote.answers["/v1/host/borrow/status"],
   WORLD.remote.answers["/v1/host/borrow/accounts/remove"],
   { ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object), reason: "other" },
-  { ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object), accounts: [{ provider: "codex", accountId: "default", label: "x".repeat(61), state: "connected" }] },
-  { ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object), pools: [{ provider: "c", enabled: false, rule: { minLeftPercent: 100, resetWithinHours: 168 } }] },
+  {
+    ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object),
+    accounts: [{ provider: "codex", accountId: "default", label: "x".repeat(61), state: "connected" }],
+  },
+  {
+    ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object),
+    pools: [{ provider: "c", enabled: false, rule: { minLeftPercent: 100, resetWithinHours: 168 } }],
+  },
   { ...(WORLD.remote.answers["/v1/host/borrow/accounts/remove"] as object), hours: undefined },
   null,
   [],
@@ -405,9 +601,18 @@ const overviewInputs = [
   { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), idleSeconds: -1 },
   { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), idleSeconds: 3.5 },
   { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), pausedUntil: undefined },
-  { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), members: [{ memberId: "", name: "n", fallback: true, accounts: [], runningAgentIds: [] }] },
-  { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), members: [{ memberId: "m", name: "n".repeat(201), fallback: true, accounts: [], runningAgentIds: [] }] },
-  { ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object), settings: { mode: "always", idleMinutes: 1, hours: { start: 1, end: 2 }, fallback: [] } },
+  {
+    ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object),
+    members: [{ memberId: "", name: "n", fallback: true, accounts: [], runningAgentIds: [] }],
+  },
+  {
+    ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object),
+    members: [{ memberId: "m", name: "n".repeat(201), fallback: true, accounts: [], runningAgentIds: [] }],
+  },
+  {
+    ...(WORLD.remote.answers["/v1/admin/host/borrow"] as object),
+    settings: { mode: "always", idleMinutes: 1, hours: { start: 1, end: 2 }, fallback: [] },
+  },
 ];
 const decoders = [
   ...statusInputs.map((input) => decoderCase("status", decodeHostBorrowStatus, input)),
@@ -442,9 +647,19 @@ const SESSION = (id: string, serverId: string) => ({
   grantExpiresAt: "2026-12-10T13:00:00.000Z",
 });
 const SETUP = {
-  platform: "darwin", hostName: "Mac", username: "me", checkedAt: "2026-12-10T12:00:00.000Z",
-  screenRecording: "allowed", accessibility: "blocked", service: "allowed", displays: "allowed", guiSession: "allowed",
-  restartRequired: false, activeSessions: 0, message: null, extra: true,
+  platform: "darwin",
+  hostName: "Mac",
+  username: "me",
+  checkedAt: "2026-12-10T12:00:00.000Z",
+  screenRecording: "allowed",
+  accessibility: "blocked",
+  service: "allowed",
+  displays: "allowed",
+  guiSession: "allowed",
+  restartRequired: false,
+  activeSessions: 0,
+  message: null,
+  extra: true,
 };
 const TEST = { active: true, mouse: false, keyboard: true, code: "1234" };
 
@@ -469,7 +684,9 @@ const DESKTOP_WORLD = {
       "/v1/remote-screen/sessions": { ...SESSION("rs-bad", "srv-bad"), phase: "sleeping" },
     },
     "srv-refuse": {
-      "/v1/remote-screen/sessions": { fail: { status: 409, message: "The host has too many sessions.", code: "session_capacity_reached" } },
+      "/v1/remote-screen/sessions": {
+        fail: { status: 409, message: "The host has too many sessions.", code: "session_capacity_reached" },
+      },
     },
     "srv-fail": {
       "/v1/remote-screen/sessions": { fail: { status: 403, message: "Forbidden", code: "forbidden" } },
@@ -493,15 +710,30 @@ function desktopWorld() {
     supportsCapability: (serverId: string, capability: string) =>
       capability === "remote-desktop-setup" && DESKTOP_WORLD.capable.includes(serverId),
     request: (serverId: string, path: string, decoder: (value: unknown) => unknown, init: any) => {
-      calls.push({ request: { serverId, path, method: init?.method ?? null, body: init?.body ?? null, timeoutMs: init?.timeoutMs ?? null } });
+      calls.push({
+        request: {
+          serverId,
+          path,
+          method: init?.method ?? null,
+          body: init?.body ?? null,
+          timeoutMs: init?.timeoutMs ?? null,
+        },
+      });
       if (!(serverId in DESKTOP_WORLD.answers))
         return Effect.fail(new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) }));
       const value = structuredClone(answer(serverId, path)) as any;
       if (value && typeof value === "object" && "fail" in value)
-        return Effect.fail(new RemoteWorkflowError({ cause: new RemoteRequestError(value.fail.status, value.fail.message, value.fail.code) }));
+        return Effect.fail(
+          new RemoteWorkflowError({
+            cause: new RemoteRequestError(value.fail.status, value.fail.message, value.fail.code),
+          }),
+        );
       return Effect.try({
         try: () => decoder(value === null ? undefined : value),
-        catch: () => new RemoteWorkflowError({ cause: new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData")) }),
+        catch: () =>
+          new RemoteWorkflowError({
+            cause: new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData")),
+          }),
       });
     },
   };
@@ -512,9 +744,15 @@ function desktopWorld() {
     testRemoteDesktop: (input: unknown) => proto.testRemoteDesktop.call(fakeThis, input),
     // SRV1's Rust manager (no WebRTC transport in the app): the HTTP request of `createRemoteDesktopSession`.
     createRemoteDesktopSession: (serverId: string) =>
-      fakeThis.request(serverId, "/v1/remote-screen/sessions", decodeRemoteDesktopSession, { method: "POST", body: {}, timeoutMs: 60_000 }),
-    closeRemoteDesktopSession: (serverId: string, sessionId: string) => proto.closeRemoteDesktopSession.call(fakeThis, serverId, sessionId),
-    selectRemoteDesktopDisplay: (serverId: string, displayId: string) => proto.selectRemoteDesktopDisplay.call(fakeThis, serverId, displayId),
+      fakeThis.request(serverId, "/v1/remote-screen/sessions", decodeRemoteDesktopSession, {
+        method: "POST",
+        body: {},
+        timeoutMs: 60_000,
+      }),
+    closeRemoteDesktopSession: (serverId: string, sessionId: string) =>
+      proto.closeRemoteDesktopSession.call(fakeThis, serverId, sessionId),
+    selectRemoteDesktopDisplay: (serverId: string, displayId: string) =>
+      proto.selectRemoteDesktopDisplay.call(fakeThis, serverId, displayId),
   };
   const host = {
     checkRemoteDesktopSetup: () => {
@@ -543,9 +781,13 @@ function desktopWorld() {
   // application-services.ts
   const remoteDesktop = new RemoteDesktopManager({
     createRemoteDesktopSession: (serverId) =>
-      serverId === "local" ? (host.createLocalRemoteDesktopTestSession() as any) : remoteServers.createRemoteDesktopSession(serverId),
+      serverId === "local"
+        ? (host.createLocalRemoteDesktopTestSession() as any)
+        : remoteServers.createRemoteDesktopSession(serverId),
     closeRemoteDesktopSession: (serverId, sessionId) =>
-      serverId === "local" ? (host.closeLocalRemoteDesktopTestSession(sessionId) as any) : remoteServers.closeRemoteDesktopSession(serverId, sessionId),
+      serverId === "local"
+        ? (host.closeLocalRemoteDesktopTestSession(sessionId) as any)
+        : remoteServers.closeRemoteDesktopSession(serverId, sessionId),
     selectRemoteDesktopDisplay: (serverId, displayId) => {
       if (serverId === "local")
         return Effect.fail(new RemoteWorkflowError({ cause: new Error(sourceText("error.app.finishLocalTest")) }));
@@ -562,7 +804,8 @@ function desktopWorld() {
     remoteServers: remoteServers as any,
     takePendingInvite: () => null,
   }).remoteDesktop;
-  for (const [name, bound] of Object.entries(group)) (bound as (channel: string) => void)((IPC_ENDPOINTS.remoteDesktop as any)[name].channel);
+  for (const [name, bound] of Object.entries(group))
+    (bound as (channel: string) => void)((IPC_ENDPOINTS.remoteDesktop as any)[name].channel);
   return { calls, events, remoteDesktop };
 }
 
@@ -582,7 +825,11 @@ async function runDesktop(name: string, steps: Step[]) {
   return { name, steps: out };
 }
 
-const rd = (channel: string, payload?: unknown) => ({ op: "ipc", channel: `remote-desktop:${channel}`, payload: payload ?? null });
+const rd = (channel: string, payload?: unknown) => ({
+  op: "ipc",
+  channel: `remote-desktop:${channel}`,
+  payload: payload ?? null,
+});
 
 const desktopScenarios = [
   await runDesktop("setup-and-test", [
@@ -641,4 +888,10 @@ writeFileSync(
 );
 
 rmSync(scratch, { recursive: true, force: true });
-console.log("recorded", borrowScenarios.length, "host borrow scenarios,", desktopScenarios.length, "remote desktop scenarios");
+console.log(
+  "recorded",
+  borrowScenarios.length,
+  "host borrow scenarios,",
+  desktopScenarios.length,
+  "remote desktop scenarios",
+);

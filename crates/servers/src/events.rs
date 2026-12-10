@@ -52,20 +52,31 @@ struct Controller {
     cancel: CancellationToken,
 }
 
+/// An open socket (`readyState === OPEN` until [`Socket::close`]).
 #[derive(Clone)]
 struct Socket {
     id: u64,
     protocol: String,
     sender: mpsc::UnboundedSender<Outgoing>,
+    open: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Socket {
+    fn is_open(&self) -> bool {
+        self.open.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// `socket.send(text)`: a closing socket drops the text, as a WebSocket does.
     fn send(&self, text: String) {
-        let _ = self.sender.send(Outgoing::Text(text));
+        if self.is_open() {
+            let _ = self.sender.send(Outgoing::Text(text));
+        }
     }
 
     fn close(&self, reason: &'static str) {
-        let _ = self.sender.send(Outgoing::Close(reason));
+        if self.open.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            let _ = self.sender.send(Outgoing::Close(reason));
+        }
     }
 }
 
@@ -155,6 +166,8 @@ fn tls_connector() -> tokio_rustls::TlsConnector {
     static CONFIG: std::sync::LazyLock<Arc<tokio_rustls::rustls::ClientConfig>> = std::sync::LazyLock::new(|| {
         let mut roots = tokio_rustls::rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        // The ring provider of the workspace (its default key exchanges; the post-quantum ones are aws-lc only).
+        #[allow(deprecated)]
         let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
         let config = tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -259,11 +272,11 @@ fn read_message(text: &str) -> Received {
         Ok(Some(optional)) => codebot_team::events::optional_team_event_to_current(&optional),
         Ok(None) => match codebot_team::event_adapter::decode_current_event(codebot_team::event_adapter::Version::V8, &value) {
             Err(_) => return invalid,
-            Ok(codebot_team::v1_events::EventDecode::Unknown(_)) => return Received::Ignore,
-            Ok(codebot_team::v1_events::EventDecode::Invalid(_)) => {
+            Ok(codebot_team::v1_http::events::EventDecode::Unknown(_)) => return Received::Ignore,
+            Ok(codebot_team::v1_http::events::EventDecode::Invalid(_)) => {
                 return Received::Protocol("error.remote.invalidKnownEvent", "Invalid known event payload");
             }
-            Ok(codebot_team::v1_events::EventDecode::Known(event)) => event,
+            Ok(codebot_team::v1_http::events::EventDecode::Known(event)) => event,
         },
     };
     Received::Event(decoded, value)
@@ -318,6 +331,31 @@ impl Inner {
     pub(crate) fn send_client_event(&self, server_id: &str, event: &ClientEvent) {
         if let Some(socket) = self.stream().sockets.get(server_id) {
             socket.send(codebot_team::client_events::to_json(event, Form::Wire));
+        }
+    }
+
+    /// `refreshRuntimeSnapshots()`: a snapshot request on each open socket (or the agent state read again), a socket for
+    /// each server without one.
+    pub(crate) fn refresh_runtime_snapshots(self: &Arc<Self>) {
+        let servers: Vec<(String, bool)> =
+            lock(&self.store).servers.iter().map(|server| (server.id().to_string(), server.is_webrtc())).collect();
+        for (server_id, webrtc) in servers {
+            if webrtc {
+                continue;
+            }
+            let socket = self.stream().sockets.get(&server_id).filter(|socket| socket.is_open()).cloned();
+            let Some(socket) = socket else {
+                self.ensure(&server_id);
+                continue;
+            };
+            if self.supports_runtime_snapshots(&server_id, &socket.protocol) {
+                socket.send(codebot_team::client_events::to_json(&ClientEvent::RuntimeSnapshotRequest, Form::Wire));
+            } else {
+                let this = Arc::clone(self);
+                self.spawn_task(async move {
+                    let _ = this.refresh_agent_state(&server_id).await;
+                });
+            }
         }
     }
 
@@ -607,7 +645,12 @@ impl Inner {
             let (mut writer, mut reader) = stream.split();
             let (sender, mut outgoing) = mpsc::unbounded_channel::<Outgoing>();
             let socket_id = controller;
-            let socket = Socket { id: socket_id, protocol: protocol.clone(), sender };
+            let socket = Socket {
+                id: socket_id,
+                protocol: protocol.clone(),
+                sender,
+                open: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            };
             let writer_task = tokio::spawn(async move {
                 while let Some(message) = outgoing.recv().await {
                     match message {
@@ -726,6 +769,7 @@ impl Inner {
                     Some(Ok(_)) => {}
                 }
             };
+            socket.open.store(false, std::sync::atomic::Ordering::SeqCst);
             drop(socket);
             writer_task.abort();
             {
