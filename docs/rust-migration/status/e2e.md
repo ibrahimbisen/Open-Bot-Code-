@@ -40,13 +40,14 @@ the page called (the harness's own calls included). The rows before 03:35 are fr
 | 12-10 04:42 | `tp6` | 04:38 | 7 of 9 port | 2 (projects, provider-admin) | 0 | none | 96/112 | first run in the loopback-only sandbox; quit 3.4 s |
 | 12-10 04:46 | `tp6c` | 04:38 | `browser` | 0 | 0 | none | 66/68 | `browser` alone, no sandbox, runtime downloads blocked |
 | 12-10 05:19 | `tp7` + `tp7b` | 05:19 | 7 of 9 port + `browser` | 2 (projects, provider-admin) | 0 | none | 95/111, 66/68 | `hermes` now listed but `ready`; quit 0.23 s (port), 5.3 s (browser) |
+| 12-10 05:54 | `tp8` + `tp8b` | 05:19 (no new build: `codebot-providers` broken 05:45, CLIENT) | 7 of 9 port + `browser` | 2 (projects, provider-admin) | 0 | none | 96/112, 65/67 | same shell as `tp7`: quit 0.15 s (port), 0.39 s (browser) |
 
 `explorer` is `skipped` on both sides (it needs the `agent` scenario, which needs `agent:*` on Tauri). The Electron
 flags-off baseline passed all 11 scenarios in every run.
 
 ### Open diffs (Tauri vs Electron flags off), with owners
 
-Kept current after every loop run; each is filed in `integration-health.md` ("Open problems"). State after `tp7` (shell 05:19).
+Kept current after every loop run; each is filed in `integration-health.md` ("Open problems"). State after `tp8` (shell 05:19).
 
 1. RT-WIRE3 / WF-PORT: `projects:create` answers `OpenBot Code is not ready.` (AgentService not installed, RP-016),
    so `get`, `update`, `archive`, `restore`, `delete` answer `projectId is required.` and `listActivity` is empty. The
@@ -60,10 +61,11 @@ Kept current after every loop run; each is filed in `integration-health.md` ("Op
    (`tp5` downloaded bun from npm). Ask: honor the env proxy when `NODE_USE_ENV_PROXY=1`, as Node 24's fetch does.
 4. CORE3 / BROWSER-PORT: quit time. The WebKit store is removed at every quit now (fixed since `tauri-port-3`).
    Shell 04:38: the removal took 1 to 3.2 s (quit 1.1 to 3.4 s). Shell 05:19: removal 87 ms, quit 0.23 s without
-   the browser, but 5.3 s after `browser` (`tp7b`: 5.0 s between `the web data was removed` and `in-process core
-   stopped`; `tp6c` with the 04:38 shell: 0.25 s). Watch one more run before filing.
+   the browser, 5.3 s once after `browser` (`tp7b`: 5.0 s between `the web data was removed` and `in-process core
+   stopped`), 0.39 s in `tp8b` with the same shell: a one-off so far, not filed; watch it.
 5. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" still fails on this Mac (VA's runs 04:16 to 04:39, 5 runs,
-   "no quit within 30 s"; VA is on it (`$OBC/logs/va/fix-build.log`); `e2e/velm/run.sh --tauri`, REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
+   "no quit within 30 s"; VA 05:16: cause found and a tested patch for `crates/tauri-shell/src/test_input.rs`
+   `key()` (CORE3 / SHELL-FEAT to apply, `$OBC/data/velm/probe/test_input-menu-route.patch`); `e2e/velm/run.sh --tauri`, REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
 
 Fixed since `tauri-port-3` (checked in `tp6`/`tp6c`): `app:get-approval-automation` (CORE3); `servers:get-presence`
 and `servers:list-direct-threads` (SRV2); every `messaging:*` (MSG3), `github-connector:*` (CONN), `skills:*`
@@ -75,7 +77,8 @@ flags-off Electron app does not exit within 10 s of `exit` and its own watchdog 
 runs `el1` to `el4`; main.log `CodeBot did not exit within 10 s with 0 open file requests`). A sample during the hang
 (`$OBC/logs/qa-e2e/el3-exit-sample.txt`) shows the main thread polling (`usleep`/`wait4`) for a child, and an audio
 utility process (`audio.mojom.AudioService`) that starts at the quit. Not seen in the `--exact` Tauri baselines
-(quit code 0). Probably this Mac (macOS 27); not filed until it is narrowed down.
+(quit code 0). Not seen again at 05:25 (runs `el5`: boot and agent; `el6`: boot, agent, `port-prefs`; app built
+05:19: quit A and B code 0), so it came from the tree of 03:39, not from this Mac. Closed unless it comes back.
 
 ## One command
 
@@ -641,7 +644,6 @@ Next, in order:
 3. When `agent:*` answer on Tauri (RT-WIRE3): `explorer`, `agent`, `turn`, `tools` and the provider scenarios can move
    to the Tauri list (`TAURI_SCENARIOS`; read `tauri-coverage.md` of the last run).
 4. When CORE3 fixes W-15: lift the guard and run the full flag-set matrix (`e2e/run.sh`) again.
-5. The Electron flags-off `shutdown` hang of full sessions on this Mac (see "Electron-side observation").
 
 How to run: see "OBC-Finish Mac loop" at the top. Every run's output is in `.codebot-build/e2e/runs/<id>/`, logs in
 `$OBC/logs/qa-e2e/`.
