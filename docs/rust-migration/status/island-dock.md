@@ -10,7 +10,8 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
 - Agent actions: the island's critical actions and the dock's sends call the core's methods of the renderer's own
   channels (`agent:send-message`, `agent:interrupt`, `agent:respond-to-prompt`, `agent:respond-to-approval`,
   `agent:tasks:start`, `agent:channels:command`) with the renderer's payload `{serverId, payload}` (`agents.rs`). They
-  work as soon as the Rust agent service registers those methods (RT-WIRE3, REV-THREADS); until then they answer
+  run live since RT-WIRE3 registered five of them (2026-12-10 run: the island's stop and send and the dock's send to
+  an agent reach the core's agent service); `agent:channels:command` (the dock's send to a channel) still answers
   `error.app.notReady`, as Electron does before its services start.
 - Browser dock (`browserDock`): the group is ported (`browser_dock.rs`): presentation, sender rules, frames (height
   steps of 8, late shrink after 500 ms), layout maths, the `shown` event. The shell attaches no overlay view: its
@@ -106,12 +107,13 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 
 | Electron behaviour | Tauri | Status |
 | --- | --- | --- |
+| `authorizedHandler`: the sender is checked before the input (bad input from a wrong window gets the sender's rejection) | same order in every island, dock and browser dock channel (`dock_call` takes the parser) | done (run 2026-12-10: 7 channels from the main window with bad input answer "Rejected ...") |
 | `get-preference` (main or island), `set-preference` (main), `publish-presentation` (main), `get-built-in-display-geometry` (main), `get-presentation`/`perform-action`/`perform-haptic`/`set-interactive`/`set-input-region` (island), `open-browser-takeover` (chat windows), `set-xwayland` (main) | same channels, same sender rules and rejection texts | done (unit, run: island `get-presentation` from main is rejected) |
 | Input checks (`packages/contracts`: limits, modes, ids, rects; the full presentation with its board) | `contract.rs`, `checks.rs` | done (unit, recorded TypeScript verdicts) |
 | Preference file `codebot-dynamic-island-preference-v1.json` (v1, v2 migration, v3), atomic write, defaults (on in production, off in development) | same file name and format, `prefs::write_json_atomically` | done (unit) |
 | Preference and presentation pushed to every island window; presentation dedupe | same | done (unit) |
 | Haptic: `NSHapticFeedbackManager` alignment, two taps 40 ms apart, 300 ms throttle | same | done (macOS) |
-| Critical actions (answer prompt, respond approval, send message, stop agent): one run per key, main window first; `AgentService.respondToPrompt`, `respondToApproval`, `sendMessage`, `interrupt` | same dedupe; the core methods of `agent:respond-to-prompt`, `agent:respond-to-approval`, `agent:send-message`, `agent:interrupt` (`agents.rs`); `error.app.notReady` until the core has them; another server: "Remote server not found." | done (unit); live once RT-WIRE3 / REV-THREADS register the methods |
+| Critical actions (answer prompt, respond approval, send message, stop agent): one run per key, main window first; `AgentService.respondToPrompt`, `respondToApproval`, `sendMessage`, `interrupt` | same dedupe; the core methods of `agent:respond-to-prompt`, `agent:respond-to-approval`, `agent:send-message`, `agent:interrupt` (`agents.rs`); `error.app.notReady` until the core has them; another server: "Remote server not found." | done (unit; run 2026-12-10: stop and send from the island window answered by the core's agent service, another server refused) |
 | Other actions: open agent/settings/takeover in the main window, presented | `route_action` + `present_main_window` | done (unit) |
 
 ### Agent dock
@@ -123,7 +125,7 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Displays: window (follows the main window: moved, resized, full screen), primary, all (max 16), one display | `target_displays`, `follow_main_window` | done (unit) |
 | Edge left/right, offsets per display (renamed displays keep their offset), drag start/move/end and `agent-dock:moved` | `fitted_dock_bounds`, `dock_drag_offset`, `drag` | done (unit) |
 | `set-extent` (panel: window fitted to the content), `set-input-region` (X11 shape), `set-interactive` (keyboard, pointer through) | same | done (unit) |
-| Actions: send/start-thread (deduped per key), open agent/thread/channel/settings/browser takeover in the main window, chat owner and `close-chat` when the main page reloads | same; send: `agent:channels:command` for a channel seat (recipient: the first agent addressed at the start, `leadingAddress`), `agent:send-message` for an agent or a task; start-thread: `agent:tasks:start`, then the new thread opens in the main window | done (unit); live once RT-WIRE3 / REV-THREADS register the methods |
+| Actions: send/start-thread (deduped per key), open agent/thread/channel/settings/browser takeover in the main window, chat owner and `close-chat` when the main page reloads | same; send: `agent:channels:command` for a channel seat (recipient: the first agent addressed at the start, `leadingAddress`), `agent:send-message` for an agent or a task; start-thread: `agent:tasks:start`, then the new thread opens in the main window | done (unit; run 2026-12-10: the send to an agent answered by the core); the send to a channel waits for `agent:channels:command` (RT-WIRE3) |
 | Presentation check (`isAgentDockPresentation`: seats, chats, prompts, approvals, takeovers, usage limits, results) | `checks.rs` | done (unit, recorded TypeScript verdicts) |
 | Renderer crash: reopen at most 3 times a minute | `on_renderer_gone`, fed by Tauri's `on_web_content_process_terminate` (macOS) | done on macOS (logic unit-tested); gap on Windows and Linux (Tauri has no such event there) |
 | Voice (`agent-dock-voice.ts`) | same renderer code; WKWebView `getUserMedia` (wry grants media capture; `NSMicrophoneUsageDescription` and the audio-input entitlement are in the shell's plist) | done (renderer); transcription is the preview mock's |
@@ -249,9 +251,8 @@ the wait is over (120 s in the app).
 
 ## Gaps
 
-- Agent actions run once the core registers `agent:send-message`, `agent:interrupt`, `agent:respond-to-prompt`,
-  `agent:respond-to-approval`, `agent:tasks:start` and `agent:channels:command` (RT-WIRE3, REV-THREADS); until then
-  they answer `error.app.notReady`. Remote servers: not reachable from the shell yet ("Remote server not found.").
+- The dock's send to a channel waits for `agent:channels:command` in the core (RT-WIRE3); until then it answers
+  `error.app.notReady`. Remote servers: not reachable from the shell yet ("Remote server not found.").
 - Browser dock: no overlay view or glass views (no native browser page in the Tauri shell); the controller keeps
   Electron's logic for one (`BrowserDock::set_page`).
 - Notch placement is unit-tested only: this Mac mini has one external display without a notch. The run shows the
@@ -271,24 +272,45 @@ the wait is over (120 s in the app).
 - Screen captures need an unlocked screen; the run uses WebKit snapshots of each page instead (window frames come from
   the native report).
 
-## Handoff (2026-12-10, work paused)
+## Handoff (2026-12-10 05:40, ISLAND-DOCK second session)
 
-Done (all compiles; nothing half-finished): overlays on by default; agent actions to the core (`overlays/agents.rs`,
-`Overlays::agent_call`, `island_critical`, `dock_send` in `overlays/mod.rs`); `browserDock` group
-(`overlays/browser_dock.rs`, wired in `overlays/mod.rs` `call`, `Controllers`, `Timer::BrowserDockShrink`); full
-input checks (`overlays/checks.rs`, used by `contract::island_presentation` and `parse_dock_presentation`; dock action
-null fix and `js_trim` in `contract.rs`); recorder `tools/record-overlay-checks.ts` and
-`src/overlays/fixtures/overlay-checks.json`; `web/src/overlays/groups.ts` takes the real `browserDock` group.
+Done (commits `389d2c528`, the runtime-context fix after it, and this doc):
+- `aboveAppsSupport` of `app:get-info` (Linux): `overlays::above_apps_support` with Electron's rules
+  (`above_apps_support_from`, test `the_above_apps_support_follows_the_electron_rules`), the X11 compositor probe
+  (`linux::x11_compositor_running`), `set-xwayland` with Electron's `restart` (marker, relaunch, quit) and
+  `keepAboveAppsXWayland` rules. GDK's backend is asked once on the main thread (`setup`); IPC threads read the cached
+  answer (GTK is not thread safe).
+- Sender before input on every overlay channel (Electron `authorizedHandler`).
+- Picture in Picture tells the browser its window (`setPictureInPictureWindow`), inside the async runtime's context
+  (the first version panicked: the browser pane starts tokio tasks and the overlay jobs run on the main thread).
+- The quit: `overlays::shutdown` returns when the overlay windows are destroyed and drops the macOS pointer forwarding
+  (it retained its windows) and the event monitors. Run: island, dock and Picture in Picture open at SIGTERM, the
+  WebKit store removed, quit 373 to 1728 ms (QA-E2E 03:05 had 3346 ms and the store left).
+- Dead-code `cfg_attr` for Windows and Linux (`screens.rs`, `tauri_host.rs`; SHELL-FEAT 01:40 item 5).
 
-In progress: nothing.
+Tests (2026-12-10, in a snapshot of the shared tree, `$OBC/wt/island-dock`, because other streams' edits broke the
+shared tree's build during this session):
+- `cargo test -p codebot-tauri-shell --offline -- overlays app_info`: 102 passed.
+- `cargo clippy -p codebot-tauri-shell --all-targets --no-deps -- -D warnings` (macOS) and the Linux cross clippy
+  (stub `pkg-config`, C compiler and `ar`, see below): no finding in `overlays/` or `app_info.rs`; the findings are in
+  other streams' files (`test_compat.rs`, `effects.rs`, `features/`, `update.rs`, `browser.rs`, `color_pick.rs`,
+  `test_input.rs`, `web_data.rs`, `windows.rs`).
+- `node node_modules/vitest/vitest.mjs run crates/tauri-shell/web/src/overlays`: 3 files, 8 tests pass.
+- Debug-shell runs in test mode (`$OBC/data/island-dock/run.sh <binary> <name> [flag]`, data and `HOME` in
+  `$OBC/data/island-dock/<name>/`, scripts `run.js` and `run-agents.js`, `CODEBOT_SHELL_TEST_DROP_WEB_DATA=1`):
+  `run.js` checks the overlay channels from the main window and leaves the island, dock and Picture in Picture open
+  for the quit; `run-agents.js` sends the island's and the dock's agent actions from their own windows
+  (`shell:overlays-test-eval`). Results: see the tables above.
+- Linux cross clippy: `PKG_CONFIG=<stub> PKG_CONFIG_ALLOW_CROSS=1 CC_x86_64_unknown_linux_gnu=<stub cc>
+  AR_x86_64_unknown_linux_gnu=<stub ar> cargo clippy --target x86_64-unknown-linux-gnu -p codebot-tauri-shell
+  --all-targets --offline --no-deps -- -D warnings` (the stubs: `pkg-config` prints `99.0` for `--modversion`, `cc`
+  writes an empty output file, `ar` an empty archive).
 
 Next steps, in order:
-1. When the shared tree compiles again, run `cargo test -p codebot-tauri-shell overlays` and
-   `cargo clippy -p codebot-tauri-shell --all-targets` there (the final code was checked in a scratch crate only:
-   97 overlay tests, 96 pass there, the catalog test needs the repository path).
-2. When RT-WIRE3 lists the `agent:*` channels in `crates/core/src/channels/agent.rs`, run the island and dock actions
-   live (send, stop, answer a prompt, respond to an approval, start a thread, send to a channel).
-3. Re-run the scripted screenshot run without `CODEBOT_TAURI_OVERLAYS=1` (now the default).
+1. When RT-WIRE3 lists `agent:channels:command`, run `run-agents.js` again: `dock-channel` must reach the core.
+2. CORE3: the default data folder for `before_start` (request 2026-12-10 04:00), then the `restart` path is complete.
+3. Run the overlay tests and clippy in the shared tree once it compiles again (the snapshot runs are listed above).
 
-Open requests: RT-WIRE3 / REV-THREADS register the six `agent:*` methods above (CORE3: `Core::has_method` follows
-the group lists, no wiring line needed). CORE3's coverage and comment requests are served.
+Open requests: CORE3 (integration-health 2026-12-10 04:00: `tauri-ipc.md` line, `before_start` folder);
+RT-WIRE3 (`agent:channels:command`). The brief said "behind `CODEBOT_TAURI_OVERLAYS=1`", but the overlays are on by
+default since the manager's 2026-12-10 decision (`=0` turns them off); not changed.
