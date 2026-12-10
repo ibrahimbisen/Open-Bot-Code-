@@ -180,7 +180,7 @@ fn rp013_b_the_rows_flipped_at_0248_route_other_servers() {
 
 /// TAURI rows that the coverage of 03:44 marks "local server only" and the RP-013 lists above missed. Each Electron
 /// handler has a real `remote` branch (`remoteServers.request` or a `remoteServers` read; no plain refusal):
-/// `agent-handlers.ts` (56, the chats, threads, queue, prompts and sidebar of a joined server),
+/// `agent-handlers.ts` (64, the chats, threads, queue, prompts and sidebar of a joined server),
 /// `background-process-handlers.ts` (2), `workflow-handlers.ts` (7, the run engine), `agent-admin-handlers.ts` (1).
 const LOCAL_ONLY_AT_0344_WITH_A_REMOTE_BRANCH: &[&str] = &[
     "background-processes:list",
@@ -249,9 +249,18 @@ const LOCAL_ONLY_AT_0344_WITH_A_REMOTE_BRANCH: &[&str] = &[
     "workflows:decide",
     "workflows:github-run-last-event",
     "agent:admin:preview-template",
+    // Marked local-only at 04:02 (`84ed93f5a`), each with a TS `remote` branch (`agent-handlers.ts`).
+    "agent:update",
+    "agent:delete",
+    "agent:send-message",
+    "agent:delete-conversation-message",
+    "agent:acknowledge-failed-turn",
+    "agent:clear-context",
+    "agent:delete-history",
+    "agent:compact-context",
 ];
 
-/// RP-013 (c): the same refusal for these 66 rows (owners RT-WIRE3 for `agent:*` and `background-processes:*`, WF-B
+/// RP-013 (c): the same refusal for these 74 rows (owners RT-WIRE3 for `agent:*` and `background-processes:*`, WF-B
 /// for the workflow runs, PREFS for `agent:admin:preview-template`). On a joined server the agent list, the chats, the
 /// threads, the queue, the prompts and approvals, and the workflow runs do not open.
 #[test]
