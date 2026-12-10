@@ -579,6 +579,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   (d) 04:58: instance transfer export (AUTH; not ported: `core/src/channels/instance_transfer.rs` has no channel):
   Electron keeps only API key names, not values (`instance-transfer-preferences.ts:55`-`:70`), and redacts MCP server
   args and URLs and provider base URLs (`instance-transfer-service.ts:659`-`:693`). Check when ported.
+  (e) 05:00: opening files (not ported: no `agent:open-attachment`, `agent:open-shared-file`, `agent:open-workspace-file`,
+  `agent:download-attachments` handler in the crates). Electron opens a file with its app only when
+  `isOpenableAttachmentName` allows it, else shows it in the folder (`attachment-handlers.ts:419`-`:422`); a file from
+  a joined server is cached as `<sha256>-<safeFileName>` with mode 0600 (`:393`-`:433`). Check both when ported (a
+  joined server picks the file name).
 - W-13 (for AGENT-ATTN and CORE3, 03:01): `agent_groups/mcp_servers.rs` (19 `servers:mcp:*`, not wired yet) routes
   another server itself (`services.servers()`, the relay). But the shell lets a scoped call for another server reach
   the core only when `codebot_core::channels::routes_remote` is true, and that reads only `GROUPS[..].remote`. The
@@ -755,6 +760,8 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:00 island-dock `389d2c528`: the dock calls check the sender window first, then the input
+  (`overlays/mod.rs` `dock_call`, as `authorizedHandler`).
 - 2026-12-10 04:59 SRV2 `1a621a2f8` Team API account routes (`host/src/api_server.rs:607`-`:628`): the ticket is
   redeemed by the control plane for this server's id, a host without identity or redeemer answers 401
   `error.team.signInRequired`, the rate check uses the account email, and joining needs an `inviteToken`. Tests and
