@@ -92,6 +92,7 @@ jobs:
         run: |
           bun scripts/prepare-voice.ts --runtime-only
           bun crates/tauri-shell/tools/stage-voice-runtime.ts
+          bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
 
       - name: Build the installer
         working-directory: crates/tauri-shell
@@ -100,6 +101,14 @@ jobs:
           # linuxdeploy (AppImage) is itself an AppImage; the runner has no FUSE 2, so it unpacks itself instead.
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: cargo tauri build --config tauri.release.conf.json --bundles ${{ matrix.bundles }}
+
+      # The bundled voice runtime, as scripts/verify-macos-package.ts checks the Electron app's `voice/runtime`.
+      - name: Check the voice runtime of the app bundle (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(ls -d target/release/bundle/macos/*.app | head -n 1)
+          bun crates/tauri-shell/tools/verify-voice-runtime.ts "$app/Contents/Resources/voice/runtime"
 
       - name: Keep the installers
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
