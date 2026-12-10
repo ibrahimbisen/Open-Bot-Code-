@@ -1,0 +1,255 @@
+{
+  "node": "v24.22.2",
+  "cases": [
+    {
+      "name": "no switch",
+      "env": {
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "switch 0",
+      "env": {
+        "NODE_USE_ENV_PROXY": "0",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "switch true",
+      "env": {
+        "NODE_USE_ENV_PROXY": "true",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "HTTP_PROXY",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "proxy CONNECT 127.0.0.1:TARGET"
+    },
+    {
+      "name": "http_proxy",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "http_proxy": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://localhost:TARGET/x?y=1",
+      "outcome": "proxy CONNECT localhost:TARGET"
+    },
+    {
+      "name": "empty lower wins",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "http_proxy": "",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "HTTPS_PROXY only, http url",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTPS_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY host",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "127.0.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "no_proxy lower",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "no_proxy": "localhost"
+      },
+      "url": "http://localhost:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY other host",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "localhost"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "proxy CONNECT 127.0.0.1:TARGET"
+    },
+    {
+      "name": "NO_PROXY upper case",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "LOCALHOST"
+      },
+      "url": "http://localhost:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY port match",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "127.0.0.1:TARGET"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY port other",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "127.0.0.1:1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "proxy CONNECT 127.0.0.1:TARGET"
+    },
+    {
+      "name": "NO_PROXY star",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "*"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY dot suffix",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": ".0.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY star suffix",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "*.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY bare suffix",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "0.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY list",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "example.test, 127.0.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY spaces",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "example.test 127.0.0.1"
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "direct"
+    },
+    {
+      "name": "NO_PROXY empty",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": ""
+      },
+      "url": "http://127.0.0.1:TARGET/x?y=1",
+      "outcome": "proxy CONNECT 127.0.0.1:TARGET"
+    },
+    {
+      "name": "https via HTTPS_PROXY",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTPS_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "https://localhost:TARGET/a",
+      "outcome": "proxy CONNECT localhost:TARGET"
+    },
+    {
+      "name": "https via HTTP_PROXY",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY"
+      },
+      "url": "https://127.0.0.1:TARGET/a",
+      "outcome": "proxy CONNECT 127.0.0.1:TARGET"
+    },
+    {
+      "name": "https via https_proxy",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "https_proxy": "http://127.0.0.1:PROXY"
+      },
+      "url": "https://localhost:TARGET/a",
+      "outcome": "proxy CONNECT localhost:TARGET"
+    },
+    {
+      "name": "https NO_PROXY",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTPS_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "localhost"
+      },
+      "url": "https://localhost:TARGET/a",
+      "outcome": "failed: fetch failed"
+    },
+    {
+      "name": "http default port kept",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "localhost:81"
+      },
+      "url": "http://localhost/a",
+      "outcome": "proxy CONNECT localhost:80"
+    },
+    {
+      "name": "http default port skipped",
+      "env": {
+        "NODE_USE_ENV_PROXY": "1",
+        "HTTP_PROXY": "http://127.0.0.1:PROXY",
+        "NO_PROXY": "localhost:80"
+      },
+      "url": "http://localhost/a",
+      "outcome": "failed: fetch failed"
+    }
+  ]
+}

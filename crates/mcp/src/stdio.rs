@@ -26,6 +26,9 @@ pub const STDERR_KEPT: usize = 8_000;
 /// `MCP_STDERR_SETTLE_MS`.
 const STDERR_SETTLE: Duration = Duration::from_millis(250);
 const CLOSE_WAIT: Duration = Duration::from_millis(2_000);
+/// Windows: start a console program without a console window (`windowsHide`).
+#[cfg(windows)]
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// `DEFAULT_INHERITED_ENV_VARS` (POSIX).
 const DEFAULT_INHERITED_ENV_VARS: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
@@ -145,6 +148,9 @@ impl Transport for StdioTransport {
             if let Some(cwd) = &self.params.cwd {
                 command.current_dir(cwd);
             }
+            // The SDK spawns with `windowsHide` in Electron: no console window (CREATE_NO_WINDOW).
+            #[cfg(windows)]
+            command.creation_flags(CREATE_NO_WINDOW);
             let mut child = match command.spawn() {
                 Ok(child) => child,
                 Err(error) => {
@@ -189,7 +195,11 @@ impl Transport for StdioTransport {
                                     let _ = events.send(TransportEvent::Message(message));
                                 }
                                 Ok(_) => {
-                                    let _ = events.send(TransportEvent::Error(Failure::of("ZodError", "ZodError", "Invalid input")));
+                                    let _ = events.send(TransportEvent::Error(Failure::of(
+                                        "ZodError",
+                                        "ZodError",
+                                        "Invalid input",
+                                    )));
                                 }
                                 Err(error) => {
                                     let _ = events.send(TransportEvent::Error(Failure::of(
@@ -240,15 +250,19 @@ impl Transport for StdioTransport {
                 let _ = closed_tx.send(true);
                 let _ = events_closed.send(TransportEvent::Closed);
             });
-            *self.running.lock().unwrap_or_else(PoisonError::into_inner) =
-                Some(Running { pid, stdin, exited, closed });
+            *self.running.lock().unwrap_or_else(PoisonError::into_inner) = Some(Running { pid, stdin, exited, closed });
             Ok(())
         })
     }
 
     fn send(&self, message: Value) -> BoxFuture<'_, Result<(), Failure>> {
         Box::pin(async move {
-            let stdin = self.running.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|running| Arc::clone(&running.stdin));
+            let stdin = self
+                .running
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+                .map(|running| Arc::clone(&running.stdin));
             let Some(stdin) = stdin else {
                 return Err(Failure::error("Not connected"));
             };
@@ -358,7 +372,8 @@ done
 
     #[tokio::test]
     async fn a_missing_command_fails_like_node() {
-        let transport = StdioTransport::new(StdioParams { command: "/no/such/server".into(), ..StdioParams::default() });
+        let transport =
+            StdioTransport::new(StdioParams { command: "/no/such/server".into(), ..StdioParams::default() });
         let (events, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let failure = transport.start(events).await.expect_err("missing");
         assert_eq!(failure.message, "spawn /no/such/server ENOENT");
@@ -367,6 +382,9 @@ done
 
     #[test]
     fn strips_terminal_codes() {
-        assert_eq!(strip_vt_control_characters("\x1b[1;31mError\x1b[0m: \x1b]8;;http://x\x07link\x1b]8;;\x07"), "Error: link");
+        assert_eq!(
+            strip_vt_control_characters("\x1b[1;31mError\x1b[0m: \x1b]8;;http://x\x07link\x1b]8;;\x07"),
+            "Error: link"
+        );
     }
 }

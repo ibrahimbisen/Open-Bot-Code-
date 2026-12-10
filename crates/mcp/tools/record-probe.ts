@@ -118,6 +118,16 @@ const cases: Case[] = [
   { name: "http-401-basic-here", op: "inspect", config: site("401-basic"), place: "here" },
   { name: "http-403", op: "inspect", config: site("403") },
   { name: "http-403-here", op: "inspect", config: site("403"), place: "here" },
+  // A 403 without a key: the server's protected resource metadata names an authorization server (a sign-in offer).
+  { name: "http-403-oauth-here", op: "inspect", config: site("403-oauth"), place: "here" },
+  { name: "http-403-oauth-host", op: "inspect", config: site("403-oauth"), place: "host" },
+  { name: "http-403-oauth-none-here", op: "inspect", config: site("403-oauth-none"), place: "here" },
+  {
+    name: "http-403-oauth-keyed",
+    op: "inspect",
+    config: site("403-oauth", { headers: [{ key: "Authorization", value: "Bearer k" }] }),
+    place: "here",
+  },
   {
     name: "http-key-wrong",
     op: "inspect",
@@ -134,6 +144,11 @@ const cases: Case[] = [
     config: site("key", { headers: [{ key: "Authorization", value: "Bearer wrong-but-secret" }] }),
   },
   { name: "http-slow", op: "inspect", config: site("slow"), timeoutMs: 1500 },
+  // A server of the stateless protocol only: the classic handshake gets HTTP 400, the modern client's retry counts.
+  { name: "http-modern", op: "inspect", config: site("modern", { headers: [{ key: "X-Team", value: "a" }] }) },
+  { name: "http-modern-sse", op: "inspect", config: site("modern-sse") },
+  { name: "http-modern-refused", op: "inspect", config: site("modern-old") },
+  { name: "http-modern-here", op: "inspect", config: site("modern"), place: "here" },
   { name: "http-refused", op: "inspect", config: { ...site("x"), url: "http://127.0.0.1:1/mcp" } },
   { name: "http-closed", op: "inspect", config: { ...site("x"), url: "http://127.0.0.1:CLOSED/mcp" } },
   { name: "http-bad-scheme", op: "inspect", config: { ...site("x"), url: "ftp://127.0.0.1/mcp" } },

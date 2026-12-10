@@ -11,7 +11,7 @@ use crate::probe::{
     inspect_mcp_server, mcp_oauth_account_key,
 };
 use crate::redaction::{mcp_secret_values, redact_mcp_values};
-use crate::shapes::{EndpointAnswer, McpEndpoint, McpToolRuntimes};
+use crate::shapes::{EndpointAnswer, EndpointSource, McpEndpoint, McpToolRuntimes};
 use crate::store::{McpServerStore, mcp_server_error};
 use crate::texts::{Param, text, text_with};
 use crate::{BoxFuture, net};
@@ -161,6 +161,17 @@ struct FixedToken(Option<String>);
 impl TokenSource for FixedToken {
     fn access_token<'a>(&'a self, _url: &'a str) -> BoxFuture<'a, Result<Option<String>, Failure>> {
         Box::pin(async move { Ok(self.0.clone()) })
+    }
+}
+
+/// `options.mcpEndpoint` of the thread lifecycle (`#mcp.endpoint(config, agentId)`).
+impl EndpointSource for McpGateway {
+    fn endpoint<'a>(
+        &'a self,
+        config: &'a McpServerConfig,
+        agent_id: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<EndpointAnswer, Failure>> {
+        Box::pin(McpGateway::endpoint(self, config, agent_id))
     }
 }
 

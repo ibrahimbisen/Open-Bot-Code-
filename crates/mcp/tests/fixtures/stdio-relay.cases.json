@@ -1,0 +1,2176 @@
+[
+  {
+    "name": "auth-and-headers",
+    "mode": "ok",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        "token": "none"
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        "token": "wrong"
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "stale"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "text/plain"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json; charset=utf-8"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": "{not json",
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "ping",
+          "extra": true
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 13,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 14,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 15,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 16,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 17,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 18,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 19,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 22,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 23,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 24,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 25,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 26,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 27,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 28,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 29,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 30,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 31,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 32,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 33,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 34,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 35,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 36,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 37,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 38,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 39,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 40,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 41,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 42,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 43,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 44,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 45,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 46,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 47,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 48,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 49,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 50,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 51,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 52,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 53,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 54,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 55,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 56,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 57,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 58,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 59,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 60,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 61,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 62,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 63,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 64,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 65,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 66,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 67,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 68,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 69,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 70,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 71,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 72,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 73,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 74,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 75,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 76,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 77,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 78,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 79,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 80,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 81,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 82,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 83,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 84,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 85,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 86,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 87,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 88,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 89,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 90,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 91,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 92,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 93,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 94,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 95,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 96,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 97,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 98,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "ping"
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 100,
+            "method": "ping"
+          }
+        ],
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": [
+          {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "agent",
+                "version": "1"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "agent",
+                "version": "1"
+              }
+            }
+          }
+        ],
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "GET",
+        "headers": {
+          "accept": "text/event-stream"
+        }
+      },
+      {
+        "op": "http",
+        "method": "PUT",
+        "headers": {}
+      },
+      {
+        "op": "launches"
+      }
+    ],
+    "results": [
+      {
+        "status": 401,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 401,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32001,
+            "message": "Session not found"
+          }
+        }
+      },
+      {
+        "status": 406,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Not Acceptable: Client must accept both application/json and text/event-stream"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 415,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Unsupported Media Type: Content-Type must be application/json"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32700,
+            "message": "Parse error: Invalid JSON"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32700,
+            "message": "Parse error: Invalid JSON-RPC message"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32700,
+            "message": "Parse error: Invalid JSON-RPC message"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request: Batch must not exceed 100 messages"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request: Only one initialization request is allowed"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Bad Request: Server not initialized"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Bad Request: Server not initialized"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 405,
+        "contentType": "application/json",
+        "session": null,
+        "allow": "GET, POST, DELETE",
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Method not allowed."
+          },
+          "id": null
+        }
+      },
+      {
+        "launches": 1
+      }
+    ]
+  },
+  {
+    "name": "session",
+    "mode": "ok",
+    "steps": [
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {
+          "text": "early"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {
+          "text": "before initialized"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "notifications/initialized"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": [
+          {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+              "name": "echo",
+              "arguments": {
+                "a": 1
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "three",
+            "method": "tools/list"
+          }
+        ],
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session",
+          "mcp-protocol-version": "1999-01-01"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 6,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session",
+          "mcp-protocol-version": "2025-06-18"
+        }
+      },
+      {
+        "op": "http",
+        "method": "GET",
+        "headers": {
+          "accept": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "GET",
+        "headers": {
+          "accept": "text/event-stream",
+          "mcp-session-id": "$session"
+        },
+        "read": "open",
+        "stream": "get"
+      },
+      {
+        "op": "http",
+        "method": "GET",
+        "headers": {
+          "accept": "text/event-stream",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/call",
+          "params": {
+            "name": "fail",
+            "arguments": {}
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {
+          "text": "app"
+        }
+      },
+      {
+        "op": "call",
+        "name": "fail",
+        "arguments": {}
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "echo",
+            "arguments": {
+              "b": 2
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "wait",
+        "ms": 100
+      },
+      {
+        "op": "events",
+        "stream": "get"
+      },
+      {
+        "op": "http",
+        "method": "DELETE",
+        "headers": {
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "wait",
+        "ms": 300
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {}
+      },
+      {
+        "op": "launches"
+      }
+    ],
+    "results": [
+      {
+        "call": null
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "call": null
+      },
+      {
+        "status": 202,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "tools": [
+                {
+                  "name": "echo",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "name": "fail",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "echo {\"a\":1}"
+                }
+              ]
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "three",
+            "result": {
+              "tools": [
+                {
+                  "name": "echo",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "name": "fail",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request: Server already initialized"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 400,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Bad Request: Unsupported protocol version: 1999-01-01 (supported versions: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07)"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "tools": [
+                {
+                  "name": "echo",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "name": "fail",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "status": 406,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Not Acceptable: Client must accept text/event-stream"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session"
+      },
+      {
+        "status": 409,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "error": {
+            "code": -32000,
+            "message": "Conflict: Only one SSE stream is allowed per session"
+          },
+          "id": null
+        }
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "error": {
+              "code": -32602,
+              "message": "bad arguments"
+            }
+          }
+        ]
+      },
+      {
+        "call": {
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "echo {\"text\":\"app\"}"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "call": {
+          "error": "bad arguments"
+        }
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "echo {\"b\":2}"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      null,
+      {
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "method": "notifications/message",
+            "params": {
+              "level": "info",
+              "data": "calling echo"
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "method": "notifications/message",
+            "params": {
+              "level": "info",
+              "data": "calling echo"
+            }
+          },
+          {
+            "ended": true
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32001,
+            "message": "Session not found"
+          }
+        }
+      },
+      null,
+      {
+        "call": null
+      },
+      {
+        "launches": 1
+      }
+    ]
+  },
+  {
+    "name": "server-exits-during-call",
+    "mode": "exit-call",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "notifications/initialized"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/call",
+          "params": {
+            "name": "echo",
+            "arguments": {}
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "wait",
+        "ms": 1500
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {}
+      },
+      {
+        "op": "launches"
+      }
+    ],
+    "results": [
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "status": 202,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "error": {
+              "code": -32603,
+              "message": "The MCP server stopped before it answered this call."
+            }
+          }
+        ]
+      },
+      null,
+      {
+        "status": 404,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32001,
+            "message": "Session not found"
+          }
+        }
+      },
+      {
+        "call": null
+      },
+      {
+        "launches": 1
+      }
+    ]
+  },
+  {
+    "name": "app-call-server-exits",
+    "mode": "exit-call",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "notifications/initialized"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {}
+      },
+      {
+        "op": "wait",
+        "ms": 1500
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      }
+    ],
+    "results": [
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "status": 202,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "call": {
+          "error": "The MCP server stopped before it answered this call."
+        }
+      },
+      null,
+      {
+        "status": 404,
+        "contentType": "application/json",
+        "session": null,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32001,
+            "message": "Session not found"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "abandoned-initialize-adopted",
+    "mode": "slow-init",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        "read": "abort",
+        "abortMs": 100
+      },
+      {
+        "op": "wait",
+        "ms": 100
+      },
+      {
+        "op": "abandoned"
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "notifications/initialized"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/list"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "launches"
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        "read": "abort",
+        "abortMs": 100
+      },
+      {
+        "op": "wait",
+        "ms": 100
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "launches"
+      },
+      {
+        "op": "abandoned"
+      }
+    ],
+    "results": [
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "body": "aborted"
+      },
+      null,
+      {
+        "abandoned": 1
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "status": 202,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {
+              "tools": [
+                {
+                  "name": "echo",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "name": "fail",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "launches": 1
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "body": "aborted"
+      },
+      null,
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "launches": 3
+      },
+      {
+        "abandoned": 2
+      }
+    ]
+  },
+  {
+    "name": "abandoned-initialize-error-not-adopted",
+    "mode": "bad-init",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "launches"
+      }
+    ],
+    "results": [
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "error": {
+              "code": -32602,
+              "message": "unsupported client"
+            }
+          }
+        ]
+      },
+      {
+        "launches": 1
+      }
+    ]
+  },
+  {
+    "name": "close",
+    "mode": "ok",
+    "steps": [
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "notifications/initialized"
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "$session"
+        }
+      },
+      {
+        "op": "http",
+        "method": "GET",
+        "headers": {
+          "accept": "text/event-stream",
+          "mcp-session-id": "$session"
+        },
+        "read": "open",
+        "stream": "get"
+      },
+      {
+        "op": "close"
+      },
+      {
+        "op": "events",
+        "stream": "get"
+      },
+      {
+        "op": "http",
+        "method": "POST",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 0,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "agent",
+              "version": "1"
+            }
+          }
+        },
+        "headers": {
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json"
+        }
+      },
+      {
+        "op": "call",
+        "name": "echo",
+        "arguments": {}
+      }
+    ],
+    "results": [
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session",
+        "events": [
+          {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "result": {
+              "protocolVersion": "2025-06-18",
+              "capabilities": {
+                "tools": {},
+                "logging": {}
+              },
+              "serverInfo": {
+                "name": "relay-mock",
+                "version": "1.0.0"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "status": 202,
+        "contentType": null,
+        "session": null,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "session": "$session"
+      },
+      {
+        "closed": true
+      },
+      {
+        "events": [
+          {
+            "ended": "error"
+          }
+        ]
+      },
+      {
+        "failed": "refused"
+      },
+      {
+        "call": null
+      }
+    ]
+  }
+]

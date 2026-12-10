@@ -204,7 +204,98 @@ pub struct NodeFetch;
 
 impl Fetch for NodeFetch {
     fn fetch(&self, request: FetchRequest) -> BoxFuture<'_, Result<FetchResponse, Failure>> {
-        Box::pin(node_fetch(request))
+        Box::pin(node_fetch(request, CLIENTS.clone()))
+    }
+}
+
+/// Node's `fetch` in a process started with other proxy variables than this one ([`EnvProxy::from_env`] of `get`):
+/// the replays of the proxy choice.
+pub fn with_env(get: impl Fn(&str) -> Option<String>) -> SharedFetch {
+    Arc::new(EnvFetch(Clients::new(EnvProxy::from_env(get))))
+}
+
+struct EnvFetch(Clients);
+
+impl Fetch for EnvFetch {
+    fn fetch(&self, request: FetchRequest) -> BoxFuture<'_, Result<FetchResponse, Failure>> {
+        Box::pin(node_fetch(request, self.0.clone()))
+    }
+}
+
+/// Node 24's `fetch` in a process started with `NODE_USE_ENV_PROXY=1` (the e2e harness sets it for Electron): the
+/// global dispatcher is undici's `EnvHttpProxyAgent` (undici 7.x): `http_proxy ?? HTTP_PROXY` for `http:`,
+/// `https_proxy ?? HTTPS_PROXY` (else the `http:` choice) for `https:`, and `no_proxy ?? NO_PROXY` (entries split at
+/// commas and white space, an optional `:port`, a leading `.` or `*.` dropped; a host matches itself and its
+/// subdomains; `*` alone: never). Without the switch Node's `fetch` reads no proxy variable. One difference: undici
+/// asks the proxy for a tunnel (`CONNECT`) also for an `http:` address, reqwest sends the request itself in absolute
+/// form; both go through the proxy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvProxy {
+    http: Option<String>,
+    https: Option<String>,
+    no_proxy_all: bool,
+    no_proxy: Vec<(String, u64)>,
+}
+
+impl EnvProxy {
+    /// The proxy choice of a process whose variables `get` reads; `None` without `NODE_USE_ENV_PROXY=1`.
+    pub fn from_env(get: impl Fn(&str) -> Option<String>) -> Option<Self> {
+        if get("NODE_USE_ENV_PROXY").as_deref() != Some("1") {
+            return None;
+        }
+        let first = |lower: &str, upper: &str| get(lower).or_else(|| get(upper));
+        let http = first("http_proxy", "HTTP_PROXY").filter(|value| !value.is_empty());
+        let https = first("https_proxy", "HTTPS_PROXY").filter(|value| !value.is_empty()).or_else(|| http.clone());
+        let value = first("no_proxy", "NO_PROXY").unwrap_or_default();
+        let mut no_proxy = Vec::new();
+        for entry in value.split(|c: char| c == ',' || c.is_whitespace()).filter(|entry| !entry.is_empty()) {
+            let (host, port) = match entry.rsplit_once(':') {
+                Some((host, port))
+                    if !host.is_empty() && !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) =>
+                {
+                    (host, port.parse::<u64>().unwrap_or(u64::MAX))
+                }
+                _ => (entry, 0),
+            };
+            let host = host.strip_prefix("*.").or_else(|| host.strip_prefix('.')).unwrap_or(host);
+            no_proxy.push((host.to_lowercase(), port));
+        }
+        Some(Self { http, https, no_proxy_all: value == "*", no_proxy })
+    }
+
+    /// The proxy of a request to `url` (`#getProxyAgentForUrl`), `None` for a direct request.
+    pub fn proxy_for(&self, url: &url::Url) -> Option<String> {
+        let host = url.host_str()?.to_lowercase();
+        let port = u64::from(url.port_or_known_default().unwrap_or(0));
+        if !self.no_proxy.is_empty() {
+            if self.no_proxy_all {
+                return None;
+            }
+            let skipped = self.no_proxy.iter().any(|(entry, entry_port)| {
+                (*entry_port == 0 || *entry_port == port)
+                    && (host == *entry || host.strip_suffix(entry.as_str()).is_some_and(|head| head.ends_with('.')))
+            });
+            if skipped {
+                return None;
+            }
+        }
+        if url.scheme() == "https" { self.https.clone() } else { self.http.clone() }
+    }
+}
+
+/// The two clients of a process (redirects followed, and `redirect: "manual"`).
+#[derive(Clone)]
+struct Clients {
+    following: reqwest::Client,
+    manual: reqwest::Client,
+}
+
+impl Clients {
+    fn new(proxy: Option<EnvProxy>) -> Self {
+        Self {
+            following: build(reqwest::redirect::Policy::limited(20), proxy.clone()),
+            manual: build(reqwest::redirect::Policy::none(), proxy),
+        }
     }
 }
 
@@ -243,17 +334,15 @@ const BAD_PORTS: [u16; 82] = [
 /// undici's `connectTimeout`.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-static FOLLOWING: LazyLock<reqwest::Client> = LazyLock::new(|| build(reqwest::redirect::Policy::limited(20)));
-static MANUAL: LazyLock<reqwest::Client> = LazyLock::new(|| build(reqwest::redirect::Policy::none()));
+static CLIENTS: LazyLock<Clients> =
+    LazyLock::new(|| Clients::new(EnvProxy::from_env(|name| std::env::var(name).ok())));
 
-fn build(policy: reqwest::redirect::Policy) -> reqwest::Client {
-    reqwest::Client::builder()
-        .tls_backend_preconfigured(TLS.clone())
-        .no_proxy()
-        .redirect(policy)
-        .connect_timeout(CONNECT_TIMEOUT)
-        .build()
-        .expect("HTTP client")
+fn build(policy: reqwest::redirect::Policy, proxy: Option<EnvProxy>) -> reqwest::Client {
+    let mut builder = reqwest::Client::builder().tls_backend_preconfigured(TLS.clone()).no_proxy();
+    if let Some(proxy) = proxy {
+        builder = builder.proxy(reqwest::Proxy::custom(move |url| proxy.proxy_for(url)));
+    }
+    builder.redirect(policy).connect_timeout(CONNECT_TIMEOUT).build().expect("HTTP client")
 }
 
 /// Whether a value may go in a header (`Headers` refuses the others with a `TypeError`).
@@ -261,7 +350,7 @@ fn header_value_ok(value: &str) -> bool {
     !value.bytes().any(|byte| byte == b'\r' || byte == b'\n' || byte == 0)
 }
 
-async fn node_fetch(request: FetchRequest) -> Result<FetchResponse, Failure> {
+async fn node_fetch(request: FetchRequest, clients: Clients) -> Result<FetchResponse, Failure> {
     if request.signal.as_ref().is_some_and(CancellationToken::is_cancelled) {
         return Err(Failure::aborted());
     }
@@ -274,8 +363,8 @@ async fn node_fetch(request: FetchRequest) -> Result<FetchResponse, Failure> {
         return Err(Failure::type_error("fetch failed").with_cause(Failure::error("bad port")));
     }
     let client = match request.redirect {
-        Redirect::Follow => FOLLOWING.clone(),
-        Redirect::Manual => MANUAL.clone(),
+        Redirect::Follow => clients.following,
+        Redirect::Manual => clients.manual,
     };
     let method_name = if request.method.is_empty() { "GET".to_owned() } else { request.method.to_ascii_uppercase() };
     let method = reqwest::Method::from_bytes(method_name.as_bytes())

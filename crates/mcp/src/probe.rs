@@ -5,14 +5,15 @@
 //! try). When the limit ends, the running request is cancelled (the server gets `notifications/cancelled`) and the
 //! connection is closed; a program that is still running gets SIGKILL.
 //!
-//! Not yet ported (AGENT-ATTN, next): the retry of a web server that answers 400 with the newer client
-//! (`connectAndCountModernEffect`, protocol `2026-07-28`), and the authorization-server lookup of a 403 without a
-//! sign-in (`offersSignIn`), which needs the OAuth discovery of `mcp-oauth-provider.ts`. Until then a 400 fails at
-//! once, and a 403 is never read as a sign-in offer.
+//! A web server that answers the classic handshake with 400 is tried once more with the client of the stateless
+//! protocol `2026-07-28` ([`crate::modern`]); a 403 without a key looks up an authorization server
+//! ([`crate::oauth_discovery`]) to tell whether the server offers a sign-in.
 use crate::client::{CONNECTION_CLOSED, Client, RequestOptions, Transport};
 use crate::fetch::{Fetch, FetchRequest, FetchResponse, SharedFetch};
 use crate::http::{HttpAuth, HttpTransport};
 use crate::js::{JsRecord, utf16_head, utf16_len};
+use crate::modern::ModernClient;
+use crate::oauth_discovery::names_authorization_server;
 use crate::redaction::{redact_mcp_secrets, redact_mcp_values};
 use crate::schema;
 use crate::shapes::{
@@ -364,9 +365,20 @@ fn kill_now(pid: u32) {
         let Ok(pid) = i32::try_from(pid) else { return };
         let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGKILL);
     }
-    #[cfg(not(unix))]
+    // Node ends the process itself (TerminateProcess): System32's taskkill by its full path, without a console window
+    // and without waiting for it.
+    #[cfg(windows)]
     {
-        let _ = std::process::Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]).output();
+        use std::os::windows::process::CommandExt;
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        let taskkill = std::path::Path::new(&root).join("System32").join("taskkill.exe");
+        let _ = std::process::Command::new(taskkill)
+            .args(["/F", "/PID", &pid.to_string()])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(crate::stdio::CREATE_NO_WINDOW)
+            .spawn();
     }
 }
 
@@ -379,30 +391,44 @@ struct Listed {
 
 /// `countToolsEffect(client)`.
 async fn count_tools(client: &Client, signal: &CancellationToken) -> Result<Listed, Failure> {
-    let mut seen = HashSet::new();
-    let mut names = Vec::new();
-    let mut count: u64 = 0;
-    let mut cursor: Option<String> = None;
+    let mut pages = Pages::default();
     loop {
-        let params = cursor.as_ref().map(|cursor| json!({ "cursor": cursor }));
+        let params = pages.cursor.as_ref().map(|cursor| json!({ "cursor": cursor }));
         let options = RequestOptions { timeout: None, signal: Some(signal.clone()) };
         let page = client.request("tools/list", params, &schema::listed_tools_page(), options).await?;
+        if let Some(listed) = pages.add(&page) {
+            return Ok(listed);
+        }
+    }
+}
+
+/// The pages of `countToolsEffect`: the first [`MCP_PROBE_TOOL_NAMES`] names, the count up to [`MCP_TOOL_COUNT`],
+/// and the end at a page without `nextCursor` or with a cursor seen before.
+#[derive(Default)]
+struct Pages {
+    seen: HashSet<String>,
+    names: Vec<String>,
+    count: u64,
+    cursor: Option<String>,
+}
+
+impl Pages {
+    /// Adds a page; the tools when it was the last one.
+    fn add(&mut self, page: &Value) -> Option<Listed> {
         let tools = page.get("tools").and_then(Value::as_array).cloned().unwrap_or_default();
         for tool in &tools {
-            if names.len() < MCP_PROBE_TOOL_NAMES {
-                names.push(utf16_head(tool.get("name").and_then(Value::as_str).unwrap_or_default(), 128));
+            if self.names.len() < MCP_PROBE_TOOL_NAMES {
+                self.names.push(utf16_head(tool.get("name").and_then(Value::as_str).unwrap_or_default(), 128));
             }
         }
-        count += tools.len() as u64;
-        if count >= MCP_TOOL_COUNT {
-            return Ok(Listed { count: MCP_TOOL_COUNT, names });
+        self.count += tools.len() as u64;
+        if self.count >= MCP_TOOL_COUNT {
+            return Some(Listed { count: MCP_TOOL_COUNT, names: std::mem::take(&mut self.names) });
         }
-        cursor = page.get("nextCursor").and_then(Value::as_str).map(str::to_owned);
-        let Some(next) = &cursor else {
-            return Ok(Listed { count, names });
-        };
-        if !seen.insert(next.clone()) {
-            return Ok(Listed { count, names });
+        self.cursor = page.get("nextCursor").and_then(Value::as_str).map(str::to_owned);
+        match &self.cursor {
+            Some(next) if self.seen.insert(next.clone()) => None,
+            _ => Some(Listed { count: self.count, names: std::mem::take(&mut self.names) }),
         }
     }
 }
@@ -448,6 +474,35 @@ async fn connect_and_count(
     };
     close_quietly(&client, &connection).await;
     counted
+}
+
+/// `connectAndCountModernEffect(server, timeoutMs)`: the modern client pinned to `2026-07-28` ([`crate::modern`]).
+async fn connect_and_count_modern(
+    server: &ResolvedMcpServer,
+    timeout: Duration,
+    env: &ProbeEnv,
+) -> Result<Listed, Failure> {
+    let signal = CancellationToken::new();
+    let headers = mcp_handoff_headers(server);
+    let mut client = ModernClient::new(
+        &server.config.url,
+        headers,
+        Arc::clone(&env.fetch),
+        signal.clone(),
+        PROBE_CLIENT.0,
+        PROBE_CLIENT.1,
+    );
+    within(timeout, &signal, async {
+        client.connect().await?;
+        let mut pages = Pages::default();
+        loop {
+            let page = client.list_tools(pages.cursor.as_deref()).await?;
+            if let Some(listed) = pages.add(&page) {
+                return Ok(listed);
+            }
+        }
+    })
+    .await
 }
 
 /// `isConnectionClosed(error)`.
@@ -581,10 +636,18 @@ async fn probe_server(
             updated.key_only =
                 advertises_oauth(&config.url, lookup, &sign_in_metadata(&config.url), env).await == Some(false);
         } else if unexplained.status == 403 && resolved.authorization.as_deref().is_none_or(str::is_empty) {
-            // `offersSignIn` (OAuth discovery): not yet ported, see the module text.
-            updated.bearer = false;
+            updated.bearer = offers_sign_in(&config.url, lookup, env).await;
         }
         *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(updated);
+    }
+    let remaining = timeout.saturating_sub(started.elapsed());
+    if sign_in.is_none()
+        && config.transport == "http"
+        && http_status(&first_failure) == Some(400)
+        && remaining.as_millis() > 0
+        && let Ok(listed) = connect_and_count_modern(resolved, remaining, env).await
+    {
+        return found(listed);
     }
     let Some(sign_in) = sign_in else {
         return failure(&first_failure, false);
@@ -606,6 +669,15 @@ async fn probe_server(
         },
         Ok(false) => failure(&first_failure, false),
     }
+}
+
+/// `offersSignIn(url, remainingMs)`: whether the server names an authorization server in time.
+async fn offers_sign_in(url: &str, remaining: Duration, env: &ProbeEnv) -> bool {
+    if remaining.is_zero() {
+        return false;
+    }
+    let resource = normalize_resource(url).unwrap_or_else(|| url.to_owned());
+    matches!(tokio::time::timeout(remaining, names_authorization_server(&resource, &env.fetch)).await, Ok(Ok(Some(_))))
 }
 
 /// `ORIGIN_METADATA`.

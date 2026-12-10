@@ -92,10 +92,21 @@ async function serve(request, response) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   const route = url.pathname.replace(/^\/+/u, "").split("/")[0] ?? "";
   if (url.pathname.startsWith("/.well-known/")) {
+    // `403-oauth` names an authorization server in its protected resource metadata, `403-oauth-none` names none.
+    const named = /^\/\.well-known\/oauth-protected-resource\/(403-oauth(?:-none)?)$/u.exec(url.pathname)?.[1];
+    if (named) {
+      const origin = `http://127.0.0.1:${request.socket.localPort}`;
+      const metadata = { resource: `${origin}/${named}` };
+      if (named === "403-oauth") metadata.authorization_servers = [`${origin}/`];
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(metadata));
+      return;
+    }
     response.writeHead(404, { "content-type": "text/plain" });
     response.end("not found");
     return;
   }
+  if (route.startsWith("modern")) return modern(request, response, route);
   const status = /^(\d{3})/u.exec(route)?.[1];
   if (status) {
     const headers = { "content-type": "text/plain" };
@@ -141,6 +152,41 @@ async function serve(request, response) {
     }
   }
   json(response, message, route === "sse" || route === "sse-split" ? route : "json");
+}
+
+// A server of the stateless protocol `2026-07-28` only (`@modelcontextprotocol/server` 2.4, `createMcpHandler`): a
+// classic request (no `mcp-method` header) gets HTTP 400. `modern-sse` sends each answer as an event stream,
+// `modern-old` refuses the modern requests too.
+let modernHandler = null;
+async function modern(request, response, route) {
+  const body = request.method === "POST" ? await readBody(request) : undefined;
+  if (!request.headers["mcp-method"] || route === "modern-old") {
+    response.writeHead(400, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Unsupported protocol version" } }),
+    );
+    return;
+  }
+  if (!modernHandler) {
+    const server = await import("@modelcontextprotocol/server");
+    modernHandler = server.createMcpHandler(() => {
+      const mcp = new server.McpServer({ name: "modern-mock", version: "1" });
+      for (const name of ["alpha", "beta", "gamma"])
+        mcp.registerTool(name, { description: name }, async () => ({ content: [] }));
+      return mcp;
+    });
+  }
+  const answer = await modernHandler.fetch(
+    new Request(`http://127.0.0.1${request.url}`, { method: request.method, headers: request.headers, body }),
+  );
+  const text = await answer.text();
+  if (route === "modern-sse" && answer.headers.get("content-type")?.includes("application/json")) {
+    response.writeHead(answer.status, { "content-type": "text/event-stream" });
+    response.end(`event: message\ndata: ${text}\n\n`);
+    return;
+  }
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  response.end(text);
 }
 
 function json(response, message, kind) {

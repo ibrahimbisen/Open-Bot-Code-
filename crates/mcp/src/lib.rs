@@ -12,22 +12,22 @@
 use std::future::Future;
 use std::pin::Pin;
 
-// AGENT-ATTN: `store` and `gateway` stay behind the off-by-default feature `mcp-wip` until their replays
-// (`crates/agent-host/tests/pending/mcp_store.rs`, `mcp_gateway.rs`) run in the agent host.
 pub mod client;
 pub mod fetch;
-#[cfg(feature = "mcp-wip")]
 pub mod gateway;
 pub mod http;
 pub mod js;
+pub mod modern;
 pub mod net;
+pub mod oauth_discovery;
 pub mod probe;
 pub mod redaction;
 pub mod schema;
 pub mod shapes;
 pub mod sse;
 pub mod stdio;
-#[cfg(feature = "mcp-wip")]
+#[cfg(feature = "stdio-relay")]
+pub mod stdio_relay;
 pub mod store;
 pub mod texts;
 

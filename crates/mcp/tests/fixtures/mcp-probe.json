@@ -7,11 +7,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "ok"
-        ],
+        "args": ["MOCK", "stdio", "ok"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -23,12 +19,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -39,11 +30,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "pages"
-        ],
+        "args": ["MOCK", "stdio", "pages"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -55,11 +42,7 @@
       "outcome": {
         "toolCount": 3,
         "error": null,
-        "tools": [
-          "a1",
-          "a2",
-          "c1"
-        ],
+        "tools": ["a1", "a2", "c1"],
         "needs": null
       }
     },
@@ -70,11 +53,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "many"
-        ],
+        "args": ["MOCK", "stdio", "many"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -148,11 +127,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "bad-line"
-        ],
+        "args": ["MOCK", "stdio", "bad-line"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -164,12 +139,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -180,11 +150,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "list-error"
-        ],
+        "args": ["MOCK", "stdio", "list-error"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -207,11 +173,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "exit"
-        ],
+        "args": ["MOCK", "stdio", "exit"],
         "env": [
           {
             "key": "API_TOKEN",
@@ -239,11 +201,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "npm-fail"
-        ],
+        "args": ["MOCK", "stdio", "npm-fail"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -266,11 +224,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "long-exit"
-        ],
+        "args": ["MOCK", "stdio", "long-exit"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -293,11 +247,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "quiet-exit"
-        ],
+        "args": ["MOCK", "stdio", "quiet-exit"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -320,11 +270,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "exit-after-init"
-        ],
+        "args": ["MOCK", "stdio", "exit-after-init"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -347,11 +293,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "silent"
-        ],
+        "args": ["MOCK", "stdio", "silent"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -398,13 +340,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "quiet-exit",
-          "mcp-remote",
-          "https://mcp.example.com/x?y=1"
-        ],
+        "args": ["MOCK", "stdio", "quiet-exit", "mcp-remote", "https://mcp.example.com/x?y=1"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -439,12 +375,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -467,12 +398,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -495,12 +421,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -523,12 +444,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -767,6 +683,107 @@
       }
     },
     {
+      "name": "http-403-oauth-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403-oauth",
+        "headers": [],
+        "name": "site-403-oauth",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "This server asks you to sign in. Choose Sign in to continue in your browser.",
+        "tools": [],
+        "needs": "sign_in"
+      }
+    },
+    {
+      "name": "http-403-oauth-host",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403-oauth",
+        "headers": [],
+        "name": "site-403-oauth",
+        "transport": "http"
+      },
+      "place": "host",
+      "outcome": {
+        "toolCount": 0,
+        "error": "This server asks for a sign-in. Sign in to it in OpenBot Code on the host computer.",
+        "tools": [],
+        "needs": "sign_in"
+      }
+    },
+    {
+      "name": "http-403-oauth-none-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403-oauth-none",
+        "headers": [],
+        "name": "site-403-oauth-none",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 403. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
+      "name": "http-403-oauth-keyed",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/403-oauth",
+        "headers": [
+          {
+            "key": "Authorization",
+            "value": "Bearer k"
+          }
+        ],
+        "name": "site-403-oauth",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 403. Check the API key or other credentials.",
+        "tools": [],
+        "needs": "key"
+      }
+    },
+    {
       "name": "http-key-wrong",
       "op": "inspect",
       "config": {
@@ -818,12 +835,7 @@
       "outcome": {
         "toolCount": 4,
         "error": null,
-        "tools": [
-          "alpha",
-          "beta",
-          "gamma",
-          "délta"
-        ],
+        "tools": ["alpha", "beta", "gamma", "délta"],
         "needs": null
       }
     },
@@ -876,6 +888,104 @@
         "toolCount": 0,
         "error": "The server did not answer in 2 seconds.",
         "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-modern",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/modern",
+        "headers": [
+          {
+            "key": "X-Team",
+            "value": "a"
+          }
+        ],
+        "name": "site-modern",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 3,
+        "error": null,
+        "tools": ["alpha", "beta", "gamma"],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-modern-sse",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/modern-sse",
+        "headers": [],
+        "name": "site-modern-sse",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 3,
+        "error": null,
+        "tools": ["alpha", "beta", "gamma"],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-modern-refused",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/modern-old",
+        "headers": [],
+        "name": "site-modern-old",
+        "transport": "http"
+      },
+      "outcome": {
+        "toolCount": 0,
+        "error": "The server answered 400.",
+        "tools": [],
+        "needs": null
+      }
+    },
+    {
+      "name": "http-modern-here",
+      "op": "inspect",
+      "config": {
+        "id": "s1",
+        "enabled": true,
+        "command": "",
+        "args": [],
+        "env": [],
+        "envPassthrough": [],
+        "workingDirectory": "",
+        "url": "http://127.0.0.1:PORT/modern",
+        "headers": [],
+        "name": "site-modern",
+        "transport": "http"
+      },
+      "place": "here",
+      "outcome": {
+        "toolCount": 3,
+        "error": null,
+        "tools": ["alpha", "beta", "gamma"],
         "needs": null
       }
     },
@@ -955,11 +1065,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "ok"
-        ],
+        "args": ["MOCK", "stdio", "ok"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -991,11 +1097,7 @@
         "id": "s1",
         "enabled": true,
         "command": "node",
-        "args": [
-          "MOCK",
-          "stdio",
-          "ok"
-        ],
+        "args": ["MOCK", "stdio", "ok"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -1017,11 +1119,7 @@
         "id": "s1",
         "enabled": true,
         "command": "codebot-no-such-command-4711",
-        "args": [
-          "MOCK",
-          "stdio",
-          "ok"
-        ],
+        "args": ["MOCK", "stdio", "ok"],
         "env": [],
         "envPassthrough": [],
         "workingDirectory": "",
@@ -1053,10 +1151,7 @@
       },
       "tool": "beta",
       "args": {
-        "q": [
-          1,
-          2
-        ]
+        "q": [1, 2]
       },
       "outcome": {
         "result": {

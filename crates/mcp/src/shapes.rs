@@ -22,7 +22,10 @@ const COMMAND_FILE_CHECK: Duration = Duration::from_millis(2_000);
 pub enum CatalogCommand {
     /// The app's runner is not on the machine yet (`"pending"`).
     Pending,
-    Command { command: String, args: Vec<String> },
+    Command {
+        command: String,
+        args: Vec<String>,
+    },
 }
 
 /// `McpToolRuntimes.catalogCommand`.
@@ -56,7 +59,8 @@ impl McpToolRuntimes {
     /// The JSON that the runtime engine reads (`options.mcpToolRuntimes`): `{binDirectories, commandAliases}`, and
     /// `catalogCommand: true` when the port `toolRuntimes.catalogCommand` answers.
     pub fn shown(&self) -> Value {
-        let mut value = json!({ "binDirectories": self.bin_directories, "commandAliases": self.command_aliases.to_json() });
+        let mut value =
+            json!({ "binDirectories": self.bin_directories, "commandAliases": self.command_aliases.to_json() });
         if self.catalog_command.is_some() {
             value["catalogCommand"] = Value::Bool(true);
         }
@@ -110,10 +114,7 @@ impl Platform {
     pub fn current() -> Self {
         let home = env_value("HOME").filter(|home| !home.is_empty()).unwrap_or_else(|| "/".to_owned());
         let source = process_launch_path().lock().unwrap_or_else(PoisonError::into_inner).clone();
-        Self {
-            home,
-            launch_path: source.unwrap_or_else(|| Arc::new(|| Box::pin(async { None }))),
-        }
+        Self { home, launch_path: source.unwrap_or_else(|| Arc::new(|| Box::pin(async { None }))) }
     }
 
     /// A platform with a fixed search path (tests, and a host without a login shell).
@@ -268,7 +269,9 @@ pub async fn usable_mcp_server(
     if config.transport != "stdio" {
         let resolved = match endpoint {
             Some(source) => source.endpoint(config, agent_id).await?,
-            None => EndpointAnswer::Endpoint(McpEndpoint { url: config.url.clone(), authorization: None, proxied: false }),
+            None => {
+                EndpointAnswer::Endpoint(McpEndpoint { url: config.url.clone(), authorization: None, proxied: false })
+            }
         };
         return Ok(match resolved {
             EndpointAnswer::Refused(error) => {
@@ -452,7 +455,11 @@ pub fn is_executable(path: &str) -> bool {
 
 /// `needsManagedRuntime(config, tools)`: a stdio server whose runner is the app's own and not ready yet, or whose
 /// command is a bare name that the machine does not have.
-pub async fn needs_managed_runtime(config: &McpServerConfig, tools: &McpToolRuntimes, platform: &Platform) -> Result<bool, Failure> {
+pub async fn needs_managed_runtime(
+    config: &McpServerConfig,
+    tools: &McpToolRuntimes,
+    platform: &Platform,
+) -> Result<bool, Failure> {
     if config.transport != "stdio" {
         return Ok(false);
     }
@@ -469,6 +476,7 @@ pub async fn needs_managed_runtime(config: &McpServerConfig, tools: &McpToolRunt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     fn stdio(command: &str) -> McpServerConfig {
@@ -487,6 +495,8 @@ mod tests {
         }
     }
 
+    // Unix paths, the `:` separator and the execute bit.
+    #[cfg(unix)]
     #[tokio::test]
     async fn finds_commands_on_the_path_and_aliases() {
         let folder = tempfile::tempdir().expect("folder");
@@ -512,7 +522,8 @@ mod tests {
         assert!(matches!(missing, UsableMcpServer::Unusable { reason: COMMAND_NOT_FOUND, .. }));
         let mut aliases = JsRecord::new();
         aliases.set("plain", "/opt/bunx");
-        let aliased = McpToolRuntimes { bin_directories: vec!["/opt".into()], command_aliases: aliases, catalog_command: None };
+        let aliased =
+            McpToolRuntimes { bin_directories: vec!["/opt".into()], command_aliases: aliases, catalog_command: None };
         let UsableMcpServer::Resolved(alias) =
             usable_mcp_server(&stdio(" plain "), &aliased, None, None, &platform).await.expect("lookup")
         else {
