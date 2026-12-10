@@ -42,10 +42,12 @@ mod legacy;
 
 pub use account::{
     AvatarImage, CentralUser, LogoFile, MemberAccount, RemoteDirectoryMember, avatar_file_extension,
-    host_key_handover_statement, is_valid_avatar_image, normalize_avatar_url, normalize_name,
+    host_key_handover_statement, is_avatar_color, is_valid_avatar_image, normalize_avatar_url, normalize_name,
 };
 
 pub const TEAM_STORE_FILE: &str = "codebot-team-server-v2.json";
+/// `LEGACY_TEAM_STORE_FILE`: the version 1 file that `initialize` imports.
+pub const LEGACY_TEAM_STORE_FILE: &str = "codebot-team-server-v1.json";
 const INVITE_TTL_MS: i64 = 24 * 60 * 60 * 1_000;
 const SESSION_TTL_MS: i64 = 30 * 24 * 60 * 60 * 1_000;
 /// `PERMANENT_INVITE_EXPIRES_AT_MS`: the largest JavaScript time value.

@@ -128,7 +128,8 @@ pub fn normalize_avatar_url(value: Option<&str>) -> Result<Option<String>> {
     Ok(Some(url.to_string()))
 }
 
-fn is_avatar_color(value: &str) -> bool {
+/// `isAvatarColor(value)`: `#rrggbb` in lowercase.
+pub fn is_avatar_color(value: &str) -> bool {
     value.len() == 7
         && value.starts_with('#')
         && value[1..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
