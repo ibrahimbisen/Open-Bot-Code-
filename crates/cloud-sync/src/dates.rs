@@ -22,7 +22,8 @@ fn make_time(year: i64, month: i64, day: i64, clock: Clock) -> i64 {
         + clock.millis
 }
 
-fn system_offset(local: i64) -> i64 {
+/// The offset of the computer's time zone at a local time (milliseconds to add to UTC), for [`parse_in`].
+pub fn system_offset(local: i64) -> i64 {
     let Some(naive) = chrono::DateTime::from_timestamp_millis(local).map(|time| time.naive_utc()) else { return 0 };
     match Local.offset_from_local_datetime(&naive) {
         chrono::LocalResult::Single(offset) | chrono::LocalResult::Ambiguous(offset, _) => {
