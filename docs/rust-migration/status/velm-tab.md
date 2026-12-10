@@ -355,7 +355,7 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   `e2e/velm/tauri-app.ts` drives it through `e2e/velm/tauri-page.js` (a page agent that long-polls the driver on
   loopback). Windows stay at alpha 0 and click-through; a watchdog kills the shell if a window of it is ever visible,
   full screen or in front; `requestFullscreen` is refused or faked in the page. 25 checks: the 16 of the Electron run
-  (click calibration, 7a ×2, deep link, memory and the hidden-tab pause, 7e ⌘K / ⌘, / app menu, the frame, 7b ⇧⌘P /
+  (click calibration, 7a ×2, deep link, memory and the hidden-tab pause, 7e ⌘K / ⌘, to the app menu / app menu, the frame, 7b ⇧⌘P /
   exitFullscreen / hide while presenting, 7c ×4, safety, page errors) plus WebGPU, theme following, PNG and SVG
   export, CSP, single instance, search (a hit on the open board brings its words to its find bar, `velm:reveal`), and
   ⌘Q (the page pushes an edit made just before, velmd stops in order, `runtime.json` is gone, no process is left, the
@@ -366,7 +366,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   rest failed after the window went native full screen (see "Not verified yet"). The Local Network Access check now
   runs right after the board opens.
 - Last runs 2026-12-10 (VA), shell from an export of HEAD `950358601` (the working tree did not compile, see
-  integration-health.md 04:08): 04:39 24/25 (`.codebot-build/velm-tauri/va7`): all pass but ⌘Q; 04:16 23/24 with
+  integration-health.md 04:08): 05:23 **25/25** with CORE3's `test_input.rs` key route added to that export
+  (`.codebot-build/velm-tauri/va9`; check 7e ⌘, now asserts the menu takes the key, CORE3 05:19); 04:39 24/25 (`.codebot-build/velm-tauri/va7`): all pass but ⌘Q; 04:16 23/24 with
   search skipped (`va2`). Before: 01:02 and 01:04, 24/24 twice (REV-VOBC, before the search check).
 - ⌘Q fails since about 02:48, and not because of Velm: the shell's `unstable` Tauri feature makes the main window's
   web view a wry child web view, whose `performKeyEquivalent:` answers NO, so the e2e's injected ⌘Q reaches the page

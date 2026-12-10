@@ -45,15 +45,16 @@ interface Point {
 const THEME_SWEEP_MS = 1_200 + 600;
 
 /** The ⌘Q probe of the quit check: each same-origin frame notes the key, its target and whether it was taken. */
-const QUIT_PROBE = `(() => {
+/** Records, in every same-origin frame, whether a ⌘ key reached the page and whether a handler took it. */
+const keyProbe = (store: string, key: string, code: string) => `(() => {
   const seen = [];
-  window.__qaQuitProbe = seen;
+  window.${store} = seen;
   const install = (win, name) => {
     try {
       const focused = win.document.activeElement;
       seen.push({ frame: name, href: win.location.pathname, focus: focused ? focused.tagName + "." + focused.className : null, hasFocus: win.document.hasFocus() });
       win.addEventListener("keydown", (event) => {
-        if (!event.metaKey || (event.key !== "q" && event.code !== "KeyQ")) return;
+        if (!event.metaKey || (event.key !== ${JSON.stringify(key)} && event.code !== ${JSON.stringify(code)})) return;
         const entry = { frame: name, key: true, target: event.target?.tagName ?? null, takenEarly: event.defaultPrevented };
         seen.push(entry);
         setTimeout(() => { entry.taken = event.defaultPrevented; }, 0);
@@ -66,6 +67,7 @@ const QUIT_PROBE = `(() => {
   install(window, "main");
   return true;
 })()`;
+const QUIT_PROBE = keyProbe("__qaQuitProbe", "q", "KeyQ");
 
 const KEYS = {
   comma: [",", 43],
@@ -999,12 +1001,20 @@ async function checks(
     return { inner: shown.inner, boards: shown.boards.map((entry) => entry?.dialogs) };
   });
 
-  await check("7e: ⌘, in the focused Velm frame opens OBC's settings at Velm", async () => {
+  // A ⌘ key meets the app menu before the page (the main web view is a wry child web view, CORE3 05:19), so ⌘, is
+  // the Settings item's. That item acts on the key window only, and these hidden windows never are one: the item
+  // itself is the check "the app menu's Settings item" below.
+  await check("7e: ⌘, in the focused Velm frame goes to the app menu (Settings), not to the page", async () => {
     await focusBoard();
+    await page.evaluate(keyProbe("__qaCommaProbe", ",", "Comma"));
     await page.press("comma", ["meta"]);
-    const shown = await settingsOpenAtVelm();
-    await closeSettings();
-    return shown.outer;
+    await sleep(500);
+    const probe = await page.json<Array<{ key?: boolean }>>("window.__qaCommaProbe ?? []", 2_000);
+    const reached = probe.filter((entry) => entry.key === true);
+    const now = await state();
+    if (now.outer.settingsOpen) await closeSettings();
+    if (reached.length > 0) throw new Error(JSON.stringify({ reachedPage: reached, outer: now.outer }));
+    return { settingsOpen: now.outer.settingsOpen, frames: probe.length };
   });
 
   await check("a frame drawn on the board with the frame tool (F), so it can be presented", async () => {
