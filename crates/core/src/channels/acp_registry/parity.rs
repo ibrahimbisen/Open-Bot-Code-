@@ -10,6 +10,18 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+/// The input of the recorded `AcpRegistry.install` call (it was given without `parseRegistryInstall`: a reserved id
+/// reaches the registry and is refused there).
+fn raw_install(value: &Value) -> super::service::InstallInput {
+    let text = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
+    super::service::InstallInput {
+        registry_id: text("registryId").unwrap(),
+        custom_agent_id: text("customAgentId").unwrap(),
+        name: text("name"),
+        distribution: text("distribution"),
+    }
+}
+
 fn fixture() -> Value {
     serde_json::from_str(include_str!("../../../tests/fixtures/client-b-acp-registry.json")).unwrap()
 }
@@ -307,8 +319,11 @@ fn versions_of(root: &Path, names: &mut Names) -> Value {
     let mut folders: Vec<String> = std::fs::read_dir(root.join("acp-registry/versions"))
         .map(|entries| entries.filter_map(|entry| entry.ok().map(|entry| entry.file_name().to_string_lossy().into_owned())).collect())
         .unwrap_or_default();
+    // Random generation ids: the placeholders ({g1}, {g2}, in the order the ids first appear) are sorted, as recorded.
     folders.sort();
-    names.value(&json!(folders))
+    let mut mapped: Vec<String> = folders.iter().map(|folder| names.text(folder)).collect();
+    mapped.sort();
+    json!(mapped)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -328,11 +343,11 @@ async fn the_registry_installs_like_ts() {
             "installed" => result = Some(outcome(registry.list_installed().await)),
             "status" => result = Some(outcome(Ok(registry.status()))),
             "install" => {
-                let input = parse_registry_install(&expected["input"]).unwrap();
+                let input = raw_install(&expected["input"]);
                 result = Some(outcome(registry.install(input).await));
             }
             "slowInstall" => {
-                let input = parse_registry_install(&expected["input"]).unwrap();
+                let input = raw_install(&expected["input"]);
                 let running = Arc::clone(&registry);
                 pending = Some(tokio::spawn(async move { running.install(input).await }));
                 let started = async {
@@ -372,7 +387,12 @@ async fn the_registry_installs_like_ts() {
         let agents = json!(world.agents);
         actual.insert("agents".into(), names.value(&agents));
         world.names = names;
-        assert_eq!(Value::Object(actual), *expected, "step {index} {}", expected["do"]);
+        // The folder names are random ids, so the recording lists them in the order of its own ids: compare as a set.
+        let mut expected = expected.clone();
+        if let Some(list) = expected.get_mut("versions").and_then(Value::as_array_mut) {
+            list.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+        }
+        assert_eq!(Value::Object(actual), expected, "step {index} {}", expected["do"]);
     }
     registry.close().await;
 }

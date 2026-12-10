@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 959 |
+| TAURI | 963 |
 | TAURI-FLAG | 0 |
-| PORT | 42 |
+| PORT | 38 |
 | SHELL-FEAT | 2 |
 
-Coverage: 959 of 1001 channels in scope (95.8%) are TAURI. With TAURI-FLAG: 959 (95.8%).
+Coverage: 963 of 1001 channels in scope (96.2%) are TAURI. With TAURI-FLAG: 963 (96.2%).
 
 Local server only: 75 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -318,7 +318,7 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 | `customProviders` | PROV-ADMIN | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 4 | 0 | 0 | 0 |  |  |
 | `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 5 | 0 | 0 | 0 |  | scan and model lists are Rust; the settings store is TS |
 | `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 7 | 0 | 0 | 0 |  | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
-| `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 2 | 0 | 4 | 0 |  | `acp-registry.ts` (search, install) |
+| `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 6 | 0 | 0 | 0 |  | `acp-registry.ts` (search, install) |
 | `customAgents` | CATALOG | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 5 | 0 | 0 | 0 |  |  |
 | `providerAdmin` | PROV-ADMIN | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 45 | 0 | 0 | 0 |  |  |
 | `messaging` | MSG3 | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 65 | 0 | 0 | 0 |  | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
@@ -592,12 +592,12 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `local-model-servers:scan-host` | request | `localModelServers.scanHost` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
 | `local-model-servers:save-settings` | request | `localModelServers.saveSettings` |  | `main/ipc/local-model-servers-handlers.ts` | core `channels/local_model_servers.rs` | TAURI |
 | `local-model-servers:statuses` | event | `localModelServers.statuses` |  | `main/ipc/local-model-servers-handlers.ts` | core event | TAURI |
-| `acp-registry:search` | request | `acpRegistry.search` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:search` | request | `acpRegistry.search` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
 | `acp-registry:installed` | request | `acpRegistry.installed` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
 | `acp-registry:status` | request | `acpRegistry.status` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
-| `acp-registry:install` | request | `acpRegistry.install` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
-| `acp-registry:cancel` | request | `acpRegistry.cancel` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
-| `acp-registry:remove` | request | `acpRegistry.remove` | yes | `main/ipc/acp-registry-handlers.ts` | - (target: providers) | PORT |
+| `acp-registry:install` | request | `acpRegistry.install` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
+| `acp-registry:cancel` | request | `acpRegistry.cancel` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
+| `acp-registry:remove` | request | `acpRegistry.remove` | yes | `main/ipc/acp-registry-handlers.ts` | core `channels/acp_registry.rs` | TAURI |
 | `custom-agents:list` | request | `customAgents.list` | yes | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
 | `custom-agents:save` | request | `customAgents.save` | yes | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
 | `custom-agents:delete` | request | `customAgents.delete` | yes | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
