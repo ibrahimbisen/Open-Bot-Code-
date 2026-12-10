@@ -37,6 +37,20 @@ const { values } = parseArgs({
 const tauriBaseline = values["tauri-baseline"];
 if (tauriBaseline !== "none") profileByName(tauriBaseline);
 
+// W-15 (REVIEW-PORT, 2026-12-10 03:48): with a Rust flag the Electron app gives its sidecar `--system-key-store`, which
+// opens the person's real Keychain item. On the OBC-Finish Mac only the flags-off Electron runs, until CORE3's fix is
+// in and checked (then set CODEBOT_E2E_RUST_PROFILES_OK=1).
+if (process.env.OBC && process.env.CODEBOT_E2E_RUST_PROFILES_OK !== "1" && !values.summarize && !values["shell-only"]) {
+  const asked = values["tauri-only"]
+    ? [tauriBaseline]
+    : values.profiles
+      ? splitProfileList(values.profiles)
+      : DEFAULT_PROFILES;
+  const rust = asked.filter((name) => name !== "off" && name !== "none");
+  if (rust.length > 0)
+    throw new Error(`W-15: no Rust-flag Electron profile on this Mac yet (asked: ${rust.join(", ")}). Use off.`);
+}
+
 function tauriArgs(): string[] {
   if (values["no-tauri"]) return [];
   const only = values.only ? new Set(values.only.split(",").map((part) => part.trim())) : null;
