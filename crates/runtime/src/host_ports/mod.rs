@@ -10,6 +10,8 @@
 //!   and server-to-client events, so a host call is the event `runtime:host.call` (`{id, scope, ctx, name, args}`) and
 //!   its answer is the request `runtime:host.reply` (`{id, result}` or `{id, error}`) that the TypeScript side sends back.
 //!   Every call has a time limit, so a lost answer can never hang the runtime.
+//! - In the Tauri app there is no TypeScript side: [`NativeHost`] (the agent host of `codebot-agent-host`) answers the
+//!   same calls in process, with the same names, arguments and results ([`HostLink::attach_native`]).
 //! - Native adapters answer a port in Rust when Rust owns the state: plan continuation ([`native`]) and the database
 //!   reads of [`data`] (the app database that core passes in, when the app turned them on with `runtime:data.init`
 //!   and the area of the table is switched on). Everything else is a host call.
@@ -45,6 +47,20 @@ pub const DEFAULT_HOST_TIMEOUT: Duration = Duration::from_secs(120);
 pub trait HostSink: Send + Sync {
     /// `false` when the connection is closed.
     fn emit(&self, event: &'static str, payload: Value) -> BoxFuture<'static, bool>;
+}
+
+/// The app's side of the ports in the same process (the agent host of the Tauri app, `codebot-agent-host`): it
+/// answers each [`HostCall`] on the calling thread, with no event, no reply and no time limit.
+///
+/// Both methods run on a blocking thread (an engine request holds its engine while it waits, as it does for the
+/// TypeScript host). So they must not make an engine request of the same [`HostLink`] and wait for it: that would wait
+/// for the engine that waits for them. Work that needs the engines again is queued and runs after the answer.
+pub trait NativeHost: Send + Sync {
+    /// The answer to one port call: the result value, or the text of the error (what the TypeScript port would throw).
+    fn call(&self, call: &HostCall) -> Result<Value, String>;
+    /// An engine event that needs no answer (`runtime:turns.timer`, ...), in the order the engines send them. `false`
+    /// when the host is gone.
+    fn notify(&self, event: &'static str, payload: &Value) -> bool;
 }
 
 /// One call to a host port.
@@ -96,6 +112,8 @@ type Pending = HashMap<u64, (String, oneshot::Sender<Result<Value, String>>)>;
 /// The reverse-call channel to the TypeScript host. Cheap to share (`Arc`).
 pub struct HostLink {
     sink: Mutex<Option<Arc<dyn HostSink>>>,
+    /// When set, the app answers in process ([`NativeHost`]) and the sink is not used.
+    native: Mutex<Option<Arc<dyn NativeHost>>>,
     pending: Mutex<Pending>,
     next: AtomicU64,
     timeout: Mutex<Duration>,
@@ -115,6 +133,7 @@ impl HostLink {
     pub fn new(timeout: Duration) -> Self {
         Self {
             sink: Mutex::new(None),
+            native: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
             timeout: Mutex::new(timeout),
@@ -133,8 +152,18 @@ impl HostLink {
         lock(&self.pending).clear();
     }
 
+    /// Answer every later call in process with `host` instead of sending it (the Tauri app). The sink is not used
+    /// while a native host is set.
+    pub fn attach_native(&self, host: Arc<dyn NativeHost>) {
+        *lock(&self.native) = Some(host);
+    }
+
+    fn native(&self) -> Option<Arc<dyn NativeHost>> {
+        lock(&self.native).clone()
+    }
+
     pub fn attached(&self) -> bool {
-        lock(&self.sink).is_some()
+        lock(&self.native).is_some() || lock(&self.sink).is_some()
     }
 
     pub fn set_timeout(&self, timeout: Duration) {
@@ -146,8 +175,14 @@ impl HostLink {
         lock(&self.pending).len()
     }
 
-    /// One host call. The future can be dropped: the waiting entry is removed then.
+    /// One host call. The future can be dropped: the waiting entry is removed then. A native host answers on a
+    /// blocking thread.
     pub async fn call(&self, call: HostCall) -> Result<Value, HostError> {
+        if let Some(native) = self.native() {
+            return tokio::task::spawn_blocking(move || native.call(&call).map_err(HostError::Failed))
+                .await
+                .unwrap_or_else(|error| Err(HostError::Failed(error.to_string())));
+        }
         let sink = lock(&self.sink).clone().ok_or(HostError::NotAttached)?;
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
@@ -176,6 +211,9 @@ impl HostLink {
     /// Send an event that needs no answer (engine changes the host did not ask for, such as a fired timer).
     /// `false` when no host is attached or the connection is closed.
     pub async fn notify(&self, event: &'static str, payload: Value) -> bool {
+        if let Some(native) = self.native() {
+            return tokio::task::spawn_blocking(move || native.notify(event, &payload)).await.unwrap_or(false);
+        }
         let sink = lock(&self.sink).clone();
         match sink {
             Some(sink) => sink.emit(event, payload).await,
@@ -186,6 +224,9 @@ impl HostLink {
     /// [`HostLink::call`] from a blocking thread (`spawn_blocking`): the ported state machines call their ports
     /// synchronously. Never call this on an async worker thread.
     pub fn call_blocking(&self, handle: &tokio::runtime::Handle, call: HostCall) -> Result<Value, HostError> {
+        if let Some(native) = self.native() {
+            return native.call(&call).map_err(HostError::Failed);
+        }
         handle.block_on(self.call(call))
     }
 
@@ -273,6 +314,51 @@ mod tests {
         link.detach();
         assert_eq!(detached.await.unwrap(), Err(HostError::Closed));
         assert!(!link.attached());
+    }
+
+    struct Answers(Mutex<Vec<String>>);
+    impl NativeHost for Answers {
+        fn call(&self, call: &HostCall) -> Result<Value, String> {
+            lock(&self.0).push(format!("{}:{}:{:?}", call.scope, call.name, call.ctx));
+            match call.name.as_str() {
+                "n.inc" => Ok(json!(call.args[0].as_i64().unwrap_or(0) + 1)),
+                other => Err(format!("No port {other}.")),
+            }
+        }
+        fn notify(&self, event: &'static str, payload: &Value) -> bool {
+            lock(&self.0).push(format!("{event}:{payload}"));
+            true
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_native_host_answers_in_process() {
+        let link = Arc::new(HostLink::new(Duration::from_millis(30)));
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        link.attach(Arc::new(ChannelSink(tx)));
+        let answers = Arc::new(Answers(Mutex::default()));
+        link.attach_native(answers.clone());
+        assert!(link.attached());
+        assert_eq!(link.call(HostCall::new("turns", Some("c1"), "n.inc", vec![json!(1)])).await, Ok(json!(2)));
+        assert_eq!(
+            link.call(HostCall::new("drain", None, "x.y", vec![])).await,
+            Err(HostError::Failed("No port x.y.".into()))
+        );
+        let handle = tokio::runtime::Handle::current();
+        let blocking = link.clone();
+        let got = tokio::task::spawn_blocking(move || {
+            blocking.call_blocking(&handle, HostCall::new("threads", None, "n.inc", vec![json!(41)]))
+        })
+        .await
+        .unwrap();
+        assert_eq!(got, Ok(json!(42)));
+        assert!(link.notify("runtime:turns.timer", json!({ "id": 7 })).await);
+        assert_eq!(
+            *lock(&answers.0),
+            ["turns:n.inc:Some(\"c1\")", "drain:x.y:None", "threads:n.inc:None", "runtime:turns.timer:{\"id\":7}"]
+        );
+        assert_eq!(link.pending(), 0);
+        assert!(rx.try_recv().is_err(), "nothing goes to the sink");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
