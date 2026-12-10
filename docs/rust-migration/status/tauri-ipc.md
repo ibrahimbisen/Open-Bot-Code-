@@ -350,7 +350,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 |  | `backend/crm` |
 | `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 27 | 0 | 0 | 0 |  |  |
 | `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 5 | 0 | 0 | 0 |  | `backend/routine-results` |
-| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 9 | 0 | 5 | 0 |  | file previews and the remote attachment cache are TS |
+| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 9 | 0 | 5 | 0 |  | file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS |
 | `agentFolders` | WS | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | all | 8 | 0 | 0 | 0 |  | the core reads the agent folders from `codebot.db` (`app_config.rs`) |
 | `agentInstructions` | PREFS | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 3 | 0 | 0 | 0 |  |  |
 | `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 1 | 0 | 1 | 0 |  |  |
@@ -358,7 +358,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |  |
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 35 | 0 | 1 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
 | `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 |  |  |
-| `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
+| `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | all 19 channels are TAURI; the access store is Rust (REV-BD) |
 | `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |

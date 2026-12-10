@@ -183,7 +183,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   agentAttachments: {
     owner: "db (`mailbox.*`) + core",
     rust: "parts",
-    note: "file previews and the remote attachment cache are TS",
+    note: "file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS",
   },
   agentFolders: {
     owner: "workspace",
@@ -207,7 +207,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   mcpServers: {
     owner: "db (`mcp.*`) + runtime (MCP router)",
     rust: "parts",
-    note: "`mcp-probe.ts` and `mcp-access-store.ts` are TS",
+    note: "all 19 channels are TAURI; the access store is Rust (REV-BD)",
   },
   storage: {
     owner: "os (machine) + core",
