@@ -71,6 +71,59 @@ With this contract, the host does not need the TS `ThreadLifecycle` for the `thr
   and a SystemV difference in `codebot-workflows`, both fixed, see `qa-runtime.md`). Clippy: no warning in the REV-RT
   code (the `drain_scheduler` warnings are older lines).
 
+## Review (REV-THREADS): thread lifecycle against the TS, 2026-12-09
+I read `thread-lifecycle.ts` (and `codex-archive-retries.ts`, `codex-mcp-config.ts`, `codex-prompt-settings.ts`,
+`mcp-provider-shapes.ts`) line by line against `thread_lifecycle*.rs`. Branches, error paths, archive retries (load,
+save, settle, rename), rotation and handoff, MCP merge, Codex config, the instruction file limit (128 000 bytes, cut by
+the host) and the tag escape all match. Gaps found and fixed:
+1. **Windows paths.** `ctx.rs` `join`, `dirname` and `basename` for `platform == "win32"` were approximations (UNC
+   roots, `..` above a drive or share, `C:` without a slash, `\\?\` roots, the basename of a drive root). Now they are
+   ports of Node 24 `path.win32` (`normalizeString`, UNC and device roots, the `.\` prefix of CVE-2024-36139); POSIX
+   uses the same `normalizeString`. Not ported: Node's reserved device names (`CON:` and similar), which no CodeBot
+   path uses. Test `ctx::tests::node_path_flavours` (values from Node 24). A one-time 4000-case random comparison
+   with Node 24 (join, dirname and basename, both flavours) found no difference.
+2. **JS number text in stored and hashed JSON.** `serde_json` writes `1e21`, `1e-6` and `1e20` where
+   `JSON.stringify` writes `1e+21`, `0.000001` and `100000000000000000000`. Tool fingerprints, the tool manifest
+   (`provider-toolsets/<sha>`), the approval comparison, the archive-retries file and `${value}` texts now use
+   `ctx::js_json` and `json_number_text`. Without this fix, a manifest that the TS app wrote with such a number in a
+   Codex tool setting would not match after the switch, and the session would restart. Scenarios
+   `codex-numeric-tool-settings-kept` and `-new`.
+3. **Missing session as another `Error` subclass.** `provider_errors.rs` `is_error` named only six kinds, so
+   `MissingAcpSessionError` ("ACP session not found: ...") and `ProviderStoppedError` were not `instanceof Error`. The
+   resume then failed where TS starts a new session. Now every kind counts except thrown non-errors (`string`,
+   `null`, `String`, `Object`, ...). This also affects the drain scheduler; the provider-errors replay still passes
+   (see integration-health). Scenarios `acp-resume-missing-session`, `opencode-resume-stopped-session-text` and
+   `acp-resume-string-failure`.
+4. **A panic left the agent held.** `start_provider_thread` and `load_session_for_compaction` now release their
+   refresh hold even when the call panics (`with_runtime_refresh_hold`: `acquireUseRelease`, uninterruptible in TS).
+   Before, the engine lock outlived the panic and the agent stayed "held" until a restart: no idle release, and
+   refreshes waited forever.
+- **More scenarios** (TS behaviour, they passed without changes): `archive-retries-write-fails`,
+  `archive-retries-read-denied`, `codex-unarchive-fails`, `codex-resume-after-unarchive-fails`,
+  `claude-unicode-names` and `codex-unicode-names` (UTF-16 sort of server and env names, astral characters, `ſ` in
+  the instruction tags). The fixture now has 123 scenarios, 303 operations and 9495 calls. The 112 old scenarios
+  re-record byte for byte the same. With the old code, scenarios 2 and 3 fail; I checked this.
+- **Rust unit tests** for what the recorder cannot reach: `sessions::tests::refresh_holds_count_like_ts` (nested,
+  side-thread, double release, key removal), `refresh_holds_by_handle` (handle reuse, unknown handle), and
+  `a_failed_or_panicking_start_releases_its_hold`.
+- **`rotate_provider_session(clientProvider)` refusal (task 3):** no caller is affected. The TS app calls its own
+  `ThreadLifecycle.rotateProviderSession(agentId, client, threadId)` (agent-service.ts:1272). `rust-bridge/runtime.ts`
+  only names `"rotateProviderSession"` in the `ThreadMethod` type, and no production code calls `threads.call` yet.
+  In Rust only `ports.rs` (`threads.rotateProviderSession {agentId, client, externalThreadId}` ->
+  `rotate_provider_session_with`) calls it. Nothing user-visible changes.
+- **Clippy (`-D warnings`, toolchain 1.97.1):** `thread_lifecycle*` and `provider_errors.rs` are clean. I fixed 38
+  older `cloned_ref_to_slice_refs` hits and one `too_many_arguments`. The crate still fails on other owners' files
+  (`drain_scheduler*`, `turn_lifecycle*`, `boot_recovery`, ...: 160+ lints of the new toolchain).
+- **Open (not thread-lifecycle code):** (a) every `threads.*` call holds the agent-engine lock for its whole run, host
+  round trips included. A host callback that needs the same agent lock while a `thread/start` is pending would wait
+  until `LOCK_WAIT` (180 s) runs out (RT-WIRE3). (b) In-memory state (pending handoffs, MCP refresh marks, given
+  rules and turn context) is lost when the sidecar restarts, as it is when TS restarts. (c) If TS and Rust ever run
+  the lifecycle side by side, both write `provider-archive-retries.json`.
+- Runs (2026-12-09, shared tree): `cargo test -p codebot-runtime --offline`: 280 passed, 0 failed, 1 ignored (76
+  test binaries). With `--features rpc`: 298 passed, 1 ignored, 1 failed. The failure is
+  `tests/browser_card_fill.rs`, another worker's new test whose fixture is not in the tree yet. `thread_start`,
+  `provider_errors`, `drain_scheduler` and `thread_lifecycle::*` all pass.
+
 ## Done
 
 Every item has a recorder that runs the REAL TS class with logging fakes for all its dependencies. The Rust code must make the same calls (name, arguments, order) from the recorded answers. The replay tests compare every call, the final conversation snapshots and the probes.

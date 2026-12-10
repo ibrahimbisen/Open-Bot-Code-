@@ -1,9 +1,9 @@
 # QA-MSG: messaging direct mode, relay equivalence and the WhatsApp protocol (independent test pass)
 
 Worker QA-MSG tested `crates/messaging` (direct mode: Telegram, Discord and Slack with the user's own bot tokens; the
-relay contract) and `crates/whatsapp` (protocol and session layers, a port of the vendored Baileys). No product code was
-changed. Each bug below has a test that fails today, marked `#[ignore = "QA bug #n"]`; run the file with
-`-- --ignored` to see it fail. When a bug is fixed, drop its `#[ignore]`.
+relay contract) and `crates/whatsapp` (protocol and session layers, a port of the vendored Baileys). No product code was changed in `crates/messaging`. Each bug below has a test that fails today, marked `#[ignore = "QA bug #n"]`; run the
+file with `-- --ignored` to see it fail. When a bug is fixed, drop its `#[ignore]`. In `crates/whatsapp` (handed to
+QA-MSG after WA2 finished) one difference was found and fixed, see "WhatsApp differential" below.
 
 No real phone numbers, bot tokens or network services are used: every platform is a local mock server on 127.0.0.1,
 and the WhatsApp reference values are recorded from the vendored Baileys and the TS app code with bun.
@@ -97,4 +97,45 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 - Expected: found (page with `after`). Actual: `NotInPlace`, "The bot is not in that Discord server".
 - Test: `qa_discord_direct.rs` `the_probe_finds_a_server_after_the_first_200`.
 
-DIFF_PLACEHOLDER
+## WhatsApp differential against Baileys (fixed here)
+
+`qa_fixtures/qa-vectors.json` is recorded from the vendored Baileys and the TS app layer (seeded, no network; the
+encrypted-file case writes a temp file and removes it). Replayed against the Rust port: 12 of 12 tests now pass
+(1500 random nodes encoded byte for byte, 1500 Baileys frames decoded, 1500 damaged frames, 418 JIDs, unpad and
+participant hashes, media keys and encrypted files, composed protobuf messages, 4000 Markdown renders, chunks, number
+helpers, Node base64, close decisions and backoff).
+
+The first run found one real difference. WA2 is inactive and the manager gave the WhatsApp fixes to QA-MSG, so QA-MSG
+fixed it in `crates/whatsapp/src/binary/jid.rs` (unit test `reads_the_device_like_javascript_number`):
+
+- W1 (low, fixed): `jidDecode` read the device with a decimal-only `+text` and the agent with a digits-only
+  `parseInt`. JavaScript also takes exponents, `0x`/`0o`/`0b`, a sign and white space: `1:1e2@s.whatsapp.net` is
+  device 100 in TS but `NaN` in Rust, so the binary JID was written with device 0 (`...f7000055` vs `...f7006455`);
+  `1_+5@...` was domain 5 in TS and `NaN` in Rust. `js_number` is now JavaScript `StringToNumber` and
+  `js_parse_int` takes the sign and `0x`. The server only sends plain decimals, so this did not reach users.
+- Known limit, not changed: the device and domain type are `u32`, so TS values outside it (`1:-1@...`,
+  `1:4294967297@...`, `1_4294967296@...`) are not modelled. The test counts and skips them (3 of 418).
+- Not a difference: a frame of 16 MiB or more wraps its 3-byte length in Rust exactly as in Baileys' `encodeFrame`
+  (both mask with `& 0xff`); WhatsApp nodes are never that large.
+
+## Areas judged solid
+
+- Telegram direct: 429 with `retry_after` (waits, gives up after three retries), long answers split under 4096
+  UTF-16 units in order, edit in place vs replace, refused files (too large, 404, empty) with no leftovers, offline at
+  start then online.
+- Discord direct: 429 from the JSON body and from the header, split under 2000, a failed edit replaced, gateway op 7
+  resume and the zombie (no heartbeat ACK) reconnect.
+- Slack direct: 429 with `Retry-After`, a token revoked mid-session becomes `invalid_token`, Socket Mode reconnect
+  after `disconnect` with envelope acks, the app token revoked stops the client.
+- Relay vs direct: the same calls (JSON bodies and multipart fields) for Telegram, Discord gateway events through
+  the relay contract unchanged, Slack Socket Mode and relay give the same message once.
+- Token hygiene: no token in events, answers, error data or logs through 401/429/502, failed sends and probes.
+- The `ADAPTER_FAILED` error data matches what `adapterCause` in TS reads, for every `AdapterError` variant.
+- WhatsApp: binary codec, JIDs, noise framing (any cut of the byte stream), media keys and file encryption,
+  protobuf composition, render and chunks, session close decisions and backoff are equal to Baileys / the TS.
+
+## Not covered
+
+- Live services (not allowed): the mocks are written from the platform docs, so a wrong guess shared by the client
+  and the mock would not show.
+- The Signal session layer is covered by WA2's `signal_vectors.rs` (vectors from the TS); QA-MSG did not add more.

@@ -44,7 +44,9 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - `VelmStage` sits in `WorkspaceShell`'s `after` slot. It makes the page the first time the user opens the tab and
   keeps it after that (protocol 1, section 5: a removed iframe loses every board's undo history). When the user
   leaves the tab, the stage stays in the DOM with `visibility: hidden`, `inert` and `aria-hidden`, and the page
-  sends `velm:visibility {visible:false}`; Velm stops drawing. `WindowPageView` renders nothing for `velm`; the
+  sends `velm:visibility {visible:false}`; Velm stops drawing. The page is also made, hidden, when the person opens
+  Velm's section of the settings page before the tab (`requestVelmStart`, see Settings below); it is told it is hidden
+  as soon as it is ready. `WindowPageView` renders nothing for `velm`; the
   stage has the same `conversation-panel window-page` classes and is later in the DOM, so it covers that empty
   panel exactly.
 - Start URL: `/velm/boards.html?embed=1[&board=<id>]`, made from `location` of the app page. No token, no `api`,
@@ -91,13 +93,17 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     leaves no half file and keeps the old one. Main frame of the main window only. Tauri: CORE3 landed the shell
     side (`crates/tauri-shell/src/velm_save.rs`, the shim's raw-bytes `velm_save_file`): the same panel, filters and
     whole-file write, errors in Node's words, so the renderer gives the same sentences on both paths.
-  - Presentation (Velm protocol section 9): `velm:presentation {active: true}` puts the Velm surface (the iframe's
-    box) in the top layer as a manual popover, so the board fills the whole window over OBC's chrome (no reparenting,
-    so the iframe does not reload; `-webkit-app-region: no-drag`, so a click at the top reaches the board), and
-    focus goes to the board. `{active: false}` gives the window back. OBC sends `velm:end-presentation` (and drops
-    the fill at once) on Escape in the app page and when the tab is hidden, before `velm:visibility {visible:false}`;
-    a presentation that starts while the tab is hidden is ended at once. A reload or a cover ends the fill too.
-    The window does not go full screen: Electron refuses the `fullscreen` permission (`renderer-permissions.ts`).
+  - Presentation (Velm protocol section 9, request 7b): on `velm:presentation {active: true}` the Velm surface (the
+    iframe's box) asks for real full screen (`requestFullscreen`, allowed by the user's own key or click in the frame,
+    which also activates the app page). Electron allows the `fullscreen` permission for the trusted main frame only
+    (`src/main/renderer-permissions.ts`; any subframe, a visual reply or another site is refused). Where full screen
+    is refused or missing (WKWebView has no element full screen by default), the surface goes into the top layer as
+    a manual popover instead, so the board fills the window over OBC's chrome. No reparenting either way, so the
+    iframe does not reload; focus goes to the board; `-webkit-app-region: no-drag`. `{active: false}` gives the
+    window back (`exitFullscreen`, popover removed). OBC sends `velm:end-presentation` when the person leaves full
+    screen by the window (Esc, which Chromium takes to leave full screen, the green button, `exitFullscreen`), on
+    Escape in the app page, and when the tab is hidden (before `velm:visibility {visible:false}`); a presentation
+    that starts while the tab is hidden is ended at once. A reload or a cover ends it too.
   - Locale: OBC has its own app language setting (`AppLanguage` in `packages/contracts/src/app-language.ts`:
     `system` by default, or one of `en ar de es fr he it ja ko nl pl pt ru tr zh`; stored by the main process
     `language-service.ts`, read and followed live through `app:get-language-preference` and
@@ -108,8 +114,25 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     (`velmLocale` in `velm-embed-protocol.ts`; only a tag Velm accepts is sent). With `system`, the default, `locale`
     is left out, so Velm reads Han by `navigator.language`, the system's language. Note: the app's UI text has only
     the English catalog today, but the setting is the user's choice of language, so Velm follows it.
-  - Not sent: `settings: "host"` (request 7a: Velm keeps its own Settings dialog until OBC's settings page has a
-    Velm section).
+  - Settings (request 7a): `velm:init` says `settings: "host"` when the page can open OBC's settings (the Velm tab
+    does). Velm then sends `velm:settings {schema, values, revision, error?}`; OBC keeps the last one in
+    `velm-settings.ts` and shows it as the "Velm" section of its settings page (`SettingsVelmTab.tsx`, nav item
+    after Keyboard, shown where the Velm tab is: main window, macOS and Windows, Velm on). One `SettingsSection` per
+    Velm section, a `SwitchField` per boolean row with Velm's own label and description; rows of another type or an
+    unknown key are skipped; at most 32 rows. A flip sends `velm:set-setting {key, value}` and shows the new value at
+    once; Velm's answer sets the truth (a refusal puts the switch back and shows Velm's one-line `error` as an
+    alert). The switch stays enabled and keeps its focus through the answer (rows are keyed by Velm's key). Switches
+    are disabled while Velm is not live (starting, restarting, failed). The values live in velmd's `library.json`.
+    Opening the section before the Velm tab starts Velm hidden (spinner "Starting Velm to read its settings"); if
+    Velm cannot run it says so and offers "Open Velm". `velm:open-settings {section:"velm"}` (Velm's ⌘, , palette
+    or Board menu) opens OBC's settings at that section.
+  - Commands menu (request 7c): a "Velm commands" button (…) in the header while the page is live: Commands,
+    Presentation mode, Keyboard shortcuts, Documentation, About Velm (each `velm:run-command {id}`, then focus goes
+    back to the board) and Velm settings (OBC's settings at Velm).
+  - Keys (request 7e): keys typed in the Velm frame stay in the frame (OBC's own shortcuts never see them), so ⌘K,
+    ⌘, , ⇧⌘P, ⌥⌘M and ⌥⌘P are Velm's. The one app menu accelerator that overlaps is Preferences
+    (`CommandOrControl+,`, `src/main/main-window.ts`): when it fires while the Velm frame has focus, OBC opens its
+    settings at the Velm section (`settings-context.tsx`, `velmHasFocus`), the same place Velm's own ⌘, leads.
 - States (each designed with the OBC tokens, in light and dark):
   - Starting: spinner and "Starting Velm" (shows after a short delay, so a fast start does not flash).
   - Velm is not available: no Velm bundle under `/velm/`, a Velm page with another protocol version, no `velm`
@@ -197,13 +220,17 @@ iframe, the embed handshake, and the actions that open a board from other parts 
    menu accelerator claims one of these before the page sees it, please either pass it to the focused Velm
    frame or map it to `velm:run-command` while the Velm tab is in front. Checked here only against a test
    host (`web/tests/vp_view.e2e.mjs` in the Velm repo), not against OBC.
-   REV-VOBC (20:40): (b) done (see "Page", Presentation). (d) was already done. (a) open, for the owner of
-   `src/renderer/src/features/settings/` with REV-VOBC: a "Velm" tab in `settings-tabs.ts` fed by the running
-   page's `velm:settings` (the values exist only while the Velm page runs, since velmd's token is the page's), and
-   `app.openSettings` at that tab on `velm:open-settings`; until then OBC leaves `settings: "host"` out, so Velm's
-   own Settings dialog keeps working. (c) OBC has no Velm menu, so there is nothing to map yet. (e) OBC's renderer
-   shortcuts never see keys typed in the Velm frame (key events do not leave an iframe); the one menu accelerator
-   that overlaps is `CommandOrControl+,` (Preferences) in `src/main/main-window.ts`, not checked in the real app.
+   **DONE (REV-VOBC, 2026-12-09 23:10), all five, each run in the real Electron app** (production bundle, Rust core
+   and velmd on, hidden test windows; driver `e2e/velm/real-app.ts`, 16 of 16 checks): (a) the Velm
+   section starts Velm in the background and shows Velm's three rows; a flip changes velmd's
+   `/api/v1/preferences` and flips back; (b) ⇧⌘P in the board enters real HTML full screen (`document.fullscreenElement`
+   is the Velm surface, Electron's `enter-html-full-screen`), Esc leaves it and Velm's presentation ends; leaving
+   full screen by the window ends it; hiding the tab while presenting ends it; (c) the menu lists the five commands
+   plus Velm settings; Presentation mode, Keyboard shortcuts, About Velm, Commands and Documentation open in Velm,
+   with focus back on the board; (d) unchanged; (e) ⌘K in the board opens Velm's palette (not OBC's search), ⌘, in
+   the board opens OBC's settings at Velm, and the app menu's Settings item with the board focused does too. Not run
+   in the Tauri shell: its App runs on the preview mock with no Velm group (perf-ram.md), so the Velm tab does not
+   exist there yet; the code takes the popover path where element full screen is missing, as in WKWebView.
 
 ## Not verified yet (needs the real app; no builds on this computer)
 - Chromium Local Network Access (Electron 45): if a fetch from the `codebot-app://app` iframe to
@@ -217,9 +244,9 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save fixes
   it; CORE3's shell side is tested in Rust, but a save through the real WKWebView app is not run yet (QA-VELM's
   `qa_wkwebview.mjs` `tauri`/`vd`/`export`).
-- Presentation: the top-layer fill is tested in jsdom with a stand-in `showPopover`; not seen in the real app.
-  Also not checked: whether OBC's `CommandOrControl+,` menu item (`src/main/main-window.ts`) takes ⌘, before a
-  focused Velm frame sees it (request 7e).
+- Request 7 in the Tauri shell (no Velm tab there yet), and with a real keyboard: the real-app run sends keys through
+  the DevTools protocol, which reaches the page but not the native menu; the menu path was run by clicking the
+  menu item. Either way ⌘, ends at OBC's settings at Velm.
 
 ## Security notes
 - The token travels only in `velm:init` by `postMessage` to the exact own origin. It is never in a URL, in storage
@@ -259,6 +286,38 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   (five formats routed, bad names, types and sizes refused, main window only), `src/preload/velm-decoding.test.ts`;
   presentation: decoding (`velm-embed-protocol.test.ts`), relay and `velm:end-presentation` (`velm-frame.dom.test.ts`),
   the fill and its end on Escape, on hiding (before the visibility message) and for a start while hidden
-  (`velm-session.test.tsx`), the top layer and the focus (`VelmPageView.test.tsx`).
+  (`velm-session.test.tsx`), real full screen, its end when the window leaves it, the top-layer fallback when full
+  screen is refused, and the focus (`VelmPageView.test.tsx`), the `fullscreen` permission for the trusted main
+  frame only (`src/main/renderer-permissions.test.ts`); settings (request 7a): decoding of `velm:settings` (rows
+  skipped, values filtered, `error` cut to one line) and `velm:open-settings`, the host messages and
+  `settings: "host"` in init (`velm-embed-protocol.test.ts`, `velm-frame.dom.test.ts`), the round trip, a refusal
+  and the open request through the session (`velm-session.test.tsx`), the section's states, a flip, a refusal,
+  focus kept through Velm's answer, disabled while restarting, forgotten when the page goes (`SettingsVelmTab.test.tsx`);
+  commands (7c): the menu's items and their commands (`VelmPageView.test.tsx`), `velm:run-command` only while live
+  (`velm-session.test.tsx`); a page started hidden is told so after every `velm:ready` (`velm-session.test.tsx`).
 - Run: `bun run test:desktop -- src/renderer/src/features/velm scripts/stage-velm-web.test.ts` (Node 24 first on
-  PATH). Last run: see the end of this file.
+  PATH). Last run 2026-12-09 23:00: `vitest run src/renderer/src/features/velm src/main/renderer-permissions.test.ts`
+  9 files, 112 tests pass; renderer typecheck clean; biome clean. Real app: `e2e/velm/run.sh [out folder]`
+  (stage, `electron-vite build --outDir out-velm-qa`, then the driver; run it through `heavy-lock.sh`).
+
+## Memory while the tab is hidden (manager's request after perf-ram.md)
+- Host side: OBC already tells Velm (`velm:visibility {visible}` on every hide and show, and `{visible:false}` right
+  after `velm:ready` when the page started hidden; tests in `velm-session.test.tsx`). No new message was needed.
+- Velm side today (`viewer.js`, `vellum-web` `set_paused`): hidden stops the frame loop; nothing is released.
+- Real Electron app, 2026-12-09 (12-note board plus one frame, production bundle, debug velmd; `top` MEM, the
+  physical footprint, median of 3 readings): visible 30 s, then the tab hidden 30 s, then shown 30 s.
+
+  | MiB | whole app | GPU process | renderers | main | velmd | codebot-core |
+  |---|---|---|---|---|---|---|
+  | visible | 1084 | 181 | 685 | 192 | 5 | 5 |
+  | hidden 30 s | 1040 | 164 | 672 | 178 | 5 | 5 |
+  | shown again 30 s | 1036 | 159 | 672 | 179 | 5 | 5 |
+
+  Hidden and shown again are the same, so the small fall from the first row is the app settling, not the hide.
+  Frames drawn while hidden: 0. First frame after the tab is shown: 9-14 ms (three runs), so the board is back at
+  once. velmd stays at 5 MiB (debug build) through the run.
+- So hiding saves CPU but no memory now. The memory has to be released by Velm: asked in Velm's
+  `docs/embed/coordination.md` (REV-VOBC -> VA, 2026-12-09 23:10, OPEN): on `{visible:false}`, after a short grace, drop
+  the MSAA target and shrink the canvas surface (the swap-chain IOSurfaces perf-ram.md counts), and rebuild both on
+  `{visible:true}` before the first frame. OBC's driver measures it again as soon as that lands.
+

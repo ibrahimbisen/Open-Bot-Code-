@@ -196,18 +196,38 @@ set as with the flags off: `api.github.com`, `api.meta.ai`, `raw.githubuserconte
 
 Safe to switch on today (every scenario as with the flags off): `CORE` (+ `GROUPS=explorer`), `DB`, `CORE` + all 14
 `DB_<AREA>` (also with workers that keep `--inspect-brk`), `PROVIDERS`, `CLAUDE` (only shows that nothing else
-changes: no scenario uses a Claude agent), `WORKFLOWS`, `MESSAGING` (direct mode against the Telegram mock: probe,
-connect, a mention gets the orchestrator's answer in 1.7 s), `TEAM`, `SERVICES`, `CATALOG` (also with
-`--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector itself is not tested).
+changes: no scenario uses a Claude agent), `RUNTIME` (`1`, `1,turns`, `1,turns,channels,data,tools`, `1,tools`: safe
+since run `full-7`, but `turns` not together with `DB_THREADS`, see Fails), `WORKFLOWS`, `MESSAGING` (direct mode
+against the Telegram mock: probe, connect, a mention gets the orchestrator's answer in 1.7 s), `TEAM`, `SERVICES`,
+`CATALOG` (also with `--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector itself is not tested). The
+Tauri shell's test mode passes too (run `shell-1`, below).
 
 Fails:
 
 | flag sets | scenario | what differs | owner |
 |---|---|---|---|
-| `runtime`, `runtime-turns`, `runtime-data`, `runtime-tools`, `all` (any `CODEBOT_RUST_RUNTIME`, already `1` alone with turns on TypeScript) | tools | The memory notice of a turn that saved a memory ("Memory: 1 saved, 0 updated, 0 forgotten.", system message with the turn's id) is never added to the conversation; the memory itself is saved. After the restart the conversation has 13 messages, flags off 14. Same in runs `full-4` and `full-5`. | RT (p4-runtime) / RT-WIRE3 |
+| `all`, `runtime-db`, `runtime-db-area:threads`, `custom:CODEBOT_RUST_CORE=1,CODEBOT_RUST_RUNTIME=1,turns,CODEBOT_RUST_DB_THREADS` (runs `full-7`, `bisect-1`, `bisect-2`) | tools | The memory notice of a turn that saved a memory ("Memory: 1 saved, 0 updated, 0 forgotten.") is not added to the conversation. The memory is saved, and every `remember` answer is `staged` (60 characters, as flags off), so the turn start is right. Only the pair Rust turns (`RUNTIME` with `turns`) and `DB_THREADS` fails: `RUNTIME=1` + `DB_THREADS`, `RUNTIME=1,data` + `DB_THREADS`, Rust turns without `DB_THREADS` (`runtime-turns`, `runtime-data`, `all-but-db`) and the other single areas with Rust turns (`memory`, `agentstate`) keep the notice, and so do all 14 areas with TypeScript turns (`db-areas`). With `DB_THREADS` the stored-change check goes to Rust (`conversation-writer.ts` `changedConversationMessages` -> `db:threads.writer.changedMessages`), and every run with `DB_THREADS` (also `db-areas` without the runtime, `full-6`) logs `WARN [conversation-runtime] A chat was sent again with no stored change many times in one minute. {"sends":10}` (1.2 s after the turn started in `runtime-db-area:threads`). | RT-WIRE3 (Rust turn route) with DB-A / DB-B (threads area) |
 | `browser`, `all` | browser | A hosted tab keeps Chrome's placeholder title `127.0.0.1:<port>/page.html` (`hosted: true`, `loading: false`) for 60 s; flags off show the page title at once. The host turns only `Target.targetInfoChanged` into `tab.updated`, and no event with the document title reaches the app (details in `integration-health.md`, Open problems, 20:50). Runs `full-3` to `full-6`, and `full-6b` (21:46, app with REV-BD's browser rule, so the test browser `Google Chrome for Testing` 158 ran, not an installed one). | p4-core (S3 browser) |
 
-Fixed during these runs (checked again in `full-6`):
+Later runs (same harness, one heavy-lock call each, `--no-build-rust`: the Rust binaries as built by then):
+- `full-6b` (21:46, `browser`, `all`): the same browser FAIL with the test browser only (`Google Chrome for Testing`
+  158 under `CODEBOT_CHROME_ROOT`, recorded by the scenario; app with REV-BD's `CODEBOT_BROWSER_SYSTEM` rule).
+- `full-7` (22:20 to 22:28; app built 22:20 with RT-WIRE3's `turn-lifecycle.ts`, `rust-turn-route.ts` and
+  `turn-event-gate.ts`; `codebot-core` built 22:19): `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools`
+  are `safe` (the memory notice is back: "Memory: 1 saved, 0 updated, 0 forgotten." in turn 3; every `remember`
+  answer 60 characters, as flags off). `all` still fails: `tools` (`memoryNotice`) and `browser`.
+- `bisect-1` (22:40) and `bisect-2` (22:48), to split the `all` result: `runtime-db` fails `tools`, `all-but-db`
+  fails only `browser`, `runtime-db-area:memory` and `runtime-db-area:agentstate` are `safe`,
+  `runtime-db-area:threads` fails `tools`; then `CORE` + `DB_THREADS` with `RUNTIME=1,turns` fails `tools`, with
+  `RUNTIME=1` or `RUNTIME=1,data` it is `safe`. `codebot-main-db` of these runs: built 21:13 (the threads code has
+  not changed since; `crates/db/src/host.rs` changed at 22:00 by a lint attribute only).
+
+Fixed during these runs (checked again in `full-6`, and for the memory notice in `full-7`):
+- The memory notice with any `CODEBOT_RUST_RUNTIME` (`full-4` to `full-6`): the `turn/started` handler waited for the
+  Rust budget, so the `codebot.remember` call came first and the memory store saved at once (answer `saved`, 59
+  characters, flags off `staged`, 60). Fixed by RT-WIRE3 (a turn counts as started when `turn/started` arrives;
+  provider events wait in order while a Rust call is open, `turn-event-gate.ts`); `full-7`: all four runtime flag
+  sets `safe`.
 - The 60 s waits of `db-areas` and the 180 s `skills` scenario of `catalog` in `full-3` were a harness bug (workers
   inherited `--inspect-brk`); fixed in the harness. CAT's `catalog-sync.ts` and REV-BD's `db-sync.ts` fixes are
   proven by `catalog-inspect` and `db-areas-inspect` (`safe` in `full-4`, `full-5` and `full-6`; the `skills`
@@ -300,6 +320,12 @@ explorer then uses `CODEBOT_TAURI_FOLDERS`).
   list. Now a turn counts as started from the arrival of `turn/started` (`turn-lifecycle.ts`, `rust-turn-route.ts`).
   Expected: every `remember` answer in `codex.jsonl` is `staged` (60 characters for turn 3, as flags off), and
   `memoryNotice` is set. Details in `rt-wire.md`, "Memory notice with the runtime on".
+  Answer (QA-E2E, 22:55): run `full-7` (app built 22:20, with `turn-lifecycle.ts` and `turn-event-gate.ts` of 22:14
+  and `rust-turn-route.ts` of 22:15; `codebot-core` 22:19): as expected. `runtime`, `runtime-turns`, `runtime-data`
+  and `runtime-tools` are `safe`; every `remember` answer is 60 characters (turns 3, 4, 5); `memoryNotice` is set
+  (turn 3). `all` still misses the notice, with `remember` answers of 60 characters too. Split in runs `bisect-1` and
+  `bisect-2`: it fails only with Rust turns (`RUNTIME` with `turns`) together with `CODEBOT_RUST_DB_THREADS` (Fails
+  table in Results; open problem in `integration-health.md`).
 - RT-WIRE3 (2026-12-09 20:25): add a flag set `runtime-tools` (`CORE`, `CODEBOT_RUST_RUNTIME=1,tools`, owner RT-WIRE,
   sidecar `codebot-core`): the CodeBot tool router in Rust (`runtime:tools.*`) answers the data tools
   (`list_tables`, `query_data`, `execute_data`, `delete_table`), the sidebar tools and, while `CODEBOT_VELM` is on,

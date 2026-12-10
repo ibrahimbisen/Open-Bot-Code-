@@ -36,6 +36,7 @@ Electron `powerMonitor`, `Notification`, `safeStorage` are not koffi; see below.
 - `resource.rs`: `parsePsOutput`, `providerTrees`, `deviceClass` ported with golden tests recorded from the TS (`tests/golden/record.mjs`); sysinfo-based process list works on Windows too (TS has no Windows provider tree). Electron `getAppMetrics`, window heap (CDP), event-loop delay, render-process-gone stay in the shell.
 - `idle.rs`: `user-idle` crate for `getSystemIdleTime`. 
 - `notify.rs`: `notify-rust` show; settings URLs table.
+- `node_spawn.rs` (+ `node_spawn/windows.rs`, written by WS on the manager's direction): Node's Windows spawn with the C runtime's handle table (`STARTUPINFO.lpReserved2`), so a child gets descriptors above 2 the way `child_process.spawn` gives them (the control pipe of a local server is descriptor 3; caller `crates/workspace/src/children.rs`). The table, argument quoting, environment block and program lookup are plain functions with unit tests on every platform; the Windows part (`tests/node_spawn.rs`) runs on Windows only. Details: `status/p2-workspace.md`.
 
 ## Left for the Tauri shell (not in this crate)
 - Notifications: click/close/failed callbacks and the retained set, macOS permission prompt (needs the signed bundle), Windows AUMID, `isSupported` on mac/win. The `desktopAgentEventLevel` filter stays TS until agent events move.

@@ -8,10 +8,10 @@ same, plus the shim gaps on the renderer side (`crates/tauri-shell/web/src`). Sh
 
 Every screen that the preview mock can reach renders and works in WKWebView (macOS 27, WebKit.framework
 22625.1.29). Each screen is compared with an Electron 45 (Chromium) twin of the same bundle and the same steps. Screens
-differ by SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, and KaTeX box metrics. No
-control is missing in WebKit, and no step throws in WebKit only.
+differ by SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, KaTeX box metrics, and agent
+avatar faces, which change at random moments. No control is missing in WebKit, and no step throws in WebKit only.
 
-Nine problems were found and fixed, all on the renderer and shim side:
+Eleven problems were found and fixed, all on the renderer and shim side:
 
 - a WebKit custom-property bug that pushed the side panel off screen
 - the chat jumping up when part of a message is drawn again (a WebKit layout pass for container queries)
@@ -22,8 +22,11 @@ Nine problems were found and fixed, all on the renderer and shim side:
 - start-up hooks missing from the shim's mock mode
 - no drop overlay while files hover
 - drops landing at half the position on Retina screens
+- dropped folders read as files (with CORE3's folder answer)
+- no eyedropper in the colour picker (with CORE3's colour sampler)
 
-Two shell problems remain: in-page drag and drop, and folder drops. They are posted to CORE3.
+The four shell requests are served by CORE3 (see the last section). The shim now uses the folder answer and the
+colour sampler; in-page drag and drop still needs one drag by hand in a dev build.
 
 ## Run it
 
@@ -60,6 +63,7 @@ The functional checks are:
 - `check-side-panel-reveal`
 - `check-chat-scroll-floor`: replaces a message row and a paragraph with copies, then opens agent settings, with the
   chat at its end; the chat must not move.
+- `check-eye-dropper`: `EyeDropper` exists in both engines; in WebKit it asks the shell for the colour.
 - `check-file-drag`: drives the shim's drag replay with a stand-in `window.__TAURI__` (`fake-tauri.js`, which is
   injected at document start in both hosts).
 - `explorer-monaco-typing`: real key events through AppKit and Electron's `sendInputEvent`.
@@ -74,7 +78,7 @@ Known, explained differences are listed in `e2e/webkit/expected.json`, each with
 | `navigator.keyboard.getLayoutMap` | `src/renderer/src/features/conversation/voice-talk-key.ts:56-60` | missing | guarded; the talk key falls back to key codes |
 | `ImageDecoder` (animated avatars) | `packages/ui/src/avatar-image.ts:23,64` | missing; the old code threw on GIF and animated WebP | **fixed**: guarded; WebKit keeps the first frame |
 | `canvas.toBlob("image/webp")` | `packages/ui/src/avatar-image.ts:33` | WebKit cannot encode WebP and returns PNG; the avatar was saved as PNG bytes labelled `image/webp` | **fixed**: the type comes from the blob (`isAvatarMimeType`); Chromium still gives WebP |
-| `EyeDropper` | `packages/ui/src/color-picker.tsx:184,390-398` | missing | guarded (the button hides); optional shell request below |
+| `EyeDropper` | `packages/ui/src/color-picker.tsx:184,390-398` | missing | guarded (the button hides); **now provided** in the shell on macOS by the shim (`eye-dropper.ts`, through CORE3's `shell_pick_color`). `check-eye-dropper` guards it. |
 | File System Access, Web Speech, `desktopCapturer`, CloseWatcher, `moveBefore`, `userAgentData`, Temporal, `scheduler`, `setSinkId`, `captureStream`, MediaStreamTrackProcessor | none in the renderer | n/a | the `source` check keeps it that way (the only hits are the probe table in `crates/tauri-shell/web/src/compat.tsx`) |
 | `structuredClone`, `Promise.withResolvers`, `Array.fromAsync`, `Set` methods, iterator helpers, `ResizeObserver`, `IntersectionObserver`, `ReadableStream` iteration, `AbortSignal.any`/`timeout`, `navigator.mediaDevices`, `MediaRecorder` | everywhere | present | `api` check: same as Chromium |
 | `-webkit-app-region` | 40+ rules (for example `app-shell.css:893`, `header-layout.css:32`) | ignored by WebKit | handled by the shell: the Vite build mirrors it into `--codebot-app-region` and `window-drag.ts` starts the window drag |
@@ -93,26 +97,29 @@ Known, explained differences are listed in `e2e/webkit/expected.json`, each with
 | Monaco text input | explorer editor | WebKit has no EditContext, so Monaco uses its classic `textarea.inputarea` | ok: typing with real key events works (`explorer-monaco-typing`) |
 | Kobalte listbox options | `@`-mention and `/` command pickers | Kobalte leaves out `aria-label` on macOS WebKit on purpose (a VoiceOver workaround for WebKit bug 209279); VoiceOver reads the text | accepted; the walk reports these as "named differently" |
 | Scrollbars, fonts, `-webkit-font-smoothing`, focus rings | all screens | same look | screenshots compared |
-| HTML5 drag and drop in the page | sidebar reorder (`createSidebarDragEngine.ts`), `QueuePanel.tsx`, `ServerRail.tsx`, explorer, library | Tauri's native drag handler takes every drag | **shell request** (below) |
-| Dropping files | conversation drop overlay, composer, agent folders | Tauri sends native drag events; the shim used to replay only the drop, at half the position on Retina screens | **fixed** in the shim (below); folder drops are a **shell request** |
+| HTML5 drag and drop in the page | sidebar reorder (`createSidebarDragEngine.ts`), `QueuePanel.tsx`, `ServerRail.tsx`, explorer, library | Tauri's native drag handler took every drag | **served** by CORE3 (patched tauri-runtime-wry: drags without file paths go to WebKit). Works in the WebKit host; not yet dragged by hand in the shell. |
+| Dropping files and folders | conversation drop overlay, composer, agent folders (`AgentFolders.tsx:66-76`), side thread (`ConversationSideThread.tsx:356-364`) | Tauri sends native drag events; the shim used to replay only the drop, at half the position on Retina screens. Its items had no folder entry: WebKit called every item a file (the side thread took a folder as an attachment, and agent folders refused it), Chromium gave none. | **fixed** in the shim (below), with CORE3's `shell_drop_path_kinds` for folders. `check-file-drag` guards it. |
 | `ResizeObserver loop` warnings, `scrollIntoView`, `content-visibility` | lists and chat | same in both, apart from the side panel bug above | the walk sees no WebKit-only page errors |
 
 ## Screens
 
 Tested on 2026-12-09 with run `RUN_ID`, the bundle built from this tree. Each screen was checked in both hosts with the
-same steps. The pixel column shows the share of pixels that differ (pixelmatch, threshold 0.1).
+same steps. The pixel column shows the share of pixels that differ (pixelmatch, threshold 0.15).
 
 Side-by-side screenshots (Electron on the left, WebKit on the right, half size) are in
 `docs/rust-migration/status/shots/tauri-compat/<screen>.jpg`.
 
 SCREEN_TABLE
 
-Not reachable in the preview mock, so not walked:
+Not walked:
 
-- dockview layouts (the project shell is off in the mock)
-- the Velm tab (off in the mock)
+- dockview layouts: the project shell is off in the app itself, in Electron too (`WorkspaceShell.tsx:66`,
+  `const projectShell = false`)
+- the Velm tab: it needs `CODEBOT_VELM` and the velmd host, and the preview mock has no Velm group. Its WKWebView
+  run belongs to VD and QA-VELM (`velm-tab.md`).
 - pricing (no path in the UI)
-- People and team (`peopleEnabled` is off in the preview)
+- People and direct messages: the Electron entry never turns on `peopleEnabled` either (`src/renderer/src/index.tsx:37`).
+  The scroll floor still covers `.direct-message-list` for when it is turned on.
 
 The island, the dock and Picture in Picture belong to ISLAND-DOCK. The `advanced-*` screens first turn on every switch in
 Settings > Advanced features, so that the schedule, marketplace, new channel, chat app connections and routines screens
@@ -154,7 +161,12 @@ Shim (`crates/tauri-shell/web/src`):
     they show.
   - Fixes the drop position on Retina screens: WKWebView and WebKitGTK give CSS pixels, and only WebView2 gives device
     pixels (wry 0.58.2 `wkwebview/drag_drop.rs` and `webview2/drag_drop.rs`).
-  - `drop-paths.dom.test.ts` covers the payload parsing and the units.
+  - Asks the shell which dropped paths are folders (`shell_drop_path_kinds`) before the drop, and makes
+    `webkitGetAsEntry()` of those items answer `isDirectory` as Electron does. Folders can be dropped on the agent
+    folders list again, and the side thread no longer takes a folder as a file attachment.
+  - `drop-paths.dom.test.ts` covers the payload parsing, the units and the folder answer.
+- `eye-dropper.ts` (macOS shell only): `window.EyeDropper` on top of `shell_pick_color`; a cancel is an `AbortError`,
+  as in Chromium (`eye-dropper.dom.test.ts`).
 
 Harness (`e2e/webkit/`):
 
@@ -168,17 +180,20 @@ Harness (`e2e/webkit/`):
   scroll position can be traced to the step that moved it.
 - `compare.ts`: aligns layouts, ignoring generated ids and clock times, and matches controls whose names differ by
   their position.
-- `fake-tauri.js`: the stand-in Tauri global.
+- `fake-tauri.js`: the stand-in Tauri global. It answers `shell_drop_path_kinds` (a path without an extension is a
+  folder) and `shell_pick_color`.
 - `expected.json`: the accepted differences.
 
-## Open shell requests (CORE3, in `integration-health.md`)
+## Shell requests (CORE3, in `integration-health.md`)
 
-1. **A test mode that renders, plus `shell_test_snapshot`**, so that the walk can also run inside the real shell. It
-   was posted earlier.
-2. **In-page drag and drop.** Tauri's drag handler always returns `true`, so wry never calls WebKit's
-   `draggingEntered:` and the other drag methods. Sidebar reorder, the queue, the server rail and the explorer and
-   library drags are dead in the shell. Proposed: patch tauri-runtime-wry so that the handler returns
-   `!paths.is_empty()`.
-3. **Folder drops.** A command that tells folders from files for the paths of the last drop, so that the shim can give
-   folder items a directory entry.
-4. Optional: `shell_pick_color` (NSColorSampler), so that the shim can provide `EyeDropper`.
+All four are served:
+
+1. **A test mode that renders, plus `shell_test_snapshot`** (`test_render.rs`). Used for the smoke run in the real
+   shell (below).
+2. **In-page drag and drop**: tauri-runtime-wry is patched so that a drag without file paths goes to WebKit. Still
+   to do: one drag of a sidebar agent row by hand in a dev build (neither CORE3 nor this harness can drag with the
+   real pointer).
+3. **Folder drops**: `shell_drop_path_kinds`, used by `drop-paths.ts`.
+4. **Eyedropper**: `shell_pick_color`, used by `eye-dropper.ts`.
+
+Nothing new is open for the shell.

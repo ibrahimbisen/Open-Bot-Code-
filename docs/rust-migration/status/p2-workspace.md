@@ -18,12 +18,32 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
 - Local server processes (this round): `children.rs`, methods `workspace:local-server-process.spawn|write|end-input|kill`,
   events `.line` and `.exit`. Same behaviour as a Node child for `LocalServers`: lines split like readline (`\n`,
   `\r\n`, lone `\r`), the environment replaced (not merged), exit code or signal, at most 16 processes, 8 MiB per
-  line, ids `[A-Za-z0-9_-]{1,64}`, absolute program paths only. `workspace.close()` ends the control input, sends
-  SIGTERM, then SIGKILL after 6 s. TS side `src/main/rust-bridge/workspace-children.ts`: `RustLocalServerProcess` (a
-  `ChildProcess`) and `rustLocalServerSpawn`. Wired in `src/main/application-services.ts`: `LocalServers` gets this
-  `spawn` when `rustLocalServersEnabled` (CODEBOT_RUST_WORKSPACE, or group `localServers`) and not on Windows. When the
-  core is not ready at spawn time the process starts in Node. Ready line, member and marketplace relays, account
-  publishing and restarts stay in `LocalServers` (TS).
+  line, ids `[A-Za-z0-9_-]{1,64}`, absolute program paths only, stderr read and dropped (`child.stderr.resume()`).
+  `workspace.close()` ends the control input, sends SIGTERM (not on Windows, like `terminate` in TS), then SIGKILL
+  after 6 s. TS side `src/main/rust-bridge/workspace-children.ts`: `RustLocalServerProcess` (a `ChildProcess`) and
+  `rustLocalServerSpawn`. Wired in `src/main/application-services.ts`: `LocalServers` gets this `spawn` when
+  `rustLocalServersEnabled` (CODEBOT_RUST_WORKSPACE, or group `localServers`), on every platform. When the core is not
+  ready at spawn time, or for a `stdio` that `LocalServers` does not use (`controlDescriptor`), the process starts in
+  Node. Ready line, member and marketplace relays, account publishing and restarts stay in `LocalServers` (TS).
+- Windows local server processes (this round, the manager's direction): the core starts them too, with the control
+  lines on descriptor 3 exactly as Node gives them, so the child (`local-server-child.ts`, `new Socket({ fd: 3 })`) is
+  unchanged. `crates/os/src/node_spawn.rs` (CORE3's crate, which already does the platform FFI; `crates/workspace`
+  keeps `unsafe_code = "deny"`) is libuv's `uv_spawn` for `stdio: ["ignore", "pipe", "pipe", "pipe"]` and
+  `windowsHide`: the C runtime's handle table in `STARTUPINFO.lpReserved2` (count, CRT flags `FOPEN|FDEV` for the
+  `NUL` of descriptor 0, `FOPEN|FPIPE` for pipes, then the handles), duplex byte-mode named pipes (parent end
+  overlapped on tokio's IOCP, child end synchronous with `GENERIC_READ|GENERIC_WRITE|WRITE_DAC`), libuv's argument
+  quoting, Node's environment rules (names sorted, one per name in any case) and libuv's sorted block with the 11
+  variables Windows needs taken from the core when missing, the `.com`/`.exe` program lookup,
+  `STARTF_USESTDHANDLES|STARTF_USESHOWWINDOW` with `SW_HIDE`, `CREATE_NO_WINDOW`, and libuv's job object
+  (`KILL_ON_JOB_CLOSE`: the server ends with the core, as it ends with Electron today). A kill is
+  `TerminateProcess(1)` and the exit event has the signal and no code, as Node reports it. Two differences the child
+  cannot see: it inherits only its own handles (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`; libuv hands every inheritable
+  handle to the child, which in the multi-threaded core could leak another process's pipe into a long-lived server),
+  and those handles are inheritable only during `CreateProcessW`. The `unsafe` is in `node_spawn/windows.rs` only (a
+  SAFETY note per block). A named pipe whose name goes through the environment was not chosen: it would change the
+  child and differ from Node. `children.rs`: `controlFd` (0, or 3 on Windows only) and `windowsHide`. TS:
+  `controlDescriptor(stdio)` gives 0 or 3; for 3 the control writable is `stdio[3]` and `stdin` is null, like a Node
+  child; `rustLocalServerSpawn` has no Windows exclusion and no `platform` option any more.
 - Channel folders (this round): `channel_folders::channel_member_folders(&Connection)`, port of
   `ChannelStore.memberFolders` (same SQL, folder list checks, archived rule, member ids). The stored JSON is read like
   `JSON.parse` (`codebot_bridge::line_json`), so a path with a lone UTF-16 surrogate keeps its channel. Recorder
@@ -86,11 +106,35 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   one `as T`) and its `${ROOT}`/`${REV:...}` placeholder warnings.
 
 ## Next (ordered)
-1. Windows local server processes: the child reads its control lines from fd 3 there. Rust's `Command` cannot hand a
-   child an fd above 2 on Windows (Node does it with the C runtime's `lpReserved2` handle table, which needs unsafe
-   Win32 calls, and this crate denies `unsafe_code`), so either the child gets another control channel (a change in
-   `src/main/index.ts`, not this stream) or Windows keeps the Node spawn, as now.
+1. Run "Verify on a real Windows machine" below (needs Windows; nothing of it can run on this Mac).
 2. Windows/Linux runs (symlink, rename retry, watcher paths, git kill) have never run on those systems.
+
+## Verify on a real Windows machine (the Windows spawn is type-checked and clippy-clean here, never run)
+Items 1 to 3 run by themselves in the `Test (Windows)` job of `.github/workflows/rust.yml` (windows-latest, marked
+experimental, so a failure there does not block) the next time rust-rewrite is pushed: it runs
+`cargo test -p codebot-os -p codebot-workspace` among others, and Node is installed on that image. Items 4 to 7 need
+a Windows PC with the app.
+1. `cargo test -p codebot-os --test node_spawn` (Windows only): the test program starts itself as the child and reads
+   descriptor 3 through its C runtime (stdin is `NUL`, descriptor 4 is closed, arguments with spaces, quotes and
+   trailing backslashes arrive unchanged, `SYSTEMROOT` comes from the parent); `terminate` gives exit code 1 and then
+   `Ok(false)`; dropping a `Child` ends the process; a missing program is `NotFound`. With `node.exe` on PATH, Node
+   itself reads descriptor 3 with `new Socket({ fd: 3 })` like the server child (skipped without Node).
+2. `cargo test -p codebot-workspace --test behaviour windows_server`: the core's spawn method with `controlFd: 3`
+   (write reaches descriptor 3, end of input ends the child with code 0, SIGTERM gives `{ code: null, signal }`,
+   `workspace.close()` ends the child through its control input, `controlFd: 4` is refused).
+3. Both link: `_get_osfhandle` and `_set_thread_local_invalid_parameter_handler` (UCRT, used by the child side
+   `inherited_fd`), and `CreateProcessW` takes `STARTUPINFOEXW` with the handle list and `lpReserved2` together
+   (items 1 and 2 show both).
+4. The real app, like the 21:15 macOS run: `./e2e/run.sh --profiles workspace --only team` on Windows (flags
+   `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WORKSPACE=1`) matches the run with the flags off: the server becomes ready and
+   online, the publish control line arrives (team API requests work), Stop and Delete end the server through its
+   control input within 6 s (no SIGKILL), no console window flashes, and no process is left after quit. The server
+   must run as a child of `codebot-core.exe` (Process Explorer).
+5. Ending `codebot-core.exe` in Task Manager ends the server (the job object), as ending Electron does today.
+6. A Windows user name or data folder with spaces and non-ASCII letters: `--user-data-dir=` and the environment
+   arrive unchanged (the server starts and finds its data).
+7. Under a parent job that forbids breakaway (some CI runners and terminals): the job assignment fails and is ignored
+   like in libuv; the server then does not end with the core. Note whether that happens on the GitHub runner.
 
 ## Open problems
 - Name sort approximates `Intl.Collator` (punctuation < digits < letters, Latin-1 accents folded); other scripts can

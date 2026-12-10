@@ -97,11 +97,14 @@ the copy current; `VELM_TOOLS_WRITE_DEFINITIONS=1` rewrites it; a test checks sc
 - TypeScript: `src/backend/agent/velm-tools.test.ts` and `src/main/rust-bridge/velm-tools.test.ts`: definitions =
   the Rust file (ten names in order), advertised schemas = Rust schemas, gating, handler, port, answer checks, every
   bridge error worded, the size refusal, the `prepare` hook.
-- Last run: see "Review 2026-12-09".
+- Last run 2026-12-09: `cargo test -p codebot-velm-tools --features host` all pass (65 unit plus the velmd-backed
+  live tests, velmd built 20:23, about 20:28); `cargo clippy -p codebot-velm-tools --no-deps --all-targets -- -D
+  warnings` clean with and without `--features host` (about 23:00; `--no-deps` because `codebot-bridge` has its own
+  `result_large_err` findings, not this crate's).
 - Commands (one per lock call):
   - `~/Developer/velm-lock.sh cargo build -p velmd` (in `/Users/omerbisen/Developer/velm`)
   - `~/Developer/heavy-lock.sh cargo test -p codebot-velm-tools --features host --offline`
-  - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-tools --all-targets --features host --offline`
+  - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-tools --no-deps --all-targets --features host --offline -- -D warnings`
   - `~/Developer/heavy-lock.sh npx vitest run src/backend/agent/velm-tools.test.ts src/main/rust-bridge/velm-tools.test.ts`
   - velmd comes from `VELMD_BIN`, else `~/Developer/.cargo-target-velm/debug/velmd`; without one the velmd tests skip.
   - After a schema change: `VELM_TOOLS_WRITE_DEFINITIONS=1 ... cargo test -p codebot-velm-tools definitions_file`,

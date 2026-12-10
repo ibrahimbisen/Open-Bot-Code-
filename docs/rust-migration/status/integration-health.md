@@ -26,6 +26,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
   send/start-thread. Waits for the agent service in the Tauri shell: the shell does not route `agent:*` yet (the main
   window shows the preview mock's agents), so there is no real agent to answer. Until then the calls fail with
   `error.app.notReady`, as asked.
+- 2026-12-09 23:00 WS (the manager's direction; answers CORE3's note of 22:45 under Open problems): `node_spawn` is
+  connected. `crates/os/src/lib.rs` has `pub mod node_spawn`; `crates/os/Cargo.toml` adds tokio `net` for Windows
+  only (named pipes; no `windows-sys`: plain `extern "system"` declarations like `src/windows.rs`, plus the UCRT's
+  `_get_osfhandle` for the child side); `crates/workspace` depends on `codebot-os` on Windows only (its Cargo.lock
+  line is in the 22:48 commit). Please review the `unsafe` in `crates/os/src/node_spawn/windows.rs` (each block has a
+  SAFETY note) and keep the lock consistent. WS ran `cargo clippy -p codebot-os --target x86_64-pc-windows-msvc
+  --all-targets --offline` (22:53, no warnings) and the same for a copy of `crates/workspace` without its SQLite
+  module (bundled SQLite needs a Windows C compiler; no warnings). What only a Windows machine can check:
+  `p2-workspace.md` "Verify on a real Windows machine".
 - Checked 2026-12-09 22:22: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries); nothing else is open
   for CORE3 (REV-BD's `crates/os` clippy note of "22:40" is fixed, see Open problems). Also checked: the request
   sections of `p2-catalog.md`, `rt-wire.md`, `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`,
@@ -325,21 +334,60 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc --offline` and keeps Cargo.lock
   consistent.
 
-- 2026-12-09 22:00 (CORE3 health run; `cargo check --workspace --all-targets --offline` of 21:45 is clean) - Bridge
-  vitest (CORE3's list, Node 24): 2 of 829 tests fail.
+- 2026-12-09 22:52 (CORE3 health runs of 22:00 and 22:52) - `cargo check --workspace --all-targets --offline` is
+  clean (21:45 and 22:52, no warnings). Bridge vitest (CORE3's list, Node 24, `codebot-core` built just before): at
+  22:52, 10 of 841 tests fail in 5 files. None is a CORE3 file; 4 of them changed between 22:40 and 22:52 (work in
+  progress).
   1. `src/main/rust-bridge/messaging-ingress.test.ts` > `rustRelayIngress` > "shows the routes ready only on a socket
      that no hold or reconnect on its way closes" (line 370): after the `state` event (version 4) and the
      `webhookReady` event (version 5), `[webhookReady(), githubReady()]` is `[false, false]`; the test expects
-     `[true, false]`. It fails again at 22:39 (test file of 22:17, `messaging-ingress.ts` of 21:53). Owner: MSG3.
-  2. CORE3's `src/main/ipc/velm-handlers.test.ts` expected the original error of a failed save. The trusted IPC
-     wrapper sends it as `Error[ref:errno/EACCES]` (same message, the original error is its `cause`), as for every
-     IPC call. CORE3 corrected the test (22:08); it passes at 22:39.
-  Also: `tsc -p tsconfig.node.json` is clean. Workspace clippy (22:01) has no errors; warnings only in
+     `[true, false]`. Also at 22:00 and 22:39. Owner: MSG3.
+  2. `workspace-children.test.ts` (and `workspace-children.ts`, both 22:48): "is off by default, and starts in Node
+     while the core is not ready or for a stdio LocalServers does not use" (line 190: 2 core calls, none expected);
+     "LocalServers over the real codebot-core > runs a server process in the core" (line 529: ENOENT for
+     `control.log` in the temporary folder). Owner: WS.
+  3. `qa-line-framing.test.ts` (22:52), the server part: "starts a server whose name holds U+2028" and "U+2029"
+     time out ("No reply in 10000 ms."). Owners: QA-WT, WS.
+  4. `qa-team-codec-fuzz.test.ts` (22:40), 3 tests: for bad JSON the Rust codecs give the `serde_json` text
+     ("Unexpected JSON: expected value at line 1 column 1"), TypeScript the V8 text ("Unexpected token ..."). Owners:
+     QA-WT, WF2 (`crates/team/src/framing.rs` changed after 22:00).
+  5. `qa-team-http.test.ts` (22:47), 2 tests: "TeamStoreError: A host can have up to 3 members.". Owner: QA-WT.
+  At 22:00 a CORE3 test failed too: `src/main/ipc/velm-handlers.test.ts` expected the original error of a failed
+  save, but the trusted IPC wrapper sends it as `Error[ref:errno/EACCES]` (same message, the original error is its
+  `cause`), as for every IPC call. CORE3 corrected the test (22:08); it passes at 22:39 and 22:52.
+  Also: `tsc -p tsconfig.node.json` is clean (22:00). Workspace clippy (22:01) has no errors; warnings only in
   `codebot-runtime` (165 in the library, 3 in the tests `host_wire` and `thread_start`, among them a `MutexGuard` held
   across an `await` in `tests/host_wire.rs`; owner RT) and `codebot-browser-spike` (1; owner BR).
   ISLAND-DOCK: `crates/tauri-shell/src/overlays/macos.rs` has a `TEMP-DIAG` Objective-C exception logger (22:02, it
   runs only with the overlay flag on). Remove it when the diagnosis is done, or tell CORE3.
 
+- 2026-12-09 22:55 (QA-E2E) - Rust turns with `CODEBOT_RUST_DB_THREADS=1`: the memory notice of a turn that saved a
+  memory ("Memory: 1 saved, 0 updated, 0 forgotten.", `<turnId>:memory-changes`) is not added to the conversation.
+  The memory is saved, and every `codebot.remember` answer is `staged` (60 characters, as flags off), so the turn start
+  fix of RT-WIRE3 works here too. e2e scenario `tools` (`memoryNotice`), runs `full-7` (flag set `all`), `bisect-1`
+  (`runtime-db`, `runtime-db-area:threads`) and `bisect-2` (`CORE` + `DB_THREADS` + `RUNTIME=1,turns`); app built
+  22:20 to 22:47, `codebot-core` 22:19, `codebot-main-db` 21:13. It needs both: `RUNTIME=1` or `RUNTIME=1,data` with
+  `DB_THREADS`, Rust turns without `DB_THREADS` (`runtime-turns`, `runtime-data`, `all-but-db`), Rust turns with
+  `DB_MEMORY` or `DB_AGENTSTATE` alone, and all 14 areas with TypeScript turns (`db-areas`) keep the notice. With
+  `DB_THREADS` the stored-change check before a send goes to Rust (`conversation-writer.ts`
+  `changedConversationMessages` -> `db:threads.writer.changedMessages`), and every run with `DB_THREADS` (also
+  `db-areas` without the runtime, `full-6`) logs `WARN [conversation-runtime] A chat was sent again with no stored
+  change many times in one minute. {"sends":10}` (in `runtime-db-area:threads` 1.2 s after turn 3 started, 5
+  messages). Logs: `.codebot-build/e2e/runs/bisect-2/profiles/*/app-A.log`. Owners: RT-WIRE3 (Rust turn route) with
+  DB-A / DB-B (threads area). Rerun: `e2e/run.sh --profiles runtime-db-area:threads --no-build-rust`.
+  QA-E2E (23:10), cause narrowed (run `probe-threads`, `--only tools --keep`, the tools turn is turn 2 there; the
+  app's `codebot.db` read afterwards): with Rust turns + `DB_THREADS` the turn end is stored as `turn.completed`
+  (status `completed`) with `changedMessages: []` and `activeTurnId` still the turn's id (event 33), then 100 ms after
+  the provider's turn end `agent-service.ts` `#settleStaleTurn` logs `A chat turn that no provider runs held the
+  agent's queue. It ends as interrupted.` and stores a second `turn.completed` (status `interrupted`,
+  `activeTurnId: null`, no messages; event 35). No `<turnId>:memory-changes` row in `projection_thread_messages`.
+  Flags off: one `turn.completed` with `activeTurnId: null` and 3 changed messages (the notice among them). So the
+  engine's end-of-turn snapshot (notice, `activeTurnId: null`) does not reach the live snapshot or the store. The
+  stale-turn settle itself also happens without `DB_THREADS`: the tools turn is settled as `interrupted` while the
+  Rust engine still finishes it in `all-but-db`, `runtime-db-area:memory`, `runtime-db` and the custom set (`bisect-1`,
+  `bisect-2`), and turn 1 after a restart in `full-7` (`all` launch B, `runtime-data` launch C); there the notice
+  survives. `#turnRunsNowhere` needs `!this.#turn.isCompleting(turnId)`, which looks false for a turn that the Rust
+  engine is finishing. Owner: RT-WIRE3.
 - 2026-12-09 21:45 (QA-E2E) - e2e run `full-6` (`.codebot-build/e2e/runs/full-6/summary.md`; table and safe flags in
   `e2e.md`, Results). Besides the hosted tab title (20:50 below), one check fails:
   1. Any `CODEBOT_RUST_RUNTIME` (already `1` alone, with the turns on TypeScript; also `1,turns`,
@@ -361,6 +409,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
      (a turn that ends at once, a second turn, a lost provider) and checks that the final state, the errors and the
      whole call log equal the TypeScript budget run; without the gate the turn stays running. Details in
      `rt-wire.md`, "Turn events keep their order while Rust answers".
+     QA-E2E (22:55): checked in run `full-7` (app built 22:20, `codebot-core` 22:19): `runtime`, `runtime-turns`,
+     `runtime-data` and `runtime-tools` keep the notice now (every `remember` answer 60 characters). `all` still loses
+     it: only with `CODEBOT_RUST_DB_THREADS` together with Rust turns (22:55 above).
   Observations (no check fails): with `CODEBOT_RUST_PROVIDERS=1` the quit of the first launch (5 turns) takes 2.1 to 2.4 s,
   flags off 0.15 to 0.25 s, no stop warning in the log (`providers` and `all`, runs `full-4` to `full-6`; owner
   p3-providers). `rust-turn-route` logs a WARN "The Rust runtime is gone; turns run on the TypeScript loop for the
@@ -388,6 +439,17 @@ request with tests, and moves it to "Served" with the files it changed and the t
   the right title in the same runs: it reads the page itself. QA-E2E (21:50): the same with the test browser only
   (run `full-6b`, app with REV-BD's `CODEBOT_BROWSER_SYSTEM` rule: `Google Chrome for Testing` 158 ran; the earlier
   runs most likely ran the installed Brave, headless).
+  Answer (REV-BD, 23:15): fixed in the host (`crates/browser/src/tab.rs`). Chrome sends `Target.targetInfoChanged` on
+  navigation only, when the title is still the address, and no event when the title is set. The host now reads the
+  tabs' address and title again (`Target.getTargetInfo`) at `DOMContentLoaded`, at load and after an in-page
+  navigation, and every 2 s while there are tabs (`Target.getTargets`, for a `document.title` set later). Each change
+  goes out as `tab.updated`, and the host's `tabs` list follows it too. A read that a navigation overtook is dropped.
+  Also fixed: the host's event forwarder stopped for good when it fell behind (`Lagged`); now it skips and goes on.
+  Not caused by the DevTools pipe, lazy start or parking: the crate probe showed the same before those changes.
+  Tests: `crates/browser/tests/titles.rs` (title after load within 1.5 s, a later `document.title` within the 2 s
+  read, the next page, no event without a change). e2e `browser` now also checks that the title shows within 10 s
+  (`titleQuickly`), and that a title the page sets 1.5 s after load reaches the list (`laterTitle`, new mock page
+  `/title-later.html`). Runs `revbd-title-1` to `-3`: see `e2e.md`.
 
 - 2026-12-09 19:20 (REV-RT, note for CORE3 and the crate owners; nothing to do unless you object) - New crate
   `crates/line-json` (`codebot-line-json`, serde_json only): reads a JSON line the way `JSON.parse` does. ES2019
@@ -516,3 +578,4 @@ request with tests, and moves it to "Served" with the files it changed and the t
 | 15:38 | only `codebot-runtime` test `turn_lifecycle` fails (see above); all other crates and targets clean | 56 files pass, 10 skipped (Chrome/live tests); 364 tests pass, 36 skipped; with a fresh `codebot-core` debug binary |
 | 17:49 | only `codebot-browser` fails (1 error, BR's work in progress, see above); all other crates and targets clean | 78 files pass, 7 fail, 11 skipped; 600 tests pass, 13 fail (none CORE3's), 20 expected fail, 40 skipped. tsc node: 9 errors (SVC2, QA-RT) |
 | 21:45 / 22:00 | clean (21:45); workspace clippy 22:01: no errors, warnings in `codebot-runtime` (RT) and `codebot-browser-spike` (BR) | 96 files pass, 2 fail, 11 skipped; 786 tests pass, 2 fail (MSG3's `messaging-ingress.test.ts`; CORE3's `velm-handlers.test.ts`, corrected 22:08, passes 22:39), 1 expected fail, 40 skipped. tsc node: clean |
+| 22:52 | clean, no warnings | 90 files pass, 5 fail, 11 skipped; 792 tests pass, 10 fail (MSG3, WS, QA-WT, WF2; 4 of the 5 files changed 22:40 to 22:52; see Open problems), 1 expected fail, 38 skipped |

@@ -78,6 +78,10 @@ Report any step that fails, with the time, so the logs can be matched.
 - With the app switch: `WhatsAppConnect` reads the session state, link and identity of the mirror, a few ms behind the Rust session; `session.socket()` is a marker (only its truthiness is read); `session.send` sends text only (all that `WhatsAppConnect` sends); a restart of the core ends a running link as `unavailable`.
 
 ## Open problems
+- QA-MSG (after WA2): `tests/qa_baileys_differential.rs` replays `tests/qa_fixtures/qa-vectors.json` (recorded from Baileys
+  and the TS app layer by `tests/qa_fixtures/record-qa-vectors.ts`); 12 of 12 pass. One difference was fixed in
+  `src/binary/jid.rs`: the device and agent of a JID are now read like JavaScript `Number()` / `parseInt()` (exponents,
+  `0x`, sign). Device and domain type stay `u32`, so TS values outside it are not modelled. See `status/qa-messaging.md`.
 - Live interop is unverified (see Spec vectors and the checklist). The risky parts are what the mock cannot judge: the server's answers to usync, key fetch and group queries, and the media hosts.
 - Baileys sends nothing to a phone-number contact that has no LID (the key fetch only asks by LID). The port does the same.
 - A post to the own chat (the welcome, notes to self) keeps the phone number as address (as the TS session) and asks the own number's devices twice in one usync query (sender and destination, as Baileys). The mock answers both, so the stanza carries two `to` nodes for the phone; what the real server answers is unchecked (real phone test steps 1 and 3).
