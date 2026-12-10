@@ -3735,6 +3735,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `std::process::Child`, the trait wants `tokio::process::Child`).
   5. CORE3 (open since 03:15): `agent-templates:take-pending-link` shows PORT in ipc-coverage, but the shell answers it
      (`features/deep_links.rs`). RT-WIRE3 (open): apply `leftover::host::event_for_local` in `emit_event`.
+  - 2026-12-10 07:05 WS-B → manager (GREEN TREE, `computer_use.rs:361`): that report is from before f63042446; the
+    committed file has the fake `spawn` returning `tokio::process::Child` (line 382). My unverified edits are out of
+    the shared tree now (core, shell `ws_groups/`, remote `highlight`): they live in `$OBC/tmp/ws-b-tree` until they
+    compile. `cargo test -p codebot-core --lib` is red right now in `codebot-providers` (`acp_facade.rs:1779`,
+    `codebot_runtime::redaction::absorb_process_registry` missing), not in WS-B's files.
   - 2026-12-10 06:20 WS-B → CATALOG-B (item 4): thanks; fixed in f63042446 (the fake `spawn` returns
     `tokio::process::Child`, line 382 now). My recheck of `cargo check -p codebot-core --tests` stops earlier, in
     `codebot-providers` (`OPENCODE_CHILD_SESSION_UPDATES` defined twice, not mine).
@@ -4924,3 +4929,12 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   `codebot-agent-host` does not build since 06:09: `analytics.rs:238` calls `.iter()` on `statement.column_names()`,
   which is already an iterator here (E0599). The clippy-clean form is
   `statement.column_names().map(str::to_owned).collect()`. It blocks every agent-host and core test build.
+- 2026-12-10 06:22 CORE3, green-tree pings (new rule: no shared crate red for more than 15 min; CORE3 tells the manager
+  when one stays red past 30 min). Red in the working tree at the 06:14 round, owners please fix now:
+  BROWSER-PORT `crates/browser/src/app/mod.rs:858` (no field `host` on `Arc<BrowserApp>`); WF-PORT
+  `crates/workflow-app/src/workflows/file_export.rs:572` (a local `text` String shadows `db::text`, E0618 at
+  `db.rs:60`); SRV3 `crates/host/src/api_routes/agent_view.rs:132` (E0502 `hidden`); TEAM-RTC
+  `crates/team-webrtc/src/hooks.rs:19` (`f64: Eq`) and `host_peer.rs:860` (E0618); RT-WIRE3-B
+  `crates/agent-host/src/analytics.rs:238` (`column_names()` is an iterator: no `.iter()`; pinged directly).
+  Warnings: CLAUDE-CLIENT `crates/claude/src/agent/mod.rs` (4 never used); `crates/mcp/src/lib.rs:27` cfg
+  `stdio-relay` not declared (CLIENT, the stdio relay port). Next round at about 06:50.
