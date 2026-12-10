@@ -285,22 +285,22 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 748 |
+| TAURI | 873 |
 | TAURI-FLAG | 0 |
-| PORT | 224 |
+| PORT | 99 |
 | SHELL-FEAT | 31 |
 
-Coverage: 748 of 972 channels in scope (77.0%) are TAURI. With TAURI-FLAG: 748 (77.0%).
+Coverage: 873 of 972 channels in scope (89.8%) are TAURI. With TAURI-FLAG: 873 (89.8%).
 
-Local server only: 75 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 53 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 105 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 39 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
 | Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Local only (RP-013) | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 31 | 0 | 9 | 5 |  | done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
+| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 32 | 0 | 8 | 5 |  | done: `app:open-url`, chat windows, `app:get-approval-automation` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
 | `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 0 | 0 | 2 | 0 |  | zip of the data folder and the logs |
-| `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 0 | 0 | 27 | 0 |  | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
+| `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 27 | 0 | 0 | 0 |  | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
 | `providerRuntimes` | CLIENT | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 7 | 0 | 0 | 0 |  | `provider-runtime-manager.ts` (provider CLI downloads) |
 | `voice` | VOICE | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 34 | 0 | 0 | 0 |  | speech models, transcription, live voice |
 | `dynamicIsland` | ISLAND-DOCK | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 15 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
@@ -309,26 +309,26 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 | `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 0 | 0 | 2 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
 | `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 0 | 0 | 7 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
 | `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | all | 1 | 0 | 0 | 0 |  | Apple Events permission request |
-| `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 0 | 0 | 2 | 0 |  | `background-processes.ts` |
+| `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 2 | 0 | 0 | 0 | 2 | `background-processes.ts` |
 | `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  | `leftover-limits/leftover-service.ts` |
-| `slashCommands` | CLIENT | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 0 | 0 | 4 | 0 |  | the claude host lists Claude's commands and sessions |
-| `skills` | CATALOG | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 0 | 0 | 15 | 0 |  | the marketplace calls (`skill-marketplace-service.ts`) are TS |
+| `slashCommands` | CLIENT | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 4 | 0 | 0 | 0 |  | the claude host lists Claude's commands and sessions |
+| `skills` | CATALOG | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 15 | 0 | 0 | 0 |  | the marketplace calls (`skill-marketplace-service.ts`) are TS |
 | `customProviders` | CLIENT | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 4 | 0 | 0 | 0 |  | `custom-provider-store.ts` |
-| `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 5 | 0 |  | scan and model lists are Rust; the settings store is TS |
+| `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 2 | 0 | 3 | 0 |  | scan and model lists are Rust; the settings store is TS |
 | `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 |  | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
 | `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 0 | 0 | 6 | 0 |  | `acp-registry.ts` (search, install) |
 | `customAgents` | CATALOG | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 5 | 0 | 0 | 0 |  |  |
 | `providerAdmin` | CLIENT | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 45 | 0 | 0 | 0 |  | code login, credentials and provider instances are TS |
 | `messaging` | MSG3 | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 65 | 0 | 0 | 0 |  | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
-| `hostAdmin` | HOSTADMIN | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 56 | 0 | 0 | 0 |  | about 20 host preference stores are TS |
+| `hostAdmin` | HOSTADMIN | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 56 | 0 | 0 | 0 |  | host preference stores, picker and machine alert monitor are Rust (`crates/host-admin`) |
 | `cloudSync` | AUTH | 4 | 1 | 0 | `main/ipc/cloud-sync-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  | `cloud-sync-service.ts` |
 | `livePages` | AUTH | 6 | 1 | 0 | `main/ipc/live-pages-handlers.ts` | shell (page windows) + core | none | 7 | 0 | 0 | 0 |  | `live-pages/*` |
 | `livePageShares` | AUTH | 5 | 0 | 0 | `main/ipc/live-page-shares-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  |  |
-| `githubConnector` | CONN | 14 | 1 | 7 | `main/ipc/github-connector-handlers.ts` | services (`connectors.*`) | parts | 15 | 0 | 0 | 0 |  | the connector store is Rust; the OAuth device flow is TS |
-| `bitwardenConnector` | CONN | 6 | 1 | 3 | `main/ipc/bitwarden-connector-handlers.ts` | services (`bw.*`) | most | 7 | 0 | 0 | 0 |  |  |
-| `passwordManagers` | CONN | 10 | 1 | 5 | `main/ipc/password-managers-handlers.ts` | catalog (`password.*`) | most | 11 | 0 | 0 | 0 |  | `password-managers-service.ts` composes them |
-| `vault` | CONN | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | services (`secretStorage.*`) + catalog | parts | 17 | 0 | 0 | 0 |  | the cipher is Rust; `vault-service.ts` and the CSV import are TS |
-| `onePasswordConnector` | CONN | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | catalog (`password.op*`) | parts | 12 | 0 | 0 | 0 |  | `onepassword-connector-service.ts` |
+| `githubConnector` | CONN | 14 | 1 | 7 | `main/ipc/github-connector-handlers.ts` | connectors (`crates/connectors`) | all | 15 | 0 | 0 | 0 |  | the device flow, the store, the GitHub MCP proxy and the remote branches are Rust |
+| `bitwardenConnector` | CONN | 6 | 1 | 3 | `main/ipc/bitwarden-connector-handlers.ts` | connectors (`crates/connectors`) + services (`bw_host`) | all | 7 | 0 | 0 | 0 |  |  |
+| `passwordManagers` | CONN | 10 | 1 | 5 | `main/ipc/password-managers-handlers.ts` | connectors (`crates/connectors`) | all | 11 | 0 | 0 | 0 |  | Proton Pass driver and the remote branches are Rust |
+| `vault` | CONN | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | connectors (`crates/connectors`) | all | 17 | 0 | 0 | 0 |  | the Vault service, the CSV import and the remote branches (vault v1 to v4) are Rust |
+| `onePasswordConnector` | CONN | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | connectors (`crates/connectors`) | all | 12 | 0 | 0 | 0 |  | the 1Password service and the remote branches are Rust |
 | `routineFeed` | WF-PORT | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 3 | 0 | 0 | 0 |  | `routine-feed-server.ts` |
 | `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 |  | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
 | `marketplaceAgents` | CATALOG | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 7 | 0 | 0 | 0 |  | `agent-marketplace-service.ts` (HTTP) is TS |
@@ -337,27 +337,27 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 12 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 0 | 0 | 0 | 6 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 1 | 0 | 91 | 0 |  | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 57 | 0 | 35 | 0 | 56 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
-| `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 | 8 (8) |  |
+| `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
 | `channelMemories` | REV-BD | 5 | 0 | 5 | `main/ipc/channel-memory-handlers.ts` | db (`memory.*`) | parts | 5 | 0 | 0 | 0 |  |  |
 | `channelFolders` | WS | 5 | 0 | 4 | `main/ipc/channel-folder-handlers.ts` | workspace + db | all | 5 | 0 | 0 | 0 |  |  |
-| `channelRoutines` | REV-BD | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 6 | 0 | 0 | 0 | 6 (6) |  |
-| `workflows` | WF-PORT | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 24 | 0 | 8 | 0 | 24 (24) | GitHub export and the workflow folders are TS |
+| `channelRoutines` | REV-BD | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 6 | 0 | 0 | 0 |  |  |
+| `workflows` | WF-PORT | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 31 | 0 | 1 | 0 | 31 (24) | GitHub export and the workflow folders are TS |
 | `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 |  | `backend/crm` |
 | `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 27 | 0 | 0 | 0 |  |  |
 | `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 5 | 0 | 0 | 0 |  | `backend/routine-results` |
-| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 0 | 0 | 14 | 0 |  | file previews and the remote attachment cache are TS |
+| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 9 | 0 | 5 | 0 |  | file previews and the remote attachment cache are TS |
 | `agentFolders` | WS | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | all | 8 | 0 | 0 | 0 |  | the core reads the agent folders from `codebot.db` (`app_config.rs`) |
 | `agentInstructions` | PREFS | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 3 | 0 | 0 | 0 |  |  |
-| `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 0 | 0 | 2 | 0 |  |  |
+| `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 1 | 0 | 1 | 0 |  |  |
 | `browser` | REV-BD | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 37 | 0 | 0 | 0 |  | Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process |
 | `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |  |
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 34 | 0 | 1 | 1 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
-| `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 | 22 |  |
+| `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 | 1 |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
-| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 2 | 0 | 10 | 0 |  | `storage-usage.ts` and the machine alerts are TS |
+| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 3 | 0 | 9 | 0 |  | done: machine readings (shell), `storage:get-disk` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 |  | SHELL-FEAT: deep links |
@@ -393,7 +393,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:save-setup` | request | `app.saveSetup` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
 | `app:setup-state` | event | `app.setupState` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
 | `app:report-renderer-timing` | request | `app.reportRendererTiming` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
-| `app:get-approval-automation` | request | `app.getApprovalAutomation` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-approval-automation` | request | `app.getApprovalAutomation` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:approval-automation` | event | `app.approvalAutomation` |  | `main/index.ts` | core event | TAURI |
 | `app:get-busy-message-mode` | request | `app.getBusyMessageModePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-agent-defaults` | request | `app.getAgentDefaults` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
@@ -435,33 +435,33 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:quit-shortcut-hint` | event | `app.quitShortcutHint` |  | `main/main-window.ts` | shell event | SHELL-FEAT (shortcuts) |
 | `maintenance:export-data` | request | `maintenance.exportData` |  | `main/ipc/app-handlers.ts` | - (target: core (export) + shell (save dialog)) | PORT |
 | `maintenance:export-diagnostics` | request | `maintenance.exportDiagnostics` |  | `main/ipc/app-handlers.ts` | - (target: core (export) + shell (save dialog)) | PORT |
-| `app:set-provider-on` | request | `providers.setProviderOn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:connect-provider` | request | `providers.connectProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:connect-provider-mainland-china` | request | `providers.connectProviderInMainlandChina` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:cancel-provider-sign-in` | request | `providers.cancelProviderSignIn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:refresh-agent-providers` | request | `providers.refreshAgentProviders` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:restart-provider` | request | `providers.restartProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:cancel-provider-restart` | request | `providers.cancelProviderRestart` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:choose-installed-cli` | request | `providers.chooseInstalledCli` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:update-provider-cli` | request | `providers.updateProviderCli` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:set-provider-api-key` | request | `providers.setProviderApiKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:clear-provider-api-key` | request | `providers.clearProviderApiKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:get-provider-api-key-state` | request | `providers.getProviderApiKeyState` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:start-provider-code-login` | request | `providers.startProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:cancel-provider-code-login` | request | `providers.cancelProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:connect-provider-account` | request | `providers.connectProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:connect-provider-account-key` | request | `providers.connectProviderAccountKey` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:cancel-provider-account-sign-in` | request | `providers.cancelProviderAccountSignIn` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:rename-provider-account` | request | `providers.renameProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:remove-provider-account` | request | `providers.removeProviderAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:set-provider-account-pool` | request | `providers.setProviderAccountPool` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:set-live-voice-account` | request | `providers.setLiveVoiceAccount` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:sign-out-provider` | request | `providers.signOutProvider` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:provider-usage-resets` | request | `providers.providerUsageResets` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:reset-provider-usage` | request | `providers.resetProviderUsage` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:get-opencode-server` | request | `providers.getOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:set-opencode-server` | request | `providers.setOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `app:check-opencode-server` | request | `providers.checkOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
+| `app:set-provider-on` | request | `providers.setProviderOn` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:connect-provider` | request | `providers.connectProvider` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:connect-provider-mainland-china` | request | `providers.connectProviderInMainlandChina` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:cancel-provider-sign-in` | request | `providers.cancelProviderSignIn` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:refresh-agent-providers` | request | `providers.refreshAgentProviders` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:restart-provider` | request | `providers.restartProvider` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:cancel-provider-restart` | request | `providers.cancelProviderRestart` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:choose-installed-cli` | request | `providers.chooseInstalledCli` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:update-provider-cli` | request | `providers.updateProviderCli` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:set-provider-api-key` | request | `providers.setProviderApiKey` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:clear-provider-api-key` | request | `providers.clearProviderApiKey` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:get-provider-api-key-state` | request | `providers.getProviderApiKeyState` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:start-provider-code-login` | request | `providers.startProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:cancel-provider-code-login` | request | `providers.cancelProviderCodeLogin` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:connect-provider-account` | request | `providers.connectProviderAccount` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:connect-provider-account-key` | request | `providers.connectProviderAccountKey` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:cancel-provider-account-sign-in` | request | `providers.cancelProviderAccountSignIn` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:rename-provider-account` | request | `providers.renameProviderAccount` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:remove-provider-account` | request | `providers.removeProviderAccount` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:set-provider-account-pool` | request | `providers.setProviderAccountPool` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:set-live-voice-account` | request | `providers.setLiveVoiceAccount` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:sign-out-provider` | request | `providers.signOutProvider` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:provider-usage-resets` | request | `providers.providerUsageResets` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:reset-provider-usage` | request | `providers.resetProviderUsage` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:get-opencode-server` | request | `providers.getOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:set-opencode-server` | request | `providers.setOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
+| `app:check-opencode-server` | request | `providers.checkOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | core `channels/providers.rs` | TAURI |
 | `provider-runtimes:get-status` | request | `providerRuntimes.getStatus` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
 | `provider-runtimes:download` | request | `providerRuntimes.download` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
 | `provider-runtimes:cancel` | request | `providerRuntimes.cancel` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
@@ -548,40 +548,40 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
 | `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | - (target: remote + os) | PORT |
 | `mac-automation:request` | request | `macAutomation.request` |  | `main/ipc/mac-automation-handlers.ts` | core `channels/mac_automation.rs` | TAURI |
-| `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | - (target: runtime) | PORT |
-| `background-processes:stop` | request | `backgroundProcesses.stop` | yes | `main/ipc/background-process-handlers.ts` | - (target: runtime) | PORT |
+| `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
+| `background-processes:stop` | request | `backgroundProcesses.stop` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
 | `leftover:overview` | request | `leftover.overview` | yes | `main/ipc/leftover-handlers.ts` | core `channels/leftover.rs` | TAURI |
 | `leftover:save-settings` | request | `leftover.saveSettings` | yes | `main/ipc/leftover-handlers.ts` | core `channels/leftover.rs` | TAURI |
 | `leftover:add-job` | request | `leftover.addJob` | yes | `main/ipc/leftover-handlers.ts` | core `channels/leftover.rs` | TAURI |
 | `leftover:remove-job` | request | `leftover.removeJob` | yes | `main/ipc/leftover-handlers.ts` | core `channels/leftover.rs` | TAURI |
 | `leftover:start-job` | request | `leftover.startJob` | yes | `main/ipc/leftover-handlers.ts` | core `channels/leftover.rs` | TAURI |
-| `slash-commands:list` | request | `slashCommands.list` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
-| `slash-commands:list-sessions` | request | `slashCommands.listSessions` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
-| `slash-commands:resume-session` | request | `slashCommands.resumeSession` | yes | `main/ipc/slash-command-handlers.ts` | - (target: claude + providers) | PORT |
-| `slash-commands:changed` | event | `slashCommands.changed` |  | `main/renderer-forwarders.ts` | - (target: claude + providers) | PORT |
-| `skills:local-list` | request | `skills.localList` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:local-get` | request | `skills.localGet` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:local-create` | request | `skills.localCreate` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:local-revise` | request | `skills.localRevise` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:local-install` | request | `skills.localInstall` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:list` | request | `skills.list` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:get` | request | `skills.get` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:get-by-slug` | request | `skills.getBySlug` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:list-mine` | request | `skills.listMine` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:choose-package` | request | `skills.choosePackage` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:submit` | request | `skills.submit` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:list-installed` | request | `skills.listInstalled` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:install` | request | `skills.install` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:uninstall` | request | `skills.uninstall` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `skills:set-enabled` | request | `skills.setEnabled` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
+| `slash-commands:list` | request | `slashCommands.list` | yes | `main/ipc/slash-command-handlers.ts` | core `channels/slash_commands.rs` | TAURI |
+| `slash-commands:list-sessions` | request | `slashCommands.listSessions` | yes | `main/ipc/slash-command-handlers.ts` | core `channels/slash_commands.rs` | TAURI |
+| `slash-commands:resume-session` | request | `slashCommands.resumeSession` | yes | `main/ipc/slash-command-handlers.ts` | core `channels/slash_commands.rs` | TAURI |
+| `slash-commands:changed` | event | `slashCommands.changed` |  | `main/renderer-forwarders.ts` | core event | TAURI |
+| `skills:local-list` | request | `skills.localList` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:local-get` | request | `skills.localGet` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:local-create` | request | `skills.localCreate` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:local-revise` | request | `skills.localRevise` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:local-install` | request | `skills.localInstall` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:list` | request | `skills.list` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:get` | request | `skills.get` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:get-by-slug` | request | `skills.getBySlug` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:list-mine` | request | `skills.listMine` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:choose-package` | request | `skills.choosePackage` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:submit` | request | `skills.submit` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:list-installed` | request | `skills.listInstalled` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:install` | request | `skills.install` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:uninstall` | request | `skills.uninstall` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
+| `skills:set-enabled` | request | `skills.setEnabled` |  | `main/ipc/skill-handlers.ts` | core `channels/skills.rs` | TAURI |
 | `custom-providers:list` | request | `customProviders.list` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
 | `custom-providers:save` | request | `customProviders.save` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
 | `custom-providers:delete` | request | `customProviders.delete` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
 | `custom-providers:update` | request | `customProviders.update` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
 | `provider-detection:scan-model-servers` | request | `providerDetection.scanModelServers` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
 | `provider-detection:discover-models` | request | `providerDetection.discoverModels` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `provider-detection:get-settings` | request | `providerDetection.getSettings` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
-| `provider-detection:set-settings` | request | `providerDetection.setSettings` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
+| `provider-detection:get-settings` | request | `providerDetection.getSettings` | yes | `main/ipc/provider-detection-handlers.ts` | core `channels/provider_detection.rs` | TAURI |
+| `provider-detection:set-settings` | request | `providerDetection.setSettings` | yes | `main/ipc/provider-detection-handlers.ts` | core `channels/provider_detection.rs` | TAURI |
 | `provider-detection:scan-agents` | request | `providerDetection.scanAgents` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
 | `local-model-servers:list` | request | `localModelServers.list` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
 | `local-model-servers:refresh` | request | `localModelServers.refresh` |  | `main/ipc/local-model-servers-handlers.ts` | - (target: services (`models.*`)) | PORT |
@@ -917,13 +917,13 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `notifications:open-settings` | request | `notifications.openSettings` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | SHELL-FEAT (notifications) |
 | `notifications:opened-event` | event | `notifications.opened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
 | `notifications:workflow-opened-event` | event | `notifications.workflowOpened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
-| `agent:get-status` | request | `agent.getStatus` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:get-runtime-snapshot` | request | `agent.getRuntimeSnapshot` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-status` | request | `agent.getStatus` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:get-runtime-snapshot` | request | `agent.getRuntimeSnapshot` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-analytics` | request | `agent.getAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `host:get-analytics` | request | `agent.getHostAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:get-usage` | request | `agent.getUsage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list` | request | `agent.listAgents` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list` | request | `agent.listAgents` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:session-settings:read` | request | `agent.readAgentSessionSettings` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:session-settings:set` | request | `agent.setAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:session-settings:reset` | request | `agent.resetAgentSessionSetting` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
@@ -938,15 +938,15 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:channels:delete-history` | request | `agent.deleteChannelHistory` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:compact-context` | request | `agent.compactChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:compact-availability` | request | `agent.channelCompactAvailability` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:get-sidebar-layout` | request | `agent.getSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:mutate-sidebar-layout` | request | `agent.mutateSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:sidebar-pins:get` | request | `agent.getSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:sidebar-pins:set` | request | `agent.setSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:sidebar-pins:seed` | request | `agent.seedSidebarPins` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:hidden:list` | request | `agent.listHiddenAgents` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:hidden:set` | request | `agent.setAgentHidden` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:notification-levels:list` | request | `agent.listAgentNotificationLevels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:notification-levels:set` | request | `agent.setAgentNotificationLevel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-sidebar-layout` | request | `agent.getSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:mutate-sidebar-layout` | request | `agent.mutateSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:sidebar-pins:get` | request | `agent.getSidebarPins` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:sidebar-pins:set` | request | `agent.setSidebarPins` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:sidebar-pins:seed` | request | `agent.seedSidebarPins` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:hidden:list` | request | `agent.listHiddenAgents` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:hidden:set` | request | `agent.setAgentHidden` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:notification-levels:list` | request | `agent.listAgentNotificationLevels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:notification-levels:set` | request | `agent.setAgentNotificationLevel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:generate-profile` | request | `agent.generateProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:save-profile` | request | `agent.saveProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:ask-side-question` | request | `agent.askSideQuestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
@@ -954,60 +954,60 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:create` | request | `agent.createAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:duplicate` | request | `agent.duplicateAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:update` | request | `agent.updateAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:set-avatar` | request | `agent.setAvatar` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:set-avatar` | request | `agent.setAvatar` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:delete` | request | `agent.deleteAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:read-conversation` | request | `agent.readConversation` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:read-conversation-page` | request | `agent.readConversationPage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:search-conversation-messages` | request | `agent.searchConversationMessages` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:open-message-link` | request | `agent.openMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:paste-message-link` | request | `agent.pasteMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:cancel-message-link` | request | `agent.cancelMessageLink` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:search-conversation-files` | request | `agent.searchConversationFiles` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-conversation-reads` | request | `agent.listConversationReads` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:mark-conversation-read` | request | `agent.markConversationRead` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:mark-conversation-unread` | request | `agent.markConversationUnread` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:read-conversation` | request | `agent.readConversation` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:read-conversation-page` | request | `agent.readConversationPage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:search-conversation-messages` | request | `agent.searchConversationMessages` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:open-message-link` | request | `agent.openMessageLink` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:paste-message-link` | request | `agent.pasteMessageLink` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:cancel-message-link` | request | `agent.cancelMessageLink` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:search-conversation-files` | request | `agent.searchConversationFiles` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list-conversation-reads` | request | `agent.listConversationReads` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:mark-conversation-read` | request | `agent.markConversationRead` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:mark-conversation-unread` | request | `agent.markConversationUnread` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:send-message` | request | `agent.sendMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:set-message-reaction` | request | `agent.setMessageReaction` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:delete-conversation-message` | request | `agent.deleteConversationMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:withdraw-feedback` | request | `agent.withdrawFeedback` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-queue` | request | `agent.listQueue` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-active-queues` | request | `agent.listActiveQueues` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-waits` | request | `agent.listWaits` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:cancel-wait` | request | `agent.cancelWait` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-pinned-messages` | request | `agent.listPinnedMessages` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:set-message-pinned` | request | `agent.setMessagePinned` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:list` | request | `agent.listTasks` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:list-archived` | request | `agent.listArchivedTasks` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:read` | request | `agent.readTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:read-page` | request | `agent.readTaskPage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:read-around` | request | `agent.readTaskAround` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:start` | request | `agent.startTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:run-queued-message` | request | `agent.runQueuedMessageAsTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:branch` | request | `agent.branchTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:stop` | request | `agent.stopTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:close` | request | `agent.closeTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:reopen` | request | `agent.reopenTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:rename` | request | `agent.renameTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:delete` | request | `agent.deleteTask` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:reads` | request | `agent.listTaskReads` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:mark-read` | request | `agent.markTaskRead` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:list-queue` | request | `agent.listQueue` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list-active-queues` | request | `agent.listActiveQueues` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list-waits` | request | `agent.listWaits` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:cancel-wait` | request | `agent.cancelWait` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list-pinned-messages` | request | `agent.listPinnedMessages` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:set-message-pinned` | request | `agent.setMessagePinned` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:list` | request | `agent.listTasks` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:list-archived` | request | `agent.listArchivedTasks` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:read` | request | `agent.readTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:read-page` | request | `agent.readTaskPage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:read-around` | request | `agent.readTaskAround` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:start` | request | `agent.startTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:run-queued-message` | request | `agent.runQueuedMessageAsTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:branch` | request | `agent.branchTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:stop` | request | `agent.stopTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:close` | request | `agent.closeTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:reopen` | request | `agent.reopenTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:rename` | request | `agent.renameTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:delete` | request | `agent.deleteTask` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:reads` | request | `agent.listTaskReads` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:tasks:mark-read` | request | `agent.markTaskRead` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:acknowledge-failed-turn` | request | `agent.acknowledgeFailedTurn` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:cancel-queued-message` | request | `agent.cancelQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:cancel-queued-message` | request | `agent.cancelQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:steer-queued-message` | request | `agent.steerQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:edit-queued-message` | request | `agent.editQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:update-queued-message` | request | `agent.updateQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:reorder-queue` | request | `agent.reorderQueue` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:edit-queued-message` | request | `agent.editQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:update-queued-message` | request | `agent.updateQueuedMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:reorder-queue` | request | `agent.reorderQueue` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:interrupt` | request | `agent.interrupt` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:clear-context` | request | `agent.clearContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:delete-history` | request | `agent.deleteHistory` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:compact-context` | request | `agent.compactContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:tasks:compact-context` | request | `agent.compactTaskContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:respond-to-prompt` | request | `agent.respondToPrompt` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:respond-to-approval` | request | `agent.respondToApproval` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:read-pending-approval` | request | `agent.readPendingApproval` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:list-pending-prompts` | request | `agent.listPendingPrompts` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:respond-to-browser-secret` | request | `agent.respondToBrowserSecret` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:respond-to-browser-takeover` | request | `agent.respondToBrowserTakeover` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:tasks:compact-context` | request | `agent.compactTaskContext` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:respond-to-prompt` | request | `agent.respondToPrompt` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:respond-to-approval` | request | `agent.respondToApproval` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:read-pending-approval` | request | `agent.readPendingApproval` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:list-pending-prompts` | request | `agent.listPendingPrompts` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:respond-to-browser-secret` | request | `agent.respondToBrowserSecret` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:respond-to-browser-takeover` | request | `agent.respondToBrowserTakeover` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:event` | event | `agent.scopedEvent` |  | `main/renderer-forwarders.ts` | core event | TAURI |
 | `agent:get-memory-selection` | request | `agentMemories.getMemorySelection` | yes | `main/ipc/memory-handlers.ts` | core `channels/agent_memories.rs` | TAURI |
 | `agent:set-memory-inclusion` | request | `agentMemories.setMemoryInclusion` | yes | `main/ipc/memory-handlers.ts` | core `channels/agent_memories.rs` | TAURI |
@@ -1018,14 +1018,14 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:clear-memories` | request | `agentMemories.clearMemories` | yes | `main/ipc/memory-handlers.ts` | core `channels/agent_memories.rs` | TAURI |
 | `shared:list-tables` | request | `sharedTables.listTables` | yes | `main/ipc/shared-table-handlers.ts` | core `channels/shared_tables.rs` | TAURI |
 | `shared:delete-table` | request | `sharedTables.deleteTable` | yes | `main/ipc/shared-table-handlers.ts` | core `channels/shared_tables.rs` | TAURI |
-| `agent:list-routines` | request | `agentRoutines.listRoutines` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:create-routine` | request | `agentRoutines.createRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:update-routine` | request | `agentRoutines.updateRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:delete-routine` | request | `agentRoutines.deleteRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:test-routine` | request | `agentRoutines.testRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:list-routine-runs` | request | `agentRoutines.listRoutineRuns` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:automation-run-command` | request | `agentRoutines.automationRunCommand` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:routine-calendar` | request | `agentRoutines.routineCalendar` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` (local server only; RP-013) | TAURI |
+| `agent:list-routines` | request | `agentRoutines.listRoutines` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:create-routine` | request | `agentRoutines.createRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:update-routine` | request | `agentRoutines.updateRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:delete-routine` | request | `agentRoutines.deleteRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:test-routine` | request | `agentRoutines.testRoutine` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:list-routine-runs` | request | `agentRoutines.listRoutineRuns` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:automation-run-command` | request | `agentRoutines.automationRunCommand` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
+| `agent:routine-calendar` | request | `agentRoutines.routineCalendar` | yes | `main/ipc/routine-handlers.ts` | core `channels/agent_routines.rs` | TAURI |
 | `agent:channel-memories:list` | request | `channelMemories.listChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | core `channels/channel_memories.rs` | TAURI |
 | `agent:channel-memories:create` | request | `channelMemories.createChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | core `channels/channel_memories.rs` | TAURI |
 | `agent:channel-memories:update` | request | `channelMemories.updateChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | core `channels/channel_memories.rs` | TAURI |
@@ -1036,12 +1036,12 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:channel-folders:add` | request | `channelFolders.addChannelFolder` | yes | `main/ipc/channel-folder-handlers.ts` | core `channels/channel_folders.rs` | TAURI |
 | `agent:channel-folders:remove` | request | `channelFolders.removeChannelFolder` | yes | `main/ipc/channel-folder-handlers.ts` | core `channels/channel_folders.rs` | TAURI |
 | `agent:channel-folders:browse` | request | `channelFolders.browseChannelFolders` | yes | `main/ipc/channel-folder-handlers.ts` | core `channels/channel_folders.rs` | TAURI |
-| `agent:channel-routines:list` | request | `channelRoutines.listChannelRoutines` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:channel-routines:create` | request | `channelRoutines.createChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:channel-routines:update` | request | `channelRoutines.updateChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:channel-routines:delete` | request | `channelRoutines.deleteChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:channel-routines:test` | request | `channelRoutines.testChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
-| `agent:channel-routines:runs` | request | `channelRoutines.listChannelRoutineRuns` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` (local server only; RP-013) | TAURI |
+| `agent:channel-routines:list` | request | `channelRoutines.listChannelRoutines` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
+| `agent:channel-routines:create` | request | `channelRoutines.createChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
+| `agent:channel-routines:update` | request | `channelRoutines.updateChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
+| `agent:channel-routines:delete` | request | `channelRoutines.deleteChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
+| `agent:channel-routines:test` | request | `channelRoutines.testChannelRoutine` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
+| `agent:channel-routines:runs` | request | `channelRoutines.listChannelRoutineRuns` | yes | `main/ipc/channel-routine-handlers.ts` | core `channels/channel_routines.rs` | TAURI |
 | `workflows:list` | request | `workflows.list` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:get` | request | `workflows.get` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:create` | request | `workflows.create` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
@@ -1053,12 +1053,12 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `workflows:versions` | request | `workflows.versions` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:version-graph` | request | `workflows.versionGraph` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:restore-version` | request | `workflows.restoreVersion` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
-| `workflows:start-run` | request | `workflows.startRun` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `workflows:run-step` | request | `workflows.runStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `workflows:stop-step` | request | `workflows.stopStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `workflows:stop-run` | request | `workflows.stopRun` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `workflows:retry-step` | request | `workflows.retryStep` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `workflows:decide` | request | `workflows.decide` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:start-run` | request | `workflows.startRun` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
+| `workflows:run-step` | request | `workflows.runStep` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
+| `workflows:stop-step` | request | `workflows.stopStep` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
+| `workflows:stop-run` | request | `workflows.stopRun` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
+| `workflows:retry-step` | request | `workflows.retryStep` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
+| `workflows:decide` | request | `workflows.decide` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
 | `workflows:runs` | request | `workflows.runs` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:run` | request | `workflows.run` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:step-settings` | request | `workflows.stepSettings` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
@@ -1066,7 +1066,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `workflows:github-catalog` | request | `workflows.githubCatalog` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:github-options` | request | `workflows.githubOptions` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:github-history` | request | `workflows.githubHistory` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
-| `workflows:github-run-last-event` | request | `workflows.githubRunLastEvent` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:github-run-last-event` | request | `workflows.githubRunLastEvent` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only) | TAURI |
 | `workflows:keep-picture` | request | `workflows.keepPicture` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:media-providers` | request | `workflows.mediaProviders` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
 | `workflows:media-credits` | request | `workflows.mediaCredits` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` (local server only; RP-013) | TAURI |
@@ -1116,20 +1116,20 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `routine-results:set-destination` | request | `routineResults.setDestination` | yes | `main/ipc/routine-result-handlers.ts` | core `channels/routine_results.rs` | TAURI |
 | `routine-results:deliveries` | request | `routineResults.deliveries` |  | `main/ipc/routine-result-handlers.ts` | core `channels/routine_results.rs` | TAURI |
 | `routine-results:resend` | request | `routineResults.resend` |  | `main/ipc/routine-result-handlers.ts` | core `channels/routine_results.rs` | TAURI |
-| `agent:import-attachment-data` | request | `agentAttachments.importAttachmentData` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:choose-attachments` | request | `agentAttachments.chooseAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:discard-draft-attachment` | request | `agentAttachments.discardDraftAttachment` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:import-attachment-data` | request | `agentAttachments.importAttachmentData` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:choose-attachments` | request | `agentAttachments.chooseAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:discard-draft-attachment` | request | `agentAttachments.discardDraftAttachment` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:download-attachments` | request | `agentAttachments.downloadAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
 | `agent:open-attachment` | request | `agentAttachments.openAttachment` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:stop-attachment-download` | request | `agentAttachments.stopAttachmentDownload` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:stop-attachment-download` | request | `agentAttachments.stopAttachmentDownload` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:attachment-download` | event | `agentAttachments.attachmentDownload` |  | `main/renderer-forwarders.ts` | - (target: db (`mailbox.*`) + core) | PORT |
 | `agent:open-shared-file` | request | `agentAttachments.openSharedFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
 | `agent:open-workspace-file` | request | `agentAttachments.openWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:preview-shared-file` | request | `agentAttachments.previewSharedFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:preview-workspace-file` | request | `agentAttachments.previewWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:release-file-preview` | request | `agentAttachments.releaseFilePreview` |  | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:add-preview-page` | request | `agentAttachments.addPreviewPage` |  | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:list-workspace-directory` | request | `agentAttachments.listWorkspaceDirectory` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:preview-shared-file` | request | `agentAttachments.previewSharedFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:preview-workspace-file` | request | `agentAttachments.previewWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:release-file-preview` | request | `agentAttachments.releaseFilePreview` |  | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:add-preview-page` | request | `agentAttachments.addPreviewPage` |  | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:list-workspace-directory` | request | `agentAttachments.listWorkspaceDirectory` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:folders:list` | request | `agentFolders.listAgentFolders` | yes | `main/ipc/agent-folder-handlers.ts` | core `channels/agent_folders.rs` | TAURI |
 | `agent:folders:choose` | request | `agentFolders.chooseAgentFolder` |  | `main/ipc/agent-folder-handlers.ts` | core `channels/agent_folders.rs` | TAURI |
 | `agent:folders:add` | request | `agentFolders.addAgentFolder` | yes | `main/ipc/agent-folder-handlers.ts` | core `channels/agent_folders.rs` | TAURI |
@@ -1141,7 +1141,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:instructions:read` | request | `agentInstructions.readAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
 | `agent:instructions:save` | request | `agentInstructions.saveAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
 | `agent:instructions:reveal` | request | `agentInstructions.revealAgentInstructions` |  | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
-| `agent:import-attachments` | request | `attachmentImports.importAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: core) | PORT |
+| `agent:import-attachments` | request | `attachmentImports.importAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/attachment_imports.rs` | TAURI |
 | `agent:attachment-import-progress` | event | `attachmentImports.importProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
 | `browser:open` | request | `browser.open` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
 | `browser:activate` | request | `browser.activate` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
@@ -1225,40 +1225,40 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:admin:get-new-chat` | request | `agentAdmin.getAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-new-chat` | request | `agentAdmin.updateAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:preview-template` | request | `agentAdmin.previewAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:publish-template` | request | `agentAdmin.publishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:unpublish-template` | request | `agentAdmin.unpublishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:publish-template` | request | `agentAdmin.publishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:unpublish-template` | request | `agentAdmin.unpublishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-plan-card` | request | `agentAdmin.getAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-plan-card` | request | `agentAdmin.updateAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-builtin-memory` | request | `agentAdmin.getAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-builtin-memory` | request | `agentAdmin.updateAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-fast-mode` | request | `agentAdmin.getAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-fast-mode` | request | `agentAdmin.updateAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
-| `agent:admin:list-browser-profiles` | request | `agentAdmin.listBrowserProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:create-browser-profile` | request | `agentAdmin.createBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:edit-browser-profile` | request | `agentAdmin.updateBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:clear-browser-data` | request | `agentAdmin.clearBrowserData` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:delete-browser-profile` | request | `agentAdmin.deleteBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:get-browser-profile` | request | `agentAdmin.getAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:update-browser-profile` | request | `agentAdmin.updateAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:list-browser-profiles` | request | `agentAdmin.listBrowserProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:create-browser-profile` | request | `agentAdmin.createBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:edit-browser-profile` | request | `agentAdmin.updateBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:clear-browser-data` | request | `agentAdmin.clearBrowserData` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:delete-browser-profile` | request | `agentAdmin.deleteBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:get-browser-profile` | request | `agentAdmin.getAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-browser-profile` | request | `agentAdmin.updateAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-agent-defaults` | request | `agentAdmin.getAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-agent-defaults` | request | `agentAdmin.updateAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:set-agent-default-choice` | request | `agentAdmin.setAgentDefaultChoice` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
-| `agent:admin:list-browser-proxies` | request | `agentAdmin.listBrowserProxies` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:save-browser-proxy` | request | `agentAdmin.saveBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:delete-browser-proxy` | request | `agentAdmin.deleteBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:set-browser-profile-proxy` | request | `agentAdmin.setBrowserProfileProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:list-browser-proxies` | request | `agentAdmin.listBrowserProxies` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:save-browser-proxy` | request | `agentAdmin.saveBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:delete-browser-proxy` | request | `agentAdmin.deleteBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:set-browser-profile-proxy` | request | `agentAdmin.setBrowserProfileProxy` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-browser-computer-sharing` | request | `agentAdmin.getBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:set-browser-computer-sharing` | request | `agentAdmin.setBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
-| `agent:admin:list-browser-tab-profiles` | request | `agentAdmin.listBrowserTabProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:list-browser-tab-profiles` | request | `agentAdmin.listBrowserTabProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:get-settings` | request | `agentAdmin.getAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:update-settings` | request | `agentAdmin.updateAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
-| `agent:admin:list-skills` | request | `agentAdmin.listAgentSkills` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:install-skill` | request | `agentAdmin.installAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:uninstall-skill` | request | `agentAdmin.uninstallAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:set-skill-enabled` | request | `agentAdmin.setAgentSkillEnabled` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:read-github-skills` | request | `agentAdmin.readGithubSkills` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:add-marketplace-agent` | request | `agentAdmin.addMarketplaceAgent` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
-| `agent:admin:add-template-agent` | request | `agentAdmin.addTemplateAgent` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` (local server only) | TAURI |
+| `agent:admin:list-skills` | request | `agentAdmin.listAgentSkills` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:install-skill` | request | `agentAdmin.installAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:uninstall-skill` | request | `agentAdmin.uninstallAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:set-skill-enabled` | request | `agentAdmin.setAgentSkillEnabled` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:read-github-skills` | request | `agentAdmin.readGithubSkills` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:add-marketplace-agent` | request | `agentAdmin.addMarketplaceAgent` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:add-template-agent` | request | `agentAdmin.addTemplateAgent` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `servers:mcp:list` | request | `mcpServers.listMcpServers` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `servers:mcp:save` | request | `mcpServers.saveMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `servers:mcp:remove` | request | `mcpServers.removeMcpServer` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
@@ -1279,7 +1279,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `servers:mcp:get-access` | request | `mcpServers.getMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `servers:mcp:set-access` | request | `mcpServers.setMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `storage:get-usage` | request | `storage.getUsage` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:get-disk` | request | `storage.getDisk` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-disk` | request | `storage.getDisk` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:get-machine-metrics` | request | `storage.getMachineMetrics` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
 | `storage:get-machine-load` | request | `storage.getMachineLoad` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
 | `storage:delete-file` | request | `storage.deleteFile` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |

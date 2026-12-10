@@ -41,7 +41,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   app: {
     owner: "core (preference files, setup state) + shell (windows, links, fonts)",
     rust: "parts",
-    note: "done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database",
+    note: "done: `app:open-url`, chat windows, `app:get-approval-automation` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database",
   },
   maintenance: {
     owner: "core (export) + shell (save dialog)",
@@ -123,31 +123,31 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   hostAdmin: {
     owner: "team (`host.*`) + core (preference files)",
     rust: "parts",
-    note: "about 20 host preference stores are TS",
+    note: "host preference stores, picker and machine alert monitor are Rust (`crates/host-admin`)",
   },
   cloudSync: { owner: "core", rust: "none", note: "`cloud-sync-service.ts`" },
   livePages: { owner: "shell (page windows) + core", rust: "none", note: "`live-pages/*`" },
   livePageShares: { owner: "core", rust: "none" },
   githubConnector: {
-    owner: "services (`connectors.*`)",
-    rust: "parts",
-    note: "the connector store is Rust; the OAuth device flow is TS",
+    owner: "connectors (`crates/connectors`)",
+    rust: "all",
+    note: "the device flow, the store, the GitHub MCP proxy and the remote branches are Rust",
   },
-  bitwardenConnector: { owner: "services (`bw.*`)", rust: "most" },
+  bitwardenConnector: { owner: "connectors (`crates/connectors`) + services (`bw_host`)", rust: "all" },
   passwordManagers: {
-    owner: "catalog (`password.*`)",
-    rust: "most",
-    note: "`password-managers-service.ts` composes them",
+    owner: "connectors (`crates/connectors`)",
+    rust: "all",
+    note: "Proton Pass driver and the remote branches are Rust",
   },
   vault: {
-    owner: "services (`secretStorage.*`) + catalog",
-    rust: "parts",
-    note: "the cipher is Rust; `vault-service.ts` and the CSV import are TS",
+    owner: "connectors (`crates/connectors`)",
+    rust: "all",
+    note: "the Vault service, the CSV import and the remote branches (vault v1 to v4) are Rust",
   },
   onePasswordConnector: {
-    owner: "catalog (`password.op*`)",
-    rust: "parts",
-    note: "`onepassword-connector-service.ts`",
+    owner: "connectors (`crates/connectors`)",
+    rust: "all",
+    note: "the 1Password service and the remote branches are Rust",
   },
   routineFeed: { owner: "workflows", rust: "none", note: "`routine-feed-server.ts`" },
   localServers: {
@@ -213,7 +213,11 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
     rust: "parts",
     note: "`mcp-probe.ts` and `mcp-access-store.ts` are TS",
   },
-  storage: { owner: "os (machine) + core", rust: "parts", note: "`storage-usage.ts` and the machine alerts are TS" },
+  storage: {
+    owner: "os (machine) + core",
+    rust: "parts",
+    note: "done: machine readings (shell), `storage:get-disk` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS",
+  },
   agentImport: { owner: "core", rust: "none", note: "`agent-import-service.ts`, Hermes import" },
   instanceTransfer: { owner: "core", rust: "none", note: "`instance-transfer-service.ts`" },
   plugins: { owner: "shell (deep links)", rust: "-", shellFeature: "deep links" },
@@ -369,14 +373,41 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
     const close = block.indexOf("]", open);
     return [...block.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
   };
-  // `remote`: a list, or a path to a list of the core (`crate::prefs::remote::AGENT_ADMIN`).
-  const remoteOf = (block: string): string[] => {
-    if (/\bremote:\s*&\[/.test(block)) return strings(block, "remote");
-    const path = /\bremote:\s*crate::([a-z_:]+)::([A-Z_]+)/.exec(block);
-    if (!path) throw new Error(`a GROUP of ${folder} has a \`remote\` that is neither a list nor a \`crate::\` path`);
-    const module = `crates/core/src/${(path[1] ?? "").replaceAll("::", "/")}`;
-    const file = existsSync(join(ROOT, `${module}.rs`)) ? `${module}.rs` : `${module}/mod.rs`;
-    return stringsOfConst(file, path[2] ?? "");
+  // A list of a GROUP field: `&[...]`, or a constant: of the module (`REQUESTS`), of the core
+  // (`crate::prefs::remote::AGENT_ADMIN`, `super::x::LIST`) or of a crate that the module imports (`skills::METHODS`
+  // after `use codebot_app_catalog::skills::{self, ..}`).
+  const listOf = (file: string, text: string, block: string, field: string): string[] => {
+    if (new RegExp(`\\b${field}:\\s*&\\[`).test(block)) return strings(block, field);
+    const path = new RegExp(`\\b${field}:\\s*((?:[a-z_][a-z0-9_]*::)*)([A-Z_][A-Z0-9_]*)\\b`).exec(block);
+    if (!path) throw new Error(`the ${field} of the GROUP of ${folder}/${file} is neither a list nor a constant`);
+    const segments = (path[1] ?? "").split("::").filter(Boolean);
+    return stringsOfConst(moduleFile(file, text, segments), path[2] ?? "");
+  };
+  // The file of a module path of `crates/core/src/channels/<file>`.
+  const moduleFile = (file: string, text: string, segments: string[]): string => {
+    const [first, ...rest] = segments;
+    if (first === undefined) return `${folder}/${file}`;
+    if (first === "crate") return rustFile("crates/core/src", rest);
+    if (first === "super") return rustFile(folder, rest);
+    // `use a::b::{self, ..};`, `use a::b::{.., first, ..};` or `use a::b::first;`
+    const imported = [
+      ...text.matchAll(/\buse\s+([a-z_][a-z0-9_:]*?)::(?:\{([^}]*)\}|([a-z_][a-z0-9_]*))\s*;/g),
+    ].flatMap((use) => {
+      const base = use[1] ?? "";
+      const names = use[2] !== undefined ? use[2].split(",").map((name) => name.trim()) : [use[3] ?? ""];
+      if (base.endsWith(`::${first}`) && names.includes("self")) return [base];
+      return names.includes(first) ? [`${base}::${first}`] : [];
+    })[0];
+    if (!imported) throw new Error(`${folder}/${file}: \`${first}\` is not a module that the file imports`);
+    const [krate, ...inner] = imported.split("::");
+    if (krate === "crate") return rustFile("crates/core/src", [...inner, ...rest]);
+    const crateFolder = `crates/${(krate ?? "").replace(/^codebot_/, "").replaceAll("_", "-")}/src`;
+    return rustFile(crateFolder, [...inner, ...rest]);
+  };
+  const rustFile = (root: string, segments: string[]): string => {
+    if (segments.length === 0) return `${root}/lib.rs`;
+    const module = `${root}/${segments.join("/")}`;
+    return existsSync(join(ROOT, `${module}.rs`)) ? `${module}.rs` : `${module}/mod.rs`;
   };
   return readdirSync(join(ROOT, folder))
     .filter((file) => file.endsWith(".rs") && file !== "mod.rs" && file !== "tests.rs")
@@ -392,9 +423,9 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
       return {
         file,
         name,
-        requests: strings(block, "requests"),
-        events: strings(block, "events"),
-        remote: remoteOf(block),
+        requests: listOf(file, text, block, "requests"),
+        events: listOf(file, text, block, "events"),
+        remote: listOf(file, text, block, "remote"),
       };
     });
 }
@@ -506,7 +537,7 @@ const groupModules = channelGroups();
 for (const group of groupModules) {
   for (const channel of group.requests) {
     const endpoint = endpoints.find((candidate) => candidate.channel === channel);
-    if (!endpoint || endpoint.kind !== "request" || endpoint.group !== group.name)
+    if (endpoint?.kind !== "request" || endpoint.group !== group.name)
       throw new Error(`${channel} of channels/${group.file} is not a request of IPC_ENDPOINTS.${group.name}`);
     tauriRequests.set(channel, `core \`channels/${group.file}\``);
   }
@@ -554,7 +585,7 @@ function shellFeature(endpoint: Endpoint): string | undefined {
   return SHELL_FEATURE_CHANNELS[endpoint.channel] ?? GROUPS[endpoint.group]?.shellFeature;
 }
 
-function statusOf(endpoint: Endpoint, tauri: string | null): Status {
+function statusOf(endpoint: Endpoint, tauri: string | null): Exclude<Status, "TAURI-FLAG"> {
   if (!GROUPS[endpoint.group]) throw new Error(`group ${endpoint.group} has no plan in ipc-coverage.ts`);
   if (!WORKERS[endpoint.group]) throw new Error(`group ${endpoint.group} has no owner (WORKERS) in ipc-coverage.ts`);
   if (shellFeature(endpoint)) return "SHELL-FEAT";
