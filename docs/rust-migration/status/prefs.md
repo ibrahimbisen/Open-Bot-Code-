@@ -65,8 +65,11 @@ New since 04:40 (manager's second job):
 - RP-013 (c) pilot: `prefs/agent_remote.rs`, 9 of the 66 rows, parity-tested (above). Hook for RT-WIRE3 posted in
   integration-health (06:10). Left: 55 `agent:*` rows and the 2 `background-processes:*` rows.
 
-Results 06:05: `cargo test -p codebot-core --lib prefs::` 38 passed, 1 failed (the new codec check, fixed by the
-legacy-route skip, see the latest run in the commit); vitest `agent-remote-parity` passes. NOT verified: clippy.
+Results 06:05: `cargo test -p codebot-core --lib prefs::` 38 passed, 1 failed (the new codec check: the old
+`/v1/sidebar-layout` routes have no codec in `wire-schemas.json`; now skipped). The rerun after that fix is NOT done:
+blocked by other streams (agent-host `channels/renderer.rs` E0271/E0382, then the `crates/team-webrtc` manifest).
+The replay itself (`the_remote_branches_do_what_the_typescript_handlers_do`) passed. vitest `agent-remote-parity`
+passes in check mode after the commit. NOT verified: clippy.
 
 ## Earlier handoff (2026-12-10 04:40)
 Done:
