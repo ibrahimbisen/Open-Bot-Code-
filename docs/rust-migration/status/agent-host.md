@@ -322,7 +322,8 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
 - Done earlier: `attention.rs`, `background_processes.rs`, `workspace_files.rs` (+ `workspace_files/node_path.rs`, 3
   forwards in `service.rs`, `tests/workspace_files.rs`, fixture from `tools/record-workspace-files.ts`);
   `service_parts.rs` uses `codebot_runtime::redaction::process_redactor`. `cargo check -p codebot-agent-host
-  --all-targets` passes (04:21). The workspace_files and attention_host replays were not re-run this session.
+  --all-targets` passes (04:21). The workspace_files and attention_host replays were not re-run: at 06:00
+  `codebot-providers` did not compile (E0428, `OPENCODE_CHILD_SESSION_UPDATES` twice in `acp_subagents.rs:23`).
 - `crates/mcp` (codebot-mcp, must never depend on agent-host), default build: `Failure` (its `detail` is boxed),
   `js`, `texts`, `redaction`, `shapes`, `fetch` (now blocks the fetch standard's bad ports, as undici), `schema`,
   `sse`, `client`, `stdio`, `http`, `net`, `probe` (`mcp-probe.ts`; not yet: the modern-client retry on HTTP 400,
@@ -340,8 +341,8 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   - `crates/mcp/tools/record-store.ts` -> `crates/agent-host/tests/fixtures/mcp-store.json` (42 steps + the 100 limit);
     `crates/mcp/tools/record-gateway.ts` -> `crates/agent-host/tests/fixtures/mcp-gateway.json` (43 steps: save,
     setEnabled, sign-in calls, test with tested-tools refresh, inspect, callTool, reportDrops, redact, remove, with
-    the hook calls). Replays `crates/agent-host/tests/pending/mcp_store.rs` and `mcp_gateway.rs`: NOT RUN (they
-    need agent-host -> codebot-mcp; move them to `tests/` then).
+    the hook calls). Replays `crates/agent-host/tests/pending/mcp_store.rs` and `mcp_gateway.rs`: NEVER COMPILED
+    OR RUN (they need agent-host -> codebot-mcp; move them to `tests/` then).
 - Tests: `$OBC/tools/heavy.sh cargo test -p codebot-mcp --features mcp-wip --no-fail-fast` (27 unit tests and the
   probe replay; the replay starts the mocks with `node` and skips without it). Re-record from the repo root after
   `. $OBC/tools/env.sh`: `$OBC/tools/heavy.sh node_modules/.bin/tsx crates/mcp/tools/record-probe.ts` (or
