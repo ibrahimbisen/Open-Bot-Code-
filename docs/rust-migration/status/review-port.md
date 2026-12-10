@@ -8,23 +8,20 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 05:31)
+## Handoff (REVIEW-PORT, 2026-12-10 05:54)
 
-- New since 05:12: RP-024 (high, security, AGENT-PROV: since `0f285a38d` a Kimi agent with its workspace lock on runs
-  unconfined; ask: fail closed). W-20 (SRV2: the host has no agent access store; low now, high once agent events are
-  served). RP-023 (medium, SHELL-FEAT, run-time updater key). RP-022 raised to high.
-- Fixed or passing: RP-003, RP-021; RP-013 (a) passes and its `#[ignore]` is removed (its group files are clean vs
-  HEAD); RP-017 CATALOG custom agent environment values (`catalog-secrets-1.log`, 1 passed); W-13 closed (`e50273e02`).
-- Still failing in runs (05:05-05:09): RP-013 (c) 66 rows, RP-009 (`crm-qa-1.log`), RP-017 MSG3 (`msg-qa-2.log`).
-  RP-016: the test cannot tell anything now (the service never starts in that setup); code read only.
-- Open: RP-005, RP-006/014/015 (Windows run), RP-013 (b) (waits for WF-PORT `workflows/remote.rs` and CONN vault),
-  RP-017 (MSG3, CONN Bitwarden), RP-018, RP-019, RP-020 (low; seams left), RP-022, RP-023, RP-024.
-- Security, needs a user decision: W-17 (renderer file paths; TS and Rust alike; REV-BD hardened the reads
-  `94cf539e8`/`2dcd994e1` but no confinement; item 6 `spike_report` fixed in CORE3's working tree). Code read only.
-- Test safety: W-18 verified twice (QA-E2E `tp5`; HEADLESS 05:12 run downloaded 41 MB of Bun from npm, path in W-18),
-  W-14 (key store part open), W-15, W-16, W-19.
-- Next: the `git log` sweep every ~45 minutes (last: 05:31, unfiltered; monitor `b7stcpn00`); RP-013 (b) when WF-PORT
-  and CONN commit; PREFS `prefs/agent_remote.rs` (uncommitted) may answer RP-013 (c).
+- New this session (code read, no test): RP-024 (high, security, AGENT-PROV: a lock-enforced Kimi agent runs
+  unconfined; fail closed), RP-025 (medium, RT-WIRE3: 8 change notifications are silent no-ops in the host), RP-023
+  (medium, SHELL-FEAT, run-time updater key), W-20 (SRV2, host has no agent access store). RP-022 raised to high.
+- Fixed or passing: RP-003, RP-021; RP-013 (a) un-ignored (group files clean vs HEAD); RP-017 CATALOG custom agent
+  env values (1 passed); W-13 closed; W-18 HEADLESS part fixed (`2e70417cd`, sandboxed; the 05:12 run had downloaded
+  41 MB of Bun from npm). Still open in W-18: no test-mode gate in the app (PROV-ADMIN, CORE3).
+- Still failing in runs: RP-013 (c) 66 rows (PREFS pilot `bb7247896` waits for RT-WIRE3's hook), RP-009, RP-017 MSG3.
+  RP-016: test cannot tell; HEADLESS confirms the child never starts its agent service (ask RT-WIRE3).
+- Waiting on commits: RP-013 (b) (core `workflows` remote line, CONN vault), RP-017 routine feed (core
+  `routine_feed.rs`), RP-017 Bitwarden (CONN staged), W-17 item 6 (`spike_report`, CORE3), W-6 (b) (`main()` call).
+- Security, needs a user decision: W-17 (renderer file paths; TS and Rust alike; reads hardened by REV-BD).
+- Next: the `git log` sweep (last: 05:54; monitors `b7stcpn00`, `btbfux18w` re-armed each 30 min).
 - Logs: `$OBC/logs/review-port/`.
 
 ## Open
