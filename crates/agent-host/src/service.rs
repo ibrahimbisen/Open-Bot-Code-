@@ -99,6 +99,21 @@ impl AgentService for AgentHost {
         .await?)
     }
 
+    /// `getUsage(agentId?)` (`agent:get-usage`): an unknown agent fails with `error.team.agentNotFound`, as TS's
+    /// `find usage agent` step does. The provider reads (`ProviderRuntime.usage`: the clients' rate-limit reads, the
+    /// account pools) have no Rust part yet (`read_pool_usage` is a stub), so the limits are the ones of a runtime
+    /// that has no reading: `{ limits: [] }`, which TS answers when no provider is available or the agent's provider
+    /// has no client.
+    async fn get_usage(&self, agent_id: Option<&str>) -> Result<Value, ServiceError> {
+        if let Some(agent_id) = agent_id.filter(|id| !id.is_empty()) {
+            let store = self.store().map_err(AgentError::from)?;
+            if store.get(agent_id).is_none() {
+                return Err(AgentError::text("error.team.agentNotFound").into());
+            }
+        }
+        Ok(serde_json::json!({ "limits": [] }))
+    }
+
     /// `createProjectAgent(input)` ([`crate::lifecycle::create::create_project_agent`], BOOT): an object input.
     async fn create_project_agent(&self, input: Value) -> Result<Value, ServiceError> {
         let Value::Object(input) = input else { return Err(AgentError::invalid("Invalid agent request.").into()) };
@@ -448,6 +463,17 @@ mod tests {
         let listed = agents.list_agents().await.expect("list");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0]["id"], agent["id"]);
+    }
+
+    #[tokio::test]
+    async fn get_usage_answers_no_limits_and_refuses_an_unknown_agent() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agents = services.agents();
+        assert_eq!(agents.get_usage(None).await, Ok(json!({ "limits": [] })));
+        let error = agents.get_usage(Some("nobody")).await.unwrap_err();
+        assert_eq!(error.message, "Agent not found.");
     }
 
     #[tokio::test]
