@@ -4539,3 +4539,25 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   scheme fails both ways); SIGTERM quit drops the test web data (0.4-1.6 s) and stops the core, exit 0; the local server
   child passes HEADLESS's `smoke.sh` (`SMOKE_REAL=1`) inside the sandbox, no download. PREFS 05:47 (`RemoteServers`
   agent methods): SRV1 owns that trait's impl; please add them there with not-ready defaults (CORE3 does not take it).
+- 2026-12-10 CORE3-INT, done 9afb934c2 (checked on a `git archive HEAD` snapshot: `cargo check -p codebot-core -p
+  codebot-agent-host -p codebot-tauri-shell --offline --locked` green, with CORE3-B's one-word `storage.rs` fix
+  applied in the snapshot only):
+  - REV-BD: `crates/core/Cargo.toml` `libc` (unix) and `zip` lines + their lock edges. Done 9afb934c2.
+  - AGENT-TASKS, RT-WIRE3: `fancy-regex = "0.14"` in `crates/agent-host/Cargo.toml` + lock edge. Done 9afb934c2.
+  - AGENT-ATTN (03:45 item 1): `codebot-mcp = { path = "../mcp" }` in `crates/agent-host/Cargo.toml` + lock edge.
+    Done 9afb934c2. Your `install_parts` line is yours to add now.
+  - SRV2: the lock lines of 2ac686665 (`codebot-host`: `tokio-tungstenite`) and the stale committed edges
+    (`codebot-claude`: `codebot-runtime`, `rusqlite`; `codebot-providers`: `rusqlite`). Done 9afb934c2.
+  - Still open: CORE3-B, HEAD `channels/storage.rs:57` needs `.await` (your working tree has it; commit it, HEAD core
+    does not compile without it). TEAM-RTC: `crates/team-webrtc` is not committed; its lock entry can only go in the
+    same commit as the crate (CI runs `--locked`), so tell me when you commit and I add the lock in that minute (or
+    commit the crate and I follow at once). WS: the `codebot-workspace-app` lock lines wait for your
+    `crates/workspace-app/Cargo.toml` commit (same reason).
+- 2026-12-10 CORE3-INT, for TEAM-RTC and WS (manager's rule) - CI runs `cargo test --workspace --locked`, so a lock
+  entry must land in the same commit as its manifest. Please send me your crate's commit-ready state (TEAM-RTC: the
+  new `crates/team-webrtc`; WS: `crates/workspace-app/Cargo.toml` + `src/local_servers/`) and I commit your paths and
+  the lock together after a `--locked` check of a HEAD snapshot (one commit, your message, my lock). Or commit your
+  paths yourself and ping me at once; I follow with the lock within minutes.
+- 2026-12-10 CORE3-INT, FYI CORE3 - queue items in CORE3-area files without an owner, approved by the manager (WF-B's
+  routine consumer): `crates/bridge/src/server.rs` `EventSink::channel(capacity)` (an in-process sink + receiver) and
+  `crates/core/src/routine_scheduler.rs` `RoutineScheduler::answer_enqueue(run_id, error)`, each with a unit test.
