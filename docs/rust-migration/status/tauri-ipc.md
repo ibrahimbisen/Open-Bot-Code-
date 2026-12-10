@@ -287,14 +287,14 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 932 |
+| TAURI | 933 |
 | TAURI-FLAG | 0 |
-| PORT | 63 |
+| PORT | 62 |
 | SHELL-FEAT | 8 |
 
-Coverage: 932 of 995 channels in scope (93.7%) are TAURI. With TAURI-FLAG: 932 (93.7%).
+Coverage: 933 of 995 channels in scope (93.8%) are TAURI. With TAURI-FLAG: 933 (93.8%).
 
-Local server only: 69 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 70 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
@@ -339,7 +339,7 @@ Local server only: 69 of the TAURI rows are scoped requests of the core that no 
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 4 | 0 | 0 | 2 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 68 | 0 | 24 | 0 | 67 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 69 | 0 | 23 | 0 | 68 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
 | `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
@@ -921,7 +921,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `notifications:workflow-opened-event` | event | `notifications.workflowOpened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
 | `agent:get-status` | request | `agent.getStatus` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-runtime-snapshot` | request | `agent.getRuntimeSnapshot` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:get-analytics` | request | `agent.getAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:get-analytics` | request | `agent.getAnalytics` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `host:get-analytics` | request | `agent.getHostAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:get-usage` | request | `agent.getUsage` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |

@@ -41,12 +41,12 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   app: {
     owner: "core (preference files, setup state) + shell (windows, links, fonts)",
     rust: "parts",
-    note: "done: `app:open-url`, chat windows, `app:get-approval-automation` and `app:get-sent-message-stats` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`)",
+    note: "done: `app:open-url`, chat windows; `channels/app.rs` (CORE3-B): approval automation, sent stats, setup, network route, fonts, external pages, HTML copies (`setup-state` is sent by the owner of `defaultProvider.set` through `emit_setup_state`)",
   },
   maintenance: {
     owner: "core (export) + shell (save dialog)",
-    rust: "none",
-    note: "zip of the data folder and the logs",
+    rust: "parts",
+    note: "`channels/maintenance.rs` (CORE3-B): backup zip of the manifest and attachments (secret-safe), counts-only diagnostics; Electron zips no raw data folder or logs",
   },
   providers: {
     owner: "providers, claude, services (`secretStorage`)",
@@ -212,7 +212,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   storage: {
     owner: "os (machine) + core",
     rust: "parts",
-    note: "done: machine readings (shell), `storage:get-disk` and `storage:open-location` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS",
+    note: "done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS",
   },
   agentImport: { owner: "core", rust: "none", note: "`agent-import-service.ts`, Hermes import" },
   instanceTransfer: { owner: "core", rust: "none", note: "`instance-transfer-service.ts`" },
@@ -229,8 +229,8 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
 
 /** The worker who owns each group's port (the manager's split of 2026-12-10). */
 const WORKERS: Readonly<Record<string, string>> = {
-  app: "CORE3",
-  maintenance: "CORE3",
+  app: "CORE3-B",
+  maintenance: "CORE3-B",
   providers: "CLIENT",
   providerRuntimes: "PROV-ADMIN",
   voice: "VOICE",
@@ -288,7 +288,7 @@ const WORKERS: Readonly<Record<string, string>> = {
   servers: "SRV1",
   agentAdmin: "PREFS",
   mcpServers: "REV-BD",
-  storage: "CORE3",
+  storage: "CORE3-B",
   agentImport: "CATALOG",
   instanceTransfer: "AUTH-B",
   plugins: "SHELL-FEAT",
@@ -545,7 +545,16 @@ const rendererEvents = new Set([
   ...groupModules.flatMap((group) => group.events),
 ]);
 /** The scoped channels that a core group routes to other servers itself (`GROUP.remote`, `channels::routes_remote`). */
-const routedRemote = new Set(groupModules.flatMap((group) => group.remote));
+/** The explorer's scoped channels (`SCOPED_EXPLORER` of the workspace handlers) go to the other server too. */
+function scopedExplorer(): string[] {
+  const path = "crates/workspace/src/handlers.rs";
+  const text = read(path);
+  const start = text.search(/const SCOPED_EXPLORER: \[&str; \d+\]\s*=/);
+  if (start < 0) throw new Error(`SCOPED_EXPLORER is not in ${path}`);
+  const open = text.indexOf("[", text.indexOf("=", start));
+  return [...text.slice(open, text.indexOf("];", open)).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+}
+const routedRemote = new Set([...groupModules.flatMap((group) => group.remote), ...scopedExplorer()]);
 /**
  * RP-013 (`review-port.md`): the TAURI rows whose Electron handler sends a call for another server to that server
  * (`remoteServers.request`), as REVIEW-PORT listed them in its test.
