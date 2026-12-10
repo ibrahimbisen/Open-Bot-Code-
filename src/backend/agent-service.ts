@@ -327,6 +327,7 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
+import { TurnEventGate } from "./agent/turn-event-gate";
 import {
   type AgentBrowserHost,
   FAILOVER_CAUSES,
@@ -682,6 +683,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
   readonly #planContinuation: PlanContinuationPort;
   readonly #rustRuntime: RustRuntime | null;
+  readonly #eventGate = new TurnEventGate();
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;
@@ -692,7 +694,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     // Off by default: the TypeScript chains own the plan state. With the Rust runtime (CODEBOT_RUST_RUNTIME), Rust owns it.
     this.#rustRuntime = options.rustRuntime ?? null;
     this.#planContinuation = this.#rustRuntime
-      ? rustPlanContinuation(this.#rustRuntime, PLAN_CONTINUATION_LIMIT)
+      ? rustPlanContinuation(this.#rustRuntime, PLAN_CONTINUATION_LIMIT, this.#eventGate)
       : typeScriptPlanContinuation(new PlanContinuation({ limit: PLAN_CONTINUATION_LIMIT }));
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
@@ -1004,9 +1006,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             );
           });
           client.on("request", (request) =>
-            Effect.runFork(
-              this.#tools.handle(client, request).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
-            ),
+            this.#turn.afterEarlierEvents(() => {
+              Effect.runFork(
+                this.#tools.handle(client, request).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+              );
+            }),
           );
         },
         onProvidersReady: () =>
@@ -1263,7 +1267,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       timeoutMs: options.contextCompactionTimeoutMs,
       cacheExpiryDelayMs: options.cacheExpiryCompactionDelayMs,
       cacheExpiryEnabled: options.cacheExpiryCompaction,
-      budget: this.#rustRuntime ? rustBudget(this.#rustRuntime) : undefined,
+      budget: this.#rustRuntime ? rustBudget(this.#rustRuntime, this.#eventGate) : undefined,
       changed: () => this.#emitRuntimeSnapshot(),
       store,
       providers: this.#providers,
@@ -2047,6 +2051,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     });
     this.#stepDetails = new TurnStepDetailsStore(join(store.database.userDataPath, TURN_STEP_DETAILS_FILE));
     const turnOptions: TurnLifecycleOptions = {
+      eventGate: this.#eventGate,
       store,
       mailbox,
       mailboxSync: this.#mailboxSync,
@@ -3154,7 +3159,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
       const rust = this.#rustRuntime;
       const prompt = rust
-        ? yield* Effect.promise(() => rust.text.finishCheckPrompt({ ...input }))
+        ? yield* this.#eventGate.around(Effect.promise(() => rust.text.finishCheckPrompt({ ...input })))
         : finishCheckPrompt(input);
       const answer = yield* this.#profileClients.run(client, (cancelled) =>
         generateTextWithoutTools(

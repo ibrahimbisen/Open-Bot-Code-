@@ -314,9 +314,18 @@ export interface MessagingIngress {
  */
 export interface SharedRelayIngress extends MessagingIngress {
   acquireWebhooks(): () => void;
-  acquireGitHub(): () => void;
+  /**
+   * `lostAt`: GitHub has been without its route since then (ms since the epoch; the app's own socket lost it before
+   * it handed its holds over): the handler hears that time once this ingress has the route.
+   */
+  acquireGitHub(lostAt?: number | null): () => void;
   webhookReady(): boolean;
   githubReady(): boolean;
+  /**
+   * Since when GitHub is without its route for the holds here (ms since the epoch; now, for a route that is ready),
+   * for an ingress that takes them over; null: GitHub is not held, or its route was never ready.
+   */
+  githubLostSince(): number | null;
 }
 
 /** A webhook delivery of the core's relay ingress (`WebhookIngressDelivery` of `signal-ingress.ts`). */

@@ -104,12 +104,19 @@ function fakeTs() {
     quietChannelTurn: false,
   };
   const effects = new Set(["handleNotification", "interruptTurnsOf", "settleOrphanedTurn", "dispose"]);
+  const gate: { held: (() => void)[] | null } = { held: null };
   const ts = new Proxy(
     { fileHistory: { kind: "history" } },
     {
       get: (target, key: string) => {
         if (key in target) return (target as Record<string, unknown>)[key];
         if (key === "then") return undefined;
+        if (key === "afterEarlierEvents")
+          return (run: () => void) => {
+            calls.push({ method: key, args: [] });
+            if (gate.held) gate.held.push(run);
+            else run();
+          };
         return (...args: unknown[]) => {
           calls.push({ method: key, args });
           if (effects.has(key)) return Effect.void;
@@ -118,7 +125,7 @@ function fakeTs() {
       },
     },
   );
-  return { ts: ts as never, calls, values };
+  return { ts: ts as never, calls, values, gate };
 }
 
 function deps(
@@ -965,6 +972,104 @@ describe("RustTurnRoute", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     for (const resolve of pending.splice(0)) resolve({ status: "ok", result: null });
     await Promise.all([first, second]);
+  });
+
+  it("takes a provider request that arrives while the engine starts a turn after the start", async () => {
+    const { turns, replies } = await route();
+    const source = client();
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    let answer: (reply: Reply) => void = () => undefined;
+    replies.handleNotification = () => new Promise<Reply>((resolve) => (answer = resolve));
+    const starting = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
+    const seen: unknown[] = [];
+    turns.afterEarlierEvents(() => seen.push(["request", turns.turnStartedAt("t1"), turns.hasEnded("t1")]));
+    await tick();
+    expect(seen).toEqual([]);
+    answer({ status: "ok", result: null, probe: running("t1", "c1", 1234) });
+    await starting;
+    await tick();
+    expect(seen).toEqual([["request", 1234, false]]);
+    const ending = Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), source));
+    turns.afterEarlierEvents(() => seen.push(["after the end", turns.turnStartedAt("t1"), turns.hasEnded("t1")]));
+    await tick();
+    expect(seen).toHaveLength(1);
+    answer({ status: "ok", result: null, probe: { running: {}, ended: ["t1"] } });
+    await ending;
+    await tick();
+    expect(seen).toEqual([
+      ["request", 1234, false],
+      ["after the end", null, true],
+    ]);
+  });
+
+  it("routes no event while the TypeScript loop holds earlier events", async () => {
+    const { turns, requests, gate } = await route();
+    const order: string[] = [];
+    gate.held = [];
+    const handled = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
+    turns.afterEarlierEvents(() => order.push("request"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.method === "handleNotification")).toEqual([]);
+    expect(order).toEqual([]);
+    const held = gate.held;
+    gate.held = null;
+    for (const run of held) run();
+    await handled;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.method === "handleNotification")).toHaveLength(1);
+    expect(order).toEqual(["request"]);
+  });
+
+  it("interrupts a turn whose start is still in the queue when its provider is lost", async () => {
+    const { turns, replies, requests, calls } = await route();
+    const source = client();
+    let answer: (reply: Reply) => void = () => undefined;
+    replies.handleNotification = (params) =>
+      new Promise<Reply>(
+        (resolve) =>
+          (answer = (reply) => resolve({ ...reply, probe: running("t1", (params.source as { id: string }).id, 1234) })),
+      );
+    replies.interruptTurnsOf = () => ({ status: "ok", result: null, probe: { running: {}, ended: ["t1"] } });
+    const starting = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
+    const interrupting = Effect.runPromise(turns.interruptTurnsOf(source, { keepRecoverable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.method === "interruptTurnsOf")).toEqual([]);
+    expect(calls.filter((c) => c.method === "interruptTurnsOf")).toEqual([]);
+    answer({ status: "ok", result: null });
+    await Promise.all([starting, interrupting]);
+    expect(requests.map((r) => r.method).filter((m) => m !== "init")).toEqual([
+      "handleNotification",
+      "interruptTurnsOf",
+    ]);
+    expect(calls.filter((c) => c.method === "interruptTurnsOf")).toHaveLength(1);
+    expect(turns.turnStartedAt("t1")).toBeNull();
+    expect(turns.hasEnded("t1")).toBe(true);
+  });
+
+  it("settles a turn whose start is still in the queue on the loop that takes the start", async () => {
+    const { turns, replies, requests, calls } = await route();
+    let answer: (reply: Reply) => void = () => undefined;
+    replies.handleNotification = () => new Promise<Reply>((resolve) => (answer = resolve));
+    replies.settleOrphanedTurn = () => ({ status: "ok", result: null, probe: { running: {}, ended: ["t1"] } });
+    const starting = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
+    const settling = Effect.runPromise(turns.settleOrphanedTurn("a", "thr-a", "t1", "interrupted"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.method === "settleOrphanedTurn")).toEqual([]);
+    answer({ status: "ok", result: null, probe: running("t1", "c1", 1234) });
+    await Promise.all([starting, settling]);
+    expect(requests.map((r) => r.method).filter((m) => m !== "init")).toEqual([
+      "handleNotification",
+      "settleOrphanedTurn",
+    ]);
+    expect(calls.filter((c) => c.method === "settleOrphanedTurn")).toEqual([]);
+    expect(turns.hasEnded("t1")).toBe(true);
+  });
+
+  it("settles on the TypeScript loop at once when no start of the turn waits", async () => {
+    const { turns, requests, calls } = await route();
+    await Effect.runPromise(turns.settleOrphanedTurn("a", "thr-a", "t9", "failed"));
+    expect(requests.filter((r) => r.method === "settleOrphanedTurn")).toEqual([]);
+    expect(calls.filter((c) => c.method === "settleOrphanedTurn")).toHaveLength(1);
   });
 
   it("falls back to TypeScript when the engine request fails", async () => {

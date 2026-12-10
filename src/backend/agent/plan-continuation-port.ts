@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { RustRuntime } from "../../main/rust-bridge/runtime";
 import type { PlanContinuation } from "./plan-continuation";
+import type { TurnEventGate } from "./turn-event-gate";
 
 // The plan continuation as Effects, so that one call site works for both owners of the state:
 // the TypeScript `PlanContinuation` (default) and the Rust runtime (flag CODEBOT_RUST_RUNTIME, off by default).
@@ -45,20 +46,24 @@ export function typeScriptPlanContinuation(chains: PlanContinuation): PlanContin
   };
 }
 
-export function rustPlanContinuation(rust: RustRuntime, limit: number): PlanContinuationPort {
+export function rustPlanContinuation(rust: RustRuntime, limit: number, gate?: TurnEventGate): PlanContinuationPort {
+  const call = <A>(run: () => Promise<A>): Effect.Effect<A> => {
+    const sent = Effect.promise(run);
+    return gate ? gate.around(sent) : sent;
+  };
   return {
     limit,
-    consider: (input) => Effect.promise(() => rust.plan.consider(input)),
-    afterFinishCheck: (agentId, taskId, gap) => Effect.promise(() => rust.plan.afterFinishCheck(agentId, taskId, gap)),
-    waitsForCheck: (agentId, taskId) => Effect.promise(() => rust.plan.waitsForCheck(agentId, taskId)),
-    afterFailedCompaction: (input) => Effect.promise(() => rust.plan.afterFailedCompaction(input)),
-    afterProviderExit: (input) => Effect.promise(() => rust.plan.afterProviderExit(input)),
+    consider: (input) => call(() => rust.plan.consider(input)),
+    afterFinishCheck: (agentId, taskId, gap) => call(() => rust.plan.afterFinishCheck(agentId, taskId, gap)),
+    waitsForCheck: (agentId, taskId) => call(() => rust.plan.waitsForCheck(agentId, taskId)),
+    afterFailedCompaction: (input) => call(() => rust.plan.afterFailedCompaction(input)),
+    afterProviderExit: (input) => call(() => rust.plan.afterProviderExit(input)),
     claim: (agentId, taskId, deliveryId, othersQueued) =>
-      Effect.promise(() => rust.plan.claim(agentId, taskId, deliveryId, othersQueued)),
+      call(() => rust.plan.claim(agentId, taskId, deliveryId, othersQueued)),
     cancel: (agentId, taskId) =>
-      Effect.promise(() => (taskId === undefined ? rust.plan.cancel(agentId) : rust.plan.cancel(agentId, taskId))).pipe(
+      call(() => (taskId === undefined ? rust.plan.cancel(agentId) : rust.plan.cancel(agentId, taskId))).pipe(
         Effect.asVoid,
       ),
-    dispose: () => Effect.promise(() => rust.plan.dispose()).pipe(Effect.asVoid),
+    dispose: () => call(() => rust.plan.dispose()).pipe(Effect.asVoid),
   };
 }

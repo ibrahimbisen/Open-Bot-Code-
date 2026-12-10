@@ -143,6 +143,7 @@ import {
   toThreadItem,
 } from "./thread-items";
 import { traceStepFacts } from "./trace-step-facts";
+import { TurnEventGate } from "./turn-event-gate";
 import { stepDetail, stepDetailBytes, stepInputParts, withinTurnBudget } from "./turn-step-details";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
@@ -419,6 +420,7 @@ export interface TurnLifecycleOptions {
   usageLimits: UsageLimitGate;
   planContinuation: PlanContinuationPort;
   hooks: TurnHooks;
+  eventGate?: TurnEventGate | undefined;
 }
 
 export class TurnLifecycle {
@@ -437,6 +439,7 @@ export class TurnLifecycle {
   readonly #usageLimits: UsageLimitGate;
   readonly #planContinuation: PlanContinuationPort;
   readonly #hooks: TurnHooks;
+  readonly #events: TurnEventGate;
   readonly fileHistory = new ThreadFileHistory();
   readonly #failedTurns = new Map<string, string>();
   readonly #observedCompactions = new Map<string, string>();
@@ -532,6 +535,7 @@ export class TurnLifecycle {
     this.#usageLimits = options.usageLimits;
     this.#planContinuation = options.planContinuation;
     this.#hooks = options.hooks;
+    this.#events = options.eventGate ?? new TurnEventGate();
     this.#mailbox.useTaskRunsInProvider((agentId, taskId) => this.#taskRunsInProvider(agentId, taskId));
   }
 
@@ -642,7 +646,8 @@ export class TurnLifecycle {
     for (const mark of state.marks) marks[mark]?.add(turnId);
     const { values } = state;
     if (values.turnErrors !== undefined) this.#turnErrors.set(turnId, values.turnErrors);
-    if (values.turnCauses !== undefined && isCauseCode(values.turnCauses)) this.#turnCauses.set(turnId, values.turnCauses);
+    if (values.turnCauses !== undefined && isCauseCode(values.turnCauses))
+      this.#turnCauses.set(turnId, values.turnCauses);
     if (values.turnRetries !== undefined) this.#turnRetries.set(turnId, values.turnRetries);
     if (values.limitedTurns !== undefined) this.#limitedTurns.set(turnId, values.limitedTurns);
     if (values.failoverTurns !== undefined)
@@ -654,7 +659,8 @@ export class TurnLifecycle {
       );
     if (values.reportedFailures !== undefined) this.#reportedFailures.set(turnId, values.reportedFailures);
     if (values.noUpdateSteps !== undefined) this.#noUpdateSteps.set(turnId, new Set(values.noUpdateSteps));
-    if (values.channelResultNotes !== undefined) this.#channelResultNotes.set(turnId, new Set(values.channelResultNotes));
+    if (values.channelResultNotes !== undefined)
+      this.#channelResultNotes.set(turnId, new Set(values.channelResultNotes));
     for (const itemId of state.items) this.#itemTurns.set(itemId, turnId);
   }
 
@@ -698,6 +704,7 @@ export class TurnLifecycle {
   readonly dispose = Effect.fn("TurnLifecycle.dispose")(function* (this: TurnLifecycle) {
     yield* Scope.close(this.#scope, Exit.void);
     this.#scope = Scope.makeUnsafe();
+    this.#events.clear();
     this.fileHistory.clear();
     this.#failedTurns.clear();
     this.#turnAssociations.clear();
@@ -748,6 +755,7 @@ export class TurnLifecycle {
     client: AgentClient,
     options: { keepRecoverable?: boolean } = {},
   ) {
+    yield* this.#events.settled;
     const endedChildren: string[] = [];
     for (const [threadId, live] of this.#codexChildTurns)
       if (live.client === client) {
@@ -1385,7 +1393,26 @@ export class TurnLifecycle {
     return { threadId, agentId };
   }
 
+  afterEarlierEvents(run: () => void): void {
+    this.#events.afterHeld(run);
+  }
+
+  #replayEvent(notification: AppServerNotification, source: AgentClient): void {
+    Effect.runFork(
+      this.handleNotification(notification, source).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+    );
+  }
+
+  #replayDelta(notification: AppServerNotification): void {
+    try {
+      this.handleStreamingDelta(notification);
+    } catch (error) {
+      Effect.runFork(Effect.logError(Cause.die(error)));
+    }
+  }
+
   handleStreamingDelta(notification: AppServerNotification): void {
+    if (this.#events.hold(() => this.#replayDelta(notification))) return;
     perfCount("turn.streamingDelta");
     const params = notification.params;
     const { threadId, agentId } = this.#noteEvent(params);
@@ -1440,6 +1467,7 @@ export class TurnLifecycle {
     notification: AppServerNotification,
     source: AgentClient,
   ) {
+    if (this.#events.hold(() => this.#replayEvent(notification, source))) return;
     if (isStreamingDelta(notification.method)) {
       this.handleStreamingDelta(notification);
       return;
@@ -3046,6 +3074,7 @@ export class TurnLifecycle {
     turnId: string,
     terminal: "failed" | "interrupted",
   ) {
+    yield* this.#events.settled;
     const report = (cause: Cause.Cause<TurnOperationFailed>) =>
       reportOriginalFailure(cause, (failure) => this.#hooks.emitError("turn_completion_failed", failure, agentId));
     const running = this.#runningTurns.get(turnId);

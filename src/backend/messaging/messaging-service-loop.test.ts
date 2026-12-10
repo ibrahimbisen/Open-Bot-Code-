@@ -20,6 +20,7 @@ import type {
   MessagingDriver,
   MessagingIngress,
   MessagingRelayAccount,
+  SharedRelayIngress,
   TransportSink,
 } from "./messaging-types";
 
@@ -64,14 +65,27 @@ function link(connectionId: string): MessagingLink {
   };
 }
 
-/** An ingress that keeps its handler and counts its reconnects; `account` makes it the app's (`SignalIngress`). */
+/**
+ * An ingress that keeps its handler and counts its reconnects. With `account` it is the app's (`SignalIngress`): it
+ * also keeps what the service told it about the loop's relay ingress (`park`, `attach`, `unpark`), in order.
+ */
 function fakeIngress(account?: MessagingRelayAccount) {
-  const seen = { handler: null as IngressHandler | null, reconnects: 0, holds: [] as string[] };
+  const seen = {
+    handler: null as IngressHandler | null,
+    reconnects: 0,
+    holds: [] as string[],
+    modes: [] as Array<string | SharedRelayIngress>,
+  };
   const ingress = {
     acquire: (platform: string) => {
       seen.holds.push(platform);
       return () => undefined;
     },
+    acquireWebhooks: () => () => undefined,
+    acquireGitHub: () => () => undefined,
+    webhookReady: () => true,
+    githubReady: () => true,
+    githubLostSince: () => null,
     state: () => "online",
     onState: () => () => undefined,
     handle: (handler: IngressHandler | null) => {
@@ -83,13 +97,26 @@ function fakeIngress(account?: MessagingRelayAccount) {
     },
     onDiscordRoutes: () => () => undefined,
     onLinkedRoutes: () => () => undefined,
-    ...(account ? { relayAccount: () => account } : {}),
-  } as unknown as MessagingIngress;
+    ...(account
+      ? {
+          relayAccount: () => account,
+          park: () => void seen.modes.push("park"),
+          attach: (core: SharedRelayIngress) => void seen.modes.push(core),
+          unpark: () => void seen.modes.push("unpark"),
+        }
+      : {}),
+  } as unknown as SharedRelayIngress;
   return { ingress, seen };
 }
 
 function fakeLoop(
-  options: { opens?: boolean; platforms?: string[]; directPlatforms?: string[]; ingress?: MessagingIngress } = {},
+  options: {
+    opens?: boolean;
+    starts?: boolean;
+    platforms?: string[];
+    directPlatforms?: string[];
+    ingress?: SharedRelayIngress;
+  } = {},
 ) {
   const lives = new Map<string, MessagingLoopLive | null>();
   const restart = new Set<() => void>();
@@ -103,7 +130,10 @@ function fakeLoop(
     }),
     runs: (platform, direct) =>
       (direct ? (options.directPlatforms ?? ["discord"]) : (options.platforms ?? [])).includes(platform),
-    start: vi.fn(async (ids) => void calls.push(["start", [...ids]])),
+    start: vi.fn(async (ids) => {
+      calls.push(["start", [...ids]]);
+      if (options.starts === false) throw new Error("The loop did not start.");
+    }),
     startConnection: vi.fn(async (started: MessagingConnectionRecord) => {
       calls.push(["startConnection", started.connectionId]);
       lives.set(started.connectionId, { state: "connecting", retryAt: null, identity });
@@ -151,7 +181,12 @@ function fakeLoop(
   return { loop, lives, calls, restart, host: () => host };
 }
 
-function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = STATUS_PATH, ingress?: MessagingIngress) {
+function setup(
+  loopOptions: Parameters<typeof fakeLoop>[0] = {},
+  statusPath = STATUS_PATH,
+  ingress?: MessagingIngress,
+  withLoop = true,
+) {
   const records = new Map<string, MessagingConnectionRecord>([
     ["direct-1", record("direct-1", "discord")],
     ["relay-1", record("relay-1", "discord")],
@@ -244,7 +279,7 @@ function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = ST
     drivers: [driver],
     downloadsRoot: "/downloads",
     statusPath,
-    direct: port,
+    ...(withLoop ? { direct: port } : {}),
     ...(ingress ? { ingress } : {}),
   });
   return {
@@ -413,12 +448,17 @@ describe("MessagingService with the Rust loop", () => {
     expect(harness.fake.loop.stop).not.toHaveBeenCalled();
   });
 
-  it("runs the relay connections on the loop's relay ingress", async () => {
+  it("runs the relay connections on the loop's relay ingress, this host's one socket", async () => {
     const account = { host: () => ({ hostId: "h1", signedIn: true }) } as unknown as MessagingRelayAccount;
     const app = fakeIngress(account);
     const relay = fakeIngress();
     const harness = setup({ platforms: ["discord"], ingress: relay.ingress }, STATUS_PATH, app.ingress);
+    // From the start, the app's ingress opens no socket of its own.
+    expect(app.seen.modes).toEqual(["park"]);
     await Effect.runPromise(harness.service.start());
+    // Once the loop opened, the app's ingress hands its holds (the webhook and GitHub ones too) to the loop's.
+    expect(app.seen.modes).toEqual(["park", relay.ingress]);
+    expect(harness.fake.calls.map((call) => call[0]).slice(0, 2)).toEqual(["open", "start"]);
     // The loop got the app's relay account, so it runs the relay connection too.
     expect(harness.fake.host()?.relay).toBe(account);
     expect(harness.fake.calls).toContainEqual(["startConnection", "relay-1"]);
@@ -437,12 +477,57 @@ describe("MessagingService with the Rust loop", () => {
     expect(await Effect.runPromise(handler?.("other-ws", delivery) ?? Effect.die("no handler"))).toEqual({
       status: 404,
     });
-    // New routes, or the computer woke up: both sockets open again.
+    // New routes, or the computer woke up: one socket, one reconnect (the app's ingress hands it to the loop's).
     harness.service.resume();
     expect(app.seen.reconnects).toBe(1);
-    expect(relay.seen.reconnects).toBe(1);
+    expect(relay.seen.reconnects).toBe(0);
     await Effect.runPromise(harness.service.stop());
     expect(relay.seen.handler).toBeNull();
+    // The loop stopped: the app's ingress waits again, without a socket of its own.
+    expect(app.seen.modes).toEqual(["park", relay.ingress, "park"]);
+    expect(harness.fake.calls.at(-1)).toEqual(["stop"]);
+  });
+
+  it("gives the app's ingress its own socket back when the loop's relay ingress is not there", async () => {
+    const account = { host: () => ({ hostId: "h1", signedIn: true }) } as unknown as MessagingRelayAccount;
+    const relay = fakeIngress();
+    // The loop does not open.
+    const closed = fakeIngress(account);
+    const notOpened = setup({ opens: false, ingress: relay.ingress }, STATUS_PATH, closed.ingress);
+    await Effect.runPromise(notOpened.service.start());
+    expect(closed.seen.modes).toEqual(["park", "unpark"]);
+    expect(notOpened.adapters.sort()).toEqual(["direct-1", "relay-1"]);
+    await Effect.runPromise(notOpened.service.stop());
+    expect(closed.seen.modes).toEqual(["park", "unpark"]);
+    // It opens without the relay.
+    const without = fakeIngress(account);
+    const noRelay = setup({}, STATUS_PATH, without.ingress);
+    await Effect.runPromise(noRelay.service.start());
+    expect(without.seen.modes).toEqual(["park", "unpark"]);
+    await Effect.runPromise(noRelay.service.stop());
+    expect(without.seen.modes).toEqual(["park", "unpark"]);
+    // It opens with the relay, and does not start: the app's ingress lets go of the loop's before it closes.
+    const failed = fakeIngress(account);
+    const notStarted = setup({ starts: false, ingress: relay.ingress }, STATUS_PATH, failed.ingress);
+    await Effect.runPromise(notStarted.service.start());
+    expect(failed.seen.modes).toEqual(["park", relay.ingress, "unpark"]);
+    expect(notStarted.fake.calls.map((call) => call[0])).toEqual(["open", "start", "stop"]);
+    expect(notStarted.adapters.sort()).toEqual(["direct-1", "relay-1"]);
+    await Effect.runPromise(notStarted.service.stop());
+    expect(failed.seen.modes).toEqual(["park", relay.ingress, "unpark"]);
+  });
+
+  it("leaves the app's ingress alone without the Rust loop", async () => {
+    const account = { host: () => ({ hostId: "h1", signedIn: true }) } as unknown as MessagingRelayAccount;
+    const app = fakeIngress(account);
+    const harness = setup({}, STATUS_PATH, app.ingress, false);
+    await Effect.runPromise(harness.service.start());
+    expect(harness.adapters.sort()).toEqual(["direct-1", "relay-1"]);
+    harness.service.resume();
+    expect(app.seen.reconnects).toBe(1);
+    await Effect.runPromise(harness.service.stop());
+    expect(app.seen.modes).toEqual([]);
+    expect(harness.fake.loop.open).not.toHaveBeenCalled();
   });
 
   it("keeps the relay connections here when the loop has no relay ingress", async () => {

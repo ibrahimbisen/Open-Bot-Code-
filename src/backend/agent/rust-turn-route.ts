@@ -41,6 +41,7 @@ export type TurnLoop = Pick<
   | "isCompleting"
   | "handleNotification"
   | "handleStreamingDelta"
+  | "afterEarlierEvents"
   | "quietChannelTurn"
   | "channelNote"
   | "keepChannelTurnAnswers"
@@ -119,6 +120,16 @@ function liveMessage(snapshot: unknown, message: unknown): unknown {
   return messages.find((candidate) => record(candidate)?.id === id) ?? message;
 }
 
+function countUp<K>(counts: Map<K, number>, key: K): void {
+  counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+
+function countDown<K>(counts: Map<K, number>, key: K): void {
+  const left = (counts.get(key) ?? 0) - 1;
+  if (left > 0) counts.set(key, left);
+  else counts.delete(key);
+}
+
 function bounded(set: Set<string>, value: string): void {
   set.delete(value);
   set.add(value);
@@ -148,6 +159,8 @@ export class RustTurnRoute implements TurnLoop {
   #seq = 0;
   #running: NonNullable<TurnProbe["running"]> = {};
   readonly #starting = new Map<string, number>();
+  readonly #queuedFrom = new Map<AgentClient, number>();
+  readonly #queuedStarts = new Map<string, number>();
   #completing = new Set<string>();
   #ended = new Set<string>();
   #failed = new Map<string, string>();
@@ -505,6 +518,7 @@ export class RustTurnRoute implements TurnLoop {
   }
 
   async #route(notification: Notification, client: AgentClient | null): Promise<void> {
+    await new Promise<void>((resolve) => this.#ts.afterEarlierEvents(resolve));
     const runTs = () =>
       client
         ? this.#runTs(this.#ts.handleNotification(notification, client))
@@ -552,10 +566,15 @@ export class RustTurnRoute implements TurnLoop {
 
   readonly handleNotification: TurnLoop["handleNotification"] = (notification, source) => {
     const starting = this.#noteStart(notification);
+    const queuedStart = notification.method === "turn/started" ? turnIdOf(notification.params) : null;
+    countUp(this.#queuedFrom, source);
+    if (queuedStart) countUp(this.#queuedStarts, queuedStart);
     return Effect.promise(() =>
       this.#enqueue(() =>
         this.#route(notification, source).finally(() => {
           if (starting) this.#starting.delete(starting);
+          countDown(this.#queuedFrom, source);
+          if (queuedStart) countDown(this.#queuedStarts, queuedStart);
         }),
       ),
     );
@@ -578,6 +597,10 @@ export class RustTurnRoute implements TurnLoop {
 
   readonly handleStreamingDelta: TurnLoop["handleStreamingDelta"] = (notification) => {
     void this.#enqueue(() => this.#route(notification, null));
+  };
+
+  readonly afterEarlierEvents: TurnLoop["afterEarlierEvents"] = (run) => {
+    void this.#enqueue(async () => this.#ts.afterEarlierEvents(run));
   };
 
   readonly failedTurns: TurnLoop["failedTurns"] = () => {
@@ -792,16 +815,24 @@ export class RustTurnRoute implements TurnLoop {
         Object.values(this.#running).some((turn) => turn.clientId === clientId) ||
         Object.values(this.#waiting).some((work) => work.clientId === clientId) ||
         Object.values(this.#codexChildTurns).some((child) => child.clientId === clientId);
+      const interruptEngine = () =>
+        this.#engineOperation("interruptTurnsOf", client, (ctx) =>
+          this.#rust.turns.interruptTurnsOf(ctx, clientId, options.keepRecoverable === true, Date.now()),
+        ).then((handled) => {
+          if (handled) return;
+          for (const [turnId, turn] of Object.entries(this.#running))
+            if (turn.clientId === clientId) this.#handOver(turnId, "interrupt");
+        });
+      if (this.#queuedFrom.has(client)) {
+        const work = this.#enqueue(async () => {
+          if (!this.#disabled && owns()) await interruptEngine();
+          await this.#runTs(this.#ts.interruptTurnsOf(client, options));
+        });
+        if (this.#rust.servingHostCalls === 0) await work;
+        return;
+      }
       if (!this.#disabled && owns()) {
-        const work = this.#enqueue(() =>
-          this.#engineOperation("interruptTurnsOf", client, (ctx) =>
-            this.#rust.turns.interruptTurnsOf(ctx, clientId, options.keepRecoverable === true, Date.now()),
-          ).then((handled) => {
-            if (handled) return;
-            for (const [turnId, turn] of Object.entries(this.#running))
-              if (turn.clientId === clientId) this.#handOver(turnId, "interrupt");
-          }),
-        );
+        const work = this.#enqueue(interruptEngine);
         if (this.#rust.servingHostCalls === 0) await work;
       }
       await this.#runTs(this.#ts.interruptTurnsOf(client, options));
@@ -809,17 +840,26 @@ export class RustTurnRoute implements TurnLoop {
 
   readonly settleOrphanedTurn: TurnLoop["settleOrphanedTurn"] = (agentId, threadId, turnId, terminal) =>
     Effect.promise(async () => {
-      if (this.#disabled || !this.#isRust(turnId))
-        return this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
-      const client = this.#clients.get(this.#running[turnId]?.clientId ?? "") ?? null;
-      const work = this.#enqueue(async () => {
+      const settleTs = () => this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
+      const clientOfTurn = () => this.#clients.get(this.#running[turnId]?.clientId ?? "") ?? null;
+      const settleEngine = async (client: AgentClient | null) => {
         const done = await this.#engineOperation("settleOrphanedTurn", client, (ctx) =>
           this.#rust.turns.settleOrphanedTurn({ ctx, agentId, threadId, turnId, terminal, now: Date.now() }),
         );
         if (done) return;
         this.#handOver(turnId, "settle");
-        await this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
-      });
+        await settleTs();
+      };
+      if (this.#queuedStarts.has(turnId)) {
+        const work = this.#enqueue(() =>
+          this.#disabled || !this.#isRust(turnId) ? settleTs() : settleEngine(clientOfTurn()),
+        );
+        if (this.#rust.servingHostCalls === 0) await work;
+        return;
+      }
+      if (this.#disabled || !this.#isRust(turnId)) return settleTs();
+      const client = clientOfTurn();
+      const work = this.#enqueue(() => settleEngine(client));
       if (this.#rust.servingHostCalls === 0) await work;
     });
 

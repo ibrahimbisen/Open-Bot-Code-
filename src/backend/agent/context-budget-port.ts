@@ -9,6 +9,7 @@ import {
   type DeadlineAction,
   type TokenComparison,
 } from "./context-budget";
+import type { TurnEventGate } from "./turn-event-gate";
 
 // The context budget as Effects, so that `ContextCompaction` is written once for both owners of the state:
 // the TypeScript `ContextBudgetState` (default) and the Rust runtime (flag CODEBOT_RUST_RUNTIME, off by default).
@@ -144,7 +145,7 @@ export function typeScriptBudget(state: ContextBudgetState): BudgetPort {
   };
 }
 
-export function rustBudget(rust: RustRuntime): BudgetPort {
+export function rustBudget(rust: RustRuntime, gate?: TurnEventGate): BudgetPort {
   const views = new Map<string, BudgetView>();
   const shadow = new ContextBudgetState();
   const mirror = typeScriptBudget(shadow);
@@ -158,7 +159,7 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
   // `expected` applies the write to the shadow at send time (when the Effect runs, before the request is queued).
   // A write made before a restart is never sent to the new sidecar (it would be applied to state that was reset after
   // the shadow took it) and never sent twice: it answers with what the shadow computed, which is what Rust would say.
-  const send = <Result>(
+  const sendNow = <Result>(
     expected: Effect.Effect<BudgetResult<Result>>,
     call: () => Promise<BudgetReply<Result>>,
   ): Effect.Effect<BudgetResult<Result>> =>
@@ -186,6 +187,10 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
       tail = next.catch(() => undefined);
       return next;
     });
+  const send = <Result>(
+    expected: Effect.Effect<BudgetResult<Result>>,
+    call: () => Promise<BudgetReply<Result>>,
+  ): Effect.Effect<BudgetResult<Result>> => (gate ? gate.around(sendNow(expected, call)) : sendNow(expected, call));
   rust.onConnection((event) => {
     if (event === "lost") {
       down = true;
