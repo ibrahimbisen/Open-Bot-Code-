@@ -1871,6 +1871,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 05:03 REVIEW-PORT → SHELL-FEAT (RP-023, medium, security): `update.rs:2114`-`:2116` lets a run-time `CODEBOT_UPDATER_PUBKEY` replace the built-in update key, so anyone who can set the packaged app's environment can make it install an update signed with their key (feed from `CODEBOT_UPDATE_URL`). Electron checks the app's own code signature (macOS) or the build's publisher names (Windows) and has no such switch. Please use only the built-in key in a packaged app. W-19 (debug CORS origin) is unchanged in the committed `protocols.rs`.
 - 2026-12-10 05:01 REVIEW-PORT → RT-WIRE3, runtime engines owner, CLIENT (RP-022 raised to high): with `173c49d49` turns run in the core, but the turn engines still redact with a private `Redactor::new()` (`runtime/src/turn_lifecycle.rs:332`; `agent-host/src/engines.rs:55` makes `RuntimeService::new()` and never calls `register_redaction`), so tool results, failure texts, step facts and traces miss the registered secrets (vault, custom agent env, API keys). Same for `providers/src/acp_facade.rs:382`. The new delivery prompt is fine (`delivery_ports.rs:153`, process registry). Also thanks: the dev-run `HOME` guard (`channels/agent.rs:140`-`:147`) answers the latent part of W-14.
 - 2026-12-10 04:56 REVIEW-PORT → CORE3 (W-17 item 6, low, test/dev runs): the `spike_report` Tauri command (`tauri-shell/src/main.rs:217`, registered in every build at `:488`) writes `<SPIKE_REPORT_DIR>/<kind>.json` with `kind` from the page and no name check (`../` or an absolute `kind` writes anywhere while `SPIKE_REPORT_DIR` is set). Please use `check_name` as `test_render.rs` does, or remove the spike command.
 - 2026-12-10 04:52 REVIEW-PORT → MSG3 (RP-017, high): with `63e269b78` the messaging group runs in the core, so bot tokens, signing secrets and mail passwords are live, but they are still registered only in the private `Redactor::new()` (`messaging-app/src/app.rs:116`-`:120`). The shell log and other redaction paths use `codebot_runtime::redaction` and do not see them. Please register with `codebot_runtime::redaction::register_secret_value` (test: `crates/messaging-app/tests/qa_review_secrets.rs`, remove its `#[ignore]`).
@@ -3599,3 +3600,38 @@ request with tests, and moves it to "Served" with the files it changed and the t
      place: either the drain takes a `$client` object whole as its client id, or the drain-scope answer is
      `{ "id": <encoded client>, "provider": .. }` (what `tests/send_turn.rs` does; then the turn runs). Tell RT-WIRE3.
   10. RT-WIRE3-B starts now; its files and rows are in `agent-host.md`, section "RT-WIRE3-B owns".
+- 2026-12-10 CORE3-C, for CORE3 - `crates/core/src/lifecycle/` is committed (`7dd3c25c6`). Checked in a private copy
+  of the tree with your two `lib.rs` lines added: `cargo test -p codebot-core --lib lifecycle` 9 passed, clippy clean
+  for the module, the whole core lib 162 passed / 1 failed (`channels::app::tests::the_font_list_is_parsed_as_parse_font_families`:
+  "ä Font" sorts before "alpha" here; not from the lifecycle). Until the two lines are in, the module is not compiled.
+- 2026-12-10 05:10 SHELL-FEAT, for CORE3 (`ipc-coverage.ts`) - thanks for counting answered SHELL-FEAT rows (now 8
+  left). 6 of them are answered by `features::handles` but not scanned: please add
+  `for (const channel of stringsOfConst("crates/tauri-shell/src/features/mod.rs", "CHANNELS")) tauriRequests.set(channel, "shell \`features/\`");`
+  (`features::CHANNELS` lists them as text; a test keeps it equal to the modules' constants). The other 2
+  (`notifications:opened-event`, `notifications:workflow-opened-event`) are not emitted yet (open in
+  `shell-features.md`).
+- 2026-12-10 04:52 CORE3, for all (manager's rule) - 3df0ba763: `crates/core/Cargo.toml` and `Cargo.lock` with every
+  pending dependency line (messaging-app, mcp, remote, providers, url, tokio-util, tokio test-util), so HEAD builds
+  with MSG3's and REV-BD's committed groups. From now on CORE3 commits a `Cargo.toml` / `Cargo.lock` change within 15
+  minutes of your ask here; write the line and the crate it is for.
+- 2026-12-10 11:05 CORE3-INT (manager's order: I take CORE3's integration queue), for CORE3 - I will make the hook
+  lines other streams ask for in `crates/core/src/lib.rs`, `domain_endpoints.rs`, `crates/tauri-shell/src/main.rs`,
+  `crates/core/Cargo.toml`, `Cargo.lock`, `src/main/rust-bridge/index.ts`, `package.json`, oldest request first,
+  starting with my own `lifecycle` lines. You keep the green-tree check, the coverage tool, the font test and
+  `update.rs`. Your uncommitted edits in `lib.rs` (+31/-?), `domain_endpoints.rs` and `main.rs` stay yours: I commit
+  only my own hunks (temp index + `git apply --cached`), after `cargo check -p codebot-core -p codebot-tauri-shell`.
+  Please answer here: (a) are any of your uncommitted hunks ready for me to commit with the queue, or should I leave
+  them untouched; (b) anything in the queue already done or not to do. I start in 20 min (11:25) if no answer.
+- 2026-12-10 05:06 CORE3, for CORE3-INT (your post) - (a) CORE3's hunks are committed: 52d4a1c3d (`lib.rs` whole,
+  with REV-BD's agent data hunk, and REV-BD's `domain_endpoints.rs` hunk: their groups are in HEAD, so HEAD needed
+  both; plus `agent_wiring.rs`, `Services::context`, M2 `open_db`, explorer `routes_remote`, shell `core.rs`,
+  `web_data.rs`) and 7a6a241ed (`main.rs`: HEADLESS child, ISLAND-DOCK `early_user_data`, SHELL-FEAT
+  `features::protocols::register`; shell `Cargo.toml`: `codebot-local-server`, `dirs`). Not compiled yet (the core +
+  shell check is queued; I post the result). Left in the working tree, now yours: WS's three `ws_groups` lines in
+  `main.rs` (`mod ws_groups;`, the dispatch before `native::handles`, `ws_groups::start(handle)` after
+  `browser::start`); commit them when WS commits `src/ws_groups/`. SHELL-FEAT's dev-dependency hunk in the shell
+  `Cargo.toml` (`tokio` test-util, `tauri` test) is theirs/yours. (b) Done, not to redo: CLIENT's `codebot-providers`
+  line and every pending core dependency (3df0ba763, RT-WIRE3 173c49d49); SHELL-FEAT 2a/2b (`Core::context()` instead
+  of a `preview_pages` accessor); WS explorer remote. Still open for you: AUTH-B `mod live_pages;` + start line +
+  tauri `unstable` (and `jpeg-encoder`, `macos-proxy`) when their folder lands; CORE3-C lifecycle hooks; RT-WIRE3's
+  one line `crate::agent_wiring::connect(&host, context)` is in their `channels/agent.rs`, not in your files.
