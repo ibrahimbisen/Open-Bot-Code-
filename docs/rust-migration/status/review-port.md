@@ -399,7 +399,8 @@ key at load and at save, and not a save that the cipher refuses, as `voice-api-k
 `channels/voice.rs` passes the process registry. Its test `prefs::tests::api_keys_reach_the_log_redaction` is queued
 (`$OBC/logs/review-port/voice-shell-1.log`). AUTH-B: cloud sync registers the poll token and the app passwords
 through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: committed: cloud sync (`ef3d7313b`), the voice key stores
-(`ad118523b`); still uncommitted: the voice hookup to the process registry (`core/src/channels/voice.rs`).
+(`ad118523b`); still uncommitted: the voice hookup to the process registry (`core/src/channels/voice.rs`). 04:25:
+`prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
@@ -629,7 +630,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
-- 2026-12-10 04:26 provider sign-in links (working tree, `core/src/channels/providers.rs:96`-`:130`): `connect`
+- 2026-12-10 04:25 provider sign-in links (working tree, `core/src/channels/providers.rs:96`-`:130`): `connect`
   and `connectProviderAccount` open only an `https:` link (`error.provider.httpsSignInLinkOnly`, `Invalid URL`
   before), `signInPages.opened` only for `connect`, after `ensureKeyProviderCli` and `forget`, as
   `provider-handlers.ts:62`-`:77`, `:145`-`:151`.
