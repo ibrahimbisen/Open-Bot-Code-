@@ -17,6 +17,7 @@
 //! [`identity`], [`files`], `ports::threads`).
 pub mod admin;
 pub mod analytics; // RT-WIRE3-B
+pub mod skill_suggestion; // GAPS2
 pub mod session_settings;
 pub mod agent_thread;
 pub mod attention;
@@ -92,6 +93,7 @@ const AGENT_MODULES: &[&[&str]] = &[
     admin::METHODS,
     mailbox::channels::METHODS,
     analytics::METHODS, // RT-WIRE3-B
+    skill_suggestion::METHODS, // GAPS2
     session_settings::METHODS,
     channel_compact::METHODS,
 ];
@@ -210,6 +212,7 @@ pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     admin::register(registry, host);
     mailbox::channels::register(registry, host);
     analytics::register(registry, host); // RT-WIRE3-B
+    skill_suggestion::register(registry, host); // GAPS2
     session_settings::register(registry, host);
     channel_compact::register(registry, host);
 }

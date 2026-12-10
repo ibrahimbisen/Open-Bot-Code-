@@ -38,6 +38,7 @@ const SET_MESSAGE_REACTION: &str = "agent:set-message-reaction";
 const DUPLICATE: &str = "agent:duplicate";
 const WITHDRAW_FEEDBACK: &str = "agent:withdraw-feedback";
 const SAVE_PROFILE: &str = "agent:save-profile";
+const CREATE: &str = "agent:create"; // GAPS2
 
 pub const METHODS: &[&str] = &[
     LIST,
@@ -52,6 +53,7 @@ pub const METHODS: &[&str] = &[
     SET_MESSAGE_REACTION,
     WITHDRAW_FEEDBACK,
     SAVE_PROFILE,
+    CREATE, // GAPS2
 ];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -322,6 +324,15 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
             crate::startup::ready(&host).await;
             let sender = crate::identity::conversation_sender(&host).await?;
             profile_save::save_profile(&host, &input, sender).await
+        })
+    });
+    // GAPS2: `service.createAgent(parsed, undefined, undefined, host.conversationSender(), true)`: the first message is
+    // a welcome. Like `agent:send-message`, it waits for a running start first.
+    channel(registry, host, CREATE, inputs::parse_create_agent, |host, input| {
+        Box::pin(async move {
+            crate::startup::ready(&host).await;
+            let sender = crate::identity::conversation_sender(&host).await?;
+            create::create_agent(&host, &input, None, None, sender, true).await.map(Value::Object)
         })
     });
     // `service.withdrawFeedback(input)`.

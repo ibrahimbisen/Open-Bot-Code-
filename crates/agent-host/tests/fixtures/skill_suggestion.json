@@ -1,0 +1,618 @@
+{
+  "scenarios": [
+    {
+      "name": "an unknown message and plain messages",
+      "agents": ["a1"],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "u1",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "hi"
+        },
+        {
+          "id": "s1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "other",
+          "text": "note"
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "nope",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "u1",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "s1",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a suggestion without a model",
+      "agents": ["a1"],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "u1",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "hi"
+        },
+        {
+          "id": "q1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "q2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:update:local-skill-12345678-1234-1234-1234-123456789abc",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Update"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "q1",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "q2",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "suggestions with a bad target or name",
+      "agents": ["a1"],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "b1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:update:not-a-skill",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "X"
+          }
+        },
+        {
+          "id": "b2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:other",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "X"
+          }
+        },
+        {
+          "id": "b3",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "q"
+        },
+        {
+          "id": "b4",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "q",
+          "skillSuggestion": {
+            "name": ""
+          }
+        },
+        {
+          "id": "b5",
+          "author": "assistant",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "X"
+          }
+        },
+        {
+          "id": "b6",
+          "author": "system",
+          "source": "agent",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "X"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "b1",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "b2",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "b3",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "b4",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "b5",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "b6",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a created skill after a create suggestion",
+      "agents": ["a1"],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "q1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "u1",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "yes"
+        },
+        {
+          "id": "e1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "Something else"
+        },
+        {
+          "id": "q2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Lint"
+          }
+        },
+        {
+          "id": "e2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "lint "
+        },
+        {
+          "id": "q3",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Test"
+          }
+        },
+        {
+          "id": "u2",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "no"
+        },
+        {
+          "id": "u3",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "later"
+        },
+        {
+          "id": "e3",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "Other name"
+        },
+        {
+          "id": "q4",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Name"
+          }
+        },
+        {
+          "id": "e4",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "  NAME"
+        },
+        {
+          "id": "q5",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Nope"
+          }
+        },
+        {
+          "id": "u4",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "a"
+        },
+        {
+          "id": "u5",
+          "author": "user",
+          "source": "user",
+          "status": "completed",
+          "text": "b"
+        },
+        {
+          "id": "e5",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "Different"
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "q1",
+          "result": {
+            "saved": true
+          }
+        },
+        {
+          "messageId": "q2",
+          "result": {
+            "saved": true
+          }
+        },
+        {
+          "messageId": "q3",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "q4",
+          "result": {
+            "saved": true
+          }
+        },
+        {
+          "messageId": "q5",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a revised skill after an update suggestion",
+      "agents": ["a1"],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "q1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:update:local-skill-12345678-1234-1234-1234-123456789abc",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "e1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:revised:local-skill-bbbbbbbb-1234-1234-1234-123456789abc:2",
+          "text": "Deploy"
+        },
+        {
+          "id": "q2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:update:local-skill-12345678-1234-1234-1234-123456789abc",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "e2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:revised:local-skill-12345678-1234-1234-1234-123456789abc:2",
+          "text": "Deploy"
+        },
+        {
+          "id": "q3",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:update:local-skill-12345678-1234-1234-1234-123456789abc",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "e3",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:installed:local-skill-12345678-1234-1234-1234-123456789abc:1",
+          "text": "Deploy"
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "q1",
+          "result": {
+            "saved": true
+          }
+        },
+        {
+          "messageId": "q2",
+          "result": {
+            "saved": true
+          }
+        },
+        {
+          "messageId": "q3",
+          "result": {
+            "saved": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "an agent that is not listed or a stopping service",
+      "agents": [],
+      "stopping": false,
+      "messages": [
+        {
+          "id": "q1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "e1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "Deploy"
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "q1",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stopping service",
+      "agents": ["a1"],
+      "stopping": true,
+      "messages": [
+        {
+          "id": "q1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Deploy"
+          }
+        },
+        {
+          "id": "e1",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-event:created:local-skill-aaaaaaaa-1234-1234-1234-123456789abc:1",
+          "text": "Deploy"
+        },
+        {
+          "id": "q2",
+          "author": "system",
+          "source": "system",
+          "status": "completed",
+          "itemType": "skill-suggestion:create",
+          "text": "Save this as a skill?",
+          "skillSuggestion": {
+            "name": "Other"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "messageId": "q1",
+          "result": {
+            "saved": false
+          }
+        },
+        {
+          "messageId": "q2",
+          "result": {
+            "saved": false
+          }
+        }
+      ]
+    }
+  ],
+  "decoders": [
+    {
+      "input": {
+        "agentId": "a",
+        "messageId": "m"
+      },
+      "result": {
+        "agentId": "a",
+        "messageId": "m"
+      }
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "messageId": "m",
+        "extra": 1
+      },
+      "result": {
+        "agentId": "a",
+        "messageId": "m"
+      }
+    },
+    {
+      "input": {
+        "agentId": "",
+        "messageId": "m"
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "messageId": ""
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": {
+        "agentId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "messageId": "m"
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": {
+        "agentId": "a",
+        "messageId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": {
+        "agentId": "a"
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": {
+        "agentId": 5,
+        "messageId": "m"
+      },
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": ["a", "m"],
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": "a",
+      "error": "Invalid skill suggestion."
+    },
+    {
+      "input": null,
+      "error": "Invalid skill suggestion."
+    }
+  ]
+}

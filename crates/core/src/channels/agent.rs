@@ -39,6 +39,9 @@ pub const GROUP: Group = Group {
         "agent:set-message-reaction", // RT-WIRE3-B
         "agent:withdraw-feedback", // RT-WIRE3-B
         "agent:save-profile", // RT-WIRE3-B
+        "agent:create", // GAPS2
+        "agent:save-skill-suggestion", // GAPS2
+        "host:get-analytics", // GAPS2
         // channels (AGENT-TASKS)
         "agent:channels:read", // RT-WIRE3-B
         "agent:channels:delete", // GAPS2 (channel_store parity, service-delete-channel)

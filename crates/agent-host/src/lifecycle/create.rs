@@ -111,11 +111,7 @@ pub async fn create_agent(
         }
         let agent_id = crate::store::agent::id(&agent).to_string();
         host.store()?.ensure_thread_id(&agent_id)?;
-        if welcome {
-            // `#sendUserMessage(..., welcome)`: the mailbox marks the message (RT-WIRE3's delivery input).
-            seam("sendUserMessage.welcome");
-        }
-        let message = SendMessageInput { agent_id: agent_id.clone(), text, ..SendMessageInput::default() };
+        let message = SendMessageInput { agent_id: agent_id.clone(), text, welcome, ..SendMessageInput::default() };
         send_message(host, message, sender, None, false).await?;
         Ok(host.store()?.get(&agent_id).unwrap_or_else(|| agent.clone()))
     }

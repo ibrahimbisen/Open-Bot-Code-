@@ -58,6 +58,9 @@ pub struct SendMessageInput {
     /// RT-WIRE3-B: the `relayed` of a live voice request (`#sendUserMessage(..., relayed)`, a `LiveVoiceRelayed`
     /// `{ shown, request, heard }`). Never read from a renderer input.
     pub relayed: Option<Value>,
+    /// GAPS2: the `welcome` of `#sendUserMessage(.., welcome)` (the first message of a new agent). Never read from a
+    /// renderer input.
+    pub welcome: bool,
 }
 
 impl SendMessageInput {
@@ -77,6 +80,7 @@ impl SendMessageInput {
             task_id: text_of("taskId"),
             voice_recording_draft_id: text_of("voiceRecordingDraftId"),
             relayed: None, // RT-WIRE3-B
+            welcome: false, // GAPS2
         }
     }
 }
@@ -210,6 +214,7 @@ pub fn parse_send_message(value: &Value) -> AgentResult<SendMessageInput> {
         task_id,
         voice_recording_draft_id,
         relayed: None, // RT-WIRE3-B
+        welcome: false, // GAPS2
     })
 }
 
@@ -520,6 +525,7 @@ async fn send_user_message(
                 voice_recording_draft_id: input.voice_recording_draft_id.clone(),
                 reply_to_message_id: input.reply_to_message_id.clone(),
                 idempotency_key: idempotency_key.map(str::to_string),
+                welcome: input.welcome, // GAPS2
                 ..EnqueueInput::default()
             },
             Io::Spawn,
@@ -551,7 +557,7 @@ async fn send_user_message(
     };
     let (target, snapshot) = live_snapshot(host, &agent_id, target_thread_id.as_deref())?;
     let snapshot = if task.is_none() { sync_live_snapshot(host, &target, snapshot)? } else { snapshot };
-    if task.is_none() {
+    if task.is_none() && !input.welcome {
         update_preview(host, &store, &agent_id, &delivery);
     }
     let waiting_turn_id = codebot_runtime::snapshot_cache::active_turn_id(&snapshot).map(str::to_string);
@@ -560,7 +566,10 @@ async fn send_user_message(
         let host = Arc::clone(host);
         let agent_id = agent_id.clone();
         let thread_id = target_thread_id.clone();
-        move || release_questions(&host, &agent_id, task_id.as_deref(), thread_id.as_deref(), waiting_turn_id.as_deref())
+        let welcome = input.welcome; // GAPS2
+        move || {
+            release_questions(&host, &agent_id, task_id.as_deref(), thread_id.as_deref(), waiting_turn_id.as_deref(), welcome)
+        }
     };
     if provider == "claude" {
         steer_when_busy(host, &agent, task.as_ref(), &snapshot, &delivery_id, Some(Box::new(release)));
@@ -678,11 +687,16 @@ fn release_questions(
     task_id: Option<&str>,
     thread_id: Option<&str>,
     waiting_turn_id: Option<&str>,
+    welcome: bool,
 ) {
     let Some(thread_id) = thread_id else { return };
-    let closed = crate::attention::step(host, |registry, ports| {
-        registry.close_detached_for_user_message(ports, agent_id, thread_id);
-    });
+    let closed = if welcome {
+        Ok(())
+    } else {
+        crate::attention::step(host, |registry, ports| {
+            registry.close_detached_for_user_message(ports, agent_id, thread_id);
+        })
+    };
     if let Err(error) = closed {
         tracing::warn!(agent_id, error = %error.message, "The questions of the chat were not closed.");
     }
@@ -770,6 +784,7 @@ mod tests {
                 task_id: None,
                 voice_recording_draft_id: None,
                 relayed: None, // RT-WIRE3-B
+                welcome: false, // GAPS2
             }
         );
         let replied = parse_send_message(&json!({ "agentId": "a", "text": "hi", "replyToMessageId": " m1 " })).unwrap();

@@ -19,7 +19,9 @@ pub const GET_ANALYTICS: &str = "agent:get-analytics";
 
 pub const GET_USAGE: &str = "agent:get-usage";
 
-pub const METHODS: &[&str] = &[GET_ANALYTICS, GET_USAGE];
+/// GAPS2: `host:get-analytics`.
+pub const GET_HOST_ANALYTICS: &str = "host:get-analytics";
+pub const METHODS: &[&str] = &[GET_ANALYTICS, GET_USAGE, GET_HOST_ANALYTICS];
 
 /// `WORKFLOWS_USAGE_ID`: the usage of the workflows (no agent).
 pub const WORKFLOWS_USAGE_ID: &str = "codebot:workflows";
@@ -626,7 +628,31 @@ pub fn get_analytics(host: &AgentHost, input: &AnalyticsInput) -> AgentResult<Va
     host.with_db(|db| read_agent_report(db, &raw))?.map(Value::Object)
 }
 
+/// `AgentService.getHostAnalytics(input)`: an agent filter that is neither the workflows id nor a listed agent is
+/// `error.team.agentNotFound`. The report is read on the main thread (`readOnMain`; TS's worker is only a speed-up
+/// and falls back to it).
+pub fn get_host_analytics(host: &AgentHost, raw: &Value) -> AgentResult<Value> {
+    let input = parse_host_analytics_input(raw)?;
+    if let Some(agent_id) = input.agent_id.as_deref()
+        && agent_id != WORKFLOWS_USAGE_ID
+        && !crate::lifecycle::list_agents(host)?.iter().any(|agent| crate::store::agent::id(agent) == agent_id)
+    {
+        return Err(AgentError::text("error.team.agentNotFound"));
+    }
+    host.with_db(|db| read_usage_report(db, raw))?.map(Value::Object)
+}
+
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    let host_analytics = Arc::clone(host);
+    registry.register(GET_HOST_ANALYTICS, move |call| {
+        let host = Arc::clone(&host_analytics);
+        async move {
+            host.remember(&call);
+            let raw = scoped_payload(&call.params)?;
+            parse_host_analytics_input(&raw)?;
+            Ok(host.run(move |host| async move { get_host_analytics(&host, &raw) }).await??)
+        }
+    });
     let analytics_host = Arc::clone(host);
     registry.register(GET_ANALYTICS, move |call| {
         let host = Arc::clone(&analytics_host);
