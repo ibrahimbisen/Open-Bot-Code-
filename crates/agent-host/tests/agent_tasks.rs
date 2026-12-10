@@ -426,13 +426,8 @@ async fn expand(host: &Arc<AgentHost>, value: &Value, vars: &HashMap<String, Str
     serde_json::from_str(&replaced).unwrap()
 }
 
-/// Differences that wait for another part, as (scenario, step, why); the test prints them and goes on.
-const KNOWN_DIFFERENCES: &[(&str, usize, &str)] = &[(
-    "races",
-    2,
-    "close yields at the drain round trip of endPlanContinuation (TS runs it at once), so the rename and reopen that \
-     run with it land first; AGENT-ENGINES, integration-health.md 2026-12-10 04:25 item 11",
-)];
+/// Differences that wait for another part, as (scenario, step, why); the test prints them and goes on. None now.
+const KNOWN_DIFFERENCES: &[(&str, usize, &str)] = &[];
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_task_wait_and_pin_flows_match_electron() {

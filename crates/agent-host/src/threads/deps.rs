@@ -5,7 +5,7 @@
 //! `error.app.notReady` (a write). When the owner lands it, only this file changes.
 //!
 //! Not landed (2026-12-10): the mailbox store (AGENT-MAILBOX: `MailboxStore`, `QueueControls`, `MailboxSync`), the drain
-//! route (AGENT-ENGINES: `scheduleDrain`, `endPlanContinuation`, `taskHold`), the delivery and turn parts (RT-WIRE3:
+//! route (AGENT-ENGINES: `scheduleDrain`, `taskHold`), the delivery and turn parts (RT-WIRE3:
 //! `#sendMessage`, `#interruptTurn`, `#steerAfterFailedStop`, `#forgetExecutionThread`, compaction),
 //! the reader (AGENT-STORE: `ConversationReader`), attention (`expireDetached`), the memory review and the browser
 //! (`threadClosed`, `forgetThread`, `unshareThread`).
@@ -222,9 +222,45 @@ pub fn schedule_drain(host: &Arc<AgentHost>, agent_id: &str) {
     host.schedule_drain(agent_id);
 }
 
-/// `#drain.endPlanContinuation(agentId, taskId)`.
-pub async fn end_plan_continuation(host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> AgentResult<()> {
-    crate::engine_routes::drain::end_plan_continuation(host, agent_id, task_id).await
+/// `#drain.endPlanContinuation(agentId, taskId)`. TypeScript runs it at once (nothing in it waits), so it runs at once
+/// here too, on the agent thread, and not as a request of the drain queue (which would let the calls sent meanwhile run
+/// first: the "races" replay of `tests/agent_tasks.rs`, a rename and a reopen beside a close). It is the drain
+/// scheduler's own `endPlanContinuation` on the state of [`Engines::drain_read`] (it changes no scheduler state, only
+/// calls ports): the plan ports are answered by the runtime service, as in a drain request, the others by the host's
+/// port table.
+///
+/// [`Engines::drain_read`]: codebot_runtime::host_ports::engines::Engines::drain_read
+pub fn end_plan_continuation(host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> AgentResult<()> {
+    let engines = host.engines()?;
+    let mut ports = PlanPorts {
+        plan: codebot_runtime::host_ports::native::NativePorts::new(Arc::clone(engines.service())),
+        host: crate::engine_routes::InlinePorts { host, scope: "drain" },
+    };
+    engines
+        .drain_read(None, &mut ports, |drain, ports| drain.end_plan_continuation(ports, agent_id, task_id))
+        .map_err(|error| match error {
+            codebot_runtime::turn_lifecycle::TurnError::Port(message) => AgentError::new(message),
+            codebot_runtime::turn_lifecycle::TurnError::Unsupported(why) => AgentError::new(why),
+        })
+}
+
+/// The ports of [`end_plan_continuation`]: `planContinuation.*` from the runtime service, the rest from the host.
+struct PlanPorts<'a> {
+    plan: codebot_runtime::host_ports::native::NativePorts,
+    host: crate::engine_routes::InlinePorts<'a>,
+}
+
+impl codebot_runtime::turn_lifecycle::TurnPorts for PlanPorts<'_> {
+    fn call(&mut self, name: &str, args: &[Value]) -> codebot_runtime::turn_lifecycle::PortResult {
+        match self.plan.call(name, args) {
+            Some(answer) => answer,
+            None => self.host.call(name, args),
+        }
+    }
+
+    fn put_snapshot(&mut self, agent_id: &str, thread_id: &str, snapshot: &Value) {
+        self.host.put_snapshot(agent_id, thread_id, snapshot);
+    }
 }
 
 /// `#drain.taskHold(agentId, taskId)`: the reason the queued work of a task waits.

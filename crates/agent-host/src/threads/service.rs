@@ -298,7 +298,7 @@ pub async fn stop_task(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> 
 
 async fn stop_task_by(host: &Arc<AgentHost>, agent_id: &str, task_id: &str, by_user: bool) -> AgentResult<()> {
     let task = tasks::require(host, agent_id, task_id)?;
-    deps::end_plan_continuation(host, &task.agent_id, Some(&task.task_id)).await?;
+    deps::end_plan_continuation(host, &task.agent_id, Some(&task.task_id))?;
     for message in deps::queued_task_messages(host, &task.agent_id, &task.task_id, false)? {
         let delivery_id = message.get("deliveryId").and_then(Value::as_str).unwrap_or_default();
         deps::cancel_queued_message(host, &task.agent_id, delivery_id).await?;

@@ -1119,7 +1119,7 @@ async fn archived_hook(host: &Arc<AgentHost>, agent_id: &str, tasks: &[ThreadRec
     for task in tasks {
         crate::threads::log_failure(
             "The plan continuation of a closed task did not end.",
-            deps::end_plan_continuation(host, agent_id, Some(&task.task_id)).await,
+            deps::end_plan_continuation(host, agent_id, Some(&task.task_id)),
         );
         crate::threads::log_failure(
             "The memory review of a closed task did not run.",
