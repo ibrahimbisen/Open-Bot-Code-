@@ -624,6 +624,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:26 WS explorer remote branch (working tree, uncommitted: `workspace-app/src/explorer_remote.rs`,
+  `workspace/src/handlers.rs` `SCOPED_EXPLORER`): the 15 scoped channels as `explorer-handlers.ts:124`-`:177`;
+  `reveal` refuses with `clientUnsupported` (`unsupportedRemote`), `watch`/`unwatch` answer nothing, the rest need
+  `explorer-v1` and POST with the route's decoder; a recorded parity test comes with it
+  (`tests/explorer_remote.rs`). When it commits, the 15 WS rows of RP-013 (b) can leave the list.
 - 2026-12-10 04:22 `45982df97` host direct messages (`host/src/chat.rs`): `send_message` trims, checks empty, the
   20 000 UTF-16 limit and self in the TS order with the same texts, same thread id, command id
   `direct-message:<sender>:<id>` and `sequence: 0` (`team-chat-store.ts:168`-`:198`). Test safety of the new
