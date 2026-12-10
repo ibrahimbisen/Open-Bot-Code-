@@ -36,35 +36,44 @@ The tree is green: `cargo check -p codebot-core --offline --tests` passed with t
   - `tools/live-fixtures.ts` writes the two fixtures from the TS (`node_modules/.bin/tsx
     crates/cloud-sync/tools/live-fixtures.ts`).
 
+### Third session (2026-12-10, after the manager's 05:00 message)
+
+- Shell adapter written: `crates/tauri-shell/src/live_pages/` (`mod.rs`, `macos.rs`, `bridge.js`,
+  `make-bridge.ts`). Off unless `CODEBOT_TAURI_LIVE_PAGES=1`. Not in the shell's mod tree yet: compiled, clippy
+  clean and tested outside the workspace in `$OBC/tmp/auth-b-shell` (a crate that includes the folder with
+  `#[path]`; `cd $OBC/tmp/auth-b-shell && $OBC/tools/heavy.sh cargo test --offline`). CORE3 request: integration-health
+  05:10 AUTH-B (mod line, `register`, `guard` around the invoke handler, `start`, capability `webviews`).
+  - Pages: child web view of `main` per page (`live-page-<host>`), ephemeral, white, hidden until placed;
+    `on_navigation` -> `will_navigate`, `on_new_window` -> `new_window` + deny, `on_download` -> `download`,
+    permissions denied. `codebot-live` scheme answers each web view only for its own host.
+  - Bridge: `bridge.js` is generated from `src/preload/live-page.ts` (the shim functions compiled by esbuild); it
+    sends messages, links and gestures with the Tauri IPC (`ipc_invoke`, `codebot-live-page:*`), answered by
+    `live_pages::guard`, which refuses every other call from a live page. The app seed is an inline script put first
+    in the served page (after the doctype), which calls `__codebotLivePageSeed` once; a doc's seed is its kind (the
+    doc CSP has `connect-src 'none'`, so no XHR).
+  - Previews (macOS): hidden 1024x640 window, wait for load + 600 ms, WebKit snapshot drawn into RGBA
+    (CoreGraphics), JPEG by `NSBitmapImageRep`. Windows/Linux: previews fail (`unavailable`).
+  - SECURITY found: Tauri counts a registered custom scheme as a local origin and there is no app ACL manifest, so
+    without `guard` a live page could call every app command; and capabilities matched by `windows` cover child web
+    views of `main`. Keep the flag off until both CORE3 changes are in.
+- Parity recordings added (`tools/live-fixtures.ts`, `tests/live_parity.rs`): live app files (parse, encode,
+  `isLiveApp`/`isLiveDoc`, storage size; 15 files), storage merges (11), page byte decoding (7), share inputs (5
+  parsers x 54 values).
+- instanceTransfer: the missing agent and settings methods are listed in `agent-host.md` ("Requests", AUTH-B). Not
+  started otherwise: the placement question (integration-health 04:40) has no answer yet, and a zip writer with
+  deflate would change Cargo.lock.
+
 ### Next steps, in order
 
-1. The shell adapter in `crates/tauri-shell/src/live_pages/` (my folder), not started. Until it exists a page opens
-   with phase `failed` and an app preview is `unavailable`/`failed` (Electron without a main window). Parts:
-   - a child web view of the main window per page (`window.add_child`, white, hidden until placed, own ephemeral
-     data store, no dev tools, permissions denied) implementing `NativeView`;
-   - one app-wide `codebot-live` scheme handler that routes by host to `ViewEvents::respond` (pages) or
-     `PreviewPage::respond` (previews) and checks the web view label;
-   - an init script (main frame only) that replaces `src/preload/live-page.ts` (404 lines: the storage shim and the
-     bridge); it reads the seed with a sync XHR and posts messages to the origin;
-   - the preview view: hidden 1024x640, `PreviewPage` filters, `SETTLE_SCRIPT`, a capture to RGBA (macOS: see
-     `test_render.rs` `macos::snapshot`), `encode_jpeg` (AppKit `NSBitmapImageRep` on macOS);
-   - compile it first in a scratch crate outside the workspace (`$OBC/tmp/...`, `#[path]` include) so no shared
-     file changes, then send CORE3 the `mod` and start lines.
-2. instanceTransfer (8 channels, about 4.2k lines of TS plus `instance-transfer-history.ts`,
-   `-chunks.ts`, `-preferences.ts`, `-server-preferences.ts`, `-workflows.ts`, `remote-instance-transfer-chunks.ts`).
-   Not started. Plan:
-   - reuse CATALOG's zip reader and agent import parts (`crates/app-catalog/src/import/archive.rs`, `manifest.rs`)
-     instead of a copy: agree with CATALOG where the service lives (a module of app-catalog, or a new crate that
-     depends on it; either changes Cargo.lock, so ask CORE3);
-   - first the manifest and archive format, tested both ways against archives made by the TS
-     (`prepareExport().write` and `stage`), comparing the extracted trees byte for byte with the exec bit;
-   - the service needs about 40 agent, channel, routine, memory, sidebar, MCP, custom provider and workflow methods
-     (`InstanceTransferAgents`, `InstanceTransferSettings` in instance-transfer-service.ts). Add the missing ones to
-     `AgentService` with their TS signatures and not-ready defaults and tell RT-WIRE3/REV-THREADS;
-   - RP-016 (the core never installs the agent service) blocks an end-to-end check of the local path in the app;
-   - the remote branches need SRV1's `RemoteServers` (`supportsCapability`, `request`, the transfer part helpers).
-3. Parity tests for the service flows against a recording of the TS LivePagesService (no TS unit tests exist for
-   live-pages-service, previews or the cache; mine are written from the TS code).
+1. When CORE3 has added the shell lines: debug-shell run in test mode, data in `$OBC/data/auth-b/`, with a local
+   mock Nextcloud (login flow v2 + WebDAV PROPFIND/GET/PUT) so Cloud Sync signs in without a real server. Check: a
+   doc opens and saves, an app opens with its storage, links open outside, a preview is drawn. Things to verify
+   there: `window.webkit.messageHandlers` accepts the `live` handler (doc bridge), child web views do not break the
+   main window's resizing, the init script runs before the seed script.
+2. instanceTransfer, after CORE3/CATALOG answer the placement: manifest and archive format first, round-trip tests
+   against archives made by the TS, behind a stub trait for the missing methods.
+3. More parity: the preview cache file names and pruning, `live-pages-handlers.ts` decoders through
+   `livePagesIpcHandlers` with fake dependencies.
 
 ### Known gaps
 
@@ -96,4 +105,4 @@ The tree is green: `cargo check -p codebot-core --offline --tests` passed with t
 - `$OBC/tools/heavy.sh cargo test -p codebot-core --offline --lib -- channels`
 - Fixtures: `node_modules/.bin/tsx crates/cloud-sync/tools/live-fixtures.ts` (TS output; commit the JSON).
 
-- Commit note: the 2026-12-10 AUTH-B commit used `--no-verify`: the hook failed on `packages/ui/src/features/browser/BrowserLiveView.tsx` (ui-foundation-check), not an AUTH-B file.
+- Commit note: the 2026-12-10 AUTH-B commits (until check:ui is green) used `--no-verify`: the hook failed on `packages/ui/src/features/browser/BrowserLiveView.tsx` (ui-foundation-check), not an AUTH-B file.

@@ -130,6 +130,22 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
   with `codebot_agent_host::renderer_may_call` / `renderer_may_receive`.
 - CORE3: `crates/tauri-shell/tools/ipc-coverage.ts` should also read the host's lists (`METHODS` of the modules of
   `crates/agent-host/src`), so that these rows show as TAURI.
+- AUTH-B (2026-12-10, for RT-WIRE3 / REV-THREADS): `instanceTransfer` (`src/main/instance-transfer-service.ts`,
+  `InstanceTransferAgents`, `InstanceTransferSettings`) needs these, not in `codebot_app_services` yet (the others,
+  such as `list_agents`, `list_routines`, `create_memory`, `get_channel`, `channel_command`, are there). Please add
+  them to `AgentService` with these TS signatures and not-ready defaults, or tell me where they live:
+  - `importRoutineRuns(agentId, routineId, runs: ImportedRoutineRun[]): string[]` and
+    `importChannelRoutineRuns(channelId, routineId, runs): string[]` (`src/backend/routine-store.ts`).
+  - `setAgentHidden(input: SetAgentHiddenInput): Effect<unknown>`.
+  - `readTransferHistory(agentId): HistoryThread[]`, `resolveTransferFile(attachmentId): {path, mimeType, name} |
+    null`, `importTransferHistory(input: ImportHistoryThreadInput, readerId): void`
+    (`src/backend/agent-history-transfer.ts`).
+  - channels: `ids(): string[]`, `setImage(channelId, image | null)`.
+  - settings: `providersOff(): AgentProviderId[]`, `signedInProviders(): AgentProviderId[]`, `sidebar():
+    SidebarLayoutSnapshot`, `mutateSidebar(action: SidebarLayoutAction)`, `routineFlowLinks(agentId)`,
+    `connectRoutineFlow(input)`, `routineFlowPositions(agentId)`, `saveRoutineFlowPosition(input)`, `mcpServers():
+    McpServerConfig[]`, `customProviders(): CustomProviderSummary[]`, `customAgents(): CustomAgentSummary[]`.
+  Until then the transfer code calls them through a stub trait and the channels stay unregistered.
 
 ## State
 - 2026-12-10 01:30: crate skeleton (shared error, request, text and host parts; empty modules). No channel yet.
