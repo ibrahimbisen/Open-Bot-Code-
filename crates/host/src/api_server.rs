@@ -13,8 +13,9 @@
 //!    invitation routes go to [`HostService`] with the member as the audit actor (`memberAuditName`), and the logo file.
 //!    The account routes (`/v1/join/account`, `/v1/auth/account`) answer as a TS host without `redeemCentralTicket`
 //!    (401 `error.team.signInRequired`) until AUTH ports `redeemTeamAuthTicket`.
-//! 4. Every other route: 404 `error.team.routeNotFound`. The route groups after `#routeTeamFront` (agents, channels,
-//!    workflows, ...) are not served by the Rust host yet, so it advertises no capability for them
+//! 4. `routeDirect` (direct messages, with the chat store; then `direct-messages` is advertised).
+//! 5. Every other route: 404 `error.team.routeNotFound`. The other route groups after `#routeTeamFront` (agents,
+//!    channels, workflows, ...) are not served by the Rust host yet, so it advertises no capability for them
 //!    ([`served_capabilities`]): a client hides those features, as with an older host.
 //!
 //! Answers go through the same codecs as `#json` (the side route codec, else `teamHttpCodec(protocol)`), with a
@@ -57,11 +58,30 @@ const TEST_LEGACY_PROTOCOLS: [&str; 2] = ["codebot-events-snapshot", "codebot-ev
 const EVENTS_ROUTE: &str = "/v1/events";
 const REMOTE_DESKTOP_UPGRADE_ROUTE: &str = "/v1/remote-desktop";
 
+/// `DIRECT_MESSAGES_CAPABILITY` (served when the host has the chat store).
+pub const DIRECT_MESSAGES_CAPABILITY: &str = "direct-messages";
+
 /// The capabilities the Rust host serves (`#servedCapabilities` of a host built with the ports the Rust app has). The
-/// base protocol (team, members, invitations, sessions, presence) needs none; every capability of `TEAM_CURRENT_
-/// CAPABILITIES` names routes or events this host does not answer yet, so none is advertised.
-pub fn served_capabilities() -> HashSet<String> {
-    HashSet::new()
+/// base protocol (team, members, invitations, sessions, presence) needs none. A capability is listed only when its
+/// routes answer here (support window rules of `AGENTS.md`): `direct-messages` with the chat store.
+pub fn served_capabilities(chat: bool) -> HashSet<String> {
+    let mut served = HashSet::new();
+    if chat {
+        served.insert(DIRECT_MESSAGES_CAPABILITY.to_string());
+    }
+    served
+}
+
+/// The configuration of the front for the options the server has.
+fn front_config(app_version: Option<String>, chat: bool) -> FrontConfig {
+    FrontConfig {
+        app_version,
+        served_capabilities: Some(served_capabilities(chat)),
+        external_create_invite: true,
+        local_create_invite: false,
+        external_update_member: true,
+        external_remove_member: true,
+    }
 }
 
 /// The Team API server of the host.
@@ -101,15 +121,7 @@ impl LoopbackTeamApi {
         app_version: Option<String>,
         on_presence: Option<PresenceListener>,
     ) -> Self {
-        let config = FrontConfig {
-            app_version: app_version.clone(),
-            served_capabilities: Some(served_capabilities()),
-            external_create_invite: true,
-            local_create_invite: false,
-            external_update_member: true,
-            external_remove_member: true,
-        };
-        let front = TeamHost::new(store.clone(), config);
+        let front = TeamHost::new(store.clone(), front_config(app_version.clone(), false));
         Self {
             inner: Arc::new(Inner {
                 store,
@@ -139,6 +151,7 @@ impl LoopbackTeamApi {
         if let Some(listener) = on_direct {
             let _ = self.inner.on_direct.set(listener);
         }
+        self.inner.front.set_config(front_config(self.inner.app_version.clone(), true));
     }
 }
 
@@ -574,7 +587,85 @@ impl Inner {
         if method == "GET" && path == "/v1/team/logo" {
             return self.logo(&query).await;
         }
+        if let Some(answer) = self.direct_routes(request, &path, &query, protocol, &member.id)? {
+            return Ok(answer);
+        }
         Err(HttpError::new(404, text("error.team.routeNotFound")))
+    }
+
+    /// `routeDirect` (`route-direct.ts`) with the methods of the server (`listDirectThreads`, ...).
+    fn direct_routes(
+        &self,
+        request: &HostRequest,
+        path: &str,
+        query: &[(String, String)],
+        protocol: i64,
+        member_id: &str,
+    ) -> Result<Option<Answer>, HttpError> {
+        let method = request.method.as_str();
+        if method == "GET" && path == "/v1/direct/threads" {
+            let threads = self.chat().and_then(|chat| chat.list_threads(member_id)).map_err(http_error)?;
+            return Ok(Some(Answer::Json(200, threads)));
+        }
+        if method == "POST" && path == "/v1/direct/messages" {
+            let body = self.body(request, path, protocol)?;
+            let recipient = string_field(&body, "memberId", false, IDENTIFIER_LIMIT)?;
+            let message_text = string_field(&body, "text", false, DIRECT_MESSAGE_TEXT_LIMIT)?;
+            let client_message_id = string_field(&body, "clientMessageId", false, IDENTIFIER_LIMIT)?;
+            self.require_direct_recipient(member_id, &recipient).map_err(http_error)?;
+            let message = self
+                .chat()
+                .and_then(|chat| chat.send_message(&client_message_id, member_id, &recipient, &message_text, now_iso()))
+                .map_err(http_error)?;
+            self.publish_direct_message(&message);
+            return Ok(Some(Answer::Json(201, message)));
+        }
+        // `^/v1/direct/conversations/([^/]+)(?:/(read|page))?$`
+        let Some(rest) = path.strip_prefix("/v1/direct/conversations/") else { return Ok(None) };
+        let (raw, tail) = match rest.split_once('/') {
+            Some((raw, tail)) if tail == "read" || tail == "page" => (raw, Some(tail)),
+            Some(_) => return Ok(None),
+            None => (rest, None),
+        };
+        if raw.is_empty() {
+            return Ok(None);
+        }
+        match (method, tail) {
+            ("GET", None) => {
+                let other = path_identifier(raw, "memberId")?;
+                self.require_direct_recipient(member_id, &other).map_err(http_error)?;
+                let conversation =
+                    self.chat().and_then(|chat| chat.read_conversation(member_id, &other)).map_err(http_error)?;
+                Ok(Some(Answer::Json(200, conversation)))
+            }
+            ("POST", Some("read")) => {
+                let body = self.body(request, path, protocol)?;
+                let through = body
+                    .get("throughSequence")
+                    .and_then(Value::as_f64)
+                    .filter(|value| codebot_team::js::is_safe_integer(*value))
+                    .ok_or_else(|| HttpError::new(400, "Invalid direct-message read boundary."))?;
+                let other = path_identifier(raw, "memberId")?;
+                self.require_direct_recipient(member_id, &other).map_err(http_error)?;
+                let state = self
+                    .chat()
+                    .and_then(|chat| chat.mark_read(member_id, &other, through, now_iso()))
+                    .map_err(http_error)?;
+                Ok(Some(Answer::Json(200, state)))
+            }
+            ("GET", Some("page")) => {
+                let other = path_identifier(raw, "memberId")?;
+                let anchor = page_anchor(query)?;
+                let limit = page_limit(query)?;
+                self.require_direct_recipient(member_id, &other).map_err(http_error)?;
+                let page = self
+                    .chat()
+                    .and_then(|chat| chat.read_conversation_page(member_id, &other, &anchor, limit))
+                    .map_err(http_error)?;
+                Ok(Some(Answer::Json(200, page)))
+            }
+            _ => Ok(None),
+        }
     }
 
     fn body(&self, request: &HostRequest, path: &str, protocol: i64) -> Result<Map<String, Value>, HttpError> {
@@ -602,6 +693,35 @@ impl Inner {
             ],
             body: bytes,
         }))
+    }
+}
+
+/// `INPUT_LIMITS.directMessageText`.
+const DIRECT_MESSAGE_TEXT_LIMIT: usize = 20_000;
+
+/// `url.searchParams.get(name)`: the first value.
+fn query_value<'a>(query: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    query.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
+}
+
+/// `pageAnchor(url)`.
+fn page_anchor(query: &[(String, String)]) -> Result<Value, HttpError> {
+    let before = query_value(query, "before").filter(|value| !value.is_empty());
+    let around = query_value(query, "around").filter(|value| !value.is_empty());
+    match (before, around) {
+        (Some(_), Some(_)) => Err(HttpError::new(400, "Choose one conversation page anchor.")),
+        (Some(cursor), None) => Ok(json!({ "type": "before", "cursor": cursor })),
+        (None, Some(message_id)) => Ok(json!({ "type": "around", "messageId": message_id })),
+        (None, None) => Ok(json!({ "type": "latest" })),
+    }
+}
+
+/// `pageLimit(url)`.
+fn page_limit(query: &[(String, String)]) -> Result<f64, HttpError> {
+    let Some(raw) = query_value(query, "limit") else { return Ok(50.0) };
+    match codebot_team::js::number_from_text(raw) {
+        Some(value) if value.fract() == 0.0 && (1.0..=100.0).contains(&value) => Ok(value),
+        _ => Err(HttpError::new(400, "The conversation page limit must be between 1 and 100.")),
     }
 }
 

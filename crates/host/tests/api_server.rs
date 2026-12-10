@@ -4,7 +4,8 @@
 //! and the refused upgrades.
 use std::sync::{Arc, Mutex};
 
-use codebot_host::api_server::LoopbackTeamApi;
+use codebot_host::api_server::{LoopbackTeamApi, served_capabilities};
+use codebot_host::chat::{MainChatDb, TeamChatStore};
 use codebot_host::ports::{IdleRemoteScreen, NoBrowser, TeamApi};
 use codebot_team::store::{SharedTeamStore, TeamStore};
 use serde_json::{Value, json};
@@ -277,7 +278,8 @@ async fn typing_follows_the_running_server() {
 
 // ------------------------------------------------------------------------------------- TypeScript recording
 
-/// `<uuid>` for every UUID and `<time>` for every ISO time, as `tools/record-team-api.ts` writes them.
+/// `<uuid>` for every UUID, `<time>` for every ISO time and `<thread>` for every direct thread id, as
+/// `tools/record-team-api.ts` writes them.
 fn placeholders(text: &str) -> String {
     let is_hex = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
     let fits = |bytes: &[u8], shape: &str, class: &dyn Fn(u8) -> bool| {
@@ -286,6 +288,7 @@ fn placeholders(text: &str) -> String {
     };
     let uuid = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
     let time = "xxxx-xx-xxTxx:xx:xx.xxxZ";
+    let thread = "dm-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     let bytes = text.as_bytes();
     let mut out = String::new();
     let mut index = 0;
@@ -296,6 +299,9 @@ fn placeholders(text: &str) -> String {
         } else if fits(&bytes[index..], time, &|byte: u8| byte.is_ascii_digit()) {
             out.push_str("<time>");
             index += time.len();
+        } else if fits(&bytes[index..], thread, &is_hex) {
+            out.push_str("<thread>");
+            index += thread.len();
         } else {
             let character = text[index..].chars().next().expect("a character");
             out.push(character);
@@ -305,14 +311,29 @@ fn placeholders(text: &str) -> String {
     out
 }
 
-/// The capability lists of the host differ on purpose: the Rust host serves none of the optional groups yet.
-fn without_capabilities(value: &mut Value) {
+/// Takes the capability lists out of an answer (`capabilities`, `absent`, also in `host`), to compare them apart.
+fn take_capabilities(value: &mut Value, out: &mut Vec<String>) {
     if let Value::Object(map) = value {
-        map.remove("capabilities");
+        if let Some(Value::Array(list)) = map.remove("capabilities") {
+            out.extend(list.iter().filter_map(Value::as_str).map(str::to_string));
+        }
         map.remove("absent");
         if let Some(host) = map.get_mut("host") {
-            without_capabilities(host);
+            take_capabilities(host, out);
         }
+    }
+}
+
+/// The placeholder values of the run (`<token>`, `<owner>`, `<memberToken>`, `<member>`, `<invite>`).
+struct Values(Vec<(String, String)>);
+
+impl Values {
+    fn fill(&self, text: &str) -> String {
+        self.0.iter().fold(text.to_string(), |out, (name, value)| out.replace(name.as_str(), value))
+    }
+
+    fn unfill(&self, text: &str) -> String {
+        self.0.iter().fold(text.to_string(), |out, (name, value)| out.replace(value.as_str(), name))
     }
 }
 
@@ -332,60 +353,96 @@ async fn the_answers_match_the_typescript_recording() {
         fixture["appVersion"].as_str().map(str::to_string),
         None,
     );
+    let db = Arc::new(codebot_db::endpoints::MainDb::new(Some(folder.path().join("user-data"))));
+    let chat = TeamChatStore::new(Arc::new(MainChatDb(db)));
+    api.set_chat(Arc::new(chat), None);
     let port = api.start().await.expect("start").expect("a port");
-    let mut token = String::new();
+    let mut values = Values(vec![("<invite>".into(), fixture["inviteToken"].as_str().expect("an invite").into())]);
     let mut checked = 0;
+    let mut differences = Vec::new();
     for entry in fixture["entries"].as_array().expect("entries") {
         let name = entry["name"].as_str().unwrap_or_default();
         let headers: Vec<(String, String)> = entry["headers"]
             .as_object()
             .expect("headers")
             .iter()
-            .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().replace("<token>", &token)))
+            .map(|(key, value)| (key.clone(), values.fill(value.as_str().unwrap_or_default())))
             .collect();
         let header_refs: Vec<(&str, &str)> = headers.iter().map(|(key, value)| (key.as_str(), value.as_str())).collect();
         let body = match (entry.get("body").and_then(Value::as_str), entry.get("bodySize").and_then(Value::as_u64)) {
-            (Some(text), _) => Some(text.as_bytes().to_vec()),
+            (Some(text), _) => Some(values.fill(text).into_bytes()),
             (None, Some(size)) => Some(vec![b' '; size as usize]),
             (None, None) => None,
         };
         let method = entry["method"].as_str().unwrap_or("GET");
-        let target = entry["target"].as_str().unwrap_or("/");
-        let answer = send(port, method, target, &header_refs, body.as_deref()).await;
+        let target = values.fill(entry["target"].as_str().unwrap_or("/"));
+        let answer = send(port, method, &target, &header_refs, body.as_deref()).await;
         if name == "sign in" {
-            token = answer.json()["sessionToken"].as_str().expect("a token").to_string();
+            let signed_in = answer.json();
+            values.0.push(("<token>".into(), signed_in["sessionToken"].as_str().expect("a token").into()));
+            values.0.push(("<owner>".into(), signed_in["member"]["id"].as_str().expect("an id").into()));
         }
+        if name == "join" {
+            let joined = answer.json();
+            values.0.push(("<memberToken>".into(), joined["sessionToken"].as_str().expect("a token").into()));
+            values.0.push(("<member>".into(), joined["member"]["id"].as_str().expect("an id").into()));
+        }
+        checked += 1;
         let mut expected_status = entry["status"].as_i64().unwrap_or_default();
         if expected_status == -1 {
             // Node's client saw the socket reset after the TS host wrote `HTTP/1.1 426` (`socket.destroy()` races the
             // read); the TS answer is 426.
             expected_status = 426;
         }
-        assert_eq!(i64::from(answer.status), expected_status, "{name}: {}", answer.body);
+        if i64::from(answer.status) != expected_status {
+            differences.push(format!("{name}: status {} (TS {expected_status}): {}", answer.status, answer.body));
+            continue;
+        }
         if entry["upgrade"] == json!(true) {
-            checked += 1;
             continue;
         }
         for (header, value) in entry["responseHeaders"].as_object().expect("response headers") {
-            assert_eq!(answer.header(header), value.as_str(), "{name}: header {header}");
+            if answer.header(header) != value.as_str() {
+                differences.push(format!("{name}: header {header} {:?} (TS {value})", answer.header(header)));
+            }
         }
-        let actual = placeholders(&if token.is_empty() { answer.body.clone() } else { answer.body.replace(&token, "<token>") });
+        let actual = placeholders(&values.unfill(&answer.body));
         let expected = entry["responseBody"].as_str().unwrap_or_default();
         match (serde_json::from_str::<Value>(expected), serde_json::from_str::<Value>(&actual)) {
             (Ok(mut expected_value), Ok(mut actual_value)) => {
-                assert!(actual.ends_with('\n'), "{name}: no trailing newline");
-                without_capabilities(&mut expected_value);
-                without_capabilities(&mut actual_value);
-                assert_eq!(actual_value, expected_value, "{name}");
-                // Same key order and number text as `JSON.stringify`, once the capability lists are out.
-                if !expected.contains("\"capabilities\"") {
-                    assert_eq!(actual, expected, "{name}: bytes");
+                if !actual.ends_with('\n') {
+                    differences.push(format!("{name}: no trailing newline"));
+                }
+                let (mut ts_capabilities, mut rust_capabilities) = (Vec::new(), Vec::new());
+                take_capabilities(&mut expected_value, &mut ts_capabilities);
+                take_capabilities(&mut actual_value, &mut rust_capabilities);
+                // The support window: the Rust host advertises only capabilities the TS host has, and exactly the
+                // ones it serves.
+                let served = served_capabilities(true);
+                for capability in &rust_capabilities {
+                    if !ts_capabilities.contains(capability) || !served.contains(capability) {
+                        differences.push(format!("{name}: advertises {capability}"));
+                    }
+                }
+                if !ts_capabilities.is_empty() {
+                    for capability in &served {
+                        if ts_capabilities.contains(capability) && !rust_capabilities.contains(capability) {
+                            differences.push(format!("{name}: does not advertise {capability}"));
+                        }
+                    }
+                }
+                if actual_value != expected_value {
+                    differences.push(format!("{name}:\n  rust {actual_value}\n  ts   {expected_value}"));
+                } else if !expected.contains("\"capabilities\"") && actual != expected {
+                    // Same key order and number text as `JSON.stringify`, once the capability lists are out.
+                    differences.push(format!("{name}: bytes\n  rust {actual}\n  ts   {expected}"));
                 }
             }
-            _ => assert_eq!(actual, expected, "{name}"),
+            _ if actual != expected => differences.push(format!("{name}:\n  rust {actual:?}\n  ts   {expected:?}")),
+            _ => {}
         }
-        checked += 1;
     }
+    assert!(differences.is_empty(), "{} differences:\n{}", differences.len(), differences.join("\n"));
     assert_eq!(checked, fixture["entries"].as_array().map_or(0, Vec::len));
     api.stop().await.expect("stop");
 }

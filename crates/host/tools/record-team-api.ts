@@ -5,7 +5,9 @@
 // `tests/api_server.rs` (`the_answers_match_the_typescript_recording`) replays it against the Rust server on the
 // same team file. Run:
 //   $OBC/tools/heavy.sh ~/.bun/bin/bun crates/host/tools/record-team-api.ts
-// Placeholders: the session token (`<token>`), UUIDs (`<uuid>`) and ISO times (`<time>`), in both recordings.
+// Placeholders in requests: `<token>` and `<owner>` (the owner's session and id, from "sign in"), `<memberToken>` and
+// `<member>` (from "join"), `<invite>` (the invitation made before the recording). In answers: the same, plus UUIDs
+// (`<uuid>`), ISO times (`<time>`) and direct thread ids (`<thread>`).
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -53,6 +55,7 @@ const { MailboxStore } = await import("../../../src/backend/mailbox-store");
 const { SidebarLayoutStore } = await import("../../../src/backend/sidebar-layout-store");
 const { TeamApiServer } = await import("../../../src/main/team-api-server");
 const { TeamStore } = await import("../../../src/main/team-store");
+const { TeamChatStore } = await import("../../../src/backend/team-chat-store");
 
 const unused = () => Effect.die(new Error("Not used by this recording."));
 const agentBrowser = new Proxy(
@@ -109,6 +112,9 @@ await runCauseEffect(agentStore.initialize());
 await runCauseEffect(mailbox.initialize());
 await runCauseEffect(team.initialize());
 await runCauseEffect(team.configure("Test Server", OWNER.username, OWNER.password));
+const invite = await runCauseEffect(team.createInvite("member"));
+const chatDatabase = new CodeBotDatabase(join(root, "chat-data"));
+await runCauseEffect(chatDatabase.initialize());
 const teamFileText = readFileSync(teamFile, "utf8");
 const agents = new AgentService({
   store: agentStore,
@@ -123,6 +129,9 @@ const server = new TeamApiServer({
   browser: teamBrowser as never,
   sidebarLayout: sidebar,
   appVersion: APP_VERSION,
+  // A database of its own: the Rust replay starts from an empty app database (the agent store above already wrote
+  // events, which move the sequence numbers of the direct messages).
+  chat: new TeamChatStore(chatDatabase),
 });
 const port = await Effect.runPromise(server.start());
 
@@ -146,6 +155,10 @@ const UPGRADE = {
   "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
 };
 const login = JSON.stringify({ username: OWNER.username, password: OWNER.password });
+const OWNER_AUTH = { ...V9, Authorization: BEARER };
+const MEMBER_AUTH = { ...V9, Authorization: "Bearer <memberToken>" };
+const send_ = (memberId: string, text: string, clientMessageId: string) =>
+  JSON.stringify({ memberId, text, clientMessageId });
 const entries: Entry[] = [
   { name: "compatibility without headers", method: "GET", target: "/v1/compatibility", headers: {} },
   { name: "compatibility v9", method: "GET", target: "/v1/compatibility", headers: V9 },
@@ -201,36 +214,219 @@ const entries: Entry[] = [
     body: JSON.stringify({ accountTicket: "t" }),
   },
   { name: "sign in", method: "POST", target: "/v1/auth/login", headers: V9, body: login },
+  {
+    name: "join",
+    method: "POST",
+    target: "/v1/join",
+    headers: V9,
+    body: JSON.stringify({ inviteToken: "<invite>", username: "member.one", password: "member password 1" }),
+  },
   { name: "me without a token", method: "GET", target: "/v1/me", headers: V9 },
   { name: "me with a wrong token", method: "GET", target: "/v1/me", headers: { ...V9, Authorization: "Bearer nope" } },
-  { name: "me", method: "GET", target: "/v1/me", headers: { ...V9, Authorization: BEARER } },
-  { name: "presence", method: "GET", target: "/v1/team/presence", headers: { ...V9, Authorization: BEARER } },
-  { name: "members", method: "GET", target: "/v1/team/members", headers: { ...V9, Authorization: BEARER } },
-  { name: "invitations", method: "GET", target: "/v1/team/invites", headers: { ...V9, Authorization: BEARER } },
-  { name: "sessions", method: "GET", target: "/v1/team/sessions", headers: { ...V9, Authorization: BEARER } },
-  { name: "logo", method: "GET", target: "/v1/team/logo", headers: { ...V9, Authorization: BEARER } },
-  { name: "events over HTTP", method: "GET", target: "/v1/events", headers: { ...V9, Authorization: BEARER } },
-  { name: "remote mac", method: "GET", target: "/v1/host/remote-mac", headers: { ...V9, Authorization: BEARER } },
-  { name: "an unknown route", method: "GET", target: "/v1/no-such-route", headers: { ...V9, Authorization: BEARER } },
-  {
-    name: "revoke an unknown invitation",
-    method: "DELETE",
-    target: "/v1/team/invites/nope",
-    headers: { ...V9, Authorization: BEARER },
-  },
+  { name: "me", method: "GET", target: "/v1/me", headers: OWNER_AUTH },
+  { name: "presence", method: "GET", target: "/v1/team/presence", headers: OWNER_AUTH },
+  { name: "members", method: "GET", target: "/v1/team/members", headers: OWNER_AUTH },
+  { name: "members as a member", method: "GET", target: "/v1/team/members", headers: MEMBER_AUTH },
+  { name: "invitations", method: "GET", target: "/v1/team/invites", headers: OWNER_AUTH },
+  { name: "sessions", method: "GET", target: "/v1/team/sessions", headers: OWNER_AUTH },
+  { name: "logo", method: "GET", target: "/v1/team/logo", headers: OWNER_AUTH },
+  { name: "events over HTTP", method: "GET", target: "/v1/events", headers: OWNER_AUTH },
+  { name: "remote mac", method: "GET", target: "/v1/host/remote-mac", headers: OWNER_AUTH },
+  { name: "an unknown route", method: "GET", target: "/v1/no-such-route", headers: OWNER_AUTH },
+  { name: "revoke an unknown invitation", method: "DELETE", target: "/v1/team/invites/nope", headers: OWNER_AUTH },
   {
     name: "change the owner",
     method: "PATCH",
     target: "/v1/team/members/nope",
-    headers: { ...V9, Authorization: BEARER },
+    headers: OWNER_AUTH,
     body: JSON.stringify({ role: "boss" }),
   },
   {
     name: "password with a wrong current password",
     method: "POST",
     target: "/v1/auth/password",
-    headers: { ...V9, Authorization: BEARER },
+    headers: OWNER_AUTH,
     body: JSON.stringify({ currentPassword: "wrong", newPassword: "another long password" }),
+  },
+  // `routeDirect`.
+  { name: "direct threads, none", method: "GET", target: "/v1/direct/threads", headers: OWNER_AUTH },
+  { name: "direct threads without a token", method: "GET", target: "/v1/direct/threads", headers: V9 },
+  {
+    name: "direct message to oneself",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("<owner>", "hi", "c0"),
+  },
+  {
+    name: "direct message to nobody",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("nobody", "hi", "c0"),
+  },
+  {
+    name: "direct message without text",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: JSON.stringify({ memberId: "<member>", clientMessageId: "c0" }),
+  },
+  {
+    name: "direct message with empty text",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("<member>", "", "c0"),
+  },
+  {
+    name: "direct message",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("<member>", "Hello there", "c1"),
+  },
+  {
+    name: "direct message again (same client id)",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("<member>", "Hello there", "c1"),
+  },
+  {
+    name: "direct reply",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: MEMBER_AUTH,
+    body: send_("<owner>", "Hi! Ünïcödé 👋", "c2"),
+  },
+  {
+    name: "direct message three",
+    method: "POST",
+    target: "/v1/direct/messages",
+    headers: OWNER_AUTH,
+    body: send_("<member>", "third", "c3"),
+  },
+  { name: "direct threads", method: "GET", target: "/v1/direct/threads", headers: OWNER_AUTH },
+  { name: "direct threads of the member", method: "GET", target: "/v1/direct/threads", headers: MEMBER_AUTH },
+  { name: "direct conversation", method: "GET", target: "/v1/direct/conversations/<member>", headers: OWNER_AUTH },
+  {
+    name: "direct conversation with nobody",
+    method: "GET",
+    target: "/v1/direct/conversations/nobody",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct conversation with oneself",
+    method: "GET",
+    target: "/v1/direct/conversations/<owner>",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page latest",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=2",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page default",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page",
+    headers: MEMBER_AUTH,
+  },
+  {
+    name: "direct page before",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=1&before=eyJ2ZXJzaW9uIjoxLCJzZXF1ZW5jZSI6M30",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page with a bad cursor",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?before=nope",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page with two anchors",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?before=a&around=b",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page around an unknown message",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?around=nope",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page limit 0",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=0",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page limit 101",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=101",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page limit 1.5",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=1.5",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct page limit hex",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/page?limit=0x2",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct read",
+    method: "POST",
+    target: "/v1/direct/conversations/<owner>/read",
+    headers: MEMBER_AUTH,
+    body: JSON.stringify({ throughSequence: 1 }),
+  },
+  {
+    name: "direct read beyond the end",
+    method: "POST",
+    target: "/v1/direct/conversations/<owner>/read",
+    headers: MEMBER_AUTH,
+    body: JSON.stringify({ throughSequence: 99 }),
+  },
+  {
+    name: "direct read with a text boundary",
+    method: "POST",
+    target: "/v1/direct/conversations/<owner>/read",
+    headers: MEMBER_AUTH,
+    body: JSON.stringify({ throughSequence: "1" }),
+  },
+  {
+    name: "direct read with a fraction",
+    method: "POST",
+    target: "/v1/direct/conversations/<owner>/read",
+    headers: MEMBER_AUTH,
+    body: JSON.stringify({ throughSequence: 1.5 }),
+  },
+  {
+    name: "direct conversation after reading",
+    method: "GET",
+    target: "/v1/direct/conversations/<owner>",
+    headers: MEMBER_AUTH,
+  },
+  {
+    name: "direct conversation, extra segment",
+    method: "GET",
+    target: "/v1/direct/conversations/<member>/other",
+    headers: OWNER_AUTH,
+  },
+  {
+    name: "direct conversation, bad id",
+    method: "GET",
+    target: "/v1/direct/conversations/%E0%A4%A",
+    headers: OWNER_AUTH,
   },
   {
     name: "events upgrade without the socket protocol",
@@ -260,22 +456,28 @@ const entries: Entry[] = [
     headers: { ...UPGRADE, "Sec-WebSocket-Protocol": "codebot-team-v1, codebot-token.<token>" },
     upgrade: true,
   },
-  { name: "sign out", method: "POST", target: "/v1/auth/logout", headers: { ...V9, Authorization: BEARER } },
-  { name: "me after sign out", method: "GET", target: "/v1/me", headers: { ...V9, Authorization: BEARER } },
+  { name: "sign out", method: "POST", target: "/v1/auth/logout", headers: OWNER_AUTH },
+  { name: "me after sign out", method: "GET", target: "/v1/me", headers: OWNER_AUTH },
 ];
 
-function send(entry: Entry, token: string): Promise<{ status: number; headers: Record<string, string>; body: string }> {
-  const headers = Object.fromEntries(
-    Object.entries(entry.headers).map(([key, value]) => [key, value.replace("<token>", token)]),
-  );
-  const body = entry.bodySize === undefined ? entry.body : " ".repeat(entry.bodySize);
+const values = new Map<string, string>([["<invite>", invite.token]]);
+const fill = (text: string) => [...values].reduce((out, [name, value]) => out.split(name).join(value), text);
+
+function send(entry: Entry): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+  const headers = Object.fromEntries(Object.entries(entry.headers).map(([key, value]) => [key, fill(value)]));
+  const body =
+    entry.bodySize === undefined
+      ? entry.body === undefined
+        ? undefined
+        : fill(entry.body)
+      : " ".repeat(entry.bodySize);
   return new Promise((resolve, reject) => {
     const request = httpRequest(
       {
         host: "127.0.0.1",
         port,
         method: entry.method,
-        path: entry.target,
+        path: fill(entry.target),
         headers: { ...headers, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       },
       (response) => {
@@ -304,35 +506,46 @@ function send(entry: Entry, token: string): Promise<{ status: number; headers: R
   });
 }
 
-function normalize(text: string, token: string): string {
-  return (token ? text.split(token).join("<token>") : text)
+function normalize(text: string): string {
+  return [...values]
+    .reduce((out, [name, value]) => out.split(value).join(name), text)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
-    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<time>");
+    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<time>")
+    .replace(/dm-[0-9a-f]{32}/g, "<thread>");
 }
 
-let token = "";
 const recorded = [];
 for (const entry of entries) {
-  const answer = await send(entry, token).catch((error: Error & { code?: string }) => ({
+  const answer = await send(entry).catch((error: Error & { code?: string }) => ({
     status: -1,
     headers: {},
     body: String(error.code ?? error.message),
   }));
-  if (entry.name === "sign in") token = JSON.parse(answer.body).sessionToken;
+  if (entry.name === "sign in") {
+    const signedIn = JSON.parse(answer.body);
+    values.set("<token>", signedIn.sessionToken);
+    values.set("<owner>", signedIn.member.id);
+  }
+  if (entry.name === "join") {
+    const joined = JSON.parse(answer.body);
+    values.set("<memberToken>", joined.sessionToken);
+    values.set("<member>", joined.member.id);
+  }
   recorded.push({
     ...entry,
     status: answer.status,
     responseHeaders: answer.headers,
-    responseBody: normalize(answer.body, token),
+    responseBody: normalize(answer.body),
   });
   process.stderr.write(`${entry.name}: ${answer.status}\n`);
 }
 await Effect.runPromise(server.stop());
 await runCauseEffect(agents.stop());
 database.close();
+chatDatabase.close();
 writeFileSync(
   join(import.meta.dirname, "../tests/fixtures/team-api.json"),
-  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, teamFile: teamFileText, entries: recorded }, null, 1)}\n`,
+  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, inviteToken: invite.token, teamFile: teamFileText, entries: recorded }, null, 1)}\n`,
 );
 rmSync(root, { recursive: true, force: true });
 process.exit(0);

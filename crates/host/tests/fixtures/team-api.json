@@ -4,7 +4,8 @@
     "username": "owner",
     "password": "correct horse battery"
   },
-  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"3d5a72b3-f8df-4921-968a-7cdeaaec6490\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAjOPY9mO0Ma0Fde+N228HUOOsUkRp7YrUhkzSKGlk+l4=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIAPT80kP4bMF0/lQ09c66lIkz6a3WurUkejI8TXnLggh\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"865254d1-42b9-43b3-942e-491e609caee6\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T09:49:51.694Z\",\"passwordSalt\":\"fEn1Ao6mh9j1wjOBMEUonQ\",\"passwordHash\":\"HxchNsOK8rqUAi6fgkUG4iINfjTh8nFvXEFU6gxMp69mSN8RfnwIY9GvCDb1Qu89ivlVbQDbI3cq8_kUi76hsQ\"}],\"invites\":[],\"sessions\":[]}]}\n",
+  "inviteToken": "Gf6gbRZYX1wjg621LOKwxEL22_ZLDmHdiBziU_hdvPo",
+  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"8ece7f0e-dc9d-4c4c-b46a-c43a93717933\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAYyAe1OFHQ0wvcillP7fuR0twCDXW/Iw4IXDBVQ0+FhE=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEICTDuIkPLhIPPoMu2pILGrr+fZgcs/mBluW9CtFH8F0u\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"14e97245-ebb1-49c2-a38b-9f16406268b5\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T10:43:45.028Z\",\"passwordSalt\":\"qwPzvOh0swFdkpX10zdWCA\",\"passwordHash\":\"v056nb3FYAWjgdMBuIEypcSp0WcCBBiQUlEErmhByEUsidxgtiT3PKAaaD5ZNrZiFISoHODzh5ZxYF8rs56Dlw\"}],\"invites\":[{\"id\":\"fcd8e26b-feff-4378-ab06-8faba9269f91\",\"tokenHash\":\"imDDOYyNleRcnAmMLwHgbZr6Wb2wRgdX6Zp4P9UkLNE\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:43:45.031Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0}],\"sessions\":[]}]}\n",
   "entries": [
     {
       "name": "compatibility without headers",
@@ -94,7 +95,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"SwPNmYlnNeOy3DGCDlEujPlLe0K6p8ERL3PktEm_H7U\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAjOPY9mO0Ma0Fde+N228HUOOsUkRp7YrUhkzSKGlk+l4=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
+      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"P8R4RDjPFyzCygAblV2FWi3A1QnIONEPik5zUGglNVg\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAYyAe1OFHQ0wvcillP7fuR0twCDXW/Iw4IXDBVQ0+FhE=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
     },
     {
       "name": "identity proof",
@@ -229,7 +230,24 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+      "responseBody": "{\"member\":{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "join",
+      "method": "POST",
+      "target": "/v1/join",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"<invite>\",\"username\":\"member.one\",\"password\":\"member password 1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<memberToken>\",\"sessionExpiresAt\":\"<time>\"}\n"
     },
     {
       "name": "me without a token",
@@ -279,7 +297,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false}\n"
+      "responseBody": "{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false}\n"
     },
     {
       "name": "presence",
@@ -296,7 +314,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}\n"
+      "responseBody": "{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}\n"
     },
     {
       "name": "members",
@@ -313,7 +331,24 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
+      "responseBody": "[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
+    },
+    {
+      "name": "members as a member",
+      "method": "GET",
+      "target": "/v1/team/members",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
     },
     {
       "name": "invitations",
@@ -330,7 +365,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[]\n"
+      "responseBody": "[{\"id\":\"<uuid>\",\"role\":\"member\",\"expiresAt\":\"<time>\",\"usedAt\":\"<time>\",\"email\":null}]\n"
     },
     {
       "name": "sessions",
@@ -347,7 +382,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[{\"id\":\"<uuid>\",\"memberId\":\"<uuid>\",\"username\":\"owner\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"}]\n"
+      "responseBody": "[{\"id\":\"<uuid>\",\"memberId\":\"<owner>\",\"username\":\"owner\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"},{\"id\":\"<uuid>\",\"memberId\":\"<member>\",\"username\":\"member.one\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"}]\n"
     },
     {
       "name": "logo",
@@ -468,6 +503,561 @@
         "x-content-type-options": "nosniff"
       },
       "responseBody": "{\"error\":\"The current password is incorrect.\"}\n"
+    },
+    {
+      "name": "direct threads, none",
+      "method": "GET",
+      "target": "/v1/direct/threads",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[]\n"
+    },
+    {
+      "name": "direct threads without a token",
+      "method": "GET",
+      "target": "/v1/direct/threads",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Authentication required.\"}\n"
+    },
+    {
+      "name": "direct message to oneself",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<owner>\",\"text\":\"hi\",\"clientMessageId\":\"c0\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"You cannot open a direct message with yourself.\"}\n"
+    },
+    {
+      "name": "direct message to nobody",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"nobody\",\"text\":\"hi\",\"clientMessageId\":\"c0\"}",
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This team member is unavailable.\"}\n"
+    },
+    {
+      "name": "direct message without text",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<member>\",\"clientMessageId\":\"c0\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "direct message with empty text",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<member>\",\"text\":\"\",\"clientMessageId\":\"c0\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "direct message",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<member>\",\"text\":\"Hello there\",\"clientMessageId\":\"c1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"id\":\"c1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello there\",\"createdAt\":\"<time>\",\"sequence\":1}\n"
+    },
+    {
+      "name": "direct message again (same client id)",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<member>\",\"text\":\"Hello there\",\"clientMessageId\":\"c1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"id\":\"c1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello there\",\"createdAt\":\"<time>\",\"sequence\":1}\n"
+    },
+    {
+      "name": "direct reply",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "body": "{\"memberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"clientMessageId\":\"c2\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2}\n"
+    },
+    {
+      "name": "direct message three",
+      "method": "POST",
+      "target": "/v1/direct/messages",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"memberId\":\"<member>\",\"text\":\"third\",\"clientMessageId\":\"c3\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3}\n"
+    },
+    {
+      "name": "direct threads",
+      "method": "GET",
+      "target": "/v1/direct/threads",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"lastMessage\":{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3},\"unreadCount\":1,\"updatedAt\":\"<time>\"}]\n"
+    },
+    {
+      "name": "direct threads of the member",
+      "method": "GET",
+      "target": "/v1/direct/threads",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[{\"threadId\":\"<thread>\",\"otherMemberId\":\"<owner>\",\"lastMessage\":{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3},\"unreadCount\":2,\"updatedAt\":\"<time>\"}]\n"
+    },
+    {
+      "name": "direct conversation",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"messages\":[{\"id\":\"c1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello there\",\"createdAt\":\"<time>\",\"sequence\":1},{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2},{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3}],\"revision\":3,\"readState\":{\"unreadCount\":1,\"firstUnreadMessageId\":\"c2\",\"throughSequence\":0}}\n"
+    },
+    {
+      "name": "direct conversation with nobody",
+      "method": "GET",
+      "target": "/v1/direct/conversations/nobody",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This team member is unavailable.\"}\n"
+    },
+    {
+      "name": "direct conversation with oneself",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<owner>",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"You cannot open a direct message with yourself.\"}\n"
+    },
+    {
+      "name": "direct page latest",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=2",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"messages\":[{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2},{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3}],\"revision\":3,\"pageInfo\":{\"hasOlder\":true,\"olderCursor\":\"eyJ2ZXJzaW9uIjoxLCJzZXF1ZW5jZSI6Mn0\"},\"readState\":{\"unreadCount\":1,\"firstUnreadMessageId\":\"c2\",\"throughSequence\":0}}\n"
+    },
+    {
+      "name": "direct page default",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"You cannot open a direct message with yourself.\"}\n"
+    },
+    {
+      "name": "direct page before",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=1&before=eyJ2ZXJzaW9uIjoxLCJzZXF1ZW5jZSI6M30",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"messages\":[{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2}],\"revision\":3,\"pageInfo\":{\"hasOlder\":true,\"olderCursor\":\"eyJ2ZXJzaW9uIjoxLCJzZXF1ZW5jZSI6Mn0\"},\"readState\":{\"unreadCount\":1,\"firstUnreadMessageId\":\"c2\",\"throughSequence\":0}}\n"
+    },
+    {
+      "name": "direct page with a bad cursor",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?before=nope",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 500,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Request failed.\"}\n"
+    },
+    {
+      "name": "direct page with two anchors",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?before=a&around=b",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Choose one conversation page anchor.\"}\n"
+    },
+    {
+      "name": "direct page around an unknown message",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?around=nope",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"messages\":[],\"revision\":3,\"pageInfo\":{\"hasOlder\":false,\"olderCursor\":null},\"readState\":{\"unreadCount\":1,\"firstUnreadMessageId\":\"c2\",\"throughSequence\":0}}\n"
+    },
+    {
+      "name": "direct page limit 0",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=0",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The conversation page limit must be between 1 and 100.\"}\n"
+    },
+    {
+      "name": "direct page limit 101",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=101",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The conversation page limit must be between 1 and 100.\"}\n"
+    },
+    {
+      "name": "direct page limit 1.5",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=1.5",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The conversation page limit must be between 1 and 100.\"}\n"
+    },
+    {
+      "name": "direct page limit hex",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/page?limit=0x2",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<member>\",\"messages\":[{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2},{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3}],\"revision\":3,\"pageInfo\":{\"hasOlder\":true,\"olderCursor\":\"eyJ2ZXJzaW9uIjoxLCJzZXF1ZW5jZSI6Mn0\"},\"readState\":{\"unreadCount\":1,\"firstUnreadMessageId\":\"c2\",\"throughSequence\":0}}\n"
+    },
+    {
+      "name": "direct read",
+      "method": "POST",
+      "target": "/v1/direct/conversations/<owner>/read",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "body": "{\"throughSequence\":1}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"unreadCount\":1,\"firstUnreadMessageId\":\"c3\",\"throughSequence\":1}\n"
+    },
+    {
+      "name": "direct read beyond the end",
+      "method": "POST",
+      "target": "/v1/direct/conversations/<owner>/read",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "body": "{\"throughSequence\":99}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"unreadCount\":0,\"firstUnreadMessageId\":null,\"throughSequence\":3}\n"
+    },
+    {
+      "name": "direct read with a text boundary",
+      "method": "POST",
+      "target": "/v1/direct/conversations/<owner>/read",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "body": "{\"throughSequence\":\"1\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "direct read with a fraction",
+      "method": "POST",
+      "target": "/v1/direct/conversations/<owner>/read",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "body": "{\"throughSequence\":1.5}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "direct conversation after reading",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<owner>",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"threadId\":\"<thread>\",\"otherMemberId\":\"<owner>\",\"messages\":[{\"id\":\"c1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello there\",\"createdAt\":\"<time>\",\"sequence\":1},{\"id\":\"c2\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"text\":\"Hi! Ünïcödé 👋\",\"createdAt\":\"<time>\",\"sequence\":2},{\"id\":\"c3\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"third\",\"createdAt\":\"<time>\",\"sequence\":3}],\"revision\":3,\"readState\":{\"unreadCount\":0,\"firstUnreadMessageId\":null,\"throughSequence\":3}}\n"
+    },
+    {
+      "name": "direct conversation, extra segment",
+      "method": "GET",
+      "target": "/v1/direct/conversations/<member>/other",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    },
+    {
+      "name": "direct conversation, bad id",
+      "method": "GET",
+      "target": "/v1/direct/conversations/%E0%A4%A",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"memberId is invalid.\"}\n"
     },
     {
       "name": "events upgrade without the socket protocol",
