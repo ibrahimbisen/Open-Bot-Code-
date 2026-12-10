@@ -57,8 +57,9 @@ CODEBOT_DB_WRITE_SLICE_FIXTURES=1 node node_modules/vitest/vitest.mjs run src/ma
 
 ## Open problems and next steps
 
-- No recorded TS fixture for the channel writes and the mailbox catalogue: their TS equality is proven by the routing
-  tests against a real helper, and the Rust side by `channel_writes_area.rs`. A `channel-writes` scenario in
+- No recorded TS fixture for the channel writes (the mailbox catalogue has one since P4-DB cbff509ea:
+  `slices_a/mailbox.json`): their TS equality is proven by the routing tests against a real helper, and the Rust side
+  by `channel_writes_area.rs`. A `channel-writes` scenario in
   `db-agentstate-parity.test.ts` would need the helper binary at fixture time; not done.
 - `channel-store.ts` `commit(operationId, change, written)` with a caller-supplied `written` callback still runs on TS
   (only `captureMessage`'s callback has a Rust form). No other caller passes one today.

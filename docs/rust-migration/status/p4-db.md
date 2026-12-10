@@ -213,7 +213,7 @@ Next, in order:
 Open requests: integration-health "2026-12-10 04:00 REV-BD" (CORE3 commits and Cargo.lock edge, access store for the host, preview protocol, bytes form, coverage notes).
 
 
-## Handoff: P4-DB (2026-12-10 06:00; commits cc5ef82de, c923d5945, e9eca14fe, 5c2eb1ad3 and the "recorded reads" commit)
+## Handoff: P4-DB (2026-12-10 06:00; commits cc5ef82de, c923d5945, e9eca14fe, 5c2eb1ad3, cbff509ea)
 Done:
 - The 4 requests to the db owner (cc5ef82de): `open_with` makes missing folders 0700 and keeps the mode of an existing
   one; `latest_roster_agents` turns lone surrogate escapes into U+FFFD before parsing; the receipts of agent and
@@ -244,13 +244,15 @@ Open problems:
   and newer mtimes than its uncommitted edits; cargo then serves the worktree's code as fresh. Build a worktree with
   its own `--target-dir`. Details and the slot 3 clean-up in integration-health.
 How to run the tests:
-- `$OBC/tools/heavy.sh cargo test -p codebot-db --offline` (102 passed, 2 ignored) and
+- `$OBC/tools/heavy.sh cargo test -p codebot-db --offline` (102 passed, 2 ignored: 101 in one full run plus the
+  fixed receipt test re-run alone; the 102 include the 2 tests of MESSAGING's `tests/slices_msg.rs`, not mine) and
   `$OBC/tools/heavy.sh cargo clippy -p codebot-db --all-targets --offline` (clean).
 - Copy `target/slotN/debug/codebot-main-db` to `$OBC/data/p4-db/bin/`, then
   `CODEBOT_MAIN_DB_BIN=$OBC/data/p4-db/bin/codebot-main-db $OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run
-  src/main/rust-bridge/db- src/main/rust-bridge/app-catalog-crm.test.ts src/backend/crm-migration.test.ts`
-  (27 files and 177 tests passed; `db-roundtrip.test.ts` skips by design, it needs a cargo driver). The routing tests
-  skip silently without the helper: check the count.
+  src/main/rust-bridge/db- src/main/rust-bridge/app-catalog-crm.test.ts src/backend/crm-migration.test.ts
+  src/backend/agent/turn-start-order.test.ts` (28 files: 27 passed, 1 skipped; 177 tests passed, 2 skipped:
+  `db-roundtrip.test.ts` skips by design, it needs a cargo driver). The routing tests skip silently without the
+  helper: check the count.
 - Fixtures: `CODEBOT_DB_WRITE_SLICE_FIXTURES=1` on `db-crm-routing.test.ts` / `db-mailbox-routing.test.ts` writes
   `crates/db/tests/slices_a/crm.json` / `mailbox.json`; without it the tests check the files are current.
 - `tsc --noEmit -p tsconfig.rust-bridge.json` (0 errors) and biome on the changed files (clean).
