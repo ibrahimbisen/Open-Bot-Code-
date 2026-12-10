@@ -321,11 +321,8 @@ fn is_detail(value: &Map<String, Value>) -> bool {
 
 /// `({ verified, ...skill }) => isBoolean(verified) ? { ...skill, verified } : skill`.
 fn with_verified_last(mut skill: Map<String, Value>) -> Value {
-    match skill.shift_remove("verified") {
-        Some(Value::Bool(verified)) => {
-            skill.insert("verified".to_owned(), Value::Bool(verified));
-        }
-        _ => {}
+    if let Some(Value::Bool(verified)) = skill.shift_remove("verified") {
+        skill.insert("verified".to_owned(), Value::Bool(verified));
     }
     Value::Object(skill)
 }

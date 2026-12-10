@@ -73,7 +73,7 @@ impl CentralAuth for Account {
         match self.0.responses.get(&key) {
             Some(answer) if answer.get("fail").is_some() => Err(ServiceError::new(answer["fail"].as_str().unwrap())),
             Some(answer) => Ok(answer.get("json").cloned().unwrap_or(Value::Null)),
-            None => Err(ServiceError::new(&format!("Unexpected {key}"))),
+            None => Err(ServiceError::new(format!("Unexpected {key}"))),
         }
     }
 
@@ -81,7 +81,7 @@ impl CentralAuth for Account {
         self.0.push(json!(["download", path]));
         match self.0.responses.get(format!("GET {path}")).and_then(|answer| answer.get("bytes")).and_then(Value::as_str) {
             Some(bytes) => Ok(STANDARD.decode(bytes).unwrap()),
-            None => Err(ServiceError::new(&format!("Unexpected download {path}"))),
+            None => Err(ServiceError::new(format!("Unexpected download {path}"))),
         }
     }
 }

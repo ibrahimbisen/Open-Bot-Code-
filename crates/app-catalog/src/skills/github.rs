@@ -269,6 +269,9 @@ fn each<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Outcome<R> + Sync) -
     Ok(out)
 }
 
+/// An answer of GitHub: the status, the `x-ratelimit-remaining` header, and the body (`Err` when it could not be read).
+type Answer = (u16, Option<String>, Result<Vec<u8>, ()>);
+
 impl GithubSource {
     pub fn new(options: GithubOptions) -> Self {
         let agent: ureq::Agent =
@@ -278,7 +281,7 @@ impl GithubSource {
 
     /// `request(url)`: the status, the `x-ratelimit-remaining` header and the body. A network failure is
     /// `error.skill.githubUnavailable`.
-    fn request(&self, url: &str) -> Outcome<(u16, Option<String>, Result<Vec<u8>, ()>)> {
+    fn request(&self, url: &str) -> Outcome<Answer> {
         let mut response = self
             .agent
             .get(url)
