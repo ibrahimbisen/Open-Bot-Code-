@@ -70,6 +70,35 @@ pub fn show(request: &NotificationRequest) -> Result<(), NotifyError> {
     notification.show().map(|_| ()).map_err(|error| NotifyError::Failed(error.to_string()))
 }
 
+/// Shows the notification and calls `on_click` once when the user clicks it (Electron's `Notification` `click`).
+/// Linux: the notification server's default action, awaited on a thread. macOS (needs a
+/// `UNUserNotificationCenter` delegate) and Windows (toast activation) do not report clicks yet: the notification is
+/// shown and `on_click` never runs. Returns whether this platform can report the click.
+pub fn show_with_click(request: &NotificationRequest, on_click: impl FnOnce() + Send + 'static) -> Result<bool, NotifyError> {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if request.title.trim().is_empty() {
+            return Err(NotifyError::EmptyTitle);
+        }
+        let mut notification = notify_rust::Notification::new();
+        notification.summary(&request.title).body(&request.body).action("default", "Open");
+        let handle = notification.show().map_err(|error| NotifyError::Failed(error.to_string()))?;
+        std::thread::spawn(move || {
+            handle.wait_for_action(|action| {
+                if action == "default" {
+                    on_click();
+                }
+            });
+        });
+        Ok(true)
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    {
+        let _ = on_click;
+        show(request).map(|()| false)
+    }
+}
+
 /// True when this platform has a notification backend. On Linux it asks the daemon, elsewhere it is always true.
 pub fn is_supported() -> bool {
     #[cfg(all(unix, not(target_os = "macos")))]

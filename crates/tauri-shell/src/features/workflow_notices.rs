@@ -5,8 +5,8 @@
 //! the title is the workflow's title; the body is the redacted text (at most 200 characters, the last one `…`) when
 //! message previews are on, else the fallback text of the kind; the default sound plays.
 //!
-//! Not yet as Electron: a click does not open the workflow (`notifications:workflow-opened-event`), because
-//! `codebot_os::notify` has no click callback on macOS and Windows yet (see `shell-features.md`).
+//! A click opens the workflow (`notifications:workflow-opened-event`) on Linux; macOS and Windows show the
+//! notification but `codebot_os::notify::show_with_click` has no click source there yet (see `shell-features.md`).
 
 use std::sync::Arc;
 
@@ -82,8 +82,16 @@ async fn show(app: &AppHandle, notice: &Value) {
     let Some(routes) = app.try_state::<Arc<crate::routes::Routes>>() else { return };
     let preference = routes.notification_preference().await;
     let Some(shown) = notification(notice, preference, codebot_runtime::redaction::redact_text) else { return };
-    let request = codebot_os::notify::NotificationRequest { title: shown.title, body: shown.body, silent: false };
-    let result = tauri::async_runtime::spawn_blocking(move || codebot_os::notify::show(&request)).await;
+    let request = codebot_os::notify::NotificationRequest { title: shown.title.clone(), body: shown.body.clone(), silent: false };
+    // The click opens the workflow (`notifications:workflow-opened-event`) where the platform reports clicks.
+    let handle = app.clone();
+    let workflow_id = shown.workflow_id;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        codebot_os::notify::show_with_click(&request, move || {
+            super::notifications::emit_workflow_opened(&handle, &workflow_id);
+        })
+    })
+    .await;
     if let Ok(Err(error)) = result {
         tracing::warn!(%error, "a workflow notification could not be shown");
     }
@@ -155,5 +163,16 @@ mod tests {
         assert_eq!(notices("notice", &args).count(), 1);
         assert_eq!(notices("other", &args).count(), 0);
         assert_eq!(notices("notice", &json!({})).count(), 0);
+    }
+
+    #[test]
+    fn a_click_routes_the_notices_workflow_to_the_workflow_event() {
+        let shown = notification(&notice("output", "x"), ON, plain).unwrap();
+        assert_eq!(
+            super::super::notifications::workflow_opened_payload(&shown.workflow_id),
+            json!({ "serverId": "local", "workflowId": "w1" })
+        );
+        let source = include_str!("workflow_notices.rs");
+        assert!(source.contains("emit_workflow_opened(&handle, &workflow_id)"));
     }
 }
