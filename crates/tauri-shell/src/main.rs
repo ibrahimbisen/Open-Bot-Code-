@@ -174,6 +174,15 @@ pub(crate) fn user_data_dir(app: &AppHandle) -> PathBuf {
     }
 }
 
+/// [`user_data_dir`] before the app exists (no `AppHandle` yet): `CODEBOT_USER_DATA`, else Tauri's `app_data_dir`
+/// (the system's data folder and the app's identifier). `None` when the system has no data folder.
+fn early_user_data(identifier: &str) -> Option<PathBuf> {
+    match std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()) {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => dirs::data_dir().map(|dir| dir.join(identifier)),
+    }
+}
+
 /// `velm:save-file` (`velm_save.rs`): the bytes of a Velm export are the raw body of the request, the file name and the
 /// MIME type are headers (the shim in `web/src/electron-shim.ts` sends them so). Only the main window, only while Velm
 /// is on; the bytes go only to the path the user picks in the save panel. Answers `{saved}`.
@@ -345,6 +354,36 @@ fn init_logging() {
     let _ = tracing_subscriber::registry().with(stderr).with(features::logs::layer()).try_init();
 }
 
+/// The local server child (`startLocalServerChild` of `src/main/local-server-child.ts`): one per data folder, the
+/// in-process core with the child's settings, the lines with the desktop app on the control input. Gives the exit code.
+fn run_local_server_child(child: codebot_local_server::Child, package: &tauri::PackageInfo) -> i32 {
+    init_logging();
+    // Another app or child has the folder: Electron's child ends with exit 0 too.
+    let Some(_lock) = child.hold_folder() else { return 0 };
+    let user_data = child.user_data().to_path_buf();
+    features::logs::start(&user_data);
+    // Electron's child runs `crashReporter.start` too.
+    features::crash_note::install(&user_data);
+    let resources = if features::packaged() {
+        tauri::utils::platform::resource_dir(package, &tauri::Env::default()).ok()
+    } else {
+        Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.codebot-build")))
+    };
+    let core = Core::start(
+        codebot_core::ServicesConfig::from_env()
+            .with_user_data(user_data)
+            .with_app_version(package.version.to_string())
+            .with_packaged(features::packaged())
+            .with_system_key_store(!shell::test_mode())
+            .with_resources(resources)
+            .with_local_server_child(Some(child.local_server())),
+        Arc::new(|_, _| {}),
+    );
+    let code = child.serve(&core.runtime_handle(), core.app_services());
+    core.shutdown();
+    code
+}
+
 fn main() {
     // A voice host started from this executable (`<exe> --codebot-voice-host <kind>`, `codebot_voice::host`; Electron
     // starts its own executable as the host process) runs that host only: no data folder, log file or Tauri.
@@ -359,12 +398,20 @@ fn main() {
     } else {
         codebot_core::channels::use_system_keys();
     }
+    // The app's context (its version, its resources); made once, because it holds the web assets.
+    let context = tauri::generate_context!();
+    // A local server child (Electron's `localServerChild`: the desktop app started this executable with the
+    // `CODEBOT_LOCAL_SERVER_*` variables; `codebot_local_server`, owner HEADLESS) runs the headless server only: no
+    // windows, no Tauri. `take_child` sets variables, so it runs while the process has one thread.
+    if let Some(child) = codebot_local_server::take_child() {
+        std::process::exit(run_local_server_child(child, context.package_info()));
+    }
     // First, while the process has one thread: the data folder (it can go into the environment).
     let chosen = migration::choose_user_data();
     init_logging();
     let _ = STARTED.set(Instant::now());
     // Linux only, before GTK starts: XWayland for the windows above other apps (overlays).
-    overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));
+    overlays::before_start(early_user_data(&context.config().identifier));
     // Linux, before GTK starts: the windows' WM class `codebot`, as Electron's (`features::linux_desktop`).
     #[cfg(target_os = "linux")]
     features::linux_desktop::set_program_name();
@@ -382,6 +429,8 @@ fn main() {
     builder = builder.plugin(tauri_plugin_deep_link::init());
     builder = builder.plugin(tauri_plugin_dialog::init());
     builder = builder.plugin(tauri_plugin_opener::init());
+    // The app's `codebot-*://` schemes for files, pictures and logos (SHELL-FEAT; on with CODEBOT_TAURI_PROTOCOLS=1).
+    builder = features::protocols::register(builder);
     // A dock window whose web content process ended reopens (Electron `render-process-gone`).
     #[cfg(target_os = "macos")]
     {
@@ -443,7 +492,7 @@ fn main() {
             migration::migration_renderer_seeded,
             browser::browser_frames
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the Tauri shell");
     // Test mode: no Dock icon from the first moment. Set before `run`, so the event loop has it when macOS finishes
     // launching the app; `setup` runs later (at `RunEvent::Ready`), after the default Regular policy is applied.

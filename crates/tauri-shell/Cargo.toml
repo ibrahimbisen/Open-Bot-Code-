@@ -42,6 +42,11 @@ codebot-core = { path = "../core" }
 # The voice host entry of `main` (`codebot_voice::host::run_if_requested`) and the window fields of live voice
 # (`windows.rs`).
 codebot-voice = { path = "../voice" }
+# The local server child of `main` (`codebot_local_server::take_child`; owner HEADLESS).
+codebot-local-server = { path = "../local-server" }
+# The default data folder before the app exists (`main`: Tauri's `app_data_dir` is `dirs::data_dir()` + the
+# identifier); the version Tauri uses.
+dirs = "7"
 codebot-app-services = { path = "../app-services" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
