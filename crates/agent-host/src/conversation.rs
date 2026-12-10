@@ -468,16 +468,19 @@ fn append_in(
     }
     let written = match side_thread {
         // `#appendSideThreadSystemMessage`: `persistConversationChanges` with the one changed message.
+        // The command id, activity id and time are the ones of `ConversationWriter` (`ports::database`).
         Some(_) => {
             input.insert("changedMessages".into(), json!([message]));
             input.insert("eventType".into(), json!(event_type));
-            let input = Value::Object(input);
-            host.with_db(|db| conversation_writer::persist_conversation_changes(db, &input))
+            host.with_db(|db| crate::ports::database::persist_conversation_changes(db, &input))
         }
-        // `#appendSystemMessage`: `appendConversationMessage`.
+        // `#appendSystemMessage`: `appendConversationMessage` with the command id `conversation:<eventType>:<uuid>` and a
+        // new activity id (`conversation-writer.ts`).
         None => {
             input.insert("message".into(), message);
             input.insert("eventType".into(), json!(event_type));
+            input.insert("commandId".into(), json!(format!("conversation:{event_type}:{}", uuid::Uuid::new_v4())));
+            input.insert("activityId".into(), json!(uuid::Uuid::new_v4().to_string()));
             let input = Value::Object(input);
             host.with_db(|db| conversation_writer::append_conversation_message(db, &input))
         }
