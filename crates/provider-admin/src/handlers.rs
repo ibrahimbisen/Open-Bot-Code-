@@ -455,6 +455,8 @@ async fn local(admin: &Arc<ProviderAdmin>, channel: &str, input: Input) -> Resul
             Ok(agents.start_provider_code_login(&provider, true).await?)
         }
         ("provider-admin:submit-code-login", Input::CodeLogin(provider, code)) => {
+            // `submit(code)` of `cli-code-login.ts:101`: the pasted code is registered before it goes to the CLI.
+            crate::secrets::register(&code);
             Ok(agents.submit_provider_code_login(&provider, &code).await?)
         }
         ("provider-admin:cancel-code-login", Input::Provider(provider)) => {

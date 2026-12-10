@@ -28,6 +28,12 @@ const DISPOSE_WAIT: Duration = Duration::from_secs(10);
 /// Gets the host's events: `(name, payload)` with the names `changed`, `log` and `keyFileMade`.
 pub type Emitter = Arc<dyn Fn(&str, Value) + Send + Sync>;
 
+/// `registerSecretValue(value, { allowShort })`: the app's process-wide redaction (`codebot_runtime::redaction`). The
+/// host registers the saved record at load and connect (`registerRecord`), the unlocked session key and each value of
+/// `secretFor`, at the same points as `bitwarden-connector-service.ts`. None: nothing is registered (the TypeScript
+/// app registers on its side when it runs this host).
+pub type SecretSink = Arc<dyn Fn(&str, bool) + Send + Sync>;
+
 /// The parts that reach the system; tests give their own.
 #[derive(Clone)]
 pub struct HostParts {
@@ -109,6 +115,7 @@ pub struct BwHost {
     running: (Mutex<usize>, Condvar),
     timer: Arc<(Mutex<Timer>, Condvar)>,
     emitter: Mutex<Option<Emitter>>,
+    secrets: Mutex<Option<SecretSink>>,
     background: Mutex<Vec<std::thread::JoinHandle<()>>>,
 }
 
@@ -152,6 +159,7 @@ impl BwHost {
             running: (Mutex::new(0), Condvar::new()),
             timer: Arc::new((Mutex::new(Timer::default()), Condvar::new())),
             emitter: Mutex::new(None),
+            secrets: Mutex::new(None),
             background: Mutex::new(Vec::new()),
         });
         let weak = Arc::downgrade(&host);
@@ -162,6 +170,24 @@ impl BwHost {
 
     pub fn set_emitter(&self, emitter: Emitter) {
         *lock(&self.emitter) = Some(emitter);
+    }
+
+    pub fn set_secret_sink(&self, sink: SecretSink) {
+        *lock(&self.secrets) = Some(sink);
+    }
+
+    fn register_secret(&self, value: &str, allow_short: bool) {
+        let sink = lock(&self.secrets).clone();
+        if let Some(sink) = sink {
+            sink(value, allow_short);
+        }
+    }
+
+    /// `registerRecord(record)`.
+    fn register_record(&self, client_id: &str, client_secret: &str, master_password: &str) {
+        self.register_secret(client_id, false);
+        self.register_secret(client_secret, false);
+        self.register_secret(master_password, true);
     }
 
     /// The cipher for the next store reads and writes (the app's storage state can change between calls).
@@ -318,12 +344,17 @@ impl BwHost {
         if let Some(cause) = error {
             self.log("warn", "The Bitwarden connection file could not be read.", Some(cause));
         }
+        let record = lock(&self.store).read_record().cloned();
+        if let Some(record) = record {
+            self.register_record(&record.client_id, &record.client_secret, &record.master_password);
+        }
         Ok(())
     }
 
     /// `connect(key)`: a session key from `bw unlock` in the user's terminal.
     pub fn connect(&self, key: &str) -> Result<Snapshot, BwError> {
         self.disconnect()?;
+        self.register_secret(key, false);
         let attempt = lock(&self.state).attempt;
         let cli: BwCli = self.parts.finder.find(true)?;
         let mut env = BTreeMap::new();
@@ -356,6 +387,7 @@ impl BwHost {
     pub fn connect_with_api_key(self: &Arc<Self>, server_url: &str, client_id: &str, client_secret: &str, master_password: &str) -> Result<Snapshot, BwError> {
         let connected_at = (self.parts.now_ms)();
         let (client_id, client_secret) = (js_trim(client_id).to_owned(), js_trim(client_secret).to_owned());
+        self.register_record(&client_id, &client_secret, master_password);
         let address = server_address(server_url).filter(|_| !client_id.is_empty() && !client_secret.is_empty() && !master_password.is_empty());
         let Some(address) = address else {
             let mut state = lock(&self.state);
@@ -558,6 +590,7 @@ impl BwHost {
             if key.is_empty() {
                 return Err(unlock_failed());
             }
+            self.register_secret(&key, false);
             let mut env = base.clone();
             env.insert("BW_SESSION".to_owned(), key);
             *lock(&session.env) = env;
@@ -647,7 +680,11 @@ impl BwHost {
             }
             Ok(None)
         })();
-        Ok(self.reported(&session, read)?.filter(|v| !v.is_empty()))
+        let value = self.reported(&session, read)?.filter(|v| !v.is_empty());
+        if let Some(value) = &value {
+            self.register_secret(value, true);
+        }
+        Ok(value)
     }
 }
 
@@ -969,6 +1006,14 @@ mod tests {
         script.answer("get totp", Ok(" 123456\n"));
     }
 
+    /// A secret sink that keeps what the host registers (`registerSecretValue` calls).
+    fn recorded_secrets(host: &BwHost) -> Arc<Mutex<Vec<(String, bool)>>> {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        host.set_secret_sink(Arc::new(move |value: &str, allow_short: bool| lock(&sink).push((value.to_owned(), allow_short))));
+        seen
+    }
+
     fn wait_until(what: &str, done: impl Fn() -> bool) {
         let started = Instant::now();
         while !done() {
@@ -981,6 +1026,7 @@ mod tests {
     fn a_session_key_reads_logins_and_secrets() {
         let f = fixture(Some("/bin/bw"), None, IDLE);
         vault(&f.script);
+        let secrets = recorded_secrets(&f.host);
         let connected = f.host.connect(SESSION).unwrap();
         assert!(connected.status.connected);
         assert_eq!(connected.seq, 3, "disconnect emits twice, the folder once");
@@ -991,6 +1037,8 @@ mod tests {
         assert_eq!(f.host.secret_for(ITEM, "https://example.com", "totp").unwrap().as_deref(), Some("123456"));
         assert_eq!(f.host.secret_for("not-an-id", "https://example.com", "password").unwrap(), None);
         assert_eq!(f.host.secret_for(ITEM, "https://other.example", "password").unwrap(), None);
+        // `connect` registers the key, `secretFor` each value it gives (short allowed), as the TypeScript service.
+        assert_eq!(*lock(&secrets), [(SESSION.to_owned(), false), ("pw-1".to_owned(), true), ("123456".to_owned(), true)]);
         let calls = f.script.calls();
         assert_eq!(calls[0], format!("/bin/bw sync [BW_SESSION={SESSION}]"));
         assert_eq!(calls[2], format!("/bin/bw sync [BW_SESSION={SESSION}]"));
@@ -1033,6 +1081,7 @@ mod tests {
     fn an_api_key_connects_in_the_background_and_is_kept() {
         let f = fixture(Some("/bin/bw"), None, IDLE);
         unlock_script(&f.script, r#"{"status":"unauthenticated"}"#);
+        let secrets = recorded_secrets(&f.host);
         let bad = f.host.connect_with_api_key("http://vault.example.com", "id", "secret", "pw").unwrap();
         assert_eq!(bad.status.error.as_deref(), Some(text::HOST_INPUT));
         let started = f.host.connect_with_api_key(" https://vault.example.com/x/ ", " id ", " secret ", "pw").unwrap();
@@ -1042,6 +1091,11 @@ mod tests {
         let status = f.host.snapshot().status;
         assert!(status.connected, "{status:?}");
         assert_eq!(status.error, None);
+        // `registerRecord` (trimmed, before the input check) on each connect, then the unlocked session key.
+        let record = [("id".to_owned(), false), ("secret".to_owned(), false), ("pw".to_owned(), true)];
+        let mut expected = [record.clone(), record.clone()].concat();
+        expected.push(("host-session".to_owned(), false));
+        assert_eq!(*lock(&secrets), expected);
         let data = f.data.to_string_lossy().into_owned();
         let calls = f.script.calls();
         assert_eq!(
@@ -1059,7 +1113,9 @@ mod tests {
         assert!(data.ends_with("bitwarden-host"));
         // The record file reads back with the same cipher, in a new host (a restart).
         let again = BwHost::new(f.host.parts.clone(), f.store.clone(), f.data.clone(), lock(&f.host.cipher).clone());
+        let loaded = recorded_secrets(&again);
         again.load().unwrap();
+        assert_eq!(*lock(&loaded), record, "`load` registers the saved record");
         let record = lock(&again.store).read_record().cloned().unwrap();
         assert_eq!((record.client_id.as_str(), record.client_secret.as_str(), record.connected_at), ("id", "secret", 1_700_000_000_000.0));
         assert!(again.snapshot().status.connected, "a stored record counts as connected");

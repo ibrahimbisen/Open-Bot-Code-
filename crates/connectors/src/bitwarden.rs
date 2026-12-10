@@ -120,6 +120,10 @@ impl Bitwarden {
         let sink = Arc::clone(&events);
         let emitter: Emitter = Arc::new(move |name: &str, payload: Value| forward(&sink, name, &payload));
         host.set_emitter(emitter);
+        // The host registers its saved record, unlock key and secrets in the app's redaction (RP-017).
+        host.set_secret_sink(Arc::new(|value: &str, allow_short: bool| {
+            if allow_short { crate::redact::register_short_secret(value) } else { crate::redact::register_secret(value) }
+        }));
         Self { host, events }
     }
 

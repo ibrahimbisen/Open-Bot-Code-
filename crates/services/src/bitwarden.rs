@@ -74,15 +74,19 @@ pub fn cli_environment(parent: &BTreeMap<String, String>, extra: &BTreeMap<Strin
 
 impl BwRunner for ProcessRunner {
     fn run(&self, executable: &str, args: &[String], extra: &BTreeMap<String, String>) -> Result<String, RunError> {
-        let mut child = Command::new(executable)
+        let mut command = Command::new(executable);
+        command
             .args(args)
             .env_clear()
             .envs(cli_environment(&self.parent_env, extra))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|_| RunError::Failed)?;
+            .stderr(Stdio::piped());
+        // `windowsHide: true` (`bitwarden-connector-service.ts`): no console window for `bw` on Windows. The same as
+        // `codebot_bridge::process::hide_console` (this crate does not depend on codebot-bridge).
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
+        let mut child = command.spawn().map_err(|_| RunError::Failed)?;
         let mut stdout = child.stdout.take().expect("piped");
         let mut stderr = child.stderr.take().expect("piped");
         let out = std::thread::spawn(move || {
