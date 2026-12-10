@@ -1,0 +1,2455 @@
+{
+ "format": 1,
+ "name": "records",
+ "clock": "2026-06-15T12:00:00.000Z",
+ "steps": [
+  {
+   "method": "crm:overview",
+   "params": null,
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid agent request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": [],
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid agent request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "  "
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "serverId is required.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "serverId is too long.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": 7
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "serverId is required.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM customers request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "after": 0
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM customers request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "after": 1,
+     "extra": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM customers request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "late"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM payments request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "open",
+     "after": ""
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM payments request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:activity",
+   "params": {
+    "serverId": "local",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM activity request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-create",
+     "label": " VIP"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM change.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "nothing"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM change.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "paypal",
+     "key": "rk_test_1"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM source connect request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": ""
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM source request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "enabled": "yes"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM settings.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This server does not support the CRM. Update OpenBot Code on the computer that runs it.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This server does not support the CRM. Update OpenBot Code on the computer that runs it.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM payments request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:activity",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM activity request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM change.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM source connect request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-disconnect",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM source request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM source request.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:settings",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This server does not support the CRM. Update OpenBot Code on the computer that runs it.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "old-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Invalid CRM settings.",
+     "reference": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "crm-server"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": []
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:settings",
+   "params": {
+    "serverId": "crm-server"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": true
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "enabled": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "The host returned data that this app could not safely use.",
+     "reference": "code/protocol_error"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "kind": "tag-create",
+     "label": "Remote"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": false,
+     "conflict": "revision"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "customers": [],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "state": "open"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "The host returned data that this app could not safely use.",
+     "reference": "code/protocol_error"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:activity",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "customerId": "c1"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "activity": [],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_1"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-disconnect",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "sourceId": "s1"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "The host returned data that this app could not safely use.",
+     "reference": "code/protocol_error"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "crm-server",
+    "payload": {
+     "sourceId": "s1"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "x"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:settings",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": false
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "enabled": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": true
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "enabled": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": true
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:settings",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": true
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": []
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-create",
+     "label": "VIP"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000001"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-create",
+     "label": "vip"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "A tag with this name already exists.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-create",
+     "label": "Late payer"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000002"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-create",
+     "label": "Trial"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000003"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-create",
+     "label": "trial"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "A status with this name already exists.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-rename",
+     "statusId": "00000000000000000000000000000003",
+     "label": "Trial period"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-rename",
+     "statusId": "lead",
+     "label": "Prospect"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "You cannot rename or delete a built-in status.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-rename",
+     "statusId": "missing",
+     "label": "X"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This status no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-create",
+     "customer": {
+      "name": "Acme Çorp",
+      "contactName": "Ayşe Yılmaz",
+      "contactEmail": "AYSE@acme.example",
+      "billingEmail": "billing@acme.example",
+      "domain": "acme.example",
+      "notes": "Prefers transfer.\nCalls on Monday.",
+      "statusId": "00000000000000000000000000000003",
+      "method": "transfer",
+      "currency": "EUR",
+      "tagIds": [
+       "00000000000000000000000000000001"
+      ]
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000004"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-create",
+     "customer": {
+      "name": "Beta Ltd",
+      "currency": "USD"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000006"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-create",
+     "customer": {
+      "name": "Gamma",
+      "currency": "USD",
+      "statusId": "x"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This status no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-create",
+     "customer": {
+      "name": "Gamma",
+      "currency": "USD",
+      "tagIds": [
+       "x"
+      ]
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This tag no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-update",
+     "customerId": "00000000000000000000000000000004",
+     "baseRevision": 1,
+     "patch": {
+      "phone": "+90 555 000 00 00"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-update",
+     "customerId": "00000000000000000000000000000004",
+     "baseRevision": 1,
+     "patch": {
+      "phone": "+90 555 111 11 11"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": false,
+     "conflict": "revision"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-update",
+     "customerId": "00000000000000000000000000000004",
+     "baseRevision": 2,
+     "patch": {
+      "statusId": "customer",
+      "method": null
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-update",
+     "customerId": "nobody",
+     "baseRevision": 1,
+     "patch": {
+      "notes": ""
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This customer no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-tags",
+     "customerId": "00000000000000000000000000000006",
+     "tagIds": [
+      "00000000000000000000000000000002",
+      "00000000000000000000000000000001"
+     ]
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-tags",
+     "customerId": "00000000000000000000000000000006",
+     "tagIds": []
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-create",
+     "plan": {
+      "customerId": "00000000000000000000000000000004",
+      "name": "Support",
+      "amountMinor": 12500,
+      "every": "month",
+      "startsOn": "2026-01-31"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "0000000000000000000000000000000d"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-create",
+     "plan": {
+      "customerId": "00000000000000000000000000000006",
+      "name": "Setup",
+      "amountMinor": 50000,
+      "every": "once",
+      "startsOn": "2026-07-01"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000010"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-create",
+     "plan": {
+      "customerId": "00000000000000000000000000000006",
+      "name": "Yearly",
+      "amountMinor": 9900,
+      "every": "year",
+      "startsOn": "2025-02-28"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000013"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-create",
+     "plan": {
+      "customerId": "nobody",
+      "name": "X",
+      "amountMinor": 1,
+      "every": "quarter",
+      "startsOn": "2026-01-01"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This customer no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-update",
+     "planId": "0000000000000000000000000000000d",
+     "patch": {
+      "amountMinor": 15000
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-update",
+     "planId": "0000000000000000000000000000000d",
+     "patch": {
+      "every": "quarter",
+      "name": "Support+"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-end",
+     "planId": "0000000000000000000000000000000d",
+     "endsOn": "2025-12-31"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "A plan cannot end before it starts.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-end",
+     "planId": "0000000000000000000000000000000d",
+     "endsOn": "2026-09-30"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "open",
+     "customerId": "00000000000000000000000000000004"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "0000000000000000000000000000000e",
+       "number": 1,
+       "customerId": "00000000000000000000000000000004",
+       "planId": "0000000000000000000000000000000d",
+       "label": "Support",
+       "amountMinor": 15000,
+       "currency": "EUR",
+       "dueOn": "2026-01-31",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "open"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "00000000000000000000000000000014",
+       "number": 3,
+       "customerId": "00000000000000000000000000000006",
+       "planId": "00000000000000000000000000000013",
+       "label": "Yearly",
+       "amountMinor": 9900,
+       "currency": "USD",
+       "dueOn": "2025-02-28",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "0000000000000000000000000000000e",
+       "number": 1,
+       "customerId": "00000000000000000000000000000004",
+       "planId": "0000000000000000000000000000000d",
+       "label": "Support",
+       "amountMinor": 15000,
+       "currency": "EUR",
+       "dueOn": "2026-01-31",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "00000000000000000000000000000011",
+       "number": 2,
+       "customerId": "00000000000000000000000000000006",
+       "planId": "00000000000000000000000000000010",
+       "label": "Setup",
+       "amountMinor": 50000,
+       "currency": "USD",
+       "dueOn": "2026-07-01",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-create",
+     "payment": {
+      "customerId": "00000000000000000000000000000006",
+      "label": "Consulting",
+      "amountMinor": 30000,
+      "dueOn": "2026-06-01",
+      "method": "cash"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "0000000000000000000000000000001a"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-create",
+     "payment": {
+      "customerId": "00000000000000000000000000000006",
+      "label": "Deposit",
+      "amountMinor": 5000,
+      "dueOn": "2026-05-01",
+      "paidAt": "2026-05-02T09:30:00+03:00"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "0000000000000000000000000000001c"
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-update",
+     "paymentId": "0000000000000000000000000000001a",
+     "patch": {
+      "amountMinor": 32000,
+      "method": null
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-update",
+     "paymentId": "0000000000000000000000000000001c",
+     "patch": {
+      "label": "Deposit 2"
+     }
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-split",
+     "paymentId": "0000000000000000000000000000001a",
+     "parts": [
+      {
+       "amountMinor": 16000,
+       "dueOn": "2026-06-01"
+      },
+      {
+       "amountMinor": 10000,
+       "dueOn": "2026-07-01"
+      }
+     ]
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "The parts must add up to the amount of the payment.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-split",
+     "paymentId": "0000000000000000000000000000001a",
+     "parts": [
+      {
+       "amountMinor": 16000,
+       "dueOn": "2026-06-01"
+      },
+      {
+       "amountMinor": 16000,
+       "dueOn": "2026-07-01"
+      }
+     ]
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-paid",
+     "paymentIds": [
+      "0000000000000000000000000000000e"
+     ],
+     "paidAt": null
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-paid",
+     "paymentIds": [
+      "0000000000000000000000000000000e"
+     ],
+     "paidAt": "2026-06-10T08:00:00Z"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-paid",
+     "paymentIds": [
+      "nobody"
+     ],
+     "paidAt": null
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This payment no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "paid"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "0000000000000000000000000000000e",
+       "number": 1,
+       "customerId": "00000000000000000000000000000004",
+       "planId": "0000000000000000000000000000000d",
+       "label": "Support",
+       "amountMinor": 15000,
+       "currency": "EUR",
+       "dueOn": "2026-01-31",
+       "paidAt": "2026-06-10T08:00:00.000Z",
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "0000000000000000000000000000001c",
+       "number": 5,
+       "customerId": "00000000000000000000000000000006",
+       "planId": null,
+       "label": "Deposit 2",
+       "amountMinor": 5000,
+       "currency": "USD",
+       "dueOn": "2026-05-01",
+       "paidAt": "2026-05-02T06:30:00.000Z",
+       "method": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "open",
+     "customerId": "00000000000000000000000000000006"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "00000000000000000000000000000014",
+       "number": 3,
+       "customerId": "00000000000000000000000000000006",
+       "planId": "00000000000000000000000000000013",
+       "label": "Yearly",
+       "amountMinor": 9900,
+       "currency": "USD",
+       "dueOn": "2025-02-28",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "0000000000000000000000000000001a",
+       "number": 4,
+       "customerId": "00000000000000000000000000000006",
+       "planId": null,
+       "label": "Consulting",
+       "amountMinor": 16000,
+       "currency": "USD",
+       "dueOn": "2026-06-01",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "00000000000000000000000000000011",
+       "number": 2,
+       "customerId": "00000000000000000000000000000006",
+       "planId": "00000000000000000000000000000010",
+       "label": "Setup",
+       "amountMinor": 50000,
+       "currency": "USD",
+       "dueOn": "2026-07-01",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      },
+      {
+       "id": "00000000000000000000000000000021",
+       "number": 6,
+       "customerId": "00000000000000000000000000000006",
+       "planId": null,
+       "label": "Consulting",
+       "amountMinor": 16000,
+       "currency": "USD",
+       "dueOn": "2026-07-01",
+       "paidAt": null,
+       "method": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "payment-delete",
+     "paymentId": "0000000000000000000000000000001c"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-delete",
+     "planId": "00000000000000000000000000000010"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "plan-delete",
+     "planId": "00000000000000000000000000000010"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This plan no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-delete",
+     "statusId": "lead",
+     "replaceWith": "00000000000000000000000000000003"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "You cannot rename or delete a built-in status.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-delete",
+     "statusId": "00000000000000000000000000000003",
+     "replaceWith": "nobody"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This status no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "status-delete",
+     "statusId": "00000000000000000000000000000003",
+     "replaceWith": "former"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-delete",
+     "tagId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "tag-delete",
+     "tagId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This tag no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "private-fields",
+     "fields": [
+      "notes",
+      "amounts",
+      "phone"
+     ]
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "agent-access",
+     "agentIds": [
+      "agent-1",
+      "agent-2"
+     ]
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "proposal-decide",
+     "proposalId": "nobody",
+     "approve": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This suggestion no longer exists or was already decided.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [
+      {
+       "id": "00000000000000000000000000000002",
+       "label": "Late payer"
+      }
+     ],
+     "privateFields": [
+      "phone",
+      "notes",
+      "amounts"
+     ],
+     "agentIds": [
+      "agent-1",
+      "agent-2"
+     ],
+     "proposals": [],
+     "sources": []
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "customers": [
+      {
+       "name": "Acme Çorp",
+       "contactName": "Ayşe Yılmaz",
+       "contactEmail": "AYSE@acme.example",
+       "phone": "+90 555 000 00 00",
+       "billingEmail": "billing@acme.example",
+       "domain": "acme.example",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "",
+       "notes": "Prefers transfer.\nCalls on Monday.",
+       "id": "00000000000000000000000000000004",
+       "number": 1,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": null,
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 9,
+       "sourceId": null,
+       "sourceRef": null,
+       "tagIds": [],
+       "plans": [
+        {
+         "id": "0000000000000000000000000000000d",
+         "customerId": "00000000000000000000000000000004",
+         "name": "Support+",
+         "amountMinor": 15000,
+         "every": "quarter",
+         "startsOn": "2026-01-31",
+         "endsOn": "2026-09-30",
+         "source": null
+        }
+       ],
+       "paidMinor": 15000,
+       "openMinor": 15000,
+       "lateMinor": 15000,
+       "nextDueOn": "2026-04-30",
+       "lastPaidAt": "2026-06-10T08:00:00.000Z",
+       "source": null
+      },
+      {
+       "name": "Beta Ltd",
+       "contactName": "",
+       "contactEmail": "",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "",
+       "notes": "",
+       "id": "00000000000000000000000000000006",
+       "number": 2,
+       "statusId": "lead",
+       "ownerAgentId": null,
+       "method": null,
+       "currency": "USD",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 12,
+       "sourceId": null,
+       "sourceRef": null,
+       "tagIds": [],
+       "plans": [
+        {
+         "id": "00000000000000000000000000000013",
+         "customerId": "00000000000000000000000000000006",
+         "name": "Yearly",
+         "amountMinor": 9900,
+         "every": "year",
+         "startsOn": "2025-02-28",
+         "endsOn": null,
+         "source": null
+        }
+       ],
+       "paidMinor": 0,
+       "openMinor": 41900,
+       "lateMinor": 25900,
+       "nextDueOn": "2025-02-28",
+       "lastPaidAt": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:activity",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "customerId": "00000000000000000000000000000004"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "activity": [
+      {
+       "id": "00000000000000000000000000000028",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "tags-changed",
+       "details": {
+        "added": null,
+        "removed": "VIP"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000025",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "payment-created",
+       "details": {
+        "number": 7,
+        "label": "Support+",
+        "amountMinor": 15000,
+        "currency": "EUR",
+        "dueOn": "2026-04-30",
+        "paidAt": null,
+        "plan": "Support+"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000023",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "payment-paid",
+       "details": {
+        "number": 1,
+        "label": "Support",
+        "amountMinor": 15000,
+        "currency": "EUR",
+        "paidAt": "2026-06-10T08:00:00.000Z"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000019",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "plan-ended",
+       "details": {
+        "plan": "Support+",
+        "endsOn": "2026-09-30",
+        "removedPayments": 0
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000018",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "plan-changed",
+       "details": {
+        "plan": "Support",
+        "field": "every",
+        "from": "month",
+        "to": "quarter",
+        "currency": "EUR"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000017",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "plan-changed",
+       "details": {
+        "plan": "Support",
+        "field": "name",
+        "from": "Support",
+        "to": "Support+",
+        "currency": "EUR"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000016",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "plan-changed",
+       "details": {
+        "plan": "Support",
+        "field": "amountMinor",
+        "from": 12500,
+        "to": 15000,
+        "currency": "EUR"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "0000000000000000000000000000000f",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "plan-created",
+       "details": {
+        "plan": "Support",
+        "amountMinor": 12500,
+        "currency": "EUR",
+        "every": "month",
+        "startsOn": "2026-01-31",
+        "payment": 1
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "0000000000000000000000000000000a",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "field-changed",
+       "details": {
+        "field": "method",
+        "from": "transfer",
+        "to": null
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000009",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "status-changed",
+       "details": {
+        "from": "00000000000000000000000000000003",
+        "to": "customer",
+        "fromLabel": "Trial period",
+        "toLabel": null
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000008",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "field-changed",
+       "details": {
+        "field": "phone",
+        "from": "",
+        "to": "+90 555 000 00 00"
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      },
+      {
+       "id": "00000000000000000000000000000005",
+       "customerId": "00000000000000000000000000000004",
+       "actor": {
+        "kind": "person",
+        "id": null,
+        "name": null
+       },
+       "kind": "customer-created",
+       "details": {
+        "number": 1
+       },
+       "proposedBy": null,
+       "createdAt": "2026-06-15T12:00:00.000Z"
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:activity",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "customerId": "nobody"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This customer no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-delete",
+     "customerId": "00000000000000000000000000000006"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:apply",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "customer-delete",
+     "customerId": "00000000000000000000000000000006"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This customer no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "customers": [
+      {
+       "name": "Acme Çorp",
+       "contactName": "Ayşe Yılmaz",
+       "contactEmail": "AYSE@acme.example",
+       "phone": "+90 555 000 00 00",
+       "billingEmail": "billing@acme.example",
+       "domain": "acme.example",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "",
+       "notes": "Prefers transfer.\nCalls on Monday.",
+       "id": "00000000000000000000000000000004",
+       "number": 1,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": null,
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 9,
+       "sourceId": null,
+       "sourceRef": null,
+       "tagIds": [],
+       "plans": [
+        {
+         "id": "0000000000000000000000000000000d",
+         "customerId": "00000000000000000000000000000004",
+         "name": "Support+",
+         "amountMinor": 15000,
+         "every": "quarter",
+         "startsOn": "2026-01-31",
+         "endsOn": "2026-09-30",
+         "source": null
+        }
+       ],
+       "paidMinor": 15000,
+       "openMinor": 15000,
+       "lateMinor": 15000,
+       "nextDueOn": "2026-04-30",
+       "lastPaidAt": "2026-06-10T08:00:00.000Z",
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "enabled": false
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": false
+    }
+   },
+   "events": 1
+  }
+ ],
+ "requests": [],
+ "files": {
+  "codebot-crm-v1.json": "{\"version\":1,\"enabled\":false}\n",
+  "crm-stripe-key.json": null
+ }
+}

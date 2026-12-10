@@ -13,6 +13,13 @@ path = "src/lib.rs"
 [lints]
 workspace = true
 
+[features]
+# CATALOG-B: the modules of the agent marketplace, agent templates, agent import and leftover limits while they are
+# checked; on by default when they compile.
+catalog-b = []
+# CATALOG-B: the agent import while it is checked.
+catalog-b-import = ["catalog-b"]
+
 [dependencies]
 codebot-bridge = { path = "../bridge" }
 # The shared services (agent service, remote servers) that the channels call.
@@ -31,11 +38,29 @@ ureq = "3.6"
 uuid = { version = "1", features = ["v4"] }
 getrandom = "0.3"
 url = "2"
-tokio = { version = "1", features = ["rt", "sync", "time"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "process", "io-util", "macros"] }
+# The custom agent check: the spawn target of a command and the model list of an ACP session.
+codebot-providers = { path = "../providers" }
+# The redactor of `@codebot/logging`: `redactText` of the custom agent check, `containsSecret` of the template publish.
+codebot-runtime = { path = "../runtime" }
+# The check's own empty folder for the agent.
+tempfile = "3"
 tracing = "0.1"
+async-trait = "0.1"
+# The agent import (CATALOG-B): the zip of an export (inflate, CRC, fingerprint), the Hermes config and skill
+# frontmatter (YAML), the free disk space of a workspace, and the system time zone.
+flate2 = "1"
+crc32fast = "1"
+sha2 = "0.10"
+serde_yaml_ng = "0.10"
+jiff = "1.1"
+codebot-os = { path = "../os" }
+
+[target.'cfg(unix)'.dependencies]
+# `access(X_OK)` and the signals to the agent's process group.
+nix = { version = "0.30", features = ["signal", "fs"] }
 
 [dev-dependencies]
 # The fake remote server of the parity test (`RemoteServers`).
 async-trait = "0.1"
-tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

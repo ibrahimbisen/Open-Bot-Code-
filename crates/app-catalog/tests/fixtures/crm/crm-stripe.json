@@ -1,0 +1,1714 @@
+{
+ "format": 1,
+ "name": "stripe",
+ "clock": "2026-06-15T12:00:00.000Z",
+ "steps": [
+  {
+   "method": "crm:set-settings",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "enabled": true
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "enabled": true
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "sk_test_secret"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This is a secret key, which can change your Stripe account. Make a restricted key with read access only.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_bad-key"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "Stripe does not accept this key. Copy the restricted key again.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 401,
+     "body": {}
+    },
+    "/v1/invoices?limit=1": {
+     "status": 401,
+     "body": {}
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 401,
+     "body": {}
+    },
+    "/v1/products?limit=1": {
+     "status": 401,
+     "body": {}
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "Stripe does not accept this key. Copy the restricted key again.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 403,
+     "body": {}
+    },
+    "/v1/invoices?limit=1": {
+     "status": 403,
+     "body": {}
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 403,
+     "body": {}
+    },
+    "/v1/products?limit=1": {
+     "status": 403,
+     "body": {}
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "This key cannot read customers, invoices, subscriptions, events and products. Give it read access to them.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 429,
+     "body": {}
+    },
+    "/v1/invoices?limit=1": {
+     "status": 429,
+     "body": {}
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 429,
+     "body": {}
+    },
+    "/v1/products?limit=1": {
+     "status": 429,
+     "body": {}
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "Stripe got too many requests. Try again in a minute.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 500,
+     "body": {}
+    },
+    "/v1/invoices?limit=1": {
+     "status": 500,
+     "body": {}
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 500,
+     "body": {}
+    },
+    "/v1/products?limit=1": {
+     "status": 500,
+     "body": {}
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "Stripe sent an answer that OpenBot Code cannot read. Try again later.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 200,
+     "body": "not json"
+    },
+    "/v1/invoices?limit=1": {
+     "status": 200,
+     "body": "not json"
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 200,
+     "body": "not json"
+    },
+    "/v1/products?limit=1": {
+     "status": 200,
+     "body": "not json"
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "OpenBot Code cannot connect to Stripe. Check the internet connection.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_abc"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 200,
+     "body": {
+      "data": {}
+     }
+    },
+    "/v1/invoices?limit=1": {
+     "status": 200,
+     "body": {
+      "data": {}
+     }
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 200,
+     "body": {
+      "data": {}
+     }
+    },
+    "/v1/products?limit=1": {
+     "status": 200,
+     "body": {
+      "data": {}
+     }
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "Stripe sent an answer that OpenBot Code cannot read. Try again later.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "  rk_test_AbCd1234  "
+    }
+   },
+   "wait": 2,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/products?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/account": {
+     "status": 200,
+     "body": {
+      "default_currency": "eur",
+      "business_profile": {
+       "name": "Acme Inc"
+      },
+      "settings": {
+       "dashboard": {
+        "display_name": ""
+       }
+      }
+     }
+    },
+    "/v1/products/prod_1": {
+     "status": 200,
+     "body": {
+      "id": "prod_1",
+      "name": "Gold"
+     }
+    },
+    "/v1/customers/cus_2": {
+     "status": 200,
+     "body": {
+      "id": "cus_2",
+      "name": "Bob",
+      "email": "bob@example.com"
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "sub_1",
+        "status": "active",
+        "customer": {
+         "id": "cus_1",
+         "name": "Ada Lovelace",
+         "email": "ADA@example.com",
+         "phone": null,
+         "currency": "eur"
+        },
+        "currency": "eur",
+        "start_date": 1778068800,
+        "ended_at": null,
+        "cancel_at": null,
+        "canceled_at": null,
+        "items": {
+         "data": [
+          {
+           "price": {
+            "nickname": null,
+            "unit_amount": 1500,
+            "product": "prod_1",
+            "recurring": {
+             "interval": "month",
+             "interval_count": 1
+            }
+           },
+           "quantity": 2
+          },
+          {
+           "price": {
+            "nickname": " Seats ",
+            "unit_amount": 99,
+            "product": {
+             "id": "prod_2",
+             "name": "Ignored"
+            },
+            "recurring": {
+             "interval": "month",
+             "interval_count": 1,
+             "usage_type": "metered"
+            }
+           },
+           "quantity": 5
+          }
+         ]
+        }
+       }
+      ],
+      "has_more": true
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100&starting_after=sub_1": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "sub_2",
+        "status": "active",
+        "customer": "cus_2",
+        "currency": "isk",
+        "start_date": 1746964800,
+        "cancel_at": 1738324800,
+        "items": {
+         "data": [
+          {
+           "price": {
+            "unit_amount": 1234567,
+            "product": "prod_9",
+            "recurring": {
+             "interval": "year",
+             "interval_count": 1
+            }
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "sub_3",
+        "status": "trialing",
+        "customer": {
+         "id": "cus_1",
+         "deleted": false,
+         "name": "Ada Lovelace"
+        },
+        "currency": "eur",
+        "start_date": 1781524800,
+        "items": {
+         "data": [
+          {
+           "price": {
+            "unit_amount": 100,
+            "product": "prod_1",
+            "recurring": {
+             "interval": "week",
+             "interval_count": 1
+            }
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=open&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "in_1",
+        "number": "INV-0001",
+        "status": "open",
+        "customer": {
+         "id": "cus_1",
+         "name": "Ada Lovelace",
+         "email": "ADA@example.com",
+         "phone": null,
+         "currency": "eur"
+        },
+        "currency": "eur",
+        "amount_due": 3000,
+        "amount_paid": 0,
+        "due_date": 1782388800,
+        "created": 1781438400,
+        "parent": {
+         "subscription_details": {
+          "subscription": "sub_1"
+         }
+        }
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "in_2",
+        "number": "",
+        "status": "paid",
+        "customer": "cus_2",
+        "currency": "jpy",
+        "amount_due": 5000,
+        "amount_paid": 5000,
+        "due_date": null,
+        "created": 1778932800,
+        "status_transitions": {
+         "paid_at": 1779019200
+        },
+        "parent": {
+         "subscription_details": {
+          "subscription": {
+           "id": "sub_2"
+          }
+         }
+        }
+       },
+       {
+        "id": "in_3",
+        "number": "",
+        "status": "paid",
+        "customer": "cus_2",
+        "currency": "jpy",
+        "amount_due": 0,
+        "amount_paid": 0,
+        "due_date": null,
+        "created": 1778932800,
+        "status_transitions": {
+         "paid_at": 1779019200
+        },
+        "parent": {
+         "subscription_details": {
+          "subscription": {
+           "id": "sub_2"
+          }
+         }
+        }
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/customers?limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "cus_1",
+        "name": "Ada Lovelace",
+        "email": "ADA@example.com",
+        "phone": null,
+        "currency": "eur"
+       },
+       {
+        "id": "cus_3",
+        "deleted": true
+       },
+       {
+        "id": "cus_4",
+        "name": "Cem",
+        "email": "ada@example.com"
+       }
+      ],
+      "has_more": false
+     }
+    }
+   },
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": "00000000000000000000000000000001"
+    }
+   },
+   "events": 2
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": [
+      {
+       "id": "00000000000000000000000000000001",
+       "kind": "stripe",
+       "testMode": true,
+       "accountLabel": "Acme Inc",
+       "keyHint": "1234",
+       "state": "ok",
+       "errorCode": null,
+       "syncedAt": "2026-06-15T12:00:00.000Z",
+       "connectedAt": "2026-06-15T12:00:00.000Z",
+       "skipped": {
+        "currency": 0,
+        "interval": 1,
+        "limit": 0
+       }
+      }
+     ]
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-connect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "kind": "stripe",
+     "key": "rk_test_other"
+    }
+   },
+   "wait": 0,
+   "stripe": {
+    "/v1/customers?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/products?limit=1": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    }
+   },
+   "outcome": {
+    "error": {
+     "message": "Stripe is already connected to this CRM.",
+     "reference": "code/refused"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "customers": [
+      {
+       "name": "Ada Lovelace",
+       "contactName": "",
+       "contactEmail": "ADA@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_1",
+       "notes": "",
+       "id": "00000000000000000000000000000002",
+       "number": 1,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 3,
+       "sourceId": "00000000000000000000000000000001",
+       "sourceRef": "stripe:cus_1",
+       "tagIds": [],
+       "plans": [
+        {
+         "id": "00000000000000000000000000000004",
+         "customerId": "00000000000000000000000000000002",
+         "name": "Gold + Seats",
+         "amountMinor": 3000,
+         "every": "month",
+         "startsOn": "2026-05-06",
+         "endsOn": null,
+         "source": "stripe"
+        }
+       ],
+       "paidMinor": 0,
+       "openMinor": 3000,
+       "lateMinor": 0,
+       "nextDueOn": "2026-06-25",
+       "lastPaidAt": null,
+       "source": "stripe"
+      },
+      {
+       "name": "Bob",
+       "contactName": "",
+       "contactEmail": "bob@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_2",
+       "notes": "",
+       "id": "00000000000000000000000000000008",
+       "number": 2,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "JPY",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 2,
+       "sourceId": "00000000000000000000000000000001",
+       "sourceRef": "stripe:cus_2",
+       "tagIds": [],
+       "plans": [],
+       "paidMinor": 5000,
+       "openMinor": 0,
+       "lateMinor": 0,
+       "nextDueOn": null,
+       "lastPaidAt": "2026-05-17T12:00:00.000Z",
+       "source": "stripe"
+      },
+      {
+       "name": "Cem",
+       "contactName": "",
+       "contactEmail": "ada@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_4",
+       "notes": "",
+       "id": "0000000000000000000000000000000c",
+       "number": 3,
+       "statusId": "lead",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 1,
+       "sourceId": "00000000000000000000000000000001",
+       "sourceRef": "stripe:cus_4",
+       "tagIds": [],
+       "plans": [],
+       "paidMinor": 0,
+       "openMinor": 0,
+       "lateMinor": 0,
+       "nextDueOn": null,
+       "lastPaidAt": null,
+       "source": "stripe"
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "open"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "00000000000000000000000000000006",
+       "number": 1,
+       "customerId": "00000000000000000000000000000002",
+       "planId": "00000000000000000000000000000004",
+       "label": "INV-0001",
+       "amountMinor": 3000,
+       "currency": "EUR",
+       "dueOn": "2026-06-25",
+       "paidAt": null,
+       "method": "stripe",
+       "source": "stripe"
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "paid"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "0000000000000000000000000000000a",
+       "number": 2,
+       "customerId": "00000000000000000000000000000008",
+       "planId": null,
+       "label": "in_2",
+       "amountMinor": 5000,
+       "currency": "JPY",
+       "dueOn": "2026-05-16",
+       "paidAt": "2026-05-17T12:00:00.000Z",
+       "method": "stripe",
+       "source": "stripe"
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 2,
+   "stripe": {
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "sub_1",
+        "status": "active",
+        "customer": {
+         "id": "cus_1",
+         "name": "Ada Lovelace",
+         "email": "ADA@example.com",
+         "phone": null,
+         "currency": "eur"
+        },
+        "currency": "eur",
+        "start_date": 1778068800,
+        "ended_at": null,
+        "cancel_at": null,
+        "canceled_at": null,
+        "items": {
+         "data": [
+          {
+           "price": {
+            "nickname": null,
+            "unit_amount": 1500,
+            "product": "prod_1",
+            "recurring": {
+             "interval": "month",
+             "interval_count": 1
+            }
+           },
+           "quantity": 2
+          },
+          {
+           "price": {
+            "nickname": " Seats ",
+            "unit_amount": 99,
+            "product": {
+             "id": "prod_2",
+             "name": "Ignored"
+            },
+            "recurring": {
+             "interval": "month",
+             "interval_count": 1,
+             "usage_type": "metered"
+            }
+           },
+           "quantity": 5
+          }
+         ]
+        }
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=open&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/customers?limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "cus_1",
+        "name": "Ada Lovelace",
+        "email": "ADA@example.com",
+        "phone": null,
+        "currency": "eur"
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/invoices/in_1?expand%5B%5D=customer": {
+     "status": 200,
+     "body": {
+      "id": "in_1",
+      "number": "INV-0001",
+      "status": "paid",
+      "customer": {
+       "id": "cus_1",
+       "name": "Ada Lovelace",
+       "email": "ADA@example.com",
+       "phone": null,
+       "currency": "eur"
+      },
+      "currency": "eur",
+      "amount_due": 3000,
+      "amount_paid": 3000,
+      "due_date": 1782388800,
+      "created": 1781438400,
+      "parent": {
+       "subscription_details": {
+        "subscription": "sub_1"
+       }
+      },
+      "status_transitions": {
+       "paid_at": 1781352000
+      }
+     }
+    }
+   },
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 2
+  },
+  {
+   "method": "crm:payments",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "state": "paid"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "payments": [
+      {
+       "id": "00000000000000000000000000000006",
+       "number": 1,
+       "customerId": "00000000000000000000000000000002",
+       "planId": "00000000000000000000000000000004",
+       "label": "INV-0001",
+       "amountMinor": 3000,
+       "currency": "EUR",
+       "dueOn": "2026-06-25",
+       "paidAt": "2026-06-13T12:00:00.000Z",
+       "method": "stripe",
+       "source": "stripe"
+      },
+      {
+       "id": "0000000000000000000000000000000a",
+       "number": 2,
+       "customerId": "00000000000000000000000000000008",
+       "planId": null,
+       "label": "in_2",
+       "amountMinor": 5000,
+       "currency": "JPY",
+       "dueOn": "2026-05-16",
+       "paidAt": "2026-05-17T12:00:00.000Z",
+       "method": "stripe",
+       "source": "stripe"
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": [
+      {
+       "id": "00000000000000000000000000000001",
+       "kind": "stripe",
+       "testMode": true,
+       "accountLabel": "Acme Inc",
+       "keyHint": "1234",
+       "state": "ok",
+       "errorCode": null,
+       "syncedAt": "2026-06-15T12:00:00.000Z",
+       "connectedAt": "2026-06-15T12:00:00.000Z",
+       "skipped": {
+        "currency": 0,
+        "interval": 0,
+        "limit": 0
+       }
+      }
+     ]
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 2,
+   "stripe": {
+    "/v1/account": {
+     "status": 401,
+     "body": {}
+    }
+   },
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 2
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": [
+      {
+       "id": "00000000000000000000000000000001",
+       "kind": "stripe",
+       "testMode": true,
+       "accountLabel": "Acme Inc",
+       "keyHint": "1234",
+       "state": "error",
+       "errorCode": "invalid-key",
+       "syncedAt": "2026-06-15T12:00:00.000Z",
+       "connectedAt": "2026-06-15T12:00:00.000Z",
+       "skipped": {
+        "currency": 0,
+        "interval": 0,
+        "limit": 0
+       }
+      }
+     ]
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 2,
+   "stripe": {
+    "/v1/account": {
+     "status": 403,
+     "body": {}
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100": {
+     "status": 429,
+     "body": {}
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=open&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/customers?limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    }
+   },
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 2
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": [
+      {
+       "id": "00000000000000000000000000000001",
+       "kind": "stripe",
+       "testMode": true,
+       "accountLabel": "Acme Inc",
+       "keyHint": "1234",
+       "state": "error",
+       "errorCode": "rate-limited",
+       "syncedAt": "2026-06-15T12:00:00.000Z",
+       "connectedAt": "2026-06-15T12:00:00.000Z",
+       "skipped": {
+        "currency": 0,
+        "interval": 0,
+        "limit": 0
+       }
+      }
+     ]
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 2,
+   "stripe": {
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [
+       {
+        "id": "sub_x"
+       }
+      ],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=open&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    },
+    "/v1/customers?limit=100": {
+     "status": 200,
+     "body": {
+      "data": [],
+      "has_more": false
+     }
+    }
+   },
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 2
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": [
+      {
+       "id": "00000000000000000000000000000001",
+       "kind": "stripe",
+       "testMode": true,
+       "accountLabel": "Acme Inc",
+       "keyHint": "1234",
+       "state": "error",
+       "errorCode": "stripe",
+       "syncedAt": "2026-06-15T12:00:00.000Z",
+       "connectedAt": "2026-06-15T12:00:00.000Z",
+       "skipped": {
+        "currency": 0,
+        "interval": 0,
+        "limit": 0
+       }
+      }
+     ]
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-sync",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "nobody"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This Stripe connection no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:source-disconnect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "ok": true,
+     "id": null
+    }
+   },
+   "events": 1
+  },
+  {
+   "method": "crm:source-disconnect",
+   "params": {
+    "serverId": "local",
+    "payload": {
+     "sourceId": "00000000000000000000000000000001"
+    }
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "error": {
+     "message": "This Stripe connection no longer exists.",
+     "reference": "code/missing"
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:overview",
+   "params": {
+    "serverId": "local"
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "statuses": [
+      {
+       "id": "lead",
+       "label": null,
+       "tone": "info-light"
+      },
+      {
+       "id": "customer",
+       "label": null,
+       "tone": "secondary"
+      },
+      {
+       "id": "former",
+       "label": null,
+       "tone": "outline"
+      }
+     ],
+     "tags": [],
+     "privateFields": [],
+     "agentIds": [],
+     "proposals": [],
+     "sources": []
+    }
+   },
+   "events": 0
+  },
+  {
+   "method": "crm:customers",
+   "params": {
+    "serverId": "local",
+    "payload": {}
+   },
+   "wait": 0,
+   "stripe": {},
+   "outcome": {
+    "result": {
+     "customers": [
+      {
+       "name": "Ada Lovelace",
+       "contactName": "",
+       "contactEmail": "ADA@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_1",
+       "notes": "",
+       "id": "00000000000000000000000000000002",
+       "number": 1,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 4,
+       "sourceId": null,
+       "sourceRef": "stripe:cus_1",
+       "tagIds": [],
+       "plans": [
+        {
+         "id": "00000000000000000000000000000004",
+         "customerId": "00000000000000000000000000000002",
+         "name": "Gold + Seats",
+         "amountMinor": 3000,
+         "every": "month",
+         "startsOn": "2026-05-06",
+         "endsOn": null,
+         "source": null
+        }
+       ],
+       "paidMinor": 3000,
+       "openMinor": 0,
+       "lateMinor": 0,
+       "nextDueOn": null,
+       "lastPaidAt": "2026-06-13T12:00:00.000Z",
+       "source": null
+      },
+      {
+       "name": "Bob",
+       "contactName": "",
+       "contactEmail": "bob@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_2",
+       "notes": "",
+       "id": "00000000000000000000000000000008",
+       "number": 2,
+       "statusId": "customer",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "JPY",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 2,
+       "sourceId": null,
+       "sourceRef": "stripe:cus_2",
+       "tagIds": [],
+       "plans": [],
+       "paidMinor": 5000,
+       "openMinor": 0,
+       "lateMinor": 0,
+       "nextDueOn": null,
+       "lastPaidAt": "2026-05-17T12:00:00.000Z",
+       "source": null
+      },
+      {
+       "name": "Cem",
+       "contactName": "",
+       "contactEmail": "ada@example.com",
+       "phone": "",
+       "billingEmail": "",
+       "domain": "",
+       "taxId": "",
+       "address": "",
+       "stripeCustomerId": "cus_4",
+       "notes": "",
+       "id": "0000000000000000000000000000000c",
+       "number": 3,
+       "statusId": "lead",
+       "ownerAgentId": null,
+       "method": "stripe",
+       "currency": "EUR",
+       "createdAt": "2026-06-15T12:00:00.000Z",
+       "updatedAt": "2026-06-15T12:00:00.000Z",
+       "revision": 1,
+       "sourceId": null,
+       "sourceRef": "stripe:cus_4",
+       "tagIds": [],
+       "plans": [],
+       "paidMinor": 0,
+       "openMinor": 0,
+       "lateMinor": 0,
+       "nextDueOn": null,
+       "lastPaidAt": null,
+       "source": null
+      }
+     ],
+     "next": null
+    }
+   },
+   "events": 0
+  }
+ ],
+ "requests": [
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_abc 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?limit=1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?limit=1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/products?limit=1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/products/prod_1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100&starting_after=sub_1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/customers/cus_2 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/products/prod_9 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=open&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/customers?limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/customers?limit=1 Bearer rk_test_other 2025-03-31.basil",
+  "GET /v1/invoices?limit=1 Bearer rk_test_other 2025-03-31.basil",
+  "GET /v1/subscriptions?limit=1 Bearer rk_test_other 2025-03-31.basil",
+  "GET /v1/products?limit=1 Bearer rk_test_other 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_other 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/products/prod_1 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=past_due&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=trialing&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=open&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=uncollectible&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices?expand%5B%5D=data.customer&status=paid&created%5Bgte%5D=1749988800&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/customers?limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/invoices/in_1?expand%5B%5D=customer Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/account Bearer rk_test_AbCd1234 2025-03-31.basil",
+  "GET /v1/subscriptions?expand%5B%5D=data.customer&status=active&limit=100 Bearer rk_test_AbCd1234 2025-03-31.basil"
+ ],
+ "files": {
+  "codebot-crm-v1.json": "{\"version\":1,\"enabled\":true}\n",
+  "crm-stripe-key.json": null
+ }
+}

@@ -6,11 +6,26 @@
 //! the first argument of the renderer call (for a scoped channel `{ serverId, payload }`), and a failed call carries
 //! `data.reference` when Electron main would send a reference. The shared services (agent service, remote servers) are
 //! those of `codebot_app_services`, read at each call.
+#[cfg(feature = "catalog-b")]
+pub mod agent_text;
+#[cfg(feature = "catalog-b")]
+pub mod bytes;
 pub mod crm;
+pub mod custom_agents;
 pub mod error;
+#[cfg(feature = "catalog-b-import")]
+pub mod import;
 pub mod js;
+#[cfg(feature = "catalog-b")]
+pub mod leftover;
+#[cfg(feature = "catalog-b")]
+pub mod marketplace;
+#[cfg(feature = "catalog-b")]
+pub mod node_file;
 pub mod scope;
 pub mod sql;
+#[cfg(feature = "catalog-b")]
+pub mod templates;
 pub mod text;
 
 /// `CODEBOT_DEV_STRIPE_API_BASE` when the app is not packaged (a development run), as application-services.ts reads it.

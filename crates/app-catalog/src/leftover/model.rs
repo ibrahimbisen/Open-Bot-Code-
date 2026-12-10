@@ -257,6 +257,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn providers_follow_the_contract() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/contracts/src/agent-providers.ts");
+        let source = std::fs::read_to_string(path).unwrap();
+        let start = source.find("export const AGENT_PROVIDERS = [").unwrap();
+        let list = &source[start..];
+        let list = &list[list.find('[').unwrap() + 1..list.find(']').unwrap()];
+        let names: Vec<&str> =
+            list.split(',').map(|name| name.trim().trim_matches('"')).filter(|name| !name.is_empty()).collect();
+        assert_eq!(names, AGENT_PROVIDERS);
+    }
+
+    #[test]
     fn windows_are_picked_and_rounded_as_in_typescript() {
         let limit = json!({
             "id": "codex",

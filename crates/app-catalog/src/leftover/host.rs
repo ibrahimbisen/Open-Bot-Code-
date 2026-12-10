@@ -370,7 +370,8 @@ impl LeftoverHost {
         let pending: Arc<Mutex<Option<tokio::task::JoinHandle<()>>>> = Arc::new(Mutex::new(None));
         let (ports, service, waiting) = (Arc::clone(&self.ports), Arc::clone(&self.service), Arc::clone(&pending));
         let handle = tokio::runtime::Handle::current();
-        let events = ports.services.agent_events().subscribe(move |name, args| {
+        let hub = Arc::clone(ports.services.agent_events());
+        let events = hub.subscribe(move |name, args| {
             let event = args.get(0).unwrap_or(&Value::Null);
             if name != "event" || text(event, "type") != Some("usage-changed") {
                 return;
