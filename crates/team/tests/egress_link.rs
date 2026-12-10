@@ -272,3 +272,27 @@ async fn a_channel_that_cannot_send_fails_the_link() {
     assert_eq!(result, Err(BridgeRefusal::Closed));
     assert!(browser.closed());
 }
+
+/// A peer that answers an open with `close` (not `refused`): the open fails as closed and its stream place is freed,
+/// so such answers cannot use up the 256 streams of the channel.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_open_answered_with_close_frees_its_stream() {
+    use codebot_team::egress::{Control, decode_control, encode_control};
+    let (address, _waiters) = bridge("token-1").await;
+    let (browser, mut browser_out) = EgressLink::new(Role::Client);
+    for round in 0..3 {
+        let waiting = {
+            let browser = browser.clone();
+            let open = open(&format!("c{round}"), "127.0.0.1", 80, &address, "token-1");
+            tokio::spawn(async move { browser.open_to_bridge(&open).await })
+        };
+        let Some(Frame::Control(text)) = tokio::time::timeout(WAIT, browser_out.recv()).await.unwrap() else {
+            panic!("the open frame")
+        };
+        let id = decode_control(&text).unwrap().stream_id();
+        browser.receive(&Frame::Control(encode_control(&Control::Close { stream_id: id })));
+        assert_eq!(tokio::time::timeout(WAIT, waiting).await.unwrap().unwrap(), Err(BridgeRefusal::Closed));
+        assert_eq!(browser.stream_count(), 0, "round {round}");
+    }
+    assert!(!browser.closed());
+}

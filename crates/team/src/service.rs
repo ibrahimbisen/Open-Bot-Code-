@@ -19,7 +19,8 @@ use crate::auth::{RATE_LIMIT_CAPACITY, RateLimiter, TeamRole};
 use crate::dispatch::CallError;
 use crate::host::{HostConfig, HostRequest, Outcome, TeamHost};
 use crate::store::{
-    MemberSummary, MemoryIo, RemoteSessionInput, SessionInfo, SharedTeamStore, StoreError, TeamStore, system_clock,
+    MemberSummary, MemoryIo, RemoteSessionInput, RemoteSessionSeed, SessionInfo, SharedTeamStore, StoreError, TeamStore,
+    system_clock,
 };
 
 pub const METHODS: &[&str] = &[
@@ -186,7 +187,18 @@ fn request_of(params: &Value) -> Result<HostRequest, CallError> {
         presence: params.get("presence").filter(|value| !value.is_null()).cloned(),
         session: None,
         public_only: false,
+        rate_limit_source: optional_text(params, "rateLimitSource")?.map(str::to_string),
     })
+}
+
+/// `remoteSessions`: the live WebRTC sessions of the TS store (`remoteSessionSnapshot()`).
+fn remote_sessions_of(value: Option<&Value>) -> Result<Vec<RemoteSessionSeed>, CallError> {
+    match value {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(list) => {
+            serde_json::from_value(list.clone()).map_err(|error| bad(format!("remoteSessions is invalid: {error}")))
+        }
+    }
 }
 
 /// The member TS authenticated: `{ member, sessionId, sessionExpiresAt }`.
@@ -266,7 +278,9 @@ impl TeamService {
     }
 
     /// `team:host.handle`: one request against team data the caller passes in as the text of the store file, so the
-    /// caller (the TS host) stays the only owner of the file. The answer is `{ outcome, state }`: `state` is the new
+    /// caller (the TS host) stays the only owner of the file. `remoteSessions` (the WebRTC sessions TS keeps in memory)
+    /// and `rateLimitSource` (`#rateLimitSource` of the TS host) come with it, so the lists, the revoke and the sign-in
+    /// limit see what TS sees. The answer is `{ outcome, state }`: `state` is the new
     /// file text when the request changed it (the caller saves it), else `null`. `outcome.kind` can be `needState`
     /// (pass `state` and call again) or `needBody` (pass `body` and call again).
     fn handle_stateless(&self, params: &Value) -> Result<Value, CallError> {
@@ -274,12 +288,16 @@ impl TeamService {
         request.session = session_of(params.get("session"))?;
         request.public_only = request.session.is_none();
         let state = optional_text(params, "state")?;
+        let remote_sessions = remote_sessions_of(params.get("remoteSessions"))?;
         if state.is_none() && crate::host::needs_state(&request.method, &request.target, request.session.is_some()) {
             return Ok(json!({ "outcome": Outcome::NeedState.to_value(), "state": Value::Null }));
         }
         let io = state.map_or_else(MemoryIo::new, MemoryIo::with_text);
         let mut store = TeamStore::new(io.clone(), system_clock);
         store.initialize().map_err(failed)?;
+        for seed in remote_sessions {
+            store.seed_remote_session(seed);
+        }
         let before = io.text();
         let config = self.config.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
         let host = TeamHost::with_limiter(SharedTeamStore::new(store), config, Arc::clone(&self.limiter), system_clock);

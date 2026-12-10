@@ -199,8 +199,9 @@ pub struct MemorySessionStore {
     pub now_ms: Box<dyn Fn() -> i64 + Send + Sync>,
 }
 
+/// `Date.parse` (the stored times are `toISOString` texts; `NaN` is `None`).
 fn parse_time_ms(text: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(text).ok().map(|time| time.timestamp_millis())
+    crate::jsdate::parse(text).map(|ms| ms as i64)
 }
 
 impl MemorySessionStore {

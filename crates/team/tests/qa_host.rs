@@ -59,7 +59,6 @@ fn the_sign_in_limit_counts_one_name_after_trim_and_lower_case() {
 /// keeps U+FEFF, while `TeamStore::login` strips it with `js_trim`: every extra U+FEFF is a fresh key for the same
 /// account, so the five-attempt limit can be passed by as many guesses as one likes.
 #[test]
-#[ignore = "QA bug #6"]
 fn a_byte_order_mark_after_the_user_name_does_not_reset_the_sign_in_limit() {
     let host = host_with(HostConfig::default());
     for _ in 0..5 {
@@ -76,7 +75,6 @@ fn a_byte_order_mark_after_the_user_name_does_not_reset_the_sign_in_limit() {
 
 /// TS `stringField`: `!item.trim()` with JS trim. Values that JS trims to nothing are "required"; U+0085 is text.
 #[test]
-#[ignore = "QA bug #6"]
 fn user_names_and_passwords_that_are_white_space_only_in_one_language() {
     let host = host_with(HostConfig::default());
     assert_eq!(error_of(&login(&host, "1.1.1.1", "\u{feff}", PASSWORD)), (400, "username is required.".into()));
@@ -90,7 +88,6 @@ fn user_names_and_passwords_that_are_white_space_only_in_one_language() {
 /// TS `#protocolIssue`: `Number(firstHeaderValue(...))`; JS trim keeps U+0085 and `Number("8\u0085")` is NaN, so the
 /// headers are invalid. Node passes a raw 0x85 byte of a header value on as U+0085 (latin1).
 #[test]
-#[ignore = "QA bug #6"]
 fn a_protocol_header_that_ends_in_next_line_is_invalid() {
     let host = host_with(HostConfig { app_version: Some("1.2.3".into()), ..HostConfig::default() });
     let identity = |protocol: &str| {
@@ -116,7 +113,6 @@ fn a_protocol_header_that_ends_in_next_line_is_invalid() {
 /// is empty: it is set aside and the store starts unconfigured. A file with only U+0085 is not empty, and
 /// `JSON.parse` refuses it: the file is damaged.
 #[test]
-#[ignore = "QA bug #7"]
 fn a_file_of_only_a_byte_order_mark_is_empty_and_one_of_next_line_is_damaged() {
     for text in ["\u{feff}", "\u{feff}\r\n", "\0\u{feff}\0"] {
         let io = MemoryIo::with_text(text);
@@ -133,7 +129,6 @@ fn a_file_of_only_a_byte_order_mark_is_empty_and_one_of_next_line_is_damaged() {
 
 /// TS `parseStoredJson(this.#path, ...)`: "OpenBot Code cannot read {path}. The file is damaged." with the real path.
 #[test]
-#[ignore = "QA bug #8"]
 fn the_damaged_file_message_names_the_file() {
     let dir = std::env::temp_dir().join(format!("qa-wt-team-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

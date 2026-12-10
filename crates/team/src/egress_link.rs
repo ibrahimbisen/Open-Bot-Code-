@@ -279,8 +279,16 @@ impl EgressLink {
         let id = parts.id;
         match tokio::time::timeout(open_timeout, answer).await {
             Ok(Ok(Ok(()))) => {}
-            Ok(Ok(Err(failure))) => return Err(BridgeRefusal::of_open(failure)),
-            Ok(Err(_)) => return Err(BridgeRefusal::Closed),
+            // A peer that answers the open with `close` leaves the stream in the mux (silent, read side ended):
+            // end it here, or it holds one of the 256 stream places for the life of the channel.
+            Ok(Ok(Err(failure))) => {
+                self.destroy(id);
+                return Err(BridgeRefusal::of_open(failure));
+            }
+            Ok(Err(_)) => {
+                self.destroy(id);
+                return Err(BridgeRefusal::Closed);
+            }
             Err(_) => {
                 let mut state = self.lock();
                 state.opens.remove(&id);

@@ -158,7 +158,15 @@ impl StoreIo for DiskIo {
 /// (`EPERM`, `EACCES`, `EBUSY`) is retried after 10, 50, 100, 250 and 500 ms, then the file is written in place.
 pub fn write_file_atomically(path: &Path, content: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
+        // `mkdir(dirname(path), { recursive: true, mode: 0o700 })`: the file holds the host's private key.
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(dir)?;
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(format!(".{}.tmp", uuid::Uuid::new_v4()));
@@ -495,6 +503,18 @@ struct RemoteSession {
     session_id: String,
     created_at: String,
     session_expires_at: String,
+    /// The order the sessions were opened in: TS keeps them in a `Map`, and its lists follow that order.
+    sequence: u64,
+}
+
+/// A remote session of the TS store, as `remoteSessionSnapshot()` gives it (no token).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteSessionSeed {
+    pub session_id: String,
+    pub member: MemberSummary,
+    pub created_at: String,
+    pub session_expires_at: String,
 }
 
 /// Input of `openRemoteSession`.
@@ -754,6 +774,7 @@ pub struct TeamStore {
     /// Index of the active host in `file.hosts` (`#state`).
     state: Option<usize>,
     remote_sessions: HashMap<String, RemoteSession>,
+    remote_sequence: u64,
     unreadable_file: bool,
     read_only: bool,
 }
@@ -785,6 +806,7 @@ impl TeamStore {
             file: StoredTeamFile::empty(),
             state: None,
             remote_sessions: HashMap::new(),
+            remote_sequence: 0,
             unreadable_file: false,
             read_only: false,
         }
@@ -1029,7 +1051,7 @@ impl TeamStore {
     pub fn list_members(&self) -> Result<Vec<MemberSummary>> {
         let mut members: Vec<MemberSummary> = self.host()?.members.iter().map(public_member).collect();
         let now = self.now();
-        for remote in self.remote_sessions.values() {
+        for remote in self.remote_in_order() {
             if !members.iter().any(|member| member.id == remote.member.id)
                 && date_ms(&remote.session_expires_at).is_some_and(|at| at > now)
             {
@@ -1080,9 +1102,7 @@ impl TeamStore {
                 expires_at: session.expires_at.clone(),
             })
             .collect();
-        let mut remote: Vec<&RemoteSession> = self.remote_sessions.values().collect();
-        remote.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.session_id.cmp(&b.session_id)));
-        sessions.extend(remote.into_iter().map(|session| SessionSummary {
+        sessions.extend(self.remote_in_order().into_iter().map(|session| SessionSummary {
             id: session.session_id.clone(),
             member_id: session.member.id.clone(),
             username: session.member.username.clone(),
@@ -1462,16 +1482,47 @@ impl TeamStore {
                 disabled: false,
             },
         };
-        self.remote_sessions.insert(
+        self.insert_remote_session(
             hash_token(&token),
             RemoteSession {
                 member: member.clone(),
                 session_id: input.session_id,
                 created_at: iso_from_ms(now),
                 session_expires_at: expires_at.clone(),
+                sequence: 0,
             },
         );
         Ok(AuthenticatedMember { member, session_token: token, session_expires_at: expires_at })
+    }
+
+    /// A remote session the TS store holds, copied in for a stateless request (`team:host.handle`): the member and
+    /// session lists and the session revoke see it as TS does. Its key is not a token hash, so no bearer token ever
+    /// authenticates through a copy.
+    pub fn seed_remote_session(&mut self, seed: RemoteSessionSeed) {
+        let key = format!("seed:{}", self.remote_sequence);
+        self.insert_remote_session(
+            key,
+            RemoteSession {
+                member: seed.member,
+                session_id: seed.session_id,
+                created_at: seed.created_at,
+                session_expires_at: seed.session_expires_at,
+                sequence: 0,
+            },
+        );
+    }
+
+    fn insert_remote_session(&mut self, key: String, mut session: RemoteSession) {
+        self.remote_sequence += 1;
+        session.sequence = self.remote_sequence;
+        self.remote_sessions.insert(key, session);
+    }
+
+    /// The remote sessions in the order they were opened (the order of the TS `Map`).
+    fn remote_in_order(&self) -> Vec<&RemoteSession> {
+        let mut remote: Vec<&RemoteSession> = self.remote_sessions.values().collect();
+        remote.sort_by_key(|session| session.sequence);
+        remote
     }
 
     /// `closeRemoteSession`.

@@ -20,7 +20,6 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 base64 = "0.22"
 subtle = "2"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
 url = "2"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 # net, io-util: the sockets of the browser egress streams (egress_link.rs).

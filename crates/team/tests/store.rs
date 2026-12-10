@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use codebot_team::auth::{SessionStore, TeamRole, hash_token};
 use codebot_team::store::{
-    MemoryIo, RemoteSessionInput, SharedTeamStore, StoreIo, TeamStore, fingerprint, hash_password, iso_from_ms,
+    MemberSummary, MemoryIo, RemoteSessionInput, RemoteSessionSeed, SharedTeamStore, StoreIo, TeamStore, fingerprint,
+    hash_password, iso_from_ms,
     sign_message, slugify_server_name, validate_server_name, verify_password,
 };
 use serde_json::{Value, json};
@@ -366,6 +367,44 @@ fn remote_sessions_live_in_memory_only() {
     assert!(store.authenticate(&opened.session_token).is_none());
     store.revoke_session("remote-2").unwrap();
     assert!(store.authenticate(&unknown.session_token).is_none());
+}
+
+/// A copy of a TS remote session (`team:host.handle`) is listed and revoked like one, never authenticates, and the
+/// lists keep the order the sessions were opened in (a JS `Map`), not the order of their times.
+#[test]
+fn seeded_remote_sessions_list_in_open_order_and_are_no_way_in() {
+    let (mut store, io, _) = configured();
+    let before = io.text().unwrap();
+    let far = "2999-01-01T00:00:00.000Z".to_string();
+    let member = |id: &str| MemberSummary {
+        id: id.into(),
+        username: format!("{id}.name"),
+        email: None,
+        name: None,
+        avatar_url: None,
+        chat_color: None,
+        role: TeamRole::Member,
+        created_at: "2026-01-01T00:00:00.000Z".into(),
+        disabled: false,
+    };
+    for (id, created) in [("b", "2026-01-02T00:00:00.000Z"), ("a", "2026-01-01T00:00:00.000Z"), ("c", "2026-01-02T00:00:00.000Z")] {
+        store.seed_remote_session(RemoteSessionSeed {
+            session_id: format!("r-{id}"),
+            member: member(id),
+            created_at: created.into(),
+            session_expires_at: far.clone(),
+        });
+    }
+    let ids: Vec<String> = store.list_sessions().unwrap().into_iter().map(|session| session.id).collect();
+    assert_eq!(ids, ["r-b", "r-a", "r-c"]);
+    let names: Vec<String> = store.list_members().unwrap().into_iter().map(|member| member.username).collect();
+    assert_eq!(names, ["owner.one", "b.name", "a.name", "c.name"]);
+    for guess in ["r-a", "seed:0", "seed:1", "seed:2", "seed:3", ""] {
+        assert!(store.authenticate_session(guess).is_none(), "{guess}");
+    }
+    store.revoke_session("r-a").unwrap();
+    assert!(!store.list_sessions().unwrap().iter().any(|session| session.id == "r-a"));
+    assert_eq!(serde_json::from_str::<Value>(&io.text().unwrap()).unwrap(), serde_json::from_str::<Value>(&before).unwrap());
 }
 
 #[test]

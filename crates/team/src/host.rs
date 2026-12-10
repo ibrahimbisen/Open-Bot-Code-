@@ -88,6 +88,9 @@ pub struct HostRequest {
     pub session: Option<crate::store::SessionInfo>,
     /// Without a session: stop after the public routes (`Unmatched` instead of 401), so TS does its own sign-in check.
     pub public_only: bool,
+    /// `#rateLimitSource(request)` as the TS host computed it (it knows the WebRTC sessions, which live in its memory).
+    /// Without it the source comes from the headers and the store here.
+    pub rate_limit_source: Option<String>,
 }
 
 /// True when answering the request reads or writes the team data, so the caller has to pass it (`NeedState`).
@@ -144,6 +147,11 @@ pub enum Effect {
     SessionRevoked {
         session_id: String,
     },
+    /// `store.closeRemoteSession(id)` in the TS store: a WebRTC session lives in TS memory, so a revoke that Rust
+    /// answered must close it there too (TS `revokeSession` does).
+    CloseRemoteSession {
+        session_id: String,
+    },
 }
 
 impl Effect {
@@ -166,6 +174,9 @@ impl Effect {
                 json!({ "kind": "revokeBrowserViewSession", "sessionId": session_id })
             }
             Self::SessionRevoked { session_id } => json!({ "kind": "sessionRevoked", "sessionId": session_id }),
+            Self::CloseRemoteSession { session_id } => {
+                json!({ "kind": "closeRemoteSession", "sessionId": session_id })
+            }
         }
     }
 }
@@ -598,6 +609,8 @@ impl TeamHost {
             return Ok(Outcome::Empty {
                 status: 204,
                 effects: vec![
+                    // First, so the token stops working before the slower effects run.
+                    Effect::CloseRemoteSession { session_id: revoked.clone() },
                     Effect::SessionRevoked { session_id: revoked.clone() },
                     Effect::RevokeRemoteScreenSession { session_id: revoked.clone() },
                     Effect::ReleaseBrowserControlSession { session_id: revoked.clone() },
@@ -611,6 +624,13 @@ impl TeamHost {
 
     /// `#checkRate(request, username)`.
     fn check_rate(&self, request: &HostRequest, username: &str) -> Result<(), HttpError> {
+        if let Some(source) = &request.rate_limit_source {
+            return self.limiter.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).check(
+                source,
+                username,
+                (self.clock)(),
+            );
+        }
         let webrtc = first_header_value(&request.headers, "x-codebot-webrtc-session");
         let token = bearer_token(first_header_value(&request.headers, "authorization").as_deref());
         let authenticated = token.as_deref().and_then(|token| self.store.lock().authenticate_session(token));

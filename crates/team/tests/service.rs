@@ -250,3 +250,87 @@ fn the_host_config_reaches_the_stateless_method() {
     assert_eq!(answer["outcome"]["value"]["appVersion"], "1.2.3");
     assert_eq!(answer["outcome"]["value"]["capabilities"], json!(["installed-skills"]));
 }
+
+/// The WebRTC sessions live in the memory of the TS store. They come with the file text, so the member and session
+/// lists and the session revoke see them as TS does; a revoke hands back `closeRemoteSession` for the TS store.
+#[test]
+fn the_stateless_method_sees_the_remote_sessions_of_typescript() {
+    let service = TeamService::new();
+    let file = configured_file();
+    let mut login = json!({ "method": "POST", "target": "/v1/auth/login", "state": file });
+    login["body"] = json!(json!({ "username": "owner.one", "password": PASSWORD }).to_string());
+    let signed_in = call(&service, "team:host.handle", login);
+    let file = signed_in["state"].as_str().unwrap().to_string();
+    let owner = signed_in["outcome"]["value"]["member"].clone();
+    let far = "2999-01-01T00:00:00.000Z";
+    let peer = json!({
+        "id": "m-peer", "username": "peer.user", "email": null, "name": null, "role": "admin",
+        "createdAt": "2026-01-01T00:00:00.000Z", "disabled": false,
+    });
+    let mut owner_peer = owner.clone();
+    owner_peer["role"] = json!("owner");
+    let remote = json!([
+        { "sessionId": "r-peer", "member": peer, "createdAt": "2026-01-02T00:00:00.000Z", "sessionExpiresAt": far },
+        { "sessionId": "r-owner", "member": owner_peer, "createdAt": "2026-01-01T00:00:00.000Z", "sessionExpiresAt": far },
+    ]);
+    let as_member = |member: &Value, method: &str, target: &str| {
+        json!({
+            "method": method, "target": target, "state": file, "remoteSessions": remote,
+            "session": { "member": member, "sessionId": "s-caller", "sessionExpiresAt": far },
+        })
+    };
+
+    let members = call(&service, "team:host.handle", as_member(&owner, "GET", "/v1/team/members"));
+    let names: Vec<&str> =
+        members["outcome"]["value"].as_array().unwrap().iter().map(|m| m["username"].as_str().unwrap()).collect();
+    assert_eq!(names, ["owner.one", "peer.user"], "a remote member that is not stored is listed after the stored ones");
+    let sessions = call(&service, "team:host.handle", as_member(&owner, "GET", "/v1/team/sessions"));
+    let ids: Vec<&str> =
+        sessions["outcome"]["value"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids[1..], ["r-peer", "r-owner"], "remote sessions keep the order TS opened them in");
+
+    // An administrator cannot end the owner's WebRTC session (TS finds it in `listSessions`).
+    let refused = call(&service, "team:host.handle", as_member(&peer, "DELETE", "/v1/team/sessions/r-owner"));
+    assert_eq!(refused["outcome"]["status"], 400);
+    assert_eq!(refused["outcome"]["value"]["error"], "The owner account cannot be changed.");
+
+    // The owner can; the TS store is told to close it, first.
+    let revoked = call(&service, "team:host.handle", as_member(&owner, "DELETE", "/v1/team/sessions/r-peer"));
+    assert_eq!(revoked["outcome"]["status"], 204);
+    assert_eq!(revoked["outcome"]["effects"][0], json!({ "kind": "closeRemoteSession", "sessionId": "r-peer" }));
+    assert_eq!(revoked["outcome"]["effects"][1], json!({ "kind": "sessionRevoked", "sessionId": "r-peer" }));
+    assert_eq!(revoked["state"], Value::Null, "the file holds no remote session, so it is unchanged");
+
+    let bad = service.call(
+        "team:host.handle",
+        &json!({ "method": "GET", "target": "/v1/identity", "remoteSessions": [{ "sessionId": 1 }] }),
+    );
+    assert_eq!(bad.unwrap_err().code, -32602);
+}
+
+/// The sign-in limit counts by the source TS worked out (`#rateLimitSource`): two WebRTC peers behind one address are
+/// two sources, as in TS.
+#[test]
+fn the_stateless_method_counts_sign_ins_by_the_source_typescript_gives() {
+    let service = TeamService::new();
+    let file = configured_file();
+    let attempt = |source: &str| {
+        call(
+            &service,
+            "team:host.handle",
+            json!({
+                "method": "POST", "target": "/v1/auth/login", "state": file, "remoteAddress": "127.0.0.1",
+                "rateLimitSource": source,
+                "body": json!({ "username": "owner.one", "password": "wrong password!!" }).to_string(),
+            }),
+        )["outcome"]["status"]
+            .as_u64()
+            .unwrap()
+    };
+    for _ in 0..5 {
+        assert_eq!(attempt("webrtc:a"), 400);
+    }
+    assert_eq!(attempt("webrtc:a"), 429);
+    assert_eq!(attempt("webrtc:b"), 400, "another peer has its own count");
+    assert_eq!(attempt("127.0.0.1"), 400);
+}

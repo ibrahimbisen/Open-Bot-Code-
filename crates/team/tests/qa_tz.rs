@@ -6,7 +6,6 @@
 use codebot_team::tz::is_valid_time_zone;
 
 #[test]
-#[ignore = "QA bug #2"]
 fn offset_time_zones_that_electron_45_accepts() {
     for zone in ["+01", "+0100", "+01:00", "-00:00", "-05:30", "+2359", "-23:59", "\u{2212}01:00"] {
         assert!(is_valid_time_zone(zone), "{zone:?}");

@@ -452,6 +452,7 @@ fn sessions_are_listed_and_revoked_and_the_owner_is_protected() {
     assert_eq!(
         effects_of(&outcome),
         vec![
+            Effect::CloseRemoteSession { session_id: friend_session.clone() },
             Effect::SessionRevoked { session_id: friend_session.clone() },
             Effect::RevokeRemoteScreenSession { session_id: friend_session.clone() },
             Effect::ReleaseBrowserControlSession { session_id: friend_session.clone() },
