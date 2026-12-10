@@ -377,10 +377,11 @@ impl ToolEnv for HostEnv {
         Ok(self.host.memories().with(&self.host, |memories| memories.handle_tool(&call, agent_id, &redact, turn_unfinished)))
     }
 
-    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked (AGENT-ATTN,
-    /// `service_parts::mcp`).
+    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked. The Rust host has
+    /// no MCP gateway yet (AGENT-ATTN), so no MCP value is masked here; the process redactor still knows the secrets
+    /// that the app registered.
     fn redact_mcp_for_agent(&self, text: &str) -> Res<String> {
-        Ok(crate::service_parts::mcp::redact_for_agent(&self.host, text))
+        Ok(codebot_runtime::redaction::redact_secrets(text))
     }
 
     // ------------------------------------------------------------------ hooks (the turn route, the store)
