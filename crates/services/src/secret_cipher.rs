@@ -17,8 +17,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
-/// Where the keys come from. The app uses the system key store; `services-probe` (tests) uses a fixed password so
-/// that no test ever reads a real Keychain item or keyring.
+/// Where the keys come from. Only the entry points of the app choose the system key store
+/// (`codebot_core::channels::use_system_keys`, which also turns on `codebot_os::system_key_store`); `services-probe`
+/// and the tests use a fixed password, so that no test ever reads a real Keychain item or keyring (review W-11).
 #[derive(Debug, Clone)]
 pub enum KeySource {
     System,
@@ -28,15 +29,20 @@ pub enum KeySource {
 
 static KEY_SOURCE: OnceLock<KeySource> = OnceLock::new();
 
-/// Chooses the key source for this process. Only `services-probe` calls it (before the first call); the app never
-/// does, so it uses the system key store. Returns false when a source was chosen already.
+/// Chooses the key source for this process, before the first key is read. Returns false when a source was chosen
+/// already (the first choice stays).
 pub fn set_key_source(source: KeySource) -> bool {
     KEY_SOURCE.set(source).is_ok()
 }
 
+/// The key source of this process, once chosen or used. A process that chose none has no key at all
+/// (`KeySource::Test(None)`): a test, tool or recorder never reaches a real key store by default.
+pub fn chosen_key_source() -> Option<&'static KeySource> {
+    KEY_SOURCE.get()
+}
+
 fn key_source() -> &'static KeySource {
-    // The unit tests of this crate never reach a real key store.
-    KEY_SOURCE.get_or_init(|| if cfg!(test) { KeySource::Test(None) } else { KeySource::System })
+    KEY_SOURCE.get_or_init(|| KeySource::Test(None))
 }
 
 /// The `storage` parameter of the store methods.
@@ -191,7 +197,7 @@ mod tests {
 
     #[test]
     fn hosted_mode_without_a_key_is_not_run_and_writes_nothing() {
-        // Unit tests have no key source (`KeySource::Test(None)`), like a denied Keychain prompt.
+        // A process that chose no key source has no key (`KeySource::Test(None)`), like a denied Keychain prompt.
         let folder = tempfile::tempdir().unwrap();
         let cipher = AppCipher::from_value(Some(&params(folder.path(), "darwin", json!(true)))).unwrap();
         assert!(cipher.can_persist());
