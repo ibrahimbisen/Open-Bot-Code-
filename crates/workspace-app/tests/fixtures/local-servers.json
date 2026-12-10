@@ -1,0 +1,2273 @@
+{
+  "start": 1767323045678,
+  "scenarios": [
+    {
+      "name": "create, relays, delete",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-1"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            },
+            {
+              "register": {
+                "hostId": "host-1",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "credential": "host-1"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"publish\",\"machineToken\":\"token-host-1\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": ["host-1"]
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":\"host-1\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"}]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "list"
+          },
+          "effects": [],
+          "result": {
+            "servers": [
+              {
+                "serverId": "host-1",
+                "name": "Design studio",
+                "published": true
+              }
+            ],
+            "limit": 5
+          }
+        },
+        {
+          "step": {
+            "op": "pids"
+          },
+          "effects": [],
+          "result": [1001]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST members"
+          },
+          "effects": [
+            {
+              "listMembers": "host-1"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"members\",\"members\":[{\"membershipId\":\"m1\",\"role\":\"owner\"}]}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "membersFail",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST members"
+          },
+          "effects": [
+            {
+              "listMembers": "host-1"
+            },
+            {
+              "warn": ["The members of a server on this computer did not load.", "members failed"]
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"members-unavailable\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r1\",\"method\":\"GET\",\"path\":\"/v1/marketplace/agents/a1/listing\",\"download\":false}"
+          },
+          "effects": [
+            {
+              "requestAuthorized": {
+                "path": "/v1/marketplace/agents/a1/listing",
+                "init": {
+                  "method": "GET"
+                }
+              }
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r1\",\"value\":{\"answered\":\"/v1/marketplace/agents/a1/listing\"}}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r2\",\"method\":\"GET\",\"path\":\"/v1/skills/mine\",\"download\":false}"
+          },
+          "effects": [
+            {
+              "warn": [
+                "A server on this computer asked for an account read that is not allowed.",
+                {
+                  "method": "GET",
+                  "path": "/v1/skills/mine"
+                }
+              ]
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r2\",\"error\":\"Request failed.\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r3\",\"method\":\"GET\",\"path\":\"/v1/skills/s1/content?v=2\",\"download\":true}"
+          },
+          "effects": [
+            {
+              "downloadAuthorized": "/v1/skills/s1/content?v=2"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r3\",\"bytes\":\"Ynl0ZXMgb2YgL3YxL3NraWxscy9zMS9jb250ZW50P3Y9Mg==\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r4\",\"method\":\"POST\",\"path\":\"/v1/skills/s1/install\",\"download\":false,\"body\":\"{\\\"receiptId\\\":\\\"rc1\\\",\\\"x\\\":1}\"}"
+          },
+          "effects": [
+            {
+              "requestAuthorized": {
+                "path": "/v1/skills/s1/install",
+                "init": {
+                  "method": "POST",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  },
+                  "body": "{\"receiptId\":\"rc1\"}"
+                }
+              }
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r4\",\"value\":{\"answered\":\"/v1/skills/s1/install\"}}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r5\",\"method\":\"POST\",\"path\":\"/v2/slack/authorize\",\"download\":false,\"body\":\"{\\\"hostId\\\":\\\"HOST-1\\\",\\\"hostNonce\\\":\\\"n\\\",\\\"hostPublicKey\\\":\\\"k\\\"}\"}"
+          },
+          "effects": [
+            {
+              "requestAuthorized": {
+                "path": "/v2/slack/authorize",
+                "init": {
+                  "method": "POST",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  },
+                  "body": "{\"hostId\":\"HOST-1\",\"hostNonce\":\"n\",\"hostPublicKey\":\"k\"}"
+                }
+              }
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r5\",\"value\":{\"answered\":\"/v2/slack/authorize\"}}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r6\",\"method\":\"GET\",\"path\":\"https://evil.test/v1/skills/s1\",\"download\":false}"
+          },
+          "effects": [
+            {
+              "warn": [
+                "A server on this computer asked for an account read that is not allowed.",
+                {
+                  "method": "GET",
+                  "path": "https://evil.test/v1/skills/s1"
+                }
+              ]
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r6\",\"error\":\"Request failed.\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r7\",\"method\":\"GET\",\"path\":\"/v1/skills/a%2Fb\",\"download\":false}"
+          },
+          "effects": [
+            {
+              "warn": [
+                "A server on this computer asked for an account read that is not allowed.",
+                {
+                  "method": "GET",
+                  "path": "/v1/skills/a%2Fb"
+                }
+              ]
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r7\",\"error\":\"Request failed.\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "requestFails",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_REQUEST marketplace {\"id\":\"r8\",\"method\":\"GET\",\"path\":\"/v1/agent-templates/t1\",\"download\":false}"
+          },
+          "effects": [
+            {
+              "requestAuthorized": {
+                "path": "/v1/agent-templates/t1",
+                "init": {
+                  "method": "GET"
+                }
+              }
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"marketplace\",\"id\":\"r8\",\"error\":\"request failed\"}\n"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_WORKING [{\"id\":\"agent-1\",\"name\":\"Ada\",\"title\":\"Helper\",\"description\":\"\",\"notifications\":true,\"model\":\"claude-sonnet-4-5\",\"reasoningEffort\":\"medium\",\"provider\":\"claude\",\"avatarUrl\":\"file:///x.png\",\"threadId\":null,\"workspacePath\":\"/w\",\"preview\":\"\",\"updatedAt\":null,\"avatarSeed\":\"seed\",\"avatarHue\":null},{\"id\":\"bad\"}]"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_WORKING {}"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "working"
+          },
+          "effects": [],
+          "result": [
+            {
+              "id": "agent-1",
+              "name": "Ada",
+              "title": "Helper",
+              "description": "",
+              "notifications": true,
+              "model": "claude-sonnet-4-5",
+              "reasoningEffort": "medium",
+              "provider": "claude",
+              "avatarUrl": null,
+              "threadId": null,
+              "workspacePath": "/w",
+              "preview": "",
+              "updatedAt": null,
+              "avatarSeed": "seed",
+              "avatarHue": null
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:delete",
+            "payload": "host-1"
+          },
+          "effects": [
+            {
+              "endInput": 1
+            },
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGTERM"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-1", false]
+            },
+            {
+              "trash": "<root>/local-servers/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "trash": "<root>/agents/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "detach": ["host-1", true]
+            },
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "remove": "host-1"
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          },
+          "file": "{\"version\":1,\"servers\":[]}\n"
+        },
+        {
+          "step": {
+            "op": "list"
+          },
+          "effects": [],
+          "result": {
+            "servers": [],
+            "limit": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "inputs",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": ""
+          },
+          "effects": [],
+          "result": {
+            "error": "name is required."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": "   "
+          },
+          "effects": [],
+          "result": {
+            "error": "name is required."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": 5
+          },
+          "effects": [],
+          "result": {
+            "error": "name is required."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "effects": [],
+          "result": {
+            "error": "name is too long."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": "abc"
+          },
+          "effects": [],
+          "result": {
+            "error": "Server name must contain 6 to 32 characters."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": "!!!!!!!"
+          },
+          "effects": [],
+          "result": {
+            "error": "Server name must produce a valid public hostname."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:restart",
+            "payload": "host-x"
+          },
+          "effects": [],
+          "result": {
+            "error": "This server is not on this computer."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:delete",
+            "payload": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+          },
+          "effects": [],
+          "result": {
+            "error": "serverId is too long."
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:delete",
+            "payload": null
+          },
+          "effects": [],
+          "result": {
+            "error": "serverId is required."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ready timeout",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "  Studio two  ",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Studio two",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Studio two\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":1}"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"https://example.test\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 89000
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 1000
+          },
+          "effects": [
+            {
+              "endInput": 1
+            },
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGTERM"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "trash": "<root>/local-servers/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "trash": "<root>/agents/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "error": "The server on this computer did not start. Try again. If it does not start, restart OpenBot Code on this computer."
+          }
+        }
+      ]
+    },
+    {
+      "name": "restarts after stops",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":\"host-1\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"}]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "exit",
+            "child": 1,
+            "code": 1,
+            "signal": null
+          },
+          "effects": [
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "warn": ["A server on this computer stopped (code 1, signal none).", null]
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5000
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 2,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 2,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1002)."
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "exit",
+            "child": 2,
+            "code": null,
+            "signal": "SIGSEGV"
+          },
+          "effects": [
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "warn": ["A server on this computer stopped (code none, signal SIGSEGV).", null]
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5000
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 3,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 3,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1003)."
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "exit",
+            "child": 3,
+            "code": 2,
+            "signal": null
+          },
+          "effects": [
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "warn": ["A server on this computer stopped (code 2, signal none).", null]
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5000
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 4,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 4,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1004)."
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "exit",
+            "child": 4,
+            "code": 3,
+            "signal": null
+          },
+          "effects": [
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "warn": ["A server on this computer stopped (code 3, signal none).", null]
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5000
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "startStopped",
+            "serverId": "host-1",
+            "async": "s1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 5,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 5,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1005)."
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "s1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "startStopped",
+            "serverId": "host-1"
+          },
+          "effects": [],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "startStopped",
+            "serverId": "host-9"
+          },
+          "effects": [],
+          "result": {
+            "ok": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "identity and stubborn child",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":\"host-1\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"}]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "termExits",
+            "value": false
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "restart",
+            "serverId": "host-1",
+            "async": "r1"
+          },
+          "effects": [
+            {
+              "endInput": 1
+            },
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGTERM"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5999
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 1
+          },
+          "effects": [
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGKILL"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-1", false]
+            },
+            {
+              "spawn": {
+                "child": 2,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 2,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-2\",\"publicKey\":\"pk-fp-2\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "endInput": 2
+            },
+            {
+              "kill": {
+                "child": 2,
+                "signal": "SIGTERM"
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 6000
+          },
+          "effects": [
+            {
+              "kill": {
+                "child": 2,
+                "signal": "SIGKILL"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "r1"
+          },
+          "effects": [],
+          "result": {
+            "error": "The server identity could not be verified."
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "termExits",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "attachFails",
+            "value": 1
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:restart",
+            "payload": "host-1",
+            "async": "r2"
+          },
+          "effects": [
+            {
+              "detach": ["host-1", false]
+            },
+            {
+              "spawn": {
+                "child": 3,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 3,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "endInput": 3
+            },
+            {
+              "kill": {
+                "child": 3,
+                "signal": "SIGTERM"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-1", false]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "r2"
+          },
+          "effects": [],
+          "result": {
+            "error": "attach failed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "account changes",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-1"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            },
+            {
+              "register": {
+                "hostId": "host-1",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "credential": "host-1"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"publish\",\"machineToken\":\"token-host-1\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": ["host-1"]
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":\"host-1\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"}]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-2"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "accountChanged"
+          },
+          "effects": [
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"unpublish\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "register": {
+                "hostId": "host-1",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "credential": "host-1"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"publish\",\"machineToken\":\"token-host-1\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": ["host-1"]
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "registerFails",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-3"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "accountChanged"
+          },
+          "effects": [
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"unpublish\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "register": {
+                "hostId": "host-1",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "warn": ["A server on this computer was not registered for the account.", "register failed"]
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "registerFails",
+            "value": false
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": null
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "accountChanged"
+          },
+          "effects": [],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "sendMembers",
+            "serverId": "host-1"
+          },
+          "effects": [
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"members-unavailable\"}\n"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stored list and initialize",
+      "steps": [
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "﻿{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000007\",\"name\":\"Old one\",\"createdAt\":\"2025-01-01T00:00:00.000Z\",\"encryptedSecret\":\"ZW5jOm9sZC1zZWNyZXQ=\",\"serverId\":\"host-7\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"extra\":true},{\"id\":\"00000000-0000-4000-8000-000000000008\",\"name\":\"Fresh one\",\"createdAt\":\"2025-01-02T00:00:00.000Z\",\"encryptedSecret\":\"YmFk\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}],\"removedHostIds\":[\"gone-1\",\"gone-2\"]}"
+          },
+          "effects": [],
+          "file": "﻿{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000007\",\"name\":\"Old one\",\"createdAt\":\"2025-01-01T00:00:00.000Z\",\"encryptedSecret\":\"ZW5jOm9sZC1zZWNyZXQ=\",\"serverId\":\"host-7\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"extra\":true},{\"id\":\"00000000-0000-4000-8000-000000000008\",\"name\":\"Fresh one\",\"createdAt\":\"2025-01-02T00:00:00.000Z\",\"encryptedSecret\":\"YmFk\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}],\"removedHostIds\":[\"gone-1\",\"gone-2\"]}"
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-7", "gone-1", "gone-2"]
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "list"
+          },
+          "effects": [],
+          "result": {
+            "servers": [
+              {
+                "serverId": "host-7",
+                "name": "Old one",
+                "published": false
+              }
+            ],
+            "limit": 5
+          }
+        },
+        {
+          "step": {
+            "op": "initialize"
+          },
+          "effects": [
+            {
+              "detach": ["host-7", false]
+            },
+            {
+              "warn": ["A server on this computer did not start.", "cannot decrypt"]
+            },
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000007"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000007",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Old one",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "old-secret"
+                }
+              }
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-7\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-7", "gone-1", "gone-2"]
+            },
+            {
+              "attach": {
+                "serverId": "host-7",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "old-secret"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "advance",
+            "ms": 5000
+          },
+          "effects": [
+            {
+              "warn": ["A server on this computer did not start.", "cannot decrypt"]
+            }
+          ]
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "removeFails",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-1"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "accountChanged"
+          },
+          "effects": [
+            {
+              "remove": "gone-1"
+            },
+            {
+              "warn": ["A deleted server on this computer was not removed from the account.", "remove failed"]
+            },
+            {
+              "remove": "gone-2"
+            },
+            {
+              "warn": ["A deleted server on this computer was not removed from the account.", "remove failed"]
+            },
+            {
+              "register": {
+                "hostId": "host-7",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "credential": "host-7"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"publish\",\"machineToken\":\"token-host-7\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": ["host-7"]
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "removeFails",
+            "value": false
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "accountChanged"
+          },
+          "effects": [
+            {
+              "remove": "gone-1"
+            },
+            {
+              "setThisComputerServers": ["host-7", "gone-2"]
+            },
+            {
+              "remove": "gone-2"
+            },
+            {
+              "setThisComputerServers": ["host-7"]
+            }
+          ],
+          "result": {
+            "ok": null
+          },
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000007\",\"name\":\"Old one\",\"createdAt\":\"2025-01-01T00:00:00.000Z\",\"encryptedSecret\":\"ZW5jOm9sZC1zZWNyZXQ=\",\"serverId\":\"host-7\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"},{\"id\":\"00000000-0000-4000-8000-000000000008\",\"name\":\"Fresh one\",\"createdAt\":\"2025-01-02T00:00:00.000Z\",\"encryptedSecret\":\"YmFk\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "list"
+          },
+          "effects": [],
+          "result": {
+            "servers": [
+              {
+                "serverId": "host-7",
+                "name": "Design studio",
+                "published": true
+              }
+            ],
+            "limit": 5
+          }
+        },
+        {
+          "step": {
+            "op": "stop"
+          },
+          "effects": [
+            {
+              "endInput": 1
+            },
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGTERM"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-7", false]
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "After stop"
+          },
+          "effects": [
+            {
+              "trash": "<root>/local-servers/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "setThisComputerServers": ["host-7"]
+            }
+          ],
+          "result": {
+            "error": "The server on this computer did not start. Try again. If it does not start, restart OpenBot Code on this computer."
+          }
+        }
+      ]
+    },
+    {
+      "name": "damaged, newer and full lists",
+      "steps": [
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "\u0000 \n"
+          },
+          "effects": [],
+          "file": "\u0000 \n"
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          },
+          "file": null,
+          "corrupt": 1
+        },
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "{\"version\":2,\"servers\":[]}"
+          },
+          "effects": [],
+          "file": "{\"version\":2,\"servers\":[]}",
+          "corrupt": 1
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "warn": ["The list of servers on this computer is not readable.", "Expected 1\n  at [\"version\"]"]
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          },
+          "corrupt": 1
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio"
+          },
+          "effects": [],
+          "result": {
+            "error": "This version of OpenBot Code cannot read the list of servers on this computer. Update OpenBot Code."
+          },
+          "corrupt": 1
+        }
+      ]
+    },
+    {
+      "name": "limit",
+      "steps": [
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000011\",\"name\":\"S1\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000012\",\"name\":\"S2\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000013\",\"name\":\"S3\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000014\",\"name\":\"S4\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000015\",\"name\":\"S5\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}"
+          },
+          "effects": [],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000011\",\"name\":\"S1\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000012\",\"name\":\"S2\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000013\",\"name\":\"S3\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000014\",\"name\":\"S4\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null},{\"id\":\"00000000-0000-4000-8000-000000000015\",\"name\":\"S5\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}"
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "ipc",
+            "channel": "local-servers:create",
+            "payload": "Design studio"
+          },
+          "effects": [],
+          "result": {
+            "error": "You can have at most 5 servers on this computer. Delete one to create another."
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete from a device",
+      "steps": [
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "account",
+            "id": "user-1"
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "create",
+            "name": "Design studio",
+            "async": "c1"
+          },
+          "effects": [
+            {
+              "spawn": {
+                "child": 1,
+                "executable": "/app/codebot",
+                "args": ["--flag", "--user-data-dir=<root>/local-servers/00000000-0000-4000-8000-000000000001"],
+                "env": {
+                  "KEEP_ME": "kept",
+                  "CLAUDE_CONFIG_DIR": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/claude",
+                  "CODEX_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/codex",
+                  "GROK_HOME": "<root>/local-servers/00000000-0000-4000-8000-000000000001/provider-homes/grok",
+                  "CODEBOT_LOCAL_SERVER_CHILD": "1",
+                  "CODEBOT_LOCAL_SERVER_ROOT": "<root>/agents/00000000-0000-4000-8000-000000000001",
+                  "CODEBOT_LOCAL_SERVER_RUNTIMES": "<root>/runtimes",
+                  "CODEBOT_LOCAL_SERVER_NAME": "Design studio",
+                  "CODEBOT_LOCAL_SERVER_SECRET": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+                }
+              }
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}\n"
+        },
+        {
+          "step": {
+            "op": "line",
+            "child": 1,
+            "line": "CODEBOT_LOCAL_SERVER_READY {\"serverId\":\"host-1\",\"serverName\":\"Design studio\",\"apiUrl\":\"http://127.0.0.1:45123\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\",\"ownerMemberId\":\"owner-1\"}"
+          },
+          "effects": [
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "attach": {
+                "serverId": "host-1",
+                "apiUrl": "http://127.0.0.1:45123",
+                "fingerprint": "fp-1",
+                "publicKey": "pk-fp-1",
+                "username": "owner",
+                "password": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+              }
+            },
+            {
+              "info": "A server on this computer started (pid 1001)."
+            },
+            {
+              "register": {
+                "hostId": "host-1",
+                "name": "Design studio",
+                "ownerMembershipId": "owner-1",
+                "devicePublicKey": "pk-fp-1"
+              }
+            },
+            {
+              "credential": "host-1"
+            },
+            {
+              "write": {
+                "child": 1,
+                "data": "{\"type\":\"publish\",\"machineToken\":\"token-host-1\"}\n"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": ["host-1"]
+            }
+          ],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Design studio\",\"createdAt\":\"2026-01-02T03:04:05.678Z\",\"encryptedSecret\":\"ZW5jOkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUU=\",\"serverId\":\"host-1\",\"fingerprint\":\"fp-1\",\"publicKey\":\"pk-fp-1\"}]}\n"
+        },
+        {
+          "step": {
+            "op": "await",
+            "name": "c1"
+          },
+          "effects": [],
+          "result": {
+            "ok": {
+              "id": "host-1",
+              "thisComputer": true
+            }
+          }
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "removeFails",
+            "value": true
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "delete",
+            "serverId": "host-1",
+            "from": "device"
+          },
+          "effects": [
+            {
+              "endInput": 1
+            },
+            {
+              "kill": {
+                "child": 1,
+                "signal": "SIGTERM"
+              }
+            },
+            {
+              "setRegisteredThisComputerServers": []
+            },
+            {
+              "detach": ["host-1", false]
+            },
+            {
+              "trash": "<root>/local-servers/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "trash": "<root>/agents/00000000-0000-4000-8000-000000000001"
+            },
+            {
+              "detach": ["host-1", true]
+            },
+            {
+              "setThisComputerServers": ["host-1"]
+            },
+            {
+              "remove": "host-1"
+            },
+            {
+              "warn": ["A deleted server on this computer was not removed from the account.", "remove failed"]
+            }
+          ],
+          "result": {
+            "error": "The server is deleted on its computer, but the account still lists it. Delete it again to remove it from the account."
+          },
+          "file": "{\"version\":1,\"servers\":[],\"removedHostIds\":[\"host-1\"]}\n"
+        },
+        {
+          "step": {
+            "op": "config",
+            "key": "removeFails",
+            "value": false
+          },
+          "effects": []
+        },
+        {
+          "step": {
+            "op": "delete",
+            "serverId": "host-1",
+            "from": "device"
+          },
+          "effects": [
+            {
+              "remove": "host-1"
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          },
+          "file": "{\"version\":1,\"servers\":[]}\n"
+        },
+        {
+          "step": {
+            "op": "delete",
+            "serverId": "host-1",
+            "from": "device"
+          },
+          "effects": [],
+          "result": {
+            "error": "This server is not on this computer."
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid file",
+      "steps": [
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "{not json"
+          },
+          "effects": [],
+          "file": "{not json"
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "warn": [
+                "The list of servers on this computer is not readable.",
+                "OpenBot Code cannot read <root>/codebot-local-servers-v1.json. The file is damaged."
+              ]
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        },
+        {
+          "step": {
+            "op": "writeFile",
+            "contents": "{\"version\":1,\"servers\":[{\"id\":\"NOT-A-UUID\",\"name\":\"x\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}"
+          },
+          "effects": [],
+          "file": "{\"version\":1,\"servers\":[{\"id\":\"NOT-A-UUID\",\"name\":\"x\",\"createdAt\":\"x\",\"encryptedSecret\":\"\",\"serverId\":null,\"fingerprint\":null,\"publicKey\":null}]}"
+        },
+        {
+          "step": {
+            "op": "load"
+          },
+          "effects": [
+            {
+              "warn": [
+                "The list of servers on this computer is not readable.",
+                "Expected a string matching the RegExp ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\n  at [\"servers\"][0][\"id\"]"
+              ]
+            },
+            {
+              "setThisComputerServers": []
+            }
+          ],
+          "result": {
+            "ok": null
+          }
+        }
+      ]
+    }
+  ]
+}
