@@ -668,6 +668,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:37 CONN vault IPC (staged, `connectors/src/vault/ipc.rs`): `import-csv` takes no path from the
+  renderer (dialog only), refuses a folder (`csvInvalid`) and a file over the limit (`csvTooLarge`) before reading;
+  the remote import checks `vault-import` first, the UTF-16 length, registers the passwords (short ok) and two-step
+  secrets, then POSTs, as `vault-handlers.ts:100`-`:125`; `copy` writes the revealed value to the clipboard as
+  Electron does (no clear timer there either).
 - 2026-12-10 04:36 `3b8aeb82b` (SRV2 Team API server): binds `Ipv4Addr::LOCALHOST` only (preferred port, else
   any; `team/src/server.rs:116`-`:120`), as `listen-loopback.ts:19`; routes it does not serve answer 404 and their
   capabilities are not advertised; webhook secrets go to the process registry (`97e6e5733`). `ebfb2f1e2` (VOICE-B
