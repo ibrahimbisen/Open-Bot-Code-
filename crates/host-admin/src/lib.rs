@@ -11,6 +11,7 @@
 //!   (`codebot_app_services::RemoteServers`); the local branches call the shared host and agent service.
 //! - The parts owned by other streams come in through [`ports`].
 pub mod access;
+pub mod browsing;
 pub mod decoders;
 pub mod fail;
 pub mod files;
@@ -36,12 +37,12 @@ use codebot_bridge::server::{Call, Registry};
 
 use crate::fail::Failure;
 use crate::ports::{
-    BrowserControl, HostMemory, NoBrowser, NoHostMemory, NoSecrets, NoUserBrowsing, ProviderSecrets, SharedPreference, UserBrowsing,
+    BrowserControl, HostMemory, NoBrowser, NoHostMemory, NoSecrets, ProviderSecrets, SharedPreference, UserBrowsing,
 };
 use crate::access::{AgentAccessStore, ServerAuditStore};
 use crate::models::{ModelNames, ModelVisibility};
 use crate::providers::{ProviderEnvironment, ProviderInstances};
-use crate::signal_home::{HttpFetch, SignalHome};
+use crate::signal_home::{HttpFetch, SignalFetch, SignalHome};
 use crate::store::Store;
 use crate::voice::{NoVoice, VoiceModels};
 
@@ -164,6 +165,9 @@ pub struct HostAdminConfig {
     /// Where an app event goes to every window (Electron's `sendToRenderer` for each `BrowserWindow`):
     /// `app:agent-memory-limit` after the agent memory limit is saved. `None`: no window.
     pub events: Option<Events>,
+    /// The timed request of the signal home latency (`fetch` of `HostSignalHomeService`). `None`: the host's HTTP
+    /// client.
+    pub signal_fetch: Option<Arc<dyn SignalFetch>>,
 }
 
 /// An app event for the windows: the channel and the value.
@@ -171,7 +175,7 @@ pub type Events = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;
 
 impl HostAdminConfig {
     pub fn new(user_data: impl Into<PathBuf>, services: AppServices) -> Self {
-        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None, events: None }
+        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None, events: None, signal_fetch: None }
     }
 }
 
@@ -213,7 +217,8 @@ impl HostAdmin {
             .agent_memory_limit
             .unwrap_or_else(|| Arc::new(Store::new(&settings::AGENT_MEMORY_LIMIT, &folder)) as Arc<dyn SharedPreference>);
         let system_timezone = config.system_timezone.unwrap_or_else(|| Arc::new(settings::local_timezone));
-        let signal_home = SignalHome::new(config.services.clone(), &folder, Arc::new(HttpFetch));
+        let fetch = config.signal_fetch.unwrap_or_else(|| Arc::new(HttpFetch));
+        let signal_home = SignalHome::new(config.services.clone(), &folder, fetch);
         let events = config.events.unwrap_or_else(|| Arc::new(|_: &str, _| {}));
         Self {
             services: config.services,
@@ -231,7 +236,7 @@ impl HostAdmin {
                 voice: RwLock::new(Arc::new(NoVoice)),
                 secrets: RwLock::new(Arc::new(NoSecrets)),
                 browser: RwLock::new(Arc::new(NoBrowser)),
-                user_browsing: RwLock::new(Arc::new(NoUserBrowsing)),
+                user_browsing: RwLock::new(Arc::new(browsing::BrowsingStepsFile::new(&folder))),
                 host_memory: RwLock::new(Arc::new(NoHostMemory)),
             },
         }
@@ -264,6 +269,12 @@ impl HostAdmin {
     pub fn effective_timezone(&self) -> fail::Outcome<String> {
         let chosen = self.stores.server_timezone.get()?;
         Ok(chosen.get("timezone").and_then(|zone| zone.as_str()).map_or_else(|| (self.system_timezone)(), str::to_owned))
+    }
+
+    /// `serverTimezone.effective()` for the other services (workflow schedules, routines): as `effective_timezone`, and
+    /// the system zone when the file cannot be read (Electron reads it once at start and stops when it cannot).
+    pub fn timezone(&self) -> String {
+        self.effective_timezone().unwrap_or_else(|_| (self.system_timezone)())
     }
 
     /// The signal home service of the host (`HostSignalHomeService`; the host reads `preferred()` when it connects).

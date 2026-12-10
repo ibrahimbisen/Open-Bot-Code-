@@ -637,12 +637,7 @@ fn truthy(value: Option<&Value>) -> bool {
 fn iso_date(value: Option<&Value>) -> Option<String> {
     let ms = match value? {
         Value::String(text) => date_ms(text)?,
-        Value::Number(number) => {
-            let number = number.as_f64().filter(|number| number.is_finite() && number.abs() <= 8.64e15)?;
-            #[allow(clippy::cast_possible_truncation)]
-            let ms = number.trunc() as i64;
-            ms
-        }
+        Value::Number(number) => number.as_f64().filter(|number| number.abs() <= 8.64e15).map(|number| number.trunc() as i64)?,
         Value::Null => 0,
         Value::Bool(flag) => i64::from(*flag),
         _ => return None,
@@ -794,11 +789,14 @@ pub fn access_audit_changes(before: &State, after: &State, names: &AuditNames) -
     changes
 }
 
+/// The entries of each server, in file order.
+type AuditServers = Vec<(String, Vec<Value>)>;
+
 /// `ServerAuditStore`: up to 500 entries per server, newest first. Failures to read or write are logged, never
 /// returned.
 pub struct ServerAuditStore {
     path: PathBuf,
-    servers: Mutex<Option<Vec<(String, Vec<Value>)>>>,
+    servers: Mutex<Option<AuditServers>>,
     writes: Mutex<()>,
 }
 
@@ -807,7 +805,7 @@ impl ServerAuditStore {
         Self { path: folder.join(SERVER_AUDIT_FILE), servers: Mutex::new(None), writes: Mutex::new(()) }
     }
 
-    fn decode(parsed: &Value) -> Option<Vec<(String, Vec<Value>)>> {
+    fn decode(parsed: &Value) -> Option<AuditServers> {
         let fields = record(parsed)?;
         if fields.get("version").and_then(Value::as_f64) != Some(1.0) {
             return None;
@@ -890,7 +888,7 @@ impl ServerAuditStore {
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX))
@@ -1060,8 +1058,9 @@ mod tests {
         audit.record_agent_access("s", &Value::Null, &before, &after, &names);
         let log = audit.read("s");
         assert_eq!(log["entries"].as_array().unwrap().len(), 6);
-        assert_eq!(log["entries"][0]["change"]["kind"], "role-renamed");
-        assert!(decode_audit_log(&log).is_ok());
+        assert_eq!(log["entries"][0]["change"]["kind"], "agent-level");
+        assert_eq!(log["entries"][5]["change"]["kind"], "role-renamed");
+        assert_eq!(decode_audit_log(&log).unwrap(), log);
         let unknown = json!({ "entries": [{ "id": "e", "at": "2026-01-01T00:00:00.000Z", "actor": null, "change": { "kind": "later" } }] });
         assert_eq!(decode_audit_log(&unknown).unwrap(), json!({ "entries": [] }));
         let bad = json!({ "entries": [{ "id": "e", "at": "nope", "actor": null, "change": { "kind": "later" } }] });

@@ -228,8 +228,7 @@ impl HostAdmin {
                 if local {
                     let (before, after) = replace(&s.browsing_memory, json!({ "enabled": enabled })).await?;
                     if before != after && !enabled {
-                        let log = self.user_browsing();
-                        tokio::spawn(async move { log.clear().await });
+                        self.user_browsing().clear();
                     }
                     return Ok(set::host_browsing_memory(&after));
                 }

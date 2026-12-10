@@ -142,17 +142,16 @@ mod tests {
         let mut found = Vec::new();
         for line in source.lines() {
             let line = line.trim();
-            if let Some((name, rest)) = line.split_once(": \"") {
-                if let Some(value) = rest.strip_suffix("\",") {
-                    found.push((name.to_owned(), value.to_owned()));
-                }
+            if let Some((name, rest)) = line.split_once(": \"")
+                && let Some(value) = rest.strip_suffix("\",")
+            {
+                found.push((name.to_owned(), value.to_owned()));
             }
-            if let Some(rest) = line.strip_prefix("export const ") {
-                if let Some((name, value)) = rest.split_once(" = \"") {
-                    if name.ends_with("_CAPABILITY") {
-                        found.push((name.to_owned(), value.trim_end_matches("\";").to_owned()));
-                    }
-                }
+            if let Some(rest) = line.strip_prefix("export const ")
+                && let Some((name, value)) = rest.split_once(" = \"")
+                && name.ends_with("_CAPABILITY")
+            {
+                found.push((name.to_owned(), value.trim_end_matches("\";").to_owned()));
             }
         }
         found

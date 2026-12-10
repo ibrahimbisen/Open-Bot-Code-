@@ -28,10 +28,10 @@ impl BrowserControl for NoBrowser {}
 
 /// The browsing steps of the user (`UserBrowsingLog` of src/backend/user-browsing-log.ts): cleared when learning from
 /// browsing is turned off. Default: no steps are kept.
-#[async_trait]
 pub trait UserBrowsing: Send + Sync {
-    /// `clear()`.
-    async fn clear(&self) {}
+    /// `Effect.runFork(userBrowsing.clear())`: starts the clear and does not wait for it (the implementation runs the
+    /// work on its own task).
+    fn clear(&self) {}
 }
 
 pub struct NoUserBrowsing;
@@ -77,8 +77,15 @@ pub enum SecretsFailure {
 
 /// The provider credential store (`Pick<ProviderCredentialStore, "secret" | "setSecrets">` of
 /// src/main/provider-credential-store.ts; owner PROV-ADMIN): the sensitive values of the provider variables. The calls
-/// block. Default: no value is stored, and storing one fails with `error.app.notReady`.
+/// block. Default (no store installed): no value is stored, and every change fails with `error.app.notReady`.
 pub trait ProviderSecrets: Send + Sync {
+    /// Whether this is a real credential store. An implementation returns `true`. Without one (the default), a change
+    /// that must delete a stored value is refused before any file is written, so that no value stays in the store
+    /// with no variable that names it (Electron always has the store).
+    fn installed(&self) -> bool {
+        false
+    }
+
     /// `secret(name)`.
     fn secret(&self, name: &str) -> Option<String> {
         let _ = name;
@@ -87,9 +94,7 @@ pub trait ProviderSecrets: Send + Sync {
 
     /// `setSecrets(changes)`: each value is set, `None` deletes it; one write of the file.
     fn set_secrets(&self, changes: &[(String, Option<String>)]) -> Result<(), SecretsFailure> {
-        if changes.iter().all(|(_, value)| value.is_none()) {
-            return Ok(());
-        }
+        let _ = changes;
         Err(SecretsFailure::Failed(crate::fail::Failure::text(crate::texts::NOT_READY)))
     }
 }

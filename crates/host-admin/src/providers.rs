@@ -234,6 +234,15 @@ fn secrets_failure(refused: &str, failure: SecretsFailure) -> Failure {
     }
 }
 
+/// Without a credential store, values to delete would stay in no store that the app can reach later: the change is
+/// refused (`error.app.notReady`) before the file is written.
+fn deletable(secrets: &Arc<dyn ProviderSecrets>, removed: &[(String, Option<String>)]) -> Outcome<()> {
+    if removed.is_empty() || secrets.installed() {
+        return Ok(());
+    }
+    Err(Failure::text(texts::NOT_READY))
+}
+
 async fn set_secrets(secrets: &Arc<dyn ProviderSecrets>, refused: &'static str, changes: Vec<(String, Option<String>)>) -> Outcome<()> {
     if changes.is_empty() {
         return Ok(());
@@ -396,6 +405,13 @@ impl ProviderEnvironment {
             })
             .await?
         };
+        let keep: Vec<&str> = next.iter().filter(|variable| variable.sensitive).map(|variable| variable.name.as_str()).collect();
+        let removed: Vec<(String, Option<String>)> = previous
+            .iter()
+            .filter(|variable| variable.sensitive && !keep.contains(&variable.name.as_str()))
+            .map(|variable| (environment_secret(&provider, &variable.name), None))
+            .collect();
+        deletable(secrets, &removed)?;
         let written: Vec<(String, Option<String>)> = next
             .iter()
             .filter(|variable| variable.sensitive && variable.value.is_some())
@@ -416,19 +432,13 @@ impl ProviderEnvironment {
             })
             .await?;
         }
-        let keep: Vec<&str> = next.iter().filter(|variable| variable.sensitive).map(|variable| variable.name.as_str()).collect();
-        let removed: Vec<(String, Option<String>)> = previous
-            .iter()
-            .filter(|variable| variable.sensitive && !keep.contains(&variable.name.as_str()))
-            .map(|variable| (environment_secret(&provider, &variable.name), None))
-            .collect();
         set_secrets(secrets, REFUSED, removed).await?;
         let this = Self { store: Arc::clone(&store), changes: tokio::sync::Mutex::new(()) };
         let (after, answer) = {
             let (provider, secrets) = (provider.clone(), Arc::clone(secrets));
             blocking(move || Ok((this.resolve(&provider, &secrets)?, this.get(&provider, &secrets)?))).await?
         };
-        if Value::Object(before).to_string() != Value::Object(after).to_string() {
+        if serde_json::to_string(&before).ok() != serde_json::to_string(&after).ok() {
             let agents = services.agents();
             let _ = agents.provider_spawn_settings_changed(&provider).await;
             agents.notify_provider_settings_changed().await;
@@ -816,6 +826,17 @@ impl ProviderInstances {
         };
         let cli_path = checked_cli_path(update.cli_path.as_deref())?;
         let launch_arguments = checked_arguments(&provider, &update.launch_arguments)?;
+        let keep: Vec<&str> = next.iter().filter(|variable| variable.sensitive).map(|variable| variable.name.as_str()).collect();
+        let gone: Vec<&str> = previous
+            .iter()
+            .filter(|variable| variable.sensitive && !keep.contains(&variable.name.as_str()))
+            .map(|variable| variable.name.as_str())
+            .collect();
+        if let Some(account_id) = &update.account_id {
+            let removed: Vec<(String, Option<String>)> =
+                gone.iter().map(|name| (instance_secret(&provider, account_id, name), None)).collect();
+            deletable(secrets, &removed)?;
+        }
         let account_id = match &update.account_id {
             Some(account_id) => account_id.clone(),
             None => {
@@ -838,12 +859,8 @@ impl ProviderInstances {
             blocking(move || Self::write(&store, key, file).map_err(|failure| Failure::wrapped("PreferenceFileFailure", failure)))
                 .await?;
         }
-        let keep: Vec<&str> = next.iter().filter(|variable| variable.sensitive).map(|variable| variable.name.as_str()).collect();
-        let removed: Vec<(String, Option<String>)> = previous
-            .iter()
-            .filter(|variable| variable.sensitive && !keep.contains(&variable.name.as_str()))
-            .map(|variable| (instance_secret(&provider, &account_id, &variable.name), None))
-            .collect();
+        let removed: Vec<(String, Option<String>)> =
+            gone.iter().map(|name| (instance_secret(&provider, &account_id, name), None)).collect();
         set_secrets(secrets, REFUSED, removed).await?;
         *self.revisions.lock().unwrap_or_else(PoisonError::into_inner).entry(instance_key(&provider, &account_id)).or_insert(0) += 1;
         let agents = services.agents();
@@ -861,6 +878,9 @@ impl ProviderInstances {
         }
         let (store, owned_provider, owned_account) = (Arc::clone(&self.store), provider.to_owned(), account_id.to_owned());
         let Ok(Some(instance)) = blocking(move || Self::stored(&store, &owned_provider, &owned_account)).await else { return };
+        if !secrets.installed() && instance.variables.iter().any(|variable| variable.sensitive) {
+            return;
+        }
         let _one_at_a_time = self.changes.lock().await;
         let key = instance_key(provider, account_id);
         let store = Arc::clone(&self.store);

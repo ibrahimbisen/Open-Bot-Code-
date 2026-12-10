@@ -71,7 +71,8 @@ impl Failure {
         if cause.message == crate::texts::NOT_READY && cause.reference.is_none() {
             return cause;
         }
-        let reference = crate::reference::error_reference("", cause.reference.as_deref(), Some(tag));
+        let caused = cause.reference.clone().or_else(|| crate::reference::error_reference(&cause.message, None, None));
+        let reference = crate::reference::error_reference("", caused.as_deref(), Some(tag));
         Self { message: String::new(), reference, invalid: false }
     }
 
