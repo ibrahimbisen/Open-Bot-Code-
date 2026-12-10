@@ -68,6 +68,148 @@ pub trait HostService: Send + Sync {
     async fn apply_account_directory(&self, members: Vec<Value>) -> Result<(), ServiceError> {
         not_ready()
     }
+
+    // The team of the host (HOSTADMIN `hostAdmin`; the `TeamStore` of `src/main/team-store.ts` that the host owns).
+
+    /// `teamStore.getIdentity()?.serverId`: the team's server id. Not ready: none.
+    async fn team_server_id(&self) -> Option<String> {
+        None
+    }
+
+    /// `teamStore.configured ? teamStore.listMembers() : []` (`TeamMemberSummary[]`). Not ready: none.
+    async fn team_members(&self) -> Vec<Value> {
+        Vec::new()
+    }
+
+    /// `getStatus().apiOnline`. Not ready: false.
+    async fn api_online(&self) -> bool {
+        false
+    }
+
+    /// `signalHome(): string | null`: the signal home the host uses now. Not ready: none.
+    async fn signal_home(&self) -> Option<String> {
+        None
+    }
+
+    /// `followSignalHome()`: the host moves to the chosen signal home. Not ready: nothing runs.
+    async fn follow_signal_home(&self) {}
+
+    // The team presence and direct messages of the host (the `local` branches of `team-handlers.ts`; added by SRV1).
+    // The host events `presence` ([snapshot]), `directMessage` ([event]) and `directTyping` ([event]) go on
+    // `AppServices::host_events`, as `changed` ([status]) does.
+
+    /// `getPresence(): TeamPresenceSnapshot`.
+    async fn get_presence(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `setTyping(input: SetTeamTypingInput)`.
+    async fn set_typing(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `listDirectThreads(): DirectThreadSummary[]`.
+    async fn list_direct_threads(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `readDirectConversation(memberId): DirectConversationSnapshot`.
+    async fn read_direct_conversation(&self, member_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `readDirectConversationPage(memberId, anchor: DirectConversationPageAnchor, limit): DirectConversationPage`.
+    async fn read_direct_conversation_page(
+        &self,
+        member_id: &str,
+        anchor: Value,
+        limit: u32,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `sendDirectMessage(input: SendDirectMessageInput): DirectMessage`.
+    async fn send_direct_message(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `markDirectRead(input: MarkDirectReadInput): DirectConversationReadState`.
+    async fn mark_direct_read(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `setDirectTyping(input: DirectTypingInput)`.
+    async fn set_direct_typing(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    // The remote desktop of this computer (the `local` branches of the `remoteDesktop` handlers of
+    // `team-handlers.ts` and of `RemoteDesktopManager`; added by SRV1-B). They go to the host's remote screen gateway.
+
+    /// `checkRemoteDesktopSetup(): RemoteDesktopSetupStatus`.
+    async fn check_remote_desktop_setup(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `openRemoteDesktopSetup(action: RemoteDesktopSetupAction)` (`"screen-recording" | "accessibility" |
+    /// "reveal"`).
+    async fn open_remote_desktop_setup(&self, action: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `testLocalRemoteDesktop(sessionId, action: "start" | "status" | "stop"): RemoteDesktopTestStatus`.
+    async fn test_local_remote_desktop(&self, session_id: &str, action: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `createLocalRemoteDesktopTestSession(): RemoteDesktopSession`.
+    async fn create_local_remote_desktop_test_session(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `closeLocalRemoteDesktopTestSession(sessionId)`.
+    async fn close_local_remote_desktop_test_session(&self, session_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    // The agent access of the host's team (SRV1-B `hostBorrow`; the `AgentAccessStore` of
+    // `src/main/agent-access-store.ts`, HOSTADMIN `codebot_host_admin`).
+
+    /// `agentAccess.levels(serverId): AgentAccessState | "closed"`: the JSON of the state, or the string `"closed"`.
+    /// Not ready: the empty state `{ revision: 0, everyone: {}, roles: [] }` (no agent has an owner), as the store
+    /// has before it loads.
+    async fn agent_access_levels(&self, server_id: &str) -> Value {
+        serde_json::json!({ "revision": 0, "everyone": {}, "roles": [] })
+    }
+
+    // The catalog (CATALOG-B `agentImport`, `leftover`: `AgentImportService`, `HermesImportService`,
+    // `createLeftoverHost` of application-services.ts).
+
+    /// `channelActor(): { id, name }`: the person at this app as a channel member (`{ id:
+    /// SIGNED_OUT_CHANNEL_MEMBER_ID, name: "You" }` when nobody is signed in).
+    async fn channel_actor(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `memberAgentLevel(memberId, agentId): AgentAccessLevel`. Not ready: `"none"` (the leftover host's `host()?.
+    /// memberAgentLevel(...) ?? "none"` while there is no host).
+    async fn member_agent_level(&self, member_id: &str, agent_id: &str) -> String {
+        "none".to_owned()
+    }
+
+    /// `pushLeftover(memberId, event)`: the leftover reminder as a push notification of the member's phones. Not ready:
+    /// no host, so nothing is sent.
+    async fn push_leftover(&self, member_id: &str, event: Value) {}
+
+    /// `teamStore.configured`. Not ready: false.
+    async fn team_configured(&self) -> bool {
+        false
+    }
+
+    /// `teamStore.getOwnerMemberId(): string | null`. Not ready: none.
+    async fn team_owner_member_id(&self) -> Option<String> {
+        None
+    }
 }
 
 /// The host before its owner installs it.

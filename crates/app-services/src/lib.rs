@@ -6,6 +6,8 @@
 //! | account | [`CentralAuth`] | `src/main/central-auth-manager.ts` | AUTH | [`SignedOutAccount`] |
 //! | host | [`HostService`] | `src/main/host-service.ts` | SRV2 | [`NotReadyHost`] |
 //! | remote servers | [`RemoteServers`] | `src/main/remote-server-manager.ts` | SRV1 | [`NoRemoteServers`] |
+//! | skills | [`SkillService`] | `src/main/skill-marketplace-service.ts` | CATALOG | [`NotReadySkills`] |
+//! | shell effects | [`ShellEffects`] | `shell`, `clipboard`, `dialog` of Electron's main process | CORE3 | [`NoShell`] |
 //!
 //! Rules (also in `docs/rust-migration/status/tauri-ipc.md`, "Cross-service dependencies"):
 //! - A dependent never keeps its own copy of these services. It reads the service from [`AppServices`] at the time of
@@ -28,13 +30,17 @@ pub mod error;
 pub mod events;
 pub mod host;
 pub mod servers;
+pub mod shell;
+pub mod skills;
 
-pub use account::{AuthRequest, CentralAuth, HostSiteCredential, SignedOutAccount};
-pub use agents::{AgentService, NotReadyAgents, Persist};
+pub use account::{AuthRequest, CentralAuth, FormField, FormValue, HostSiteCredential, SignedOutAccount};
+pub use agents::{AgentService, AvatarImage, NotReadyAgents, Persist};
 pub use error::ServiceError;
 pub use events::{Events, Subscription};
 pub use host::{HostService, NotReadyHost};
-pub use servers::{NoRemoteServers, RemoteRequestInit, RemoteServers};
+pub use servers::{Decoder, NoRemoteServers, RemoteDesktopFailure, RemoteRequestInit, RemoteServers};
+pub use shell::{NoShell, ShellEffects};
+pub use skills::{NotReadySkills, SkillService};
 
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -48,6 +54,8 @@ struct Slots {
     account: RwLock<Arc<dyn CentralAuth>>,
     host: RwLock<Arc<dyn HostService>>,
     servers: RwLock<Arc<dyn RemoteServers>>,
+    skills: RwLock<Arc<dyn SkillService>>,
+    shell: RwLock<Arc<dyn ShellEffects>>,
     agent_events: Arc<Events>,
     account_events: Arc<Events>,
     host_events: Arc<Events>,
@@ -77,6 +85,8 @@ impl AppServices {
             account: RwLock::new(Arc::new(SignedOutAccount)),
             host: RwLock::new(Arc::new(NotReadyHost)),
             servers: RwLock::new(Arc::new(NoRemoteServers)),
+            skills: RwLock::new(Arc::new(NotReadySkills)),
+            shell: RwLock::new(Arc::new(NoShell)),
             agent_events: Arc::default(),
             account_events: Arc::default(),
             host_events: Arc::default(),
@@ -102,6 +112,26 @@ impl AppServices {
     /// The remote servers now (`RemoteServerManager`).
     pub fn servers(&self) -> Arc<dyn RemoteServers> {
         read(&self.0.servers)
+    }
+
+    /// The skills now (`SkillMarketplaceService` and its local library).
+    pub fn skills(&self) -> Arc<dyn SkillService> {
+        read(&self.0.skills)
+    }
+
+    /// The shell's effects now (links, clipboard, dialogs; [`ShellEffects`]).
+    pub fn shell(&self) -> Arc<dyn ShellEffects> {
+        read(&self.0.shell)
+    }
+
+    /// Installs the shell's effects (the Tauri shell, once, after the core starts).
+    pub fn install_shell(&self, effects: Arc<dyn ShellEffects>) {
+        write(&self.0.shell, effects);
+    }
+
+    /// Installs the skills (their owner, once).
+    pub fn install_skills(&self, service: Arc<dyn SkillService>) {
+        write(&self.0.skills, service);
     }
 
     /// Installs the agent service (its owner, once).

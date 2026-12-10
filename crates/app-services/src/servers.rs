@@ -32,6 +32,14 @@ impl RemoteRequestInit {
     }
 }
 
+/// `error.remote.unsafeData`.
+pub const TEXT_UNSAFE_DATA: &str = "The host returned data that this app could not safely use.";
+
+/// The caller's decoder of [`RemoteServers::request_decoded`]: the decoded value, or the decoder's text. (A type alias,
+/// so that `async_trait` keeps the reference's lifetime free: written in the method, `&Value` got the method's lifetime
+/// and the default body did not compile, E0597.)
+pub type Decoder = fn(&Value) -> Result<Value, String>;
+
 fn not_found<T>() -> Result<T, ServiceError> {
     Err(ServiceError::server_not_found())
 }
@@ -59,6 +67,36 @@ pub trait RemoteServers: Send + Sync {
     async fn request(&self, server_id: &str, path: &str, init: RemoteRequestInit) -> Result<Value, ServiceError> {
         not_found()
     }
+
+    /// `request(serverId, path, decoder, init?)` with the caller's decoder (it gives the decoded value or the
+    /// decoder's text). A refused answer fails as `decodeOrProtocolError` makes it fail:
+    /// `RemoteProtocolError("protocol_error", error.remote.unsafeData)`, reference `code/protocol_error`. The default
+    /// decodes the answer of [`RemoteServers::request`]; the owner overrides it to report the failure to the
+    /// connection and to apply `addRemotePreviewUrls` after the decoder, as `RemoteServerClient.request` does.
+    async fn request_decoded(
+        &self,
+        server_id: &str,
+        path: &str,
+        init: RemoteRequestInit,
+        decode: Decoder,
+    ) -> Result<Value, ServiceError> {
+        let value = self.request(server_id, path, init).await?;
+        decode(&value).map_err(|_| ServiceError::with_reference(TEXT_UNSAFE_DATA, "code/protocol_error"))
+    }
+
+    /// `refreshIdentity(serverId): ServerSummary`: the server's name, logo and appearance read again.
+    async fn refresh_identity(&self, server_id: &str) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `applyAppearance(serverId, appearance: ServerAppearance | null): ServerSummary`.
+    async fn apply_appearance(&self, server_id: &str, appearance: Value) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `requestDirectoryRefresh()`: the server list is read again from the account service (Electron's
+    /// `refreshServers` of the account channels, after an accepted ownership transfer). No servers: nothing runs.
+    async fn request_directory_refresh(&self) {}
 
     /// `browserComputerSharing(serverId): BrowserComputerSharing | null`. No servers: none.
     async fn browser_computer_sharing(&self, server_id: &str) -> Option<Value> {
@@ -180,6 +218,23 @@ pub trait RemoteServers: Send + Sync {
     ) -> Result<Value, ServiceError> {
         not_found()
     }
+
+    /// `createRemoteDesktopSession(serverId): RemoteDesktopSession` (SRV1-B `remoteDesktop`): `POST
+    /// /v1/remote-screen/sessions` with `{}` (60 s limit on HTTP), decoded by `decodeRemoteDesktopSession`. A failure
+    /// keeps the `code` of a `RemoteRequestError` (the host answered with an error status), because
+    /// `RemoteDesktopManager.connect` turns the codes of `REMOTE_DESKTOP_ERROR_CODES` into a refusal. No servers: the
+    /// server is not found.
+    async fn create_remote_desktop_session(&self, server_id: &str) -> Result<Value, RemoteDesktopFailure> {
+        Err(RemoteDesktopFailure { error: ServiceError::server_not_found(), request_code: None })
+    }
+}
+
+/// The failure of [`RemoteServers::create_remote_desktop_session`]: the error as the renderer sees it, and the `code`
+/// of the host's answer when the cause is a `RemoteRequestError` (else `None`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteDesktopFailure {
+    pub error: ServiceError,
+    pub request_code: Option<String>,
 }
 
 /// The remote servers before their owner installs them: no server is known.
@@ -219,6 +274,29 @@ mod tests {
         ))
         .unwrap();
         assert!(host.contains(&format!("export const LOCAL_SERVER_ID = \"{LOCAL_SERVER_ID}\";")));
+    }
+
+    struct OneServer;
+
+    #[async_trait]
+    impl RemoteServers for OneServer {
+        async fn request(&self, server_id: &str, path: &str, _init: RemoteRequestInit) -> Result<Value, ServiceError> {
+            Ok(serde_json::json!({ "server": server_id, "path": path }))
+        }
+    }
+
+    fn only_server_s1(value: &Value) -> Result<Value, String> {
+        if value["server"] == "s1" { Ok(value["path"].clone()) } else { Err("another server".to_owned()) }
+    }
+
+    #[tokio::test]
+    async fn the_default_decoded_request_decodes_the_answer_or_fails_as_unsafe_data() {
+        let decoded = OneServer.request_decoded("s1", "/a", RemoteRequestInit::default(), only_server_s1).await;
+        assert_eq!(decoded, Ok(Value::from("/a")));
+        let refused = OneServer.request_decoded("s2", "/a", RemoteRequestInit::default(), only_server_s1).await;
+        assert_eq!(refused, Err(ServiceError::with_reference(TEXT_UNSAFE_DATA, "code/protocol_error")));
+        let missing = NoRemoteServers.request_decoded("s1", "/a", RemoteRequestInit::default(), only_server_s1).await;
+        assert_eq!(missing, Err(ServiceError::server_not_found()));
     }
 
     #[tokio::test]

@@ -79,6 +79,43 @@ pub trait AgentService: Send + Sync {
         Ok(())
     }
 
+    /// `notifyAgentsChanged()`: the approval preference changed (`approvalAutomation.subscribe` in
+    /// application-services.ts, PREFS `agentAdmin`); the service answers the granted requests and publishes
+    /// `agents-changed`. Not ready: nothing runs, so nothing to do.
+    async fn notify_agents_changed(&self) {}
+
+    // Host settings (HOSTADMIN `hostAdmin`: the listeners of application-services.ts on the host preference stores).
+    // Not ready: no agent runs, so nobody to tell.
+
+    /// `responseStyleChanged()`: the server personality changed.
+    async fn response_style_changed(&self) {}
+
+    /// `turnLimitsChanged()`: the thread limits were saved.
+    async fn turn_limits_changed(&self) {}
+
+    /// `skillRevisionChanged()`: skill learning was turned to or from `automatic`.
+    async fn skill_revision_changed(&self) {}
+
+    /// `memoryLimitChanged()`: the agent memory limit was saved (`reloadingAgentMemoryLimit`).
+    async fn memory_limit_changed(&self) {}
+
+    /// `notifyProviderSettingsChanged()`: the prompt cache time, a Claude switch or the Claude compaction size changed.
+    async fn notify_provider_settings_changed(&self) {}
+
+    /// `providerSpawnSettingsChanged(provider): AgentStatus`: the variables of a provider changed, so its process starts
+    /// again. Not ready: no process runs.
+    async fn provider_spawn_settings_changed(&self, provider: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    /// `addProviderInstance(provider, label: string | null): string`: a new account of the provider; its id.
+    async fn add_provider_instance(&self, provider: &str, label: Option<&str>) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// `providerInstanceChanged(provider, accountId)`: the setup of an instance changed. Not ready: no process runs.
+    async fn provider_instance_changed(&self, provider: &str, account_id: &str) {}
+
     /// `instructionsSaving(agentId, text): (written: boolean) => void`: called before an agent's instructions file is
     /// written (`agent-instructions-files.ts`); the returned function is called after, with `written`. Not ready:
     /// nothing to do.
@@ -434,6 +471,21 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
+    // Channels (WS `channelFolders`): `readonly channels: ChannelService`.
+
+    /// `channels.store.get(channelId): Channel` (`channel-store.ts`): the channel, or `error.backend.channelNotFound`
+    /// ("Channel not found."). Not ready: fails.
+    async fn get_channel(&self, channel_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `channels.setFolders(channelId, folders): Channel` (`channel-service.ts`): saves the channel's folders (an
+    /// empty list removes `folders`), tells the app windows (`publish`) and the member agents (`memberFoldersChanged`),
+    /// one change of a channel at a time. Not ready: fails.
+    async fn set_channel_folders(&self, channel_id: &str, folders: Vec<String>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
     // Channel memories (REV-BD `channelMemories`).
 
     /// `listChannelMemories(channelId): ChannelMemory[]`. Not ready: none.
@@ -525,6 +577,85 @@ pub trait AgentService: Send + Sync {
         Ok(Vec::new())
     }
 
+    // The routine records (`AgentService.routineRecords`, `src/backend/routine-records.ts`; REV-BD) and the agent's API
+    // keys of its webhook secrets (`hostAgentWebhookKeys(agentApiKeys, ...)`), for the host events
+    // (`host-events-service.ts`, SRV2). `owner`: an `EventRoutineOwner` (`{ kind: "agent" | "channel", id }`).
+
+    /// `routineRecords.ownerExists(owner): boolean`. Not ready: no owner.
+    async fn routine_owner_exists(&self, owner: Value) -> Result<bool, ServiceError> {
+        Ok(false)
+    }
+
+    /// `routineRecords.list(owner): OwnedRoutineRecord[]`. Not ready: none.
+    async fn list_routine_records(&self, owner: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `routineRecords.get(owner, routineId): OwnedRoutineRecord | null`. Not ready: none.
+    async fn get_routine_record(&self, owner: Value, routine_id: &str) -> Result<Option<Value>, ServiceError> {
+        Ok(None)
+    }
+
+    /// `routineRecords.save(owner, routineId | undefined, input: RoutineRecordInput): OwnedRoutineRecord`.
+    async fn save_routine_record(
+        &self,
+        owner: Value,
+        routine_id: Option<&str>,
+        input: Value,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `routineRecords.listRuns(owner, routineId, limit): EventRoutineRun[]`. Not ready: none.
+    async fn list_routine_record_runs(
+        &self,
+        owner: Value,
+        routine_id: &str,
+        limit: u32,
+    ) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `routineRecords.changed(owner)`: the owner's routines changed (`stateChanged` / `channelRoutinesChanged`).
+    async fn routine_records_changed(&self, owner: Value) {}
+
+    /// `routineRecords.delete(owner, routineId)` (the webhook route is revoked with it).
+    async fn delete_routine_record(&self, owner: Value, routine_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `routineRecords.test(owner, routineId)`.
+    async fn test_routine_record(&self, owner: Value, routine_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `routineRecords.receiveWebhook(owner, routineId, event: ReceivedWebhookEvent)`: a `WebhookReceiveResult`
+    /// (`{ kind: "started", run }`, `{ kind: "ignored", reason }`, `duplicate`, `gone`, `too-large`, `bad-answer`) or
+    /// `{ kind: "unavailable" }` while the routines are held. Not ready: unavailable.
+    async fn receive_routine_webhook(
+        &self,
+        owner: Value,
+        routine_id: &str,
+        event: Value,
+    ) -> Result<Value, ServiceError> {
+        Ok(serde_json::json!({ "kind": "unavailable" }))
+    }
+
+    /// `agentKeys.save(agentId, name, value)`: the key in the agent's API keys.
+    async fn save_agent_webhook_key(&self, agent_id: &str, name: &str, value: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `agentKeys.has(agentId, name): boolean`. Not ready: no key.
+    async fn has_agent_webhook_key(&self, agent_id: &str, name: &str) -> Result<bool, ServiceError> {
+        Ok(false)
+    }
+
+    /// `agentKeys.remove(agentId, name)`. Not ready: nothing to remove.
+    async fn remove_agent_webhook_key(&self, agent_id: &str, name: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
     // Projects (WF-PORT `projects`, `src/backend/projects/project-service.ts`).
 
     /// `listTasks(agentId): AgentTasksSnapshot`.
@@ -591,6 +722,18 @@ pub trait AgentService: Send + Sync {
         false
     }
 
+    /// The mailbox's `routineRunTurns(deliveryId)` (`mailbox-store.ts`, for the routine results): `{ turnIds, waiting }`
+    /// of a routine run's delivery, or none. Not ready: fails, so no run is stored without its answer.
+    async fn routine_run_turns(&self, delivery_id: &str) -> Result<Option<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// The answer text of a turn, as application-services.ts gives the routine results (`latestTurnAnswer` of
+    /// `readTurnAssistantMessages(agentId, turnId)`), or none. Not ready: fails.
+    async fn turn_answer(&self, agent_id: &str, turn_id: &str) -> Result<Option<String>, ServiceError> {
+        not_ready()
+    }
+
     // Host borrow (SRV1 `hostBorrow`, `host-borrow-service.ts`).
 
     /// `workingAgentIds(): string[]`. Not ready: no agent works.
@@ -649,6 +792,90 @@ pub trait AgentService: Send + Sync {
     ) -> Result<(), ServiceError> {
         not_ready()
     }
+
+    // The catalog: CATALOG (`crm`, `skills`, `customAgents`) and CATALOG-B (`marketplaceAgents`, `agentTemplates`,
+    // `agentImport`, `leftover`; the TS ports `AgentMarketplaceAgents`, `AgentTemplateAgents`, `AgentImportAgents`,
+    // `HermesImportAgents`, `LeftoverAgentsPort`).
+
+    /// `createAgentProfile(input: { name, title?, description, avatarSeed, avatarHue }): AgentSummary`.
+    async fn create_agent_profile(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `setAvatar(agentId, image: AvatarImageInput | null): AgentSummary`.
+    async fn set_avatar(&self, agent_id: &str, image: Option<AvatarImage>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `resolveAvatar(agentId): { path, mimeType, version } | null`. Not ready: none.
+    async fn resolve_avatar(&self, agent_id: &str) -> Option<Value> {
+        None
+    }
+
+    /// `setMarketplaceSource(agentId, source: AgentMarketplaceSource): AgentSummary`.
+    async fn set_marketplace_source(&self, agent_id: &str, source: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `memoryLimit(): number`.
+    async fn memory_limit(&self) -> Result<u32, ServiceError> {
+        not_ready()
+    }
+
+    /// `initializeMemorySelection(agentId)`.
+    async fn initialize_memory_selection(&self, agent_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// The channel service of the agent service (`channels.command(command: ChannelCommand, actor: { id, name }):
+    /// Channel`).
+    async fn channel_command(&self, command: Value, actor: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteChannel(channelId)`.
+    async fn delete_channel(&self, channel_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `getUsage(agentId?): AccountUsage`.
+    async fn get_usage(&self, agent_id: Option<&str>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `getProviderAccountUsage(): AccountUsage`.
+    async fn get_provider_account_usage(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `notifyCrmChanged()`: the CRM changed (the service emits `{ type: "crm-changed" }`). Synchronous: the CRM calls
+    /// it from its database threads, in order. Not ready: nothing to do.
+    fn notify_crm_changed(&self) {}
+
+    /// The service's `this.emit("event", event, memberId?)` (`#emit` in agent-service.ts): the listeners, and the
+    /// renderer for a local event. True when a renderer got it. Not ready: nobody listens, false.
+    fn emit_event(&self, event: Value, member_id: Option<&str>) -> bool {
+        false
+    }
+
+    /// Person accounts (`personAccounts().ownerOf(accountId)`, `src/backend/agent/person-accounts.ts`): the member who
+    /// owns a provider account, `None` for an account of the host. Not ready: none (the module's `NO_PEOPLE` source).
+    async fn person_account_owner(&self, account_id: &str) -> Option<String> {
+        None
+    }
+
+    /// Person accounts (`personAccounts().poolOn(memberId, provider)`). Not ready: false (`NO_PEOPLE`).
+    async fn person_account_pool_on(&self, member_id: &str, provider: &str) -> bool {
+        false
+    }
+}
+
+/// `AvatarImageInput` (`packages/contracts`): the picture bytes and their type (`image/png`, `image/jpeg`,
+/// `image/webp`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvatarImage {
+    pub mime_type: String,
+    pub bytes: Vec<u8>,
 }
 
 /// The agent service before its owner installs it: every method keeps its default.
@@ -673,6 +900,8 @@ mod tests {
         assert_eq!(agents.create_memory(json!({})).await, Err(ServiceError::not_ready()));
         assert_eq!(agents.shared_root().await, Err(ServiceError::not_ready()));
         assert!(!agents.agents_loaded());
+        assert_eq!(agents.routine_run_turns("d").await, Err(ServiceError::not_ready()));
+        assert_eq!(agents.turn_answer("a", "t").await, Err(ServiceError::not_ready()));
         agents.instructions_saving("a", "text")(true);
     }
 

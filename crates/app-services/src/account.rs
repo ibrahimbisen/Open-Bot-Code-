@@ -34,12 +34,15 @@ pub struct HostSiteCredential {
 }
 
 /// The `init` of `requestAuthorized(path, init, decoder, timeoutMs?)`: the fetch request without the account's
-/// `Authorization` header (the account adds it). `body` is the request text (`JSON.stringify(...)` in TS).
+/// `Authorization` header (the account adds it). `body` is the request text (`JSON.stringify(...)` in TS); `form` is a
+/// `FormData` body (the marketplace and template uploads), sent as [`encode_form_data`] makes it, with its
+/// `content-type`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AuthRequest {
     pub method: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<String>,
+    pub form: Option<Vec<FormField>>,
 }
 
 impl AuthRequest {
@@ -53,8 +56,73 @@ impl AuthRequest {
             method: method.to_owned(),
             headers: vec![("content-type".to_owned(), "application/json".to_owned())],
             body: Some(body.to_string()),
+            form: None,
         }
     }
+
+    /// A request with a `FormData` body (`{ method, body: form }`).
+    pub fn form(method: &str, fields: Vec<FormField>) -> Self {
+        Self { method: method.to_owned(), form: Some(fields), ..Self::default() }
+    }
+}
+
+/// One entry of a `FormData` (`form.set(name, value)` or `form.set(name, blob, fileName)`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormField {
+    pub name: String,
+    pub value: FormValue,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormValue {
+    Text(String),
+    /// `new Blob([bytes], { type })` with a file name (`File`); an empty type is `application/octet-stream`.
+    File { bytes: Vec<u8>, mime_type: String, file_name: String },
+}
+
+impl FormField {
+    pub fn text(name: &str, value: impl Into<String>) -> Self {
+        Self { name: name.to_owned(), value: FormValue::Text(value.into()) }
+    }
+
+    pub fn file(name: &str, bytes: Vec<u8>, mime_type: &str, file_name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            value: FormValue::File { bytes, mime_type: mime_type.to_owned(), file_name: file_name.to_owned() },
+        }
+    }
+}
+
+/// The `multipart/form-data` body of a `FormData` as Node's fetch (undici `extractBody`) sends it: the
+/// `content-type` and the bytes. `boundary_digits` is the random part of the boundary (11 digits).
+pub fn encode_form_data(fields: &[FormField], boundary_digits: u64) -> (String, Vec<u8>) {
+    let boundary = format!("----formdata-undici-0{:011}", boundary_digits % 100_000_000_000);
+    let escape = |text: &str| text.replace('\n', "%0A").replace('\r', "%0D").replace('"', "%22");
+    let lines = |text: &str| text.replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\r\n");
+    let mut body = Vec::new();
+    for field in fields {
+        let name = escape(&lines(&field.name));
+        match &field.value {
+            FormValue::Text(value) => {
+                let part = format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{}\r\n",
+                    lines(value)
+                );
+                body.extend_from_slice(part.as_bytes());
+            }
+            FormValue::File { bytes, mime_type, file_name } => {
+                let file = if file_name.is_empty() { String::new() } else { format!("; filename=\"{}\"", escape(file_name)) };
+                let kind = if mime_type.is_empty() { "application/octet-stream" } else { mime_type };
+                let head =
+                    format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"{file}\r\nContent-Type: {kind}\r\n\r\n");
+                body.extend_from_slice(head.as_bytes());
+                body.extend_from_slice(bytes);
+                body.extend_from_slice(b"\r\n");
+            }
+        }
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
 }
 
 fn signed_out<T>() -> Result<T, ServiceError> {
@@ -105,6 +173,142 @@ pub trait CentralAuth: Send + Sync {
     async fn download_authorized(&self, path: &str, timeout_ms: Option<u64>) -> Result<Vec<u8>, ServiceError> {
         signed_out()
     }
+
+    /// `listRemoteSignalHomes(hostId): RemoteSignalHomeEntry[]` (`{ id, url }`). Signed out: no machine token for the
+    /// host, so it fails with `error.auth.hostCredentialUnavailable`.
+    async fn list_remote_signal_homes(&self, host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    // The host calls of the account (`HostService` options of `application-services.ts`; added by SRV2). Signed out,
+    // each fails at its first step as in TS: an authorized request has no session (`sign_in_required`), a host request
+    // has no machine token (`error.auth.hostCredentialUnavailable`). Values are the TS shapes as JSON.
+
+    /// `registerRemoteHost({ hostId, name, ownerMembershipId, devicePublicKey?, automatic? }): RegisteredRemoteHost`.
+    async fn register_remote_host(&self, input: Value) -> Result<Value, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `handOverRemoteHostKey(hostId, handover: HostKeyHandover): "accepted" | "refused"`. Signed out: no machine
+    /// token, so the authorized `GET /v2/remote/hosts/` fails.
+    async fn hand_over_remote_host_key(&self, host_id: &str, handover: Value) -> Result<String, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `issueRemoteHostTicket(hostId, home?: { failedSignalUrl?, preferredSignalHome? })`: `{ ticket, signalUrl,
+    /// expiresAt }`.
+    async fn issue_remote_host_ticket(&self, host_id: &str, home: Option<Value>) -> Result<Value, ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `registerWebhookRoute(hostId, routeId)`: the route of a webhook on the signal service, with the host's machine
+    /// token (no token: `error.auth.hostCredentialUnavailable`). A route that another host holds fails with the
+    /// `AuthApiError` code `webhook_route_conflict` (reference `http/<status>/webhook_route_conflict`).
+    async fn register_webhook_route(&self, host_id: &str, route_id: &str) -> Result<(), ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `revokeWebhookRoute(hostId, routeId)`, with the host's machine token.
+    async fn revoke_webhook_route(&self, host_id: &str, route_id: &str) -> Result<(), ServiceError> {
+        Err(ServiceError::new(TEXT_HOST_CREDENTIAL_UNAVAILABLE))
+    }
+
+    /// `listRemoteMembers(hostId): RemoteMemberRecord[]` (`avatarUrl` already resolved on the API address).
+    async fn list_remote_members(&self, host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `updateRemoteMember(hostId, membershipId, role, reactivate)`.
+    async fn update_remote_member(
+        &self,
+        host_id: &str,
+        membership_id: &str,
+        role: &str,
+        reactivate: bool,
+    ) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `removeRemoteMember(hostId, membershipId)`.
+    async fn remove_remote_member(&self, host_id: &str, membership_id: &str) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `createRemoteInvite(hostId, { role, email?, permanent? }): { inviteId, token, expiresAt, permanent, useCount }`.
+    async fn create_remote_invite(&self, host_id: &str, input: Value) -> Result<Value, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `listRemoteInvites(hostId): RemoteInviteRecord[]`.
+    async fn list_remote_invites(&self, host_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `revokeRemoteInvite(inviteId)`.
+    async fn revoke_remote_invite(&self, invite_id: &str) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `sendTeamInviteEmail({ email, serverName, inviteUrl, role })`.
+    async fn send_team_invite_email(&self, input: Value) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `updateRemoteHostLogo(hostId, image: { mimeType, bytes } | null, version?): string | null` (the logo key).
+    async fn update_remote_host_logo(
+        &self,
+        host_id: &str,
+        image: Option<(String, Vec<u8>)>,
+        version: Option<String>,
+    ) -> Result<Option<String>, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `updateRemoteHostAppearance(hostId, appearance: ServerAppearance | null)`.
+    async fn update_remote_host_appearance(&self, host_id: &str, appearance: Value) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `endRemoteSession(sessionId)`.
+    async fn end_remote_session(&self, session_id: &str) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+
+    // The team calls of the remote servers (`CentralAccountSession` of `remote-server-manager.ts` and the owner
+    // transfer handlers of `team-handlers.ts`; added by SRV1). Signed out, each is an authorized request without a
+    // session (`sign_in_required`).
+
+    /// `createTeamAuthTicket(serverId): string`.
+    async fn create_team_auth_ticket(&self, server_id: &str) -> Result<String, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `pendingOwnerTransfer(hostId): OwnerTransfer | null`.
+    async fn pending_owner_transfer(&self, host_id: &str) -> Result<Value, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `startOwnerTransfer(hostId, email): OwnerTransfer`.
+    async fn start_owner_transfer(&self, host_id: &str, email: &str) -> Result<Value, ServiceError> {
+        Err(sign_in_required())
+    }
+
+    /// `cancelOwnerTransfer(hostId)`.
+    async fn cancel_owner_transfer(&self, host_id: &str) -> Result<(), ServiceError> {
+        Err(sign_in_required())
+    }
+}
+
+/// `error.auth.hostCredentialUnavailable`.
+pub const TEXT_HOST_CREDENTIAL_UNAVAILABLE: &str =
+    "The remote host credential is unavailable. Register the host again.";
+/// `error.auth.signInRequired`.
+pub const TEXT_SIGN_IN_REQUIRED: &str = "Sign in is required.";
+
+/// An authorized request without a session: `AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired"))`
+/// (`#authorizedRequestEffect`), reference `http/401/unauthorized`.
+pub fn sign_in_required() -> ServiceError {
+    ServiceError::with_reference(TEXT_SIGN_IN_REQUIRED, "http/401/unauthorized")
 }
 
 /// The account before its owner installs it: nobody is signed in.
@@ -115,6 +319,34 @@ impl CentralAuth for SignedOutAccount {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_form_is_encoded_as_undici_encodes_form_data() {
+        let fields = vec![
+            FormField::text("snapshot", "{\"a\":\"x\ny\"}"),
+            FormField::text("na\"me\r\n", "a\rb"),
+            FormField::file("avatar", vec![0x89, b'P', b'N', b'G'], "image/png", "avatar"),
+            FormField::file("blob", vec![1], "", ""),
+        ];
+        let (content_type, body) = encode_form_data(&fields, 42);
+        let boundary = "----formdata-undici-000000000042";
+        assert_eq!(content_type, format!("multipart/form-data; boundary={boundary}"));
+        let mut expected = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"snapshot\"\r\n\r\n{{\"a\":\"x\r\ny\"}}\r\n\
+             --{boundary}\r\nContent-Disposition: form-data; name=\"na%22me%0D%0A\"\r\n\r\na\r\nb\r\n\
+             --{boundary}\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"avatar\"\r\nContent-Type: image/png\r\n\r\n"
+        )
+        .into_bytes();
+        expected.extend_from_slice(&[0x89, b'P', b'N', b'G']);
+        expected.extend_from_slice(
+            format!(
+                "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n\u{1}\r\n--{boundary}--\r\n"
+            )
+            .as_bytes(),
+        );
+        assert_eq!(body, expected);
+        assert_eq!(AuthRequest::form("POST", fields.clone()).form, Some(fields));
+    }
 
     #[tokio::test]
     async fn the_signed_out_account_resolves_addresses_and_refuses_the_rest() {

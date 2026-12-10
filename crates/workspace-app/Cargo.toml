@@ -15,6 +15,8 @@ workspace = true
 
 [dependencies]
 codebot-bridge = { path = "../bridge" }
+# The shared services (agent service, remote servers) and their errors.
+codebot-app-services = { path = "../app-services" }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: answers keep the key order of the TypeScript objects; float_roundtrip: numbers read exactly.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
@@ -23,12 +25,12 @@ tracing = "0.1"
 # `String.prototype.localeCompare` with `{ sensitivity: "base", numeric: true }` (the folder browser's order).
 icu_collator = "2.4"
 icu_locale_core = "2.4"
-# `fs.realpath` on Windows: no `\\?\` prefix, as libuv strips it.
-dunce = "1"
 
-# `os.userInfo().username` (the Linux volume folders `/media/<user>`, `/run/media/<user>`).
+# `os.userInfo().username` and `os.homedir()` (the passwd entry), SIGTERM for an `osascript` past its time limit.
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", features = ["user"] }
+nix = { version = "0.30", features = ["user", "signal"] }
 
 [dev-dependencies]
+# Test doubles of the shared services (their traits use it).
+async-trait = "0.1"
 tempfile = "3"
