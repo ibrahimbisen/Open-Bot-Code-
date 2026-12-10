@@ -5,7 +5,11 @@
 #   once main.rs has the take_child lines and the Team API listens, the Tauri shell binary.
 #   <data root>: an empty test folder (e.g. $OBC/data/headless); never a real app profile.
 # The desktop app's side is played here: the control lines go to the child's stdin, its lines come from its stdout.
+# SMOKE_REAL=1 (the shell binary, real services): test mode with test keys and a HOME inside the run folder; the probe
+# steps are replaced by what needs no trigger and no upstream server: an account directory nobody asked for, then the
+# stop (no publish: it would reach the account and signal servers). The Team API at the READY address must answer.
 set -u
+REAL=${SMOKE_REAL:-0}
 EXE=${1:?child executable}; ROOT=${2:?data root}
 mkdir -p "$ROOT"; ROOT=$(cd "$ROOT" && pwd -P)
 RUN="$ROOT/run-$$"; rm -rf "$RUN"; mkdir -p "$RUN/user-data" "$RUN/agents" "$RUN/probe/triggers"
@@ -17,7 +21,12 @@ await() { for _ in $(seq 1 $(($2 * 10))); do line=$(grep -m1 "^$1" "$RUN/out" 2>
 trigger() { echo "$2" > "$RUN/probe/$1.tmp" && mv "$RUN/probe/$1.tmp" "$RUN/probe/triggers/$1.json"; }
 logged() { for _ in $(seq 1 50); do grep -q "$1" "$RUN/probe/log.jsonl" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
 
-env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-C}" \
+CHILD_HOME=$HOME; EXTRA=()
+if [ "$REAL" = 1 ]; then
+  CHILD_HOME="$RUN/home"; mkdir -p "$CHILD_HOME"
+  EXTRA=(CODEBOT_SHELL_TEST=1 CODEBOT_SAFE_STORAGE_TEST_PASSWORD=smoke-test-keys)
+fi
+env -i PATH="$PATH" HOME="$CHILD_HOME" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-C}" ${EXTRA[@]+"${EXTRA[@]}"} \
   CODEBOT_LOCAL_SERVER_PROBE="$RUN/probe" CODEBOT_LOCAL_SERVER_CHILD=1 CODEBOT_LOCAL_SERVER_ROOT="$RUN/agents" \
   CODEBOT_LOCAL_SERVER_NAME="Smoke server" CODEBOT_LOCAL_SERVER_SECRET="smoke-secret" \
   CODEBOT_LOCAL_SERVER_RUNTIMES="$RUN/runtimes" \
@@ -27,6 +36,24 @@ exec 3> "$RUN/control"
 
 ready=$(await "CODEBOT_LOCAL_SERVER_READY " 60) || fail "no READY"
 echo "1 READY: ${ready#CODEBOT_LOCAL_SERVER_READY }"
+
+if [ "$REAL" = 1 ]; then
+  api=$(printf '%s' "$ready" | sed -E 's/.*"apiUrl":"([^"]+)".*/\1/')
+  status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$api/v1/unknown-route") || status=none
+  echo "2 Team API at $api answers (HTTP $status for an unknown route)"
+  [ "$status" != none ] && [ "$status" != 000 ] || fail "the Team API does not answer"
+  echo '{"type":"members","members":[{"membershipId":"m-1","email":"m-1@example.com","name":"M","avatarUrl":null,"role":"member","status":"active","createdAt":1}]}' >&3
+  sleep 2
+  echo "3 account directory sent (result in the child log below)"
+  exec 3>&-
+  for _ in $(seq 1 100); do kill -0 $PID 2>/dev/null || break; sleep 0.1; done
+  kill -0 $PID 2>/dev/null && { kill $PID; fail "the child did not stop within 10 s"; }
+  wait $PID; code=$?
+  echo "--- child stderr (last lines)"; tail -15 "$RUN/err"
+  [ "$code" -eq 0 ] || fail "exit code $code"
+  echo "4 stopped with exit 0 (data folder: $RUN/user-data)"
+  exit 0
+fi
 
 trigger 01 '{"members":"smoke"}'
 await "CODEBOT_LOCAL_SERVER_REQUEST members" 10 > /dev/null || fail "no members request"

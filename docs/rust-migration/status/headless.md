@@ -32,8 +32,8 @@ Verified (2026-12-10, macOS):
 - `biome check crates/local-server/tools`: clean.
 
 Next steps, in order:
-1. CORE3 adds the entry to `main.rs` and `codebot-local-server = { path = "../local-server" }` to
-   `crates/tauri-shell/Cargo.toml` (asked in integration-health.md, 03:58 HEADLESS). The main.rs lines:
+1. Done by CORE3: the entry in `main.rs` (`run_local_server_child`) and the dependency in
+   `crates/tauri-shell/Cargo.toml`. The lines as asked:
    ```rust
    // In main(), after use_test_keys/use_system_keys, before migration::choose_user_data():
    if let Some(child) = codebot_local_server::take_child() {
@@ -65,9 +65,14 @@ Next steps, in order:
 2. Done by SRV2 (3b8aeb82b): `LoopbackTeamApi` (`crates/host/src/api_server.rs`) binds 127.0.0.1, so
    `start_loopback_only` gives `apiUrl` and the child can reach READY. SRV2 also routes `listRemoteMembers` through
    `AppServices::parent()` in the child. Not run yet with the real services (needs step 1).
-3. When 1 and 2 are in: build the shell (debug) and run `tools/smoke.sh <tauri-shell binary> $OBC/data/headless`
-   with `CODEBOT_SHELL_TEST=1` and test keys. The probe triggers in the script then do nothing (the real services have
-   no trigger folder): run only the READY and stop steps, or drive members/marketplace from a real agent call.
+3. Done 2026-12-10 05:12 (CORE3 added the main.rs lines): the real child (debug `codebot-tauri-shell`, test mode,
+   test keys, HOME inside the run folder) in `$OBC/data/headless`: `SMOKE_REAL=1 bash crates/local-server/tools/
+   smoke.sh $OBC/target/slot4/debug/codebot-tauri-shell $OBC/data/headless` gave READY with a real identity and
+   `apiUrl` `http://localhost:<port>`, the Team API at that address answered (HTTP 426 for an unknown path without
+   the protocol headers), an account directory line was taken without a warning, and the control end stopped the child
+   with exit 0. Publish is left out of the real mode: it would reach the account and signal servers.
+4. Next: the Rust `LocalServers` of the Tauri parent (WS) starts this binary; then run `tools/parity.test.ts` style
+   checks against the real child once fake account and signal servers exist.
 
 How to run the tests (from `$OBC/repo`, after `. $OBC/tools/env.sh`):
 - `$OBC/tools/heavy.sh cargo test -p codebot-local-server --offline`
