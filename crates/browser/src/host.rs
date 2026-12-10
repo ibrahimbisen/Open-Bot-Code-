@@ -70,6 +70,17 @@ pub struct Host {
     kept_session_cookies: StdMutex<Vec<Value>>,
     /// An import of the Electron browser's cookies is running (`cookie_import`).
     importing: Arc<AtomicBool>,
+    /// Pane frames for an in-process caller ([`Host::pane_frames`]): the JPEG bytes, no base64 event.
+    pane_frames: broadcast::Sender<PaneFrame>,
+    /// Set by [`Host::pane_frames`]: pane frames go to `pane_frames` and not to `screencast.frame` events.
+    raw_frames: Arc<AtomicBool>,
+}
+
+/// One frame of a tab's pane screencast for an in-process caller (`Host::pane_frames`).
+#[derive(Clone)]
+pub struct PaneFrame {
+    pub tab_id: String,
+    pub frame: Arc<Frame>,
 }
 
 #[derive(Default)]
@@ -190,7 +201,16 @@ impl Host {
             opening: std::sync::atomic::AtomicUsize::new(0),
             kept_session_cookies: StdMutex::new(Vec::new()),
             importing: Arc::default(),
+            pane_frames: broadcast::channel(16).0,
+            raw_frames: Arc::default(),
         })
+    }
+
+    /// The pane frames of every tab as JPEG bytes, for a caller in the same process (the Tauri app). From the first
+    /// call on, pane frames are no longer sent as base64 `screencast.frame` events.
+    pub fn pane_frames(&self) -> broadcast::Receiver<PaneFrame> {
+        self.raw_frames.store(true, Ordering::Relaxed);
+        self.pane_frames.subscribe()
     }
 
     /// The running browser (the host's own parts, and tests that look at its connection).
@@ -268,15 +288,20 @@ impl Host {
         }
     }
 
-    /// Start the tab's screencast once; the pane and the recorder both read from it.
-    async fn ensure_feed(&self, t: &Tab, p: &Value) -> Res<()> {
+    /// Start the tab's screencast once; the pane and the recorder both read from it. `pane`: the pane wants frames from
+    /// the first one on (set before the cast starts, so its first frame is not lost).
+    async fn ensure_feed(&self, t: &Tab, p: &Value, pane_on: bool) -> Res<()> {
         let id = t.target_id().to_string();
-        if self.feeds.lock().await.contains_key(&id) {
+        if let Some(f) = self.feeds.lock().await.get(&id) {
+            if pane_on {
+                f.pane.store(true, Ordering::Relaxed);
+            }
             return Ok(());
         }
         let (tx, _) = broadcast::channel(8);
-        let pane = Arc::new(AtomicBool::new(false));
+        let pane = Arc::new(AtomicBool::new(pane_on));
         let (out, tid, tx2, pane2) = (self.out.clone(), id.clone(), tx.clone(), pane.clone());
+        let (raw, raw_tx) = (self.raw_frames.clone(), self.pane_frames.clone());
         let o = ScreencastOpts {
             quality: p["quality"].as_u64().unwrap_or(60).clamp(1, 100) as u8,
             max_width: p["maxWidth"].as_u64().unwrap_or(1280) as u32,
@@ -284,12 +309,17 @@ impl Host {
             ..Default::default()
         };
         let cast = Screencast::start(t, o, move |f| {
+            let f = Arc::new(f);
             if pane2.load(Ordering::Relaxed) {
-                // Never block the CDP reader: a full queue drops the frame (newer ones follow).
-                let _ = out.try_send(event("screencast.frame", json!({"tabId": tid, "sequence": f.sequence, "width": f.width, "height": f.height,
-                    "data": base64::engine::general_purpose::STANDARD.encode(&f.jpeg)})));
+                if raw.load(Ordering::Relaxed) {
+                    let _ = raw_tx.send(PaneFrame { tab_id: tid.clone(), frame: f.clone() });
+                } else {
+                    // Never block the CDP reader: a full queue drops the frame (newer ones follow).
+                    let _ = out.try_send(event("screencast.frame", json!({"tabId": tid, "sequence": f.sequence, "width": f.width, "height": f.height,
+                        "data": base64::engine::general_purpose::STANDARD.encode(&f.jpeg)})));
+                }
             }
-            let _ = tx2.send(Arc::new(f));
+            let _ = tx2.send(f);
         })
         .await?;
         self.feeds.lock().await.insert(id, Feed { tx, cast, pane });
@@ -922,7 +952,7 @@ impl Host {
                 self.tab(&p).await?.answer_http_sign_in(crate::signin::SiteAnswer {
                     origin: need(&p, "origin")?.to_string(),
                     realm: p["realm"].as_str().unwrap_or("").to_string(),
-                    username: need(&p, "username")?.to_string(),
+                    username: p["username"].as_str().unwrap_or("").to_string(),
                     password: p["password"].as_str().unwrap_or("").to_string(),
                 });
                 Ok(json!({"ok": true}))
@@ -1072,10 +1102,7 @@ impl Host {
                 if self.feeds.lock().await.get(&id).is_some_and(|f| f.pane.load(Ordering::Relaxed)) {
                     return err("A screencast is already running for this tab.");
                 }
-                self.ensure_feed(&t, &p).await?;
-                if let Some(f) = self.feeds.lock().await.get(&id) {
-                    f.pane.store(true, Ordering::Relaxed);
-                }
+                self.ensure_feed(&t, &p, true).await?;
                 Ok(json!({"ok": true}))
             }
             "screencastStop" => {
@@ -1091,7 +1118,7 @@ impl Host {
                     return err("This browser tab already has a recording.");
                 }
                 let frame_size = recorder::recording_frame_size(p["viewportMode"].as_str().unwrap_or("fill"), p["width"].as_f64().unwrap_or(0.0), p["height"].as_f64().unwrap_or(0.0), p["scale"].as_f64().unwrap_or(1.0));
-                self.ensure_feed(&t, &p).await?;
+                self.ensure_feed(&t, &p, false).await?;
                 let frames = self.feeds.lock().await.get(&id).map(|f| f.tx.subscribe()).ok_or("The tab has no frames.")?;
                 let started = rec.start(&self.browser().await?, &id, frames, frame_size).await;
                 if started.is_err() {

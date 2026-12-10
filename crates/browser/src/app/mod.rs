@@ -1,0 +1,1716 @@
+//! The browser of the Tauri app: the renderer side of the TS `BrowserHost` (`src/backend/browser-host.ts`) and the
+//! handlers of `src/main/ipc/browser-handlers.ts` for the local server, with every tab in the Rust host of this crate,
+//! in the same process. The host starts the browser with the first tab and closes it when it has none (lazy launch,
+//! idle close), over the DevTools pipe.
+//!
+//! Every tab is a page of the host (`hosted: true`): the panel shows it in the live pane ([`pane`]). A tab restored
+//! from the state file gets its page when it is used (`#wake`). The TS app keeps a hosted tab's loading state and
+//! history in a blank Electron view; here they come from the page itself (`Page.frameStartedLoading`,
+//! `Page.frameStoppedLoading`, `Page.getNavigationHistory`), as the Electron view reports them for its own pages.
+pub mod inputs;
+pub mod pane;
+pub mod state;
+pub mod text;
+
+use crate::host::Host;
+use crate::screencast::Frame;
+use inputs::{Bounds, HttpSignInInput, LiveViewDrop, NavigateInput, OpenInput, PermissionAnswer, ViewInput, ViewTarget, VisibilityInput};
+use pane::{Geometry, Pane, PaneHooks};
+use serde_json::{Value, json};
+use state::{BROWSER_STATE_FILE, StoredState, StoredTab, default_environment};
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+use text::{AppError, AppResult, BROWSER_TABS_LIMIT, hostname, is_persistable_browser_url, js_slice, normalize_browser_url, persistent_browser_url, random_uuid, source_text, step_place, step_text};
+use tokio::sync::mpsc;
+
+pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+/// The zoom factor of a window's page and the scale factor of its display.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowMetrics {
+    pub zoom: f64,
+    pub scale: f64,
+}
+
+/// What the app shell does for the browser.
+pub trait AppShell: Send + Sync + 'static {
+    /// `browser:display-state-event` to every window.
+    fn display_state(&self, state: Value);
+    /// `browser:live-view-event` (not a frame) to the window `owner`.
+    fn live_view(&self, owner: &str, event: Value);
+    /// A frame of `browser:live-view-event` to the window `owner`.
+    fn live_frame(&self, owner: &str, tab_id: &str, sequence: u64, frame: Arc<Frame>);
+    /// The app's file picker over the window `owner` (`openFile`, with `multiSelections` when `multiple`).
+    fn pick_files(&self, owner: &str, multiple: bool) -> BoxFuture<Option<Vec<String>>>;
+    /// The question before the download of Chrome Headless Shell: true = download.
+    fn ask_browser_download(&self) -> BoxFuture<bool>;
+    /// The window that shows the panel of `target`, if there is one.
+    fn view_window(&self, target: ViewTarget) -> Option<WindowMetrics>;
+    /// `redactText` of the runtime.
+    fn redact(&self, text: &str) -> String;
+    fn log(&self, what: &str, error: &str);
+}
+
+/// Where the browser keeps its files, and the environment of the launch.
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    /// The app data folder (`app.getPath("userData")`).
+    pub user_data: PathBuf,
+    /// `<CodeBot>/Downloads` of the agents' downloads.
+    pub downloads_root: Option<PathBuf>,
+    pub languages: Vec<String>,
+    pub system_version: Option<String>,
+    /// The `CODEBOT_*` variables that the launch reads (`std::env` by default).
+    pub env: HashMap<String, String>,
+}
+
+impl AppConfig {
+    pub fn new(user_data: PathBuf) -> AppConfig {
+        let env = std::env::vars().filter(|(k, _)| k.starts_with("CODEBOT_")).collect();
+        AppConfig { user_data, downloads_root: None, languages: vec![], system_version: None, env }
+    }
+
+    fn var(&self, name: &str) -> Option<&str> {
+        self.env.get(name).map(|v| v.trim()).filter(|v| !v.is_empty())
+    }
+}
+
+fn off(value: Option<&str>) -> bool {
+    matches!(value.map(str::to_ascii_lowercase).as_deref(), Some("0" | "false" | "off"))
+}
+
+/// `DEFAULT_BROWSER_ORDER`.
+pub const DEFAULT_BROWSER_ORDER: &str = "brave,chrome,edge,chromium";
+const DEFAULT_BROWSER_IDLE_MINUTES: f64 = 5.0;
+const DECLINE_KEPT_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+const NAVIGATION_MS: u64 = 30_000;
+const PREVIEW_TIMEOUT: Duration = Duration::from_secs(10);
+const TEACH_MAX_STEPS: usize = 200;
+const TEACH_MAX_DURATION_MS: u64 = 10 * 60 * 1000;
+const BROWSER_PAGE_CRASH_RELOADED: &str = "The page crashed and CodeBot loaded it again. Refs from before the crash are stale.";
+const BROWSER_PAGE_CRASH_KEPT: &str = "The page crashed. CodeBot did not reload it.";
+const LOAD_TIMEOUT_TEXT: &str = "Navigation timed out waiting for the page to load.";
+
+/// `systemBrowsersAllowed`.
+pub fn system_browsers_allowed(config: &AppConfig) -> bool {
+    match config.var("CODEBOT_BROWSER_SYSTEM").map(str::to_ascii_lowercase).as_deref() {
+        Some("0" | "false" | "off") => false,
+        Some("1" | "true" | "on") => true,
+        _ => config.var("CODEBOT_CHROME_ROOT").is_none(),
+    }
+}
+
+/// `browserIdleCloseMs`: `None` = the browser never closes for being idle.
+pub fn browser_idle_close_ms(config: &AppConfig) -> Option<u64> {
+    let minutes = match config.var("CODEBOT_BROWSER_IDLE_MINUTES") {
+        None => DEFAULT_BROWSER_IDLE_MINUTES,
+        Some(raw) => raw.parse::<f64>().unwrap_or(f64::NAN),
+    };
+    if !minutes.is_finite() || minutes < 0.0 {
+        return Some((DEFAULT_BROWSER_IDLE_MINUTES * 60_000.0) as u64);
+    }
+    (minutes != 0.0).then(|| (minutes * 60_000.0).round() as u64)
+}
+
+fn profile_dir(config: &AppConfig) -> PathBuf {
+    config.user_data.join("codebot-rust-browser")
+}
+
+fn chrome_root(config: &AppConfig) -> PathBuf {
+    config.var("CODEBOT_CHROME_ROOT").map(PathBuf::from).unwrap_or_else(|| config.user_data.join("chrome-for-testing"))
+}
+
+/// `rustBrowserLaunchParams` with the pages in this browser (`siteSignIn`).
+pub fn launch_params(config: &AppConfig) -> Value {
+    let mut p = json!({
+        "profile": profile_dir(config),
+        "headless": true,
+        "lazy": true,
+        "chromeRoot": chrome_root(config),
+        "systemChrome": system_browsers_allowed(config),
+        "browserOrder": config.var("CODEBOT_BROWSER_ORDER").unwrap_or(DEFAULT_BROWSER_ORDER),
+        "download": false,
+        "siteSignIn": true,
+    });
+    if let Some(path) = config.var("CODEBOT_CHROME_PATH") {
+        p["chromePath"] = json!(path);
+    }
+    if let Some(idle) = browser_idle_close_ms(config) {
+        p["browserIdleCloseMs"] = json!(idle);
+    }
+    if !off(config.var("CODEBOT_BROWSER_COOKIE_IMPORT")) {
+        p["importElectronCookies"] = json!(config.user_data);
+    }
+    if !config.languages.is_empty() {
+        p["languages"] = json!(config.languages);
+    }
+    if let Some(v) = &config.system_version {
+        p["systemVersion"] = json!(v);
+    }
+    if let Some(d) = &config.downloads_root {
+        p["downloadDir"] = json!(d);
+    }
+    p
+}
+
+fn now_ms() -> u64 {
+    crate::host::now_ms()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct HttpPrompt {
+    origin: String,
+    realm: String,
+    refused: bool,
+}
+
+struct Teach {
+    started_at: u64,
+    steps: Vec<Value>,
+}
+
+struct AppTab {
+    id: String,
+    host_id: Option<String>,
+    requested_url: String,
+    owner_thread_id: Option<String>,
+    owner_agent_id: Option<String>,
+    environment: Value,
+    agent_session: Option<String>,
+    profile: Option<String>,
+    shared_thread_ids: Vec<String>,
+    user_opened: bool,
+    info: Option<(String, String)>,
+    loading: bool,
+    can_go_back: bool,
+    can_go_forward: bool,
+    pending_restore: bool,
+    last_used_at: u64,
+    opener_tab_id: Option<String>,
+    popup: bool,
+    popup_failure: Option<Value>,
+    permission_request: Option<Value>,
+    http_sign_in: Option<HttpPrompt>,
+    documents: u64,
+    load_generation: u64,
+    diagnostic_errors: u64,
+    pending_operations: usize,
+    preview: Option<((String, u64), Value)>,
+    queue: Arc<tokio::sync::Mutex<()>>,
+    watcher: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl AppTab {
+    fn new(id: String, url: String, owner_thread_id: Option<String>, owner_agent_id: Option<String>) -> AppTab {
+        AppTab {
+            id,
+            host_id: None,
+            requested_url: url,
+            owner_thread_id,
+            owner_agent_id,
+            environment: default_environment(),
+            agent_session: None,
+            profile: None,
+            shared_thread_ids: vec![],
+            user_opened: false,
+            info: None,
+            loading: false,
+            can_go_back: false,
+            can_go_forward: false,
+            pending_restore: false,
+            last_used_at: now_ms(),
+            opener_tab_id: None,
+            popup: false,
+            popup_failure: None,
+            permission_request: None,
+            http_sign_in: None,
+            documents: 0,
+            load_generation: 0,
+            diagnostic_errors: 0,
+            pending_operations: 0,
+            preview: None,
+            queue: Arc::default(),
+            watcher: None,
+        }
+    }
+
+    /// `currentTabUrl`.
+    fn current_url(&self) -> String {
+        match &self.info {
+            Some((url, _)) if is_persistable_browser_url(url) => url.clone(),
+            _ => self.requested_url.clone(),
+        }
+    }
+
+    fn page(&self) -> (String, u64) {
+        (self.current_url(), self.documents)
+    }
+}
+
+struct State {
+    tabs: Vec<AppTab>,
+    active: Option<String>,
+    visible: bool,
+    bounds: Option<Bounds>,
+    target: ViewTarget,
+    shown: Option<String>,
+    user_control: HashSet<String>,
+    teach: HashMap<String, Teach>,
+    write_path: PathBuf,
+    crashes: Vec<u64>,
+    destroying: bool,
+}
+
+impl State {
+    fn tab(&self, id: &str) -> Option<&AppTab> {
+        self.tabs.iter().find(|t| t.id == id)
+    }
+
+    fn tab_mut(&mut self, id: &str) -> Option<&mut AppTab> {
+        self.tabs.iter_mut().find(|t| t.id == id)
+    }
+
+    fn by_host(&self, host_id: &str) -> Option<&AppTab> {
+        self.tabs.iter().find(|t| t.host_id.as_deref() == Some(host_id))
+    }
+
+    fn by_host_mut(&mut self, host_id: &str) -> Option<&mut AppTab> {
+        self.tabs.iter_mut().find(|t| t.host_id.as_deref() == Some(host_id))
+    }
+
+    /// `#ownedTabs`.
+    fn owned(&self, thread: &Option<String>, agent: &Option<String>) -> usize {
+        self.tabs.iter().filter(|t| t.owner_thread_id == *thread && (t.owner_agent_id.is_none() || t.owner_agent_id == *agent)).count()
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub struct BrowserApp {
+    me: Weak<BrowserApp>,
+    host: Arc<Host>,
+    shell: Arc<dyn AppShell>,
+    pane: Arc<Pane>,
+    config: AppConfig,
+    state: Mutex<State>,
+    persist_lock: tokio::sync::Mutex<()>,
+    offer_lock: tokio::sync::Mutex<()>,
+    downloaded: std::sync::atomic::AtomicBool,
+    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+}
+
+struct Hooks {
+    app: Weak<BrowserApp>,
+    shell: Arc<dyn AppShell>,
+}
+
+impl PaneHooks for Hooks {
+    fn emit(&self, owner: &str, event: Value) {
+        self.shell.live_view(owner, event);
+    }
+
+    fn frame(&self, owner: &str, tab_id: &str, sequence: u64, frame: Arc<Frame>) {
+        self.shell.live_frame(owner, tab_id, sequence, frame);
+    }
+
+    fn user_input(&self, tab_id: &str) {
+        if let Some(app) = self.app.upgrade() {
+            app.note_use(tab_id);
+        }
+    }
+
+    fn pressed(&self, tab_id: &str, x: f64, y: f64) {
+        if let Some(app) = self.app.upgrade() {
+            app.record_click(tab_id, x, y);
+        }
+    }
+
+    fn dialog_text(&self, tab_id: &str, text: &str) -> BoxFuture<String> {
+        let (app, tab_id, text) = (self.app.clone(), tab_id.to_string(), text.to_string());
+        Box::pin(async move {
+            match app.upgrade() {
+                Some(app) => app.dialog_text(&tab_id, &text).await,
+                None => js_slice(&text, 2_000),
+            }
+        })
+    }
+
+    fn pick_files(&self, owner: &str, multiple: bool, _accept: &str) -> BoxFuture<Option<Vec<String>>> {
+        self.shell.pick_files(owner, multiple)
+    }
+
+    fn error(&self, what: &str, error: &str) {
+        self.shell.log(what, error);
+    }
+}
+
+fn unknown_tab(id: &str) -> AppError {
+    AppError::new(format!("Unknown browser tab: {id}"))
+}
+
+impl BrowserApp {
+    /// Starts the host (lazy: no browser until the first tab) and restores the saved tabs.
+    pub async fn start(config: AppConfig, shell: Arc<dyn AppShell>) -> Arc<BrowserApp> {
+        let (tx, rx) = mpsc::channel(1_024);
+        let host = Host::new(tx);
+        let frames = host.pane_frames();
+        let write_path = config.user_data.join(BROWSER_STATE_FILE);
+        let app = Arc::new_cyclic(|me: &Weak<BrowserApp>| {
+            let pane = Pane::new(host.clone(), Arc::new(Hooks { app: me.clone(), shell: shell.clone() }));
+            BrowserApp {
+                me: me.clone(),
+                host: host.clone(),
+                shell: shell.clone(),
+                pane,
+                config,
+                state: Mutex::new(State {
+                    tabs: vec![],
+                    active: None,
+                    visible: false,
+                    bounds: None,
+                    target: ViewTarget::Main,
+                    shown: None,
+                    user_control: HashSet::new(),
+                    teach: HashMap::new(),
+                    write_path,
+                    crashes: vec![],
+                    destroying: false,
+                }),
+                persist_lock: tokio::sync::Mutex::new(()),
+                offer_lock: tokio::sync::Mutex::new(()),
+                downloaded: Default::default(),
+                tasks: Mutex::default(),
+            }
+        });
+        app.spawn_loops(rx, frames);
+        app.launch().await;
+        app.restore().await;
+        app
+    }
+
+    fn spawn_loops(&self, mut rx: mpsc::Receiver<Value>, mut frames: tokio::sync::broadcast::Receiver<crate::host::PaneFrame>) {
+        let me = self.me.clone();
+        let events = tokio::spawn(async move {
+            while let Some(event) = rx.recv().await {
+                let Some(app) = me.upgrade() else { break };
+                app.host_event(&event["payload"]).await;
+            }
+        });
+        let me = self.me.clone();
+        let pane_frames = tokio::spawn(async move {
+            loop {
+                match frames.recv().await {
+                    Ok(f) => match me.upgrade() {
+                        Some(app) => app.pane.frame(&f),
+                        None => break,
+                    },
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                }
+            }
+        });
+        lock(&self.tasks).extend([events, pane_frames]);
+    }
+
+    async fn launch(&self) {
+        match self.host.handle("launch", launch_params(&self.config)).await {
+            Ok(v) => {
+                if v["lazy"] == json!(true) && v["browser"].is_null() {
+                    let me = self.me.clone();
+                    tokio::spawn(async move {
+                        if let Some(app) = me.upgrade() {
+                            app.offer_download().await;
+                        }
+                    });
+                }
+            }
+            Err(e) => self.shell.log("launch", &e.to_string()),
+        }
+    }
+
+    /// `browserDownloadOffer`: asks once whether to download Chrome Headless Shell; a "Not now" is kept 30 days.
+    async fn offer_download(&self) -> bool {
+        let _one = self.offer_lock.lock().await;
+        if self.downloaded.load(std::sync::atomic::Ordering::Relaxed) {
+            return true;
+        }
+        if off(self.config.var("CODEBOT_CHROME_DOWNLOAD")) {
+            return false;
+        }
+        let file = self.config.user_data.join("browser-download-offer.json");
+        let declined = std::fs::read_to_string(&file).ok().and_then(|t| {
+            let at = t.find("\"declinedAt\":")? + "\"declinedAt\":".len();
+            let digits: String = t[at..].trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u64>().ok()
+        });
+        if declined.is_some_and(|at| now_ms().saturating_sub(at) < DECLINE_KEPT_MS) {
+            return false;
+        }
+        if !self.shell.ask_browser_download().await {
+            let written = std::fs::create_dir_all(&self.config.user_data).and_then(|_| std::fs::write(&file, format!("{{\"declinedAt\":{}}}\n", now_ms())));
+            if let Err(e) = written {
+                self.shell.log("downloadBrowser", &e.to_string());
+            }
+            return false;
+        }
+        match self.host.handle("downloadBrowser", json!({"chromeRoot": chrome_root(&self.config)})).await {
+            Ok(_) => {
+                self.downloaded.store(true, std::sync::atomic::Ordering::Relaxed);
+                true
+            }
+            Err(e) => {
+                self.shell.log("downloadBrowser", &e.to_string());
+                false
+            }
+        }
+    }
+
+    async fn host_call(&self, method: &str, params: Value) -> AppResult<Value> {
+        self.host.handle(method, params).await.map_err(AppError::from)
+    }
+
+    /// The host's `openTab`; with no browser the download is offered, then the call runs once more.
+    async fn open_host_tab(&self, params: Value) -> AppResult<String> {
+        let first = self.host.handle("openTab", params.clone()).await;
+        let opened = match first {
+            Err(e) if e.to_string().starts_with(crate::download::NO_BROWSER) && self.offer_download().await => self.host.handle("openTab", params).await,
+            other => other,
+        }
+        .map_err(AppError::from)?;
+        opened["tabId"].as_str().map(String::from).ok_or_else(|| AppError::new("The browser did not open a tab."))
+    }
+
+    fn host_params(&self, tab: &AppTab) -> Value {
+        let mut p = json!({"userOpened": tab.user_opened, "privateSession": false, "agentTabLimit": BROWSER_TABS_LIMIT, "tabLimit": BROWSER_TABS_LIMIT});
+        if let Some(t) = &tab.owner_thread_id {
+            p["ownerThreadId"] = json!(t);
+        }
+        if let Some(a) = &tab.owner_agent_id {
+            p["ownerAgentId"] = json!(a);
+        }
+        p
+    }
+
+    fn enabled(&self) -> bool {
+        let path = self.config.user_data.join("codebot-browser-switch-v1.json");
+        let Ok(text) = std::fs::read_to_string(path) else { return true };
+        let parsed: Option<Value> = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).ok();
+        match parsed {
+            Some(v) if v["version"] == json!(1) => v["enabled"].as_bool().unwrap_or(true),
+            _ => true,
+        }
+    }
+
+    fn require_enabled(&self) -> AppResult<()> {
+        if self.enabled() { Ok(()) } else { Err(AppError::text("error.advanced.browserOff", &[])) }
+    }
+
+    // ---------- the view ----------
+
+    fn public_tab(&self, s: &State, tab: &AppTab, listed: bool) -> Value {
+        let restored_title = if tab.pending_restore { hostname(&tab.requested_url) } else { None };
+        let (mut url, mut title) = (tab.current_url(), restored_title.unwrap_or_else(|| "New tab".into()));
+        if let Some((u, t)) = &tab.info {
+            url = u.clone();
+            title = if t.is_empty() { "New tab".into() } else { t.clone() };
+        }
+        let mut environment = tab.environment.clone();
+        if environment["viewport"]["mode"] == json!("fill")
+            && let Some(b) = s.bounds.map(inputs::validate_bounds)
+        {
+            environment["viewport"]["width"] = json!(b.width);
+            environment["viewport"]["height"] = json!(b.height);
+        }
+        let mut v = json!({
+            "id": tab.id,
+            "title": title,
+            "url": url,
+            "loading": tab.loading,
+            "ownerThreadId": tab.owner_thread_id,
+            "ownerAgentId": tab.owner_agent_id,
+            "environment": environment,
+            "diagnosticErrorCount": tab.diagnostic_errors,
+            "canGoBack": tab.can_go_back,
+            "canGoForward": tab.can_go_forward,
+        });
+        if let Some(opener) = &tab.opener_tab_id {
+            v["openerTabId"] = json!(opener);
+        }
+        if let Some(f) = &tab.popup_failure {
+            v["popupFailure"] = f.clone();
+        }
+        if let Some(r) = &tab.permission_request {
+            v["permissionRequest"] = r.clone();
+        }
+        if let Some(prompt) = &tab.http_sign_in {
+            v["httpSignIn"] = if prompt.refused { json!({"origin": prompt.origin, "refused": true}) } else { json!({"origin": prompt.origin}) };
+        }
+        if listed {
+            v["hosted"] = json!(true);
+            v["lastUsedAt"] = json!(tab.last_used_at);
+            if s.shown.as_deref() == Some(tab.id.as_str()) {
+                v["shown"] = json!(true);
+            }
+            if tab.pending_restore {
+                v["sleeping"] = json!(true);
+            }
+            if tab.user_opened {
+                v["userOpened"] = json!(true);
+            }
+            if s.user_control.contains(&tab.id) {
+                v["userControl"] = json!(true);
+            }
+        }
+        v
+    }
+
+    fn list_with(&self, s: &State) -> Vec<Value> {
+        s.tabs.iter().map(|t| self.public_tab(s, t, true)).collect()
+    }
+
+    /// `listTabs`.
+    pub fn list_tabs(&self) -> Value {
+        let s = lock(&self.state);
+        Value::Array(self.list_with(&s))
+    }
+
+    /// `getDisplayState`.
+    pub fn display_state(&self) -> Value {
+        let s = lock(&self.state);
+        json!({"tabs": self.list_with(&s), "activeTabId": s.active})
+    }
+
+    /// `getControlState`: the agents' running browser actions (none run in this app yet).
+    pub fn control_state(&self) -> Value {
+        json!({"sessions": []})
+    }
+
+    /// `#emitChanged`: `browser:display-state-event` to every window.
+    fn emit_changed(&self) {
+        let state = self.display_state();
+        self.shell.display_state(state);
+    }
+
+    /// `#applyAttachedView`: the tab in the panel and its size for the live pane.
+    fn apply_view(&self) {
+        let (shown, wake) = {
+            let mut s = lock(&self.state);
+            let window = self.shell.view_window(s.target);
+            let active = s.active.clone().and_then(|id| s.tab(&id).map(|t| (t.id.clone(), t.host_id.is_none())));
+            match (s.visible, s.bounds, active, window) {
+                (true, Some(b), Some((id, sleeping)), Some(w)) => {
+                    s.shown = Some(id.clone());
+                    (Some((id.clone(), Geometry { width: b.width * w.zoom, height: b.height * w.zoom, scale: w.scale })), sleeping.then_some(id))
+                }
+                _ => {
+                    s.shown = None;
+                    (None, None)
+                }
+            }
+        };
+        self.pane.show(shown, None);
+        if let Some(id) = wake {
+            let me = self.me.clone();
+            tokio::spawn(async move {
+                if let Some(app) = me.upgrade() {
+                    app.wake(&id).await;
+                }
+            });
+        }
+    }
+
+    /// The shell: a window of the panel came or went, or its zoom or display changed.
+    pub fn view_changed(&self) {
+        self.apply_view();
+    }
+
+    // ---------- saved tabs ----------
+
+    fn stored_state(&self) -> (StoredState, PathBuf) {
+        let s = lock(&self.state);
+        let tabs: Vec<StoredTab> = s
+            .tabs
+            .iter()
+            .map(|t| StoredTab {
+                id: t.id.clone(),
+                url: persistent_browser_url(&t.current_url(), t.popup),
+                owner_thread_id: t.owner_thread_id.clone(),
+                owner_agent_id: t.owner_agent_id.clone(),
+                environment: t.environment.clone(),
+                agent_session: t.agent_session.clone(),
+                profile: t.profile.clone(),
+                shared_thread_ids: t.shared_thread_ids.clone(),
+                user_opened: t.user_opened,
+            })
+            .collect();
+        let active = s.active.clone().filter(|a| tabs.iter().any(|t| &t.id == a)).or_else(|| tabs.first().map(|t| t.id.clone()));
+        (StoredState { active_tab_id: active, tabs }, s.write_path.clone())
+    }
+
+    /// `#persistState`.
+    async fn persist(&self) -> AppResult<()> {
+        if lock(&self.state).destroying {
+            return Ok(());
+        }
+        let _one = self.persist_lock.lock().await;
+        let (state, path) = self.stored_state();
+        tokio::task::spawn_blocking(move || state::write_state(&path, &state))
+            .await
+            .map_err(|e| AppError::new(e.to_string()))?
+            .map_err(|e| AppError::new(e.to_string()))
+    }
+
+    fn schedule_persist(&self) {
+        let me = self.me.clone();
+        tokio::spawn(async move {
+            if let Some(app) = me.upgrade()
+                && let Err(e) = app.persist().await
+            {
+                app.shell.log("Unable to persist browser tabs:", &e.message);
+            }
+        });
+    }
+
+    /// `restore`: the saved tabs come back without a page; each gets one when it is used.
+    async fn restore(&self) {
+        let path = lock(&self.state).write_path.clone();
+        let (saved, write_path) = tokio::task::spawn_blocking(move || state::read_state(&path)).await.unwrap_or_default();
+        lock(&self.state).write_path = write_path;
+        if saved.tabs.is_empty() {
+            return;
+        }
+        if !self.enabled() {
+            let _ = self.persist().await;
+            return;
+        }
+        {
+            let mut s = lock(&self.state);
+            for stored in saved.tabs {
+                let mut tab = AppTab::new(stored.id, stored.url, stored.owner_thread_id, stored.owner_agent_id);
+                tab.environment = stored.environment;
+                tab.agent_session = stored.agent_session;
+                tab.profile = stored.profile;
+                tab.shared_thread_ids = stored.shared_thread_ids;
+                tab.user_opened = stored.user_opened;
+                tab.pending_restore = true;
+                s.tabs.push(tab);
+            }
+            s.active = saved.active_tab_id.filter(|a| s.tab(a).is_some()).or_else(|| s.tabs.first().map(|t| t.id.clone()));
+        }
+        self.apply_view();
+        self.emit_changed();
+    }
+
+    /// `#wake`: a restored tab (or one whose browser ended) gets its page and loads its address; later operations of
+    /// the tab wait for it.
+    async fn wake(&self, tab_id: &str) {
+        let queue = {
+            let mut s = lock(&self.state);
+            let Some(tab) = s.tab_mut(tab_id).filter(|t| t.pending_restore) else { return };
+            tab.pending_restore = false;
+            tab.queue.clone()
+        };
+        let guard = queue.lock_owned().await;
+        let me = self.me.clone();
+        let id = tab_id.to_string();
+        tokio::spawn(async move {
+            let _guard = guard;
+            let Some(app) = me.upgrade() else { return };
+            if let Err(e) = app.load_saved_page(&id).await {
+                app.shell.log("reload hosted tab", &e.message);
+            }
+        });
+    }
+
+    /// `loadSavedPage`: a page in the host, the saved address, an empty history.
+    async fn load_saved_page(&self, tab_id: &str) -> AppResult<()> {
+        let (params, url, had_host) = {
+            let s = lock(&self.state);
+            let tab = s.tab(tab_id).ok_or_else(|| unknown_tab(tab_id))?;
+            (self.host_params(tab), tab.requested_url.clone(), tab.host_id.clone())
+        };
+        let host_id = match had_host {
+            Some(h) => h,
+            None => {
+                let host_id = self.open_host_tab(params).await?;
+                if !self.attach(tab_id, &host_id) {
+                    let _ = self.host.handle("closeTab", json!({"tabId": host_id})).await;
+                    return Ok(());
+                }
+                self.apply_view();
+                self.emit_changed();
+                host_id
+            }
+        };
+        let _ = self.host.handle("navigate", json!({"tabId": host_id, "url": url, "waitUntil": "load", "timeoutMs": NAVIGATION_MS})).await;
+        let _ = self.host.handle("historyClear", json!({"tabId": host_id})).await;
+        self.refresh_history(tab_id).await;
+        Ok(())
+    }
+
+    /// Links an app tab to a host tab and watches its page; false when the app tab is gone.
+    fn attach(&self, tab_id: &str, host_id: &str) -> bool {
+        let mut s = lock(&self.state);
+        let Some(tab) = s.tab_mut(tab_id) else { return false };
+        tab.host_id = Some(host_id.to_string());
+        if let Some(old) = tab.watcher.take() {
+            old.abort();
+        }
+        let me = self.me.clone();
+        let (tab_id, host_id) = (tab_id.to_string(), host_id.to_string());
+        tab.watcher = Some(tokio::spawn(async move {
+            let page = match me.upgrade() {
+                Some(app) => app.host.tab_raw(&host_id).await.ok(),
+                None => None,
+            };
+            let Some(page) = page else { return };
+            let mut events = page.cdp().subscribe();
+            let session = page.session().to_string();
+            loop {
+                let event = match events.recv().await {
+                    Ok(e) => e,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                };
+                if event.session_id.as_deref() != Some(session.as_str()) {
+                    continue;
+                }
+                let Some(app) = me.upgrade() else { break };
+                let top = |p: &Value| p["frameId"].as_str() == Some(host_id.as_str());
+                match event.method.as_str() {
+                    "Page.frameStartedLoading" if top(&event.params) => app.set_loading(&tab_id, true),
+                    "Page.frameStoppedLoading" if top(&event.params) => {
+                        app.set_loading(&tab_id, false);
+                        app.refresh_history(&tab_id).await;
+                        app.record_page(&tab_id);
+                    }
+                    "Page.navigatedWithinDocument" if top(&event.params) => {
+                        app.refresh_history(&tab_id).await;
+                        app.record_page(&tab_id);
+                    }
+                    "Page.frameNavigated" if event.params["frame"]["parentId"].is_null() => app.refresh_history(&tab_id).await,
+                    _ => {}
+                }
+            }
+        }));
+        true
+    }
+
+    fn set_loading(&self, tab_id: &str, loading: bool) {
+        let changed = {
+            let mut s = lock(&self.state);
+            match s.tab_mut(tab_id) {
+                Some(t) if t.loading != loading => {
+                    t.loading = loading;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if changed {
+            self.emit_changed();
+        }
+    }
+
+    /// `canGoBack` / `canGoForward` from the page's history.
+    async fn refresh_history(&self, tab_id: &str) {
+        let Some(host_id) = lock(&self.state).tab(tab_id).and_then(|t| t.host_id.clone()) else { return };
+        let Ok(page) = self.host.tab_raw(&host_id).await else { return };
+        let Ok(history) = page.cdp().send("Page.getNavigationHistory", json!({}), Some(page.session())).await else { return };
+        let index = history["currentIndex"].as_i64().unwrap_or(0);
+        let count = history["entries"].as_array().map(|e| e.len() as i64).unwrap_or(0);
+        let (back, forward) = (index > 0, index + 1 < count);
+        let changed = {
+            let mut s = lock(&self.state);
+            match s.tab_mut(tab_id) {
+                Some(t) if (t.can_go_back, t.can_go_forward) != (back, forward) => {
+                    t.can_go_back = back;
+                    t.can_go_forward = forward;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if changed {
+            self.emit_changed();
+        }
+    }
+
+    // ---------- tab operations ----------
+
+    /// `#requireTab`: the tab, woken and counted as used.
+    async fn require_tab(&self, tab_id: &str) -> AppResult<()> {
+        let host_id = {
+            let mut s = lock(&self.state);
+            let tab = s.tab_mut(tab_id).ok_or_else(|| unknown_tab(tab_id))?;
+            tab.last_used_at = now_ms();
+            tab.host_id.clone()
+        };
+        self.wake(tab_id).await;
+        if let Some(h) = host_id {
+            let _ = self.host.handle("tabsTouch", json!({"tabId": h})).await;
+        }
+        Ok(())
+    }
+
+    /// `#enqueue`: one operation at a time per tab, after the ones before it; the host tab of the tab.
+    async fn enqueue<T, F, Fut>(&self, tab_id: &str, operation: F) -> AppResult<T>
+    where
+        F: FnOnce(String) -> Fut,
+        Fut: Future<Output = AppResult<T>>,
+    {
+        self.require_tab(tab_id).await?;
+        let queue = lock(&self.state).tab(tab_id).map(|t| t.queue.clone()).ok_or_else(|| unknown_tab(tab_id))?;
+        if let Some(t) = lock(&self.state).tab_mut(tab_id) {
+            t.pending_operations += 1;
+        }
+        let guard = queue.lock().await;
+        let host_id = lock(&self.state).tab(tab_id).and_then(|t| t.host_id.clone());
+        let outcome = match host_id {
+            Some(h) => operation(h).await,
+            None => Err(AppError::new(format!("Browser tab was closed: {tab_id}"))),
+        };
+        drop(guard);
+        if let Some(t) = lock(&self.state).tab_mut(tab_id) {
+            t.pending_operations = t.pending_operations.saturating_sub(1);
+        }
+        outcome
+    }
+
+    fn note_use(&self, tab_id: &str) {
+        if let Some(t) = lock(&self.state).tab_mut(tab_id) {
+            t.last_used_at = now_ms();
+        }
+    }
+
+    /// `open`: a new tab of the person (`userOpened`) at this address, shown in the panel.
+    pub async fn open(&self, input: OpenInput) -> AppResult<Value> {
+        self.require_enabled()?;
+        let has_capacity = lock(&self.state).owned(&input.owner_thread_id, &input.owner_agent_id) < BROWSER_TABS_LIMIT;
+        if !has_capacity {
+            return Err(AppError::text("error.backend.browserTabLimit", &[("limit", &BROWSER_TABS_LIMIT.to_string())]));
+        }
+        let url = normalize_browser_url(&input.url)?;
+        self.require_enabled()?;
+        let mut tab = AppTab::new(random_uuid(), url.clone(), input.owner_thread_id.clone(), input.owner_agent_id.clone());
+        tab.user_opened = true;
+        let host_id = self.open_host_tab(self.host_params(&tab)).await?;
+        let tab_id = tab.id.clone();
+        let generation = tab.load_generation;
+        {
+            let mut s = lock(&self.state);
+            s.tabs.push(tab);
+            s.active = Some(tab_id.clone());
+        }
+        self.attach(&tab_id, &host_id);
+        self.apply_view();
+        self.emit_changed();
+        self.persist().await?;
+        let queue = lock(&self.state).tab(&tab_id).map(|t| t.queue.clone());
+        let navigated = match queue {
+            Some(queue) => {
+                let _guard = queue.lock().await;
+                self.host.handle("navigate", json!({"tabId": host_id, "url": url, "waitUntil": "load", "timeoutMs": NAVIGATION_MS})).await
+            }
+            None => Ok(Value::Null),
+        };
+        match navigated {
+            Ok(_) => {
+                if let Some(t) = lock(&self.state).tab_mut(&tab_id) {
+                    t.documents += 1;
+                }
+                self.refresh_info(&tab_id, &host_id).await;
+            }
+            Err(e) if e.to_string() == LOAD_TIMEOUT_TEXT => {}
+            Err(e) => {
+                let still = lock(&self.state).tab(&tab_id).map(|t| t.load_generation);
+                if still.is_some_and(|g| g != generation) {
+                    return Ok(self.opened_tab(&tab_id));
+                }
+                self.emit_changed();
+                self.persist().await?;
+                let reason = AppError::new(e.to_string()).as_reason();
+                return Err(AppError::text("error.backend.browserOpenFailed", &[("url", &url), ("reason", &reason)]));
+            }
+        }
+        Ok(self.opened_tab(&tab_id))
+    }
+
+    fn opened_tab(&self, tab_id: &str) -> Value {
+        let s = lock(&self.state);
+        s.tab(tab_id).map(|t| self.public_tab(&s, t, false)).unwrap_or(Value::Null)
+    }
+
+    /// The address and title of the page now (the host's events may come later).
+    async fn refresh_info(&self, tab_id: &str, host_id: &str) {
+        let Ok(v) = self.host.handle("url", json!({"tabId": host_id})).await else { return };
+        let (Some(url), Some(title)) = (v["url"].as_str(), v["title"].as_str()) else { return };
+        self.set_info(tab_id, url, title);
+    }
+
+    fn set_info(&self, tab_id: &str, url: &str, title: &str) {
+        let changed = {
+            let mut s = lock(&self.state);
+            let Some(t) = s.tab_mut(tab_id) else { return };
+            if t.info.as_ref().is_some_and(|(u, ti)| u == url && ti == title) {
+                false
+            } else {
+                t.info = Some((url.to_string(), title.to_string()));
+                if is_persistable_browser_url(url) {
+                    t.requested_url = persistent_browser_url(url, false);
+                }
+                true
+            }
+        };
+        if changed {
+            self.emit_changed();
+            self.record_page(tab_id);
+        }
+    }
+
+    /// `activate`.
+    pub async fn activate(&self, tab_id: &str) -> AppResult<()> {
+        self.require_tab(tab_id).await?;
+        lock(&self.state).active = Some(tab_id.to_string());
+        self.apply_view();
+        self.emit_changed();
+        self.persist().await
+    }
+
+    /// `navigate` (back, forward) and `loadUrl` (an address).
+    pub async fn navigate(&self, input: NavigateInput) -> AppResult<()> {
+        match input {
+            NavigateInput::Url { tab_id, url } => {
+                let url = normalize_browser_url(&url)?;
+                self.load(&tab_id, move |t| {
+                    t.requested_url = url.clone();
+                    ("navigate", json!({"url": url, "waitUntil": "load", "timeoutMs": NAVIGATION_MS}))
+                })
+                .await
+            }
+            NavigateInput::Direction { tab_id, back } => {
+                let method = if back { "back" } else { "forward" };
+                let id = tab_id.clone();
+                self.enqueue(&tab_id, |host_id| async move {
+                    self.host_call(method, json!({"tabId": host_id})).await?;
+                    if let Some(t) = lock(&self.state).tab_mut(&id) {
+                        t.documents += 1;
+                    }
+                    Ok(())
+                })
+                .await
+            }
+        }
+    }
+
+    /// A load in the tab's queue; a load that the person stopped (`stop`) ends without an error (`untilStopped`).
+    async fn load(&self, tab_id: &str, prepare: impl FnOnce(&mut AppTab) -> (&'static str, Value)) -> AppResult<()> {
+        self.require_tab(tab_id).await?;
+        let mut prepare = Some(prepare);
+        self.enqueue(tab_id, |host_id| async move {
+            let (generation, method, mut params) = {
+                let mut s = lock(&self.state);
+                let t = s.tab_mut(tab_id).ok_or_else(|| unknown_tab(tab_id))?;
+                t.load_generation += 1;
+                let (method, params) = (prepare.take().expect("prepared once"))(t);
+                (t.load_generation, method, params)
+            };
+            params["tabId"] = json!(host_id);
+            let outcome = self.host_call(method, params).await;
+            let stopped = lock(&self.state).tab(tab_id).is_none_or(|t| t.load_generation != generation);
+            match outcome {
+                Err(_) if stopped => Ok(()),
+                Err(e) => Err(e),
+                Ok(_) => {
+                    if let Some(t) = lock(&self.state).tab_mut(tab_id) {
+                        t.documents += 1;
+                    }
+                    Ok(())
+                }
+            }
+        })
+        .await
+    }
+
+    /// `reload`.
+    pub async fn reload(&self, tab_id: &str) -> AppResult<()> {
+        self.load(tab_id, |_| ("reload", json!({"waitUntil": "load"}))).await
+    }
+
+    /// `stop`: ends the load of a loading page.
+    pub async fn stop(&self, tab_id: &str) -> AppResult<()> {
+        self.require_tab(tab_id).await?;
+        let host_id = {
+            let mut s = lock(&self.state);
+            let Some(t) = s.tab_mut(tab_id) else { return Err(unknown_tab(tab_id)) };
+            if !t.loading {
+                return Ok(());
+            }
+            t.load_generation += 1;
+            t.host_id.clone()
+        };
+        let Some(host_id) = host_id else { return Ok(()) };
+        let page = self.host.tab_raw(&host_id).await.map_err(AppError::from)?;
+        page.cdp().send("Page.stopLoading", json!({}), Some(page.session())).await.map_err(AppError::from)?;
+        Ok(())
+    }
+
+    /// `close`: the opener, else the next tab, else the one before becomes active; the tab's popups close too.
+    pub async fn close(&self, tab_id: &str) -> AppResult<()> {
+        self.close_tab(tab_id, true).await
+    }
+
+    fn close_tab<'a>(&'a self, tab_id: &'a str, close_host: bool) -> Pin<Box<dyn Future<Output = AppResult<()>> + Send + 'a>> {
+        Box::pin(async move {
+            let (removed, children, wake) = {
+                let mut s = lock(&self.state);
+                let Some(index) = s.tabs.iter().position(|t| t.id == tab_id) else { return Ok(()) };
+                let ids: Vec<String> = s.tabs.iter().map(|t| t.id.clone()).collect();
+                let tab = s.tabs.remove(index);
+                let children: Vec<String> = s.tabs.iter().filter(|c| c.opener_tab_id.as_deref() == Some(tab_id)).map(|c| c.id.clone()).collect();
+                s.user_control.remove(tab_id);
+                s.teach.remove(tab_id);
+                let mut wake = None;
+                if s.active.as_deref() == Some(tab_id) {
+                    let has = |id: &String| s.tabs.iter().any(|t| &t.id == id);
+                    let next = tab
+                        .opener_tab_id
+                        .clone()
+                        .filter(has)
+                        .or_else(|| ids[index + 1..].iter().find(|id| has(id)).cloned())
+                        .or_else(|| ids[..index].iter().rev().find(|id| has(id)).cloned());
+                    s.active = next.clone();
+                    wake = next;
+                }
+                (tab, children, wake)
+            };
+            if let Some(next) = wake {
+                self.wake(&next).await;
+            }
+            self.apply_view();
+            self.emit_changed();
+            if let Some(w) = &removed.watcher {
+                w.abort();
+            }
+            for child in children {
+                self.close_tab(&child, true).await?;
+            }
+            if close_host && let Some(host_id) = &removed.host_id {
+                let queue = removed.queue.clone();
+                let waited = tokio::time::timeout(Duration::from_secs(5), queue.lock()).await;
+                drop(waited);
+                if let Err(e) = self.host.handle("closeTab", json!({"tabId": host_id})).await {
+                    self.shell.log("closeTab", &e.to_string());
+                }
+            }
+            self.persist().await
+        })
+    }
+
+    /// Every tab closes (the browser switch was turned off).
+    pub async fn close_all(&self) -> AppResult<()> {
+        let ids: Vec<String> = lock(&self.state).tabs.iter().map(|t| t.id.clone()).collect();
+        for id in ids {
+            self.close(&id).await?;
+        }
+        Ok(())
+    }
+
+    // ---------- the person controls a tab ----------
+
+    /// `takeUserControl` with the local holder.
+    pub async fn take_control(&self, tab_id: &str) -> AppResult<()> {
+        let host_id = {
+            let mut s = lock(&self.state);
+            let Some(host_id) = s.tab(tab_id).map(|t| t.host_id.clone()) else {
+                return Err(AppError::text("error.backend.browserTabNotFound", &[]));
+            };
+            if !s.user_control.insert(tab_id.to_string()) {
+                return Ok(());
+            }
+            host_id
+        };
+        self.emit_changed();
+        if let Some(h) = host_id {
+            let _ = self.host.handle("tabsFlags", json!({"tabId": h, "userControl": true})).await;
+        }
+        Ok(())
+    }
+
+    /// `releaseUserControl`.
+    pub async fn release_control(&self, tab_id: &str) {
+        let host_id = {
+            let mut s = lock(&self.state);
+            if !s.user_control.remove(tab_id) {
+                return;
+            }
+            s.teach.remove(tab_id);
+            s.tab(tab_id).and_then(|t| t.host_id.clone())
+        };
+        self.emit_changed();
+        if let Some(h) = host_id {
+            let _ = self.host.handle("tabsFlags", json!({"tabId": h, "userControl": false})).await;
+        }
+    }
+
+    /// `startTeach`: the person shows the tab's agent a task; the steps are recorded until `stopTeach`.
+    pub async fn start_teach(&self, tab_id: &str) -> AppResult<()> {
+        {
+            let s = lock(&self.state);
+            let tab = s.tab(tab_id).ok_or_else(|| AppError::text("error.backend.browserTabNotFound", &[]))?;
+            if tab.owner_agent_id.is_none() {
+                return Err(AppError::text("error.backend.browserTeachUnavailable", &[]));
+            }
+        }
+        self.take_control(tab_id).await?;
+        let (url, title, host_id) = {
+            let mut s = lock(&self.state);
+            if s.tab(tab_id).is_none() || !s.user_control.contains(tab_id) {
+                return Err(AppError::text("error.backend.browserTabNotFound", &[]));
+            }
+            s.teach.insert(tab_id.to_string(), Teach { started_at: now_ms(), steps: vec![] });
+            let tab = s.tab(tab_id).ok_or_else(|| AppError::text("error.backend.browserTabNotFound", &[]))?;
+            let (url, title) = tab.info.clone().unwrap_or_else(|| (tab.requested_url.clone(), String::new()));
+            (url, title, tab.host_id.clone())
+        };
+        let url = self.scrub(host_id.as_deref(), &url).await;
+        let title = self.scrub(host_id.as_deref(), &title).await;
+        if let Some((host, path)) = step_place(&url) {
+            let title = step_text(&title, None);
+            self.push_step(tab_id, page_step(host, path, title));
+        }
+        Ok(())
+    }
+
+    /// `stopTeach`: the steps (when saved) and the end of the person's control.
+    pub async fn stop_teach(&self, tab_id: &str, save: bool) -> Value {
+        let Some(teach) = lock(&self.state).teach.remove(tab_id) else { return json!([]) };
+        self.release_control(tab_id).await;
+        if save { Value::Array(teach.steps) } else { json!([]) }
+    }
+
+    async fn scrub(&self, host_id: Option<&str>, text: &str) -> String {
+        let Some(host_id) = host_id else { return text.to_string() };
+        match self.host.handle("scrubText", json!({"tabId": host_id, "text": text})).await {
+            Ok(v) => v["text"].as_str().unwrap_or(text).to_string(),
+            Err(_) => text.to_string(),
+        }
+    }
+
+    /// `#recordTeachStep`: a page step on the same place replaces the one before when it has a title.
+    fn push_step(&self, tab_id: &str, step: Value) {
+        let mut s = lock(&self.state);
+        let Some(teach) = s.teach.get_mut(tab_id) else { return };
+        if teach.steps.len() >= TEACH_MAX_STEPS || now_ms().saturating_sub(teach.started_at) > TEACH_MAX_DURATION_MS {
+            return;
+        }
+        let same_place = teach.steps.last().is_some_and(|last| {
+            step["kind"] == json!("page") && last["kind"] == json!("page") && last["host"] == step["host"] && last["path"] == step["path"]
+        });
+        if same_place {
+            if step.get("title").is_some()
+                && let Some(last) = teach.steps.last_mut()
+            {
+                *last = step;
+            }
+        } else {
+            teach.steps.push(step);
+        }
+    }
+
+    /// A page step of a recording tab (load end, title, in-page navigation).
+    fn record_page(&self, tab_id: &str) {
+        let (url, title, host_id) = {
+            let s = lock(&self.state);
+            if !s.teach.contains_key(tab_id) {
+                return;
+            }
+            let Some(tab) = s.tab(tab_id) else { return };
+            let Some((url, title)) = tab.info.clone() else { return };
+            (url, title, tab.host_id.clone())
+        };
+        let me = self.me.clone();
+        let tab_id = tab_id.to_string();
+        tokio::spawn(async move {
+            let Some(app) = me.upgrade() else { return };
+            let url = app.scrub(host_id.as_deref(), &url).await;
+            let Some((host, path)) = step_place(&url) else { return };
+            let title = step_text(&app.scrub(host_id.as_deref(), &title).await, None);
+            app.push_step(&tab_id, page_step(host, path, title));
+        });
+    }
+
+    /// `#recordClick`: the element under a press of a recording tab.
+    fn record_click(&self, tab_id: &str, x: f64, y: f64) {
+        let (url, host_id) = {
+            let s = lock(&self.state);
+            if !s.teach.contains_key(tab_id) {
+                return;
+            }
+            let Some(tab) = s.tab(tab_id) else { return };
+            (tab.current_url(), tab.host_id.clone())
+        };
+        let Some(host_id) = host_id else { return };
+        let me = self.me.clone();
+        let tab_id = tab_id.to_string();
+        tokio::spawn(async move {
+            let Some(app) = me.upgrade() else { return };
+            let url = app.scrub(Some(&host_id), &url).await;
+            let Some((host, path)) = step_place(&url) else { return };
+            let Ok(found) = app.host.handle("clickTargetAt", json!({"tabId": host_id, "x": x, "y": y, "inPage": true})).await else { return };
+            let target = &found["target"];
+            let Some(role) = target["role"].as_str() else { return };
+            let mut step = json!({"kind": "click", "host": host, "path": path, "role": role});
+            if let Some(name) = target["name"].as_str() {
+                step["name"] = json!(app.scrub(Some(&host_id), name).await);
+            }
+            app.push_step(&tab_id, step);
+        });
+    }
+
+    // ---------- questions of the page ----------
+
+    /// `answerPermission`: the person's answer to a page's question for the position.
+    pub async fn answer_permission(&self, answer: PermissionAnswer) -> AppResult<()> {
+        self.require_tab(&answer.tab_id).await?;
+        let Some(host_id) = lock(&self.state).tab(&answer.tab_id).and_then(|t| t.host_id.clone()) else { return Ok(()) };
+        let mut p = json!({"tabId": host_id, "requestId": answer.request_id, "allow": answer.allow, "always": answer.always});
+        if let Some(l) = answer.location {
+            p["location"] = l;
+        }
+        self.host_call("locationAnswer", p).await.map(|_| ())
+    }
+
+    /// `answerHttpSignIn`.
+    pub async fn answer_http_sign_in(&self, input: HttpSignInInput) -> AppResult<()> {
+        let tab_id = match &input {
+            HttpSignInInput::Cancel { tab_id } | HttpSignInInput::Answer { tab_id, .. } => tab_id.clone(),
+        };
+        self.require_tab(&tab_id).await?;
+        let (prompt, host_id) = {
+            let s = lock(&self.state);
+            let t = s.tab(&tab_id).ok_or_else(|| unknown_tab(&tab_id))?;
+            (t.http_sign_in.clone(), t.host_id.clone())
+        };
+        let Some(prompt) = prompt else { return Err(AppError::text("error.backend.browserHttpSignInInactive", &[])) };
+        let HttpSignInInput::Answer { username, password, .. } = input else {
+            if let Some(t) = lock(&self.state).tab_mut(&tab_id) {
+                t.http_sign_in = None;
+            }
+            self.emit_changed();
+            return Ok(());
+        };
+        if let Some(h) = host_id {
+            self.host_call("httpSignInAnswer", json!({"tabId": h, "origin": prompt.origin, "realm": prompt.realm, "username": username, "password": password})).await?;
+        }
+        if let Some(t) = lock(&self.state).tab_mut(&tab_id) {
+            t.http_sign_in = None;
+        }
+        self.emit_changed();
+        let _ = self.reload(&tab_id).await;
+        Ok(())
+    }
+
+    async fn dialog_text(&self, tab_id: &str, text: &str) -> String {
+        let host_id = lock(&self.state).tab(tab_id).and_then(|t| t.host_id.clone());
+        let scrubbed = self.scrub(host_id.as_deref(), text).await;
+        js_slice(&self.shell.redact(&scrubbed), 2_000)
+    }
+
+    // ---------- the panel ----------
+
+    /// `setVisible`.
+    pub async fn set_visible(&self, input: VisibilityInput) {
+        let active = {
+            let s = lock(&self.state);
+            s.active.clone()
+        };
+        if input.visible
+            && let Some(id) = &active
+        {
+            self.wake(id).await;
+        }
+        {
+            let mut s = lock(&self.state);
+            if !input.visible && input.target.is_some_and(|t| t != s.target) {
+                return;
+            }
+            s.visible = input.visible;
+            if let Some(b) = input.bounds {
+                s.bounds = Some(inputs::validate_bounds(b));
+            }
+            if let Some(t) = input.target {
+                s.target = t;
+            }
+        }
+        self.apply_view();
+    }
+
+    /// `capturePreview`: a 960x600 JPEG of the top of the page (16:10, centred), quality 72.
+    pub async fn capture_preview(&self, tab_id: &str) -> AppResult<Value> {
+        {
+            let s = lock(&self.state);
+            let tab = s.tab(tab_id).ok_or_else(|| unknown_tab(tab_id))?;
+            let busy = tab.pending_operations > 0;
+            if let Some((page, frame)) = &tab.preview
+                && busy
+                && *page == tab.page()
+            {
+                return Ok(frame.clone());
+            }
+        }
+        self.wake(tab_id).await;
+        let first = self.preview_capture(tab_id).await?;
+        if first.0 == self.current_page(tab_id) {
+            return Ok(first.1);
+        }
+        let retry = self.preview_capture(tab_id).await?;
+        if retry.0 != self.current_page(tab_id) {
+            return Err(AppError::text("error.backend.browserPreviewPageChanged", &[]));
+        }
+        Ok(retry.1)
+    }
+
+    fn current_page(&self, tab_id: &str) -> Option<(String, u64)> {
+        lock(&self.state).tab(tab_id).map(AppTab::page)
+    }
+
+    async fn preview_capture(&self, tab_id: &str) -> AppResult<(Option<(String, u64)>, Value)> {
+        let page = self.current_page(tab_id);
+        let frame = self
+            .enqueue(tab_id, |host_id| async move {
+                match tokio::time::timeout(PREVIEW_TIMEOUT, self.screenshot_preview(&host_id)).await {
+                    Ok(r) => r,
+                    Err(_) => Err(AppError::new("Browser preview timed out.")),
+                }
+            })
+            .await?;
+        if let Some(t) = lock(&self.state).tab_mut(tab_id)
+            && Some(t.page()) == page
+        {
+            t.preview = Some((t.page(), frame.clone()));
+        }
+        Ok((page, frame))
+    }
+
+    async fn screenshot_preview(&self, host_id: &str) -> AppResult<Value> {
+        use base64::Engine;
+        let page = self.host.tab_raw(host_id).await.map_err(AppError::from)?;
+        let (cdp, session) = (page.cdp(), Some(page.session()));
+        let metrics = cdp.send("Page.getLayoutMetrics", json!({}), session).await.map_err(AppError::from)?;
+        let viewport = &metrics["cssVisualViewport"];
+        let width = viewport["clientWidth"].as_f64().unwrap_or(0.0);
+        let height = viewport["clientHeight"].as_f64().unwrap_or(0.0);
+        if width <= 0.0 || height <= 0.0 {
+            return Err(AppError::new("Browser preview is empty."));
+        }
+        let mut crop_width = width;
+        let mut crop_height = (crop_width / 1.6).round();
+        if crop_height > height {
+            crop_height = height;
+            crop_width = (crop_height * 1.6).round();
+        }
+        let x = ((width - crop_width) / 2.0).floor().max(0.0) + viewport["pageX"].as_f64().unwrap_or(0.0);
+        let y = viewport["pageY"].as_f64().unwrap_or(0.0);
+        let clip = json!({"x": x, "y": y, "width": crop_width, "height": crop_height, "scale": 960.0 / crop_width});
+        let shot = cdp
+            .send("Page.captureScreenshot", json!({"format": "jpeg", "quality": 72, "clip": clip, "fromSurface": true}), session)
+            .await
+            .map_err(AppError::from)?;
+        let data = shot["data"].as_str().unwrap_or("");
+        if base64::engine::general_purpose::STANDARD.decode(data).map(|b| b.is_empty()).unwrap_or(true) {
+            return Err(AppError::new("Browser preview is empty."));
+        }
+        Ok(json!({"dataUrl": format!("data:image/jpeg;base64,{data}"), "width": 960, "height": 600}))
+    }
+
+    /// `startLiveView` for the window `owner`.
+    pub async fn start_live_view(&self, tab_id: &str, owner: &str) -> AppResult<()> {
+        if lock(&self.state).tab(tab_id).is_none() {
+            self.pane.stop(Some(owner)).await;
+            return Err(AppError::text("error.backend.browserViewUnsupported", &[]));
+        }
+        self.wake(tab_id).await;
+        let queue = lock(&self.state).tab(tab_id).map(|t| t.queue.clone());
+        if let Some(queue) = queue {
+            drop(queue.lock().await);
+        }
+        let host_id = lock(&self.state).tab(tab_id).and_then(|t| t.host_id.clone());
+        let Some(host_id) = host_id else { return Err(AppError::new("This tab is not shown by the Rust browser.")) };
+        self.pane.start(tab_id, &host_id, owner).await
+    }
+
+    /// `stopLiveView` of the window `owner` (also when the window closes).
+    pub async fn stop_live_view(&self, owner: &str) {
+        self.pane.stop(Some(owner)).await;
+    }
+
+    /// `sendLiveViewInput`.
+    pub fn send_live_view_input(&self, input: ViewInput) {
+        if self.pane.active() {
+            self.pane.send_input(input);
+        }
+    }
+
+    /// `dropLiveViewFiles`.
+    pub async fn drop_live_view_files(&self, drop: LiveViewDrop) {
+        if self.pane.active() {
+            self.pane.drop_files(drop).await;
+        }
+    }
+
+    // ---------- host events ----------
+
+    async fn host_event(&self, payload: &Value) {
+        let kind = payload["kind"].as_str().unwrap_or("");
+        let host_id = payload["tabId"].as_str().unwrap_or("").to_string();
+        match kind {
+            "exited" => {
+                let reason = payload["reason"].as_str().unwrap_or("");
+                if reason == "crashed" || reason == "host" {
+                    self.browser_lost().await;
+                }
+            }
+            "tab.created" if !payload["openerId"].is_null() && lock(&self.state).by_host(&host_id).is_none() => {
+                self.adopt_popup(&host_id, payload["openerId"].as_str().unwrap_or(""), payload["url"].as_str().unwrap_or(""), payload["title"].as_str().unwrap_or(""))
+                    .await;
+            }
+            "tab.created" | "tab.updated" => {
+                let found = lock(&self.state).by_host(&host_id).map(|t| t.id.clone());
+                if let Some(id) = found {
+                    self.set_info(&id, payload["url"].as_str().unwrap_or(""), payload["title"].as_str().unwrap_or(""));
+                }
+            }
+            "tab.httpSignIn" => {
+                let scheme = payload["scheme"].as_str().unwrap_or("").to_ascii_lowercase();
+                let https = url::Url::parse(payload["url"].as_str().unwrap_or("")).is_ok_and(|u| u.scheme() == "https");
+                if (scheme != "basic" && scheme != "digest") || !https {
+                    return;
+                }
+                let prompt = HttpPrompt {
+                    origin: payload["origin"].as_str().unwrap_or("").to_string(),
+                    realm: payload["realm"].as_str().unwrap_or("").to_string(),
+                    refused: payload["refused"] == json!(true),
+                };
+                let set = match lock(&self.state).by_host_mut(&host_id) {
+                    Some(t) => {
+                        t.http_sign_in = Some(prompt);
+                        true
+                    }
+                    None => false,
+                };
+                if set {
+                    self.emit_changed();
+                }
+            }
+            "tab.navigated" => {
+                let found = {
+                    let mut s = lock(&self.state);
+                    s.by_host_mut(&host_id).map(|t| {
+                        t.documents += 1;
+                        t.http_sign_in = None;
+                        t.id.clone()
+                    })
+                };
+                if found.is_some() {
+                    let _ = self.host.handle("endDocument", json!({"tabId": host_id})).await;
+                    self.apply_view();
+                    self.emit_changed();
+                }
+            }
+            "permission.request" => {
+                let request = payload.get("request").cloned().filter(|r| !r.is_null());
+                let changed = match lock(&self.state).by_host_mut(&host_id) {
+                    Some(t) if t.permission_request != request => {
+                        t.permission_request = request;
+                        true
+                    }
+                    _ => false,
+                };
+                if changed {
+                    self.emit_changed();
+                }
+            }
+            "dialog.opened" => {
+                self.pane.dialog_opened(&host_id, payload["type"].as_str().unwrap_or(""), payload["message"].as_str().unwrap_or("")).await;
+            }
+            "dialog.closed" => self.pane.dialog_closed(&host_id),
+            "tab.crashed" => {
+                self.pane.tab_gone(&host_id, true);
+                self.page_crashed(&host_id).await;
+            }
+            "tab.closed" => {
+                self.pane.tab_gone(&host_id, false);
+                let found = lock(&self.state).by_host(&host_id).map(|t| t.id.clone());
+                if let Some(id) = found {
+                    if let Some(t) = lock(&self.state).tab_mut(&id) {
+                        t.host_id = None;
+                    }
+                    if let Err(e) = self.close_tab(&id, false).await {
+                        self.shell.log("close popup", &e.message);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A page of one tab crashed: as `reloadCrashedPage`, the tab gets its address again.
+    async fn page_crashed(&self, host_id: &str) {
+        let found = {
+            let mut s = lock(&self.state);
+            s.by_host_mut(host_id).map(|t| {
+                t.diagnostic_errors += 1;
+                t.id.clone()
+            })
+        };
+        let Some(tab_id) = found else { return };
+        self.emit_changed();
+        let _ = self.reload(&tab_id).await;
+    }
+
+    /// `#hostedBrowserLost`: the browser ended on its own; each tab gets a new page when it is used (at most 3 times in
+    /// a minute), except a tab that the person controls.
+    async fn browser_lost(&self) {
+        let now = now_ms();
+        let reopen = {
+            let mut s = lock(&self.state);
+            s.crashes.retain(|at| now.saturating_sub(*at) < 60_000);
+            s.crashes.push(now);
+            let reopen = s.crashes.len() <= 3;
+            let controlled = s.user_control.clone();
+            for t in s.tabs.iter_mut().filter(|t| t.host_id.is_some()) {
+                t.host_id = None;
+                if let Some(w) = t.watcher.take() {
+                    w.abort();
+                }
+                t.loading = false;
+                t.diagnostic_errors += 1;
+                let reload = reopen && !controlled.contains(&t.id);
+                if reload {
+                    t.pending_restore = true;
+                }
+            }
+            reopen
+        };
+        if !reopen {
+            self.shell.log("browser", BROWSER_PAGE_CRASH_KEPT);
+        } else {
+            self.shell.log("browser", BROWSER_PAGE_CRASH_RELOADED);
+        }
+        self.apply_view();
+        self.emit_changed();
+    }
+
+    /// `#adoptHostPopup`: a page opened a tab (`window.open`, `target=_blank`); it becomes an app tab of the same owner.
+    async fn adopt_popup(&self, host_id: &str, opener_host_id: &str, url: &str, title: &str) {
+        let blank = url.is_empty() || url == "about:blank";
+        let opener = {
+            let s = lock(&self.state);
+            if s.destroying {
+                return;
+            }
+            s.by_host(opener_host_id).map(|o| (o.id.clone(), o.owner_thread_id.clone(), o.owner_agent_id.clone(), o.environment.clone(), o.shared_thread_ids.clone(), o.user_opened, s.owned(&o.owner_thread_id, &o.owner_agent_id) < BROWSER_TABS_LIMIT))
+        };
+        let Some((opener_id, thread, agent, environment, shared, user_opened, has_capacity)) = opener else { return };
+        let allowed = url::Url::parse(url).is_ok_and(|u| u.scheme() == "http" || u.scheme() == "https");
+        let refusal = if !blank && !allowed {
+            Some("error.backend.popupUnsupportedAddress")
+        } else if !self.enabled() {
+            Some("error.advanced.browserOff")
+        } else if !has_capacity {
+            Some("error.backend.popupTabLimit")
+        } else {
+            None
+        };
+        if let Some(key) = refusal {
+            if let Some(o) = lock(&self.state).tab_mut(&opener_id) {
+                o.popup_failure = Some(json!({"id": random_uuid(), "message": source_text(key, &[])}));
+            }
+            let _ = self.host.handle("closeTab", json!({"tabId": host_id})).await;
+            self.emit_changed();
+            return;
+        }
+        let mut popup = AppTab::new(random_uuid(), if blank { "about:blank".into() } else { url.to_string() }, thread, agent);
+        popup.environment = environment;
+        popup.popup = true;
+        popup.shared_thread_ids = shared;
+        popup.user_opened = user_opened;
+        popup.opener_tab_id = Some(opener_id.clone());
+        popup.info = Some((url.to_string(), title.to_string()));
+        let popup_id = popup.id.clone();
+        {
+            let mut s = lock(&self.state);
+            s.tabs.push(popup);
+            if let Some(o) = s.tab_mut(&opener_id) {
+                o.popup_failure = None;
+            }
+            s.active = Some(popup_id.clone());
+        }
+        self.attach(&popup_id, host_id);
+        self.apply_view();
+        self.emit_changed();
+        self.schedule_persist();
+    }
+
+    /// The app quits: the pane stops, the tabs are saved as they are and the browser ends.
+    pub async fn shutdown(&self) {
+        self.pane.stop(None).await;
+        let _ = self.persist().await;
+        lock(&self.state).destroying = true;
+        for t in lock(&self.state).tabs.iter_mut() {
+            if let Some(w) = t.watcher.take() {
+                w.abort();
+            }
+        }
+        self.host.shutdown().await;
+        for task in lock(&self.tasks).drain(..) {
+            task.abort();
+        }
+    }
+}
+
+fn page_step(host: String, path: String, title: String) -> Value {
+    if title.is_empty() { json!({"kind": "page", "host": host, "path": path}) } else { json!({"kind": "page", "host": host, "path": path, "title": title}) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(env: &[(&str, &str)]) -> AppConfig {
+        AppConfig { user_data: PathBuf::from("/data"), downloads_root: None, languages: vec![], system_version: None, env: env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() }
+    }
+
+    #[test]
+    fn launch_parameters_follow_rust_browser_launch_params() {
+        let p = launch_params(&config(&[]));
+        assert_eq!(p["profile"], json!("/data/codebot-rust-browser"));
+        assert_eq!(p["chromeRoot"], json!("/data/chrome-for-testing"));
+        assert_eq!(p["systemChrome"], json!(true));
+        assert_eq!(p["browserOrder"], json!(DEFAULT_BROWSER_ORDER));
+        assert_eq!(p["browserIdleCloseMs"], json!(300_000));
+        assert_eq!(p["importElectronCookies"], json!("/data"));
+        assert_eq!((p["lazy"].clone(), p["download"].clone(), p["siteSignIn"].clone()), (json!(true), json!(false), json!(true)));
+        let test = launch_params(&config(&[("CODEBOT_CHROME_ROOT", "/root"), ("CODEBOT_BROWSER_IDLE_MINUTES", "0"), ("CODEBOT_BROWSER_COOKIE_IMPORT", "off")]));
+        assert_eq!(test["systemChrome"], json!(false));
+        assert_eq!(test["chromeRoot"], json!("/root"));
+        assert!(test.get("browserIdleCloseMs").is_none());
+        assert!(test.get("importElectronCookies").is_none());
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "x")])), Some(300_000));
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "0.5")])), Some(30_000));
+        assert!(system_browsers_allowed(&config(&[("CODEBOT_CHROME_ROOT", "/r"), ("CODEBOT_BROWSER_SYSTEM", "on")])));
+    }
+
+    #[test]
+    fn teach_page_steps_have_a_title_only_when_known() {
+        assert_eq!(page_step("a".into(), "/".into(), String::new()), json!({"kind": "page", "host": "a", "path": "/"}));
+        assert_eq!(page_step("a".into(), "/".into(), "T".into())["title"], json!("T"));
+    }
+}

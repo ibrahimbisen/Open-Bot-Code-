@@ -6,6 +6,7 @@
 //! Everything is off by default; nothing here is wired into the Electron app.
 
 pub mod actions;
+pub mod app;
 pub mod cdp;
 pub mod challenge;
 pub mod computer;
