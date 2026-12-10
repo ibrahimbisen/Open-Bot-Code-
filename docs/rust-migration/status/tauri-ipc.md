@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 933 |
+| TAURI | 938 |
 | TAURI-FLAG | 0 |
-| PORT | 62 |
+| PORT | 57 |
 | SHELL-FEAT | 8 |
 
-Coverage: 933 of 995 channels in scope (93.8%) are TAURI. With TAURI-FLAG: 933 (93.8%).
+Coverage: 938 of 995 channels in scope (94.3%) are TAURI. With TAURI-FLAG: 938 (94.3%).
 
 Local server only: 70 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -350,10 +350,10 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 |  | `backend/crm` |
 | `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 27 | 0 | 0 | 0 |  |  |
 | `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 5 | 0 | 0 | 0 |  | `backend/routine-results` |
-| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 9 | 0 | 5 | 0 |  | file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS |
+| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 13 | 0 | 1 | 0 |  | file previews are Rust (REV-BD); the remote attachment cache and the 4 open/download channels are TS |
 | `agentFolders` | WS | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | all | 8 | 0 | 0 | 0 |  | the core reads the agent folders from `codebot.db` (`app_config.rs`) |
 | `agentInstructions` | PREFS | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 3 | 0 | 0 | 0 |  |  |
-| `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 1 | 0 | 1 | 0 |  |  |
+| `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 2 | 0 | 0 | 0 |  |  |
 | `browser` | REV-BD | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 37 | 0 | 0 | 0 |  | Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process |
 | `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |  |
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 35 | 0 | 1 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
@@ -1122,11 +1122,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:choose-attachments` | request | `agentAttachments.chooseAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:discard-draft-attachment` | request | `agentAttachments.discardDraftAttachment` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:download-attachments` | request | `agentAttachments.downloadAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:open-attachment` | request | `agentAttachments.openAttachment` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:open-attachment` | request | `agentAttachments.openAttachment` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:stop-attachment-download` | request | `agentAttachments.stopAttachmentDownload` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
-| `agent:attachment-download` | event | `agentAttachments.attachmentDownload` |  | `main/renderer-forwarders.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:open-shared-file` | request | `agentAttachments.openSharedFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
-| `agent:open-workspace-file` | request | `agentAttachments.openWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | - (target: db (`mailbox.*`) + core) | PORT |
+| `agent:attachment-download` | event | `agentAttachments.attachmentDownload` |  | `main/renderer-forwarders.ts` | core event | TAURI |
+| `agent:open-shared-file` | request | `agentAttachments.openSharedFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
+| `agent:open-workspace-file` | request | `agentAttachments.openWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:preview-shared-file` | request | `agentAttachments.previewSharedFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:preview-workspace-file` | request | `agentAttachments.previewWorkspaceFile` | yes | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
 | `agent:release-file-preview` | request | `agentAttachments.releaseFilePreview` |  | `main/ipc/attachment-handlers.ts` | core `channels/agent_attachments.rs` | TAURI |
@@ -1144,7 +1144,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:instructions:save` | request | `agentInstructions.saveAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
 | `agent:instructions:reveal` | request | `agentInstructions.revealAgentInstructions` |  | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
 | `agent:import-attachments` | request | `attachmentImports.importAttachments` | yes | `main/ipc/attachment-handlers.ts` | core `channels/attachment_imports.rs` | TAURI |
-| `agent:attachment-import-progress` | event | `attachmentImports.importProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
+| `agent:attachment-import-progress` | event | `attachmentImports.importProgress` |  | `main/renderer-forwarders.ts` | core event | TAURI |
 | `browser:open` | request | `browser.open` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
 | `browser:activate` | request | `browser.activate` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
 | `browser:navigate` | request | `browser.navigate` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
