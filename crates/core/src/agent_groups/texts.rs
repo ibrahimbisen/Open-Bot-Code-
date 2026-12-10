@@ -35,6 +35,7 @@ pub const SOURCE_TEXTS: &[(&str, &str)] = &[
     ("dialog.filter.supportedFiles", "Supported files"),
     ("error.team.workspaceDirectoryUnsupported", "Showing folders is not supported by this connection."),
     ("error.attachment.fileTooLarge", "A file exceeds the 100 MB limit."),
+    ("error.attachment.unavailable", "This file is no longer available."),
     ("error.attachment.totalTooLarge", "Attachments exceed the 250 MB total limit."),
     ("error.attachment.tooMany", "Choose at most {limit} files."),
     ("error.attachment.previewTooLarge", "The file exceeds the 100 MB limit."),

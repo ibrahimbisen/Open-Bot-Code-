@@ -303,13 +303,13 @@ async fn local_preview(
     }
     let visual = preview_pages::is_chat_visual_mime_type(mime_type);
     let (bytes, folder) = tokio::task::spawn_blocking(move || {
-        let bytes = std::fs::read(&path);
+        let bytes = read_bounded(&path, FILE_BYTES, "error.attachment.previewTooLarge");
         let folder = if visual { preview_pages::page_folder(&path) } else { None };
         (bytes, folder)
     })
     .await
     .map_err(|error| Failure::plain(error.to_string()))?;
-    let bytes = bytes.map_err(|error| Failure::plain(error.to_string()))?;
+    let bytes = bytes?;
     let page = pages.add(mime_type, &bytes, generation, folder);
     Ok(preview(name, size, mime_type, kind, Some(&bytes), page))
 }
@@ -564,13 +564,45 @@ impl AttachmentChannels {
     }
 }
 
-/// Reads the chosen files (`{ name: basename(path), mimeType: mimeTypeForName(path), bytes }`).
+/// Reads one file of at most `limit` bytes. The TypeScript handlers `readFile` the path and check the size after;
+/// here the path must name a regular file (a directory gives Node's `EISDIR` text, a FIFO, socket or device
+/// `error.attachment.unavailable`), a file already larger than `limit` is refused before it is opened, and the read
+/// stops at `limit + 1` bytes, so a file that grows meanwhile cannot make a larger allocation. The opened handle is
+/// checked again. `too_large` is the text of a file over the limit.
+fn read_bounded(path: &Path, limit: usize, too_large: &str) -> Result<Vec<u8>, Failure> {
+    use std::io::Read;
+    let io = |error: std::io::Error| Failure::plain(error.to_string());
+    let regular = |metadata: &std::fs::Metadata| -> Result<(), Failure> {
+        if metadata.is_dir() {
+            return Err(Failure::plain("EISDIR: illegal operation on a directory, read"));
+        }
+        if !metadata.is_file() {
+            return Err(Failure::plain(source_text("error.attachment.unavailable", &[])));
+        }
+        if metadata.len() > limit as u64 {
+            return Err(Failure::plain(source_text(too_large, &[])));
+        }
+        Ok(())
+    };
+    regular(&std::fs::metadata(path).map_err(io)?)?;
+    let file = std::fs::File::open(path).map_err(io)?;
+    regular(&file.metadata().map_err(io)?)?;
+    let mut bytes = Vec::new();
+    file.take(limit as u64 + 1).read_to_end(&mut bytes).map_err(io)?;
+    if bytes.len() > limit {
+        return Err(Failure::plain(source_text(too_large, &[])));
+    }
+    Ok(bytes)
+}
+
+/// Reads the chosen files (`{ name: basename(path), mimeType: mimeTypeForName(path), bytes }`), each with
+/// [`read_bounded`] (the upload limit of one file).
 async fn read_files(paths: Vec<String>) -> Result<Vec<FileData>, Failure> {
     tokio::task::spawn_blocking(move || {
         paths
             .iter()
             .map(|path| {
-                let bytes = std::fs::read(path).map_err(|error| Failure::plain(error.to_string()))?;
+                let bytes = read_bounded(Path::new(path), FILE_BYTES, "error.attachment.fileTooLarge")?;
                 Ok(FileData { name: basename(path), mime_type: attachment_mime_type_for_name(path).to_owned(), bytes })
             })
             .collect()
@@ -684,6 +716,46 @@ mod tests {
         let one = json!({ "paths": [], "data": [{ "name": "dir/a.txt", "mimeType": "text/plain", "bytes": [1, 2] }], "requestId": "r1" });
         assert_eq!(call(&channels, "agent:import-attachments", one).await.unwrap(), json!([{ "id": "a.txt" }]));
         assert_eq!(remote.uploads.lock().unwrap()[0], ("a.txt".into(), "text/plain".into(), 2, Some("r1".into())));
+    }
+
+    #[test]
+    fn only_regular_files_within_the_limit_are_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.txt");
+        std::fs::write(&file, b"hello").unwrap();
+        assert_eq!(read_bounded(&file, 5, "error.attachment.fileTooLarge").unwrap(), b"hello");
+        let big = read_bounded(&file, 4, "error.attachment.fileTooLarge").unwrap_err();
+        assert_eq!(big.message, "A file exceeds the 100 MB limit.");
+        let directory = read_bounded(folder.path(), 5, "error.attachment.fileTooLarge").unwrap_err();
+        assert_eq!(directory.message, "EISDIR: illegal operation on a directory, read");
+        #[cfg(unix)]
+        {
+            let device = read_bounded(Path::new("/dev/zero"), 5, "error.attachment.fileTooLarge").unwrap_err();
+            assert_eq!(device.message, "This file is no longer available.");
+            let fifo = folder.path().join("pipe");
+            let made = std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|status| status.success());
+            if made {
+                let refused = read_bounded(&fifo, 5, "error.attachment.fileTooLarge").unwrap_err();
+                assert_eq!(refused.message, "This file is no longer available.");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn remote_uploads_of_paths_refuse_what_is_not_a_regular_small_file() {
+        // A server that takes any file: only the read itself refuses.
+        let (channels, remote) = setup(Remote { capabilities: vec![ANY_FILE_CAPABILITY], ..Remote::default() });
+        let folder = tempfile::tempdir().unwrap();
+        let directory = json!({ "paths": [folder.path().to_string_lossy()], "data": [] });
+        let refused = call(&channels, "agent:import-attachments", directory).await.unwrap_err();
+        assert_eq!(refused.message, "EISDIR: illegal operation on a directory, read");
+        #[cfg(unix)]
+        {
+            let device = json!({ "paths": ["/dev/zero"], "data": [] });
+            let refused = call(&channels, "agent:import-attachments", device).await.unwrap_err();
+            assert_eq!(refused.message, "This file is no longer available.");
+        }
+        assert!(remote.uploads.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
