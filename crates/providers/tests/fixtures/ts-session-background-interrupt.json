@@ -1,0 +1,224 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e85b6799-5ce2-4df1-948c-774fb304973c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e85b6799-5ce2-4df1-948c-774fb304973c",
+    "item": {
+     "id": "e85b6799-5ce2-4df1-948c-774fb304973c:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Starting the task."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e85b6799-5ce2-4df1-948c-774fb304973c",
+    "item": {
+     "id": "1:task-a",
+     "type": "toolCall",
+     "name": "Task",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "sleep 30",
+      "run_in_background": true
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e85b6799-5ce2-4df1-948c-774fb304973c",
+    "item": {
+     "id": "1:task-a",
+     "type": "toolCall",
+     "name": "Task",
+     "toolKind": "execute",
+     "status": "completed",
+     "arguments": {
+      "command": "sleep 30",
+      "run_in_background": true
+     },
+     "result": {
+      "task_id": "bg-1"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e85b6799-5ce2-4df1-948c-774fb304973c",
+    "item": {
+     "id": "e85b6799-5ce2-4df1-948c-774fb304973c:assistant:1",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Waiting for it."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e85b6799-5ce2-4df1-948c-774fb304973c",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "5541f08e-7c28-42e1-855a-e0a33f620bdf",
+     "status": "inProgress"
+    },
+    "unprompted": true
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "5541f08e-7c28-42e1-855a-e0a33f620bdf",
+    "item": {
+     "id": "5541f08e-7c28-42e1-855a-e0a33f620bdf:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Working."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "5541f08e-7c28-42e1-855a-e0a33f620bdf",
+    "item": {
+     "id": "4:long",
+     "type": "toolCall",
+     "name": "Long",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "make"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "5541f08e-7c28-42e1-855a-e0a33f620bdf",
+    "item": {
+     "id": "4:long",
+     "type": "toolCall",
+     "name": "Long",
+     "toolKind": "execute",
+     "status": "interrupted",
+     "arguments": {
+      "command": "make"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "5541f08e-7c28-42e1-855a-e0a33f620bdf",
+     "status": "interrupted"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "e85b6799-5ce2-4df1-948c-774fb304973c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {
+    "turnActive": false
+   }
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": false,
+   "error": "Unknown ACP session: missing"
+  }
+ ]
+}

@@ -48,6 +48,7 @@ use crate::rpc::RpcError;
 
 mod apply;
 mod background;
+mod stale;
 
 /// Default time without any agent message before a turn is ended (`ACP_TURN_STALL_MS`).
 const DEFAULT_TURN_STALL: Duration = Duration::from_secs(5 * 60);
@@ -1366,9 +1367,14 @@ impl AcpFacade {
 
     /// `#noteIdleStop`: a flavor that restarts its server on reload tells the model about it with the next prompt.
     fn note_idle_stop(&self, id: &str, thread: &Arc<Mutex<Thread>>) {
-        if self.flag("restartNoticeOnReload") != json!(true) || thread.lock().unwrap().mapper.is_some() {
+        if self.flag("restartNoticeOnReload") != json!(true) {
             return;
         }
+        let guard = thread.lock().unwrap();
+        if guard.mapper.is_some() || guard.background_until.is_some() {
+            return;
+        }
+        drop(guard);
         self.inner.idle_stopped.lock().unwrap().insert(id.to_string());
     }
 
@@ -1482,7 +1488,7 @@ impl AcpFacade {
             }
             guard.opening = true;
         }
-        let prepared = self.apply_turn_settings(&thread, thread_id, &params).await;
+        let prepared = self.apply_turn_settings(&thread, thread_id, &params, true).await;
         if let Err(error) = prepared {
             thread.lock().unwrap().opening = false;
             self.arm(thread_id);
@@ -1518,7 +1524,7 @@ impl AcpFacade {
             }
         }
         let turn_id = params.turn_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        let (start, reply) = {
+        let (start, reply, prompt) = {
             let mut guard = thread.lock().unwrap();
             guard.opening = false;
             let mapper = TurnMapper::new(TurnOptions {
@@ -1534,19 +1540,23 @@ impl AcpFacade {
             guard.started_at = self.next_started_at();
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
             let prompt = json!({"sessionId": thread_id, "prompt": blocks});
-            let reply = self.inner.client.send_request("session/prompt", prompt)?;
+            let reply = self.inner.client.send_request("session/prompt", prompt.clone())?;
             guard.mapper = Some(mapper);
             Self::hold_for_turn(&mut guard);
             guard.last_activity = Instant::now();
             guard.steer_replies.clear();
-            (start, reply)
+            (start, reply, prompt)
         };
         self.emit_all(start);
         self.watch_stall(thread_id, &turn_id);
         let facade = self.clone();
         let session = thread_id.to_string();
         let turn = turn_id.clone();
-        tokio::spawn(async move { facade.finish_turn(session, turn, reply).await });
+        let resend = stale::Resend {
+            prompt,
+            params: TurnParams { model: params.model, effort: params.effort, session_settings: params.session_settings, ..TurnParams::default() },
+        };
+        tokio::spawn(async move { facade.finish_turn(session, turn, reply, resend).await });
         Ok(turn_id)
     }
 
@@ -1581,9 +1591,12 @@ impl AcpFacade {
         thread.lock().unwrap().mapper.as_ref().is_some_and(|m| m.turn_id() == turn && !m.is_completing())
     }
 
-    async fn finish_turn(&self, session: String, turn: String, reply: Reply) {
+    async fn finish_turn(&self, session: String, turn: String, reply: Reply, resend: stale::Resend) {
         let label = self.inner.label.clone();
         let mut result = await_reply(reply, &label, "session/prompt", self.inner.prompt_timeout).await;
+        if self.reopens_stale_session(&result, &session, &turn) {
+            result = self.send_after_stale_session(&session, &turn, &resend).await;
+        }
         // Updates sent before the answer must be mapped first.
         self.settle().await;
         let Some(thread) = self.thread(&session) else { return };
@@ -1662,7 +1675,11 @@ impl AcpFacade {
         let check = |thread: &Arc<Mutex<Thread>>| -> Result<Option<bool>, ClientError> {
             let guard = thread.lock().unwrap();
             let mapper = guard.mapper.as_ref().ok_or_else(changed)?;
-            if mapper.turn_id() != expected_turn || mapper.is_stopped() || mapper.is_completing() || (!extension && guard.waiting > 0) {
+            if mapper.turn_id() != expected_turn
+                || mapper.is_stopped()
+                || mapper.is_completing()
+                || (!extension && (mapper.is_unprompted() || guard.waiting > 0))
+            {
                 return Err(changed());
             }
             Ok(Some(mapper.answered()))

@@ -2,6 +2,7 @@ use super::*;
 use crate::acp_background::{
     ShownTail, is_tool_update, plan_background, replayed_text, same_js_value, shown_entry_id, starts_background_task, with_shown_text,
 };
+use crate::acp_failure::failure_text;
 use crate::acp_flavor::kimi_starts_task;
 
 const STOPPED_OUTPUT: Duration = Duration::from_secs(30);
@@ -53,10 +54,10 @@ impl ReplayRelease {
     }
 }
 
-fn replay_failure(error: &RpcError) -> String {
-    match error {
-        RpcError::Remote { message, .. } => message.clone(),
-        other => other.to_string(),
+fn replay_failure(error: &ClientError) -> String {
+    match request_error(error) {
+        Some(request) => failure_text(&FlavorError::Request(&request)),
+        None => error.to_string(),
     }
 }
 
@@ -112,14 +113,15 @@ impl AcpFacade {
 
     fn note_shown(&self, guard: &mut Thread, update: &Value) -> bool {
         let task_turns = self.task_turns();
-        let id = shown_entry_id(update, task_turns);
-        match id.as_deref() {
+        match shown_entry_id(update, task_turns).filter(|id| !id.is_empty()) {
             None if task_turns => with_shown_text(&mut guard.shown_tail, update),
-            Some(id) if task_turns && !id.is_empty() && !guard.shown_ids.contains(id) => guard.shown_tail = ShownTail::default(),
-            _ => {}
-        }
-        if let Some(id) = id.filter(|id| !id.is_empty()) {
-            guard.shown_ids.insert(id);
+            None => {}
+            Some(id) => {
+                if task_turns && !guard.shown_ids.contains(&id) {
+                    guard.shown_tail = ShownTail::default();
+                }
+                guard.shown_ids.insert(id);
+            }
         }
         if !is_tool_update(update) {
             return false;
@@ -255,7 +257,7 @@ impl AcpFacade {
             Ok(reply) => reply,
             Err(error) => {
                 release.finish();
-                return Err(error.to_string());
+                return Err(replay_failure(&error));
             }
         };
         match tokio::time::timeout(self.inner.options.request_timeout, &mut reply).await {
@@ -264,7 +266,7 @@ impl AcpFacade {
                 let captured = release.stop_capture();
                 let outcome = match answer {
                     Ok(Ok(_)) => Ok(true),
-                    Ok(Err(error)) => Err(replay_failure(&error)),
+                    Ok(Err(error)) => Err(replay_failure(&ClientError::Rpc(error))),
                     Err(_) => Err(RpcError::Closed("closed".into()).to_string()),
                 };
                 if outcome.is_ok() {

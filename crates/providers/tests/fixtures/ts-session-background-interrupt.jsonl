@@ -1,0 +1,50 @@
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"scripted","version":"0.0.0"},"agentCapabilities":{"loadSession":true},"authMethods":[]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/w/disc","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"s-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"s-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":3,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":3,"result":{"sessionId":"s-2"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"s-2","prompt":[{"type":"text","text":"start task"}]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Starting the task."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"1:task-a","title":"Task","kind":"execute","status":"in_progress","rawInput":{"command":"sleep 30","run_in_background":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"1:task-a","status":"completed","rawOutput":{"task_id":"bg-1"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for it."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":5,"method":"session/list","params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":5,"result":{"sessions":[{"sessionId":"s-1","cwd":"/w/disc","title":null,"updatedAt":"u1"},{"sessionId":"s-2","cwd":"/w","title":null,"updatedAt":"u1"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":6,"method":"session/load","params":{"sessionId":"s-2","cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"start task"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Starting the task."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"3:task-a","title":"Task","kind":"execute","status":"in_progress","rawInput":{"command":"sleep 30","run_in_background":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"3:task-a","status":"completed","rawOutput":{"task_id":"bg-1"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for it."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":6,"result":{}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":7,"method":"session/list","params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":7,"result":{"sessions":[{"sessionId":"s-1","cwd":"/w/disc","title":null,"updatedAt":"u2"},{"sessionId":"s-2","cwd":"/w","title":null,"updatedAt":"u2"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":8,"method":"session/load","params":{"sessionId":"s-2","cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"start task"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Starting the task."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"3:task-a","title":"Task","kind":"execute","status":"in_progress","rawInput":{"command":"sleep 30","run_in_background":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"3:task-a","status":"completed","rawOutput":{"task_id":"bg-1"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for it."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Working."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"4:long","title":"Long","kind":"execute","status":"in_progress","rawInput":{"command":"make"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":8,"result":{}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s-2"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":9,"method":"session/list","params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":9,"result":{"sessions":[{"sessionId":"s-1","cwd":"/w/disc","title":null,"updatedAt":"u3"},{"sessionId":"s-2","cwd":"/w","title":null,"updatedAt":"u3"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":10,"method":"session/load","params":{"sessionId":"s-2","cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"start task"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"Starting the task."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"3:task-a","title":"Task","kind":"execute","status":"in_progress","rawInput":{"command":"sleep 30","run_in_background":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"3:task-a","status":"completed","rawOutput":{"task_id":"bg-1"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for it."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Working."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call","toolCallId":"4:long","title":"Long","kind":"execute","status":"in_progress","rawInput":{"command":"make"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"tool_call_update","toolCallId":"4:long","status":"completed","rawOutput":{"ok":true}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-2","update":{"sessionUpdate":"agent_message_chunk","messageId":"m10","content":{"type":"text","text":"Late result."}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":10,"result":{}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":11,"method":"session/list","params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":11,"result":{"sessions":[{"sessionId":"s-1","cwd":"/w/disc","title":null,"updatedAt":"u3"},{"sessionId":"s-2","cwd":"/w","title":null,"updatedAt":"u3"}]}}}

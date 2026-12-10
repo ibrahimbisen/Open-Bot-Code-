@@ -373,6 +373,7 @@ pub mod text {
     pub const SETTING_INVALID: &str = "This value is not available for the setting.";
     pub const SETTINGS_BUSY: &str = "Wait for the current turn to finish before changing a session setting.";
     pub const TURN_ACTIVE: &str = "The ACP thread already has an active turn.";
+    pub const ACP_SESSION_STALE: &str = "{provider} could not load the latest version of this chat. Send your message again.";
     pub const STEER_UNSUPPORTED: &str = "This provider cannot steer a running turn. Your message stays in the queue.";
     pub const STEER_TURN_CHANGED: &str = "The active turn changed before this message could be steered.";
     pub const PLAN_UNANSWERED: &str = "The user did not answer the plan approval, so plan mode is off. Do not edit files yet. Show the plan to the user and wait for their reply.";

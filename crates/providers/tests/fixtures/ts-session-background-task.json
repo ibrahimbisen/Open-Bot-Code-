@@ -1,0 +1,224 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "2b408fb6-3da5-4769-82c8-3093f973d688",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "2b408fb6-3da5-4769-82c8-3093f973d688",
+    "item": {
+     "id": "2b408fb6-3da5-4769-82c8-3093f973d688:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Starting the task."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "2b408fb6-3da5-4769-82c8-3093f973d688",
+    "item": {
+     "id": "1:task-a",
+     "type": "toolCall",
+     "name": "Task",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "sleep 30",
+      "run_in_background": true
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "2b408fb6-3da5-4769-82c8-3093f973d688",
+    "item": {
+     "id": "1:task-a",
+     "type": "toolCall",
+     "name": "Task",
+     "toolKind": "execute",
+     "status": "completed",
+     "arguments": {
+      "command": "sleep 30",
+      "run_in_background": true
+     },
+     "result": {
+      "task_id": "bg-1"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "2b408fb6-3da5-4769-82c8-3093f973d688",
+    "item": {
+     "id": "2b408fb6-3da5-4769-82c8-3093f973d688:assistant:1",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Waiting for it."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "2b408fb6-3da5-4769-82c8-3093f973d688",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+     "status": "inProgress"
+    },
+    "unprompted": true
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+    "item": {
+     "id": "995ceaa7-4038-42da-a5eb-cf802e494a58:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "The task finished."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+    "item": {
+     "id": "4:check",
+     "type": "toolCall",
+     "name": "Check",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "out.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+    "item": {
+     "id": "4:check",
+     "type": "toolCall",
+     "name": "Check",
+     "toolKind": "read",
+     "status": "completed",
+     "arguments": {
+      "path": "out.txt"
+     },
+     "result": {
+      "ok": true
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+    "item": {
+     "id": "995ceaa7-4038-42da-a5eb-cf802e494a58:assistant:1",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Result is 42.\n\nAll done. Bye."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "995ceaa7-4038-42da-a5eb-cf802e494a58",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "2b408fb6-3da5-4769-82c8-3093f973d688",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "fake is in a turn that it started itself."
+  }
+ ]
+}

@@ -268,8 +268,14 @@ impl AcpFacade {
     }
 
     /// `#applyTurnSettings`.
-    pub(super) async fn apply_turn_settings(&self, thread: &Arc<Mutex<Thread>>, session: &str, params: &TurnParams) -> Result<(), ClientError> {
-        self.apply_config(thread, session, params.model.as_deref(), params.effort.as_deref(), true).await?;
+    pub(super) async fn apply_turn_settings(
+        &self,
+        thread: &Arc<Mutex<Thread>>,
+        session: &str,
+        params: &TurnParams,
+        require_model: bool,
+    ) -> Result<(), ClientError> {
+        self.apply_config(thread, session, params.model.as_deref(), params.effort.as_deref(), require_model).await?;
         for (config_id, value) in params.session_settings.iter().flatten() {
             if !value.is_boolean() && !value.is_string() {
                 return Err(message_error(text::SETTING_INVALID));
@@ -290,7 +296,7 @@ impl AcpFacade {
         Ok(())
     }
 
-    fn settings_snapshot(&self, thread: &Arc<Mutex<Thread>>) -> Value {
+    pub(super) fn settings_snapshot(&self, thread: &Arc<Mutex<Thread>>) -> Value {
         let categories = self.config_categories();
         let refs: Vec<&str> = categories.iter().map(String::as_str).collect();
         session_settings_snapshot(&thread.lock().unwrap().config_options, &refs)

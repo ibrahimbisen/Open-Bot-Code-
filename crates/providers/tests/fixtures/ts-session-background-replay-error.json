@@ -1,0 +1,158 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+    "item": {
+     "id": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Starting."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+    "item": {
+     "id": "t-shell",
+     "type": "toolCall",
+     "name": "Shell",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "serve"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+    "item": {
+     "id": "t-shell",
+     "type": "toolCall",
+     "name": "Shell",
+     "toolKind": "execute",
+     "status": "completed",
+     "arguments": {
+      "command": "serve"
+     },
+     "result": {
+      "output": "started",
+      "metadata": {
+       "status": "running",
+       "shellID": "sh-1"
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "diagnostic",
+   "message": "ACP background replay failed: ProviderClientOperationError"
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "61d098af-0ebb-465f-b0b4-1ab5c9b3f4a7",
+     "status": "inProgress"
+    },
+    "unprompted": true
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "61d098af-0ebb-465f-b0b4-1ab5c9b3f4a7",
+    "item": {
+     "id": "61d098af-0ebb-465f-b0b4-1ab5c9b3f4a7:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Server is up."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "61d098af-0ebb-465f-b0b4-1ab5c9b3f4a7",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "a1ad8908-c62e-4a28-9ebf-3887c080c5a4",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

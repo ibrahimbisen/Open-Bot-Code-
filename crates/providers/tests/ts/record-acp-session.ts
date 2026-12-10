@@ -28,7 +28,7 @@ interface Ctx {
   answer: (test: (event: Json) => boolean, result: unknown) => Promise<void>;
   // A client method that is not a request (session settings): recorded as a result like a request.
   sessionSettings: (method: string, params: Json, call: () => Promise<unknown>) => Promise<unknown>;
-  waitFor: (test: (event: Json) => boolean) => Promise<Json>;
+  waitFor: (test: (event: Json) => boolean, deadlineMs?: number) => Promise<Json>;
   client: AcpAgentClient;
 }
 interface Spec {
@@ -123,8 +123,8 @@ async function scenario(spec: Spec): Promise<void> {
       requestIds.delete(hit);
       client.respond(id, result);
     },
-    waitFor: async (test) => {
-      const deadline = Date.now() + 15_000;
+    waitFor: async (test, deadlineMs = 15_000) => {
+      const deadline = Date.now() + deadlineMs;
       for (;;) {
         const hit = events.find(test);
         if (hit) return hit;
@@ -838,5 +838,124 @@ await run({
     await done(c, 2);
     await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
   },
+});
+
+const backgroundAgent = "background-acp-agent.cjs";
+const kimi = customAgentFlavor("kimi");
+const chunk = (value: string, messageId?: string) => ({ sessionUpdate: "agent_message_chunk", ...(messageId ? { messageId } : {}), content: { type: "text", text: value } });
+const task = (id: string) => ({ sessionUpdate: "tool_call", toolCallId: id, title: "Task", kind: "execute", status: "in_progress", rawInput: { command: "sleep 30", run_in_background: true } });
+const taskDone = (id: string) => ({ sessionUpdate: "tool_call_update", toolCallId: id, status: "completed", rawOutput: { task_id: "bg-1" } });
+const liveTurn = [chunk("Starting the task.", "m1"), task("1:task-a"), taskDone("1:task-a"), chunk("Waiting for it.")];
+const replayed = [{ sessionUpdate: "user_message_chunk", content: { type: "text", text: "start task" } }, chunk("Starting the task.", "m1"), task("3:task-a"), taskDone("3:task-a"), chunk("Waiting for it.")];
+const unpromptedStarted = (event: Json) => event.event === "notification" && event.method === "turn/started" && (event.params as Json).unprompted === true;
+const finished = [
+  chunk("The task finished."),
+  { sessionUpdate: "tool_call", toolCallId: "4:check", title: "Check", kind: "read", status: "in_progress", rawInput: { path: "out.txt" } },
+  { sessionUpdate: "tool_call_update", toolCallId: "4:check", status: "completed", rawOutput: { ok: true } },
+  chunk("Result is 42.", "m8"),
+  chunk("All done.", "m9"),
+];
+await run({
+  name: "background-task",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: {
+    prompts: { "start task": { updates: liveTurn } },
+    updatedAt: ["u1", "u2", "u3"],
+    loads: [{ updates: replayed }, { updates: [...replayed, ...finished] }, { updates: [...replayed, ...finished, chunk(" Bye.", "m9")] }],
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "start task");
+    await done(c, 1);
+    await c.waitFor(unpromptedStarted, 20_000);
+    await quiet(turn(c, thread, {}, "while it works"));
+    await c.waitFor(() => c.events.filter(completed).length >= 2, 40_000);
+  },
+});
+const working = [...replayed, chunk("Working."), { sessionUpdate: "tool_call", toolCallId: "4:long", title: "Long", kind: "execute", status: "in_progress", rawInput: { command: "make" } }];
+await run({
+  name: "background-interrupt",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: {
+    prompts: { "start task": { updates: liveTurn } },
+    updatedAt: ["u1", "u2", "u3"],
+    loads: [{ updates: replayed }, { updates: working }, { updates: [...working, { sessionUpdate: "tool_call_update", toolCallId: "4:long", status: "completed", rawOutput: { ok: true } }, chunk("Late result.", "m10")] }],
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "start task");
+    await done(c, 1);
+    const begun = await c.waitFor(unpromptedStarted, 20_000);
+    await c.waitFor((e) => e.event === "notification" && e.method === "item/started" && ((e.params as Json).item as Json).id === "4:long", 20_000);
+    const turnId = ((begun.params as Json).turn as Json).id;
+    await c.request("turn/interrupt", { threadId: thread, turnId });
+    await pause(5_000);
+    await c.request("turn/interrupt", { threadId: thread, turnId });
+    await c.request("turn/interrupt", { threadId: thread });
+    await quiet(c.request("turn/interrupt", { threadId: "missing", turnId: "t" }));
+  },
+});
+const shellTurn = [
+  chunk("Starting.", "m1"),
+  { sessionUpdate: "tool_call", toolCallId: "t-shell", title: "Shell", kind: "execute", status: "in_progress", rawInput: { command: "serve" } },
+  { sessionUpdate: "tool_call_update", toolCallId: "t-shell", status: "completed", rawOutput: { output: "started", metadata: { status: "running", shellID: "sh-1" } } },
+];
+await run({
+  name: "background-replay-error",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: {
+    prompts: { "start server": { updates: shellTurn } },
+    updatedAt: ["u1", "u2"],
+    loads: [{ updates: shellTurn }, { error: { code: -32603, message: "Internal error", data: { details: "disk busy" } } }, { updates: [...shellTurn, chunk("Server is up.", "m2")] }],
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "start server");
+    await done(c, 1);
+    await c.waitFor(() => c.events.filter(completed).length >= 2, 40_000);
+  },
+});
+
+const staleCapabilities = { loadSession: true, sessionCapabilities: { close: {}, resume: {} } };
+const stale = { error: { code: -32600, message: "Session changed on disk", data: { code: "session.stale" } } };
+const staleRun = async (c: Ctx) => {
+  await init(c);
+  const thread = await start(c);
+  await turn(c, thread, {}, "hi");
+  await done(c, 1);
+};
+await run({
+  name: "stale-session-reopened",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: { capabilities: staleCapabilities, prompts: { hi: [stale, { updates: [chunk("Hello again.", "m1")] }] } },
+  run: staleRun,
+});
+await run({
+  name: "stale-session-again",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: { capabilities: staleCapabilities, prompts: { hi: [stale, stale] } },
+  run: staleRun,
+});
+await run({
+  name: "stale-session-resume-fails",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: { capabilities: staleCapabilities, prompts: { hi: [stale] }, resumeError: { code: -32603, message: "Internal error" } },
+  run: staleRun,
+});
+await run({
+  name: "stale-session-no-resume",
+  script: backgroundAgent,
+  flavor: kimi,
+  agent: { capabilities: { loadSession: true, sessionCapabilities: { close: {} } }, prompts: { hi: [stale] } },
+  run: staleRun,
 });
 process.exit(0);
