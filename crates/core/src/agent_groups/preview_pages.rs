@@ -205,6 +205,15 @@ impl FilePreviewPages {
     }
 }
 
+impl FilePreviewPages {
+    /// [`asset`](Self::asset) read as the attachments read files (a regular file only, opened without waiting, at
+    /// most the file limit): what the shell's protocol should serve, so a FIFO or device next to a page cannot block it.
+    pub fn read_asset(&self, url: &url::Url) -> Option<(Vec<u8>, &'static str)> {
+        let (path, kind) = self.asset(url)?;
+        super::attachments::read_bounded(&path, FILE_BYTES, "error.attachment.fileTooLarge").ok().map(|bytes| (bytes, kind))
+    }
+}
+
 /// The folder of a local HTML preview (`realpath(dirname(path))`), `None` when it cannot be read.
 pub fn page_folder(path: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(path.parent()?).ok()
@@ -252,6 +261,7 @@ mod tests {
         let own = PreviewPage { bytes: b"<BASE HREF='x'>".to_vec(), pdf: false, folder: Some(root.clone()) };
         assert_eq!(own.base(&address), None);
         assert_eq!(pages.asset(&url(&format!("{address}/a.png"))), Some((root.join("a.png"), "image/png")));
+        assert_eq!(pages.read_asset(&url(&format!("{address}/a.png"))), Some((b"png".to_vec(), "image/png")));
         assert!(pages.asset(&url(&format!("{address}/notes.txt"))).is_none());
         assert!(pages.asset(&url(&format!("{address}/.hidden.png"))).is_none());
         assert!(pages.asset(&url(&format!("{address}/missing.png"))).is_none());

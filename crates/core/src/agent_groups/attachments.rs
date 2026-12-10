@@ -564,29 +564,45 @@ impl AttachmentChannels {
     }
 }
 
+/// The checks of a file to read: a regular file (a directory gives Node's `EISDIR` text, a FIFO, socket or device
+/// `error.attachment.unavailable`) of at most `limit` bytes (else the text `too_large`).
+fn check_regular(metadata: &std::fs::Metadata, limit: usize, too_large: &str) -> Result<(), Failure> {
+    if metadata.is_dir() {
+        return Err(Failure::plain("EISDIR: illegal operation on a directory, read"));
+    }
+    if !metadata.is_file() {
+        return Err(Failure::plain(source_text("error.attachment.unavailable", &[])));
+    }
+    if metadata.len() > limit as u64 {
+        return Err(Failure::plain(source_text(too_large, &[])));
+    }
+    Ok(())
+}
+
+/// Opens `path` without waiting (`O_NONBLOCK` on Unix, so a FIFO put in place of a checked file cannot block the
+/// open), then checks the opened handle with [`check_regular`] before anything is read.
+fn open_regular(path: &Path, limit: usize, too_large: &str) -> Result<std::fs::File, Failure> {
+    let io = |error: std::io::Error| Failure::plain(error.to_string());
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path).map_err(io)?;
+    check_regular(&file.metadata().map_err(io)?, limit, too_large)?;
+    Ok(file)
+}
+
 /// Reads one file of at most `limit` bytes. The TypeScript handlers `readFile` the path and check the size after;
-/// here the path must name a regular file (a directory gives Node's `EISDIR` text, a FIFO, socket or device
-/// `error.attachment.unavailable`), a file already larger than `limit` is refused before it is opened, and the read
-/// stops at `limit + 1` bytes, so a file that grows meanwhile cannot make a larger allocation. The opened handle is
-/// checked again. `too_large` is the text of a file over the limit.
-fn read_bounded(path: &Path, limit: usize, too_large: &str) -> Result<Vec<u8>, Failure> {
+/// here the path is checked ([`check_regular`]), opened without waiting and checked again ([`open_regular`]), and
+/// the read stops at `limit + 1` bytes, so a file that grows meanwhile cannot make a larger allocation.
+pub(super) fn read_bounded(path: &Path, limit: usize, too_large: &str) -> Result<Vec<u8>, Failure> {
     use std::io::Read;
     let io = |error: std::io::Error| Failure::plain(error.to_string());
-    let regular = |metadata: &std::fs::Metadata| -> Result<(), Failure> {
-        if metadata.is_dir() {
-            return Err(Failure::plain("EISDIR: illegal operation on a directory, read"));
-        }
-        if !metadata.is_file() {
-            return Err(Failure::plain(source_text("error.attachment.unavailable", &[])));
-        }
-        if metadata.len() > limit as u64 {
-            return Err(Failure::plain(source_text(too_large, &[])));
-        }
-        Ok(())
-    };
-    regular(&std::fs::metadata(path).map_err(io)?)?;
-    let file = std::fs::File::open(path).map_err(io)?;
-    regular(&file.metadata().map_err(io)?)?;
+    check_regular(&std::fs::metadata(path).map_err(io)?, limit, too_large)?;
+    let file = open_regular(path, limit, too_large)?;
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1).read_to_end(&mut bytes).map_err(io)?;
     if bytes.len() > limit {
@@ -739,6 +755,26 @@ mod tests {
                 assert_eq!(refused.message, "This file is no longer available.");
             }
         }
+    }
+
+    /// A checked file swapped for a FIFO before the open: the open does not wait for a writer, and the handle is
+    /// refused.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_swapped_for_a_fifo_is_refused_without_blocking() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.txt");
+        std::fs::write(&path, b"hello").unwrap();
+        check_regular(&std::fs::metadata(&path).unwrap(), 5, "error.attachment.fileTooLarge").unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(std::process::Command::new("mkfifo").arg(&path).status().unwrap().success());
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let opened = path.clone();
+        std::thread::spawn(move || {
+            let _ = sender.send(open_regular(&opened, 5, "error.attachment.fileTooLarge").map(|_| ()));
+        });
+        let refused = receiver.recv_timeout(std::time::Duration::from_secs(5)).expect("the open does not block");
+        assert_eq!(refused.unwrap_err().message, "This file is no longer available.");
     }
 
     #[tokio::test]
