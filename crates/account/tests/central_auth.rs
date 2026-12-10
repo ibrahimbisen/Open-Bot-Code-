@@ -623,3 +623,30 @@ async fn account_sessions_devices_and_owner_transfers() {
     assert_eq!(auth.get_state()["status"], "signed_in");
     auth.dispose().await;
 }
+
+/// `redeemTeamAuthTicket(ticket, serverId)` through the shared service (the Team API's account routes): no session is
+/// sent, an empty ticket and a 401 are `null`, the avatar is resolved on the API address, other errors stay errors.
+#[tokio::test]
+async fn team_auth_tickets_are_redeemed_without_the_session() {
+    let setup = Setup::new(Service::new(|request| match (request.method, request.url.path()) {
+        ("GET", "/v1/me") => reply(200, user("Ada")),
+        ("POST", "/v1/team-auth/redeem") => match request.body.as_deref() {
+            Some(br#"{"ticket":"good","serverId":"srv-1"}"#) => reply(200, user("Ada")),
+            Some(br#"{"ticket":"gone","serverId":"srv-1"}"#) => reply(401, json!({ "error": { "code": "unauthorized", "message": "No." } })),
+            _ => reply(409, json!({ "error": { "code": "ticket_used", "message": "Used." } })),
+        },
+        _ => reply(500, Value::Null),
+    }));
+    let (auth, _) = signed_in(&setup).await;
+    let shared: Arc<dyn codebot_app_services::CentralAuth> = Arc::new(auth.clone());
+    assert_eq!(shared.redeem_team_auth_ticket("", "srv-1").await.unwrap(), None);
+    assert!(!setup.service.paths().iter().any(|path| path.contains("team-auth")), "an empty ticket is not sent");
+    assert_eq!(shared.redeem_team_auth_ticket("good", "srv-1").await.unwrap(), Some(resolved("Ada")));
+    let redeem = setup.service.last("POST", "/v1/team-auth/redeem");
+    assert_eq!((redeem.header("authorization"), redeem.header("content-type")), (None, Some("application/json")));
+    assert_eq!(shared.redeem_team_auth_ticket("gone", "srv-1").await.unwrap(), None);
+    let error = shared.redeem_team_auth_ticket("used", "srv-1").await.unwrap_err();
+    assert_eq!((error.message.as_str(), error.reference.as_deref()), ("Used.", Some("http/409/ticket_used")));
+    assert_eq!(auth.get_state()["status"], "signed_in", "a 401 of a ticket does not end the session");
+    auth.dispose().await;
+}

@@ -206,6 +206,10 @@ impl AccountService for CentralAuth {
         CentralAuth::create_team_auth_ticket(self, server_id).await.map_err(service_error)
     }
 
+    async fn redeem_team_auth_ticket(&self, ticket: &str, server_id: &str) -> Result<Option<Value>, ServiceError> {
+        CentralAuth::redeem_team_auth_ticket(self, ticket, server_id).await.map_err(service_error)
+    }
+
     async fn pending_owner_transfer(&self, host_id: &str) -> Result<Value, ServiceError> {
         CentralAuth::pending_owner_transfer(self, host_id).await.map_err(service_error)
     }

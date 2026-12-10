@@ -64,6 +64,12 @@ tokens, tickets and keys are left out of every log line.
   - mobile connect
   - `SyntaxError`
   - changing the service URL
+  - account sessions, revoking devices and sessions, owner transfers (list, accept, decline with `decodeVoid`), and
+    `remove_owned_remote_host` through the shared trait
+- `crates/core/src/channels/auth.rs` (`cargo test -p codebot-core --lib -- channels::auth`): the group lists equal the
+  crate's, and in the full core (`Services::register_with` with an app data folder) the first `auth:get-state` over
+  the line protocol answers `{"status":"signed_out"}` (no service address), the same as `services.account()`, with
+  `changed` on `account_events()` before `auth:event` reaches the windows.
 - `tests/rpc.rs` drives the channels through the bridge server:
   - the lists equal `IPC_ENDPOINTS.auth`
   - start events
@@ -76,8 +82,11 @@ tokens, tickets and keys are left out of every log line.
 - CORE3 shim:
   - `data.errorName` is served: `TypeError: fetch failed` shows as in Electron (also `ReferenceError`,
     `RangeError`).
-  - A `Uint8Array` rule is still open. `auth:update-avatar` already accepts what JSON gives today (`{"0":137,...}`),
-    a number array and `{"$bytes": base64}`.
+  - The `Uint8Array` rule is served (`crates/tauri-shell/web/src/ipc-bytes.ts`: `{"$bytes": base64}`).
+    `auth:update-avatar` takes only that form, as Electron's `instanceof Uint8Array` does.
+- CORE3, low (review W-6 (b)): Electron deletes `CODEBOT_E2E_SIGN_IN_PAGE_FILE` from the environment after reading
+  it. The core reads it in a multi-threaded runtime, where `std::env::remove_var` is not sound. Only the shell's
+  `main()` can do it, before any thread starts (development builds only).
 - SVC2: `AppCipher::key_file_made()` is one-shot per key file, while Electron's `madeKeyFile()` is sticky for the
   process. `AppSessionCipher` keeps its own sticky flag, so the account's `keyring_changed` matches.
 - SRV1: `RemoteServers::request_directory_refresh` (added with a no-op default) for `refreshServers` after an
@@ -86,7 +95,38 @@ tokens, tickets and keys are left out of every log line.
   15 minutes, a tick during a read asks for one more, teardown step 10 "account profile refresh"). It listens to
   `services.shell_events()` `MAIN_WINDOW_FOCUS` `[focused]`, which the shell publishes from `windows.rs`.
 
-## Handoff (2026-12-10, wrap-up)
+## Handoff (2026-12-10 04:10, second session)
+
+Done in this session (commits `0d9939403` and the next `rust: auth:` commit):
+- The shared `CentralAuth` (`crates/account/src/service.rs`) now overrides the trait methods that other streams added
+  after 02:22: the webhook route register and revoke (SRV2), and the relay routes, Slack, Discord and Telegram links
+  (MSG3). Before, these answered `error.auth.hostCredentialUnavailable` even when signed in.
+- New trait methods, each with a not-ready default and the override: `remove_owned_remote_host` (WS's
+  `LocalServerAccount.remove`) and `redeem_team_auth_ticket` (SRV2's Team API account routes).
+- `auth:update-avatar` takes only the shim's `{"$bytes": base64}` form (Electron parity).
+- New tests: `account_sessions_devices_and_owner_transfers`, `team_auth_tickets_are_redeemed_without_the_session`
+  (account crate) and the core test of the first
+  `auth:get-state` (`channels/auth.rs`).
+- Checked: every public `CentralAuthManager` method has a Rust counterpart, and every handler of
+  `account-handlers.ts` has its channel with the same payload checks. The retry timers and their constants match.
+  `port-auth` passed 6/6 in e2e (`e2e.md`).
+
+Test commands (through `$OBC/tools/heavy.sh`):
+- `cargo test -p codebot-account --offline`: 35 unit, 21 `central_auth`, 4 `rpc`, all pass (04:55).
+- `cargo clippy -p codebot-account --all-targets --offline -- -D warnings`: clean.
+- `cargo test -p codebot-app-services --offline`: the account tests pass; 1 failure that is not AUTH's
+  (`agents::tests::the_methods_are_methods_of_the_typescript_agent_service`: `initializeAgent`).
+- `cargo test -p codebot-core --offline --lib -- channels::auth channels::tests`: NOT run yet. At 04:44 and 04:50
+  the core test build was red in other streams' files (`local_model_servers/inputs.rs`, then WS's
+  `computer_use.rs`). The new core test in `channels/auth.rs` has not compiled yet.
+
+Next steps, in order:
+1. When a stream asks, add the remaining inherent methods to the shared trait: pushes, `relay_fetch`,
+   `download_as_host`, `verify_remote_session_ticket`, remote sessions and hosts, invite preview and accept, the
+   transferred owner session.
+2. Rerun `port-auth` in Tauri mode after the core builds again (data folder `$OBC/data/auth/`).
+
+## Handoff (2026-12-10, wrap-up, first session)
 
 Done:
 - All 31 `auth` rows are TAURI. The coverage generator ran: `bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
