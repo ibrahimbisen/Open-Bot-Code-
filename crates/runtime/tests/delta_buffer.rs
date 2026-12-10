@@ -48,6 +48,10 @@ impl DeltaHost for Host<'_> {
             None => Ok(entry["out"]["items"].as_array().unwrap().iter().map(outcome).collect()),
         }
     }
+    fn reserve_revision(&mut self) -> Result<u64, Failure> {
+        let entry = self.pop("reserve").clone();
+        outcome(&entry["out"])
+    }
     fn emit(&mut self, event: DeltaEvent) {
         let at = self.at.clone();
         let entry = self.pop("emit").clone();
@@ -87,8 +91,9 @@ fn traces_match_ts_under_fake_clock() {
                 }
                 "flush" => buffer.flush(op["key"].as_str().unwrap(), &mut host),
                 "flushTurn" => buffer.flush_turn(op["turnId"].as_str().unwrap(), &mut host),
+                "saveAgent" => buffer.save_agent(op["agentId"].as_str().unwrap(), &mut host),
                 "dispose" => {
-                    buffer.dispose();
+                    buffer.dispose(&mut host);
                     Ok(())
                 }
                 "advance" => buffer.advance_to(op["to"].as_f64().unwrap(), &mut host),

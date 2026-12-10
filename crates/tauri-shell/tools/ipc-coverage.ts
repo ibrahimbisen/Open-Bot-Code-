@@ -192,6 +192,11 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   },
   agentInstructions: { owner: "core", rust: "none" },
   attachmentImports: { owner: "core", rust: "none" },
+  fileGrants: {
+    owner: "shell (`drops.rs`)",
+    rust: "all",
+    note: "W-17: Electron mints ids in the preload (`app:grant-file`); Tauri mints them with the `shell_drop_mint` command",
+  },
   browser: {
     owner: "browser",
     rust: "all",
@@ -283,6 +288,7 @@ const WORKERS: Readonly<Record<string, string>> = {
   agentFolders: "WS",
   agentInstructions: "PREFS",
   attachmentImports: "REV-BD",
+  fileGrants: "W17",
   browser: "REV-BD",
   browserInput: "REV-BD",
   servers: "SRV1",
@@ -548,6 +554,9 @@ for (const channel of specials) tauriRequests.set(channel, "shell `ipc_invoke`")
 const appInfoChannel = /pub const CHANNEL: &str = "([^"]+)";/.exec(read("crates/tauri-shell/src/app_info.rs"))?.[1];
 if (!appInfoChannel) throw new Error("CHANNEL is not in crates/tauri-shell/src/app_info.rs");
 tauriRequests.set(appInfoChannel, "shell `app_info.rs`");
+// W-17: the Electron preload mints file ids over `app:grant-file`; the Tauri shim does it with the `shell_drop_mint` command.
+if (read("crates/tauri-shell/src/drops.rs").includes("fn shell_drop_mint"))
+  tauriRequests.set("app:grant-file", "shell `drops.rs`");
 for (const channel of stringsOfConst("crates/tauri-shell/src/native.rs", "APP_CHANNELS"))
   tauriRequests.set(channel, "shell `native.rs`");
 for (const channel of stringsOfConst("crates/tauri-shell/src/native.rs", "UPDATE_CHANNELS"))

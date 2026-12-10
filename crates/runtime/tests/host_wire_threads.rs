@@ -84,6 +84,12 @@ struct FakeApp {
 
 impl FakeApp {
     fn answer(&mut self, scope: &str, name: &str, args: &Value) -> Result<Value, String> {
+        // Ports that only the Rust runtime has: the TS code reads the project template and file map directly.
+        match name {
+            "scaffold.workingFolderParams" => return Ok(recorded_isolated_roots(&self.expected[self.at.min(self.expected.len())..])),
+            "scaffold.refreshAgentFileMap" => return Ok(Value::Null),
+            _ => {}
+        }
         if !self.scopes.iter().any(|s| s == scope) {
             self.scopes.push(scope.to_string());
         }
@@ -188,6 +194,41 @@ fn config_of(all: &Value, scenario: &Value) -> Value {
     Value::Object(config)
 }
 
+/// The TS `#workingFolderParams` reads and writes the project template and file map through the recorded file system;
+/// the Rust agent-host does that work itself, behind `scaffold.workingFolderParams`. Drops those recorded `fs.*` calls
+/// (the run right after `workspace.agentWorkingDirectory` and, for Claude, `lockLevel.lockEnforced`).
+fn without_scaffold_files(calls: &[Value]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut after_working_directory = false;
+    for call in calls {
+        let name = call["k"].as_str().unwrap_or("");
+        if after_working_directory && name.starts_with("fs.") {
+            continue;
+        }
+        after_working_directory = match name {
+            "workspace.agentWorkingDirectory" | "lockLevel.lockEnforced" => true,
+            _ => after_working_directory && name.starts_with("fs."),
+        };
+        out.push(call.clone());
+    }
+    out
+}
+
+/// The `configIsolatedRoots` that the TS run sends later (the Rust agent-host knows the project; the replay has none).
+fn recorded_isolated_roots(calls: &[Value]) -> Value {
+    fn find(value: &Value) -> Option<Value> {
+        match value {
+            Value::Object(map) => map.get("configIsolatedRoots").cloned().or_else(|| map.values().find_map(find)),
+            Value::Array(items) => items.iter().find_map(find),
+            _ => None,
+        }
+    }
+    match calls.iter().find_map(|call| find(&call["a"])) {
+        Some(roots) => serde_json::json!({ "configIsolatedRoots": roots }),
+        None => serde_json::json!({}),
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_thread_lifecycle_runs_over_the_wire_like_the_typescript_class() {
     let all = fixture();
@@ -205,7 +246,7 @@ async fn the_thread_lifecycle_runs_over_the_wire_like_the_typescript_class() {
             params["ctx"] = json!(format!("t{scenarios}-{index}"));
             {
                 let mut app = wire.app.lock().unwrap();
-                app.expected = expand(&op["calls"], &blobs).as_array().unwrap().clone();
+                app.expected = without_scaffold_files(expand(&op["calls"], &blobs).as_array().unwrap());
                 app.at = 0;
                 app.label = label.clone();
             }

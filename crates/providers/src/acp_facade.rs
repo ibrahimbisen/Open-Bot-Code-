@@ -64,6 +64,16 @@ const SWEEP_CLEANUP: Duration = Duration::from_millis(1_000);
 const PROBE_START_RETRY: Duration = Duration::from_millis(1_000);
 const STEER_FIRST_UPDATE_WAIT: Duration = Duration::from_secs(10);
 /// `String(error)` of the error the ACP SDK fails open requests with when its connection closes.
+/// `STOPPED_SESSION_PROMPTS_LIMIT`.
+const STOPPED_SESSION_PROMPTS_LIMIT: usize = 200;
+
+/// What a stopped provider process had sent of the instructions of a session (`instructionsSent`, `contextUsed` is
+/// not kept, `promptsSinceInstructions`).
+type StoppedPrompts = (Option<String>, u32);
+
+/// `stoppedSessionPrompts`: one per process of the app, oldest first, keyed by provider, label and session.
+static STOPPED_SESSION_PROMPTS: Mutex<Vec<(String, StoppedPrompts)>> = Mutex::new(Vec::new());
+
 const ACP_CONNECTION_CLOSED: &str = "Error: ACP connection closed";
 
 /// Settings of one facade.
@@ -1108,7 +1118,57 @@ impl AcpFacade {
         }
     }
 
+    fn stopped_prompts_key(&self, session_id: &str) -> String {
+        format!("{}\u{0}{}\u{0}{session_id}", self.inner.options.provider, self.inner.options.label)
+    }
+
+    /// `#keepPrompts(sessionId, state)`: only for a flavor whose reopened sessions keep their prompts, and not for a
+    /// throwaway session (profile generation) or one that sent no instructions.
+    fn keep_prompts(&self, session_id: &str, sent: Option<&String>, prompts_since: u32) {
+        let Some(sent) = sent else { return };
+        if self.flag("reopenKeepsPrompts") != json!(true) || self.inner.options.profile_generation {
+            return;
+        }
+        let key = self.stopped_prompts_key(session_id);
+        let mut kept = STOPPED_SESSION_PROMPTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        kept.retain(|(known, _)| *known != key);
+        kept.push((key, (Some(sent.clone()), prompts_since)));
+        let excess = kept.len().saturating_sub(STOPPED_SESSION_PROMPTS_LIMIT);
+        kept.drain(..excess);
+    }
+
+    fn take_stopped_prompts(&self, session_id: &str) -> Option<StoppedPrompts> {
+        let key = self.stopped_prompts_key(session_id);
+        let mut kept = STOPPED_SESSION_PROMPTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let at = kept.iter().position(|(known, _)| *known == key)?;
+        Some(kept.remove(at).1)
+    }
+
+    fn forget_stopped_prompts(&self, session_id: &str) {
+        let _ = self.take_stopped_prompts(session_id);
+    }
+
     fn forget_threads(&self) {
+        // The process stopped: what the idle and released sessions had sent is kept for the next process.
+        let released: Vec<(String, Option<String>, u32)> =
+            self.inner.released.lock().unwrap().iter().map(|(id, held)| (id.clone(), held.sent.clone(), held.prompts_since)).collect();
+        for (id, sent, prompts_since) in released {
+            self.keep_prompts(&id, sent.as_ref(), prompts_since);
+        }
+        let idle: Vec<(String, Option<String>, u32)> = self
+            .inner
+            .threads
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(id, thread)| {
+                let guard = thread.lock().unwrap();
+                guard.mapper.is_none().then(|| (id.clone(), guard.instructions.sent.clone(), guard.instructions.prompts_since))
+            })
+            .collect();
+        for (id, sent, prompts_since) in idle {
+            self.keep_prompts(&id, sent.as_ref(), prompts_since);
+        }
         let threads: Vec<_> = self.inner.threads.lock().unwrap().drain().map(|(_, thread)| thread).collect();
         for thread in threads {
             if let Some(timer) = thread.lock().unwrap().idle_timer.take() {
@@ -1357,6 +1417,17 @@ impl AcpFacade {
             Some(id) => (id.to_string(), self.restore(id, open).await?),
         };
         let thread = self.build_thread(&open.cwd, &response, open);
+        // A session opened again after a process stop keeps what it had sent (a released one gets its own in `wake`).
+        let stopped = self.take_stopped_prompts(&id);
+        if resume.is_some()
+            && self.flag("reopenKeepsPrompts") == json!(true)
+            && !self.inner.released.lock().unwrap().contains_key(&id)
+            && let Some((sent, prompts_since)) = stopped
+        {
+            let mut guard = thread.lock().unwrap();
+            guard.instructions.sent = sent;
+            guard.instructions.prompts_since = prompts_since;
+        }
         self.apply_config(&thread, &id, open.model.as_deref(), open.effort.as_deref(), false).await?;
         self.add_thread(&id, thread);
         Ok(id)
@@ -1435,6 +1506,7 @@ impl AcpFacade {
     pub async fn release_thread(&self, thread_id: &str) {
         self.inner.released.lock().unwrap().remove(thread_id);
         self.inner.contexts.lock().unwrap().forget(thread_id);
+        self.forget_stopped_prompts(thread_id);
         self.close_thread(thread_id).await;
         self.inner.idle_stopped.lock().unwrap().remove(thread_id);
     }

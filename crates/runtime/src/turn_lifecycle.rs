@@ -272,6 +272,8 @@ pub struct TurnLifecycle {
     pub(crate) compaction_failures: OrderedMap<HeldError>,
     pub(crate) compaction_deadlines: OrderedMap<Value>,
     pub(crate) failover_retries: OrderedMap<Vec<String>>,
+    /// `#emptyAnswerRetries`: deliveries whose next run answers an empty teammate-result turn.
+    pub(crate) empty_answer_retries: HashSet<String>,
     pub(crate) refused_retries: HashSet<String>,
     pub(crate) safety_blocked_turns: HashSet<String>,
     pub(crate) session_failures: OrderedMap<i64>,
@@ -353,6 +355,7 @@ impl TurnLifecycle {
             compaction_failures: OrderedMap::default(),
             compaction_deadlines: OrderedMap::default(),
             failover_retries: OrderedMap::default(),
+            empty_answer_retries: HashSet::new(),
             refused_retries: HashSet::new(),
             safety_blocked_turns: HashSet::new(),
             session_failures: OrderedMap::default(),
@@ -576,6 +579,11 @@ impl TurnLifecycle {
                 None => break,
             }
         }
+    }
+
+    /// `runsAgainAfterEmptyAnswer(deliveryId)`.
+    pub fn runs_again_after_empty_answer(&self, delivery_id: &str) -> bool {
+        self.empty_answer_retries.contains(delivery_id)
     }
 
     /// `dispose()`: drops all turn state. Armed timers are cleared through `timers.clear`.

@@ -1,4 +1,6 @@
-//! `DeltaBuffer` of `delta-buffer.ts`: streamed text is collected per message and saved in batches. Clock injected
+//! `DeltaBuffer` of `delta-buffer.ts` (after upstream #24843): streamed text is collected per message; the live deltas go out every
+//! 100 ms with revisions that the database reserves in memory, and the message is saved about once a second (the end of a
+//! stream, a stop, a page read and the quit save it at once). Clock injected
 //! (`set_now`, `advance_to`); the database and the event hook are the [`DeltaHost`] the caller passes to each call.
 //! `Err(Unexpected)` is the TS `throw` of a non-storage database error (the buffer state is already updated, like in TS).
 //! Not ported: the `perfCount` probes and the log lines (`logger.warn` once while saves fail, `logger.info` when they work again).
@@ -6,14 +8,9 @@
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-const SAVE_INTERVAL_MS: f64 = 100.0;
-const SAVE_INTERVAL_PER_MESSAGE_MS: f64 = 10.0;
-const LONGEST_SAVE_INTERVAL_MS: f64 = 500.0;
-const FLUSH_BYTES: usize = 8 * 1024;
-
-fn save_interval(messages_in_last_save: usize) -> f64 {
-    LONGEST_SAVE_INTERVAL_MS.min(SAVE_INTERVAL_MS.max(messages_in_last_save as f64 * SAVE_INTERVAL_PER_MESSAGE_MS))
-}
+const SEND_INTERVAL_MS: f64 = 100.0;
+const SAVE_INTERVAL_MS: f64 = 1000.0;
+const SEND_AT_ONCE_BYTES: usize = 8 * 1024;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingDelta {
@@ -26,11 +23,13 @@ pub struct PendingDelta {
     pub created_at: String,
 }
 
+/// `StreamingMessage`: `delta.text` is the text not sent live yet.
 #[derive(Debug, Clone)]
 struct Buffered {
     delta: PendingDelta,
     bytes: usize,
-    retrying: bool,
+    unsaved_bytes: usize,
+    unsent: bool,
 }
 
 /// What the database is asked to save (`streamingWrite`): the conversation `agentId`/`publicThreadId`, the message and its size.
@@ -78,6 +77,8 @@ pub trait DeltaHost {
     fn persist_one(&mut self, write: &Write) -> Result<u64, Failure>;
     /// `Err` = the whole batch threw; `Ok` has one result per write.
     fn persist_many(&mut self, writes: &[Write]) -> Result<Vec<Result<u64, Failure>>, Failure>;
+    /// `reserveConversationRevision()`.
+    fn reserve_revision(&mut self) -> Result<u64, Failure>;
     fn emit(&mut self, event: DeltaEvent);
 }
 
@@ -89,17 +90,16 @@ pub struct Unexpected;
 pub struct DeltaBuffer {
     now: f64,
     /// Insertion-ordered like a JS `Map`.
-    pending: Vec<(String, Buffered)>,
-    /// Due time and creation number of the save timer.
-    tick: Option<(f64, u64)>,
+    messages: Vec<(String, Buffered)>,
+    /// Due time and creation number of the live send timer and of the save timer.
+    send_tick: Option<(f64, u64)>,
+    save_tick: Option<(f64, u64)>,
     seq: u64,
     save_failing: bool,
-    messages_in_last_save: usize,
-    last_save_at: f64,
 }
 
-fn write_of(p: &PendingDelta, bytes: usize) -> Write {
-    Write { agent_id: p.agent_id.clone(), thread_id: p.public_thread_id.clone(), message_id: p.message_id.clone(), turn_id: p.turn_id.clone(), bytes }
+fn write_of(p: &PendingDelta, unsaved_bytes: usize) -> Write {
+    Write { agent_id: p.agent_id.clone(), thread_id: p.public_thread_id.clone(), message_id: p.message_id.clone(), turn_id: p.turn_id.clone(), bytes: unsaved_bytes }
 }
 
 impl DeltaBuffer {
@@ -115,34 +115,40 @@ impl DeltaBuffer {
         self.now
     }
 
+    /// The next due time of the two timers.
     pub fn next_due(&self) -> Option<f64> {
-        self.tick.map(|t| t.0)
+        match (self.send_tick, self.save_tick) {
+            (Some(a), Some(b)) => Some(a.0.min(b.0)),
+            (Some(a), None) => Some(a.0),
+            (None, Some(b)) => Some(b.0),
+            (None, None) => None,
+        }
     }
 
     pub fn buffer(&mut self, delta: PendingDelta, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
         let key = format!("{}:{}:{}", delta.external_thread_id, delta.turn_id, delta.message_id);
-        if let Some(i) = self.pending.iter().position(|(k, _)| *k == key) {
-            let existing = &mut self.pending[i].1;
-            existing.bytes += delta.text.len();
-            existing.delta.text.push_str(&delta.text);
-            if !existing.retrying && existing.bytes >= FLUSH_BYTES {
-                return self.flush_key(&key, true, host);
-            }
-            return Ok(());
-        }
         let bytes = delta.text.len();
-        self.pending.push((key, Buffered { delta, bytes, retrying: false }));
-        self.schedule();
-        Ok(())
-    }
-
-    fn schedule(&mut self) {
-        if self.tick.is_some() {
-            return;
+        let at = match self.messages.iter().position(|(k, _)| *k == key) {
+            Some(at) => at,
+            None => {
+                let message = Buffered { delta: PendingDelta { text: String::new(), ..delta.clone() }, bytes: 0, unsaved_bytes: 0, unsent: true };
+                self.messages.push((key.clone(), message));
+                self.messages.len() - 1
+            }
+        };
+        let message = &mut self.messages[at].1;
+        message.delta.text.push_str(&delta.text);
+        message.bytes += bytes;
+        message.unsaved_bytes += bytes;
+        message.unsent = true;
+        let at_once = !self.save_failing && message.bytes >= SEND_AT_ONCE_BYTES;
+        if at_once {
+            // A thrown error skips the scheduling, as in TS.
+            self.send_live(&key, host)?;
         }
-        let recent = if self.now - self.last_save_at <= LONGEST_SAVE_INTERVAL_MS { self.messages_in_last_save } else { 0 };
-        self.seq += 1;
-        self.tick = Some((self.now + save_interval(recent), self.seq));
+        self.schedule_send();
+        self.schedule_save();
+        Ok(())
     }
 
     pub fn flush(&mut self, key: &str, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
@@ -150,40 +156,105 @@ impl DeltaBuffer {
     }
 
     fn flush_key(&mut self, key: &str, keep_on_failure: bool, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
-        let Some(i) = self.pending.iter().position(|(k, _)| k == key) else { return Ok(()) };
-        let (_, pending) = self.pending.remove(i);
-        match host.persist_one(&write_of(&pending.delta, pending.bytes)) {
+        let Some(i) = self.messages.iter().position(|(k, _)| k == key) else { return Ok(()) };
+        let (_, message) = self.messages.remove(i);
+        match host.persist_one(&write_of(&message.delta, message.unsaved_bytes)) {
             Err(Failure::Other) => Err(Unexpected),
             Err(Failure::Storage) => {
                 self.save_failed();
                 if keep_on_failure {
-                    self.keep(key.to_string(), pending);
+                    self.keep(key.to_string(), message);
                 }
                 Ok(())
             }
             Ok(revision) => {
                 self.save_failing = false;
-                host.emit(event_of(&pending, revision));
+                if message.unsent {
+                    host.emit(event_of(&message, revision));
+                }
                 Ok(())
             }
         }
     }
 
-    fn flush_waiting(&mut self, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
-        self.tick = None;
-        self.messages_in_last_save = self.pending.len();
-        self.last_save_at = self.now;
-        if self.pending.is_empty() {
+    pub fn flush_turn(&mut self, turn_id: &str, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
+        let keys: Vec<String> = self.messages.iter().filter(|(_, b)| b.delta.turn_id == turn_id).map(|(k, _)| k.clone()).collect();
+        for key in keys {
+            self.flush(&key, host)?;
+        }
+        Ok(())
+    }
+
+    /// `saveAgent(agentId)`: a read of the conversation sees the text of a streaming message.
+    pub fn save_agent(&mut self, agent_id: &str, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
+        let keys: Vec<String> = self.messages.iter().filter(|(_, b)| b.delta.agent_id == agent_id).map(|(k, _)| k.clone()).collect();
+        for key in keys {
+            self.flush_key(&key, true, host)?;
+        }
+        Ok(())
+    }
+
+    fn schedule_send(&mut self) {
+        if self.send_tick.is_none() {
+            self.seq += 1;
+            self.send_tick = Some((self.now + SEND_INTERVAL_MS, self.seq));
+        }
+    }
+
+    fn schedule_save(&mut self) {
+        if self.save_tick.is_none() {
+            self.seq += 1;
+            self.save_tick = Some((self.now + SAVE_INTERVAL_MS, self.seq));
+        }
+    }
+
+    /// `#sendWaiting`.
+    fn send_waiting(&mut self, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
+        self.send_tick = None;
+        if self.save_failing {
             return Ok(());
         }
-        let waiting = std::mem::take(&mut self.pending);
-        let writes: Vec<Write> = waiting.iter().map(|(_, b)| write_of(&b.delta, b.bytes)).collect();
+        let keys: Vec<String> = self.messages.iter().filter(|(_, m)| m.unsent).map(|(k, _)| k.clone()).collect();
+        for key in keys {
+            if !self.send_live(&key, host)? {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    /// `#sendLive(message)`: false when the revision could not be reserved (a storage failure).
+    fn send_live(&mut self, key: &str, host: &mut dyn DeltaHost) -> Result<bool, Unexpected> {
+        let revision = match host.reserve_revision() {
+            Ok(revision) => revision,
+            Err(Failure::Other) => return Err(Unexpected),
+            Err(Failure::Storage) => {
+                self.save_failed();
+                return Ok(false);
+            }
+        };
+        let Some(message) = self.messages.iter_mut().find(|(k, _)| k == key).map(|(_, m)| m) else { return Ok(true) };
+        host.emit(event_of(message, revision));
+        message.unsent = false;
+        message.delta.text.clear();
+        message.bytes = 0;
+        Ok(true)
+    }
+
+    /// `#saveWaiting`.
+    fn save_waiting(&mut self, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
+        self.save_tick = None;
+        if self.messages.is_empty() {
+            return Ok(());
+        }
+        let saving = std::mem::take(&mut self.messages);
+        let writes: Vec<Write> = saving.iter().map(|(_, b)| write_of(&b.delta, b.unsaved_bytes)).collect();
         let results = match host.persist_many(&writes) {
             Err(Failure::Other) => return Err(Unexpected),
             Err(Failure::Storage) => {
                 self.save_failed();
-                for (key, pending) in waiting {
-                    self.keep(key, pending);
+                for (key, message) in saving {
+                    self.keep(key, message);
                 }
                 return Ok(());
             }
@@ -191,7 +262,7 @@ impl DeltaBuffer {
         };
         let mut unexpected = false;
         let mut failed = false;
-        for (index, (key, pending)) in waiting.into_iter().enumerate() {
+        for (index, (key, message)) in saving.into_iter().enumerate() {
             let Some(result) = results.get(index) else { continue };
             match result {
                 Err(Failure::Other) => unexpected = true,
@@ -200,9 +271,13 @@ impl DeltaBuffer {
                         self.save_failed();
                     }
                     failed = true;
-                    self.keep(key, pending);
+                    self.keep(key, message);
                 }
-                Ok(revision) => host.emit(event_of(&pending, *revision)),
+                Ok(revision) => {
+                    if message.unsent {
+                        host.emit(event_of(&message, *revision));
+                    }
+                }
             }
         }
         if !failed {
@@ -211,38 +286,45 @@ impl DeltaBuffer {
         if unexpected { Err(Unexpected) } else { Ok(()) }
     }
 
-    fn keep(&mut self, key: String, mut pending: Buffered) {
-        pending.retrying = true;
-        match self.pending.iter_mut().find(|(k, _)| *k == key) {
-            Some(slot) => slot.1 = pending,
-            None => self.pending.push((key, pending)),
+    fn keep(&mut self, key: String, message: Buffered) {
+        match self.messages.iter_mut().find(|(k, _)| *k == key) {
+            Some(slot) => slot.1 = message,
+            None => self.messages.push((key, message)),
         }
-        self.schedule();
+        self.schedule_save();
     }
 
     fn save_failed(&mut self) {
         self.save_failing = true;
     }
 
-    pub fn flush_turn(&mut self, turn_id: &str, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
-        let keys: Vec<String> = self.pending.iter().filter(|(_, b)| b.delta.turn_id == turn_id).map(|(k, _)| k.clone()).collect();
-        for key in keys {
-            self.flush(&key, host)?;
+    /// `dispose()`: the timers stop and everything still buffered is saved (no event; a failure is only logged).
+    pub fn dispose(&mut self, host: &mut dyn DeltaHost) {
+        self.send_tick = None;
+        self.save_tick = None;
+        if self.messages.is_empty() {
+            return;
         }
-        Ok(())
+        let saving = std::mem::take(&mut self.messages);
+        let writes: Vec<Write> = saving.iter().map(|(_, b)| write_of(&b.delta, b.unsaved_bytes)).collect();
+        let _ = host.persist_many(&writes);
     }
 
-    pub fn dispose(&mut self) {
-        self.tick = None;
-        self.pending.clear();
-    }
-
-    /// Move the clock to `to`; the save timer fires if due. A thrown error of the timer is returned (TS: uncaught in the timer).
+    /// Move the clock to `to`; the timers fire when due, the earlier (or earlier created) one first. A thrown error of a
+    /// timer is returned (TS: uncaught in the timer).
     pub fn advance_to(&mut self, to: f64, host: &mut dyn DeltaHost) -> Result<(), Unexpected> {
         let mut result = Ok(());
-        while let Some((due, _)) = self.tick.filter(|t| t.0 <= to) {
+        loop {
+            let send = self.send_tick.filter(|t| t.0 <= to);
+            let save = self.save_tick.filter(|t| t.0 <= to);
+            let (due, is_send) = match (send, save) {
+                (Some(a), Some(b)) => if (a.0, a.1) <= (b.0, b.1) { (a.0, true) } else { (b.0, false) },
+                (Some(a), None) => (a.0, true),
+                (None, Some(b)) => (b.0, false),
+                (None, None) => break,
+            };
             self.now = self.now.max(due);
-            let outcome = self.flush_waiting(host);
+            let outcome = if is_send { self.send_waiting(host) } else { self.save_waiting(host) };
             if outcome.is_err() {
                 result = outcome;
             }

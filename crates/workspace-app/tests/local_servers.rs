@@ -281,6 +281,18 @@ async fn settle() {
 
 /// `vi.advanceTimersByTimeAsync(ms)`: with paused time the runtime moves the clock from one timer to the next only
 /// when every task waits, so each timer fires at its own time.
+/// The fake child `n` (1-based). A start spawns its child on another task: on a slower runner the step can come first,
+/// so wait (bounded) until the child exists.
+async fn child_of(world: &World, n: usize) -> Arc<FakeChild> {
+    for _ in 0..500 {
+        if let Some(child) = world.children.lock().unwrap().get(n - 1) {
+            return child.clone();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the fake child {n} never started");
+}
+
 async fn advance(total: u64) {
     tokio::time::sleep(Duration::from_millis(total)).await;
     settle().await;
@@ -442,11 +454,11 @@ async fn run_scenario(scenario: &Value, start_ms: i64) -> Vec<String> {
                 result = Some(json!(pids));
             }
             "line" => {
-                let child = world.children.lock().unwrap()[step["child"].as_u64().unwrap() as usize - 1].clone();
+                let child = child_of(&world, step["child"].as_u64().unwrap() as usize).await;
                 let _ = child.events.send(ChildEvent::Line(text("line")));
             }
             "exit" => {
-                let child = world.children.lock().unwrap()[step["child"].as_u64().unwrap() as usize - 1].clone();
+                let child = child_of(&world, step["child"].as_u64().unwrap() as usize).await;
                 child.finish(step["code"].as_i64().map(|code| code as i32), step["signal"].as_str().map(str::to_owned));
             }
             "advance" => advance(step["ms"].as_u64().unwrap()).await,

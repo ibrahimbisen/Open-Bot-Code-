@@ -374,6 +374,23 @@ impl HostAdmin {
                 }
                 remote::admin(servers, &server_id, cap::CACHE_EXPIRY_COMPACTION, texts::CACHE_EXPIRY_COMPACTION_UNSUPPORTED, route::CACHE_EXPIRY_COMPACTION_UPDATE, json!({ "enabled": enabled }), decode::cache_expiry_compaction).await
             }
+            "host-admin:get-project-scaffold" => {
+                if local {
+                    return get(&s.project_scaffold).await;
+                }
+                remote::admin(servers, &server_id, cap::PROJECT_SCAFFOLD, texts::PROJECT_SCAFFOLD_UNSUPPORTED, route::PROJECT_SCAFFOLD_SETTINGS, json!({}), decode::project_scaffold).await
+            }
+            "host-admin:set-project-scaffold" => {
+                let setting = set::parse_project_scaffold(present(payload))?;
+                if local {
+                    let current = get(&s.project_scaffold).await?;
+                    if current.get("templateFolder").and_then(Value::as_str) != Some(setting.template_folder.as_str()) {
+                        codebot_workflows::scaffold::check_template_folder(&setting.template_folder).map_err(Failure::text)?;
+                    }
+                    return put(&s.project_scaffold, setting.to_value()).await;
+                }
+                remote::admin(servers, &server_id, cap::PROJECT_SCAFFOLD, texts::PROJECT_SCAFFOLD_UNSUPPORTED, route::PROJECT_SCAFFOLD_UPDATE, setting.to_value(), decode::project_scaffold).await
+            }
             "host-admin:get-claude-compact-window" => {
                 if local {
                     return get(&s.claude_compact_window).await;

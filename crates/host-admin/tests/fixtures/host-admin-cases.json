@@ -203,12 +203,7 @@
         },
         "result": {
           "limit": 256,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "calls": []
       },
@@ -219,12 +214,7 @@
         },
         "result": {
           "interval": 20,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "calls": []
       },
@@ -235,11 +225,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": []
       },
@@ -352,6 +338,18 @@
         "calls": []
       },
       {
+        "channel": "host-admin:get-project-scaffold",
+        "params": {
+          "serverId": "local"
+        },
+        "result": {
+          "templateCopy": true,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": []
+      },
+      {
         "channel": "host-admin:get-voice-model",
         "params": {
           "serverId": "local"
@@ -373,11 +371,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["get_model_statuses"]]
       },
       {
         "channel": "host-admin:get-signal-home",
@@ -460,10 +454,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": false
         },
         "calls": []
@@ -485,11 +476,7 @@
           "serverId": "local"
         },
         "result": null,
-        "calls": [
-          [
-            "rotate_identity_key"
-          ]
-        ]
+        "calls": [["rotate_identity_key"]]
       },
       {
         "channel": "host-admin:get-release-status",
@@ -796,11 +783,7 @@
           "automaticTurnLimit": null,
           "defaultAgentTaskLimit": 4
         },
-        "calls": [
-          [
-            "turn_limits_changed"
-          ]
-        ]
+        "calls": [["turn_limits_changed"]]
       },
       {
         "channel": "host-admin:set-personality",
@@ -823,17 +806,10 @@
         },
         "result": {
           "limit": 512,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "calls": [
-          [
-            "memory_limit_changed"
-          ],
+          ["memory_limit_changed"],
           [
             "event",
             "app:agent-memory-limit",
@@ -851,12 +827,7 @@
         },
         "result": {
           "interval": 40,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "calls": []
       },
@@ -868,11 +839,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": []
       },
@@ -915,11 +882,7 @@
         "result": {
           "ttl": "1h"
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-claude-user-setup",
@@ -930,11 +893,7 @@
         "result": {
           "enabled": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-claude-chrome",
@@ -975,11 +934,7 @@
         "result": {
           "enabled": false
         },
-        "calls": [
-          [
-            "close_all"
-          ]
-        ]
+        "calls": [["close_all"]]
       },
       {
         "channel": "host-admin:set-browser-tab-limit",
@@ -990,11 +945,7 @@
         "result": {
           "limit": 7
         },
-        "calls": [
-          [
-            "apply_agent_tab_limit"
-          ]
-        ]
+        "calls": [["apply_agent_tab_limit"]]
       },
       {
         "channel": "host-admin:set-cache-expiry-compaction",
@@ -1016,11 +967,24 @@
         "result": {
           "tokens": 400000
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
+      },
+      {
+        "channel": "host-admin:set-project-scaffold",
+        "params": {
+          "serverId": "local",
+          "payload": {
+            "templateCopy": false,
+            "templateFolder": "",
+            "fileMap": true
+          }
+        },
+        "result": {
+          "templateCopy": false,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": []
       },
       {
         "channel": "host-admin:get-timezone",
@@ -1063,12 +1027,7 @@
         },
         "result": {
           "limit": 512,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "calls": []
       },
@@ -1079,12 +1038,7 @@
         },
         "result": {
           "interval": 40,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "calls": []
       },
@@ -1095,11 +1049,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": []
       },
@@ -1212,6 +1162,18 @@
         "calls": []
       },
       {
+        "channel": "host-admin:get-project-scaffold",
+        "params": {
+          "serverId": "local"
+        },
+        "result": {
+          "templateCopy": false,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": []
+      },
+      {
         "channel": "host-admin:get-voice-model",
         "params": {
           "serverId": "local"
@@ -1233,11 +1195,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["get_model_statuses"]]
       },
       {
         "channel": "host-admin:get-signal-home",
@@ -1307,11 +1265,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": []
       },
@@ -1323,17 +1277,9 @@
         },
         "result": {
           "mode": "off",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
-        "calls": [
-          [
-            "skill_revision_changed"
-          ]
-        ]
+        "calls": [["skill_revision_changed"]]
       },
       {
         "channel": "host-admin:set-timezone",
@@ -1362,11 +1308,7 @@
           "automaticTurnLimit": null,
           "defaultAgentTaskLimit": 4
         },
-        "calls": [
-          [
-            "turn_limits_changed"
-          ]
-        ]
+        "calls": [["turn_limits_changed"]]
       },
       {
         "channel": "host-admin:set-claude-compact-window",
@@ -1377,11 +1319,7 @@
         "result": {
           "tokens": null
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-personality",
@@ -1394,11 +1332,7 @@
         "result": {
           "responseStyle": "natural"
         },
-        "calls": [
-          [
-            "response_style_changed"
-          ]
-        ]
+        "calls": [["response_style_changed"]]
       },
       {
         "channel": "host-admin:set-machine-alerts",
@@ -1468,6 +1402,7 @@
       "codebot-host-turn-limits-v1.json": "{\"version\":1,\"turnLimit\":\"unlimited\",\"agentTaskLimit\":null}\n",
       "codebot-machine-alerts-v1.json": "{\"version\":1,\"diskPercent\":70,\"memoryPercent\":75,\"cpuPercent\":99,\"responsibleMemberId\":\"member-admin\"}\n",
       "codebot-memory-review-v1.json": "{\"version\":1,\"interval\":40}\n",
+      "codebot-project-scaffold-v1.json": "{\"version\":1,\"templateCopy\":false,\"templateFolder\":\"\",\"fileMap\":true}\n",
       "codebot-prompt-cache-ttl-v1.json": "{\"version\":1,\"ttl\":\"1h\"}\n",
       "codebot-server-personality-v1.json": "{\"version\":1,\"responseStyle\":\"natural\"}\n",
       "codebot-server-timezone-v1.json": "{\"version\":1,\"timezone\":null}\n",
@@ -1942,6 +1877,38 @@
         "calls": []
       },
       {
+        "channel": "host-admin:set-project-scaffold",
+        "params": {
+          "serverId": "local",
+          "payload": {
+            "templateCopy": "yes",
+            "templateFolder": "",
+            "fileMap": true
+          }
+        },
+        "error": {
+          "message": "Invalid project scaffold setting.",
+          "reference": null
+        },
+        "calls": []
+      },
+      {
+        "channel": "host-admin:set-project-scaffold",
+        "params": {
+          "serverId": "local",
+          "payload": {
+            "templateCopy": true,
+            "templateFolder": "/",
+            "fileMap": true
+          }
+        },
+        "error": {
+          "message": "Use the full path of a folder on the server that has CLAUDE.md or a .claude folder. The home folder and the disk root are not permitted.",
+          "reference": null
+        },
+        "calls": []
+      },
+      {
         "channel": "host-admin:start-update",
         "params": {
           "serverId": "local",
@@ -2406,12 +2373,7 @@
         },
         "result": {
           "limit": 256,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "calls": []
       },
@@ -2422,12 +2384,7 @@
         },
         "result": {
           "interval": 10,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "calls": []
       },
@@ -2438,11 +2395,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": []
       },
@@ -2555,6 +2508,18 @@
         "calls": []
       },
       {
+        "channel": "host-admin:get-project-scaffold",
+        "params": {
+          "serverId": "local"
+        },
+        "result": {
+          "templateCopy": true,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": []
+      },
+      {
         "channel": "host-admin:get-voice-model",
         "params": {
           "serverId": "local"
@@ -2576,11 +2541,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["get_model_statuses"]]
       },
       {
         "channel": "host-admin:get-signal-home",
@@ -2638,9 +2599,7 @@
               "agents": {
                 "agent-2": "manage"
               },
-              "memberIds": [
-                "member-1"
-              ]
+              "memberIds": ["member-1"]
             }
           ]
         },
@@ -2707,9 +2666,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": []
@@ -2735,9 +2692,7 @@
             }
           ],
           "cliPath": null,
-          "launchArguments": [
-            "--debug"
-          ]
+          "launchArguments": ["--debug"]
         },
         "calls": []
       },
@@ -2755,9 +2710,7 @@
               "name": "GPT-5"
             }
           ],
-          "shown": [
-            "gpt-5"
-          ],
+          "shown": ["gpt-5"],
           "changed": false
         },
         "calls": []
@@ -2776,6 +2729,7 @@
       "codebot-advanced-features-v1.json": "{\"version\":1,\"features\":{\"routines\":true,\"bogus\":true}}",
       "codebot-browser-tab-limit-v1.json": "{\"version\":1,\"limit\":2.5}",
       "codebot-claude-compact-window-v1.json": "{\"version\":1,\"tokens\":1000000}",
+      "codebot-project-scaffold-v1.json": "{\"version\":1,\"templateCopy\":\"yes\",\"templateFolder\":\"\",\"fileMap\":true}",
       "codebot-provider-environment-v1.json": "{\"version\":1,\"providers\":{\"claude\":[{\"name\":\"API_BASE\",\"value\":\"https://x.test\",\"sensitive\":false},{\"name\":\"TOKEN\",\"sensitive\":true},{\"bad\":1}],\"grok\":[]}}",
       "codebot-provider-instances-v1.json": "{\"version\":1,\"instances\":{\"claude:a00000000000000aa\":{\"variables\":[{\"name\":\"MODE\",\"sensitive\":false,\"value\":\"fast\"}],\"cliPath\":null,\"launchArguments\":[\"--debug\"]}}}",
       "codebot-model-visibility-v1.json": "{\"version\":1,\"providers\":{\"claude\":{\"hidden\":[\"claude-sonnet\",4]},\"codex\":{\"hidden\":\"x\"}}}",
@@ -2796,6 +2750,7 @@
       "codebot-memory-review-v1.json": "{\"version\":1,\"interval\":10,\"extra\":true}",
       "codebot-model-names-v1.json": "{\"version\":1,\"names\":{\"claude\":{\"claude-opus\":\"Big\"}}}",
       "codebot-model-visibility-v1.json": "{\"version\":1,\"providers\":{\"claude\":{\"hidden\":[\"claude-sonnet\",4]},\"codex\":{\"hidden\":\"x\"}}}",
+      "codebot-project-scaffold-v1.json": "{\"version\":1,\"templateCopy\":\"yes\",\"templateFolder\":\"\",\"fileMap\":true}",
       "codebot-prompt-cache-ttl-v1.json": "",
       "codebot-provider-environment-v1.json": "{\"version\":1,\"providers\":{\"claude\":[{\"name\":\"API_BASE\",\"value\":\"https://x.test\",\"sensitive\":false},{\"name\":\"TOKEN\",\"sensitive\":true},{\"bad\":1}],\"grok\":[]}}",
       "codebot-provider-instances-v1.json": "{\"version\":1,\"instances\":{\"claude:a00000000000000aa\":{\"variables\":[{\"name\":\"MODE\",\"sensitive\":false,\"value\":\"fast\"}],\"cliPath\":null,\"launchArguments\":[\"--debug\"]}}}",
@@ -3322,10 +3277,7 @@
                 "agents": {
                   "agent-2": "manage"
                 },
-                "memberIds": [
-                  "member-1",
-                  "member-1"
-                ]
+                "memberIds": ["member-1", "member-1"]
               }
             ]
           }
@@ -3346,9 +3298,7 @@
               "agents": {
                 "agent-2": "manage"
               },
-              "memberIds": [
-                "member-1"
-              ]
+              "memberIds": ["member-1"]
             }
           ]
         },
@@ -3384,9 +3334,7 @@
                 "id": "role-1",
                 "name": "Crew B",
                 "agents": {},
-                "memberIds": [
-                  "member-admin"
-                ]
+                "memberIds": ["member-admin"]
               },
               {
                 "id": "role-2",
@@ -3411,9 +3359,7 @@
               "id": "role-1",
               "name": "Crew B",
               "agents": {},
-              "memberIds": [
-                "member-admin"
-              ]
+              "memberIds": ["member-admin"]
             },
             {
               "id": "role-2",
@@ -4105,22 +4051,9 @@
           ]
         },
         "calls": [
-          [
-            "set_secrets",
-            [
-              [
-                "codebot:provider-env:claude:TOKEN",
-                "secret-1"
-              ]
-            ]
-          ],
-          [
-            "provider_spawn_settings_changed",
-            "claude"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
+          ["set_secrets", [["codebot:provider-env:claude:TOKEN", "secret-1"]]],
+          ["provider_spawn_settings_changed", "claude"],
+          ["notify_provider_settings_changed"]
         ]
       },
       {
@@ -4213,15 +4146,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "provider_spawn_settings_changed",
-            "claude"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["provider_spawn_settings_changed", "claude"], ["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-provider-environment",
@@ -4374,15 +4299,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "provider_spawn_settings_changed",
-            "antigravity"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["provider_spawn_settings_changed", "antigravity"], ["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:get-provider-environment",
@@ -4417,22 +4334,9 @@
           "variables": []
         },
         "calls": [
-          [
-            "set_secrets",
-            [
-              [
-                "codebot:provider-env:claude:TOKEN",
-                null
-              ]
-            ]
-          ],
-          [
-            "provider_spawn_settings_changed",
-            "claude"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
+          ["set_secrets", [["codebot:provider-env:claude:TOKEN", null]]],
+          ["provider_spawn_settings_changed", "claude"],
+          ["notify_provider_settings_changed"]
         ]
       },
       {
@@ -4635,17 +4539,7 @@
           "message": "The sensitive values are too long together. Save shorter values or fewer of them.",
           "reference": "error/ProviderEnvironmentRefused"
         },
-        "calls": [
-          [
-            "set_secrets",
-            [
-              [
-                "codebot:provider-env:claude:TOKEN",
-                "big"
-              ]
-            ]
-          ]
-        ]
+        "calls": [["set_secrets", [["codebot:provider-env:claude:TOKEN", "big"]]]]
       },
       {
         "channel": "host-admin:get-provider-environment",
@@ -4876,9 +4770,7 @@
               }
             ],
             "cliPath": null,
-            "launchArguments": [
-              "--verbose"
-            ]
+            "launchArguments": ["--verbose"]
           }
         },
         "result": {
@@ -4899,28 +4791,12 @@
             }
           ],
           "cliPath": null,
-          "launchArguments": [
-            "--verbose"
-          ]
+          "launchArguments": ["--verbose"]
         },
         "calls": [
-          [
-            "set_secrets",
-            [
-              [
-                "codebot:provider-env:claude@a00000000000000aa:KEY",
-                "k-1"
-              ]
-            ]
-          ],
-          [
-            "provider_instance_changed",
-            "claude",
-            "a00000000000000aa"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
+          ["set_secrets", [["codebot:provider-env:claude@a00000000000000aa:KEY", "k-1"]]],
+          ["provider_instance_changed", "claude", "a00000000000000aa"],
+          ["notify_provider_settings_changed"]
         ]
       },
       {
@@ -4950,9 +4826,7 @@
             }
           ],
           "cliPath": null,
-          "launchArguments": [
-            "--verbose"
-          ]
+          "launchArguments": ["--verbose"]
         },
         "calls": []
       },
@@ -4995,10 +4869,7 @@
               }
             ],
             "cliPath": null,
-            "launchArguments": [
-              "--dangerously-skip-permissions",
-              "-p"
-            ]
+            "launchArguments": ["--dangerously-skip-permissions", "-p"]
           }
         },
         "error": {
@@ -5027,23 +4898,9 @@
           "launchArguments": []
         },
         "calls": [
-          [
-            "set_secrets",
-            [
-              [
-                "codebot:provider-env:claude@a00000000000000aa:KEY",
-                null
-              ]
-            ]
-          ],
-          [
-            "provider_instance_changed",
-            "claude",
-            "a00000000000000aa"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
+          ["set_secrets", [["codebot:provider-env:claude@a00000000000000aa:KEY", null]]],
+          ["provider_instance_changed", "claude", "a00000000000000aa"],
+          ["notify_provider_settings_changed"]
         ]
       },
       {
@@ -5098,19 +4955,9 @@
           "launchArguments": []
         },
         "calls": [
-          [
-            "add_provider_instance",
-            "codex",
-            "Second"
-          ],
-          [
-            "provider_instance_changed",
-            "codex",
-            "a00000000000000bb"
-          ],
-          [
-            "notify_provider_settings_changed"
-          ]
+          ["add_provider_instance", "codex", "Second"],
+          ["provider_instance_changed", "codex", "a00000000000000bb"],
+          ["notify_provider_settings_changed"]
         ]
       },
       {
@@ -5382,13 +5229,7 @@
           "message": "",
           "reference": "code/provider_busy"
         },
-        "calls": [
-          [
-            "add_provider_instance",
-            "claude",
-            null
-          ]
-        ]
+        "calls": [["add_provider_instance", "claude", null]]
       }
     ],
     "inputFiles": {},
@@ -5575,10 +5416,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": false
         },
         "calls": []
@@ -5589,9 +5427,7 @@
           "serverId": "local",
           "payload": {
             "provider": "claude",
-            "shown": [
-              "claude-opus"
-            ]
+            "shown": ["claude-opus"]
           }
         },
         "result": {
@@ -5606,16 +5442,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-model-visibility",
@@ -5623,11 +5453,7 @@
           "serverId": "local",
           "payload": {
             "provider": "claude",
-            "shown": [
-              "claude-opus",
-              "claude-opus",
-              "gone"
-            ]
+            "shown": ["claude-opus", "claude-opus", "gone"]
           }
         },
         "result": {
@@ -5642,16 +5468,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-model-name",
@@ -5676,16 +5496,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:get-model-visibility",
@@ -5706,9 +5520,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": []
@@ -5735,16 +5547,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-model-name",
@@ -5768,16 +5574,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:set-model-visibility",
@@ -5800,17 +5600,10 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": false
         },
-        "calls": [
-          [
-            "notify_provider_settings_changed"
-          ]
-        ]
+        "calls": [["notify_provider_settings_changed"]]
       },
       {
         "channel": "host-admin:get-model-visibility",
@@ -5830,10 +5623,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": false
         },
         "calls": []
@@ -6044,11 +5834,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["get_model_statuses"]]
       },
       {
         "channel": "host-admin:change-voice-model",
@@ -6084,9 +5870,7 @@
               "language": "automatic"
             }
           ],
-          [
-            "get_model_statuses"
-          ]
+          ["get_model_statuses"]
         ]
       },
       {
@@ -6115,15 +5899,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "start_download",
-            "whisper-turbo"
-          ],
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["start_download", "whisper-turbo"], ["get_model_statuses"]]
       },
       {
         "channel": "host-admin:change-voice-model",
@@ -6151,15 +5927,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "cancel_model_download",
-            "whisper-turbo"
-          ],
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["cancel_model_download", "whisper-turbo"], ["get_model_statuses"]]
       },
       {
         "channel": "host-admin:change-voice-model",
@@ -6187,15 +5955,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "remove_model",
-            "bark-3.0-plus"
-          ],
-          [
-            "get_model_statuses"
-          ]
-        ]
+        "calls": [["remove_model", "bark-3.0-plus"], ["get_model_statuses"]]
       }
     ],
     "inputFiles": {},
@@ -6415,26 +6175,11 @@
           ]
         },
         "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ],
-          [
-            "fetch",
-            "https://signal-eu.example.test/health/ready"
-          ],
-          [
-            "fetch",
-            "https://signal-eu.example.test/health/ready"
-          ],
-          [
-            "fetch",
-            "https://signal-eu.example.test/health/ready"
-          ],
-          [
-            "fetch",
-            "https://signal-eu.example.test/health/ready"
-          ]
+          ["list_remote_signal_homes", "server-team"],
+          ["fetch", "https://signal-eu.example.test/health/ready"],
+          ["fetch", "https://signal-eu.example.test/health/ready"],
+          ["fetch", "https://signal-eu.example.test/health/ready"],
+          ["fetch", "https://signal-eu.example.test/health/ready"]
         ]
       },
       {
@@ -6452,12 +6197,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["list_remote_signal_homes", "server-team"]]
       },
       {
         "channel": "host-admin:set-signal-home",
@@ -6469,12 +6209,7 @@
           "message": "This Signal server is not available.",
           "reference": null
         },
-        "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["list_remote_signal_homes", "server-team"]]
       },
       {
         "channel": "host-admin:set-signal-home",
@@ -6493,17 +6228,9 @@
           ]
         },
         "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ],
-          [
-            "follow_signal_home"
-          ],
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
+          ["list_remote_signal_homes", "server-team"],
+          ["follow_signal_home"],
+          ["list_remote_signal_homes", "server-team"]
         ]
       },
       {
@@ -6522,15 +6249,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "follow_signal_home"
-          ],
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["follow_signal_home"], ["list_remote_signal_homes", "server-team"]]
       }
     ],
     "inputFiles": {},
@@ -6752,14 +6471,8 @@
           ]
         },
         "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ],
-          [
-            "fetch",
-            "http://signal.example.test:8080/health/ready"
-          ]
+          ["list_remote_signal_homes", "server-team"],
+          ["fetch", "http://signal.example.test:8080/health/ready"]
         ]
       },
       {
@@ -6779,17 +6492,9 @@
           ]
         },
         "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ],
-          [
-            "follow_signal_home"
-          ],
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
+          ["list_remote_signal_homes", "server-team"],
+          ["follow_signal_home"],
+          ["list_remote_signal_homes", "server-team"]
         ]
       }
     ],
@@ -7005,12 +6710,7 @@
           "message": "Sign in again.",
           "reference": "http/401/unauthorized"
         },
-        "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["list_remote_signal_homes", "server-team"]]
       },
       {
         "channel": "host-admin:set-signal-home",
@@ -7022,12 +6722,7 @@
           "message": "Sign in again.",
           "reference": "http/401/unauthorized"
         },
-        "calls": [
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["list_remote_signal_homes", "server-team"]]
       },
       {
         "channel": "host-admin:set-signal-home",
@@ -7039,15 +6734,7 @@
           "message": "Sign in again.",
           "reference": "http/401/unauthorized"
         },
-        "calls": [
-          [
-            "follow_signal_home"
-          ],
-          [
-            "list_remote_signal_homes",
-            "server-team"
-          ]
-        ]
+        "calls": [["follow_signal_home"], ["list_remote_signal_homes", "server-team"]]
       }
     ],
     "inputFiles": {},
@@ -7352,11 +7039,7 @@
           "serverId": "local"
         },
         "result": null,
-        "calls": [
-          [
-            "rotate_identity_key"
-          ]
-        ]
+        "calls": [["rotate_identity_key"]]
       }
     ],
     "inputFiles": {},
@@ -7540,11 +7223,7 @@
           "message": "The host is not set up.",
           "reference": "code/host_not_configured"
         },
-        "calls": [
-          [
-            "rotate_identity_key"
-          ]
-        ]
+        "calls": [["rotate_identity_key"]]
       }
     ],
     "inputFiles": {},
@@ -7884,6 +7563,17 @@
         },
         "error": {
           "message": "This connection does not support the Claude compaction size.",
+          "reference": null
+        },
+        "calls": []
+      },
+      {
+        "channel": "host-admin:get-project-scaffold",
+        "params": {
+          "serverId": "srv-1"
+        },
+        "error": {
+          "message": "This connection does not support the project file settings.",
           "reference": null
         },
         "calls": []
@@ -8277,6 +7967,22 @@
         "calls": []
       },
       {
+        "channel": "host-admin:set-project-scaffold",
+        "params": {
+          "serverId": "srv-1",
+          "payload": {
+            "templateCopy": false,
+            "templateFolder": "",
+            "fileMap": true
+          }
+        },
+        "error": {
+          "message": "This connection does not support the project file settings.",
+          "reference": null
+        },
+        "calls": []
+      },
+      {
         "channel": "host-admin:change-voice-model",
         "params": {
           "serverId": "srv-1",
@@ -8348,10 +8054,7 @@
           "serverId": "srv-1",
           "payload": {
             "provider": "claude",
-            "shown": [
-              "claude-opus",
-              "claude-sonnet"
-            ]
+            "shown": ["claude-opus", "claude-sonnet"]
           }
         },
         "error": {
@@ -8541,6 +8244,7 @@
           "cache-expiry-compaction-v1",
           "claude-chrome-v1",
           "claude-compact-window-v1",
+          "project-scaffold-v1",
           "claude-user-setup-v1",
           "host-admin-v1",
           "host-appearance-v1",
@@ -8593,9 +8297,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8623,9 +8325,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8641,9 +8341,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8659,9 +8357,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8677,9 +8373,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8695,9 +8389,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8713,9 +8405,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -8789,55 +8479,27 @@
         },
         "srv-1 /v1/admin/host/agent-memory-limit": {
           "limit": 128,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "srv-1 /v1/admin/host/agent-memory-limit/update": {
           "limit": 512,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "srv-1 /v1/admin/host/memory-review": {
           "interval": 20,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "srv-1 /v1/admin/host/memory-review/update": {
           "interval": 40,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "srv-1 /v1/admin/host/skill-learning": {
           "mode": "ask",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "srv-1 /v1/admin/host/skill-learning/update": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "srv-1 /v1/admin/host/browsing-memory": {
           "enabled": true
@@ -8909,6 +8571,16 @@
         "srv-1 /v1/admin/host/cache-expiry-compaction/update": {
           "enabled": true
         },
+        "srv-1 /v1/admin/host/project-scaffold": {
+          "templateCopy": true,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "srv-1 /v1/admin/host/project-scaffold/update": {
+          "templateCopy": false,
+          "templateFolder": "",
+          "fileMap": true
+        },
         "srv-1 /v1/admin/host/claude-compact-window": {
           "tokens": null
         },
@@ -8942,9 +8614,7 @@
           "accountId": "default",
           "variables": [],
           "cliPath": null,
-          "launchArguments": [
-            "--verbose"
-          ]
+          "launchArguments": ["--verbose"]
         },
         "srv-1 /v1/admin/host/provider-instance/update": {
           "provider": "claude",
@@ -8965,9 +8635,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-visibility/update": {
@@ -8982,10 +8650,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-names": {
@@ -9000,9 +8665,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-names/update": {
@@ -9017,9 +8680,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/agent-access": {
@@ -9037,10 +8698,7 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1",
-                "member-1"
-              ]
+              "memberIds": ["member-1", "member-1"]
             }
           ]
         },
@@ -9059,10 +8717,7 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1",
-                "member-1"
-              ]
+              "memberIds": ["member-1", "member-1"]
             }
           ]
         },
@@ -9177,14 +8832,7 @@
           "timezone": null,
           "systemTimezone": "Asia/Tokyo"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/timezone",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/timezone", {}]]
       },
       {
         "channel": "host-admin:get-turn-limits",
@@ -9197,14 +8845,7 @@
           "agentTaskLimit": null,
           "defaultAgentTaskLimit": 4
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/turn-limits",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/turn-limits", {}]]
       },
       {
         "channel": "host-admin:get-personality",
@@ -9214,14 +8855,7 @@
         "result": {
           "responseStyle": "natural"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/personality",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/personality", {}]]
       },
       {
         "channel": "host-admin:get-agent-memory-limit",
@@ -9230,21 +8864,9 @@
         },
         "result": {
           "limit": 128,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/agent-memory-limit",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/agent-memory-limit", {}]]
       },
       {
         "channel": "host-admin:get-memory-review",
@@ -9253,21 +8875,9 @@
         },
         "result": {
           "interval": 20,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/memory-review",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/memory-review", {}]]
       },
       {
         "channel": "host-admin:get-skill-learning",
@@ -9276,20 +8886,9 @@
         },
         "result": {
           "mode": "ask",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/skill-learning",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/skill-learning", {}]]
       },
       {
         "channel": "host-admin:get-browsing-memory",
@@ -9299,14 +8898,7 @@
         "result": {
           "enabled": true
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/browsing-memory",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/browsing-memory", {}]]
       },
       {
         "channel": "host-admin:get-machine-alerts",
@@ -9319,14 +8911,7 @@
           "cpuPercent": 85,
           "responsibleMemberId": null
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/machine/alerts",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/machine/alerts", {}]]
       },
       {
         "channel": "host-admin:get-prompt-cache-ttl",
@@ -9336,14 +8921,7 @@
         "result": {
           "ttl": "5m"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/prompt-cache-ttl",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/prompt-cache-ttl", {}]]
       },
       {
         "channel": "host-admin:get-claude-user-setup",
@@ -9353,14 +8931,7 @@
         "result": {
           "enabled": false
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/claude-user-setup",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/claude-user-setup", {}]]
       },
       {
         "channel": "host-admin:get-claude-chrome",
@@ -9370,14 +8941,7 @@
         "result": {
           "enabled": false
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/claude-chrome",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/claude-chrome", {}]]
       },
       {
         "channel": "host-admin:get-advanced-features",
@@ -9392,14 +8956,7 @@
           "computerUse": false,
           "remoteDesktop": true
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/advanced-features",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/advanced-features", {}]]
       },
       {
         "channel": "host-admin:get-browser-switch",
@@ -9409,14 +8966,7 @@
         "result": {
           "enabled": true
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/browser-switch",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/browser-switch", {}]]
       },
       {
         "channel": "host-admin:get-browser-tab-limit",
@@ -9426,14 +8976,7 @@
         "result": {
           "limit": 3
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/browser-tab-limit",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/browser-tab-limit", {}]]
       },
       {
         "channel": "host-admin:get-cache-expiry-compaction",
@@ -9443,14 +8986,7 @@
         "result": {
           "enabled": false
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/cache-expiry-compaction",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/cache-expiry-compaction", {}]]
       },
       {
         "channel": "host-admin:get-claude-compact-window",
@@ -9460,14 +8996,19 @@
         "result": {
           "tokens": null
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/claude-compact-window",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/claude-compact-window", {}]]
+      },
+      {
+        "channel": "host-admin:get-project-scaffold",
+        "params": {
+          "serverId": "srv-1"
+        },
+        "result": {
+          "templateCopy": true,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": [["request", "srv-1", "/v1/admin/host/project-scaffold", {}]]
       },
       {
         "channel": "host-admin:get-voice-model",
@@ -9485,14 +9026,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/voice-model",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/voice-model", {}]]
       },
       {
         "channel": "host-admin:get-signal-home",
@@ -9509,14 +9043,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/signal-home",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/signal-home", {}]]
       },
       {
         "channel": "host-admin:get-audit-log",
@@ -9543,14 +9070,7 @@
             }
           ]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/audit",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/audit", {}]]
       },
       {
         "channel": "host-admin:get-agent-access",
@@ -9572,20 +9092,11 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1"
-              ]
+              "memberIds": ["member-1"]
             }
           ]
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/agent-access",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/agent-access", {}]]
       },
       {
         "channel": "host-admin:get-provider-environment",
@@ -9629,9 +9140,7 @@
           "accountId": "default",
           "variables": [],
           "cliPath": null,
-          "launchArguments": [
-            "--verbose"
-          ]
+          "launchArguments": ["--verbose"]
         },
         "calls": [
           [
@@ -9663,9 +9172,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": [
@@ -9685,14 +9192,7 @@
           "serverId": "srv-1"
         },
         "result": null,
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/restart",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/restart", {}]]
       },
       {
         "channel": "host-admin:rotate-host-key",
@@ -9700,18 +9200,7 @@
           "serverId": "srv-1"
         },
         "result": null,
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/key/rotate",
-            {}
-          ],
-          [
-            "refresh_identity",
-            "srv-1"
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/key/rotate", {}], ["refresh_identity", "srv-1"]]
       },
       {
         "channel": "host-admin:get-release-status",
@@ -9724,14 +9213,7 @@
           "phase": "available",
           "method": "self-update"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/release/status",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/release/status", {}]]
       },
       {
         "channel": "host-admin:check-release",
@@ -9744,14 +9226,7 @@
           "phase": "checking",
           "method": "self-update"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/release/check",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/release/check", {}]]
       },
       {
         "channel": "host-admin:get-update-status",
@@ -9770,19 +9245,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/update/status",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/update/status", {}]]
       },
       {
         "channel": "host-admin:check-for-update",
@@ -9800,14 +9266,7 @@
           "autoInstall": false,
           "restart": null
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/update/check",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/update/check", {}]]
       },
       {
         "channel": "host-admin:start-update",
@@ -9827,9 +9286,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
         "calls": [
@@ -9860,19 +9317,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/update/cancel",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/update/cancel", {}]]
       },
       {
         "channel": "host-admin:set-update-settings",
@@ -9894,9 +9342,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
         "calls": [
@@ -9988,12 +9434,7 @@
         },
         "result": {
           "limit": 512,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "calls": [
           [
@@ -10014,12 +9455,7 @@
         },
         "result": {
           "interval": 40,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "calls": [
           [
@@ -10040,11 +9476,7 @@
         },
         "result": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "calls": [
           [
@@ -10278,6 +9710,34 @@
         ]
       },
       {
+        "channel": "host-admin:set-project-scaffold",
+        "params": {
+          "serverId": "srv-1",
+          "payload": {
+            "templateCopy": false,
+            "templateFolder": "",
+            "fileMap": true
+          }
+        },
+        "result": {
+          "templateCopy": false,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "calls": [
+          [
+            "request",
+            "srv-1",
+            "/v1/admin/host/project-scaffold/update",
+            {
+              "templateCopy": false,
+              "templateFolder": "",
+              "fileMap": true
+            }
+          ]
+        ]
+      },
+      {
         "channel": "host-admin:change-voice-model",
         "params": {
           "serverId": "srv-1",
@@ -10420,10 +9880,7 @@
           "serverId": "srv-1",
           "payload": {
             "provider": "claude",
-            "shown": [
-              "claude-opus",
-              "claude-sonnet"
-            ]
+            "shown": ["claude-opus", "claude-sonnet"]
           }
         },
         "result": {
@@ -10438,9 +9895,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": [
@@ -10450,10 +9905,7 @@
             "/v1/admin/host/model-visibility/update",
             {
               "provider": "claude",
-              "shown": [
-                "claude-opus",
-                "claude-sonnet"
-              ]
+              "shown": ["claude-opus", "claude-sonnet"]
             }
           ],
           [
@@ -10488,9 +9940,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": [
@@ -10531,9 +9981,7 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1"
-              ]
+              "memberIds": ["member-1"]
             }
           ]
         },
@@ -10581,10 +10029,7 @@
               "serverName": "Studio 2"
             }
           ],
-          [
-            "refresh_identity",
-            "srv-1"
-          ]
+          ["refresh_identity", "srv-1"]
         ]
       },
       {
@@ -10644,15 +10089,8 @@
               "appearance": null
             }
           ],
-          [
-            "apply_appearance",
-            "srv-1",
-            null
-          ],
-          [
-            "refresh_identity",
-            "srv-1"
-          ]
+          ["apply_appearance", "srv-1", null],
+          ["refresh_identity", "srv-1"]
         ]
       }
     ],
@@ -10748,12 +10186,7 @@
         }
       ],
       "capabilities": {
-        "srv-1": [
-          "host-member-update-v1",
-          "host-update-v1",
-          "model-visibility-v1",
-          "host-key-rotation-v1"
-        ]
+        "srv-1": ["host-member-update-v1", "host-update-v1", "model-visibility-v1", "host-key-rotation-v1"]
       },
       "answers": {
         "srv-1 /v1/admin/host/identity": {},
@@ -10784,9 +10217,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10814,9 +10245,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10832,9 +10261,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10850,9 +10277,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10868,9 +10293,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10886,9 +10309,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10904,9 +10325,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           },
           "extra": "dropped"
         },
@@ -10980,55 +10399,27 @@
         },
         "srv-1 /v1/admin/host/agent-memory-limit": {
           "limit": 128,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "srv-1 /v1/admin/host/agent-memory-limit/update": {
           "limit": 512,
-          "choices": [
-            64,
-            128,
-            256,
-            512
-          ]
+          "choices": [64, 128, 256, 512]
         },
         "srv-1 /v1/admin/host/memory-review": {
           "interval": 20,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "srv-1 /v1/admin/host/memory-review/update": {
           "interval": 40,
-          "choices": [
-            0,
-            10,
-            20,
-            40
-          ]
+          "choices": [0, 10, 20, 40]
         },
         "srv-1 /v1/admin/host/skill-learning": {
           "mode": "ask",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "srv-1 /v1/admin/host/skill-learning/update": {
           "mode": "automatic",
-          "choices": [
-            "automatic",
-            "ask",
-            "off"
-          ]
+          "choices": ["automatic", "ask", "off"]
         },
         "srv-1 /v1/admin/host/browsing-memory": {
           "enabled": true
@@ -11100,6 +10491,16 @@
         "srv-1 /v1/admin/host/cache-expiry-compaction/update": {
           "enabled": true
         },
+        "srv-1 /v1/admin/host/project-scaffold": {
+          "templateCopy": true,
+          "templateFolder": "",
+          "fileMap": true
+        },
+        "srv-1 /v1/admin/host/project-scaffold/update": {
+          "templateCopy": false,
+          "templateFolder": "",
+          "fileMap": true
+        },
         "srv-1 /v1/admin/host/claude-compact-window": {
           "tokens": null
         },
@@ -11133,9 +10534,7 @@
           "accountId": "default",
           "variables": [],
           "cliPath": null,
-          "launchArguments": [
-            "--verbose"
-          ]
+          "launchArguments": ["--verbose"]
         },
         "srv-1 /v1/admin/host/provider-instance/update": {
           "provider": "claude",
@@ -11156,9 +10555,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-visibility/update": {
@@ -11173,10 +10570,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-names": {
@@ -11191,9 +10585,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/admin/host/model-names/update": {
@@ -11208,9 +10600,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "srv-1 /v1/agent-access": {
@@ -11228,10 +10618,7 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1",
-                "member-1"
-              ]
+              "memberIds": ["member-1", "member-1"]
             }
           ]
         },
@@ -11250,10 +10637,7 @@
               "agents": {
                 "agent-1": "chat"
               },
-              "memberIds": [
-                "member-1",
-                "member-1"
-              ]
+              "memberIds": ["member-1", "member-1"]
             }
           ]
         },
@@ -11368,19 +10752,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/update/status",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/update/status", {}]]
       },
       {
         "channel": "host-admin:check-for-update",
@@ -11399,19 +10774,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/update/check",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/update/check", {}]]
       },
       {
         "channel": "host-admin:start-update",
@@ -11431,19 +10797,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/update/start",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/update/start", {}]]
       },
       {
         "channel": "host-admin:cancel-update",
@@ -11462,19 +10819,10 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/update/cancel",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/update/cancel", {}]]
       },
       {
         "channel": "host-admin:set-update-settings",
@@ -11496,9 +10844,7 @@
           "restart": {
             "requestedBy": null,
             "mode": "when-idle",
-            "waitingFor": [
-              "agent-1"
-            ]
+            "waitingFor": ["agent-1"]
           }
         },
         "calls": [
@@ -11530,9 +10876,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus"
-          ],
+          "shown": ["claude-opus"],
           "changed": true
         },
         "calls": [
@@ -11567,10 +10911,7 @@
               "name": "Sonnet"
             }
           ],
-          "shown": [
-            "claude-opus",
-            "claude-sonnet"
-          ],
+          "shown": ["claude-opus", "claude-sonnet"],
           "changed": true
         },
         "calls": [
@@ -11607,18 +10948,7 @@
           "serverId": "srv-1"
         },
         "result": null,
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/key/rotate",
-            {}
-          ],
-          [
-            "refresh_identity",
-            "srv-1"
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/key/rotate", {}], ["refresh_identity", "srv-1"]]
       },
       {
         "channel": "host-admin:get-personality",
@@ -11733,6 +11063,7 @@
           "cache-expiry-compaction-v1",
           "claude-chrome-v1",
           "claude-compact-window-v1",
+          "project-scaffold-v1",
           "claude-user-setup-v1",
           "host-admin-v1",
           "host-appearance-v1",
@@ -11867,14 +11198,7 @@
           "message": "The host returned data that this app could not safely use.",
           "reference": "code/protocol_error"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/timezone",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/timezone", {}]]
       },
       {
         "channel": "host-admin:get-release-status",
@@ -11885,14 +11209,7 @@
           "message": "The host returned data that this app could not safely use.",
           "reference": "code/protocol_error"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/host/release/status",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/host/release/status", {}]]
       },
       {
         "channel": "host-admin:get-turn-limits",
@@ -11903,14 +11220,7 @@
           "message": "HTTP 503: unavailable",
           "reference": "http/503"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/turn-limits",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/turn-limits", {}]]
       },
       {
         "channel": "host-admin:get-agent-access",
@@ -11921,14 +11231,7 @@
           "message": "The host returned data that this app could not safely use.",
           "reference": "code/protocol_error"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/agent-access",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/agent-access", {}]]
       },
       {
         "channel": "host-admin:get-audit-log",
@@ -11939,14 +11242,7 @@
           "message": "The host returned data that this app could not safely use.",
           "reference": "code/protocol_error"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/audit",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/audit", {}]]
       },
       {
         "channel": "host-admin:get-memory-review",
@@ -11957,14 +11253,7 @@
           "message": "No answer.",
           "reference": "code/no_answer"
         },
-        "calls": [
-          [
-            "request",
-            "srv-1",
-            "/v1/admin/host/memory-review",
-            {}
-          ]
-        ]
+        "calls": [["request", "srv-1", "/v1/admin/host/memory-review", {}]]
       },
       {
         "channel": "host-admin:update-identity",
@@ -12345,9 +11634,7 @@
             "accountId": "a00000000000000aa",
             "variables": [],
             "cliPath": null,
-            "launchArguments": [
-              "-v"
-            ]
+            "launchArguments": ["-v"]
           }
         },
         "error": {

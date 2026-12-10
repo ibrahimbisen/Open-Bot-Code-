@@ -114,6 +114,10 @@ impl TurnLifecycle {
         if call_bool(ports, "hooks.turnStopped", &[json!(agent_id), task.map_or(Value::Null, |t| json!(t)), json!(turn_id)])? {
             return Ok(());
         }
+        // `#stopKillsBackgroundWork`: a stop would kill the background work of a Claude thread, so wait on.
+        if running.client.provider == "claude" && self.waiting_threads.get(&thread_id).is_some_and(|waiting| waiting.client.id == running.client.id) {
+            return self.quiet_wait(ports, agent_id, turn_id, self.now, quiet_for, repeated, QUIET_END_MS);
+        }
         let last = self.running_turns.get(turn_id).map_or(running.last_event_at, |r| r.last_event_at);
         let silent_for = self.now - called_at.max(last);
         let open_tools = self.running_turns.get(turn_id).is_some_and(|r| !r.open_tools.is_empty());

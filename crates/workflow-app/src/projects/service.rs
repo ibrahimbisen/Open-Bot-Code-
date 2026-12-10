@@ -149,6 +149,20 @@ fn has_agent(project: &Value, agent_id: &str) -> bool {
     project["agentIds"].as_array().is_some_and(|ids| ids.iter().any(|id| id == agent_id))
 }
 
+/// `scaffoldFolders(folders)`: copies the project template into each folder, in the background (`Effect.runFork`).
+fn scaffold_folders(folders: Vec<String>) {
+    for folder in folders {
+        std::thread::spawn(move || {
+            if let Err(error) = codebot_workflows::scaffold::copy_template(
+                std::path::Path::new(&folder),
+                codebot_workflows::scaffold::Target::Project,
+            ) {
+                tracing::warn!(%error, folder, "The project template could not be copied.");
+            }
+        });
+    }
+}
+
 fn id_of(value: &Value) -> &str {
     value["id"].as_str().unwrap_or_default()
 }
@@ -1029,6 +1043,7 @@ impl ProjectService {
             }
         }
         self.changed(Some(project.clone()), None);
+        scaffold_folders(project_folders(&project));
         self.detail(&project)
     }
 
@@ -1172,6 +1187,7 @@ impl ProjectService {
             fields.insert("mainFolder".into(), json!(path));
             fields.insert("additionalFolders".into(), json!(kept));
         }
+        let fields_main_folder = fields.get("mainFolder").and_then(Value::as_str).map(str::to_owned);
         let next = self.update_record(id_of(&project), fields, true)?;
         if let Some(level) = input.get("accessLevel").and_then(Value::as_str)
             && level != str_of(&project, "accessLevel")
@@ -1181,6 +1197,9 @@ impl ProjectService {
             }
         }
         self.changed(Some(next.clone()), None);
+        if let Some(main) = fields_main_folder {
+            scaffold_folders(vec![main]);
+        }
         self.detail(&next)
     }
 
@@ -1276,6 +1295,7 @@ impl ProjectService {
         next_folders.push(path.clone());
         let next = self.update_record(id_of(&project), change(vec![("additionalFolders", json!(next_folders))]), true)?;
         self.changed(Some(next.clone()), None);
+        scaffold_folders(vec![path.clone()]);
         self.folder_change("added", &path, Some(("replaced", json!(replaced))), &next)
     }
 

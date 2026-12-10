@@ -15,6 +15,7 @@ pub mod capability {
     pub const BROWSING_MEMORY: &str = "browsing-memory-v1";
     pub const CACHE_EXPIRY_COMPACTION: &str = "cache-expiry-compaction-v1";
     pub const CLAUDE_CHROME: &str = "claude-chrome-v1";
+    pub const PROJECT_SCAFFOLD: &str = "project-scaffold-v1";
     pub const CLAUDE_COMPACT_WINDOW: &str = "claude-compact-window-v1";
     pub const CLAUDE_USER_SETUP: &str = "claude-user-setup-v1";
     pub const HOST_ADMIN: &str = "host-admin-v1";
@@ -89,6 +90,8 @@ pub mod route {
     pub const BROWSER_TAB_LIMIT_UPDATE: &str = "/v1/admin/host/browser-tab-limit/update";
     pub const CACHE_EXPIRY_COMPACTION_SETTINGS: &str = "/v1/admin/host/cache-expiry-compaction";
     pub const CACHE_EXPIRY_COMPACTION_UPDATE: &str = "/v1/admin/host/cache-expiry-compaction/update";
+    pub const PROJECT_SCAFFOLD_SETTINGS: &str = "/v1/admin/host/project-scaffold";
+    pub const PROJECT_SCAFFOLD_UPDATE: &str = "/v1/admin/host/project-scaffold/update";
     pub const CLAUDE_COMPACT_WINDOW_SETTINGS: &str = "/v1/admin/host/claude-compact-window";
     pub const CLAUDE_COMPACT_WINDOW_UPDATE: &str = "/v1/admin/host/claude-compact-window/update";
     pub const PROVIDER_ENVIRONMENT_SETTINGS: &str = "/v1/admin/host/provider-environment";

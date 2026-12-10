@@ -276,6 +276,18 @@ impl Services {
         // every tool call of this process, also the runtime's tool router, the velmd of this host.
         codebot_velm_tools::rpc::register(&mut registry, &velm);
         let prefs_folder = config.user_data.clone();
+        // The project template and file map (`setProjectScaffoldSource` of `application-services.ts`): the settings file
+        // of the data folder and the bundled template (packaged: `<resources>/project-template`; a development run:
+        // the repository's `resources/project-template`).
+        if let Some(folder) = &config.user_data {
+            let bundled = if config.packaged {
+                config.resources.as_deref().and_then(codebot_workflows::scaffold::bundled_template)
+            } else {
+                Some(std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources/project-template")))
+                    .filter(|folder| folder.is_dir())
+            };
+            codebot_workflows::scaffold::set_source(folder.join(codebot_workflows::scaffold::PREFERENCE_FILE), bundled);
+        }
         // The app's preference files, for an app without a TypeScript main process (the Tauri shell).
         let app = config.user_data.map(|folder| {
             let preferences = Arc::new(app_prefs::AppPreferences::new(folder));

@@ -49,6 +49,10 @@ import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../../../src/m
 import { MemoryReviewPreferenceStore } from "../../../src/main/memory-review-preference-store";
 import { ModelNames } from "../../../src/main/model-names";
 import { ModelVisibility } from "../../../src/main/model-visibility";
+import {
+  createProjectScaffoldPreferenceStore,
+  projectScaffoldControl,
+} from "../../../src/main/project-scaffold-preference-store";
 import { PromptCacheTtlPreferenceStore } from "../../../src/main/prompt-cache-ttl-preference-store";
 import { CredentialFileTooLarge, CredentialStoreFailure } from "../../../src/main/provider-credential-store";
 import {
@@ -83,6 +87,7 @@ const FILES = {
   claudeChrome: "codebot-claude-chrome-v1.json",
   cacheExpiryCompaction: "codebot-cache-expiry-compaction-v1.json",
   claudeCompactWindow: "codebot-claude-compact-window-v1.json",
+  projectScaffold: "codebot-project-scaffold-v1.json",
   advancedFeatures: "codebot-advanced-features-v1.json",
   browserSwitch: "codebot-browser-switch-v1.json",
   browserTabLimit: "codebot-browser-tab-limit-v1.json",
@@ -218,6 +223,7 @@ async function services(folder: string, state: State, note: (...call: unknown[])
   const browserSwitchStore = createBrowserSwitchPreferenceStore(path("browserSwitch"));
   const browserTabLimitStore = createBrowserTabLimitPreferenceStore(path("browserTabLimit"));
   const cacheExpiryCompactionStore = createCacheExpiryCompactionPreferenceStore(path("cacheExpiryCompaction"));
+  const projectScaffoldStore = createProjectScaffoldPreferenceStore(path("projectScaffold"));
   const claudeCompactWindowStore = createClaudeCompactWindowPreferenceStore(path("claudeCompactWindow"));
   const providerEnvironmentStore = createProviderEnvironmentPreferenceStore(path("providerEnvironment"));
   const providerInstanceStore = createProviderInstancePreferenceStore(path("providerInstances"));
@@ -253,6 +259,7 @@ async function services(folder: string, state: State, note: (...call: unknown[])
     browserSwitchStore.load(),
     browserTabLimitStore.load(),
     cacheExpiryCompactionStore.load(),
+    projectScaffoldStore.load(),
     claudeCompactWindowStore.load(),
     providerEnvironmentStore.load(),
     providerInstanceStore.load(),
@@ -398,6 +405,7 @@ async function services(folder: string, state: State, note: (...call: unknown[])
     claudeUserSetup: claudeUserSetupControl(claudeUserSetupStore, notify),
     claudeChrome: claudeChromeControl(claudeChromeStore, notify),
     cacheExpiryCompaction: cacheExpiryCompactionControl(cacheExpiryCompactionStore),
+    projectScaffold: projectScaffoldControl(projectScaffoldStore),
     advancedFeatures: advancedFeaturesControl(advancedFeaturesStore),
     browserSwitch: browserSwitchControl(browserSwitchStore, browser as never),
     browserTabLimit: browserTabLimitControl(browserTabLimitStore, browser as never),

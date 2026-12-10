@@ -1069,6 +1069,9 @@ fn turn_probe(lc: &TurnLifecycle) -> Map<String, Value> {
     probe.insert("running".into(), Value::Object(running));
     probe.insert("completing".into(), json!(completing));
     probe.insert("ended".into(), json!(lc.ended_turns));
+    let mut empty_answers: Vec<&String> = lc.empty_answer_retries.iter().collect();
+    empty_answers.sort();
+    probe.insert("emptyAnswers".into(), json!(empty_answers));
     probe.insert("failed".into(), json!(lc.failed_turns().into_iter().map(|(a, t)| json!([a, t])).collect::<Vec<_>>()));
     probe.insert("lastEventAt".into(), Value::Object(last));
     probe.insert("waiting".into(), Value::Object(waiting));

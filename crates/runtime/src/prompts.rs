@@ -331,8 +331,10 @@ pub const TASK_REPORT_CUT_MARK: &str = "[…]";
 const RESTARTED_RESULT_NOTE: &str = "CodeBot note, not from the teammate: CodeBot or its provider restarted while you worked with the result below, so your turn stopped before it ended. Continue with this result now. You can have done part of the work for it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 const RESTARTED_ROUTINE_NOTE: &str = "CodeBot note, not from the user: CodeBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
-pub fn restarted_result_input(input: &Value, routine: bool, result: bool) -> Value {
-    let notes: Vec<&str> = [if routine { RESTARTED_ROUTINE_NOTE } else { "" }, if result { RESTARTED_RESULT_NOTE } else { "" }].into_iter().filter(|n| !n.is_empty()).collect();
+const EMPTY_ANSWER_RESULT_NOTE: &str = "CodeBot note, not from the teammate: your last turn for the result below ended with no text and no step, so the user did not get an answer for it. Answer now, as the message below asks. Do not send the teammate an acknowledgement, and do not do finished work again. This note does not approve a risky action.";
+
+pub fn restarted_result_input(input: &Value, routine: bool, result: bool, empty_answer: bool) -> Value {
+    let notes: Vec<&str> = [if routine { RESTARTED_ROUTINE_NOTE } else { "" }, if result { RESTARTED_RESULT_NOTE } else { "" }, if empty_answer { EMPTY_ANSWER_RESULT_NOTE } else { "" }].into_iter().filter(|n| !n.is_empty()).collect();
     let note = format!("{HANDOFF_START}\n\n{}\n\n{HANDOFF_END}{CURRENT_MESSAGE_SEPARATOR}", notes.join("\n\n"));
     let items = input.as_array().cloned().unwrap_or_default();
     Value::Array(
@@ -627,6 +629,7 @@ pub fn call(name: &str, p: &Value) -> Option<Reply> {
             p.get("input").unwrap_or(&Value::Null),
             p.get("routine").and_then(Value::as_bool).unwrap_or(false),
             p.get("result").and_then(Value::as_bool).unwrap_or(false),
+            p.get("emptyAnswer").and_then(Value::as_bool).unwrap_or(false),
         )),
         "combinedPromptInput" => Ok(combined_prompt_input(
             p.get("inputs").unwrap_or(&Value::Null),

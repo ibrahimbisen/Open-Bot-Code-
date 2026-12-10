@@ -109,6 +109,8 @@ struct Probe {
     running: Map<String, Value>,
     completing: HashSet<String>,
     ended: HashSet<String>,
+    /// Deliveries whose next run answers an empty teammate-result turn (`runsAgainAfterEmptyAnswer`).
+    empty_answers: HashSet<String>,
     /// agent → its failed turn, in the order of the engine's `Map`.
     failed: Map<String, Value>,
     last_event_at: HashMap<String, f64>,
@@ -534,6 +536,9 @@ impl TurnRoute {
         }
         if let Some(value) = fresh(&mut state, "ended") {
             state.probe.ended = strings(&value);
+        }
+        if let Some(value) = fresh(&mut state, "emptyAnswers") {
+            state.probe.empty_answers = strings(&value);
         }
         if let Some(value) = fresh(&mut state, "failed") {
             let mut failed = Map::new();
@@ -981,6 +986,11 @@ impl TurnRoute {
     /// `hasEnded(turnId)`.
     pub fn has_ended(&self, turn_id: &str) -> bool {
         self.state().probe.ended.contains(turn_id)
+    }
+
+    /// `runsAgainAfterEmptyAnswer(deliveryId)`.
+    pub fn runs_again_after_empty_answer(&self, delivery_id: &str) -> bool {
+        self.state().probe.empty_answers.contains(delivery_id)
     }
 
     /// `isCompleting(turnId)`.

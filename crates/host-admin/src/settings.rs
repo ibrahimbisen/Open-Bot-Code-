@@ -254,6 +254,16 @@ pub static CLAUDE_CHROME: Kind =
 pub static CACHE_EXPIRY_COMPACTION: Kind =
     Kind { file: CACHE_EXPIRY_COMPACTION_FILE, default: || json!({ "enabled": true }), decode: enabled_file };
 
+/// `createProjectScaffoldPreferenceStore`: the file of `codebot_workflows::scaffold` (the agent host reads it by path).
+pub static PROJECT_SCAFFOLD: Kind = Kind {
+    file: codebot_workflows::scaffold::PREFERENCE_FILE,
+    default: || codebot_workflows::scaffold::ScaffoldSetting::default().to_value(),
+    decode: |parsed| {
+        versioned(parsed)?;
+        codebot_workflows::scaffold::ScaffoldSetting::decode(parsed).ok().map(|setting| setting.to_value())
+    },
+};
+
 pub static CLAUDE_COMPACT_WINDOW: Kind = Kind {
     file: CLAUDE_COMPACT_WINDOW_FILE,
     default: || json!({ "tokens": null }),
@@ -388,6 +398,11 @@ pub fn parse_claude_chrome(value: &Value) -> Outcome<bool> {
 /// `parseCacheExpiryCompaction`.
 pub fn parse_cache_expiry_compaction(value: &Value) -> Outcome<bool> {
     parse_boolean(value, "Invalid cache expiry compaction setting.")
+}
+
+/// `decodeProjectScaffoldSetting`.
+pub fn parse_project_scaffold(value: &Value) -> Outcome<codebot_workflows::scaffold::ScaffoldSetting> {
+    codebot_workflows::scaffold::ScaffoldSetting::decode(value).map_err(Failure::invalid)
 }
 
 /// `parseClaudeCompactWindow`.

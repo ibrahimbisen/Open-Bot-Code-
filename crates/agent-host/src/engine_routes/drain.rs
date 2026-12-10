@@ -629,6 +629,9 @@ fn register_hooks(host: &Arc<AgentHost>) {
     ports.answer(scope, "hooks.turnEnded", port_now(&weak, |host, request| {
         Ok(json!(request.arg(0).as_str().is_some_and(|turn| host.turns().has_ended(turn))))
     }));
+    ports.answer(scope, "hooks.runsAgainAfterEmptyAnswer", port_now(&weak, |host, request| {
+        Ok(json!(request.arg(0).as_str().is_some_and(|delivery| host.turns().runs_again_after_empty_answer(delivery))))
+    }));
     ports.answer(scope, "hooks.turnRestarting", port_now(&weak, |host, request| {
         host.turns().forget_ended(host, request.arg(0).as_str().unwrap_or_default());
         Ok(Value::Null)

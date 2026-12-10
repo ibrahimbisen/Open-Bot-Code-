@@ -1001,6 +1001,11 @@ impl TurnLifecycle {
                     keys.push(key.clone());
                 }
                 self.failover_retries.set(&id, keys);
+                if failover_cause == "empty_answer" && !channel_task && sender_kind(delivery_of(context)) == "agent" && some_text(gs(delivery_of(context), "replyToMessageId")).is_some() {
+                    self.empty_answer_retries.insert(id);
+                } else {
+                    self.empty_answer_retries.remove(&id);
+                }
             }
             let with_work = (failed_over && may_continue) || (runs_again_here && !may_run_again);
             let work = if with_work { Some(self.continued_work(ports, agent_id, thread_id, turn_id, running.as_ref(), trace.as_ref(), &mut snapshot)?) } else { None };
@@ -1437,6 +1442,7 @@ impl TurnLifecycle {
                 let id = delivery_id(context).to_string();
                 self.refused_retries.remove(&id);
                 self.failover_retries.delete(&id);
+                self.empty_answer_retries.remove(&id);
                 if continues {
                     call(ports, "mailbox.requeueForPlan", &[json!(id), json!(turn_id)])?;
                     continue;

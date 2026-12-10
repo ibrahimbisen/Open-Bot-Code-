@@ -186,12 +186,14 @@ const image = { type: "localImage", path: "/tmp/x.png" };
 const mention = { type: "mention", name: "f", path: "/tmp/f" };
 for (const routine of [false, true]) {
   for (const result of [false, true]) {
-    for (const input of [[textItem("hello")], [image, textItem("late")], [textItem("a"), mention], []]) {
-      add(
-        "restartedResultInput",
-        { input, routine, result },
-        restartedResultInput(input as never, { routine, result }),
-      );
+    for (const emptyAnswer of [false, true]) {
+      for (const input of [[textItem("hello")], [image, textItem("late")], [textItem("a"), mention], []]) {
+        add(
+          "restartedResultInput",
+          { input, routine, result, emptyAnswer },
+          restartedResultInput(input as never, { routine, result, emptyAnswer }),
+        );
+      }
     }
   }
 }

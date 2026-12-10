@@ -54,7 +54,12 @@ pub struct CodeBotDb {
     /// Remembered sequence of the last streamed event per (thread, event type, message), like the TS writer's map.
     pub streamed_events: std::cell::RefCell<StreamedEvents>,
     pub compaction: std::cell::RefCell<crate::thread_replay::CompactionState>,
+    /// `#sequenceReservedThrough` and `#lastReservedSequence` of `DatabaseCore.reserveSequence`.
+    reserved_sequence: std::cell::Cell<(i64, i64)>,
 }
+
+/// `RESERVED_SEQUENCE_BLOCK`: the revisions that one reservation sets aside in `sqlite_sequence`.
+const RESERVED_SEQUENCE_BLOCK: i64 = 256;
 
 /// At most 1024 entries; the oldest set goes first (`StreamedEventSequences`).
 #[derive(Default)]
@@ -120,7 +125,7 @@ impl CodeBotDb {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(CodeBotDb { path, conn, streamed_events: Default::default(), compaction: Default::default() })
+        Ok(CodeBotDb { path, conn, streamed_events: Default::default(), compaction: Default::default(), reserved_sequence: Default::default() })
     }
 
     fn configure(conn: &Connection, closed_cleanly: bool, options: &MigrationOptions) -> Result<()> {
@@ -141,6 +146,32 @@ impl CodeBotDb {
 
     pub fn connection(&self) -> &Connection {
         &self.conn
+    }
+
+    /// `DatabaseCore.reserveSequence` (`reserveConversationRevision`): the next conversation revision, taken in blocks
+    /// of 256 from `sqlite_sequence` so that revisions sent to clients stay above what a crash could lose (the event
+    /// log continues after the block). Only the moves of the block touch the database.
+    pub fn reserve_conversation_revision(&self) -> Result<i64> {
+        let (reserved_through, last) = self.reserved_sequence.get();
+        let stored: i64 = self
+            .conn
+            .query_row("SELECT seq FROM sqlite_sequence WHERE name = 'orchestration_events'", [], |row| row.get(0))
+            .optional()?
+            .unwrap_or(0);
+        let next = (if stored > reserved_through { stored } else { last }) + 1;
+        let mut through = reserved_through;
+        if next > reserved_through {
+            through = next + RESERVED_SEQUENCE_BLOCK - 1;
+            with_transaction(&self.conn, || {
+                let moved = self.conn.execute("UPDATE sqlite_sequence SET seq = ?1 WHERE name = 'orchestration_events'", [through])?;
+                if moved == 0 {
+                    self.conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('orchestration_events', ?1)", [through])?;
+                }
+                Ok(())
+            })?;
+        }
+        self.reserved_sequence.set((through, next));
+        Ok(next)
     }
 
     /// `DatabaseCore.dispatch`: append events and run `project` in one transaction. A repeated

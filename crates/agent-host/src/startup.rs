@@ -106,7 +106,7 @@ pub async fn stop(host: &Arc<AgentHost>) {
         live_voice.dispose().await;
     }
     host.compaction().dispose();
-    host.deltas().dispose();
+    host.deltas().dispose(host);
     host.idle_sessions().dispose();
     let clients = host.providers().dispose();
     // The media of the running turns stop as interrupted (`#images.interrupt` of each active snapshot).

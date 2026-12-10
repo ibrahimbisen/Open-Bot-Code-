@@ -20,7 +20,12 @@ const plain = (v: any): any => {
   if (v instanceof Map) return Object.fromEntries([...v].map(([k, x]) => [k, plain(x)]));
   if (v instanceof Set) return [...v].map(plain);
   if (Array.isArray(v)) return v.map(plain);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x !== "function").map(([k, x]) => [k, plain(x)]));
+  if (v && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v)
+        .filter(([, x]) => typeof x !== "function")
+        .map(([k, x]) => [k, plain(x)]),
+    );
   return v;
 };
 let log: any[] = [];
@@ -79,6 +84,8 @@ const TABLE: Record<string, [string, any]> = {
   "hooks.isStopping": ["s", false],
   "hooks.pendingRuntimeWaits": ["s", false],
   "hooks.servesModel": ["s", true],
+  "hooks.runsAgainAfterEmptyAnswer": ["s", false],
+  "routines.runsTooFarApartForLongCache": ["s", false],
   "hooks.followUsageLimit": ["s", false],
   "hooks.followPendingRuntime": ["s", false],
   "hooks.settleStaleTaskTurns": ["s", null],
@@ -95,7 +102,8 @@ interface Scenario {
   agents: any[];
   ops: any[];
 }
-const keyOf = (args: any[]) => args.map((a) => (a && typeof a === "object" ? (a.id ?? JSON.stringify(a)) : String(a))).join("|");
+const keyOf = (args: any[]) =>
+  args.map((a) => (a && typeof a === "object" ? (a.id ?? JSON.stringify(a)) : String(a))).join("|");
 
 function build(s: Scenario) {
   const answer = (name: string, args: any[]) => {
@@ -118,7 +126,11 @@ function build(s: Scenario) {
       target[method] = (...args: any[]) => {
         const ret = answer(name, args);
         // A Map answer is logged as its entries (`[key, value]` pairs), as the host port answers it.
-        log.push({ k: name, a: args.map(plain), r: plain(kind === "x" ? !!ret : kind === "m" ? Object.entries(ret ?? {}) : ret) });
+        log.push({
+          k: name,
+          a: args.map(plain),
+          r: plain(kind === "x" ? !!ret : kind === "m" ? Object.entries(ret ?? {}) : ret),
+        });
         if (kind === "e") return Effect.succeed(ret);
         if (kind === "m") return new Map(Object.entries(ret ?? {}));
         if (kind === "x") return ret ? Effect.void : null;
@@ -127,25 +139,73 @@ function build(s: Scenario) {
     }
     return target;
   };
-  const mailbox = dep("mailbox", ["channelLanes", "laneActive", "nextQueued", "queuedTaskIds", "sideLanes", "laneQueuedIds", "getDelivery"]);
+  const mailbox = dep("mailbox", [
+    "channelLanes",
+    "laneActive",
+    "nextQueued",
+    "queuedTaskIds",
+    "sideLanes",
+    "laneQueuedIds",
+    "getDelivery",
+  ]);
   const channels = { ...dep("channels", ["mayDrain"]), store: dep("channels.store", ["assignmentForDelivery"]) };
-  setPersonAccountsSource(new Proxy(dep("personAccounts", ["mayStart"]), { get: (t, p: any) => (p in t ? t[p] : () => { throw new Error(`unmodeled personAccounts.${String(p)}`); }) }) as any);
+  setPersonAccountsSource(
+    new Proxy(dep("personAccounts", ["mayStart"]), {
+      get: (t, p: any) =>
+        p in t
+          ? t[p]
+          : () => {
+              throw new Error(`unmodeled personAccounts.${String(p)}`);
+            },
+    }) as any,
+  );
   return new DrainScheduler({
     store: dep("store", ["list", "get"]),
     mailbox,
     mailboxSync: dep("mailboxSync", ["emitQueue"]),
-    conversation: dep("conversation", ["workingChannelSnapshots", "channelForThread", "workingTaskSnapshots", "activeSnapshots", "isSideThread", "isExecutionThread", "isTaskThread", "workingSnapshot", "publicThreadId"]),
-    providers: dep("providers", ["isReady", "isReplacingCli", "reloadPending", "runningAgentClient", "configRevision", "agentClientCurrent", "signInRequired"]),
+    conversation: dep("conversation", [
+      "workingChannelSnapshots",
+      "channelForThread",
+      "workingTaskSnapshots",
+      "activeSnapshots",
+      "isSideThread",
+      "isExecutionThread",
+      "isTaskThread",
+      "workingSnapshot",
+      "publicThreadId",
+    ]),
+    providers: dep("providers", [
+      "isReady",
+      "isReplacingCli",
+      "reloadPending",
+      "runningAgentClient",
+      "configRevision",
+      "agentClientCurrent",
+      "signInRequired",
+    ]),
     duplication: dep("duplication", ["mayDrain"]),
     profileSave: dep("profileSave", ["mayDrain"]),
     compaction: dep("compaction", ["heldThreads"]),
-    routines: dep("routines", ["mayDrain"]),
+    routines: dep("routines", ["mayDrain", "runsTooFarApartForLongCache"]),
     threads: {} as any,
     memory: dep("memory", ["mayDrain", "held", "turnLimit"]),
     usageLimits: dep("usageLimits", ["mayDrain", "mayTry"]),
     planContinuation: {} as any,
     tasks: { ...dep("tasks", ["threadId", "openTaskIds", "limit", "oneTurnAtATime"]) } as any,
-    hooks: dep("hooks", ["isDeleting", "isStopping", "pendingRuntimeWaits", "servesModel", "followUsageLimit", "followPendingRuntime", "settleStaleTaskTurns", "signInWait", "startRequestedNewChat", "staleTurnSettlement", "orphanedDeliveryRecovery"]) as any,
+    hooks: dep("hooks", [
+      "isDeleting",
+      "isStopping",
+      "pendingRuntimeWaits",
+      "servesModel",
+      "runsAgainAfterEmptyAnswer",
+      "followUsageLimit",
+      "followPendingRuntime",
+      "settleStaleTaskTurns",
+      "signInWait",
+      "startRequestedNewChat",
+      "staleTurnSettlement",
+      "orphanedDeliveryRecovery",
+    ]) as any,
     channels: channels as any,
     messaging: dep("messaging", ["inMessagingLane", "ownsDelivery"]) as any,
   } as any);
@@ -157,76 +217,349 @@ const flush = async () => {
 
 const codex = { id: "a1", name: "Mia", provider: "codex", model: "m1", threadId: "pub-a1", workspacePath: "/work" };
 const claude = { id: "a2", name: "Noah", provider: "claude", model: "m2", threadId: "pub-a2", workspacePath: "/work" };
-const queued = (id: string, kind = "user", createdAt = "2026-01-01T00:00:00.000Z") => ({ delivery: { id, sender: { kind }, createdAt, status: "queued", recipientAgentId: "a1" } });
-const active = (agent: string, threadId: string, turn = "t1") => ({ [agent]: { agentId: agent, threadId, activeTurnId: turn } });
+const queued = (id: string, kind = "user", createdAt = "2026-01-01T00:00:00.000Z") => ({
+  delivery: { id, sender: { kind }, createdAt, status: "queued", recipientAgentId: "a1" },
+});
+const active = (agent: string, threadId: string, turn = "t1") => ({
+  [agent]: { agentId: agent, threadId, activeTurnId: turn },
+});
 
 const scenarios: Scenario[] = [];
-const add = (name: string, answers: Record<string, any>, ops: any[], agents = [codex]) => scenarios.push({ name, answers, agents, ops });
+const add = (name: string, answers: Record<string, any>, ops: any[], agents = [codex]) =>
+  scenarios.push({ name, answers, agents, ops });
 
-add("idle-main", {}, [{ op: "scheduleDrain", agent: "a1" }, { op: "mayDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
+add("idle-main", {}, [
+  { op: "scheduleDrain", agent: "a1" },
+  { op: "mayDrain", agent: "a1" },
+  { op: "ownChatHold", agent: "a1" },
+]);
 add("stopping", { "hooks.isStopping": true }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("deleting", { "hooks.isDeleting": true, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("borrow-wait", { "personAccounts.mayStart": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("active-turn-settles", { "conversation.activeSnapshots": active("a1", "pub-a1"), "mailbox.nextQueued": queued("d1"), "hooks.staleTurnSettlement": true, "conversation.workingSnapshot": { threadId: "pub-a1", activeTurnId: "t1" } }, [
-  { op: "scheduleDrain", agent: "a1" },
+add("deleting", { "hooks.isDeleting": true, "mailbox.nextQueued": queued("d1") }, [
   { op: "scheduleDrain", agent: "a1" },
   { op: "ownChatHold", agent: "a1" },
 ]);
-add("active-turn-side-thread", { "conversation.activeSnapshots": active("a1", "side-1"), "conversation.isSideThread|side-1": true }, [{ op: "ownChatHold", agent: "a1" }, { op: "messagingTurnActive", agent: "a1" }]);
-add("messaging-turn", { "conversation.activeSnapshots": active("a1", "msg-1"), "conversation.isExecutionThread|msg-1": true, "messaging.inMessagingLane|a1|msg-1": true }, [{ op: "messagingTurnActive", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("session-settings", { "mailbox.nextQueued": queued("d1") }, [{ op: "holdSettings", agent: "a1", id: "h1" }, { op: "holdSettings", agent: "a1", id: "h2" }, { op: "scheduleDrain", agent: "a1" }, { op: "releaseSettings", id: "h1" }, { op: "releaseSettings", id: "h1" }, { op: "releaseSettings", id: "h2" }]);
-add("one-turn", { "tasks.oneTurnAtATime": true, "tasks.openTaskIds": ["t9"], "mailbox.laneActive|a1|t9": true, "mailbox.nextQueued|a1|null": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("task-lanes", { "tasks.openTaskIds": ["t8", "t9"], "mailbox.queuedTaskIds": ["t8"], "mailbox.nextQueued|a1|t8": queued("d8"), "mailbox.laneActive|a1|t9": true, "tasks.limit": 1 }, [
+add("borrow-wait", { "personAccounts.mayStart": false, "mailbox.nextQueued": queued("d1") }, [
   { op: "scheduleDrain", agent: "a1" },
-  { op: "taskHold", agent: "a1", task: "t8" },
-  { op: "taskHold", agent: "a1", task: "t7" },
 ]);
-add("task-closed", { "mailbox.nextQueued|a1|t8": queued("d8"), "tasks.threadId|t8": null, "mailbox.queuedTaskIds": ["t8"] }, [{ op: "taskHold", agent: "a1", task: "t8" }, { op: "scheduleDrain", agent: "a1" }]);
-add("task-turn-active", { "mailbox.nextQueued|a1|t8": queued("d8"), "tasks.openTaskIds": ["t8"], "conversation.workingTaskSnapshots": [{ threadId: "thread-t8", activeTurnId: "x1" }] }, [{ op: "taskHold", agent: "a1", task: "t8" }]);
-add("channel-lanes", { "mailbox.channelLanes": [`${CHANNEL}c1`], "conversation.workingChannelSnapshots": [{ threadId: "ch-2", activeTurnId: "t5" }], "conversation.channelForThread|ch-2": "c2", "mailbox.laneActive": false, "hooks.staleTurnSettlement": true }, [
-  { op: "channelTurnFull", agent: "a1", channel: "c1" },
-  { op: "channelTurnFull", agent: "a1", channel: "c3" },
-  { op: "channelTurnLimit", agent: "a1" },
+add(
+  "active-turn-settles",
+  {
+    "conversation.activeSnapshots": active("a1", "pub-a1"),
+    "mailbox.nextQueued": queued("d1"),
+    "hooks.staleTurnSettlement": true,
+    "conversation.workingSnapshot": { threadId: "pub-a1", activeTurnId: "t1" },
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add(
+  "active-turn-side-thread",
+  { "conversation.activeSnapshots": active("a1", "side-1"), "conversation.isSideThread|side-1": true },
+  [
+    { op: "ownChatHold", agent: "a1" },
+    { op: "messagingTurnActive", agent: "a1" },
+  ],
+);
+add(
+  "messaging-turn",
+  {
+    "conversation.activeSnapshots": active("a1", "msg-1"),
+    "conversation.isExecutionThread|msg-1": true,
+    "messaging.inMessagingLane|a1|msg-1": true,
+  },
+  [
+    { op: "messagingTurnActive", agent: "a1" },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add("session-settings", { "mailbox.nextQueued": queued("d1") }, [
+  { op: "holdSettings", agent: "a1", id: "h1" },
+  { op: "holdSettings", agent: "a1", id: "h2" },
+  { op: "scheduleDrain", agent: "a1" },
+  { op: "releaseSettings", id: "h1" },
+  { op: "releaseSettings", id: "h1" },
+  { op: "releaseSettings", id: "h2" },
 ]);
-add("channel-side-lane", { "mailbox.sideLanes": [`${CHANNEL}c1`], "mailbox.nextQueued|a1|\u0001channel:c1": queued("dc"), "mailbox.channelLanes": [`${CHANNEL}c1`, `${CHANNEL}c2`], "mailbox.laneActive|a1|\u0001channel:c2": true, "tasks.limit": 2 }, [{ op: "scheduleDrain", agent: "a1" }, { op: "taskHold", agent: "a1", task: `${CHANNEL}c1` }]);
-add("messaging-lane", { "mailbox.sideLanes": [MESSAGING], "mailbox.nextQueued|a1|\u0001messaging": queued("dm"), "conversation.activeSnapshots": active("a1", "msg-1"), "conversation.isExecutionThread|msg-1": true, "messaging.inMessagingLane|a1|msg-1": true }, [{ op: "scheduleDrain", agent: "a1" }, { op: "taskHold", agent: "a1", task: MESSAGING }]);
-add("providers-not-ready", { "providers.isReady": false, "mailbox.nextQueued": queued("d1"), "mailbox.nextQueued|a1|t1": queued("d2") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "taskHold", agent: "a1", task: "t1" }]);
-add("cli-replaced", { "providers.isReplacingCli|codex": true, "mailbox.nextQueued|a1|t1": queued("d2"), "tasks.openTaskIds": ["t1"] }, [{ op: "taskHold", agent: "a1", task: "t1" }]);
-add("cli-replaced-unknown-agent", { "providers.isReplacingCli|mistral": true, "mailbox.nextQueued|zz|t1": queued("d2") }, [{ op: "taskHold", agent: "zz", task: "t1" }]);
-add("endpoint-reload", { "providers.reloadPending|codex": true, "providers.runningAgentClient": { id: "client-1" }, "hooks.servesModel|m1|codex|null": true, "hooks.servesModel|m1|codex|1": false, "mailbox.nextQueued|a1|t1": queued("d2") }, [{ op: "awaitsEndpointReload", agent: "a1" }, { op: "taskHold", agent: "a1", task: "t1" }, { op: "awaitsEndpointReload", agent: "zz" }]);
+add(
+  "one-turn",
+  {
+    "tasks.oneTurnAtATime": true,
+    "tasks.openTaskIds": ["t9"],
+    "mailbox.laneActive|a1|t9": true,
+    "mailbox.nextQueued|a1|null": queued("d1"),
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add(
+  "task-lanes",
+  {
+    "tasks.openTaskIds": ["t8", "t9"],
+    "mailbox.queuedTaskIds": ["t8"],
+    "mailbox.nextQueued|a1|t8": queued("d8"),
+    "mailbox.laneActive|a1|t9": true,
+    "tasks.limit": 1,
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "taskHold", agent: "a1", task: "t8" },
+    { op: "taskHold", agent: "a1", task: "t7" },
+  ],
+);
+add(
+  "task-closed",
+  { "mailbox.nextQueued|a1|t8": queued("d8"), "tasks.threadId|t8": null, "mailbox.queuedTaskIds": ["t8"] },
+  [
+    { op: "taskHold", agent: "a1", task: "t8" },
+    { op: "scheduleDrain", agent: "a1" },
+  ],
+);
+add(
+  "task-turn-active",
+  {
+    "mailbox.nextQueued|a1|t8": queued("d8"),
+    "tasks.openTaskIds": ["t8"],
+    "conversation.workingTaskSnapshots": [{ threadId: "thread-t8", activeTurnId: "x1" }],
+  },
+  [{ op: "taskHold", agent: "a1", task: "t8" }],
+);
+add(
+  "channel-lanes",
+  {
+    "mailbox.channelLanes": [`${CHANNEL}c1`],
+    "conversation.workingChannelSnapshots": [{ threadId: "ch-2", activeTurnId: "t5" }],
+    "conversation.channelForThread|ch-2": "c2",
+    "mailbox.laneActive": false,
+    "hooks.staleTurnSettlement": true,
+  },
+  [
+    { op: "channelTurnFull", agent: "a1", channel: "c1" },
+    { op: "channelTurnFull", agent: "a1", channel: "c3" },
+    { op: "channelTurnLimit", agent: "a1" },
+  ],
+);
+add(
+  "channel-side-lane",
+  {
+    "mailbox.sideLanes": [`${CHANNEL}c1`],
+    "mailbox.nextQueued|a1|\u0001channel:c1": queued("dc"),
+    "mailbox.channelLanes": [`${CHANNEL}c1`, `${CHANNEL}c2`],
+    "mailbox.laneActive|a1|\u0001channel:c2": true,
+    "tasks.limit": 2,
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "taskHold", agent: "a1", task: `${CHANNEL}c1` },
+  ],
+);
+add(
+  "messaging-lane",
+  {
+    "mailbox.sideLanes": [MESSAGING],
+    "mailbox.nextQueued|a1|\u0001messaging": queued("dm"),
+    "conversation.activeSnapshots": active("a1", "msg-1"),
+    "conversation.isExecutionThread|msg-1": true,
+    "messaging.inMessagingLane|a1|msg-1": true,
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "taskHold", agent: "a1", task: MESSAGING },
+  ],
+);
+add(
+  "providers-not-ready",
+  { "providers.isReady": false, "mailbox.nextQueued": queued("d1"), "mailbox.nextQueued|a1|t1": queued("d2") },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "taskHold", agent: "a1", task: "t1" },
+  ],
+);
+add(
+  "cli-replaced",
+  { "providers.isReplacingCli|codex": true, "mailbox.nextQueued|a1|t1": queued("d2"), "tasks.openTaskIds": ["t1"] },
+  [{ op: "taskHold", agent: "a1", task: "t1" }],
+);
+add(
+  "cli-replaced-unknown-agent",
+  { "providers.isReplacingCli|mistral": true, "mailbox.nextQueued|zz|t1": queued("d2") },
+  [{ op: "taskHold", agent: "zz", task: "t1" }],
+);
+add(
+  "endpoint-reload",
+  {
+    "providers.reloadPending|codex": true,
+    "providers.runningAgentClient": { id: "client-1" },
+    "hooks.servesModel|m1|codex|null": true,
+    "hooks.servesModel|m1|codex|1": false,
+    "mailbox.nextQueued|a1|t1": queued("d2"),
+  },
+  [
+    { op: "awaitsEndpointReload", agent: "a1" },
+    { op: "taskHold", agent: "a1", task: "t1" },
+    { op: "awaitsEndpointReload", agent: "zz" },
+  ],
+);
 add("endpoint-no-client", { "providers.reloadPending|codex": true }, [{ op: "awaitsEndpointReload", agent: "a1" }]);
-add("agent-client-changing", { "providers.agentClientCurrent|a1": false, "tasks.openTaskIds": ["t9"], "mailbox.laneActive|a1|t9": true, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("sign-in", { "providers.signInRequired|codex": true, "mailbox.nextQueued": queued("d1"), "hooks.followPendingRuntime": true }, [{ op: "scheduleDrain", agent: "a1" }, { op: "scheduleDrain", agent: "a1", follow: false }]);
-add("sign-in-owned", { "providers.signInRequired|codex": true, "mailbox.nextQueued": queued("d1"), "channels.store.assignmentForDelivery|d1": { channelId: "c1" } }, [{ op: "scheduleDrain", agent: "a1" }]);
+add(
+  "agent-client-changing",
+  {
+    "providers.agentClientCurrent|a1": false,
+    "tasks.openTaskIds": ["t9"],
+    "mailbox.laneActive|a1|t9": true,
+    "mailbox.nextQueued": queued("d1"),
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "sign-in",
+  { "providers.signInRequired|codex": true, "mailbox.nextQueued": queued("d1"), "hooks.followPendingRuntime": true },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "scheduleDrain", agent: "a1", follow: false },
+  ],
+);
+add(
+  "sign-in-owned",
+  {
+    "providers.signInRequired|codex": true,
+    "mailbox.nextQueued": queued("d1"),
+    "channels.store.assignmentForDelivery|d1": { channelId: "c1" },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
 add("sign-in-empty-queue", { "providers.signInRequired|codex": true }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("channel-gate", { "tasks.oneTurnAtATime": true, "channels.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("profile-save", { "profileSave.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("duplication", { "duplication.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("routine", { "routines.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("usage-limit", { "usageLimits.mayDrain": false, "usageLimits.mayTry": false, "hooks.followUsageLimit": true, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "scheduleDrain", agent: "a1", follow: false }]);
-add("usage-limit-may-try", { "usageLimits.mayDrain": false, "usageLimits.mayTry": true, "hooks.followUsageLimit": true }, [{ op: "scheduleDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("pending-runtime", { "hooks.pendingRuntimeWaits": true, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("compaction-main", { "compaction.heldThreads": ["ext-1"], "conversation.publicThreadId|a1|ext-1": "pub-a1", "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "ownChatHold", agent: "a1" }]);
-add("compaction-lanes", { "compaction.heldThreads": ["ext-1", "ext-2", "ext-3"], "conversation.publicThreadId|a1|ext-1": "task-thread", "conversation.isTaskThread|task-thread": true, "conversation.publicThreadId|a1|ext-2": "ch-thread", "conversation.channelForThread|ch-thread": "c1", "conversation.publicThreadId|a1|ext-3": "msg-thread", "messaging.inMessagingLane|a1|msg-thread": true, "tasks.openTaskIds": ["t8"], "tasks.threadId|t8": "task-thread", "mailbox.nextQueued|a1|t8": queued("d8"), "mailbox.channelLanes": [`${CHANNEL}c1`] }, [
-  { op: "taskHold", agent: "a1", task: "t8" },
-  { op: "taskHold", agent: "a1", task: `${CHANNEL}c1` },
+add("channel-gate", { "tasks.oneTurnAtATime": true, "channels.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [
+  { op: "scheduleDrain", agent: "a1" },
+]);
+add("profile-save", { "profileSave.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [
+  { op: "scheduleDrain", agent: "a1" },
+]);
+add("duplication", { "duplication.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [
+  { op: "scheduleDrain", agent: "a1" },
+]);
+add("routine", { "routines.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [
+  { op: "scheduleDrain", agent: "a1" },
+]);
+add(
+  "usage-limit",
+  {
+    "usageLimits.mayDrain": false,
+    "usageLimits.mayTry": false,
+    "hooks.followUsageLimit": true,
+    "mailbox.nextQueued": queued("d1"),
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "scheduleDrain", agent: "a1", follow: false },
+  ],
+);
+add(
+  "usage-limit-may-try",
+  { "usageLimits.mayDrain": false, "usageLimits.mayTry": true, "hooks.followUsageLimit": true },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add("pending-runtime", { "hooks.pendingRuntimeWaits": true, "mailbox.nextQueued": queued("d1") }, [
+  { op: "scheduleDrain", agent: "a1" },
   { op: "ownChatHold", agent: "a1" },
 ]);
-add("machine-memory", { "memory.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [{ op: "scheduleDrain", agent: "a1" }, { op: "taskHold", agent: "a1", task: "t1" }]);
-add("machine-slots", { "memory.turnLimit": 1, "tasks.openTaskIds": ["t9"], "mailbox.laneActive|a1|t9": true, "mailbox.nextQueued|a1|null": queued("d1"), "mailbox.nextQueued|a1|t9": queued("d9") }, [
+add(
+  "compaction-main",
+  {
+    "compaction.heldThreads": ["ext-1"],
+    "conversation.publicThreadId|a1|ext-1": "pub-a1",
+    "mailbox.nextQueued": queued("d1"),
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add(
+  "compaction-lanes",
+  {
+    "compaction.heldThreads": ["ext-1", "ext-2", "ext-3"],
+    "conversation.publicThreadId|a1|ext-1": "task-thread",
+    "conversation.isTaskThread|task-thread": true,
+    "conversation.publicThreadId|a1|ext-2": "ch-thread",
+    "conversation.channelForThread|ch-thread": "c1",
+    "conversation.publicThreadId|a1|ext-3": "msg-thread",
+    "messaging.inMessagingLane|a1|msg-thread": true,
+    "tasks.openTaskIds": ["t8"],
+    "tasks.threadId|t8": "task-thread",
+    "mailbox.nextQueued|a1|t8": queued("d8"),
+    "mailbox.channelLanes": [`${CHANNEL}c1`],
+  },
+  [
+    { op: "taskHold", agent: "a1", task: "t8" },
+    { op: "taskHold", agent: "a1", task: `${CHANNEL}c1` },
+    { op: "ownChatHold", agent: "a1" },
+  ],
+);
+add("machine-memory", { "memory.mayDrain": false, "mailbox.nextQueued": queued("d1") }, [
   { op: "scheduleDrain", agent: "a1" },
-  { op: "taskHold", agent: "a1", task: "t9" },
-  { op: "retrySlotWaiters" },
+  { op: "taskHold", agent: "a1", task: "t1" },
 ]);
-add("machine-slots-order", { "memory.turnLimit": 1, "mailbox.nextQueued|a1|null": queued("d1", "routine", "2026-01-01T00:00:05.000Z"), "mailbox.nextQueued|a2|null": queued("d2", "user", "2026-01-01T00:00:09.000Z"), "mailbox.laneActive|a1|t9": false }, [
-  { op: "scheduleDrains", agents: ["a1", "a2"] },
-  { op: "retrySlotWaiters" },
-], [codex, claude]);
-add("forget-agent", { "memory.turnLimit": 1, "mailbox.nextQueued|a1|null": queued("d1"), "tasks.openTaskIds": ["t9"], "mailbox.laneActive|a1|t9": true }, [{ op: "scheduleDrain", agent: "a1" }, { op: "forgetAgent", agent: "a1" }]);
+add(
+  "machine-slots",
+  {
+    "memory.turnLimit": 1,
+    "tasks.openTaskIds": ["t9"],
+    "mailbox.laneActive|a1|t9": true,
+    "mailbox.nextQueued|a1|null": queued("d1"),
+    "mailbox.nextQueued|a1|t9": queued("d9"),
+  },
+  [{ op: "scheduleDrain", agent: "a1" }, { op: "taskHold", agent: "a1", task: "t9" }, { op: "retrySlotWaiters" }],
+);
+add(
+  "machine-slots-order",
+  {
+    "memory.turnLimit": 1,
+    "mailbox.nextQueued|a1|null": queued("d1", "routine", "2026-01-01T00:00:05.000Z"),
+    "mailbox.nextQueued|a2|null": queued("d2", "user", "2026-01-01T00:00:09.000Z"),
+    "mailbox.laneActive|a1|t9": false,
+  },
+  [{ op: "scheduleDrains", agents: ["a1", "a2"] }, { op: "retrySlotWaiters" }],
+  [codex, claude],
+);
+add(
+  "forget-agent",
+  {
+    "memory.turnLimit": 1,
+    "mailbox.nextQueued|a1|null": queued("d1"),
+    "tasks.openTaskIds": ["t9"],
+    "mailbox.laneActive|a1|t9": true,
+  },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "forgetAgent", agent: "a1" },
+  ],
+);
 add("drain-agent", {}, [{ op: "drainAgent", agent: "a1" }]);
-add("drain-agent-held", { "hooks.isDeleting": true, "mailbox.nextQueued": queued("d1") }, [{ op: "drainAgent", agent: "a1" }, { op: "drainAgent", agent: "a1" }]);
-add("drain-recovers-idle-lane", { "mailbox.laneActive": true, "hooks.orphanedDeliveryRecovery": true, "conversation.activeSnapshots": {} }, [{ op: "scheduleDrain", agent: "a1" }, { op: "drainAgent", agent: "a1" }]);
-add("side-lane-idle", { "mailbox.queuedTaskIds": ["t8"], "mailbox.nextQueued|a1|t8": queued("d8"), "tasks.openTaskIds": ["t8"] }, [{ op: "scheduleDrain", agent: "a1" }]);
+add("drain-agent-held", { "hooks.isDeleting": true, "mailbox.nextQueued": queued("d1") }, [
+  { op: "drainAgent", agent: "a1" },
+  { op: "drainAgent", agent: "a1" },
+]);
+add(
+  "drain-recovers-idle-lane",
+  { "mailbox.laneActive": true, "hooks.orphanedDeliveryRecovery": true, "conversation.activeSnapshots": {} },
+  [
+    { op: "scheduleDrain", agent: "a1" },
+    { op: "drainAgent", agent: "a1" },
+  ],
+);
+add(
+  "side-lane-idle",
+  { "mailbox.queuedTaskIds": ["t8"], "mailbox.nextQueued|a1|t8": queued("d8"), "tasks.openTaskIds": ["t8"] },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
 
 const result: any[] = [];
 let failures = 0;
@@ -260,7 +593,8 @@ for (const s of scenarios) {
       syncPhase = false;
       await flush();
       syncPhase = true;
-      if (op.op === "holdSettings" || op.op === "releaseSettings") value = scheduler.holdsSessionSettings(op.agent ?? "a1");
+      if (op.op === "holdSettings" || op.op === "releaseSettings")
+        value = scheduler.holdsSessionSettings(op.agent ?? "a1");
     } catch (e: any) {
       error = String(e?.message ?? e);
       failures++;
@@ -272,4 +606,6 @@ for (const s of scenarios) {
   result.push({ name: s.name, agents: s.agents, ops });
 }
 writeFileSync(join(out, "drain-scheduler.json"), JSON.stringify({ scenarios: result }));
-console.log(`wrote drain-scheduler.json ${result.length} scenarios, ${result.reduce((n, s) => n + s.ops.reduce((m: number, o: any) => m + o.calls.length, 0), 0)} calls, ${failures} failures`);
+console.log(
+  `wrote drain-scheduler.json ${result.length} scenarios, ${result.reduce((n, s) => n + s.ops.reduce((m: number, o: any) => m + o.calls.length, 0), 0)} calls, ${failures} failures`,
+);

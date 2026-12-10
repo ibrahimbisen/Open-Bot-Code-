@@ -39,6 +39,10 @@ impl Lenient {
 
 impl TurnPorts for Lenient {
     fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
+        // Ports that only the Rust runtime has: the TS code reads the project template and file map directly.
+        if let Some(answer) = rust_only_port(name) {
+            return Ok(answer);
+        }
         let want = self.script.get(self.at).unwrap_or_else(|| panic!("{}: extra call #{} {name}", self.label, self.at)).clone();
         assert_eq!(want["k"].as_str().unwrap(), name, "{}: call #{}", self.label, self.at);
         self.at += 1;
@@ -95,6 +99,15 @@ fn busy_delays(refusals: usize) -> Vec<i64> {
 /// What `Math.min(15_000 * 2 ** (refusals - 1), 120_000)` gives.
 fn ts_delay(refusals: u32) -> i64 {
     (15_000.0 * 2f64.powi(refusals as i32 - 1)).min(120_000.0) as i64
+}
+
+/// `scaffold.*` of the Rust agent-host: TS calls `project-scaffold.ts` in-process, so the recorded calls have no such step.
+fn rust_only_port(name: &str) -> Option<Value> {
+    match name {
+        "scaffold.workingFolderParams" => Some(Value::Object(Default::default())),
+        "scaffold.refreshAgentFileMap" => Some(Value::Null),
+        _ => None,
+    }
 }
 
 #[test]

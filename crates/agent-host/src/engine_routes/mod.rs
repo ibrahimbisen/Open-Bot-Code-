@@ -239,6 +239,7 @@ mod tests {
         "drain routines.continuesWait",
         "drain routines.linkedRunForDelivery",
         "drain routines.runForDelivery",
+        "drain routines.runsTooFarApartForLongCache",
         "drain routines.skippedBefore",
         "drain routines.timezoneForDelivery",
         "drain routines.wokenWaits",

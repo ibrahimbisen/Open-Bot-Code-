@@ -2693,6 +2693,9 @@
    "approvalPolicy": "on-request",
    "approvalsReviewer": "user",
    "sandbox": "workspace-write",
+   "configIsolatedRoots": [
+    "/work/mia"
+   ],
    "developerInstructions": {
     "$blob": 23
    },
@@ -2824,6 +2827,9 @@
    "approvalPolicy": "on-request",
    "approvalsReviewer": "user",
    "sandbox": "workspace-write",
+   "configIsolatedRoots": [
+    "/work/mia"
+   ],
    "developerInstructions": {
     "$blob": 25
    },
@@ -8287,6 +8293,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -9548,6 +9575,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -12094,6 +12142,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -13461,6 +13530,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -14962,6 +15052,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -17793,6 +17904,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -19532,6 +19664,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -21266,6 +21419,80 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [
+          "/tmp",
+          "/does/not/exist"
+         ],
+         "excludedFolders": [
+          "/work/mia/secrets"
+         ],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/projects/shop/app"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/projects/shop/.gitignore",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/projects/shop/.gitignore'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.readdir",
+       "a": [
+        "/projects/shop",
+        {
+         "withFileTypes": true
+        }
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, scandir '/projects/shop'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/projects/shop/.claude/docs/file-map.md",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/projects/shop/.claude/docs/file-map.md'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.mkdir",
+       "a": [
+        "/projects/shop/.claude/docs",
+        {
+         "recursive": true
+        }
+       ],
+       "r": "/projects"
+      },
+      {
+       "k": "fs.rm",
+       "a": [
+        "/projects/shop/.claude/docs/file-map.md.fb5d8668-50e1-44a7-804b-27b96ba7c5ec.tmp",
+        {
+         "force": true,
+         "maxRetries": 5,
+         "retryDelay": 100
+        }
+       ],
+       "r": null
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -22345,6 +22572,75 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/projects/docs"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/projects/docs/.gitignore",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/projects/docs/.gitignore'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.readdir",
+       "a": [
+        "/projects/docs",
+        {
+         "withFileTypes": true
+        }
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, scandir '/projects/docs'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/projects/docs/.claude/docs/file-map.md",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/projects/docs/.claude/docs/file-map.md'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.mkdir",
+       "a": [
+        "/projects/docs/.claude/docs",
+        {
+         "recursive": true
+        }
+       ],
+       "r": "/projects"
+      },
+      {
+       "k": "fs.rm",
+       "a": [
+        "/projects/docs/.claude/docs/file-map.md.6d340ccf-3199-468f-9cbe-55e257cb139e.tmp",
+        {
+         "force": true,
+         "maxRetries": 5,
+         "retryDelay": 100
+        }
+       ],
+       "r": null
       },
       {
        "k": "conversation.isTaskThread",
@@ -23629,6 +23925,31 @@
         }
        ],
        "r": "danger-full-access"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia",
+         "computerUse": false,
+         "memory": false,
+         "allowAutomation": true,
+         "quickAcknowledgement": true
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -24952,6 +25273,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -26070,6 +26412,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a2"
@@ -27177,6 +27561,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": false
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a2"
@@ -27938,6 +28364,50 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah",
+         "computerUse": false
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah",
+         "computerUse": false
+        }
+       ],
+       "r": false
       },
       {
        "k": "conversation.isTaskThread",
@@ -28791,6 +29261,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Nöah 😀",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Nöah 😀",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": false
       },
       {
        "k": "conversation.isTaskThread",
@@ -30065,6 +30577,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -31138,6 +31671,27 @@
        "r": "channel-1"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a3",
+         "name": "Gus",
+         "provider": "grok",
+         "model": "grok-4",
+         "threadId": "pub-a3",
+         "workspacePath": "/work/gus"
+        }
+       ],
+       "r": "/work/gus"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "chan-thread-1"
@@ -32074,6 +32628,27 @@
        "r": "danger-full-access"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a4",
+         "name": "Olga",
+         "provider": "opencode",
+         "model": "openai/gpt-5",
+         "threadId": "pub-a4",
+         "workspacePath": "/work/olga"
+        }
+       ],
+       "r": "/work/olga"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a4"
@@ -32964,6 +33539,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a5",
+         "name": "Ana",
+         "provider": "antigravity",
+         "model": "gemini-3-pro",
+         "threadId": "pub-a5",
+         "workspacePath": "/work/ana"
+        }
+       ],
+       "r": "/work/ana"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a5"
@@ -33819,6 +34415,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "chan-thread-2"
@@ -34605,6 +35222,28 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a7",
+         "name": "Pia",
+         "provider": "pi",
+         "model": "pi-1",
+         "threadId": "pub-a7",
+         "workspacePath": "/work/pia",
+         "memory": false
+        }
+       ],
+       "r": "/work/pia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a7"
@@ -35328,6 +35967,28 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a8",
+         "name": "Hal",
+         "provider": "hermes",
+         "model": "hermes-3",
+         "threadId": "pub-a8",
+         "workspacePath": "/work/hal",
+         "computerUse": false
+        }
+       ],
+       "r": "/work/hal"
       },
       {
        "k": "conversation.isTaskThread",
@@ -36451,6 +37112,28 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia",
+         "computerUse": false
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -37983,6 +38666,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "task-r"
@@ -38947,6 +39651,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "person-1"
@@ -39704,6 +40450,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -40647,6 +41414,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -41731,6 +42519,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -42979,6 +43788,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -44036,6 +44866,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -45149,6 +46000,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -46107,6 +46979,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -46999,6 +47892,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -48094,6 +49008,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -49200,6 +50135,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -50154,6 +51110,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -51006,6 +51983,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -51970,6 +52968,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -52822,6 +53841,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -54095,6 +55135,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -54914,6 +55975,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -56187,6 +57269,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -57096,6 +58199,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -58016,6 +59140,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -58905,6 +60050,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -59871,6 +61037,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -60883,6 +62070,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -61576,6 +62784,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -62251,6 +63480,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -62922,6 +64172,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -63591,6 +64862,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -64277,6 +65569,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -65269,6 +66582,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a2"
@@ -65990,6 +67345,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -67216,6 +68592,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -69418,6 +70815,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -70377,6 +71795,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -72313,6 +73752,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -73493,6 +74953,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -78130,6 +79611,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -79984,6 +81486,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -82003,6 +83526,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -83475,6 +85019,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -84763,6 +86328,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -86262,6 +87848,28 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia",
+         "computerUse": false
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -87781,6 +89389,28 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia",
+         "computerUse": false
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "task-3"
@@ -89179,6 +90809,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -90491,6 +92142,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a2"
@@ -91282,6 +92975,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -92201,6 +93936,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -93156,6 +94933,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "options.sectionTeammates",
@@ -94162,6 +95981,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -95478,6 +97318,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -96846,6 +98707,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -98117,6 +99999,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -99061,6 +100964,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -100334,6 +102258,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -101112,6 +103057,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -102169,6 +104135,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a2"
@@ -103104,6 +105112,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a2"
@@ -103755,6 +105805,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -104527,6 +106619,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
       },
       {
        "k": "conversation.isTaskThread",
@@ -105343,6 +107456,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a6"
@@ -105977,6 +108111,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
       },
       {
        "k": "conversation.isTaskThread",
@@ -106810,6 +108965,27 @@
         }
        ],
        "r": "danger-full-access"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a4",
+         "name": "Olga",
+         "provider": "opencode",
+         "model": "openai/gpt-5",
+         "threadId": "pub-a4",
+         "workspacePath": "/work/olga"
+        }
+       ],
+       "r": "/work/olga"
       },
       {
        "k": "conversation.isTaskThread",
@@ -107686,6 +109862,27 @@
        "r": "danger-full-access"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a4",
+         "name": "Olga",
+         "provider": "opencode",
+         "model": "openai/gpt-5",
+         "threadId": "pub-a4",
+         "workspacePath": "/work/olga"
+        }
+       ],
+       "r": "/work/olga"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a4"
@@ -108300,6 +110497,27 @@
         }
        ],
        "r": "danger-full-access"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a4",
+         "name": "Olga",
+         "provider": "opencode",
+         "model": "openai/gpt-5",
+         "threadId": "pub-a4",
+         "workspacePath": "/work/olga"
+        }
+       ],
+       "r": "/work/olga"
       },
       {
        "k": "conversation.isTaskThread",
@@ -109142,6 +111360,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a6"
@@ -109956,6 +112195,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a6"
@@ -110717,6 +112977,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -111654,6 +113956,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a2"
@@ -112343,6 +114687,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -113918,6 +116283,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a2"
@@ -114828,6 +117235,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -115750,6 +118199,48 @@
         "pub-a2"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
       },
       {
        "k": "conversation.isTaskThread",
@@ -116702,6 +119193,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -118253,6 +120765,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -119234,6 +121767,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "routine-thread-1"
@@ -119949,6 +122524,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -120684,6 +123280,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -121836,6 +124453,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -123187,6 +125825,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a2"
@@ -123858,6 +126538,48 @@
        "r": null
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": "/work/noah"
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "high",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a2",
+         "name": "Noah",
+         "provider": "claude",
+         "model": "claude-opus-4",
+         "threadId": "pub-a2",
+         "workspacePath": "/work/noah"
+        }
+       ],
+       "r": true
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a2"
@@ -124401,6 +127123,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -125309,6 +128052,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -126230,6 +128994,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -126897,6 +129682,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -127736,6 +130542,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -128760,6 +131587,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -135334,6 +138182,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -136653,6 +139522,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -137717,6 +140607,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -138755,6 +141666,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a1"
@@ -139627,6 +142559,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -140516,6 +143469,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "options.sectionTeammates",
@@ -141693,6 +144667,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -143017,6 +146012,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "chan-1"
@@ -144318,6 +147334,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -145434,6 +148471,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
       },
       {
        "k": "conversation.isTaskThread",
@@ -148710,6 +151768,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
        "k": "conversation.isTaskThread",
        "a": [
         "pub-a1"
@@ -150636,6 +153715,27 @@
        "r": "workspace-write"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a5",
+         "name": "Ana",
+         "provider": "antigravity",
+         "model": "gemini-3-pro",
+         "threadId": "pub-a5",
+         "workspacePath": "/work/ana"
+        }
+       ],
+       "r": "/work/ana"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a5"
@@ -151318,6 +154418,27 @@
        "r": "danger-full-access"
       },
       {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "full",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a4",
+         "name": "Olga",
+         "provider": "opencode",
+         "model": "openai/gpt-5",
+         "threadId": "pub-a4",
+         "workspacePath": "/work/olga"
+        }
+       ],
+       "r": "/work/olga"
+      },
+      {
        "k": "options.sectionTeammates",
        "a": [
         "a4"
@@ -151902,6 +155023,27 @@
         }
        ],
        "r": "workspace-write"
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a6",
+         "name": "Ace",
+         "provider": "acp",
+         "model": "my-agent/fast",
+         "threadId": "pub-a6",
+         "workspacePath": "/work/ace"
+        }
+       ],
+       "r": "/work/ace"
       },
       {
        "k": "options.sectionTeammates",
@@ -152529,6 +155671,27 @@
         "pub-a3"
        ],
        "r": null
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a3",
+         "name": "Gus",
+         "provider": "grok",
+         "model": "grok-4",
+         "threadId": "pub-a3",
+         "workspacePath": "/work/gus"
+        }
+       ],
+       "r": "/work/gus"
       },
       {
        "k": "options.sectionTeammates",

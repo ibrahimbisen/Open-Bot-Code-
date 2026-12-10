@@ -58,6 +58,13 @@ struct Replay<'a> {
 
 impl TurnPorts for Replay<'_> {
     fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
+        // Ports that only the Rust runtime has: the TS code reads the project template and file map directly.
+        if name == "scaffold.workingFolderParams" {
+            return Ok(recorded_isolated_roots(&self.calls[self.at..]));
+        }
+        if let Some(answer) = rust_only_port(name) {
+            return Ok(answer);
+        }
         let got = text(&Value::Array(args.to_vec()));
         let Some(want) = self.calls.get(self.at) else { panic!("{}: extra call #{}: {name} {}", self.label, self.at, got.chars().take(400).collect::<String>()) };
         let want_args = text(&want["a"]);
@@ -97,7 +104,8 @@ fn replay_scenario(scenario: &Value, config: &Value, blobs: &[Value], redactor: 
         let label = format!("{name} op {index} {method}");
         let input = expand(&op["in"], blobs);
         let expected = expand(&op["calls"], blobs);
-        let expected = expected.as_array().unwrap();
+        let expected = without_scaffold_files(expected.as_array().unwrap());
+        let expected = &expected;
         let mut replay = Replay { calls: expected, at: 0, label: &label };
         let outcome = lifecycle.call(&mut replay, redactor, method, &input);
         if replay.at != expected.len() {
@@ -126,6 +134,50 @@ fn replay_scenario(scenario: &Value, config: &Value, blobs: &[Value], redactor: 
 }
 
 /// Every scenario runs, so one test run shows all the scenarios that differ.
+/// `scaffold.*` of the Rust agent-host: TS calls `project-scaffold.ts` in-process, so the recorded calls have no such step.
+fn rust_only_port(name: &str) -> Option<Value> {
+    match name {
+        "scaffold.workingFolderParams" => Some(Value::Object(Default::default())),
+        "scaffold.refreshAgentFileMap" => Some(Value::Null),
+        _ => None,
+    }
+}
+
+/// The TS `#workingFolderParams` reads and writes the project template and file map through the recorded file system;
+/// the Rust agent-host does that work itself, behind `scaffold.workingFolderParams`. Drops those recorded `fs.*` calls
+/// (the run right after `workspace.agentWorkingDirectory` and, for Claude, `lockLevel.lockEnforced`).
+pub fn without_scaffold_files(calls: &[Value]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut after_working_directory = false;
+    for call in calls {
+        let name = call["k"].as_str().unwrap_or("");
+        if after_working_directory && name.starts_with("fs.") {
+            continue;
+        }
+        after_working_directory = match name {
+            "workspace.agentWorkingDirectory" | "lockLevel.lockEnforced" => true,
+            _ => after_working_directory && name.starts_with("fs."),
+        };
+        out.push(call.clone());
+    }
+    out
+}
+
+/// The `configIsolatedRoots` that the TS run sends later (the Rust agent-host knows the project; the replay has none).
+fn recorded_isolated_roots(calls: &[Value]) -> Value {
+    fn find(value: &Value) -> Option<Value> {
+        match value {
+            Value::Object(map) => map.get("configIsolatedRoots").cloned().or_else(|| map.values().find_map(find)),
+            Value::Array(items) => items.iter().find_map(find),
+            _ => None,
+        }
+    }
+    match calls.iter().find_map(|call| find(&call["a"])) {
+        Some(roots) => serde_json::json!({ "configIsolatedRoots": roots }),
+        None => serde_json::json!({}),
+    }
+}
+
 #[test]
 fn thread_start_matches_the_typescript_code() {
     let all = fixture();

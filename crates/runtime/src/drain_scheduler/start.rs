@@ -513,7 +513,8 @@ impl Ctx<'_> {
                 self.call("mailboxSync.emitQueue", &[json!(agent_id)])?;
                 return Ok(());
             }
-            let thread = self.call("threads.startRoutineThread", &[agent.clone(), client_id.clone(), execution_thread.clone()])?;
+            let short_cache = self.call("routines.runsTooFarApartForLongCache", &[json!(agent_id)])?;
+            let thread = self.call("threads.startRoutineThread", &[agent.clone(), client_id.clone(), execution_thread.clone(), short_cache])?;
             start.routine_thread = thread.as_str().map(str::to_string);
         }
         let mut thread_id = match &start.routine_thread {
@@ -811,10 +812,21 @@ impl Ctx<'_> {
         }
         let input = combined_prompt_input(&Value::Array(inputs), &prompt.unanswered, &prompt.names, &prompt.still_working);
         let restarted: Vec<&Value> = start.batch.iter().filter(|c| c.get("restartedResult").is_some_and(truthy)).collect();
-        if restarted.is_empty() {
+        let mut empty_answer = !start.batch.is_empty();
+        for item in &start.batch {
+            if !empty_answer {
+                break;
+            }
+            let id = item.get("delivery").and_then(|d| d.get("id")).cloned().unwrap_or(Value::Null);
+            empty_answer = !item.get("restartedResult").is_some_and(truthy)
+                && !item.get("resumeAfterUsageLimit").is_some_and(truthy)
+                && !item.get("planContinuation").is_some_and(truthy)
+                && self.call_bool("hooks.runsAgainAfterEmptyAnswer", &[id])?;
+        }
+        if restarted.is_empty() && !empty_answer {
             return Ok(input);
         }
-        Ok(restarted_result_input(&input, restarted.iter().any(|c| sender_kind(c) == "routine"), restarted.iter().any(|c| sender_kind(c) != "routine")))
+        Ok(restarted_result_input(&input, restarted.iter().any(|c| sender_kind(c) == "routine"), restarted.iter().any(|c| sender_kind(c) != "routine"), empty_answer))
     }
 
     /// `answeredRoutine(delivery)`.
@@ -873,6 +885,8 @@ impl Ctx<'_> {
     fn start_turn(&mut self, start: &Start, turn: &TurnParams, thread_id: &str, snapshot: &Value, sent: &mut Vec<(String, String)>) -> Res<Value> {
         let revision = self.call("providers.configRevision", std::slice::from_ref(&turn.client_id))?;
         self.require_served_model(&turn.turn_model, &turn.provider, revision)?;
+        // `Effect.forkDetach(refreshAgentFileMap(agent))`: the project file map, written beside the turn start.
+        self.call("scaffold.refreshAgentFileMap", std::slice::from_ref(&turn.agent))?;
         let agent_id = gs(&turn.agent, "id").unwrap_or("").to_string();
         let d = delivery(&start.context).clone();
         let mut params = Map::new();

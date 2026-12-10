@@ -115,6 +115,12 @@ impl DeltaHost for Host<'_> {
         saved.map_err(|error| failure_of(&error))
     }
 
+    /// `reserveConversationRevision()`: a revision from the block that the database set aside.
+    fn reserve_revision(&mut self) -> Result<u64, Failure> {
+        let reserved = self.database(|db| db.reserve_conversation_revision())?;
+        reserved.map(revision_of).map_err(|error| failure_of(&error))
+    }
+
     /// `#send`: the live snapshot takes the revision at once; the event goes out when the buffer is unlocked.
     fn emit(&mut self, event: DeltaEvent) {
         keep_revision(self.host, &event);
@@ -194,10 +200,18 @@ impl Deltas {
         self.run(host, |buffer, saves| buffer.flush_turn(turn_id, saves))
     }
 
-    /// `dispose()`: the timer stops and the buffered text is dropped.
-    pub fn dispose(&self) {
+    /// `saveAgent(agentId)`: the text of the agent's streaming messages is saved before a read of the conversation.
+    pub fn save_agent(&self, host: &Arc<AgentHost>, agent_id: &str) {
+        if let Err(error) = self.run(host, |buffer, saves| buffer.save_agent(agent_id, saves)) {
+            tracing::warn!(%error, "The streamed text could not be saved before a read.");
+        }
+    }
+
+    /// `dispose()`: the timers stop and the buffered text is saved (no event).
+    pub fn dispose(&self, host: &Arc<AgentHost>) {
+        let mut saves = Host { host, events: Vec::new() };
         let mut state = self.state();
-        state.buffer.dispose();
+        state.buffer.dispose(&mut saves);
         if let Some((_, task)) = state.timer.take() {
             task.abort();
         }

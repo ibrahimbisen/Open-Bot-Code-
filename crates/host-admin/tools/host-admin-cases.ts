@@ -169,6 +169,7 @@ const GETS = [
   "get-browser-tab-limit",
   "get-cache-expiry-compaction",
   "get-claude-compact-window",
+  "get-project-scaffold",
   "get-voice-model",
   "get-signal-home",
   "get-audit-log",
@@ -210,6 +211,7 @@ const SETS: [string, unknown][] = [
   ["set-browser-tab-limit", 7],
   ["set-cache-expiry-compaction", true],
   ["set-claude-compact-window", 400000],
+  ["set-project-scaffold", { templateCopy: false, templateFolder: "", fileMap: true }],
 ];
 
 const INVALID_SETS: [string, unknown][] = [
@@ -234,6 +236,8 @@ const INVALID_SETS: [string, unknown][] = [
   ["set-advanced-feature", { feature: "routines" }],
   ["set-browser-tab-limit", 21],
   ["set-claude-compact-window", 99999],
+  ["set-project-scaffold", { templateCopy: "yes", templateFolder: "", fileMap: true }],
+  ["set-project-scaffold", { templateCopy: true, templateFolder: "/", fileMap: true }],
   ["start-update", "later"],
   ["set-update-settings", {}],
   ["update-identity", { serverName: "x" }],
@@ -260,6 +264,7 @@ const ALL_CAPABILITIES = [
   "cache-expiry-compaction-v1",
   "claude-chrome-v1",
   "claude-compact-window-v1",
+  "project-scaffold-v1",
   "claude-user-setup-v1",
   "host-admin-v1",
   "host-appearance-v1",
@@ -406,6 +411,8 @@ const ANSWERS: Record<string, unknown> = {
   [route("/v1/admin/host/browser-tab-limit/update")]: { limit: 7 },
   [route("/v1/admin/host/cache-expiry-compaction")]: { enabled: false },
   [route("/v1/admin/host/cache-expiry-compaction/update")]: { enabled: true },
+  [route("/v1/admin/host/project-scaffold")]: { templateCopy: true, templateFolder: "", fileMap: true },
+  [route("/v1/admin/host/project-scaffold/update")]: { templateCopy: false, templateFolder: "", fileMap: true },
   [route("/v1/admin/host/claude-compact-window")]: { tokens: null },
   [route("/v1/admin/host/claude-compact-window/update")]: { tokens: 400000 },
   [route("/v1/admin/host/provider-environment")]: {
@@ -547,6 +554,7 @@ export const CASES: Case[] = [
       "codebot-advanced-features-v1.json": '{"version":1,"features":{"routines":true,"bogus":true}}',
       "codebot-browser-tab-limit-v1.json": '{"version":1,"limit":2.5}',
       "codebot-claude-compact-window-v1.json": '{"version":1,"tokens":1000000}',
+      "codebot-project-scaffold-v1.json": '{"version":1,"templateCopy":"yes","templateFolder":"","fileMap":true}',
       "codebot-provider-environment-v1.json":
         '{"version":1,"providers":{"claude":[{"name":"API_BASE","value":"https://x.test","sensitive":false},{"name":"TOKEN","sensitive":true},{"bad":1}],"grok":[]}}',
       "codebot-provider-instances-v1.json":

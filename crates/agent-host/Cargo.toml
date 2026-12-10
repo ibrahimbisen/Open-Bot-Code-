@@ -26,6 +26,7 @@ codebot-providers = { path = "../providers" }
 codebot-runtime = { path = "../runtime", features = ["rpc", "memory-db"] }
 # Workspace folders and files of the agents (AGENT-ATTN: `workspace_files`).
 codebot-workspace = { path = "../workspace" }
+codebot-workflows = { path = "../workflows" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 tokio = { version = "1", features = ["rt", "sync", "time", "macros", "process", "io-util", "net"] }

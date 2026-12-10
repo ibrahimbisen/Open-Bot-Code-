@@ -434,6 +434,8 @@ pub struct TurnContext {
     teammates: HashMap<String, Tracked>,
     instructions_files: HashMap<String, Tracked>,
     saved_logins: HashMap<String, (bool, Option<bool>)>,
+    /// `#fileMapNotes`: the note of the project file map, and whether it went out.
+    file_map_notes: HashMap<String, (String, bool)>,
     style_reminders: HashSet<String>,
     memory_off: HashSet<String>,
 }
@@ -489,6 +491,13 @@ impl TurnContext {
                     );
                 }
             }
+        }
+        if let Some(note) = params.get("fileMapNote").and_then(Value::as_str).filter(|_| record) {
+            if self.file_map_notes.get(thread_id).map(|known| known.0.as_str()) != Some(note) {
+                self.file_map_notes.insert(thread.clone(), (note.to_string(), false));
+            }
+        } else if record && params.get("sectionTeammates").is_some() {
+            self.file_map_notes.remove(thread_id);
         }
         if record && let Some(value) = params.get("instructionsFile") {
             Self::track(
@@ -552,6 +561,11 @@ impl TurnContext {
             if let Some((current, delivered)) = self.saved_logins.get(thread_id) {
                 blocks.extend(saved_logins_update(*delivered, *current));
             }
+            if let Some((note, delivered)) = self.file_map_notes.get(thread_id)
+                && !delivered
+            {
+                blocks.push(note.clone());
+            }
             if self.style_reminders.contains(thread_id) {
                 blocks.push(NATURAL_TURN_REMINDER.to_string());
             }
@@ -578,6 +592,9 @@ impl TurnContext {
         if let Some(logins) = self.saved_logins.get_mut(thread_id) {
             logins.1 = if command { None } else { Some(logins.0) };
         }
+        if !command && let Some(note) = self.file_map_notes.get_mut(thread_id) {
+            note.1 = true;
+        }
         blocks
     }
 
@@ -594,6 +611,9 @@ impl TurnContext {
         if let Some(logins) = self.saved_logins.get_mut(thread_id) {
             logins.1 = None;
         }
+        if let Some(note) = self.file_map_notes.get_mut(thread_id) {
+            note.1 = false;
+        }
     }
 
     /// `forget(threadId)`.
@@ -602,6 +622,7 @@ impl TurnContext {
         self.teammates.remove(thread_id);
         self.instructions_files.remove(thread_id);
         self.saved_logins.remove(thread_id);
+        self.file_map_notes.remove(thread_id);
         self.style_reminders.remove(thread_id);
         self.memory_off.remove(thread_id);
     }

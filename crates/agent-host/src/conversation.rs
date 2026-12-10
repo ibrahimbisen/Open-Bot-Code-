@@ -56,6 +56,7 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
 pub fn read(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
     let store = host.store()?;
     let agent = store.existing(agent_id)?;
+    host.deltas().save_agent(host, agent_id);
     let thread_id = agent.get("threadId").and_then(Value::as_str).map(str::to_string);
     let persisted = store
         .database()

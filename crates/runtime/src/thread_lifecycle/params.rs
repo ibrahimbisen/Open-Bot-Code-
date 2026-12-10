@@ -566,7 +566,19 @@ impl ThreadLifecycle {
         params.insert("approvalsReviewer".into(), json!("user"));
         params.insert("sandbox".into(), sync(ports, "workspace.codexSandboxMode", std::slice::from_ref(agent))?);
         self.workspace_only_param(ports, agent, client, params)?;
-        self.session_switches(ports, agent, client, public, instructions_file, params)
+        self.session_switches(ports, agent, client, public, instructions_file, params)?;
+        // `#workingFolderParams`: the project template and file map; `{ fileMapNote?, configIsolatedRoots? }`.
+        // `agentWorkingDirectory(agent)` of `#workingFolderParams` is a port call in the recorded sequence.
+        sync(ports, "workspace.agentWorkingDirectory", std::slice::from_ref(agent))?;
+        // `client.provider === "claude" && !lockEnforced(agent)`: the lock is asked for Claude only.
+        let lock_enforced = if client.provider == "claude" { sync(ports, "lockLevel.lockEnforced", std::slice::from_ref(agent))?.as_bool() } else { None };
+        let folder = sync(
+            ports,
+            "scaffold.workingFolderParams",
+            &[agent.clone(), json!({ "provider": client.provider, "turnContext": client.turn_context, "lockEnforced": lock_enforced })],
+        )?;
+        spread_into(params, &folder);
+        Ok(())
     }
 
     /// `#startParams(owner, client, publicThreadId, routineSession)`.

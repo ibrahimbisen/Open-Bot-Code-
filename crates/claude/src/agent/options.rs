@@ -83,6 +83,10 @@ pub struct ThreadConfig {
     pub workspace_only: bool,
     pub excluded_folders: Vec<String>,
     pub excluded_instruction_files: Vec<String>,
+    /// `configIsolatedRoots`: folders whose own `.claude` must not load with the project's (not `additionalDirectories`).
+    pub config_isolated_roots: Vec<String>,
+    /// `shortPromptCache`: a routine run far from the next one uses a 5-minute prompt cache.
+    pub short_prompt_cache: bool,
     pub folder_lock: Option<Value>,
     pub agent_id: Option<String>,
     pub chrome: bool,
@@ -121,6 +125,7 @@ fn read_folder_lock(params: &Value) -> Option<Value> {
 
 pub fn read_thread_config(params: &Value, chrome: bool) -> Result<ThreadConfig, String> {
     let cwd = str_param(params, "cwd").ok_or_else(|| "cwd is required.".to_string())?.to_string();
+    let cwd_text = cwd.clone();
     let mut additional_directories = vec![cwd.clone()];
     for root in strings(params.get("runtimeWorkspaceRoots")) {
         if !additional_directories.contains(&root) {
@@ -145,10 +150,32 @@ pub fn read_thread_config(params: &Value, chrome: bool) -> Result<ThreadConfig, 
         workspace_only,
         excluded_folders: strings(params.get("excludedFolders")),
         excluded_instruction_files: strings(params.get("excludedInstructionFiles")),
+        config_isolated_roots: strings(params.get("configIsolatedRoots")).into_iter().filter(|root| *root != cwd_text).collect(),
         folder_lock,
+        short_prompt_cache: params.get("shortPromptCache") == Some(&Value::Bool(true)),
         agent_id: str_param(params, "codebotAgentId").map(str::to_string),
         chrome,
     })
+}
+
+/// `PROMPT_CACHE_CHOICE_VARIABLES`: a user choice of the prompt cache time.
+const PROMPT_CACHE_CHOICE_VARIABLES: [&str; 4] =
+    ["ENABLE_PROMPT_CACHING_1H", "FORCE_PROMPT_CACHING_5M", "CLAUDE_CODE_PROMPT_CACHE_TTL", "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"];
+
+/// `shortPromptCacheEnvironment(environment)`: the 5-minute cache variables, unless the user chose a cache time.
+pub fn short_prompt_cache_environment(environment: &[(String, String)]) -> Vec<(&'static str, &'static str)> {
+    if PROMPT_CACHE_CHOICE_VARIABLES.iter().any(|name| env_get(environment, name).is_some()) {
+        return Vec::new();
+    }
+    vec![("CLAUDE_CODE_PROMPT_CACHE_TTL", "5m"), ("CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL", "5m")]
+}
+
+/// `claudeSdkDirectories`: with the `project` setting source, the folders whose own config is isolated are left out.
+pub fn sdk_directories(config: &ThreadConfig, sources: &[&str]) -> Vec<String> {
+    if !sources.contains(&"project") {
+        return config.additional_directories.clone();
+    }
+    config.additional_directories.iter().filter(|folder| !config.config_isolated_roots.contains(folder)).cloned().collect()
 }
 
 pub fn normalize_effort(effort: &str) -> &'static str {
@@ -429,4 +456,36 @@ pub fn terminal_tools(channel_tools: bool) -> Vec<&'static str> {
         tools.extend(CLAUDE_TERMINAL_CHANNEL_TOOLS);
     }
     tools
+}
+
+#[cfg(test)]
+mod project_files_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn env(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    /// `claudeSdkDirectories`: an isolated folder is dropped only when the `project` source is on; the cwd is never isolated.
+    #[test]
+    fn isolated_roots_leave_the_sdk_directories_with_the_project_source() {
+        let params = json!({ "cwd": "/p", "runtimeWorkspaceRoots": ["/own", "/other"], "configIsolatedRoots": ["/own", "/p"] });
+        let config = read_thread_config(&params, false).unwrap();
+        assert_eq!(config.config_isolated_roots, vec!["/own".to_string()]);
+        assert_eq!(sdk_directories(&config, &["user", "project"]), vec!["/p".to_string(), "/other".to_string()]);
+        assert_eq!(sdk_directories(&config, &["user"]), vec!["/p".to_string(), "/own".to_string(), "/other".to_string()]);
+    }
+
+    /// `shortPromptCacheEnvironment`: the 5-minute cache unless the user chose a cache time or set a variable.
+    #[test]
+    fn short_prompt_cache_respects_a_choice_of_the_user() {
+        assert!(read_thread_config(&json!({ "cwd": "/p", "shortPromptCache": true }), false).unwrap().short_prompt_cache);
+        assert!(!read_thread_config(&json!({ "cwd": "/p" }), false).unwrap().short_prompt_cache);
+        let short = short_prompt_cache_environment(&env(&[("PATH", "/bin")]));
+        assert_eq!(short, vec![("CLAUDE_CODE_PROMPT_CACHE_TTL", "5m"), ("CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL", "5m")]);
+        for name in ["ENABLE_PROMPT_CACHING_1H", "FORCE_PROMPT_CACHING_5M", "CLAUDE_CODE_PROMPT_CACHE_TTL", "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"] {
+            assert!(short_prompt_cache_environment(&env(&[(name, "")])).is_empty(), "{name}");
+        }
+    }
 }

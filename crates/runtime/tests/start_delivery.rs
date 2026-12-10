@@ -36,6 +36,10 @@ impl Replay<'_> {
 
 impl TurnPorts for Replay<'_> {
     fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
+        // Ports that only the Rust runtime has: the TS code reads the project template and file map directly.
+        if let Some(answer) = rust_only_port(name) {
+            return Ok(answer);
+        }
         let Some(want) = self.expected.get(self.at) else {
             panic!("{}: extra call #{}: {name} {}", self.label, self.at, Value::Array(args.to_vec()));
         };
@@ -67,6 +71,15 @@ impl TurnPorts for Replay<'_> {
 fn ok(label: &str, outcome: Result<(), TurnError>) {
     if let Err(error) = outcome {
         panic!("{label}: {error:?}");
+    }
+}
+
+/// `scaffold.*` of the Rust agent-host: TS calls `project-scaffold.ts` in-process, so the recorded calls have no such step.
+fn rust_only_port(name: &str) -> Option<Value> {
+    match name {
+        "scaffold.workingFolderParams" => Some(Value::Object(Default::default())),
+        "scaffold.refreshAgentFileMap" => Some(Value::Null),
+        _ => None,
     }
 }
 

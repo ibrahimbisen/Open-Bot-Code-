@@ -888,6 +888,7 @@ dependencies = [
  "codebot-mcp",
  "codebot-providers",
  "codebot-runtime",
+ "codebot-workflows",
  "codebot-workspace",
  "fancy-regex",
  "futures-util",

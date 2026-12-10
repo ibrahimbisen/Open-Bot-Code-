@@ -51,7 +51,7 @@ const SIGNATURES: &[(&str, &[&str])] = &[
     ("saveWorkSteps", &["session", "captured"]),
     ("setPendingHandoff", &["threadId", "handoff"]),
     ("startProviderThread", &["agent", "client", "publicThreadId", "reason"]),
-    ("startRoutineThread", &["owner", "client", "routineThreadId"]),
+    ("startRoutineThread", &["owner", "client", "routineThreadId", "shortPromptCache"]),
     ("threadParams", &["agent", "client", "externalThreadId"]),
 ];
 
@@ -272,7 +272,8 @@ impl ThreadLifecycle {
             "startRoutineThread" => {
                 let (owner, routine) = (p.record("owner")?, p.optional_string("routineThreadId")?);
                 let client = p.client(ports)?;
-                self.start_routine_thread(ports, redactor, owner, &client, routine).map(Value::String)
+                let short = p.flag("shortPromptCache");
+                self.start_routine_thread(ports, redactor, owner, &client, routine, short).map(Value::String)
             }
             "threadParams" => {
                 let (agent, external) = (p.record("agent")?, p.string("externalThreadId")?);

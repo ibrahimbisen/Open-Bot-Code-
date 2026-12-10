@@ -236,6 +236,11 @@ pub fn cache_expiry_compaction(value: &Value) -> Result<Value, String> {
     enabled(value, "Invalid cache expiry compaction setting.")
 }
 
+/// `decodeProjectScaffoldSetting` of a Team API answer.
+pub fn project_scaffold(value: &Value) -> Result<Value, String> {
+    codebot_workflows::scaffold::ScaffoldSetting::decode(value).map(|setting| setting.to_value())
+}
+
 /// `decodeClaudeCompactWindowResponse`: null or a safe integer from 100,000 to 1,000,000.
 pub fn claude_compact_window(value: &Value) -> Result<Value, String> {
     let message = "Invalid Claude compaction size.";

@@ -115,6 +115,12 @@ impl FakeApp {
     }
 
     fn answer(&mut self, name: &str, args: &Value) -> Result<Value, String> {
+        // Ports that only the Rust runtime has: the TS code reads the project template and file map directly.
+        match name {
+            "scaffold.workingFolderParams" => return Ok(json!({})),
+            "scaffold.refreshAgentFileMap" => return Ok(Value::Null),
+            _ => {}
+        }
         let list = args.as_array().cloned().unwrap_or_default();
         let text = |i: usize| list.get(i).and_then(Value::as_str).unwrap_or("").to_string();
         if name == PUT_SNAPSHOT {

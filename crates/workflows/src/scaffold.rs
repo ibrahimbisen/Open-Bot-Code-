@@ -164,8 +164,11 @@ pub fn check_template_folder(folder: &str) -> Result<(), String> {
     if folder.is_empty() || usable_template_folder_in(folder, home_folder().as_deref()) {
         return Ok(());
     }
-    Err("The template folder must be a folder with a CLAUDE.md or a .claude folder in it, and not your home folder, a parent of it or a disk root.".to_owned())
+    Err(TEMPLATE_FOLDER_INVALID.to_owned())
 }
+
+/// `error.team.projectTemplateFolderInvalid`.
+pub const TEMPLATE_FOLDER_INVALID: &str = "Use the full path of a folder on the server that has CLAUDE.md or a .claude folder. The home folder and the disk root are not permitted.";
 
 /// The bundled template inside the app resources (`<resource_dir>/project-template`), when it is there.
 pub fn bundled_template(resource_dir: &Path) -> Option<PathBuf> {
@@ -751,6 +754,100 @@ pub fn refresh_file_map(root: &Path) -> bool {
     true
 }
 
+// ---- the app's source (`setProjectScaffoldSource`) ----
+
+struct Source {
+    settings_path: PathBuf,
+    bundled: Option<PathBuf>,
+}
+
+static SOURCE: Mutex<Option<Source>> = Mutex::new(None);
+
+/// `setProjectScaffoldSource`: the settings file of the app and the bundled template. Before it is called the
+/// defaults apply and there is no bundled template, as in TypeScript.
+pub fn set_source(settings_path: PathBuf, bundled: Option<PathBuf>) {
+    *SOURCE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Source { settings_path, bundled });
+}
+
+/// The settings now (the file is read at each call, so a change of the Server settings shows at once).
+pub fn current_settings() -> ScaffoldSetting {
+    match SOURCE.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+        Some(source) => ScaffoldSetting::load(&source.settings_path),
+        None => ScaffoldSetting::default(),
+    }
+}
+
+fn source_parts() -> (ScaffoldSetting, Option<PathBuf>) {
+    let guard = SOURCE.lock().unwrap_or_else(|p| p.into_inner());
+    match guard.as_ref() {
+        Some(source) => (ScaffoldSetting::load(&source.settings_path), source.bundled.clone()),
+        None => (ScaffoldSetting::default(), None),
+    }
+}
+
+/// `copyProjectTemplate(folder, target)` with the source of the app.
+pub fn copy_template(folder: &Path, target: Target) -> io::Result<CopyReport> {
+    let (settings, bundled) = source_parts();
+    copy_project_template(folder, target, &settings, bundled.as_deref())
+}
+
+/// `prepareFileMap(folder, target)` with the source of the app.
+pub fn prepare_map(folder: &Path, target: Target) -> bool {
+    prepare_file_map(folder, target, &current_settings())
+}
+
+/// What `#workingFolderParams` adds to the params of a thread (`{ fileMapNote?, configIsolatedRoots? }`): copies the
+/// template into a project's main folder, writes the file map, and tells the agent of it unless the Claude CLI reads
+/// the folder's `CLAUDE.md` that names it. `project_folder` is the main folder of the agent's project, if any (the
+/// folder then is a project, else the agent's own folder); `cwd` is the working directory of the agent. `own_folder_hidden`
+/// is `agentProjectContext(agent.id) !== null && cwd !== agent.workspacePath`.
+pub struct WorkingFolder<'a> {
+    pub workspace_path: &'a Path,
+    pub cwd: &'a Path,
+    pub project_main_folder: Option<&'a Path>,
+    /// `client.provider === "claude" && !lockEnforced(agent)`.
+    pub claude_reads_instructions: bool,
+    /// `client.turnContext === true`.
+    pub turn_context: bool,
+}
+
+pub struct WorkingFolderParams {
+    pub file_map_note: Option<String>,
+    pub config_isolated_roots: Option<Vec<String>>,
+    pub error: Option<String>,
+}
+
+pub fn working_folder_params(input: &WorkingFolder) -> WorkingFolderParams {
+    let (folder, target) = match input.project_main_folder {
+        Some(main) => (main, Target::Project),
+        None => (input.workspace_path, Target::AgentFolder),
+    };
+    let mut error = None;
+    if target == Target::Project
+        && let Err(failure) = copy_template(folder, target)
+    {
+        error = Some(failure.to_string());
+    }
+    let mapped = prepare_map(folder, target);
+    let cli_reads = input.claude_reads_instructions && folder == input.cwd;
+    let noted = mapped && input.turn_context && !(cli_reads && file_map_mentioned(folder));
+    let own_folder_hidden = input.project_main_folder.is_some() && input.cwd != input.workspace_path;
+    WorkingFolderParams {
+        file_map_note: noted.then(|| file_map_note(folder)),
+        config_isolated_roots: own_folder_hidden.then(|| vec![input.workspace_path.to_string_lossy().into_owned()]),
+        error,
+    }
+}
+
+/// `refreshAgentFileMap(agent)`: the file map of the agent's folder, before a turn starts.
+pub fn refresh_agent_file_map(workspace_path: &Path, project_main_folder: Option<&Path>) {
+    let (folder, target) = match project_main_folder {
+        Some(main) => (main, Target::Project),
+        None => (workspace_path, Target::AgentFolder),
+    };
+    prepare_map(folder, target);
+}
+
 /// True for a relative path without `..` parts (a helper for callers that join user text to a folder).
 pub fn is_plain_relative(path: &Path) -> bool {
     path.components().all(|c| matches!(c, Component::Normal(_)))
@@ -901,6 +998,38 @@ mod tests {
         assert!(!prepare_file_map(&plain, Target::AgentFolder, &settings));
         assert!(!prepare_file_map(&root, Target::Project, &ScaffoldSetting { file_map: false, ..settings }));
         assert!(file_map_note(&root).contains(".claude/docs/file-map.md"));
+    }
+
+    /// `#workingFolderParams`: the source of the app, the copy for a project, the map and the note.
+    #[test]
+    fn working_folder_params_follow_the_source_and_the_note_rules() {
+        let root = scratch("working");
+        let template = template(&root);
+        set_source(root.join(PREFERENCE_FILE), Some(template));
+        // agent folder with code: a map, a note, no copy
+        let agent = scratch("working-agent");
+        put(&agent.join("package.json"), "{}");
+        let input = WorkingFolder { workspace_path: &agent, cwd: &agent, project_main_folder: None, claude_reads_instructions: false, turn_context: true };
+        let out = working_folder_params(&input);
+        assert!(out.file_map_note.is_some_and(|note| note.contains("file-map.md")) && out.config_isolated_roots.is_none(), "{:?}", out.error);
+        assert!(!agent.join(".claude/skills").exists());
+        // without turn context there is no note, but the map is written
+        let quiet = working_folder_params(&WorkingFolder { turn_context: false, ..input });
+        assert!(quiet.file_map_note.is_none() && agent.join(PROJECT_FILE_MAP_PATH).is_file());
+        // a project: the template is copied, the CLI reads the CLAUDE.md that names the map, so no note
+        let project = scratch("working-project");
+        let own = scratch("working-own");
+        let input = WorkingFolder { workspace_path: &own, cwd: &project, project_main_folder: Some(&project), claude_reads_instructions: true, turn_context: true };
+        let out = working_folder_params(&input);
+        assert!(project.join("CLAUDE.md").is_file() && project.join(".claude/skills/a/SKILL.md").is_file());
+        assert!(out.file_map_note.is_none(), "the CLI reads CLAUDE.md, which names the map");
+        assert_eq!(out.config_isolated_roots, Some(vec![own.to_string_lossy().into_owned()]));
+        // the switch off: nothing is copied or written
+        ScaffoldSetting { template_copy: false, file_map: false, ..ScaffoldSetting::default() }.save(&root.join(PREFERENCE_FILE), &ScaffoldSetting::default()).unwrap();
+        let other = scratch("working-off");
+        let out = working_folder_params(&WorkingFolder { workspace_path: &own, cwd: &other, project_main_folder: Some(&other), claude_reads_instructions: false, turn_context: true });
+        assert!(out.file_map_note.is_none() && !other.join("CLAUDE.md").exists() && !other.join(PROJECT_FILE_MAP_PATH).exists());
+        set_source(PathBuf::new(), None);
     }
 
     /// The real template of codebot/main, when `PROJECT_TEMPLATE_FIXTURE` points at a copy of resources/project-template.

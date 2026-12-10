@@ -720,7 +720,7 @@ impl ClaudeAgentClient {
         entries.push(("permissionMode", J::Str("default".into())));
         entries.push(("includePartialMessages", J::Bool(true)));
         entries.push(("persistSession", J::Bool(config.persist_session)));
-        entries.push(("additionalDirectories", J::Arr(config.additional_directories.iter().map(|d| J::Str(d.clone())).collect())));
+        entries.push(("additionalDirectories", J::Arr(options::sdk_directories(config, &sources).iter().map(|d| J::Str(d.clone())).collect())));
         if !flag_settings.is_empty() {
             entries.push(("settings", j(Value::Object(flag_settings))));
         }
@@ -737,6 +737,11 @@ impl ClaudeAgentClient {
         }
         if resume && env_get(&cli_environment, "MCP_CONNECTION_NONBLOCKING").is_none() {
             env_set(&mut env, "MCP_CONNECTION_NONBLOCKING", "0");
+        }
+        if config.short_prompt_cache {
+            for (key, value) in options::short_prompt_cache_environment(&cli_environment) {
+                env_set(&mut env, key, value);
+            }
         }
         env_set(&mut env, "CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
         env_set(&mut env, "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");

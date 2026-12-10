@@ -64,6 +64,7 @@ pub fn read_task_page(
     exclusions: &Value,
 ) -> AgentResult<Value> {
     let thread_id = tasks::require(host, agent_id, task_id)?.thread_id;
+    host.deltas().save_agent(host, agent_id);
     let none = |has_older: bool| {
         json!({
             "conversation": { "agentId": agent_id, "threadId": thread_id, "activeTurnId": null, "revision": 0, "messages": [] },
@@ -98,6 +99,7 @@ pub fn read_task_around(
     exclusions: &Value,
 ) -> AgentResult<Value> {
     let thread_id = tasks::require(host, agent_id, task_id)?.thread_id;
+    host.deltas().save_agent(host, agent_id);
     let anchor = json!({ "type": "around", "messageId": message_id });
     let page = db(host, |conn| {
         codebot_db::conversation_queries::read_conversation_page(conn.connection(), agent_id, Some(&thread_id), &anchor, limit, exclusions)

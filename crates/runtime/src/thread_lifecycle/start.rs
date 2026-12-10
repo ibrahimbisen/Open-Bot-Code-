@@ -277,7 +277,7 @@ impl ThreadLifecycle {
 
     /// `startRoutineThread(owner, client, routineThreadId?)`: a session for one routine run, with the chat (and the
     /// earlier runs) as its handoff.
-    pub fn start_routine_thread(&mut self, ports: &mut dyn TurnPorts, redactor: &Redactor, owner: &Value, client: &Client, routine_thread_id: Option<&str>) -> Res<String> {
+    pub fn start_routine_thread(&mut self, ports: &mut dyn TurnPorts, redactor: &Redactor, owner: &Value, client: &Client, routine_thread_id: Option<&str>, short_prompt_cache: bool) -> Res<String> {
         let owner_id = owner.get("id").cloned().unwrap_or(Value::Null);
         let chat_thread = text_of(Some(&effect(ports, "store.ensureThreadId", std::slice::from_ref(&owner_id))?));
         let public = routine_thread_id.map_or_else(|| chat_thread.clone(), str::to_string);
@@ -296,6 +296,9 @@ impl ThreadLifecycle {
         let mut params = start.params;
         params.insert("ephemeral".into(), json!(false));
         params.insert("persistSession".into(), json!(false));
+        if short_prompt_cache {
+            params.insert("shortPromptCache".into(), json!(true));
+        }
         let response = decode_thread_response(&request(ports, client, "thread/start", Value::Object(params))?)?;
         let external = text_of(response["thread"].get("id"));
         sync(ports, "conversation.bindThread", &[json!(external), owner_id.clone(), json!(public)])?;

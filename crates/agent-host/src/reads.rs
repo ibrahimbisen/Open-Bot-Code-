@@ -133,6 +133,7 @@ pub fn read_page_for(
 ) -> AgentResult<Value> {
     let agent = host.store()?.existing(agent_id)?;
     let thread_id = thread_of(&agent);
+    host.deltas().save_agent(host, agent_id);
     reconcile_persisted_mailbox_messages(host, agent_id, thread_id.as_deref());
     let mut page = with_db(host, |db| {
         codebot_db::conversation_queries::read_conversation_page(

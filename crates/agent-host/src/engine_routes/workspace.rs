@@ -110,6 +110,47 @@ pub fn agent_working_directory(host: &AgentHost, agent: &Value) -> Value {
         .unwrap_or_else(|| agent.get("workspacePath").cloned().unwrap_or(Value::Null))
 }
 
+/// `#workingFolderParams(agent, client)` of `thread-lifecycle.ts`: the project template, the file map and its note
+/// (`{ fileMapNote?, configIsolatedRoots? }`). `client` is `{ provider, turnContext }`.
+pub fn working_folder_params(host: &AgentHost, agent: &Value, client: &Value) -> Value {
+    let workspace = text(agent, "workspacePath").unwrap_or_default();
+    let cwd = agent_working_directory(host, agent);
+    let cwd = cwd.as_str().unwrap_or(workspace);
+    let project = project_context(host, agent_id(agent));
+    let main_folder = project.as_ref().and_then(|project| text(project, "mainFolder"));
+    let out = codebot_workflows::scaffold::working_folder_params(&codebot_workflows::scaffold::WorkingFolder {
+        workspace_path: std::path::Path::new(workspace),
+        cwd: std::path::Path::new(cwd),
+        project_main_folder: main_folder.map(std::path::Path::new),
+        claude_reads_instructions: text(client, "provider") == Some("claude")
+            && !client.get("lockEnforced").and_then(Value::as_bool).unwrap_or_else(|| lock_enforced(host, agent)),
+        turn_context: client.get("turnContext") == Some(&Value::Bool(true)),
+    });
+    if let Some(error) = &out.error {
+        tracing::warn!(%error, "The project template could not be copied.");
+    }
+    let mut params = Map::new();
+    if let Some(note) = out.file_map_note {
+        params.insert("fileMapNote".into(), json!(note));
+    }
+    if let Some(roots) = out.config_isolated_roots {
+        params.insert("configIsolatedRoots".into(), json!(roots));
+    }
+    Value::Object(params)
+}
+
+/// `refreshAgentFileMap(agent)`, forked: the map is written before the turn starts, rewritten in a thread.
+pub fn refresh_agent_file_map(host: &AgentHost, agent: &Value) {
+    let workspace = text(agent, "workspacePath").unwrap_or_default().to_string();
+    let main_folder = project_context(host, agent_id(agent)).and_then(|project| text(&project, "mainFolder").map(str::to_string));
+    std::thread::spawn(move || {
+        codebot_workflows::scaffold::refresh_agent_file_map(
+            std::path::Path::new(&workspace),
+            main_folder.as_deref().map(std::path::Path::new),
+        );
+    });
+}
+
 /// `channelFoldersOf(agentId)`: the folders of the channels that the agent is a member of.
 fn channel_folders(host: &AgentHost, agent_id: &str) -> Vec<Value> {
     let folders = host.with_db(|db| codebot_workspace::channel_folders::channel_member_folders(db.connection()));
@@ -303,6 +344,13 @@ pub(super) fn register_ports(host: &Arc<AgentHost>) {
             Ok(json!(workspace_writable_roots(host, request.arg(0), request.arg(1))))
         }));
     }
+    ports.answer("threads", "scaffold.workingFolderParams", port_now(&weak, |host, request| {
+        Ok(working_folder_params(host, request.arg(0), request.arg(1)))
+    }));
+    ports.answer("drain", "scaffold.refreshAgentFileMap", port_now(&weak, |host, request| {
+        refresh_agent_file_map(host, request.arg(0));
+        Ok(Value::Null)
+    }));
     let scope = "drain";
     ports.answer(scope, "workspace.codexSandboxPolicy", port_now(&weak, |host, request| {
         Ok(codex_sandbox_policy(host, request.arg(0), request.arg(1)))

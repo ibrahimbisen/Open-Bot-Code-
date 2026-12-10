@@ -49,7 +49,13 @@ function blob(v: any): { $snap: number } {
   return { $snap: at };
 }
 const CLIENT = Symbol("client");
-const isSnapshot = (v: any) => v && typeof v === "object" && !Array.isArray(v) && Array.isArray(v.messages) && typeof v.threadId === "string" && "revision" in v;
+const isSnapshot = (v: any) =>
+  v &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  Array.isArray(v.messages) &&
+  typeof v.threadId === "string" &&
+  "revision" in v;
 function plain(v: any): any {
   if (v === undefined) return null;
   if (typeof v === "function") return null;
@@ -59,7 +65,12 @@ function plain(v: any): any {
   if (v instanceof Error) return { $error: v.message };
   if (isSnapshot(v)) return blob(v);
   if (Array.isArray(v)) return v.map(plain);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x !== "function").map(([k, x]) => [k, plain(x)]));
+  if (v && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v)
+        .filter(([, x]) => typeof x !== "function")
+        .map(([k, x]) => [k, plain(x)]),
+    );
   return v;
 }
 function errorText(error: any): string {
@@ -122,7 +133,8 @@ interface Scenario {
 }
 let scenario: Scenario;
 const calls = new Map<string, number>();
-const keyOf = (args: any[]) => args.map((a) => (a && typeof a === "object" ? (a.id ?? JSON.stringify(plain(a))) : String(a))).join("|");
+const keyOf = (args: any[]) =>
+  args.map((a) => (a && typeof a === "object" ? (a.id ?? JSON.stringify(plain(a))) : String(a))).join("|");
 function answerOf(name: string, args: any[], fallback: () => any) {
   const withArgs = `${name}|${keyOf(args)}`;
   const key = withArgs in scenario.answers ? withArgs : name in scenario.answers ? name : null;
@@ -164,12 +176,43 @@ const SYNC: Record<string, (args: any[]) => any> = {
     // one start per operation: after it, the lanes that the run schedules again find nothing (no loop of retries)
     if (startedInOp) return null;
     const lane = a[1] ?? null;
-    const queued = scenario.deliveries.find((c) => (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued" && (c.lane ?? null) === lane && c.delivery.recipientAgentId === a[0]);
+    const queued = scenario.deliveries.find(
+      (c) =>
+        (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued" &&
+        (c.lane ?? null) === lane &&
+        c.delivery.recipientAgentId === a[0],
+    );
     return queued ? contextOf(queued.delivery.id) : null;
   },
-  "mailbox.queuedTaskIds": () => [...new Set(scenario.deliveries.filter((c) => c.lane && !c.lane.startsWith("\u0001") && (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued").map((c) => c.lane))],
-  "mailbox.sideLanes": () => [...new Set(scenario.deliveries.filter((c) => c.lane?.startsWith("\u0001") && (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued").map((c) => c.lane))],
-  "mailbox.laneQueuedIds": (a) => scenario.deliveries.filter((c) => (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued" && (c.lane ?? null) === (a[1] ?? null)).map((c) => c.delivery.id).slice(1),
+  "mailbox.queuedTaskIds": () => [
+    ...new Set(
+      scenario.deliveries
+        .filter(
+          (c) =>
+            c.lane &&
+            !c.lane.startsWith("\u0001") &&
+            (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued",
+        )
+        .map((c) => c.lane),
+    ),
+  ],
+  "mailbox.sideLanes": () => [
+    ...new Set(
+      scenario.deliveries
+        .filter(
+          (c) => c.lane?.startsWith("\u0001") && (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued",
+        )
+        .map((c) => c.lane),
+    ),
+  ],
+  "mailbox.laneQueuedIds": (a) =>
+    scenario.deliveries
+      .filter(
+        (c) =>
+          (status.get(c.delivery.id)?.status ?? c.delivery.status) === "queued" && (c.lane ?? null) === (a[1] ?? null),
+      )
+      .map((c) => c.delivery.id)
+      .slice(1),
   "mailbox.getDelivery": (a) => contextOf(a[0]),
   "mailbox.taskIdForDelivery": (a) => contextOf(a[0])?.taskId ?? null,
   "mailbox.laneIdForDelivery": (a) => contextOf(a[0])?.lane ?? null,
@@ -204,7 +247,8 @@ const SYNC: Record<string, (args: any[]) => any> = {
   "conversation.registerTaskThread": () => undefined,
   "conversation.ensureSnapshot": (a) => {
     const key = `${a[0]}|${a[1] === "ext-a1" ? "pub-a1" : a[1] === "ext-a2" ? "pub-a2" : a[1]}`;
-    if (!snapshots.has(key)) snapshots.set(key, { agentId: a[0], threadId: key.split("|")[1], activeTurnId: null, revision: 0, messages: [] });
+    if (!snapshots.has(key))
+      snapshots.set(key, { agentId: a[0], threadId: key.split("|")[1], activeTurnId: null, revision: 0, messages: [] });
     return snapshots.get(key);
   },
   "conversation.emitConversation": () => undefined,
@@ -273,6 +317,8 @@ const SYNC: Record<string, (args: any[]) => any> = {
   "hooks.isStopping": () => false,
   "hooks.pendingRuntimeWaits": () => false,
   "hooks.servesModel": () => true,
+  "hooks.runsAgainAfterEmptyAnswer": () => false,
+  "routines.runsTooFarApartForLongCache": () => false,
   "hooks.followUsageLimit": () => false,
   "hooks.followPendingRuntime": () => false,
   "hooks.settleStaleTaskTurns": () => undefined,
@@ -353,7 +399,10 @@ const STATE: Record<string, (args: any[]) => void> = {
     startedInOp = true;
   },
 };
-const HANDLES: Record<string, string> = { "memory.reserveTurn": "memory.releaseTurn", "threads.holdRuntimeRefresh": "threads.releaseRuntimeRefresh" };
+const HANDLES: Record<string, string> = {
+  "memory.reserveTurn": "memory.releaseTurn",
+  "threads.holdRuntimeRefresh": "threads.releaseRuntimeRefresh",
+};
 
 function port(name: string, ...args: any[]): any {
   if (name in EFFECTS) {
@@ -365,7 +414,8 @@ function port(name: string, ...args: any[]): any {
     }
     record(name, args, ret);
     STATE[name]?.(args);
-    if (name === "providers.ensureAgentClient" && ret && !ret[CLIENT]) return Effect.succeed(clientFor(ret.id, ret.provider));
+    if (name === "providers.ensureAgentClient" && ret && !ret[CLIENT])
+      return Effect.succeed(clientFor(ret.id, ret.provider));
     return Effect.succeed(ret);
   }
   const fallback = SYNC[name];
@@ -403,7 +453,10 @@ mock.module(`${SRC}/agent/workspace-sandbox`, () => ({
   checkAgentFolders: (...a: any[]) => port("workspace.checkAgentFolders", ...a),
 }));
 const settings = await real(`${SRC}/agent/session-settings`);
-mock.module(`${SRC}/agent/session-settings`, () => ({ ...settings, sessionSettingsOverrides: (...a: any[]) => port("sessionSettings.sessionSettingsOverrides", ...a) }));
+mock.module(`${SRC}/agent/session-settings`, () => ({
+  ...settings,
+  sessionSettingsOverrides: (...a: any[]) => port("sessionSettings.sessionSettingsOverrides", ...a),
+}));
 const project = await real(`${SRC}/projects/project-context`);
 mock.module(`${SRC}/projects/project-context`, () => ({
   ...project,
@@ -411,7 +464,10 @@ mock.module(`${SRC}/projects/project-context`, () => ({
   projectProviderUse: () => ({ block: (...a: any[]) => port("projectProviderUse.block", ...a) }),
 }));
 const accounts = await real(`${SRC}/agent/person-accounts`);
-mock.module(`${SRC}/agent/person-accounts`, () => ({ ...accounts, accountBlock: (...a: any[]) => port("personAccounts.accountBlock", ...a) }));
+mock.module(`${SRC}/agent/person-accounts`, () => ({
+  ...accounts,
+  accountBlock: (...a: any[]) => port("personAccounts.accountBlock", ...a),
+}));
 const crypto = await import("node:crypto");
 mock.module("node:crypto", () => ({ ...crypto, randomUUID: () => port("crypto.randomUUID") }));
 const content = await real(`${SRC}/agent/delivery-content`);
@@ -426,11 +482,14 @@ mock.module(`${SRC}/agent/delivery-content`, () => ({
 }));
 const userErrors = await import("@codebot/user-errors");
 const realClassify = userErrors.classifyUserError;
-mock.module("@codebot/user-errors", () => ({ ...userErrors, classifyUserError: (e: any) => {
-  const ret = answerOf("userErrors.classifyUserError", [e?.message ?? ""], () => realClassify(e));
-  record("userErrors.classifyUserError", [e instanceof Error ? { $error: e.message } : e], ret);
-  return ret;
-} }));
+mock.module("@codebot/user-errors", () => ({
+  ...userErrors,
+  classifyUserError: (e: any) => {
+    const ret = answerOf("userErrors.classifyUserError", [e?.message ?? ""], () => realClassify(e));
+    record("userErrors.classifyUserError", [e instanceof Error ? { $error: e.message } : e], ret);
+    return ret;
+  },
+}));
 const i18n = await import("@codebot/i18n/source");
 const realMatching = i18n.matchingSourceKeys;
 const realFixed = i18n.isFixedSourceText;
@@ -497,7 +556,21 @@ function build() {
     planContinuation: dep("planContinuation"),
     tasks: dep("tasks"),
     hooks: dep("hooks"),
-    channels: { ...Object.fromEntries(["mayDrain", "delta", "sendsDelta", "resumesAfterSubtasks", "deliveryUncertain", "prepare", "accepted", "deliveryFailed"].map((m) => [m, (...a: any[]) => port(`channels.${m}`, ...a)])), store: dep("channels.store") } as any,
+    channels: {
+      ...Object.fromEntries(
+        [
+          "mayDrain",
+          "delta",
+          "sendsDelta",
+          "resumesAfterSubtasks",
+          "deliveryUncertain",
+          "prepare",
+          "accepted",
+          "deliveryFailed",
+        ].map((m) => [m, (...a: any[]) => port(`channels.${m}`, ...a)]),
+      ),
+      store: dep("channels.store"),
+    } as any,
     messaging: dep("messaging"),
   } as any);
 }
@@ -506,54 +579,148 @@ const flush = async () => {
 };
 
 // ---------------------------------------------------------------- scenarios
-const codex = { id: "a1", name: "Mia", provider: "codex", model: "m1", reasoningEffort: "medium", threadId: "pub-a1", workspacePath: "/work", access: "workspace" };
-const claude = { id: "a2", name: "Noah", provider: "claude", model: "m2", reasoningEffort: "high", threadId: "pub-a2", workspacePath: "/work2", access: "workspace" };
+const codex = {
+  id: "a1",
+  name: "Mia",
+  provider: "codex",
+  model: "m1",
+  reasoningEffort: "medium",
+  threadId: "pub-a1",
+  workspacePath: "/work",
+  access: "workspace",
+};
+const claude = {
+  id: "a2",
+  name: "Noah",
+  provider: "claude",
+  model: "m2",
+  reasoningEffort: "high",
+  threadId: "pub-a2",
+  workspacePath: "/work2",
+  access: "workspace",
+};
 const delivery = (id: string, text: string, extra: any = {}, context: any = {}) => ({
-  delivery: { id, messageId: `m-${id}`, recipientAgentId: "a1", sender: { kind: "user" }, text, createdAt: "2025-12-31T23:59:00.000Z", status: "queued", attachments: [], replyToMessageId: null, turnId: null, ...extra },
+  delivery: {
+    id,
+    messageId: `m-${id}`,
+    recipientAgentId: "a1",
+    sender: { kind: "user" },
+    text,
+    createdAt: "2025-12-31T23:59:00.000Z",
+    status: "queued",
+    attachments: [],
+    replyToMessageId: null,
+    turnId: null,
+    ...extra,
+  },
   managedAttachments: [],
   ...context,
 });
-const snap = (agentId: string, threadId: string, messages: any[] = [], active: string | null = null) => ({ agentId, threadId, activeTurnId: active, revision: 2, messages });
+const snap = (agentId: string, threadId: string, messages: any[] = [], active: string | null = null) => ({
+  agentId,
+  threadId,
+  activeTurnId: active,
+  revision: 2,
+  messages,
+});
 const scenarios: Scenario[] = [];
 const add = (name: string, cfg: Partial<Scenario>, ops: any[] = [{ op: "drainAgent", agent: "a1" }]) =>
-  scenarios.push({ name, answers: {}, agents: [codex, claude], deliveries: [], snapshots: { "a1|pub-a1": snap("a1", "pub-a1") }, ops, ...cfg } as Scenario);
+  scenarios.push({
+    name,
+    answers: {},
+    agents: [codex, claude],
+    deliveries: [],
+    snapshots: { "a1|pub-a1": snap("a1", "pub-a1") },
+    ops,
+    ...cfg,
+  } as Scenario);
 const fail = (kind: string, extra: any = {}) => ({ $fail: { kind, message: extra.message ?? kind, ...extra } });
 
 // starts that run
 add("user-start", { deliveries: [delivery("d1", "Please fix the bug")] });
 add("user-batch", {
-  deliveries: [delivery("d1", "Please fix the bug"), delivery("d2", "Also the tests", { createdAt: "2025-12-31T23:59:10.000Z" }), delivery("d3", "And the docs", { createdAt: "2025-12-31T23:59:20.000Z" })],
-  answers: { "mailbox.userMessagesToStartWith": [delivery("d2", "Also the tests"), delivery("d3", "And the docs")], "mailbox.verifyDeliveryAttachments|d3": fail("Error", { message: "The file sk-abc123 is gone." }) },
+  deliveries: [
+    delivery("d1", "Please fix the bug"),
+    delivery("d2", "Also the tests", { createdAt: "2025-12-31T23:59:10.000Z" }),
+    delivery("d3", "And the docs", { createdAt: "2025-12-31T23:59:20.000Z" }),
+  ],
+  answers: {
+    "mailbox.userMessagesToStartWith": [delivery("d2", "Also the tests"), delivery("d3", "And the docs")],
+    "mailbox.verifyDeliveryAttachments|d3": fail("Error", { message: "The file sk-abc123 is gone." }),
+  },
 });
 add("agent-request", {
-  deliveries: [delivery("d1", "Check the logs", { sender: { kind: "agent", agentId: "a2" }, replyToMessageId: "m-x", expectsReply: false }, { senderTaskId: "task7" })],
+  deliveries: [
+    delivery(
+      "d1",
+      "Check the logs",
+      { sender: { kind: "agent", agentId: "a2" }, replyToMessageId: "m-x", expectsReply: false },
+      { senderTaskId: "task7" },
+    ),
+  ],
   answers: {
-    "mailbox.repliesToStartWith": [delivery("d4", "Here are more", { sender: { kind: "agent", agentId: "a3" }, replyToMessageId: "m-x" })],
+    "mailbox.repliesToStartWith": [
+      delivery("d4", "Here are more", { sender: { kind: "agent", agentId: "a3" }, replyToMessageId: "m-x" }),
+    ],
     "mailbox.followsUpOwnAnswer": true,
     "mailbox.stillWorkingRecipients": ["a3"],
     "mailbox.unansweredRecipients": ["a3", "a4"],
   },
 });
 add("routine-own-session", {
-  deliveries: [delivery("d1", "Check the inbox", { sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Inbox", scheduledFor: "2026-01-01T00:00:00.000Z" } })],
-  answers: { "routines.runForDelivery": { id: "run1" }, "routines.skippedBefore": { count: 2, reasons: ["The computer was asleep."] } },
+  deliveries: [
+    delivery("d1", "Check the inbox", {
+      sender: {
+        kind: "routine",
+        routineId: "r1",
+        runId: "run1",
+        routineName: "Inbox",
+        scheduledFor: "2026-01-01T00:00:00.000Z",
+      },
+    }),
+  ],
+  answers: {
+    "routines.runForDelivery": { id: "run1" },
+    "routines.skippedBefore": { count: 2, reasons: ["The computer was asleep."] },
+  },
 });
 add("routine-turn-ends-at-once", {
-  deliveries: [delivery("d1", "Check the inbox", { sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Inbox", scheduledFor: "2026-01-01T00:00:00.000Z" } })],
+  deliveries: [
+    delivery("d1", "Check the inbox", {
+      sender: {
+        kind: "routine",
+        routineId: "r1",
+        runId: "run1",
+        routineName: "Inbox",
+        scheduledFor: "2026-01-01T00:00:00.000Z",
+      },
+    }),
+  ],
   answers: { "hooks.turnEnded": true, "channels.store.assignmentForDelivery": null },
 });
 add("plan-continuation", {
   agents: [{ ...codex, provider: "claude" }, claude],
   deliveries: [delivery("d1", "Continue", {}, { planContinuation: { queued: true } })],
-  answers: { "mailbox.planContinuationsToStartWith": [], "threads.consumePendingHandoff": "Earlier chat: ...", "mailbox.laneQueuedIds": [] },
+  answers: {
+    "mailbox.planContinuationsToStartWith": [],
+    "threads.consumePendingHandoff": "Earlier chat: ...",
+    "mailbox.laneQueuedIds": [],
+  },
 });
 add("plan-continuation-ended", {
   deliveries: [delivery("d1", "Continue", {}, { planContinuation: { queued: true } })],
-  answers: { "planContinuation.claim": null, "mailbox.settlePlanContinuations": ["d1"], "conversation.loadedSnapshot": snap("a1", "pub-a1", [{ id: "d1", text: "Continue" }]) },
+  answers: {
+    "planContinuation.claim": null,
+    "mailbox.settlePlanContinuations": ["d1"],
+    "conversation.loadedSnapshot": snap("a1", "pub-a1", [{ id: "d1", text: "Continue" }]),
+  },
 });
 add("plan-continuation-end-fails", {
   deliveries: [delivery("d1", "Continue", {}, { planContinuation: { queued: true } })],
-  answers: { "planContinuation.claim": null, "mailbox.settlePlanContinuations": fail("Error", { message: "database locked" }) },
+  answers: {
+    "planContinuation.claim": null,
+    "mailbox.settlePlanContinuations": fail("Error", { message: "database locked" }),
+  },
 });
 add("compaction-reserved", {
   deliveries: [delivery("d1", "Please fix the bug")],
@@ -561,140 +728,365 @@ add("compaction-reserved", {
 });
 add("resume-after-usage-limit", {
   agents: [{ ...codex, provider: "claude", fastMode: true }, claude],
-  deliveries: [delivery("d1", "Please fix the bug", {}, { resumeAfterUsageLimit: { turnId: "t0", workSteps: "ran tests" } })],
-  answers: { "providers.agentClientRunning": false, "providers.listModels": [{ provider: "claude", id: "m1", fastServiceTier: "priority" }] },
-});
-add("task-thread-archived", { deliveries: [delivery("d1", "Do the task", {}, { lane: "task1", taskId: "task1" })], answers: { "tasks.threadId": null } }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("task-thread-runs", { deliveries: [delivery("d1", "Do the task", {}, { lane: "task1", taskId: "task1" })], snapshots: { "a1|thread-task1": snap("a1", "thread-task1") } }, [{ op: "scheduleDrain", agent: "a1" }]);
-add("channel-assignment", {
-  deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
+  deliveries: [
+    delivery("d1", "Please fix the bug", {}, { resumeAfterUsageLimit: { turnId: "t0", workSteps: "ran tests" } }),
+  ],
   answers: {
-    "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
-    "channels.prepare": { threadId: "chan-thread", text: "Channel brief" },
-    "channels.delta": { text: "Only the new lines" },
-    "channels.sendsDelta": true,
-    "channels.resumesAfterSubtasks": true,
+    "providers.agentClientRunning": false,
+    "providers.listModels": [{ provider: "claude", id: "m1", fastServiceTier: "priority" }],
   },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
-add("channel-deleted", {
-  deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
-  answers: { "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" }, "channels.prepare": null },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
-add("messaging-delivery", {
-  deliveries: [delivery("d1", "hi from the phone", {}, { lane: "\u0001messaging" })],
-  answers: { "messaging.ownsDelivery": true, "messaging.threadForDelivery": "msg-thread", "messaging.prepare": { threadId: "msg-thread", text: "From the phone" } },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
-add("snapshot-busy", { deliveries: [delivery("d1", "Please fix the bug")], snapshots: { "a1|pub-a1": snap("a1", "pub-a1", [], "t9") } });
+});
+add(
+  "task-thread-archived",
+  {
+    deliveries: [delivery("d1", "Do the task", {}, { lane: "task1", taskId: "task1" })],
+    answers: { "tasks.threadId": null },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "task-thread-runs",
+  {
+    deliveries: [delivery("d1", "Do the task", {}, { lane: "task1", taskId: "task1" })],
+    snapshots: { "a1|thread-task1": snap("a1", "thread-task1") },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "channel-assignment",
+  {
+    deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
+    answers: {
+      "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
+      "channels.prepare": { threadId: "chan-thread", text: "Channel brief" },
+      "channels.delta": { text: "Only the new lines" },
+      "channels.sendsDelta": true,
+      "channels.resumesAfterSubtasks": true,
+    },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "channel-deleted",
+  {
+    deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
+    answers: { "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" }, "channels.prepare": null },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "messaging-delivery",
+  {
+    deliveries: [delivery("d1", "hi from the phone", {}, { lane: "\u0001messaging" })],
+    answers: {
+      "messaging.ownsDelivery": true,
+      "messaging.threadForDelivery": "msg-thread",
+      "messaging.prepare": { threadId: "msg-thread", text: "From the phone" },
+    },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add("snapshot-busy", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  snapshots: { "a1|pub-a1": snap("a1", "pub-a1", [], "t9") },
+});
 add("welcome-and-handoff", {
   deliveries: [delivery("d1", "Hello")],
-  answers: { "mailbox.isWelcomeDelivery": true, "threads.consumePendingHandoff": "Earlier chat: the user asked for X.", "threads.deletePendingHandoff": fail("Error", { message: "file locked" }) },
+  answers: {
+    "mailbox.isWelcomeDelivery": true,
+    "threads.consumePendingHandoff": "Earlier chat: the user asked for X.",
+    "threads.deletePendingHandoff": fail("Error", { message: "file locked" }),
+  },
 });
 add("service-tier", {
   agents: [{ ...codex, fastMode: true, ultrafast: true }, claude],
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { "providers.accountModels": [{ provider: "codex", id: "m1", fastServiceTier: "fast", ultrafastServiceTier: "flex" }] },
+  answers: {
+    "providers.accountModels": [{ provider: "codex", id: "m1", fastServiceTier: "fast", ultrafastServiceTier: "flex" }],
+  },
 });
 
 // start errors
 const start = (error: any) => ({ "threads.requestWithArchivedThreadRecovery": error });
-add("compaction-refusal", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("AppServerError", { message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }", code: -32603 })) });
+add("compaction-refusal", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: start(
+    fail("AppServerError", {
+      message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }",
+      code: -32603,
+    }),
+  ),
+});
 add("missing-session-recovered", {
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { "threads.requestWithArchivedThreadRecovery": { $seq: [fail("AppServerError", { message: "thread not found: ext-a1", code: -32600 }), { turn: { id: "t2" } }] }, "conversation.loadedClientFor": "c-a1" },
+  answers: {
+    "threads.requestWithArchivedThreadRecovery": {
+      $seq: [fail("AppServerError", { message: "thread not found: ext-a1", code: -32600 }), { turn: { id: "t2" } }],
+    },
+    "conversation.loadedClientFor": "c-a1",
+  },
 });
-add("turn-active", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("ProviderTurnActiveError", { providerName: "Codex" })) });
-add("session-busy-retries", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("ProviderSessionBusyError", { providerName: "Kimi" })) }, [
-  { op: "drainAgent", agent: "a1" },
-  { op: "fire", handle: 1 },
-]);
-add("resume-timeouts", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "threads.ensureThread": fail("RequestTimeoutError", { providerName: "Codex", method: "thread/resume" }) } }, [
-  { op: "drainAgent", agent: "a1" },
-  { op: "fire", handle: 1 },
-  { op: "fire", handle: 2 },
-  { op: "fire", handle: 3 },
-]);
-add("provider-stopped", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "providers.ensureAgentClient": fail("ProviderStoppedError", { providerName: "Codex", message: "Codex exited." }) } });
+add("turn-active", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: start(fail("ProviderTurnActiveError", { providerName: "Codex" })),
+});
+add(
+  "session-busy-retries",
+  {
+    deliveries: [delivery("d1", "Please fix the bug")],
+    answers: start(fail("ProviderSessionBusyError", { providerName: "Kimi" })),
+  },
+  [
+    { op: "drainAgent", agent: "a1" },
+    { op: "fire", handle: 1 },
+  ],
+);
+add(
+  "resume-timeouts",
+  {
+    deliveries: [delivery("d1", "Please fix the bug")],
+    answers: {
+      "threads.ensureThread": fail("RequestTimeoutError", { providerName: "Codex", method: "thread/resume" }),
+    },
+  },
+  [
+    { op: "drainAgent", agent: "a1" },
+    { op: "fire", handle: 1 },
+    { op: "fire", handle: 2 },
+    { op: "fire", handle: 3 },
+  ],
+);
+add("provider-stopped", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: {
+    "providers.ensureAgentClient": fail("ProviderStoppedError", { providerName: "Codex", message: "Codex exited." }),
+  },
+});
 add("model-not-offered", {
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { ...start(fail("ProviderModelNotOfferedError", { providerName: "Codex", model: "m1" })), "hooks.mayFailOver": true },
+  answers: {
+    ...start(fail("ProviderModelNotOfferedError", { providerName: "Codex", model: "m1" })),
+    "hooks.mayFailOver": true,
+  },
 });
 add("model-limited", {
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { ...start(fail("ProviderModelLimitedError", { message: "Rate limited. Try again in 20 minutes." })), "hooks.mayFailOver": true, "hooks.followUsageLimit": true },
+  answers: {
+    ...start(fail("ProviderModelLimitedError", { message: "Rate limited. Try again in 20 minutes." })),
+    "hooks.mayFailOver": true,
+    "hooks.followUsageLimit": true,
+  },
 });
-add("routine-provider-start-retry", {
-  deliveries: [delivery("d1", "Check the inbox", { sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Inbox", scheduledFor: "2026-01-01T00:00:00.000Z" } }, { lane: "task9", taskId: "task9" })],
-  answers: { "providers.ensureAgentClient": fail("Error", { message: "codex did not start" }), "mailbox.laneQueuedIds": [] },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
+add(
+  "routine-provider-start-retry",
+  {
+    deliveries: [
+      delivery(
+        "d1",
+        "Check the inbox",
+        {
+          sender: {
+            kind: "routine",
+            routineId: "r1",
+            runId: "run1",
+            routineName: "Inbox",
+            scheduledFor: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        { lane: "task9", taskId: "task9" },
+      ),
+    ],
+    answers: {
+      "providers.ensureAgentClient": fail("Error", { message: "codex did not start" }),
+      "mailbox.laneQueuedIds": [],
+    },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
 {
-  const routineRun = () => delivery("d1", "Check the inbox", { sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Inbox", scheduledFor: "2026-01-01T00:00:00.000Z" } }, { lane: "task9", taskId: "task9" });
-  const startFails = { "providers.ensureAgentClient": fail("Error", { message: "codex did not start" }), "mailbox.laneQueuedIds": [] };
-  add("routine-start-retry-waits-again", { deliveries: [routineRun()], answers: { ...startFails, "providers.isReady": { $seq: [true, true, true, true, false] } } }, [
-    { op: "scheduleDrain", agent: "a1" },
-    { op: "fire", handle: 1 },
-  ]);
-  add("routine-start-retry-provider-back", { deliveries: [routineRun()], answers: { ...startFails, "providers.status": { providers: [{ id: "codex", state: "available" }] } } }, [
-    { op: "scheduleDrain", agent: "a1" },
-    { op: "fire", handle: 1 },
-  ]);
+  const routineRun = () =>
+    delivery(
+      "d1",
+      "Check the inbox",
+      {
+        sender: {
+          kind: "routine",
+          routineId: "r1",
+          runId: "run1",
+          routineName: "Inbox",
+          scheduledFor: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      { lane: "task9", taskId: "task9" },
+    );
+  const startFails = {
+    "providers.ensureAgentClient": fail("Error", { message: "codex did not start" }),
+    "mailbox.laneQueuedIds": [],
+  };
+  add(
+    "routine-start-retry-waits-again",
+    {
+      deliveries: [routineRun()],
+      answers: { ...startFails, "providers.isReady": { $seq: [true, true, true, true, false] } },
+    },
+    [
+      { op: "scheduleDrain", agent: "a1" },
+      { op: "fire", handle: 1 },
+    ],
+  );
+  add(
+    "routine-start-retry-provider-back",
+    {
+      deliveries: [routineRun()],
+      answers: { ...startFails, "providers.status": { providers: [{ id: "codex", state: "available" }] } },
+    },
+    [
+      { op: "scheduleDrain", agent: "a1" },
+      { op: "fire", handle: 1 },
+    ],
+  );
   add("routine-start-retry-provider-resumed", { deliveries: [routineRun()], answers: startFails }, [
     { op: "scheduleDrain", agent: "a1" },
     { op: "providerResumed", provider: "codex" },
   ]);
 }
-add("turn-start-unconfirmed-resumed", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })) }, [
-  { op: "drainAgent", agent: "a1" },
-  { op: "settleUnconfirmedStart", delivery: "d1" },
-]);
-add("turn-start-unconfirmed-abandoned", {
-  deliveries: [delivery("d1", "Check the inbox", { sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Inbox", scheduledFor: "2026-01-01T00:00:00.000Z" } })],
-  answers: { ...start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })), "channels.store.assignmentForDelivery": null },
-}, [
-  { op: "drainAgent", agent: "a1" },
-  { op: "fire", handle: 1 },
-]);
-add("turn-start-unconfirmed-settle-fails", { deliveries: [delivery("d1", "Please fix the bug")], answers: { ...start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })), "mailbox.markTerminal": fail("Error", { message: "mailbox closed" }) } }, [
-  { op: "drainAgent", agent: "a1" },
-  { op: "fire", handle: 1 },
-]);
-add("plan-limit", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })) });
-add("plan-limit-channel", {
-  deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1", resumeAfterUsageLimit: { turnId: "t0", workSteps: "" } })],
-  answers: {
-    ...start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })),
-    "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
-    "channels.prepare": { threadId: "chan-thread" },
-    "hooks.mayContinueOnBackup": true,
-    "hooks.requeueChannelDelivery": true,
+add(
+  "turn-start-unconfirmed-resumed",
+  {
+    deliveries: [delivery("d1", "Please fix the bug")],
+    answers: start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })),
   },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
-add("plan-limit-channel-requeued", {
-  deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
-  answers: {
-    ...start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })),
-    "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
-    "channels.prepare": { threadId: "chan-thread" },
-    "hooks.requeueChannelDelivery": true,
+  [
+    { op: "drainAgent", agent: "a1" },
+    { op: "settleUnconfirmedStart", delivery: "d1" },
+  ],
+);
+add(
+  "turn-start-unconfirmed-abandoned",
+  {
+    deliveries: [
+      delivery("d1", "Check the inbox", {
+        sender: {
+          kind: "routine",
+          routineId: "r1",
+          runId: "run1",
+          routineName: "Inbox",
+          scheduledFor: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    ],
+    answers: {
+      ...start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })),
+      "channels.store.assignmentForDelivery": null,
+    },
   },
-}, [{ op: "scheduleDrain", agent: "a1" }]);
+  [
+    { op: "drainAgent", agent: "a1" },
+    { op: "fire", handle: 1 },
+  ],
+);
+add(
+  "turn-start-unconfirmed-settle-fails",
+  {
+    deliveries: [delivery("d1", "Please fix the bug")],
+    answers: {
+      ...start(fail("RequestTimeoutError", { providerName: "Codex", method: "turn/start" })),
+      "mailbox.markTerminal": fail("Error", { message: "mailbox closed" }),
+    },
+  },
+  [
+    { op: "drainAgent", agent: "a1" },
+    { op: "fire", handle: 1 },
+  ],
+);
+add("plan-limit", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })),
+});
+add(
+  "plan-limit-channel",
+  {
+    deliveries: [
+      delivery(
+        "d1",
+        "Build the page",
+        {},
+        { lane: "\u0001channel:c1", resumeAfterUsageLimit: { turnId: "t0", workSteps: "" } },
+      ),
+    ],
+    answers: {
+      ...start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })),
+      "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
+      "channels.prepare": { threadId: "chan-thread" },
+      "hooks.mayContinueOnBackup": true,
+      "hooks.requeueChannelDelivery": true,
+    },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
+add(
+  "plan-limit-channel-requeued",
+  {
+    deliveries: [delivery("d1", "Build the page", {}, { lane: "\u0001channel:c1" })],
+    answers: {
+      ...start(fail("Error", { message: "You've hit your usage limit. Upgrade to Pro or try again later." })),
+      "channels.store.assignmentForDelivery": { channelId: "c1", agentId: "a1" },
+      "channels.prepare": { threadId: "chan-thread" },
+      "hooks.requeueChannelDelivery": true,
+    },
+  },
+  [{ op: "scheduleDrain", agent: "a1" }],
+);
 add("start-failed", {
-  deliveries: [delivery("d1", "Please fix the bug", { sender: { kind: "agent", agentId: "a2" }, replyToMessageId: "m-x" }), delivery("d4", "More", { sender: { kind: "agent", agentId: "a3" } })],
-  answers: { ...start(fail("Error", { message: "The request failed: sk-abc123 invalid." })), "mailbox.repliesToStartWith": [delivery("d4", "More", { sender: { kind: "agent", agentId: "a3" } })], "mailbox.answerFailedRequest": "a2" },
+  deliveries: [
+    delivery("d1", "Please fix the bug", { sender: { kind: "agent", agentId: "a2" }, replyToMessageId: "m-x" }),
+    delivery("d4", "More", { sender: { kind: "agent", agentId: "a3" } }),
+  ],
+  answers: {
+    ...start(fail("Error", { message: "The request failed: sk-abc123 invalid." })),
+    "mailbox.repliesToStartWith": [delivery("d4", "More", { sender: { kind: "agent", agentId: "a3" } })],
+    "mailbox.answerFailedRequest": "a2",
+  },
 });
 add("start-failed-sign-in", {
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { "providers.ensureAgentClient": fail("ProviderSignInError", { message: "Sign in to Codex again." }), "mailbox.answerFailedRequest": fail("Error", { message: "no mailbox" }), "providers.signInRequired": { $seq: [false, false, true] } },
+  answers: {
+    "providers.ensureAgentClient": fail("ProviderSignInError", { message: "Sign in to Codex again." }),
+    "mailbox.answerFailedRequest": fail("Error", { message: "no mailbox" }),
+    "providers.signInRequired": { $seq: [false, false, true] },
+  },
 });
 add("start-failed-auth", {
   deliveries: [delivery("d1", "Please fix the bug")],
-  answers: { ...start(fail("Error", { message: "401 Unauthorized" })), "providers.status": { providers: [{ id: "codex", message: "401 Unauthorized" }] } },
+  answers: {
+    ...start(fail("Error", { message: "401 Unauthorized" })),
+    "providers.status": { providers: [{ id: "codex", message: "401 Unauthorized" }] },
+  },
 });
-add("thread-in-use", { deliveries: [delivery("d1", "Please fix the bug")], answers: start(fail("AppServerError", { message: "thread ext-a1 already has an active writer", code: -32600 })) });
-add("session-start-timeout", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "threads.ensureThread": fail("RequestTimeoutError", { providerName: "Codex", method: "thread/start" }) } });
-add("endpoint-removed", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "hooks.servesModel|m1|codex|1": false } });
-add("account-blocked", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "personAccounts.accountBlock": "This account is paused." } });
-add("confirmed-then-failed", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "mailbox.markRunning": fail("Error", { message: "database locked" }) } });
-add("settings-conflict", { deliveries: [delivery("d1", "Please fix the bug")], answers: { "threads.ensureThread": fail("ProviderSettingsConflictError", { providerName: "Kimi" }) } });
+add("thread-in-use", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: start(fail("AppServerError", { message: "thread ext-a1 already has an active writer", code: -32600 })),
+});
+add("session-start-timeout", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: { "threads.ensureThread": fail("RequestTimeoutError", { providerName: "Codex", method: "thread/start" }) },
+});
+add("endpoint-removed", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: { "hooks.servesModel|m1|codex|1": false },
+});
+add("account-blocked", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: { "personAccounts.accountBlock": "This account is paused." },
+});
+add("confirmed-then-failed", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: { "mailbox.markRunning": fail("Error", { message: "database locked" }) },
+});
+add("settings-conflict", {
+  deliveries: [delivery("d1", "Please fix the bug")],
+  answers: { "threads.ensureThread": fail("ProviderSettingsConflictError", { providerName: "Kimi" }) },
+});
 
 // ---------------------------------------------------------------- run
 const outScenarios: any[] = [];
@@ -746,7 +1138,18 @@ for (const s of scenarios) {
   scheduler.dispose();
   const final: Record<string, any> = {};
   for (const [k, v] of snapshots) final[k] = blob(v);
-  outScenarios.push({ name: s.name, setup: { agents: s.agents, snapshots: Object.fromEntries(Object.entries(s.snapshots).map(([k, v]) => [k, blob(v)])) }, ops, final, error });
+  outScenarios.push({
+    name: s.name,
+    setup: {
+      agents: s.agents,
+      snapshots: Object.fromEntries(Object.entries(s.snapshots).map(([k, v]) => [k, blob(v)])),
+    },
+    ops,
+    final,
+    error,
+  });
 }
 writeFileSync(join(out, "start-delivery.json"), JSON.stringify({ blobs, scenarios: outScenarios }));
-console.log(`wrote start-delivery.json ${outScenarios.length} scenarios, ${outScenarios.reduce((n, s) => n + s.ops.reduce((m: number, o: any) => m + o.calls.length, 0), 0)} calls, ${blobs.length} snapshots, ${failures} failures`);
+console.log(
+  `wrote start-delivery.json ${outScenarios.length} scenarios, ${outScenarios.reduce((n, s) => n + s.ops.reduce((m: number, o: any) => m + o.calls.length, 0), 0)} calls, ${blobs.length} snapshots, ${failures} failures`,
+);

@@ -17,6 +17,7 @@ pub const CLAUDE_USER_SETUP_UNSUPPORTED: &str = "This connection does not suppor
 pub const CLAUDE_CHROME_UNSUPPORTED: &str = "This connection does not support the Claude in Chrome switch.";
 pub const CACHE_EXPIRY_COMPACTION_UNSUPPORTED: &str =
     "This connection does not support compaction before the cache expires.";
+pub const PROJECT_SCAFFOLD_UNSUPPORTED: &str = "This connection does not support the project file settings.";
 pub const CLAUDE_COMPACT_WINDOW_UNSUPPORTED: &str = "This connection does not support the Claude compaction size.";
 pub const PROVIDER_ENVIRONMENT_UNSUPPORTED: &str = "This connection does not support provider variables.";
 pub const PROVIDER_INSTANCES_UNSUPPORTED: &str = "This connection does not support provider instances.";
@@ -101,6 +102,8 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("error.team.claudeUserSetupUnsupported", CLAUDE_USER_SETUP_UNSUPPORTED),
     ("error.team.claudeChromeUnsupported", CLAUDE_CHROME_UNSUPPORTED),
     ("error.team.cacheExpiryCompactionUnsupported", CACHE_EXPIRY_COMPACTION_UNSUPPORTED),
+    ("error.team.projectScaffoldUnsupported", PROJECT_SCAFFOLD_UNSUPPORTED),
+    ("error.team.projectTemplateFolderInvalid", codebot_workflows::scaffold::TEMPLATE_FOLDER_INVALID),
     ("error.team.claudeCompactWindowUnsupported", CLAUDE_COMPACT_WINDOW_UNSUPPORTED),
     ("error.team.providerEnvironmentUnsupported", PROVIDER_ENVIRONMENT_UNSUPPORTED),
     ("error.team.providerInstancesUnsupported", PROVIDER_INSTANCES_UNSUPPORTED),
