@@ -180,6 +180,31 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
     `conversation.$putSnapshot` wrote the copy back. So the user message lost its turn and delivery state. The app
     now answers these two ports with the changed snapshot.
 
+### Memory notice with the runtime on (e2e `tools`, `memoryNotice`, RT-WIRE3)
+- Finding (QA-E2E, runs `full-4` to `full-6`): with any `CODEBOT_RUST_RUNTIME` value (already `1` alone, with the
+  turns on TypeScript), a turn that saved a memory got no "Memory: 1 saved, 0 updated, 0 forgotten." notice. The
+  memory itself was saved.
+- Cause: the `codebot.remember` answer was `saved` (59 characters in `codex.jsonl`) where the flags-off run answers
+  `staged` (60), and later calls answered `unchanged` (63). So the memory store did not see the turn as running: it
+  applied the change at once and threw away the change list. The tool router asks `turnUnfinished(turnId)`, which is
+  `turnStartedAt(turnId) !== null || isCompleting(turnId)`. With part `1`, the context budget is in Rust
+  (`rustBudget`), so `turn/started` waits for two sidecar answers (`claimTurn`, `beginTurn`) before it adds the
+  running turn. The provider sends the tool call in the same moment, and the app handles each event in its own fiber,
+  so the tool call came first. With the TypeScript budget these two calls are synchronous, and the turn is running
+  before any other event. With `turns`, the route queue adds the same delay.
+- Fix: a turn counts as started from the moment its `turn/started` event arrives.
+  - `TurnLifecycle` (`turn-lifecycle.ts`): `#startingTurns` keeps the arrival time while the budget decides. It is
+    removed in the synchronous step that adds the running turn, when the budget claims the turn for a compaction, and
+    when the budget call fails or is interrupted. `turnStartedAt` reads `#runningTurns` first, then `#startingTurns`. A thread with a requested
+    compaction gets no entry (its next turn can be the compaction turn, which does not run as a chat turn).
+  - `RustTurnRoute` (`rust-turn-route.ts`): `#starting` does the same for the time in the route queue and in the
+    engine request, for turns of a known agent on a thread without a requested compaction. `turnStartedAt` reads the
+    engine probe, then the TypeScript loop, then `#starting`.
+  - With the TypeScript budget, nothing changes: the entry is added and removed in the same synchronous step.
+- Tests: `rust-turn-route.test.ts`, "TurnLifecycle turn start" (3 tests: started while the budget decides, no entry
+  with a requested compaction, removed when the budget call fails) and 2 route tests (started from the event, and no
+  entry for a requested compaction or a thread of no agent).
+
 ### Snapshot writes keep the app's own changes (RT-WIRE3)
 - The engine works on JSON copies of the live conversation snapshot. While it waits for a port answer, the app can
   change the live object itself: for example `mailboxSync.emitQueue` (a port of the turn start and end) syncs the
@@ -265,19 +290,18 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 - tsc: `node_modules/.bin/tsc --noEmit -p tsconfig.node.json` and `-p tsconfig.rust-bridge.json`.
 
 ## Last run (2026-12-09, macOS)
-- Rust (18:40, the tree after RT-C2's `thread_lifecycle` split): all pass. `codebot-runtime --features rpc`: lib 94,
-  `host_wire` 8, `host_wire_drain` 2, `host_wire_data` 2, `velm_catalog` 1 (1 ignored), `boot_recovery` 1,
-  `thread_lifecycle` 1, `drain_scheduler` 1, `turn_lifecycle` 2. `codebot-core`: `registry` 5, `runtime_data_wire` 1,
-  `velm_tools_wire` 1. This stream changed no Rust code after this run.
-- Vitest (about 18:25): `rust-turn-route`, `rust-host-ports`, `runtime` and `qa-runtime-turn-route`: 78 pass and 1 expected
-  failure (QA bug #11, fixed after this run). tsc (`tsconfig.node.json`, `tsconfig.rust-bridge.json`): no errors.
-- Biome: no findings in `rust-turn-route.ts`, `rust-host-ports.ts`, their tests and `scripts/rust-runtime-smoke.ts`
-  after the last edits.
-- Not run after the last edits (the port adapters, the sync-port answers, the null mapping of `hooks.emitError` and
-  `instructions.finishTurn`, bug #11, their tests, the new smoke flow): vitest, tsc and the smoke run. Commit
-  `c2279208f` (18:55) has these edits. At 18:55 the disk had 2.5 GB free and at 18:58 1.9 GB (the limit is 3 GB), so
-  this stream stopped its queued jobs. Run the vitest and tsc commands above, then the two smoke runs, when the disk
-  has space again.
+- Rust (20:41 to 20:42, through the heavy lock): all pass, no warnings. `codebot-runtime --features rpc`: lib
+  `host_ports` 19 (with the 6 tool router units), `host_wire` 8, `host_wire_data` 2, `host_wire_drain` 2,
+  `host_wire_threads` 2, `host_wire_tools` 1, `qa_host_wire` 2. `codebot-core`: `registry` 6, `runtime_data_wire` 1.
+- Vitest (21:49): `rust-turn-route.test.ts` and `qa-runtime-turn-route.test.ts`, 44 pass (with the 5 new tests of
+  the memory notice fix). Biome: no findings in this stream's files; in `turn-lifecycle.ts` only the earlier
+  findings of other code (lines 368, 369, 649, 653).
+- tsc: the two errors that the manager reported at about 21:30 (`codebot-tool-router.ts` 660, TS2322, and
+  `rust-tool-route.ts` 153, TS2366) are fixed (`?? null`, and an `if` chain in place of the `switch`).
+- QA-E2E run `full-6` (core 21:16, app 21:23): `turn` and `shutdown` match flags off in `runtime-turns`,
+  `runtime-data` and `runtime-tools`. Only `tools` (`memoryNotice`) differed, in every runtime flag set; fixed after
+  this run (see "Memory notice with the runtime on").
+- PENDING_VERIFY
 
 ## Decision: no part-by-part TypeScript switch for boot, threads and drain (RT-WIRE3 inventory)
 These three engines have endpoints and wire tests (`host_wire_drain`, `host_wire_threads`), but the app does not call
@@ -325,6 +349,13 @@ them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in t
   the app calls those engines (see "Next"), their scopes need the same adapters. The recorders write a left-out
   argument, a function and a set in ways that the engines replay as they are (`plain` in `tools/record-*.ts`).
 - **Data part:** only reads move. A database error or an area that is off sends the read back to the app port.
+- **Turn events while the Rust budget answers (owner p4-runtime, see "Requests"):** with part `1`, the
+  `turn/started` handler of `TurnLifecycle` waits for `claimTurn` and `beginTurn` in Rust before it adds the running
+  turn. The app handles each provider event in its own fiber, so events of the same turn that arrive in this time
+  (a few ms) run before the turn is known. The memory notice was one result (fixed above). A turn that ends at once
+  (`turn/started` and `turn/completed` in the same output, for example a provider error) can complete before its
+  start adds it, and then stay as running. This stream did not see it in a run. The TypeScript budget does not have
+  this gap.
 - **Tool router, small differences from the TypeScript:**
   - For a failure that escapes (`outcome: "error"`), the app reports the error text that Rust gives. For the data
     tools this text has the prefix "Error: " (`ToolError::display_text`), so the `emitError` message has it too. The
@@ -360,7 +391,12 @@ them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in t
 - QA bugs of `qa-runtime.md` that are not in this stream's code: #3, #4 and #9 (time and ISO date parsing, RT-A2 and
   RT-C2), #6 (a request line with a lone surrogate gets no answer with its id: the bridge line reader, p4-core), #7
   (the busy-session wait overflows after 50 refusals: drain scheduler, RT-C2), #8 (`Retry-After` dates: RT-NET).
-- QA-E2E: run the flag sets `runtime-turns` and `runtime-data` again after the fixes of the port audit. In run
-  `full-3`, their `turn` scenario had 1 user message where the flags-off run has 2.
+- QA-E2E: run `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools` again with an app built after
+  2026-12-09 21:50 (the memory notice fix is TypeScript, see `e2e.md`, Requests). The `turn` scenario is fixed since
+  `full-5`.
+- p4-runtime: the `turn/started` gap above. Options: let the `turn/completed` handler (and the other events of a
+  turn) wait while the start of that turn is in progress, or let `rustBudget` answer `claimTurn` and `beginTurn` from
+  its shadow at once and send them to Rust in the same order (the shadow gives the same results by the recorded
+  traces). This stream did not change `context-budget-port.ts`.
 - Served: the CI test step runs `-p codebot-velm-tools` (`integration-health.md`, VE and CORE2).
 - Fixed: the `turn_lifecycle` test target compiles and passes again (`integration-health.md`, 15:38 entry).

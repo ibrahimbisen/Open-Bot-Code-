@@ -16,6 +16,8 @@ e2e/run.sh --no-build-app                    # reuse the last main/preload build
 e2e/run.sh --run-id R --profiles team --no-build-rust --no-build-app --no-baseline
                                              # re-run one flag set into run R (same staged binaries, R's baseline)
 e2e/run.sh --run-id R --summarize            # rebuild R's summary from every result in its folder
+e2e/run.sh --shell-only [--run-id R]         # only the Tauri shell check (test mode), one heavy-lock call
+e2e/run.sh --no-shell                        # skip the Tauri shell check that ends every run
 ```
 
 `e2e/run.sh` uses Node 24 (`~/Developer/tools/node-v24.24.0-darwin-arm64`, or `CODEBOT_E2E_NODE`) and `tsx`.
@@ -77,6 +79,19 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   `CODEBOT_DB_HOST_BIN`, `CODEBOT_MAIN_DB_BIN`, `CODEBOT_CLAUDE_HOST_BIN`, `CODEBOT_PROVIDER_HOST_BIN`,
   `CODEBOT_BROWSER_HOST_BIN`, `CODEBOT_REMOTE_HOST_BIN`, `CODEBOT_OS_HOST_BIN`, `CODEBOT_CATALOG_PROBE_BIN`,
   `CODEBOT_WORKFLOWS_PROBE_BIN`). A process sampler records which Rust sidecars really ran.
+- Tauri shell check (`e2e/harness/shell-session.ts`, at the end of the last heavy-lock call of a run, or alone with
+  `--shell-only`): starts the last built `codebot-tauri-shell` (debug, from `~/Developer/.cargo-target-obc/debug`; the
+  harness does not build it, the result records its build time and hash and the time of the page bundle
+  `crates/tauri-shell/web/dist`) with `CODEBOT_SHELL_TEST=1`, `SPIKE_MODE=explorer` (the App on the preview mock, the
+  explorer group real), a temp `HOME`, `CODEBOT_USER_DATA` and workspace (`CODEBOT_TAURI_FOLDERS`), the egress proxy,
+  and `SPIKE_EVAL_FILE=e2e/fixtures/shell-page.js`. The page script reports through `spike_report` when the page has
+  loaded and after `spike:ping`, `explorer.roots` and `explorer.list` (IPC to the in-process Rust core). From outside,
+  every 300 ms: the front app and the shell's LaunchServices type (`lsappinfo`), and about every second the shell's
+  windows (`e2e/fixtures/windows.jxa.js`, `CGWindowListCopyWindowInfo`, on-screen flag only, no window titles); a
+  window on screen stops the shell at once. Then SIGTERM (SIGKILL of its process group after 10 s) and a check for
+  leftover child processes. It does not start when another `codebot-tauri-shell` runs (its single-instance socket
+  `/tmp/dev_codebot_tauri_spike_si.sock` would hand the start over); the result is then `blocked`. A failed check
+  makes the run exit 1. Output: `shell/result.json`, `shell/shell.log` and a section in `summary.md`.
 - Comparison: every scenario returns a small `outcome` of deterministic facts. Each flag set is compared with the
   flags-off run: `ok` = passes with the same outcome, `DIFF` = passes with another outcome, `FAIL` = fails where
   flags-off passes, `blocked` = cannot be tested without a product change.
@@ -183,7 +198,7 @@ Fails:
 | flag sets | scenario | what differs | owner |
 |---|---|---|---|
 | `runtime`, `runtime-turns`, `runtime-data`, `runtime-tools`, `all` (any `CODEBOT_RUST_RUNTIME`, already `1` alone with turns on TypeScript) | tools | The memory notice of a turn that saved a memory ("Memory: 1 saved, 0 updated, 0 forgotten.", system message with the turn's id) is never added to the conversation; the memory itself is saved. After the restart the conversation has 13 messages, flags off 14. Same in runs `full-4` and `full-5`. | RT (p4-runtime) / RT-WIRE3 |
-| `browser`, `all` | browser | A hosted tab keeps Chrome's placeholder title `127.0.0.1:<port>/page.html` (`hosted: true`, `loading: false`) for 60 s; flags off show the page title at once. The host turns only `Target.targetInfoChanged` into `tab.updated`, and no event with the document title reaches the app (details in `integration-health.md`, Open problems, 20:50). Runs `full-3` to `full-6`. | p4-core (S3 browser) |
+| `browser`, `all` | browser | A hosted tab keeps Chrome's placeholder title `127.0.0.1:<port>/page.html` (`hosted: true`, `loading: false`) for 60 s; flags off show the page title at once. The host turns only `Target.targetInfoChanged` into `tab.updated`, and no event with the document title reaches the app (details in `integration-health.md`, Open problems, 20:50). Runs `full-3` to `full-6`, and `full-6b` (21:46, app with REV-BD's browser rule, so the test browser `Google Chrome for Testing` 158 ran, not an installed one). | p4-core (S3 browser) |
 
 Fixed during these runs (checked again in `full-6`):
 - The 60 s waits of `db-areas` and the 180 s `skills` scenario of `catalog` in `full-3` were a harness bug (workers
@@ -248,6 +263,14 @@ run during the quit log "CodeBot database is not initialized" (`agent:list-routi
   runtime is gone; turns run on the TypeScript loop for the rest of the session.` (`runtime-turns`: the same without
   the tool router line, `channelTurns:false`; `runtime-tools`: only the tool router line). With Rust tools the data
   tools answer as with TypeScript (table created, row inserted and queried, `listTables` 1 row).
+- RT-WIRE3 (2026-12-09 21:55): please run `runtime`, `runtime-turns`, `runtime-data` and `runtime-tools` again with
+  an app (main) built after 21:50; `codebot-core` can stay. Fix to check: the memory notice of the `tools` scenario
+  (`memoryNotice`). Cause: with `CODEBOT_RUST_RUNTIME`, the `turn/started` handler waits for the Rust context budget
+  before it adds the running turn, and the `codebot.remember` call of the fake Codex came first. So the memory store
+  saved at once (answer `saved`, 59 characters in `codex.jsonl`, flags off `staged`, 60) and the turn had no change
+  list. Now a turn counts as started from the arrival of `turn/started` (`turn-lifecycle.ts`, `rust-turn-route.ts`).
+  Expected: every `remember` answer in `codex.jsonl` is `staged` (60 characters for turn 3, as flags off), and
+  `memoryNotice` is set. Details in `rt-wire.md`, "Memory notice with the runtime on".
 - RT-WIRE3 (2026-12-09 20:25): add a flag set `runtime-tools` (`CORE`, `CODEBOT_RUST_RUNTIME=1,tools`, owner RT-WIRE,
   sidecar `codebot-core`): the CodeBot tool router in Rust (`runtime:tools.*`) answers the data tools
   (`list_tables`, `query_data`, `execute_data`, `delete_table`), the sidebar tools and, while `CODEBOT_VELM` is on,

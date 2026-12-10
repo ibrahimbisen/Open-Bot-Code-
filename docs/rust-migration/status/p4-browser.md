@@ -66,8 +66,11 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
 - **Last runs (REV-BD, 2026-12-09):** `cargo test -p codebot-browser -p codebot-db --no-fail-fast` all green after the
   fixes (the earlier run's 3 failures: two `line_json` test expectations, the engine golden scrollbar width; lib 114,
   `lifecycle` 4, `cookie_import` 3, `engine` 2); clippy `--all-targets` clean for both crates; vitest (browser, db,
-  QA-BD, QA framing files): 50 files, 280 pass; tsc of my files clean (`tsconfig.rust-bridge.json` errors left are in
-  `codebot-tool-router.ts`, `rust-tool-route.ts`, `services-bitwarden.test.ts`, not mine).
+  QA-BD, QA framing files): 50 files, 280 pass (QA #2's second call now answers in 0.5 s: a new helper's start counts
+  against its budget); `tsc --noEmit` of `tsconfig.node.json` and `tsconfig.rust-bridge.json`: clean. Cross type check
+  (stub C compiler and `pkg-config`, nothing ran): `cargo clippy -p codebot-browser -p codebot-db --all-targets` clean
+  for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` (one Windows-only lint in `db/src/host.rs` allowed with
+  its reason; `crates/os/src/windows.rs:167` warns, noted for its owner).
 - **Left / for the user:** confirm the browser order and the download prompt; record Headless Shell SHA-256 pins;
   `--remote-debugging-port=0` lets any local process reach the agents' browser on 127.0.0.1 (a pipe transport would
   close that; not changed); host error texts are not card-scrubbed before they reach TS (TS adds `redactText`).

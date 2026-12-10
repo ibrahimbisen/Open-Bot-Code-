@@ -30,7 +30,8 @@ REV-WT (section "Fixes"), the `db-sync.ts` part of #4 by REV-BD, #9 by SVC2. QA-
 the fixed code and the rebuilt probe (Rust: workflows 8 + 1 ignored, rules 3, answers 2, team 9, services 2; vitest:
 4 files, 45 passed + 1 expected fail) and confirmed each fix. Left: #11 (found after the fixes, below), which REV-WT
 accepted: Rust follows the computer's tz data on purpose. The sections keep the original findings; the tests of fixed
-bugs are regression tests now.
+bugs are regression tests now. Re-verified after the 19:35 pause (22:07, `db-sync.ts` changed at 19:29): the same
+results; clippy of the six Rust QA files and a scoped `tsc` of the four vitest files are clean.
 
 ### #9 FIXED (high, security, TypeScript side; flag off differs from flag on): skill lock slug leaves the workspace
 

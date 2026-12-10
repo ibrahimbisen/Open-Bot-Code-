@@ -159,6 +159,8 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   every service use the same folder. With the switch, `codebot_migrate::run` runs before the core starts (an
   "Updating your data" window after 1 s; `Blocked`: a message and quit), and the main window gets the renderer seed
   script and its two commands. The start after the migration is `start` in `main.rs`. Tests: `migration::tests` (8).
+- Log: the shell and its in-process core log to stderr (`init_logging` in `main.rs`; filter `CODEBOT_SHELL_LOG`,
+  default `info`). Before, the shell had no log subscriber, so every `tracing` line of the shell and the core was lost.
 - A binary built with `--features tauri/custom-protocol` (e2e/perf `build.sh`) is not a dev build: tauri-codegen does
   not embed `Info.plist`, so without `NSMicrophoneUsageDescription` WKWebView hides `navigator.mediaDevices`
   (TAURI-COMPAT checked it). Tests that need the microphone use a dev build or a bundled `.app`.
@@ -168,6 +170,9 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   handlers `src/main/ipc/velm-handlers.ts` and `velm-inputs.ts`: main frame of the main window only), `rustVelmForApp`
   and `velmRendererSender` (each event is checked before it is sent), quit order `TEARDOWN_ORDER.velm` (first, limit
   9.5 s, below the 10 s step limit).
+- A save of an export that fails (for example `EACCES`) rejects `velm:save-file`. As for every trusted IPC call, the
+  error goes to the renderer as `Error[ref:errno/EACCES]` with the same message (the original error is its `cause`).
+  `velm-handlers.test.ts` expected the original error object; corrected 22:08 (it failed in the 22:00 health run).
 - CSP: the main frame keeps the app policy (no plain HTTP to 127.0.0.1). A trusted `/velm/` subframe gets the Velm
   policy (`connect-src` with `http://127.0.0.1:*`, `'wasm-unsafe-eval'`, `frame-ancestors 'self'`). The app protocol
   sends the same policy with a Velm HTML page. Content types: `.wasm`, `.json`, `.mjs`, `.map`, `.txt`, `.ico`,
@@ -208,6 +213,8 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   Code" is read when the first is missing (read only). The Linux lookup by `application` skips the app's own Secret
   Service items and no longer searches by label. The full Electron `safeStorage` port is SVC2's `safe_storage`
   module (used by `services:secretStorage.*`).
+- Windows: `credential_read` returns its `unsafe` block (clippy `let_and_return`, REV-BD's report); `windows.rs` is
+  formatted. `cargo clippy -p codebot-os --all-targets --target x86_64-pc-windows-msvc --offline` has no warnings.
 
 ## Wave 2 (CORE2, 2026-12-09)
 
@@ -355,6 +362,12 @@ App channels answered by composing internal core methods, ported from the Electr
   `linux-secrets`) and velm-host are clean.
 - D6: the Tauri app cannot update existing Electron installs (different updater format, separate signing key). A one-time
   migration release is the plan; not built. The bundle identifier is deliberately unchanged until that decision.
+- The web view's localStorage and IndexedDB belong to the executable on macOS (`~/Library/WebKit/codebot-tauri-shell`,
+  WebKit's default data store), not to the data folder: two data folders (or `--user-data-dir`) share them, and every
+  test run of the debug shell shares them too. Electron keeps them in the data folder. Fix: a `data_store_identifier`
+  made from the data folder (macOS 14+), `data_directory` on Windows and Linux.
+- The shell is single-instance (per identifier), also in the test mode: a second run while one runs hands its
+  arguments to the first and exits at once. Harnesses must run the shell one at a time.
 - Idle and scheduled restart channels (`update:restart-when-idle`, `update:cancel-idle-restart`,
   `update:cancel-scheduled-restart`) return the unchanged status; not ported.
 - Message boxes with more than 3 buttons and `checkboxLabel` are not supported by the plugin.

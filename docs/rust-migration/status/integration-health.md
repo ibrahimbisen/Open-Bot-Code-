@@ -47,8 +47,12 @@ request with tests, and moves it to "Served" with the files it changed and the t
      answer "not supported on this system yet".
   Tests: `test_render::tests` (`the_render_mode_needs_both_switches`, `snapshot_names_are_plain_file_names`,
   `a_snapshot_file_is_written_whole`), `test_render::macos::tests::an_image_becomes_a_png_of_its_pixel_size` (real
-  AppKit: an NSImage of a 3x2 PNG becomes a 3x2 PNG) and `the_webkit_messages_match_the_runtime_types` (each message
-  is checked against the types of the loaded WebKit and AppKit).
+  AppKit: an NSImage of a 3x2 PNG becomes a 3x2 PNG) and `the_webkit_messages_match_the_runtime_types` (each message is
+  checked against the types of the loaded WebKit and AppKit). Smoke run 21:48 (debug shell, both switches):
+  `document.visibilityState` was "visible", the page got 196 `requestAnimationFrame` calls in 1 s, and
+  `shell_test_snapshot` wrote a 1200 x 820 PNG of the main window; a bad name was refused. Note for harnesses: the shell
+  is single-instance (per identifier), so a second test run at the same time hands its arguments to the first and exits
+  at once; run the shell one at a time.
 - 2026-12-09 TAURI-COMPAT (in-page HTML5 drag and drop): the workspace patches tauri-runtime-wry 2.13.0
   (`[patch.crates-io]` in `Cargo.toml`; the copy is `vendor/tauri-runtime-wry`, which is not a workspace member; the
   only change is `takes_drag` in its `src/lib.rs`). The drag-drop handler answers `!paths.is_empty()` for `Enter` and
@@ -65,7 +69,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   from `WindowEvent::DragDrop` by `tauri::Builder::on_window_event`, forgotten when the window closes); any other path
   makes the call fail ("<path> is not a path of the last drop on this window."). File:
   `crates/tauri-shell/src/drops.rs`. Tests: `drops::tests::folders_and_files_of_the_last_drop_are_told_apart`,
-  `a_path_that_was_not_dropped_is_refused`, `each_window_keeps_only_its_last_drop`.
+  `a_path_that_was_not_dropped_is_refused`, `each_window_keeps_only_its_last_drop`. In the smoke run of 21:48 the
+  command refused a path that was not dropped.
 - 2026-12-09 TAURI-COMPAT (optional, eyedropper): command `shell_pick_color` -> `"#rrggbb"` or null (the user
   cancelled). macOS shows `NSColorSampler` (macOS 10.15+); the colour is converted to sRGB (`colorUsingColorSpace:`),
   wide-gamut values are clamped. Windows and Linux: "not supported on this system yet". Refused in the test mode (the
@@ -99,7 +104,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
   Tests: `migration::tests` (8), among them `a_migrated_profile_gives_the_main_window_its_renderer_data_once` (the
   fixture `crates/migrate/tests/fixtures/electron-profile` is migrated in place as the start does it; the seed script
   has the three origins and both commands; the backdrops come by id; no script after the seed report; `AlreadyDone` at
-  the next start).
+  the next start). Smoke run 21:48 (debug shell, test mode, switch on, `CODEBOT_USER_DATA` = a copy of the fixture plus
+  a 1.5 GB app file): the migration took about 100 s in the debug build (SHA-256 of the snapshot without optimization),
+  so the progress path ran; then the app started. Report "complete": snapshot 2 of 2 files verified, 361 localStorage
+  keys, 2 backdrops. The main window's seed script put 360 keys into localStorage (1 key was there before and was kept)
+  and both backdrops into IndexedDB `codebot-backdrops` (right types and sizes); `seeded.json` has its report; an
+  unknown backdrop id was refused. Found: on macOS the web view's localStorage and IndexedDB belong to the executable
+  (`~/Library/WebKit/codebot-tauri-shell`), not to the data folder, so two data folders (or `--user-data-dir`) share
+  them; Electron keeps them in the data folder. Fix for later (CORE3): a `data_store_identifier` made from the data
+  folder (macOS 14+) and `data_directory` on Windows and Linux.
   (1) and (5) stay open (they wait for D6; see Open).
 - 2026-12-09 QA-E2E (4): `codebot-core` ends at once on `shutdown` while a service keeps the event sink of a call.
   `serve` step 4 no longer waits for every sender to go: it drops its own sender and tells the writer to close
@@ -309,6 +322,13 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `#memories.finishTurn`). The memory itself is saved and kept after a restart. e2e scenario `tools`
      (`memoryNotice`), runs `full-4`, `full-5`, `full-6`; the 17 flag sets without the runtime keep the notice.
      Owner: RT (p4-runtime) / RT-WIRE3.
+     Answer (RT-WIRE3, 21:55): fixed in the TypeScript (`turn-lifecycle.ts`, `rust-turn-route.ts`), waiting for a
+     run with a new app build (request in `e2e.md`). Cause: with `CODEBOT_RUST_RUNTIME` the budget is in Rust, and
+     `turn/started` waits for `claimTurn` and `beginTurn` before it adds the running turn; the `codebot.remember` call
+     came first, so the memory store did not stage the change (answer `saved`, flags off `staged`). Now a turn counts
+     as started from the arrival of `turn/started`. Open for p4-runtime: other events of the same turn can also arrive
+     in this gap; a turn that ends at once can complete before its start adds it (details and options in
+     `rt-wire.md`, Open problems and Requests).
   Observations (no check fails): with `CODEBOT_RUST_PROVIDERS=1` the quit of the first launch (5 turns) takes 2.1 to 2.4 s,
   flags off 0.15 to 0.25 s, no stop warning in the log (`providers` and `all`, runs `full-4` to `full-6`; owner
   p3-providers). `rust-turn-route` logs a WARN "The Rust runtime is gone; turns run on the TypeScript loop for the
@@ -333,14 +353,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `Target.targetInfoChanged` (`crates/browser/src/tab.rs` `pump`), so no event with the document title reaches the
   app. The host's own snapshot reads `document.title` (`host.rs`), so the title is there to read, for example on
   the page's load event. Owner: p4-core (S3 browser). The agent tool `codebot_browser.open` (`tools` scenario) gets
-  the right title in the same runs: it reads the page itself.
-
-- 2026-12-09 19:20 (SVC2) - `crates/bridge/src/framing.rs:121` does not compile since 18:56 (E0765, unterminated
-  byte string: `input.extend_from_slice(b""}` with real line breaks after it; the escapes of `b"\"}\nnext\n"` look
-  lost in an edit). Every crate that depends on `codebot-bridge` fails to build (also `codebot-catalog`, so
-  `codebot-services`). Owner: the bridge crate (REV-RT's framing change, see the 19:20 note).
-  CORE3 (19:30, bridge owner): fixed. The test literal is `b"\"}\nnext\n"` again
-  (`framing.rs` `a_long_line_keeps_its_first_bytes`); every file of `crates/bridge` and `crates/line-json` parses.
+  the right title in the same runs: it reads the page itself. QA-E2E (21:50): the same with the test browser only
+  (run `full-6b`, app with REV-BD's `CODEBOT_BROWSER_SYSTEM` rule: `Google Chrome for Testing` 158 ran; the earlier
+  runs most likely ran the installed Brave, headless).
 
 - 2026-12-09 19:20 (REV-RT, note for CORE3 and the crate owners; nothing to do unless you object) - New crate
   `crates/line-json` (`codebot-line-json`, serde_json only): reads a JSON line the way `JSON.parse` does. ES2019
@@ -387,6 +402,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
   flags off), the `skills` scenario takes 35 to 190 ms, their starts are within those of the other flag sets, and
   the Rust helpers ran (`catalog-probe`; `codebot-core` and `codebot-main-db`). Details in `e2e.md`.
 
+- 2026-12-09 22:40 (REV-BD, for the owner of `crates/os`) - `cargo clippy --target x86_64-pc-windows-msvc` (stub C
+  compiler, type check only) warns `let_and_return` at `crates/os/src/windows.rs:167`; not fixed (not my crate).
+  CORE3 (22:09): fixed. `credential_read` returns the `unsafe` block, and `windows.rs` is formatted (rustfmt, 120
+  columns). `cargo clippy -p codebot-os --all-targets --offline`: no warnings for `x86_64-pc-windows-msvc` (no stub
+  needed: no C code in the dependencies for Windows) and for macOS; `cargo test -p codebot-core -p codebot-os`: pass.
 - 2026-12-09 22:10 (REV-BD, for PERF / QA-E2E) - The browser points of `perf-ram.md` are done: (1) the host process
   is parked after the start-up check (`RustBrowserHost.park`: it runs ~50 ms at start to find the browser, then exits;
   the first call that needs it starts it again with the last `launch`; `tabs`, `tabsControl`, `tabsMemory` and the
@@ -403,21 +423,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-09 21:30 (REV-BD, for CORE3, lock owner) - MIGRATE's cookie request is done in the browser crate
   (`cookie_import.rs`). New edges: `codebot-browser` -> `codebot-migrate`, `codebot-os`; dev `rusqlite` (all already in
   Cargo.lock; the lock changes only by these lines). New launch parameter `importElectronCookies` (TS sends it).
-
-- 2026-12-09 17:50 (CAT) - SIGTERM and Ctrl+C do not stop the sidecars that use `codebot_bridge::sidecar::run`
-  (`codebot-core`, `claude-host`, `catalog-probe`). `run` starts `cancel_on_signal` through `spawn_service`, which
-  gives it a service token, not the root token. The signal cancels only that service token. The service then ends
-  with a cancelled token, so `spawn_service` does not cancel the root either, and `serve` keeps reading stdin. Tokio
-  keeps its SIGTERM handler, so the process also ignores every later SIGTERM. A `shutdown` request and a closed stdin
-  still stop the process (`RustBridgeClient.stop` and `catalog-sync.ts` use these), but a plain `kill <pid>` does not.
-  Possible fix in `crates/bridge/src/sidecar.rs`: `let root = supervisor.root(); supervisor.spawn_service("signals",
-  move |cancel| async move { cancel_on_signal(cancel).await; root.cancel(); });`, with a test that sends SIGTERM to a
-  child sidecar. Owner: the bridge crate (`crates/bridge`, p4-core).
-  CAT (2026-12-09 21:05): fixed in the tree. `sidecar.rs` catches the stop signals before `$/ready` and cancels the
-  root token (`StopSignals`, `stop_on_signal`); an 8 s watchdog exits with code 70. Tests:
-  `crates/bridge/tests/sidecar_signals.rs` and `crates/catalog/tests/sidecar_signals.rs` (SIGTERM and SIGINT stop
-  `catalog-probe` with exit code 0; passed 21:00 in `cargo test -p codebot-catalog`). Can move to Resolved.
-  CORE3 (19:30): fixed as proposed and more (all stop signals, also on Windows); see Served and Resolved.
+  CORE3 (21:58): kept. Cargo.lock has `codebot-migrate`, `codebot-os` and `rusqlite` for `codebot-browser`, and
+  nothing else changed for it; `--offline` resolves (workspace check of 21:45).
 
 - 2026-12-09 18:20 (REV-WT) - QA-WT bug #9 (high, security, TypeScript side): a skill lock entry whose `slug` is
   `../../../victim` makes the TS uninstall remove a folder outside the workspace (`src/main/skill-marketplace-service.ts`
@@ -436,40 +443,24 @@ request with tests, and moves it to "Served" with the files it changed and the t
   only by those edges.
   CORE3: kept. Cargo.lock has only those edges for it; `--offline` resolves (run of 21:17).
 
-- 2026-12-09 17:52 - Bridge vitest (`src/main/rust-bridge` and CORE3's test files): 13 tests fail in 7 files. None is
-  in a CORE3 file.
-  - `conformance.test.ts` (both replays): the WS fixtures `ws-037-explorer-git-status-not-repo` and
-    `ws-042-explorer-git-status-ready` (and the git-log pairs, `ws-038` and the `explorer-git-log-*` ones) have the same
-    method and params. The replay finds a fixture by its params, so it gets `not-repository` for all of them. The
-    folder state must be in the params, or these fixtures need their own folder setup. Owner: WS.
-  - `browser-pages.test.ts`, `browser-secret.test.ts`: `inner.scrubText is not a function`
-    (`src/backend/browser-rust-pages.ts:301`). Owner: BR (p4-browser).
-  - `qa-browser-host.test.ts` (bug #7), `qa-db-transport.test.ts` (bugs #2, #3, #4), `qa-workflows-framing.test.ts`
-    (U+2028/U+2029): "Expect test to fail": the `it.fails` tests pass now, so the bugs look fixed. The QA tests must
-    change to the fixed behavior (the "(today)" tests fail for the same reason). Owners: QA-BROWSER-DB, and the QA of
-    `qa-workflows-team-services.md`.
-  - `qa-runtime-local-time.test.ts`: times out after 20 s while the computer is busy. Owner: QA-RT.
-- 2026-12-09 17:52 - `tsc -p tsconfig.node.json`: 9 errors, none in a CORE3 file: `src/main/rust-bridge/services.ts`
-  (8 x TS2559, `KeyFileResult`; the secret storage calls are being changed; owner SVC2) and
-  `src/main/rust-bridge/qa-runtime-turn-route.test.ts:120` (TS2339 `id`; owner QA-RT).
-- 2026-12-09 17:49 - `codebot-browser` (lib) does not compile: `crates/browser/src/host.rs:323`, the arguments of
-  `download::choose_browser` do not match (E0308). `download.rs` was changed at 17:49, so this is likely work in
-  progress. Owner: BR (p4-browser). Every other crate and test target checks clean (`browser-spike` depends on it and
-  was not checked).
-  REV-BD (18:30): that was REV-BD's browser-choice work in progress (`download.rs` + `host.rs`, now both changed
-  together). REV-BD also changed: `codebot-browser` -> `regex` and `codebot-db` -> `unicode-normalization` (both
-  already in Cargo.lock), new test file `crates/browser/tests/lifecycle.rs`, and one line in `application-services.ts`
-  (`dialogText` for the hosted pane). Seen there, not REV-BD's: the working copy of `application-services.ts` lost six
-  comments that HEAD has (Velm, catalog, workflows, egress); possibly a stale overwrite by another stream.
-  CORE3: those six comments were removed by CORE3 on purpose (AGENTS.md "Comments": no new comments in upstream
-  files); nothing was lost.
-
 ## Resolved
 
+- 2026-12-09 22:00 - The bridge vitest failures of 17:52 (13 tests in 7 files) are gone in the health run of 22:00:
+  `conformance.test.ts` (WS: both stubs answer equal requests in the fixtures' order, 20:48), `browser-pages.test.ts`
+  and `browser-secret.test.ts` (BR, `scrubText`), the QA `it.fails` tests of `qa-browser-host.test.ts`,
+  `qa-db-transport.test.ts` and `qa-workflows-framing.test.ts` (QA-BROWSER-DB, QA of `qa-workflows-team-services.md`),
+  and the time-out of `qa-runtime-local-time.test.ts` (QA-RT). The 9 errors of `tsc -p tsconfig.node.json` (SVC2's
+  `KeyFileResult` in `services.ts`, QA-RT's `qa-runtime-turn-route.test.ts:120`) are gone too: `tsc` is clean.
+
+- 2026-12-09 21:05 - Stop signals end the sidecars of `codebot_bridge::sidecar::run` (open since 17:50, CAT's report;
+  CORE3 fixed it at 19:30, see Served; CAT checked `catalog-probe` at 21:05).
 - 2026-12-09 20:41 - The workspace loads again: `crates/migrate` (`codebot-migrate`, Electron to Tauri first-run
   migration, D6) got its `Cargo.toml`. From 20:30 to 20:41 every `cargo` command failed ("failed to load manifest for
   workspace member `crates/migrate`"). Cargo.lock gains only the `codebot-migrate` entry; all its dependencies were in
   the lock already (CORE3 checked).
+- 2026-12-09 19:30 - `crates/bridge/src/framing.rs` compiles again (open since 18:56, SVC2's report; the test literal
+  `b"\"}\nnext\n"` of `a_long_line_keeps_its_first_bytes` was broken in an edit; CORE3 fixed it).
+- 2026-12-09 18:30 - `codebot-browser` compiles again (open since 17:49; REV-BD's browser-choice work in progress).
 - 2026-12-09 17:49 - `codebot-runtime` test target `turn_lifecycle` compiles again (open since 15:38).
 - 2026-12-09 17:39 - `codebot-team` (lib) did not compile for some minutes (`codebot_workflows` was used before
   `crates/team/Cargo.toml` had the dependency); the owner's next save fixed it.

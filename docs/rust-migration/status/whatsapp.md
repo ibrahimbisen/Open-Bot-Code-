@@ -8,7 +8,7 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHAT
   - The app layer (WA2): events, chats, archive, transport, adapter (with the lazy open), driver, runtime and connect, against the `codebot_messaging` traits. The inbound conversion is checked against 48 cases recorded from the real `whatsAppInbound`.
   - The tasks follow D7 (owned, cancelled, joined): socket, client, session, runtime, transport, archive, connect, host.
   - The app switch: with the flag on, the TypeScript `MessagingService` and `WhatsAppConnect` keep their logic and the pairing UI, but the WhatsApp runtime and driver they get are proxies: stores, sessions, adapters and transports run in the Rust core (`whatsapp:*` methods, `crates/whatsapp/src/host.rs`). Flag off: the TypeScript connector runs as before; nothing of this is created.
-- The core registers `whatsapp:*` (`crates/core/src/lib.rs`, with the history store of the messaging host; `crates/core/tests/whatsapp_wire.rs` checks the names over the line protocol and keeps them out of the renderer). So the flag works end to end in the main process; it stays off by default.
+- The core registers `whatsapp:*` (`crates/core/src/lib.rs`, with the history store of the messaging host; `crates/core/tests/whatsapp_wire.rs` checks the names over the line protocol and keeps them out of the renderer). So the flag can be switched on; it stays off by default. The path is tested in parts (the TS proxies against a fake bridge, the core's names over the line protocol, the host against the mock server); the running app with the flag on has not been tried (no app builds on this computer).
 - NOT verified: anything against the real WhatsApp servers. All tests are local. The checklist below is the first real check.
 
 ## Phase 1: the TS connector and the Rust options
@@ -46,7 +46,7 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHAT
 
 ## Requests to other owners
 - Done by the core owner: the host is registered in `register_with` (`app_host(history)` with the messaging host's history store, `register`), and `Background::shutdown` awaits `whatsapp.shutdown()`.
-- MSG3 (`crates/messaging`): `DriverOptions` has no `is_current` (TS `isCurrent`). The TS proxy checks it; the Rust `WhatsAppAdapter` cannot until it exists. Needed only when the Rust service runs WhatsApp connections itself (`MessagingHost::register_driver(WhatsAppDriver, WhatsAppConnect)`), which also needs the WhatsApp connect flow in the Rust service.
+- Done by MSG3: `DriverOptions.is_current` (TS `isCurrent`). The Rust service's is true while its live entry for the connection is the one made with that adapter (a new start, a stop or the end of the service makes it false for good; `crates/messaging/tests/service_loop.rs`). `WhatsAppDriver::create_adapter` hands it to the adapter (`WhatsAppAdapter::current_while`; `WhatsAppAdapter::new` stays always current, for `host.rs`), which opens its connection on first use only while it is current and otherwise fails with `not_connected` and opens nothing, as `LazyWhatsAppAdapter.#create` (`tests/driver_current.rs`). Still open for the Rust service to run WhatsApp connections itself: `MessagingHost::register_driver(WhatsAppDriver, WhatsAppConnect)` and the WhatsApp connect flow in the Rust service.
 - Done by MSG3: `AdapterError::WhatsAppRefused { code }` and `WhatsAppPartlySent`.
 
 ## Spec vectors (checks that do not come from Baileys)
@@ -84,7 +84,12 @@ Report any step that fails, with the time, so the logs can be matched.
 - `spawn_blocking` work (file IO, media HTTP) cannot be cancelled; it ends on its own.
 
 ## Last run
-- PENDING
+2026-12-09, after the resume, on the committed tree:
+- `cargo test -p codebot-whatsapp --offline`: every WA/WA2 target passes: lib 82, `app_events` 1 (the 48 recorded cases), `client_flow` 4, `connect_flow` 4, `host_flow` 2, `protocol_fixtures` 6, `session_flow` 2, `signal_vectors` 6, `spec_vectors` 8, `store_compat` 1. Repeated: `connect_flow` and `host_flow` 6 runs in a row, the lib tests 10 runs in a row, all green. QA-MSG's `qa_wa_protocol` passes (2); its `qa_baileys_differential` fails 12 of 12 only because `tests/qa_fixtures/qa-vectors.json` is not recorded yet (read at run time; not this stream).
+- `cargo clippy -p codebot-whatsapp --all-targets --offline`: no warnings.
+- `cargo test -p codebot-core --offline --test whatsapp_wire --test registry`: 2 and 6 pass (the core's registration of this host).
+- vitest `whatsapp-driver.test.ts` and `whatsapp.test.ts`: 23 pass. `tsc --noEmit -p tsconfig.rust-bridge.json`: no errors.
+- Fixed in this run: the welcome check of `connect_flow` (the own chat is addressed by phone number, as in TS), a race in its "credentials cannot be saved" case (the client may leave the login at any point), two clippy warnings (a boxed event variant, the session's test module last), and an fsync the TS does not do (`write_private`; it made the archive test flaky on a busy machine).
 
 ## How to test
 - From the clone, through `~/Developer/heavy-lock.sh`, one command per call (`. ~/.cargo/env` first; node 24 first on `PATH` for vitest):

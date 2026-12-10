@@ -161,21 +161,31 @@ surface with the same English text as the TypeScript code.
     warning (`secret-storage` logger) must also be the same.
   - vitest `services-client.test.ts`: the key question is asked again only after a call that did not reach Rust.
 
-Results of the last run (after the last code change): `cargo test -p codebot-services`: 20 unit, 7 behaviour,
-2 conformance (652 fixtures), 4 model_server_http and 4 real_paths tests pass. vitest: 5 files, 18 tests pass, none
-skipped. tsc: no errors in these files (the 2 errors of the run are in `catalog-client.test.ts`, another stream).
+Results of the last run (2026-12-09 21:00, after the last code change):
+- `cargo test -p codebot-services --offline --no-fail-fast`: 40 unit, 7 behaviour, 2 conformance (652 fixtures),
+  4 model_server_http, 2 qa_skill_paths, 4 real_paths and 6 secret_stores tests pass.
+- `cargo test -p codebot-os --offline --lib safe_storage`: 39 pass; `--test safe_storage_electron`: 7 pass.
+- `cargo clippy -p codebot-services --all-targets --offline`: no warnings in codebot-services.
+- Windows, compiled only (nothing ran on Windows or Linux): `cargo check --target x86_64-pc-windows-msvc -p codebot-os
+  --all-targets --offline` is clean. The services crate cannot be cross-checked on this Mac (`aws-lc-sys` of
+  ureq/rustls needs a Windows C toolchain), so the `#[cfg(windows)]` and `#[cfg(not(unix))]` code of `bw_cli.rs` was
+  copied by `sed` into a scratch crate and checked for `x86_64-pc-windows-msvc` with `deny(warnings)`: clean.
+- vitest (Node 24, with `services-probe` and `codebot-core` built): 9 files, 91 tests pass, none skipped
+  (`services-bitwarden`, `services-secrets`, `services-client`, `qa-services-skill-paths`, `services`,
+  `services-skills`, `services-models`, `local-skill-tools`, `app-wiring`).
+- TSC_RESULT
 
 Commands (each through `~/Developer/heavy-lock.sh`, one command per call):
-- `cargo test -p codebot-services --offline`
-- `cargo clippy -p codebot-services --all-targets --offline`: no warnings in codebot-services. The 17 warnings of
-  codebot-db come from another stream.
-- `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.rust-bridge.json`
-- `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/services-models.test.ts
-  src/main/rust-bridge/services-skills.test.ts src/main/rust-bridge/services.test.ts
-  src/main/rust-bridge/services-client.test.ts src/main/local-skill-tools.test.ts`. The probe tests need
-  `cargo build -p codebot-services --bin services-probe`. They find the binary in `$CARGO_TARGET_DIR/debug`.
-- `biome check` on the changed TS files: no errors. The only warnings are for the `${ROOT}` fixture token, as in
-  `services.test.ts`.
+- `cargo test -p codebot-services --offline --no-fail-fast`
+- `cargo test -p codebot-os --offline --lib safe_storage` and `cargo test -p codebot-os --offline --test
+  safe_storage_electron`
+- `cargo clippy -p codebot-services --all-targets --offline`
+- `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.rust-bridge.json` and `-p tsconfig.node.json`
+- `cargo build -p codebot-services --bin services-probe --offline` and `cargo build -p codebot-core --bin codebot-core
+  --offline`: the vitest files find both in `$CARGO_TARGET_DIR/debug` (the probe also in
+  `CODEBOT_SERVICES_PROBE_BIN`); without them the probe and core cases are skipped.
+- `node node_modules/vitest/vitest.mjs run` with the nine files above.
+- `biome check` on the changed TS files: no errors.
 
 ## Known differences from TypeScript
 - Secret stores and the Bitwarden host (SVC2):
