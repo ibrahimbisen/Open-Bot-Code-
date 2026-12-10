@@ -78,3 +78,25 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 - 06:20 the tool reads `crates/tauri-shell/src/features/mod.rs` `CHANNELS` (`cd5b0099b`): the 4 pending links, the 2
   behavior preference and the 2 update feed channels are TAURI (the shell answers them through `features::handles`).
   42 open.
+
+## GAPS2
+
+Coverage tool run 2026-12-10 (after `f6c1635d8`): TAURI 957 -> 963 of 1001, PORT 38 (was 44), SHELL-FEAT 0 rows listed here
+(the 2 `notifications:*-event` rows stay SHELL-FEAT in the table).
+
+Done:
+- Tool fix: `ipc-coverage.ts` resolves the constants in `ws_groups/mod.rs` `CHANNELS` and the `hidden-reload:request`
+  event; `hidden-reload:answer`, `hidden-reload:request`, `shell:process-memory` were answered already (+2 rows).
+- `acpRegistry`: `search`, `install`, `cancel`, `remove` wired in `channels/acp_registry.rs` (service, catalog and prepare
+  modules were written but not declared). Parity test `acp_registry::parity` replays `client-b-acp-registry.json`
+  (fixed: it called the parser for an id the TS test gave straight to the class, and compared random folder ids in order).
+  Difference left: `withRuntimeRemoval` is `removal_alone` until RT-WIRE3 gives the agent service the hook.
+
+Open, not taken (owner or size):
+- `agent:*` 17 rows incl. `session-settings:*`, `channels:*`: RT-WIRE3-B (modules commented out, in progress).
+- `host:get-analytics`: needs the live provider usage read (skipped by brief).
+- `instance-transfer:*` 7 rows: separate task.
+- `storage:*` 6 rows: scanner `storage-usage.ts` (649 lines) + `library-folders-store.ts` (255) + service (227) + `open-file`
+  (REV-BD). Large port, needs a go-ahead.
+- `computer-use:*` 5 permission-help rows: need a shell window (permission help) + drag; WS-B / design choice.
+- `codebot-live-page:*`, `codebot-team-webrtc-port`: preload/sync/MessagePort, not `invoke`; need a shim design.
