@@ -319,12 +319,25 @@ jobs:
           bun crates/tauri-shell/tools/stage-voice-runtime.ts
           bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
 
+      - name: Pick the Velm commit
+        id: velm
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
+        env:
+          VELM_REF_OVERRIDE: ${{ vars.VELM_REF }}
+        run: |
+          ref="${VELM_REF_OVERRIDE:-9278c9bda56907764bc34f5f6203ae94ee22e52b}"
+          if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::VELM_REF must be a full 40-character commit SHA (lowercase hex). A branch or tag name is not accepted."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - name: Check out Velm
         if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ibrahimbisen/Velm
-          ref: ${{ vars.VELM_REF || 'main' }}
+          ref: ${{ steps.velm.outputs.ref }}
           path: velm
           persist-credentials: false
 
