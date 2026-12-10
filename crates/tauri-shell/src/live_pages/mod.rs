@@ -128,34 +128,60 @@ where
     }
 }
 
-/// The call of a page's bridge: `ipc_invoke` with `{channel, args: [value]}`.
+/// One call of a page's bridge, as a page may make it.
+#[derive(Debug, PartialEq)]
+enum BridgeCall {
+    /// `codebot-live-page:message` (Electron `ipcRenderer.send`).
+    Message(Value),
+    /// `codebot-live-page:link` (Electron `sendSync`; here a call that is not waited for: nothing reads its result).
+    Link(Value),
+    /// `codebot-live-page:input`.
+    Input(String),
+}
+
+/// What a live page may call: `ipc_invoke` with `{channel, args: [value]}` on one of the three bridge channels.
+/// Every other command (an app command, `plugin:*`, another channel) gives `None`. The seed has no call: it is in
+/// the served page (`with_seed`).
+fn parse_bridge_call(command: &str, body: Option<&Value>) -> Option<BridgeCall> {
+    if command != "ipc_invoke" {
+        return None;
+    }
+    let body = body?;
+    let value = body.get("args").and_then(|args| args.get(0))?;
+    match body.get("channel").and_then(Value::as_str)? {
+        MESSAGE_CHANNEL => Some(BridgeCall::Message(value.clone())),
+        LINK_CHANNEL => Some(BridgeCall::Link(value.clone())),
+        INPUT_CHANNEL => value.as_str().map(|kind| BridgeCall::Input(kind.to_owned())),
+        _ => None,
+    }
+}
+
+fn dispatch(events: &dyn ViewEvents, frame: &str, call: &BridgeCall) {
+    match call {
+        BridgeCall::Message(value) => events.message(frame, value),
+        BridgeCall::Link(address) => events.link(frame, address),
+        BridgeCall::Input(kind) => events.input(kind),
+    }
+}
+
+/// The call of a page's bridge.
 fn bridge(invoke: Invoke<Wry>) {
     let refused = "This call is not allowed from a live page.";
     let webview = invoke.message.webview();
     let page = registry().pages.values().find(|page| page.label == webview.label()).cloned();
-    let call = match (invoke.message.command(), invoke.message.payload()) {
-        ("ipc_invoke", InvokeBody::Json(body)) => body
-            .get("channel")
-            .and_then(Value::as_str)
-            .map(|channel| (channel.to_owned(), body.get("args").and_then(|args| args.get(0)).cloned())),
+    let body = match invoke.message.payload() {
+        InvokeBody::Json(body) => Some(body),
         _ => None,
     };
-    let (Some(page), Some((channel, Some(value)))) = (page, call) else {
+    let (Some(page), Some(call)) = (page, parse_bridge_call(invoke.message.command(), body)) else {
         return invoke.resolver.reject(refused);
     };
     let frame = webview.url().map(|url| url.to_string()).unwrap_or_default();
-    match channel.as_str() {
-        MESSAGE_CHANNEL => {
-            let events = Arc::clone(&page.events);
-            tauri::async_runtime::spawn(async move { events.message(&frame, &value) });
-        }
-        LINK_CHANNEL => page.events.link(&frame, &value),
-        INPUT_CHANNEL => {
-            if let Some(kind) = value.as_str() {
-                page.events.input(kind);
-            }
-        }
-        _ => return invoke.resolver.reject(refused),
+    if matches!(call, BridgeCall::Message(_)) {
+        let events = Arc::clone(&page.events);
+        tauri::async_runtime::spawn(async move { dispatch(events.as_ref(), &frame, &call) });
+    } else {
+        dispatch(page.events.as_ref(), &frame, &call);
     }
     invoke.resolver.resolve(Value::Null);
 }
@@ -507,5 +533,119 @@ mod tests {
             assert!(BRIDGE.contains(channel), "{channel}");
         }
         assert!(BRIDGE.contains("__codebotLivePageSeed"));
+    }
+
+    use serde_json::json;
+    use std::future::Future;
+    use std::pin::Pin;
+
+    type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+    /// Records what a page sent, answers a fixed page and seed.
+    #[derive(Default)]
+    struct Fake {
+        seen: Mutex<Vec<String>>,
+    }
+
+    impl ViewEvents for Fake {
+        fn respond(&self, _: &str, _: &str) -> Fut<Option<SchemeAnswer>> {
+            Box::pin(async {
+                Some(SchemeAnswer { status: 200, headers: Vec::new(), body: b"<!doctype html><p>hi</p>".to_vec() })
+            })
+        }
+        fn allows_request(&self, _: &str, _: bool) -> Fut<bool> {
+            Box::pin(async { true })
+        }
+        fn seed(&self, _: &str) -> Value {
+            json!({"kind": "app", "storage": "{\"k\":\"v\"}", "local": "{}", "restore": null})
+        }
+        fn link(&self, frame: &str, address: &Value) {
+            self.seen.lock().unwrap().push(format!("link {frame} {address}"));
+        }
+        fn message(&self, frame: &str, value: &Value) {
+            self.seen.lock().unwrap().push(format!("message {frame} {value}"));
+        }
+        fn input(&self, kind: &str) {
+            self.seen.lock().unwrap().push(format!("input {kind}"));
+        }
+        fn will_navigate(&self, _: &str, _: bool, _: bool) -> Navigation {
+            Navigation::Allow
+        }
+        fn new_window(&self, _: &str) {}
+        fn gone(&self, _: bool) {}
+        fn download(&self, _: &str, _: &str, _: u64) -> Option<std::path::PathBuf> {
+            None
+        }
+        fn download_done(&self) {}
+    }
+
+    fn call(channel: &str, value: Value) -> Value {
+        json!({"channel": channel, "args": [value]})
+    }
+
+    #[test]
+    fn a_live_page_is_refused_every_command_but_its_bridge() {
+        // An app command, a plugin command (the event stream) and a bridge channel under another command.
+        for command in ["ipc_invoke", "plugin:event|listen", "plugin:window|close", "settings_get", "ipc_send"] {
+            for channel in ["settings:get", "chat:send", "live-pages:list", "vault:read", "codebot-live-page:seed", ""] {
+                let body = call(channel, json!("x"));
+                assert_eq!(parse_bridge_call(command, Some(&body)), None, "{command} {channel}");
+            }
+        }
+        assert_eq!(parse_bridge_call("ipc_invoke", None), None);
+        assert_eq!(parse_bridge_call("ipc_invoke", Some(&json!({"channel": MESSAGE_CHANNEL}))), None, "no args");
+        assert_eq!(parse_bridge_call("ipc_invoke", Some(&call(INPUT_CHANNEL, json!(3)))), None, "input is a string");
+        assert!(is_live_page("live-page-0123abcd") && !is_live_page("main"), "the guard keys on the label");
+    }
+
+    #[test]
+    fn the_page_message_reaches_the_view_events() {
+        let message = json!({"type": "save", "text": "{}"});
+        let call = parse_bridge_call("ipc_invoke", Some(&call(MESSAGE_CHANNEL, message.clone()))).unwrap();
+        assert_eq!(call, BridgeCall::Message(message.clone()));
+        let events = Fake::default();
+        dispatch(&events, "codebot-live://abc/1", &call);
+        assert_eq!(*events.seen.lock().unwrap(), vec![format!("message codebot-live://abc/1 {message}")]);
+    }
+
+    #[test]
+    fn a_clicked_link_goes_through_invoke_and_the_input_kind_too() {
+        let events = Fake::default();
+        for (channel, value) in [(LINK_CHANNEL, json!("https://example.com/")), (INPUT_CHANNEL, json!("keyboard"))] {
+            let parsed = parse_bridge_call("ipc_invoke", Some(&call(channel, value))).unwrap();
+            dispatch(&events, "f", &parsed);
+        }
+        assert_eq!(*events.seen.lock().unwrap(), vec!["link f \"https://example.com/\"", "input keyboard"]);
+    }
+
+    #[test]
+    fn the_seed_is_in_the_served_page_for_its_own_view_only() {
+        let events: Arc<dyn ViewEvents> = Arc::new(Fake::default());
+        let page = Arc::new(Page { label: "live-page-t1".into(), kind: PageKind::App, events });
+        registry().pages.insert("seedhost".into(), page);
+        let address = "codebot-live://seedhost/1";
+        let got = tauri::async_runtime::block_on(answer("live-page-t1", "GET", address));
+        let text = String::from_utf8(got.body).unwrap();
+        assert!(text.contains(r#"("{\"k\":\"v\"}","#), "{text}");
+        assert!(text.contains("\"{\\\"k\\\":\\\"v\\\"}\""), "{text}");
+        let other = tauri::async_runtime::block_on(answer("live-page-t2", "GET", address));
+        assert_eq!(other.status, 404, "another view gets nothing");
+        registry().pages.remove("seedhost");
+    }
+
+    #[test]
+    fn the_window_capability_is_not_granted_to_live_page_views() {
+        let text = include_str!("../../capabilities/default.json");
+        let capability: Value = serde_json::from_str(text).unwrap();
+        assert!(capability.get("windows").is_none(), "granting by window reaches every child web view");
+        let webviews: Vec<&str> =
+            capability["webviews"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert!(webviews.contains(&MAIN_LABEL));
+        for pattern in webviews {
+            // A label pattern matches live pages if it is `*` or a prefix of their label.
+            let prefix = pattern.trim_end_matches('*');
+            let matches = pattern == "*" || (pattern.ends_with('*') && LABEL_PREFIX.starts_with(prefix));
+            assert!(!matches && pattern != LABEL_PREFIX, "{pattern} would match live pages");
+        }
     }
 }

@@ -32,6 +32,10 @@ mod features;
 mod ipc_log;
 // The app's link opener (`openLink`, the link preference, the browser list).
 mod links;
+// Live pages: child web views and the codebot-live scheme (off unless CODEBOT_TAURI_LIVE_PAGES=1; its guard, scheme and
+// start are not wired into the builder yet).
+#[allow(dead_code)]
+mod live_pages;
 // The app data folder and the first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1).
 mod migration;
 mod native;
