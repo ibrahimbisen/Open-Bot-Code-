@@ -37,6 +37,8 @@ const models = () => ({
 
 let sessionCount = 0;
 const prompts = new Map();
+const sessionMcp = new Map();
+const mcpCount = (params) => (Array.isArray(params.mcpServers) ? params.mcpServers.length : 0);
 
 function promptText(params) {
   return (Array.isArray(params.prompt) ? params.prompt : [])
@@ -64,12 +66,20 @@ const handlers = {
     authMethods: [],
   }),
   authenticate: () => ({}),
-  "session/new": () => {
+  "session/new": (params) => {
     sessionCount += 1;
-    return { sessionId: `e2e-${LABEL}-${process.pid}-${sessionCount}`, models: models() };
+    const sessionId = `e2e-${LABEL}-${process.pid}-${sessionCount}`;
+    sessionMcp.set(sessionId, mcpCount(params));
+    return { sessionId, models: models() };
   },
-  "session/load": () => ({ models: models() }),
-  "session/resume": () => ({ models: models() }),
+  "session/load": (params) => {
+    sessionMcp.set(params.sessionId, mcpCount(params));
+    return { models: models() };
+  },
+  "session/resume": (params) => {
+    sessionMcp.set(params.sessionId, mcpCount(params));
+    return { models: models() };
+  },
   "session/set_model": () => ({}),
   "session/set_mode": () => ({}),
   "session/set_config_option": () => ({ configOptions: [] }),
@@ -89,7 +99,13 @@ const handlers = {
       .join(" ");
     const reply = `E2E ${LABEL} reply: ${words} [done s=${String(sessionId).slice(-12)} n=${count}]`;
     for (const piece of reply.match(/\S+\s*/gu) ?? [reply]) say(sessionId, piece);
-    log({ prompted: sessionId, n: count, prompt: text.slice(0, 200) });
+    log({
+      prompted: sessionId,
+      n: count,
+      mcpAtPrompt: sessionMcp.has(sessionId) ? sessionMcp.get(sessionId) : null,
+      prompt: text.slice(0, 120),
+      promptTail: text.slice(-120),
+    });
     return { stopReason: "end_turn" };
   },
 };

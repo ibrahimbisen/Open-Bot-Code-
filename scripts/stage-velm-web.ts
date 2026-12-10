@@ -1,17 +1,9 @@
 import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import {
+  VELM_PAGE_POLICY,
   VELM_STAGE_ENTRY,
   VELM_STAGE_FOLDER,
   VELM_STAGE_KIND,
@@ -53,7 +45,7 @@ const STAGE_LINT_CONFIG = `${JSON.stringify({ root: false, extends: "//", files:
 const WORK_PREFIX = `.${VELM_STAGE_FOLDER}-staging-`;
 
 interface PlannedFile extends VelmStageFile {
-  readonly from: string;
+  readonly content: Buffer;
 }
 
 interface VelmStagePlan {
@@ -80,15 +72,40 @@ function readCommit(source: string): string | null {
   return COMMIT_STAMP.test(commit) ? commit : null;
 }
 
+const POLICY_META = /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/giu;
+const HEAD_OPEN = /<head(?:\s[^>]*)?>/iu;
+const DOCTYPE = /^\s*<!doctype[^>]*>/iu;
+
+export function withVelmPagePolicy(html: string): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${VELM_PAGE_POLICY}">`;
+  let placed = false;
+  const replaced = html.replace(POLICY_META, () => {
+    if (placed) return "";
+    placed = true;
+    return meta;
+  });
+  if (placed) return replaced;
+  const head = HEAD_OPEN.exec(html);
+  if (head) return `${html.slice(0, head.index + head[0].length)}\n${meta}${html.slice(head.index + head[0].length)}`;
+  const doctype = DOCTYPE.exec(html);
+  if (doctype) return `${doctype[0]}\n${meta}${html.slice(doctype[0].length)}`;
+  return `${meta}\n${html}`;
+}
+
+function servedContent(path: string, from: string): Buffer {
+  const bytes = readFileSync(from);
+  if (bytes.length > MAX_FILE_BYTES) throw new Error(`${path} is larger than ${MAX_FILE_BYTES} bytes.`);
+  if (extname(path).toLowerCase() !== ".html") return bytes;
+  return Buffer.from(withVelmPagePolicy(bytes.toString("utf8")), "utf8");
+}
+
 export function planVelmStage(source: string): VelmStagePlan {
   const paths = existsSync(source) ? servedPaths(source, source).sort() : [];
   let total = 0;
   const files = paths.map((path): PlannedFile => {
-    const from = join(source, ...path.split("/"));
-    const bytes = readFileSync(from);
-    if (bytes.length > MAX_FILE_BYTES) throw new Error(`${path} is larger than ${MAX_FILE_BYTES} bytes.`);
-    total += bytes.length;
-    return { path, from, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+    const content = servedContent(path, join(source, ...path.split("/")));
+    total += content.length;
+    return { path, content, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") };
   });
   if (total > MAX_TOTAL_BYTES) throw new Error(`The Velm web build is larger than ${MAX_TOTAL_BYTES} bytes.`);
   const missing = VELM_STAGE_REQUIRED_FILES.filter((required) => !paths.includes(required));
@@ -140,7 +157,7 @@ export function stageVelmWeb(source: string, target: string): VelmStageManifest 
   for (const file of plan.files) {
     const copy = join(work, ...file.path.split("/"));
     mkdirSync(dirname(copy), { recursive: true });
-    copyFileSync(file.from, copy);
+    writeFileSync(copy, file.content);
   }
   const manifest: VelmStageManifest = {
     kind: VELM_STAGE_KIND,

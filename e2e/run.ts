@@ -6,7 +6,8 @@ import { ensureElectron } from "./harness/electron-dist";
 import { PROFILES, profileByName, splitProfileList } from "./harness/flags";
 import { HEAVY_LOCK, NODE_BIN, REPO, runFolder, TSX_CLI } from "./harness/paths";
 import { manifestPath, planPath, type RunPlan } from "./harness/prepare";
-import { profileNamesIn, runPassed, writeSummary } from "./harness/summary";
+import { profileNamesIn, runPassed, tauriPassed, writeSummary } from "./harness/summary";
+import { TAURI_SCENARIOS } from "./harness/tauri";
 
 const DEFAULT_PROFILES = PROFILES.filter((profile) => !profile.optional).map((profile) => profile.name);
 
@@ -25,8 +26,27 @@ const { values } = parseArgs({
     "no-baseline": { type: "boolean", default: false },
     "no-shell": { type: "boolean", default: false },
     "shell-only": { type: "boolean", default: false },
+    "no-tauri": { type: "boolean", default: false },
+    "tauri-only": { type: "boolean", default: false },
+    "tauri-mode": { type: "string" },
+    "tauri-scenarios": { type: "string" },
   },
 });
+
+function tauriArgs(): string[] {
+  if (values["no-tauri"]) return [];
+  const only = values.only ? new Set(values.only.split(",").map((part) => part.trim())) : null;
+  const ids = values["tauri-scenarios"]
+    ? values["tauri-scenarios"]
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : TAURI_SCENARIOS.filter((id) => only === null || only.has(id));
+  if (ids.length === 0) return [];
+  const args = ["--tauri", "--tauri-scenarios", ids.join(",")];
+  if (values["tauri-mode"]) args.push("--tauri-mode", values["tauri-mode"]);
+  return args;
+}
 
 function builtAtOf(runDir: string): string | null {
   if (!existsSync(manifestPath(runDir))) return null;
@@ -43,6 +63,22 @@ if (values.summarize) {
   process.exit(runPassed(summary) ? 0 : 1);
 }
 
+if (values["tauri-only"]) {
+  const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
+  const runDir = runFolder(runId);
+  mkdirSync(runDir, { recursive: true });
+  process.stdout.write(
+    `[e2e] run ${runId} -> ${runDir}\n[e2e] scenarios on the Tauri shell only (one heavy-lock call) ...\n`,
+  );
+  const extra = tauriArgs();
+  if (extra.length === 0) throw new Error("No Tauri scenario chosen (--tauri-scenarios, --only).");
+  const args = [NODE_BIN, TSX_CLI, join(REPO, "e2e", "harness", "batch.ts"), "--run-dir", runDir, ...extra];
+  if (values.keep) args.push("--keep");
+  const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
+  const summary = writeSummary(runDir, runId, profileNamesIn(runDir), builtAtOf(runDir));
+  process.exit(call.status !== 0 || !summary.tauri ? 2 : tauriPassed(summary) ? 0 : 1);
+}
+
 if (values["shell-only"]) {
   const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
   const runDir = runFolder(runId);
@@ -52,7 +88,7 @@ if (values["shell-only"]) {
   if (values.keep) args.push("--keep");
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
   const summary = writeSummary(runDir, runId, profileNamesIn(runDir), builtAtOf(runDir));
-  process.exit(call.status !== 0 ? 2 : runPassed(summary) ? 0 : 1);
+  process.exit(call.status !== 0 || !summary.shell ? 2 : summary.shell.status === "fail" ? 1 : 0);
 }
 
 const names = values.profiles ? splitProfileList(values.profiles) : DEFAULT_PROFILES;
@@ -101,6 +137,7 @@ for (const [index, batch] of batches.entries()) {
   ];
   if (first) args.push("--prepare");
   if (index === batches.length - 1 && !values["no-shell"]) args.push("--shell");
+  if (index === batches.length - 1) args.push(...tauriArgs());
   if (values.only) args.push("--only", values.only);
   if (values.keep) args.push("--keep");
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });

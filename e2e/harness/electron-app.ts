@@ -30,6 +30,73 @@ export interface QuitResult {
 
 const START_TIMEOUT_MS = 180_000;
 
+export interface IpcCounts {
+  invoke: Record<string, number>;
+  send: Record<string, number>;
+  push: Record<string, number>;
+}
+
+const IPC_KINDS = ["invoke", "send", "push"] as const;
+
+function countRecord(value: unknown): Record<string, number> | null {
+  if (typeof value !== "object" || value === null) return null;
+  const counts: Record<string, number> = {};
+  for (const [key, count] of Object.entries(value)) if (typeof count === "number") counts[key] = count;
+  return counts;
+}
+
+function ipcCounts(value: unknown): IpcCounts | null {
+  if (typeof value !== "object" || value === null) return null;
+  const entries = Object.entries(value);
+  const pick = (kind: string) => countRecord(entries.find(([key]) => key === kind)?.[1]) ?? {};
+  return { invoke: pick("invoke"), send: pick("send"), push: pick("push") };
+}
+
+export function emptyIpcCounts(): IpcCounts {
+  return { invoke: {}, send: {}, push: {} };
+}
+
+export function addIpcCounts(total: IpcCounts, more: IpcCounts): void {
+  for (const kind of IPC_KINDS) {
+    for (const [channel, count] of Object.entries(more[kind]))
+      total[kind][channel] = (total[kind][channel] ?? 0) + count;
+  }
+}
+
+const IPC_RECORDER = `(() => {
+  const { app, ipcMain } = require("electron");
+  globalThis.__codebotE2eIpc = { invoke: {}, send: {}, push: {} };
+  const count = (kind, channel) => {
+    const bucket = globalThis.__codebotE2eIpc[kind];
+    const name = String(channel);
+    bucket[name] = (bucket[name] || 0) + 1;
+  };
+  for (const name of ["handle", "handleOnce"]) {
+    const original = ipcMain[name].bind(ipcMain);
+    ipcMain[name] = (channel, listener) =>
+      original(channel, (event, ...args) => {
+        count("invoke", channel);
+        return listener(event, ...args);
+      });
+  }
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("ipc-message", (_message, channel) => count("send", channel));
+    contents.on("ipc-message-sync", (_message, channel) => count("send", channel));
+    const send = contents.send;
+    contents.send = function (channel, ...args) {
+      count("push", channel);
+      return send.call(this, channel, ...args);
+    };
+  });
+  return true;
+})()`;
+
+const DRAIN_IPC = `(() => {
+  const counts = globalThis.__codebotE2eIpc;
+  globalThis.__codebotE2eIpc = { invoke: {}, send: {}, push: {} };
+  return counts ?? null;
+})()`;
+
 function hideWindowsHook(childLauncher: string | null, resetWorkerArgv: boolean): string {
   return `(() => {
   const launcher = ${JSON.stringify(childLauncher)};
@@ -162,6 +229,7 @@ export class RunningApp {
     await inspector.runWithStartHook(START_TIMEOUT_MS, async () => {
       if (this.options.hideWindows)
         await inspector.evaluate(hideWindowsHook(this.options.childLauncher, this.options.resetWorkerArgv), false);
+      await inspector.evaluate(IPC_RECORDER, false);
     });
     const deadline = Date.now() + START_TIMEOUT_MS;
     await this.waitForMainTarget(deadline);
@@ -257,6 +325,11 @@ export class RunningApp {
   async evaluateMain(expression: string): Promise<unknown> {
     if (!this.inspector) throw new Error("No main-process inspector.");
     return this.inspector.evaluate(expression);
+  }
+
+  async drainIpc(): Promise<IpcCounts | null> {
+    if (!this.running || !this.inspector) return null;
+    return ipcCounts(await this.evaluateMain(DRAIN_IPC).catch(() => null));
   }
 
   async waitForExit(timeoutMs: number): Promise<boolean> {

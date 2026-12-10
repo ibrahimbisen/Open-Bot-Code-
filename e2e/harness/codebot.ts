@@ -1,6 +1,5 @@
 import type { CodeBotDesktopApi } from "@codebot/contracts/ipc";
-import type { Page } from "playwright-core";
-import { type Json, until } from "./scenario";
+import { type Json, type PageLike, until } from "./scenario";
 
 declare global {
   interface Window {
@@ -26,7 +25,7 @@ export interface Conversation {
   messages: Message[];
 }
 
-export async function call<T>(page: Page, path: string, ...args: Json[]): Promise<T> {
+export async function call<T>(page: PageLike, path: string, ...args: Json[]): Promise<T> {
   const result = await page.evaluate(
     async ({ path, argsJson }) => {
       const input: Json[] = JSON.parse(argsJson);
@@ -46,7 +45,7 @@ export async function call<T>(page: Page, path: string, ...args: Json[]): Promis
   return JSON.parse(result);
 }
 
-export async function conversation(page: Page, agentId: string): Promise<Conversation> {
+export async function conversation(page: PageLike, agentId: string): Promise<Conversation> {
   return call<Conversation>(page, "agent.readConversation", agentId);
 }
 
@@ -59,7 +58,7 @@ export function normalizeReply(text: string): string {
 }
 
 export async function sendAndWait(
-  page: Page,
+  page: PageLike,
   agentId: string,
   text: string,
   contains: string,
@@ -73,7 +72,7 @@ export async function sendAndWait(
 }
 
 export async function waitForReply(
-  page: Page,
+  page: PageLike,
   agentId: string,
   known: Set<string>,
   contains: string,

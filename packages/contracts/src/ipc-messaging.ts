@@ -87,7 +87,8 @@ export type MessagingDirectErrorCode = (typeof MESSAGING_DIRECT_ERROR_CODES)[num
 export const MESSAGING_DIRECT_LIMITS = {
   token: 512,
   placeId: 64,
-  places: 200,
+  /** The most places of a probe: the Discord servers of a bot come in up to 50 pages of 200 (`crates/messaging`). */
+  places: 10_000,
   message: 1_000,
 } as const;
 
@@ -292,8 +293,9 @@ function isDirectPlace(value: unknown): value is MessagingDirectPlace {
   );
 }
 
-function isDirectFailure(value: Record<string, unknown>): boolean {
+function isDirectFailure(value: unknown): boolean {
   return (
+    isDynamicRecord(value) &&
     value.ok === false &&
     isOneOf(MESSAGING_DIRECT_ERROR_CODES, value.code) &&
     isBoundedString(value.message, MESSAGING_DIRECT_LIMITS.message)

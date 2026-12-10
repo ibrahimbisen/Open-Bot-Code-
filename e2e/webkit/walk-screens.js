@@ -712,6 +712,21 @@ void (async () => {
     await window.__runner.call({ cmd: "appearance", dark: false });
   }
 
+  await check("check-eye-dropper-button", async () => {
+    await home();
+    await w.click(await needButton("Settings"), { wait: 900 });
+    const appearance = (await settingsTabs()).find((tab) => w.label(tab) === "Appearance");
+    if (!appearance) throw new Error("no Appearance settings tab");
+    await w.click(appearance, { wait: 700 });
+    await w.click(await needButton("Chat color"), { wait: 700 });
+    const dropper = await needButton("Pick a color from the screen");
+    if (w.host !== "webkit") return;
+    await w.click(dropper, { wait: 600 });
+    const hex = await need("input", "Hex color", "hex field", 3_000);
+    if (hex.value.replace("#", "").toLowerCase() !== "336699")
+      throw new Error(`the picked colour shows as ${hex.value}`);
+  });
+
   await w.write("shots.json", shots);
   await w.done(0);
 })();

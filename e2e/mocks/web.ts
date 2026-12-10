@@ -3,14 +3,12 @@ import { type MockServer, sendJson, sendText, startMock } from "./http";
 export const PAGE_TITLE = "Open Bot Code E2E page";
 export const PAGE_MARKER = "e2e-marker-7f3a";
 export const FETCH_MARKER = "e2e-fetch-91c2";
-/** The title `/title-later.html` sets by script 1.5 s after it loaded (no navigation). */
 export const LATER_TITLE = "Open Bot Code E2E title set later";
 
 export interface WebMock extends MockServer {
   requests: string[];
   pageUrl: string;
   fetchUrl: string;
-  /** A page whose script changes `document.title` after it loaded. */
   titleLaterUrl: string;
 }
 

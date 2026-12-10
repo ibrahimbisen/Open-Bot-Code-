@@ -473,11 +473,8 @@ const browser: Scenario = {
         { cause: error },
       );
     });
-    // Flags off show the title as soon as it is parsed; 10 s leaves room for a slow machine, not for a missing event
-    // (the Rust browser once kept the address as the title for 60 s).
     const titleQuickly = Date.now() - openedAt < 10_000;
     const shown = tabs.find((entry) => entry.id === tab.id);
-    // A title the page's script sets later, without a navigation (`document.title`): the tab list follows it.
     const later = await call<BrowserTab>(context.page, "browser.open", {
       url: context.mocks.web.titleLaterUrl,
       focus: false,
@@ -495,7 +492,6 @@ const browser: Scenario = {
     )
       .then(() => true)
       .catch(() => false);
-    // A function, so the type of `lastLater` is read as declared (it is set inside the callback above).
     const laterSeen = (): { title: string; url: string } | null =>
       lastLater ? { title: lastLater.title, url: lastLater.url } : null;
     await call(context.page, "browser.close", later.id);

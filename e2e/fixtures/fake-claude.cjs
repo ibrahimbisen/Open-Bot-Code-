@@ -18,6 +18,37 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 
+function parseSchema(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function sample(schema) {
+  if (!schema || typeof schema !== "object") return null;
+  if (schema.const !== undefined) return schema.const;
+  if (Array.isArray(schema.enum) && schema.enum.length > 0) return schema.enum[0];
+  const choices = schema.anyOf ?? schema.oneOf;
+  if (Array.isArray(choices) && choices.length > 0)
+    return sample(choices.find((choice) => choice && choice.type !== "null") ?? choices[0]);
+  const type = Array.isArray(schema.type)
+    ? (schema.type.find((name) => name !== "null") ?? schema.type[0])
+    : schema.type;
+  if (type === "object") {
+    const properties = schema.properties ?? {};
+    const keys = Array.isArray(schema.required) ? schema.required : Object.keys(properties);
+    return Object.fromEntries(keys.map((key) => [key, sample(properties[key])]));
+  }
+  if (type === "array") return [];
+  if (type === "string") return "e2e";
+  if (type === "number" || type === "integer") return 0;
+  if (type === "boolean") return false;
+  return null;
+}
+
 function option(name) {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
@@ -56,6 +87,8 @@ if (!args.includes("--input-format") && !args.some((arg) => arg.startsWith("--in
 }
 
 const resumed = option("--resume");
+const persistent = !args.includes("--no-session-persistence");
+const jsonSchema = parseSchema(option("--json-schema"));
 const sessionId = resumed ?? option("--session-id") ?? randomUUID();
 let model = option("--model") ?? DEFAULT_MODEL;
 const cwd = process.cwd();
@@ -79,6 +112,8 @@ let turns = 0;
 let initSent = false;
 log({
   launch: true,
+  persistent,
+  structured: jsonSchema !== null,
   ppid: process.ppid,
   session: sessionId,
   resumed: resumed !== null,
@@ -206,8 +241,18 @@ function turn(message) {
   const started = Date.now();
   const text = promptText(message);
   const userUuid = save({ type: "user", message: message.message, uuid: message.uuid });
-  log({ turn: turns, session: sessionId, prompt: text.slice(0, 200), userUuid });
+  log({
+    turn: turns,
+    session: sessionId,
+    persistent,
+    structured: jsonSchema !== null,
+    prompt: text.slice(0, 120),
+    promptTail: text.slice(-120),
+    userUuid,
+  });
   sendInit();
+  if (jsonSchema !== null) return structuredTurn(started);
+  if (text.startsWith("CodeBot finish check")) return finishCheckTurn(started);
   const withTool = text.includes("[claude tool]");
   if (withTool) toolStep(`toolu_e2e_${turns}`);
   const words = text
@@ -238,6 +283,39 @@ function turn(message) {
   );
   write(frame({ type: "system", subtype: "session_state_changed", state: "idle", sdk_host_only: true }));
   log({ turnEnded: turns, session: sessionId, withTool });
+}
+
+function finishCheckTurn(started) {
+  answerJson(started, { verdict: "done", missing: null }, false);
+}
+
+function structuredTurn(started) {
+  answerJson(started, sample(jsonSchema), true);
+}
+
+function answerJson(started, answer, structured) {
+  const text = JSON.stringify(answer);
+  streamText(apiMessage([{ type: "text", text }], "end_turn"), text);
+  write(
+    frame({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      duration_ms: Date.now() - started,
+      duration_api_ms: 1,
+      num_turns: 1,
+      result: text,
+      ...(structured ? { structured_output: answer } : {}),
+      stop_reason: "end_turn",
+      total_cost_usd: 0,
+      usage: usage(),
+      modelUsage: {},
+      permission_denials: [],
+      terminal_reason: "completed",
+    }),
+  );
+  write(frame({ type: "system", subtype: "session_state_changed", state: "idle", sdk_host_only: true }));
+  log({ turnEnded: turns, session: sessionId, structured, answer: text.slice(0, 200) });
 }
 
 const INIT_ANSWER = {

@@ -260,7 +260,10 @@ try {
     const shown = reply.text.match(/[A-Za-z']+(?: [A-Za-z']+){2}/u)?.[0];
     assert.ok(shown, `the answer has words: ${reply.text.slice(0, 200)}`);
     const chats = page.getByRole("navigation", { name: "Chat list" });
-    const answerShown = () => page.getByText(shown).first().isVisible();
+    const answerShown = async () => {
+      for (const match of await page.getByText(shown).all()) if (await match.isVisible()) return true;
+      return false;
+    };
     if (!(await answerShown())) await chats.getByText("Dev", { exact: true }).first().click();
     await until("the answer in the window", answerShown, Boolean, 60_000);
     const answer = reply.text;
@@ -286,12 +289,16 @@ try {
     assert.ok(owned >= 1, "the Rust turn engine ran the turn");
     assert.deepEqual(problems, [], "no warnings of the Rust turn route");
     passed = true;
+  } catch (error) {
+    await page.screenshot({ path: join(work, "window.png") }).catch(() => undefined);
+    throw error;
   } finally {
     await session.close();
   }
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.stderr.write(`App log: ${logPath}\n`);
+  if (existsSync(join(work, "window.png"))) process.stderr.write(`Window: ${join(work, "window.png")}\n`);
 } finally {
   stopApp(app);
   await new Promise((done) => setTimeout(done, 2_000));

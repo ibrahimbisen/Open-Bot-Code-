@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isVelmStageManifest } from "../src/renderer/src/features/velm/velm-stage";
-import { clearVelmStage, planVelmStage, stageVelmWeb } from "./stage-velm-web";
+import { buildVelmContentSecurityPolicy } from "../src/main/content-security-policy";
+import { isVelmStageManifest, VELM_PAGE_POLICY } from "../src/renderer/src/features/velm/velm-stage";
+import { clearVelmStage, planVelmStage, stageVelmWeb, withVelmPagePolicy } from "./stage-velm-web";
 
 const roots: string[] = [];
 
@@ -119,6 +120,52 @@ describe("stage-velm-web", () => {
 
     expect(() => stageVelmWeb(source, join(source, "velm"))).toThrow(/overlap/u);
     expect(() => stageVelmWeb(source, dirname(source))).toThrow(/overlap/u);
+  });
+
+  it("gives every staged page the policy that the Electron app sends as a header", () => {
+    const root = tempRoot();
+    const source = velmBuild(root);
+    const velmMeta =
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; connect-src 'self' http: https:; frame-src 'self' blob:\">";
+    write(
+      source,
+      "boards.html",
+      `<!doctype html>\n<html><head><meta charset="utf-8">\n${velmMeta}\n<title>Boards</title></head></html>`,
+    );
+    write(source, "home.html", '<!DOCTYPE html><html><head lang="en"><title>Home</title></head></html>');
+    const target = join(root, "public", "velm");
+
+    const manifest = stageVelmWeb(source, target);
+
+    const meta = `<meta http-equiv="Content-Security-Policy" content="${VELM_PAGE_POLICY}">`;
+    const boards = readFileSync(join(target, "boards.html"), "utf8");
+    expect(boards).toBe(
+      `<!doctype html>\n<html><head><meta charset="utf-8">\n${meta}\n<title>Boards</title></head></html>`,
+    );
+    expect(readFileSync(join(target, "home.html"), "utf8")).toBe(
+      `<!DOCTYPE html><html><head lang="en">\n${meta}<title>Home</title></head></html>`,
+    );
+    expect(readFileSync(join(target, "index.html"), "utf8")).toBe(`${meta}\nserved index.html`);
+    const staged = manifest.files.find((file) => file.path === "boards.html");
+    expect(staged?.sha256).toBe(createHash("sha256").update(boards).digest("hex"));
+    expect(staged?.bytes).toBe(Buffer.byteLength(boards));
+    expect(readFileSync(join(target, "shell.js"), "utf8")).toBe("served shell.js");
+  });
+
+  it("keeps one policy per page, also when a page has two or none before its doctype", () => {
+    const meta = `<meta http-equiv="Content-Security-Policy" content="${VELM_PAGE_POLICY}">`;
+    const twice = `<head><meta content="x" http-equiv='content-security-policy'><META HTTP-EQUIV="Content-Security-Policy" content="y"></head>`;
+    expect(withVelmPagePolicy(twice)).toBe(`<head>${meta}</head>`);
+    expect(withVelmPagePolicy(withVelmPagePolicy(twice))).toBe(`<head>${meta}</head>`);
+    expect(withVelmPagePolicy("<!doctype html><p>hi</p>")).toBe(`<!doctype html>\n${meta}<p>hi</p>`);
+  });
+
+  it("uses the Electron header policy of Velm pages, without frame-ancestors, which a meta tag cannot carry", () => {
+    const header = buildVelmContentSecurityPolicy().split("; ");
+    expect(header).toContain("frame-ancestors 'self'");
+    expect(VELM_PAGE_POLICY.split("; ")).toEqual(
+      header.filter((directive) => !directive.startsWith("frame-ancestors")),
+    );
   });
 
   it("removes only its own stage", () => {

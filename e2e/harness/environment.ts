@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { FlagProfile } from "./flags";
 import { NODE_BIN, REPO } from "./paths";
 
@@ -70,6 +70,7 @@ async function writeNodeLauncher(
 ): Promise<string> {
   if (process.platform === "win32") {
     const launcher = join(folders.bin, `${name}.cmd`);
+    await mkdir(dirname(launcher), { recursive: true });
     const sets = Object.entries(env)
       .map(([key, value]) => `@set "${key}=${value}"\r\n`)
       .join("");
@@ -77,6 +78,7 @@ async function writeNodeLauncher(
     return launcher;
   }
   const launcher = join(folders.bin, name);
+  await mkdir(dirname(launcher), { recursive: true });
   const exports = Object.entries(env)
     .map(([key, value]) => `export ${key}=${JSON.stringify(value)}\n`)
     .join("");
@@ -95,7 +97,7 @@ export async function writeProviderFakes(
       CODEBOT_E2E_ACP_LOG: logs.acp,
       CODEBOT_E2E_ACP_LABEL: "kimi",
     }),
-    customAcp: await writeNodeLauncher(folders, "e2e-acp-agent", FAKE_ACP_SCRIPT, {
+    customAcp: await writeNodeLauncher(folders, join("custom-agent", "kimi"), FAKE_ACP_SCRIPT, {
       CODEBOT_E2E_ACP_LOG: logs.acp,
       CODEBOT_E2E_ACP_LABEL: "custom",
     }),
@@ -152,7 +154,6 @@ export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
   const chrome = chromeRoot();
   if (chrome) env.CODEBOT_CHROME_ROOT = chrome;
   env.CODEBOT_CHROME_DOWNLOAD = "0";
-  // The agents' browser is the test Chrome under CODEBOT_CHROME_ROOT, never a browser installed on this computer.
   env.CODEBOT_BROWSER_SYSTEM = "0";
   env.RUST_BACKTRACE = "1";
   for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]) {

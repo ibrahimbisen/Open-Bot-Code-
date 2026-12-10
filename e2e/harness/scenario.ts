@@ -1,10 +1,9 @@
-import type { Page } from "playwright-core";
 import type { EgressProxy } from "../mocks/egress-proxy";
 import type { TelegramMock } from "../mocks/telegram";
 import type { WebMock } from "../mocks/web";
-import type { RunningApp } from "./electron-app";
 import type { ProviderFakes } from "./environment";
 import type { FlagProfile } from "./flags";
+import type { ProcessInfo } from "./processes";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type Evidence = { [key: string]: Json };
@@ -28,9 +27,21 @@ export interface ScenarioResult {
   evidence?: Evidence;
 }
 
+export interface PageLike {
+  evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
+}
+
+export interface AppHandle {
+  readonly pid: number;
+  readonly pageErrors: string[];
+  readonly options: { readonly profileDir: string };
+  tree(): ProcessInfo[];
+  evaluateMain(expression: string): Promise<unknown>;
+}
+
 export interface ScenarioContext {
-  app: RunningApp;
-  page: Page;
+  app: AppHandle;
+  page: PageLike;
   profile: FlagProfile;
   env: NodeJS.ProcessEnv;
   mocks: { web: WebMock; telegram: TelegramMock; egress: EgressProxy };

@@ -9,7 +9,7 @@ import { startWebMock } from "../mocks/web";
 import { SCENARIOS } from "../scenarios/index";
 import { startRenderer } from "./app-build";
 import { call, conversation, replies } from "./codebot";
-import { type QuitResult, RunningApp } from "./electron-app";
+import { addIpcCounts, emptyIpcCounts, type IpcCounts, type QuitResult, RunningApp } from "./electron-app";
 import { appEnvironment, makeFolders, writeChildLauncher, writeCodexLauncher, writeProviderFakes } from "./environment";
 import { type FlagProfile, folderName, profileByName } from "./flags";
 import { freePort } from "./ports";
@@ -269,6 +269,15 @@ const env = appEnvironment({
 });
 const seen = new Set<string>();
 const state = new Map<string, string>();
+const ipcByScenario = new Map<string, IpcCounts>();
+
+async function recordIpc(running: RunningApp, bucket: string): Promise<void> {
+  const counts = await running.drainIpc();
+  if (!counts) return;
+  const total = ipcByScenario.get(bucket) ?? emptyIpcCounts();
+  addIpcCounts(total, counts);
+  ipcByScenario.set(bucket, total);
+}
 const live: { app: RunningApp | null; sampler: NodeJS.Timeout | null } = { app: null, sampler: null };
 
 function sample(): void {
@@ -353,6 +362,7 @@ async function runScenario(scenario: Scenario, running: RunningApp, logPath: str
   const offset = logSize(logPath);
   const scenarioStarted = Date.now();
   log(`scenario ${scenario.id} ...`);
+  await recordIpc(running, `between:${scenario.phase}`);
   const entry: ScenarioResult = { id: scenario.id, phase: scenario.phase, status: "pass", ms: 0, outcome: {} };
   try {
     const returned = await withTimeout(scenario.run(context(running)), SCENARIO_TIMEOUT_MS, scenario.id);
@@ -367,6 +377,7 @@ async function runScenario(scenario: Scenario, running: RunningApp, logPath: str
     entry.detail = errorText(error).slice(0, 1_500);
   }
   entry.ms = Date.now() - scenarioStarted;
+  await recordIpc(running, scenario.id);
   const errors = errorLinesSince(logPath, offset);
   if (errors.length > 0) entry.evidence = { ...entry.evidence, appErrors: errors.slice(0, 12) };
   result.scenarios.push(entry);
@@ -481,6 +492,16 @@ async function crashApp(running: RunningApp): Promise<void> {
   live.app = null;
 }
 
+const LAZY_SIDECARS: Record<string, string[]> = {
+  "codebot-browser-host": ["browser", "tools"],
+  "codebot-db-host": ["tools"],
+};
+
+function startedByWantedScenario(name: string): boolean {
+  const starters = LAZY_SIDECARS[name];
+  return only === null || starters === undefined || starters.some((id) => only.has(id));
+}
+
 let finished = false;
 
 async function finish(): Promise<void> {
@@ -489,7 +510,7 @@ async function finish(): Promise<void> {
   if (live.sampler) clearInterval(live.sampler);
   if (live.app) await live.app.kill().catch(() => undefined);
   result.sidecarsSeen = [...seen].sort();
-  result.sidecarsMissing = profile.sidecars.filter((name) => !seen.has(name));
+  result.sidecarsMissing = profile.sidecars.filter((name) => !seen.has(name) && startedByWantedScenario(name));
   const unexpected = profile.name === "off" ? result.sidecarsSeen : [];
   const trouble = rustTroubleLines();
   const troubleCount = [...trouble.values()].reduce((sum, count) => sum + count, 0);
@@ -545,6 +566,7 @@ async function finish(): Promise<void> {
     },
     ...(problems.length > 0 ? { detail: problems.join(" ") } : {}),
   });
+  writeFileSync(join(outDir, "ipc.json"), `${JSON.stringify(Object.fromEntries(ipcByScenario), null, 2)}\n`);
   result.egressBlocked = egress.blockedHosts();
   result.codexEvents = codexEvents(codexLog);
   result.ms = Date.now() - started;

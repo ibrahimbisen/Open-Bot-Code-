@@ -16,14 +16,19 @@ const { values } = parseArgs({
     keep: { type: "boolean", default: false },
     "session-timeout-min": { type: "string", default: "25" },
     shell: { type: "boolean", default: false },
+    tauri: { type: "boolean", default: false },
+    "tauri-mode": { type: "string" },
+    "tauri-scenarios": { type: "string" },
   },
 });
 
 const say = (message: string) => process.stdout.write(`[e2e] ${message}\n`);
 const runDir = values["run-dir"];
 const profiles = splitProfileList(values.profiles ?? "");
-if (!runDir || (profiles.length === 0 && !values.shell))
-  throw new Error("Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell]");
+if (!runDir || (profiles.length === 0 && !values.shell && !values.tauri))
+  throw new Error(
+    "Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell] [--tauri [--tauri-mode m] [--tauri-scenarios a,b]]",
+  );
 
 if (values.prepare) {
   const plan: RunPlan = JSON.parse(readFileSync(planPath(runDir), "utf8"));
@@ -55,5 +60,13 @@ if (values.shell) {
   if (values.keep) args.push("--keep");
   const check = spawnSync(NODE_BIN, args, { cwd: REPO, stdio: "inherit", timeout: 4 * 60_000 });
   if (check.status !== 0) say(`shell check ended with ${check.status ?? check.signal}`);
+}
+if (values.tauri) {
+  const args = [TSX_CLI, join(REPO, "e2e", "harness", "tauri-session.ts"), "--run-dir", runDir];
+  if (values["tauri-mode"]) args.push("--mode", values["tauri-mode"]);
+  if (values["tauri-scenarios"]) args.push("--only", values["tauri-scenarios"]);
+  if (values.keep) args.push("--keep");
+  const tauri = spawnSync(NODE_BIN, args, { cwd: REPO, stdio: "inherit", timeout: 20 * 60_000 });
+  if (tauri.status !== 0) say(`Tauri scenarios ended with ${tauri.status ?? tauri.signal}`);
 }
 process.exit(0);
