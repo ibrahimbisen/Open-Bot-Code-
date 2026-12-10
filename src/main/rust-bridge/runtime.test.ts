@@ -1,6 +1,6 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for the sidecar client.
 import { describe, expect, it } from "vitest";
-import { createRustRuntime, RustRuntime, rustRuntimeEnabled } from "./runtime";
+import { createRustRuntime, RustRuntime, rustRuntimeEnabled, rustRuntimeParts, TOOL_CALL_TIMEOUT_MS } from "./runtime";
 
 function fake(reply: unknown = null) {
   const calls: { method: string; params: unknown }[] = [];
@@ -437,5 +437,49 @@ describe("RustRuntime host ports", () => {
       "runtime:drain.fireTimer",
     ]);
     expect(calls[1]?.params).toEqual({ turnId: "t", markEnded: true });
+  });
+
+  it("names the thread contract and tool router methods, and gives a tool call its own time limit", async () => {
+    const requests: { method: string; params: unknown; options?: unknown }[] = [];
+    const rpc = {
+      async request(method: string, params?: unknown, options?: unknown) {
+        requests.push(options === undefined ? { method, params } : { method, params, options });
+        return null;
+      },
+    };
+    const runtime = new RustRuntime(rpc as never);
+    const config = { userDataPath: "/u", sharedRoot: "/s", platform: "darwin" as const };
+    await runtime.threads.init(config);
+    await runtime.threads.call("ensureThread", { agentId: "a", client: { $client: "c1" } });
+    await runtime.threads.stats();
+    const input = {
+      id: "t1",
+      call: { threadId: "th", turnId: "u", callId: "c", namespace: "codebot", tool: "list_tables" },
+      agentId: "a",
+      gate: { features: { routines: true }, browser: false },
+      sidebar: true,
+      tables: false,
+    };
+    await runtime.tools.list();
+    await runtime.tools.call(input);
+    await runtime.tools.cancel("t1");
+    await runtime.tools.stats();
+    expect(requests).toEqual([
+      { method: "runtime:threads.init", params: config },
+      { method: "runtime:threads.ensureThread", params: { agentId: "a", client: { $client: "c1" } } },
+      { method: "runtime:threads.stats", params: {} },
+      { method: "runtime:tools.list", params: {} },
+      { method: "runtime:tools.call", params: input, options: { timeoutMs: TOOL_CALL_TIMEOUT_MS } },
+      { method: "runtime:tools.cancel", params: { id: "t1" } },
+      { method: "runtime:tools.stats", params: {} },
+    ]);
+  });
+});
+
+describe("the tools part", () => {
+  it("is a part of its own, off by default", () => {
+    expect(rustRuntimeParts({ CODEBOT_RUST_RUNTIME: "1,turns" }).has("tools")).toBe(false);
+    expect([...rustRuntimeParts({ CODEBOT_RUST_RUNTIME: "1, Tools" })]).toEqual(["tools"]);
+    expect(rustRuntimeEnabled({ CODEBOT_RUST_RUNTIME: "tools" })).toBe(true);
   });
 });

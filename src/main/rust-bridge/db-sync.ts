@@ -260,8 +260,14 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
   const stopFor = (why: string) => {
     gone ??= why;
     port.postMessage({ stop: true });
+    // A worker that never ran (it waits for a debugger) is ended here; one that runs ends on the stop message.
+    if (why === WORKER_NOT_STARTED) void worker.terminate();
     onGone();
   };
+  // Without an "error" listener an exception in the worker would be thrown in this (the main) thread.
+  worker.on("error", (error) => {
+    gone ??= `The database helper stopped (its worker thread failed: ${error instanceof Error ? error.message : String(error)}).`;
+  });
   worker.once("exit", () => {
     gone ??= "The database helper stopped (its worker thread ended).";
   });

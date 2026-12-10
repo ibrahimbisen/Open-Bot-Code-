@@ -3,7 +3,7 @@ import type { RustBridgeClient } from "./client";
 
 const TRUE_VALUES = new Set(["1", "true", "on", "yes"]);
 
-export const RUNTIME_PARTS = ["turns", "channels", "data"] as const;
+export const RUNTIME_PARTS = ["turns", "channels", "data", "tools"] as const;
 export type RuntimePart = (typeof RUNTIME_PARTS)[number];
 
 function runtimeParts(env: Readonly<Record<string, string | undefined>>): Set<string> {
@@ -120,6 +120,41 @@ export interface TaskToolResponse {
 export interface ToolGate {
   readonly features: Readonly<Record<string, boolean>>;
   readonly browser: boolean;
+}
+
+export const TOOL_CALL_TIMEOUT_MS = 300_000;
+
+export interface ToolCallInput {
+  id: string;
+  call: Record<string, unknown>;
+  agentId: string | null;
+  gate: ToolGate;
+  sidebar: boolean;
+  tables: boolean;
+}
+
+export interface RememberedToolFailure {
+  threadId: string;
+  tool: string;
+  answer: { success: boolean; contentItems: { type: string; text?: string }[] };
+}
+
+export type ToolCallReply = (
+  | { outcome: "answer"; answer: RememberedToolFailure["answer"] }
+  | { outcome: "notHandled" }
+  | { outcome: "error"; message: string }
+  | { outcome: "cancelled" }
+) & { remembered: RememberedToolFailure[]; hostCalls: number };
+
+export interface ToolStats {
+  calls: number;
+  answered: number;
+  notHandled: number;
+  errors: number;
+  cancelled: number;
+  portFailures: number;
+  hostCalls: number;
+  running: number;
 }
 
 export type ConnectionEvent = "lost" | "restarted";
@@ -502,8 +537,14 @@ export class RustRuntime {
     if (this.#dataInit !== null) await this.data.init(this.#dataInit);
   }
 
-  async #call<Result>(method: string, params: Record<string, unknown> = {}): Promise<Result> {
-    return await this.#rpc.request<Result>(`runtime:${method}`, params);
+  async #call<Result>(
+    method: string,
+    params: Record<string, unknown> = {},
+    options?: { timeoutMs?: number },
+  ): Promise<Result> {
+    return options
+      ? await this.#rpc.request<Result>(`runtime:${method}`, params, options)
+      : await this.#rpc.request<Result>(`runtime:${method}`, params);
   }
 
   readonly turns = {
@@ -626,6 +667,14 @@ export class RustRuntime {
   readonly drain = {
     call: <Result = unknown>(method: DrainMethod, params: Record<string, unknown>): Promise<EngineReply<Result>> =>
       this.#call(`drain.${method}`, params),
+  };
+
+  readonly tools = {
+    list: (): Promise<{ tools: string[] }> => this.#call("tools.list"),
+    call: (input: ToolCallInput): Promise<ToolCallReply> =>
+      this.#call("tools.call", { ...input }, { timeoutMs: TOOL_CALL_TIMEOUT_MS }),
+    cancel: (id: string): Promise<boolean> => this.#call("tools.cancel", { id }),
+    stats: (): Promise<ToolStats> => this.#call("tools.stats"),
   };
 
   readonly plan = {
