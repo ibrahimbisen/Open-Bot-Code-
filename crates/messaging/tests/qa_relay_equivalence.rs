@@ -120,8 +120,11 @@ async fn script(adapter: &TelegramAdapter, file: &Path) {
         .unwrap();
 }
 
+/// The fields of a multipart body, and its file part (file name and bytes).
+type MultipartFields = (Map<String, Value>, Option<(String, Vec<u8>)>);
+
 /// A multipart body as `name -> value`, plus the file part's file name and bytes.
-fn multipart_fields(body: &[u8], content_type: &str) -> (Map<String, Value>, Option<(String, Vec<u8>)>) {
+fn multipart_fields(body: &[u8], content_type: &str) -> MultipartFields {
     let boundary = content_type.split("boundary=").nth(1).unwrap().to_string();
     let text = String::from_utf8_lossy(body).into_owned();
     let mut fields = Map::new();
