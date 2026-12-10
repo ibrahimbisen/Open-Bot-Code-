@@ -184,6 +184,73 @@ fn channel_thread(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortR
     Ok(Value::Bool(deps::channel_for_thread(host, &thread_id).map_err(failed)?))
 }
 
+/// `this.channels.mayDrain(agentId)`: no channel assignment of the agent holds a turn.
+fn channels_may_drain(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let agent_id = text_arg(request, 0).unwrap_or_default();
+    Ok(Value::Bool(crate::channels::may_drain(host, &agent_id).map_err(failed)?))
+}
+
+/// `this.channels.store.assignmentForDelivery(deliveryId)`.
+fn channel_assignment_for_delivery(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let delivery_id = text_arg(request, 0).unwrap_or_default();
+    Ok(deps::channel_assignment_for_delivery(host, &delivery_id).map_err(failed)?.unwrap_or(Value::Null))
+}
+
+/// `this.channels.store.context(channelId, agentId)`: the agent's thread of the channel (made the first time).
+fn channel_context(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let channel_id = text_arg(request, 0).unwrap_or_default();
+    let agent_id = text_arg(request, 1).unwrap_or_default();
+    Ok(crate::channels::store::store(host).context(&channel_id, &agent_id).map_err(failed)?.to_json())
+}
+
+/// `this.messaging.threadForDelivery(deliveryId)`: the thread of the delivery's messaging link.
+fn messaging_thread_for_delivery(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let delivery_id = text_arg(request, 0).unwrap_or_default();
+    Ok(json!(deps::lane_thread_for_delivery(host, &delivery_id).map_err(failed)?))
+}
+
+/// `this.messaging.ownsDelivery(deliveryId)`: the delivery came from a messaging app.
+fn messaging_owns_delivery(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let delivery_id = text_arg(request, 0).unwrap_or_default();
+    Ok(Value::Bool(deps::lane_owns_delivery(host, &delivery_id).map_err(failed)?))
+}
+
+/// `[...this.channels.store.executionThreads(), ...this.messaging.store.executionThreads()]`.
+fn execution_threads(host: &Arc<AgentHost>, _request: &mut PortRequest<'_>) -> PortResult {
+    let mut threads: Vec<Value> = crate::channels::store::store(host)
+        .execution_threads()
+        .map_err(failed)?
+        .into_iter()
+        .map(|thread| json!({ "id": thread.agent_id, "threadId": thread.thread_id, "channelId": thread.channel_id }))
+        .collect();
+    threads.extend(deps::lane_execution_threads(host).map_err(failed)?);
+    Ok(Value::Array(threads))
+}
+
+/// `#deliveryThreadId(deliveryId)`: the channel thread of the delivery's assignment, else its task thread, else its
+/// messaging lane.
+fn delivery_thread_id(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let delivery_id = text_arg(request, 0).unwrap_or_default();
+    if let Some(assignment) = deps::channel_assignment_for_delivery(host, &delivery_id).map_err(failed)? {
+        let channel_id = assignment["channelId"].as_str().unwrap_or_default();
+        let agent_id = assignment["agentId"].as_str().unwrap_or_default();
+        let context = crate::channels::store::store(host).context(channel_id, agent_id).map_err(failed)?;
+        return Ok(json!(context.thread_id));
+    }
+    if let Some(thread_id) = tasks::thread_for_delivery(host, &delivery_id).map_err(failed)? {
+        return Ok(json!(thread_id));
+    }
+    Ok(json!(deps::lane_thread_for_delivery(host, &delivery_id).map_err(failed)?))
+}
+
+/// `this.messaging.deliverySettled(deliveryId, status)` (no lanes yet: nothing to settle).
+fn delivery_settled(host: &Arc<AgentHost>, request: &mut PortRequest<'_>) -> PortResult {
+    let delivery_id = text_arg(request, 0).unwrap_or_default();
+    let status = text_arg(request, 1).unwrap_or_default();
+    deps::lane_delivery_settled(host, &delivery_id, &status).map_err(failed)?;
+    Ok(Value::Null)
+}
+
 /// The answers of AGENT-TASKS for one engine scope: "turns", "drain", "boot" or "threads".
 pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
     match scope {
@@ -207,11 +274,20 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
             answer(host, scope, "tasks.isRoutineThread", is_routine_task);
             answer(host, scope, "tasks.taskReport", task_report);
             requeue_channel_delivery(host, scope);
+            answer(host, scope, "channels.mayDrain", channels_may_drain);
+            answer(host, scope, "channels.store.assignmentForDelivery", channel_assignment_for_delivery);
+            answer(host, scope, "channels.store.context", channel_context);
+            answer(host, scope, "messaging.inMessagingLane", in_messaging_lane);
+            answer(host, scope, "messaging.threadForDelivery", messaging_thread_for_delivery);
+            answer(host, scope, "messaging.ownsDelivery", messaging_owns_delivery);
         }
         "boot" => {
             answer(host, scope, "hooks.taskThreads", task_threads);
             answer(host, scope, "hooks.isRoutineThread", is_routine_thread_id);
             answer(host, scope, "hooks.taskOpen", task_open);
+            answer(host, scope, "hooks.executionThreads", execution_threads);
+            answer(host, scope, "hooks.deliveryThreadId", delivery_thread_id);
+            answer(host, scope, "hooks.deliverySettled", delivery_settled);
         }
         "threads" => {
             answer(host, scope, "options.routineThread", is_routine_thread_id);
@@ -223,8 +299,9 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
     }
 }
 
-/// The parts of AGENT-TASKS in `#emit` and the direct hooks of the turn route. The TS order of the stages is
-/// `channels.event`, `messaging.event`, `tasks.event`.
+/// The parts of AGENT-TASKS in `#emit`, the direct hooks of the turn route and the mailbox hooks (`taskOpen`,
+/// `channelAssignment`, `threadRequestsChanged`). The TS order of the stages is `channels.event`, `messaging.event`,
+/// `tasks.event`.
 pub fn install(host: &Arc<AgentHost>) {
     host.intercept_events(tasks::event);
     host.turns().set_task_for_thread(Arc::new(|host, thread_id| match tasks::task_for_thread(host, thread_id) {
@@ -232,6 +309,34 @@ pub fn install(host: &Arc<AgentHost>) {
         Err(error) => {
             tracing::warn!(thread_id, error = %error.message, "Could not read the task of a thread.");
             None
+        }
+    }));
+    // `taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null`.
+    let weak = Arc::downgrade(host);
+    host.mailbox().set_task_open(Arc::new(move |task_id| {
+        weak.upgrade().is_some_and(|host| match tasks::thread_id(&host, task_id) {
+            Ok(thread_id) => thread_id.is_some(),
+            Err(error) => {
+                tracing::warn!(task_id, error = %error.message, "Could not read the thread of a task.");
+                false
+            }
+        })
+    }));
+    // `channelAssignment: (deliveryId) => this.channels.store.assignmentForDelivery(deliveryId)`, asked `!== null`.
+    let weak = Arc::downgrade(host);
+    host.mailbox().queue_state().set_channel_assignment(Arc::new(move |delivery_id| {
+        weak.upgrade().is_some_and(|host| match deps::channel_assignment_for_delivery(&host, delivery_id) {
+            Ok(assignment) => assignment.is_some(),
+            Err(error) => {
+                tracing::warn!(delivery_id, error = %error.message, "Could not read the channel assignment.");
+                false
+            }
+        })
+    }));
+    // `threadRequestsChanged: (agentId) => this.#tasks.changed(agentId)`.
+    host.mailbox().sync_state().set_thread_requests_changed(Arc::new(|host, agent_id| {
+        if let Err(error) = tasks::changed(host, agent_id) {
+            tracing::warn!(agent_id, error = %error.message, "Could not publish the tasks of an agent.");
         }
     }));
 }

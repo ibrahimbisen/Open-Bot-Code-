@@ -3,14 +3,136 @@
 //!
 //! Owner: AGENT-TASKS. Each channel is added to [`METHODS`] when its handler is registered here (the Tauri shell passes
 //! only these names to the core).
+//!
+//! Parts:
+//! - [`contract`]: the channel shapes of the contracts (`decodeChannel`, `isChannelTask`, ...).
+//! - [`store`]: `ChannelStore` (reads, contexts, summaries, member reads, delete).
+//! - [`writes`]: the change writes of the store (`commit`, `update`, `captureMessage`, `deleteMessage`, `deleteHistory`).
+//! - [`service`]: the read side of `ChannelService` (`page` with the seen dependencies and the task waits).
+//! - [`renderer`]: the renderer channels (`agent:channels:read`).
+//!
+//! The read-only seams of `ChannelService` that other parts call are here: [`owns_waiting_work`], [`queue_hold`],
+//! [`has_active_work`], [`may_drain`]. Until the dispatch of the channels is ported nothing makes channel tasks,
+//! so in an app without stored channels they answer as the TS service does with no channel.
+use crate::error::AgentResult;
 use crate::host::AgentHost;
 use codebot_bridge::server::Registry;
+use serde_json::{Value, json};
 use std::sync::Arc;
 
-pub const METHODS: &[&str] = &[];
+pub mod contract;
+pub mod renderer;
+pub mod service;
+pub mod store;
+pub mod writes;
 
-pub fn register(_registry: &mut Registry, _host: &Arc<AgentHost>) {}
+pub use store::{ACTIVE_ASSIGNMENT_STATES, ChannelStore, active_assignment};
 
-/// The state of the channel part of one host (the private fields of `ChannelService`).
+pub const METHODS: &[&str] = renderer::METHODS;
+
+pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    install_folder_hook(host);
+    renderer::register(registry, host);
+}
+
+/// `memberFoldersChanged` of `AgentService`: the threads of the agents whose channel folders changed unload. TS calls
+/// it inside the store write; here it runs as a task right after, because the store write may run while the
+/// conversation runtime is locked.
+fn install_folder_hook(host: &Arc<AgentHost>) {
+    let weak = Arc::downgrade(host);
+    host.channels().writes.set_folders_changed(Arc::new(move |agent_ids: &[String]| {
+        let Some(host) = weak.upgrade() else { return };
+        let agent_ids = agent_ids.to_vec();
+        host.spawn(move |host| async move {
+            for agent_id in &agent_ids {
+                crate::memories::unload_agent_threads(&host, agent_id);
+            }
+        });
+    }));
+}
+
+/// The state of the channel part of one host (the private fields of `ChannelService` and of its store).
 #[derive(Default)]
-pub struct Channels {}
+pub struct Channels {
+    /// `#completedMessageChanges` and `memberFoldersChanged` of the store.
+    pub writes: writes::WriteState,
+}
+
+/// `ownsWaitingWork(agentId)`: a queued channel task, not yet assigned, waits for this agent (its owner, or the lead
+/// of the channel when it has no owner) in a channel that is not archived.
+pub fn owns_waiting_work(host: &AgentHost, agent_id: &str) -> AgentResult<bool> {
+    Ok(!waiting_work(host, agent_id)?.is_empty())
+}
+
+/// `#waitingWork(agentId)`: per channel, the first queued task that waits for the agent.
+fn waiting_work(host: &AgentHost, agent_id: &str) -> AgentResult<Vec<Value>> {
+    let channels = store::store(host);
+    let archived = channels.archived_ids()?;
+    let mut work = Vec::new();
+    for channel_id in channels.ids()? {
+        if archived.contains(&channel_id) {
+            continue;
+        }
+        let assigned: Vec<String> = channels
+            .assignments(&channel_id)?
+            .iter()
+            .filter(|assignment| active_assignment(assignment))
+            .filter_map(|assignment| assignment["taskId"].as_str().map(str::to_string))
+            .collect();
+        let leads = channels.channel(&channel_id)?["leadAgentId"].as_str() == Some(agent_id);
+        let task = channels.tasks(&channel_id)?.into_iter().find(|task| {
+            let queued = task["state"] == "queued" && !assigned.iter().any(|id| task["id"].as_str() == Some(id.as_str()));
+            let owner = task["ownerAgentId"].as_str();
+            queued && (owner == Some(agent_id) || (owner.is_none() && leads))
+        });
+        work.extend(task);
+    }
+    Ok(work)
+}
+
+/// `queueHold(agentId)`: `{ reason: "channel-task", channelId, channelName, agentId }` while a channel assignment of
+/// the agent holds a turn, else null.
+pub fn queue_hold(host: &AgentHost, agent_id: &str) -> AgentResult<Value> {
+    let work = store::store(host).agent_work(agent_id, ACTIVE_ASSIGNMENT_STATES)?;
+    let Some((assignment, channel)) = work.into_iter().next() else { return Ok(Value::Null) };
+    let title = channel["title"].as_str().map(codebot_runtime::js_text::js_trim).unwrap_or_default();
+    let name = if title.is_empty() { channel["name"].as_str().unwrap_or_default() } else { title };
+    Ok(json!({
+        "reason": "channel-task",
+        "channelId": channel["id"],
+        "channelName": name,
+        "agentId": assignment["agentId"],
+    }))
+}
+
+/// `hasActiveWork()`: an assignment holds a turn, or a channel task is queued or running.
+pub fn has_active_work(host: &AgentHost) -> AgentResult<bool> {
+    let channels = store::store(host);
+    if channels.has_assignment_in_state(ACTIVE_ASSIGNMENT_STATES)? {
+        return Ok(true);
+    }
+    for channel_id in channels.ids()? {
+        if channels.tasks(&channel_id)?.iter().any(|task| task["state"] == "queued" || task["state"] == "running") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `mayDrain(agentId)`: no channel assignment of the agent holds a turn.
+pub fn may_drain(host: &AgentHost, agent_id: &str) -> AgentResult<bool> {
+    Ok(!store::store(host).has_agent_assignment_in_state(agent_id, ACTIVE_ASSIGNMENT_STATES)?)
+}
+
+/// `noteModelSwitch(agentId, text, itemType)`: a system note in each channel task that waits for the agent. Not yet:
+/// it writes a channel change (the change writes of the store are not ported). Until then it only logs when a task
+/// waits.
+pub fn note_model_switch(host: &AgentHost, agent_id: &str, _text: &str, item_type: &str) {
+    match waiting_work(host, agent_id) {
+        Ok(work) if !work.is_empty() => {
+            tracing::warn!(agent_id, item_type, "channel model-switch note not written: channel writes are not ported yet");
+        }
+        Ok(_) => {}
+        Err(error) => tracing::warn!(error = %error.message, "channel model-switch note failed"),
+    }
+}

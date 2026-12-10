@@ -266,9 +266,9 @@ pub async fn compact_task_context(_host: &Arc<AgentHost>, _agent_id: &str, _task
     Err(not_ready())
 }
 
-/// `#channels.assignmentForDelivery(deliveryId)` (the channel part of AGENT-TASKS, not yet in the tree).
-pub fn channel_assignment_for_delivery(_host: &Arc<AgentHost>, _delivery_id: &str) -> AgentResult<Option<Value>> {
-    Ok(None)
+/// `this.channels.store.assignmentForDelivery(deliveryId)`.
+pub fn channel_assignment_for_delivery(host: &Arc<AgentHost>, delivery_id: &str) -> AgentResult<Option<Value>> {
+    crate::channels::store::store(host).assignment_for_delivery(delivery_id)
 }
 
 /// `#messagePins.messagesDeleted(agentId)`.
@@ -276,19 +276,70 @@ pub fn pins_messages_deleted(host: &Arc<AgentHost>, agent_id: &str) {
     crate::pins::messages_deleted(host, agent_id);
 }
 
-/// `this.messaging.inMessagingLane(agentId, threadId)` (the lanes part of AGENT-TASKS, not yet in the tree).
+/// One statement of the messaging catalogue (`db:messaging.q`, the SQL of `MessagingStore`): the first row (null when
+/// none) or all rows.
+fn messaging_query(host: &Arc<AgentHost>, op: &str, args: Vec<Value>) -> AgentResult<Value> {
+    let input = serde_json::json!({ "op": op, "args": args });
+    host.store()?.database().with(|db| codebot_db::messaging::call(db, "q", &input))
+}
+
+/// `messaging.store.linkForThread(threadId)`: the link row of the thread.
+fn link_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<Option<Value>> {
+    let row = messaging_query(host, "linkForThread", vec![Value::from(thread_id)])?;
+    Ok((!row.is_null()).then_some(row))
+}
+
+/// The link of a delivery's messaging origin (`mailbox.messagingOrigin(deliveryId).linkId`).
+fn origin_link_id(host: &Arc<AgentHost>, delivery_id: &str) -> Option<String> {
+    let origin = host.mailbox().with(|store| store.messaging_origin(delivery_id))?;
+    origin.get("linkId").and_then(Value::as_str).map(str::to_string)
+}
+
+/// `this.messaging.inMessagingLane(agentId, threadId)`: false until the lanes install the mailbox probe
+/// (`mailbox.useMessagingLane`, `agent-service.ts` "restore channel links": not the agent's own chat link and a
+/// provider with `concurrentTurns`). The mailbox's default probe says true for every link, so reading the link here
+/// alone would put every linked thread in a lane.
 pub fn in_messaging_lane(_host: &Arc<AgentHost>, _agent_id: &str, _thread_id: &str) -> AgentResult<bool> {
     Ok(false)
 }
 
-/// `this.messaging.store.linkForThread(threadId) !== null` (the lanes part, not yet in the tree).
-pub fn lane_link_for_thread(_host: &Arc<AgentHost>, _thread_id: &str) -> AgentResult<bool> {
-    Ok(false)
+/// `this.messaging.threadForDelivery(deliveryId)`: the thread of the delivery's messaging link.
+pub fn lane_thread_for_delivery(host: &Arc<AgentHost>, delivery_id: &str) -> AgentResult<Option<String>> {
+    let Some(link_id) = origin_link_id(host, delivery_id) else { return Ok(None) };
+    let row = messaging_query(host, "link", vec![Value::from(link_id)])?;
+    Ok(row.get("thread_id").and_then(Value::as_str).map(str::to_string))
 }
 
-/// `this.channels.store.channelForThread(threadId) !== null` (the channel part, not yet in the tree).
-pub fn channel_for_thread(_host: &Arc<AgentHost>, _thread_id: &str) -> AgentResult<bool> {
-    Ok(false)
+/// `this.messaging.ownsDelivery(deliveryId)`: the delivery came from a messaging app.
+pub fn lane_owns_delivery(host: &Arc<AgentHost>, delivery_id: &str) -> AgentResult<bool> {
+    Ok(host.mailbox().with(|store| store.messaging_origin(delivery_id)).is_some())
+}
+
+/// `this.messaging.store.executionThreads()`: `{ id: agentId, threadId }` of each messaging link.
+pub fn lane_execution_threads(host: &Arc<AgentHost>) -> AgentResult<Vec<Value>> {
+    let rows = messaging_query(host, "executionThreads", Vec::new())?;
+    Ok(rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| serde_json::json!({ "id": row["agent_id"], "threadId": row["thread_id"] }))
+        .collect())
+}
+
+/// `this.messaging.deliverySettled(deliveryId, status)`: not yet (the lanes' turn state and their posts to the
+/// messaging app are not ported); nothing is settled.
+pub fn lane_delivery_settled(_host: &Arc<AgentHost>, _delivery_id: &str, _status: &str) -> AgentResult<()> {
+    Ok(())
+}
+
+/// `this.messaging.store.linkForThread(threadId) !== null`.
+pub fn lane_link_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<bool> {
+    Ok(link_for_thread(host, thread_id)?.is_some())
+}
+
+/// `this.channels.store.channelForThread(threadId) !== null`.
+pub fn channel_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<bool> {
+    Ok(crate::channels::store::store(host).channel_for_thread(thread_id)?.is_some())
 }
 
 /// `this.channels.keepForRetry(deliveryId)` (the channel part, not yet in the tree).
