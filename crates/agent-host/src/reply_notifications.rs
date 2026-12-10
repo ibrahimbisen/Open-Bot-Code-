@@ -167,6 +167,11 @@ fn relevant(event: &Value) -> bool {
 /// `forwardAgentEvent`'s `notifyAgentEvent`).
 pub fn install(host: &Arc<AgentHost>, ports: Ports) -> Arc<Pipeline> {
     let pipeline = Pipeline::new(ports);
+    let closing = Arc::clone(&pipeline);
+    host.set_chat_closer(Arc::new(move |server_id, chat| match chat {
+        crate::host::NotificationChat::Agent(id) => closing.close_chat(server_id, Some(id), None),
+        crate::host::NotificationChat::Channel(id) => closing.close_chat(server_id, None, Some(id)),
+    }));
     let local = Arc::clone(&pipeline);
     host.observe_events_after(move |host, event| {
         if !relevant(event) {

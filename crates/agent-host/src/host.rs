@@ -47,6 +47,9 @@ pub enum NotificationChat {
 /// `closeChatNotifications(serverId, chat)` of the notification feature (SHELL-FEAT).
 pub type CloseChatNotifications = Box<dyn Fn(&str, &NotificationChat) + Send + Sync>;
 
+/// The installed `closeChatNotifications` of the notification pipeline.
+pub type ChatCloser = Arc<dyn Fn(&str, &NotificationChat) + Send + Sync>;
+
 /// `teamStore.configured ? teamStore.getOwnerMemberId() : null`.
 pub type OwnerMemberId = Box<dyn Fn() -> Option<String> + Send + Sync>;
 
@@ -118,6 +121,8 @@ struct EmitStages {
 pub struct AgentHost {
     config: AgentHostConfig,
     hooks: HostHooks,
+    /// The notification pipeline's `closeChatNotifications`, set by [`crate::reply_notifications::install`].
+    chat_closer: std::sync::RwLock<Option<ChatCloser>>,
     /// The renderer connection (the event sink of the newest renderer call).
     events: Arc<Mutex<Option<EventSink>>>,
     /// `agent:event` payloads in the order they were emitted; one task on the agent thread sends them.
@@ -230,6 +235,7 @@ impl AgentHost {
             ),
             config,
             hooks,
+            chat_closer: std::sync::RwLock::new(None),
             events,
             outbox,
             stages: std::sync::RwLock::default(),
@@ -716,6 +722,15 @@ impl AgentHost {
     /// `closeChatNotifications(serverId, chat)`.
     pub fn close_chat_notifications(&self, server_id: &str, chat: &NotificationChat) {
         (self.hooks.close_chat_notifications)(server_id, chat);
+        let closer = self.chat_closer.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        if let Some(closer) = closer {
+            closer(server_id, chat);
+        }
+    }
+
+    /// Where `closeChatNotifications` goes besides the shell hook: the notification pipeline.
+    pub fn set_chat_closer(&self, closer: ChatCloser) {
+        *self.chat_closer.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(closer);
     }
 }
 

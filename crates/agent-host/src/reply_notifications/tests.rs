@@ -659,3 +659,37 @@ async fn the_channel_list_notifies_a_new_reply_after_the_first_read() {
 fn pipeline_for_focus() -> (Arc<Pipeline>, Arc<Shown>) {
     pipeline(true, true, true)
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_hosts_close_chat_notifications_reaches_the_installed_pipeline() {
+    let folder = tempfile::tempdir().unwrap();
+    let host = crate::AgentHost::new(crate::AgentHostConfig {
+        user_data: folder.path().join("userData"),
+        home: folder.path().join("home"),
+        app_version: "0.0.0".into(),
+        db: Arc::new(codebot_db::endpoints::MainDb::new(None)),
+        services: AppServices::not_ready(),
+    });
+    let shown = Arc::new(Shown::default());
+    let (on_show, on_close) = (Arc::clone(&shown), Arc::clone(&shown));
+    let focus = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = Arc::clone(&focus);
+    let mut ports = pipeline_ports(true, true, false);
+    ports.app_focused = Arc::new(move || flag.load(std::sync::atomic::Ordering::SeqCst));
+    ports.show = Arc::new(move |reply| {
+        let mut replies = on_show.replies.lock().unwrap();
+        replies.push(reply);
+        replies.len() as u64
+    });
+    ports.close = Arc::new(move |id| on_close.closed.lock().unwrap().push(id));
+    let pipeline = install(&host, ports);
+    let own = json!({ "type": "turn-completed", "agentId": "a1", "threadId": "t0", "turnId": "u1", "status": "completed" });
+    pipeline.handle(&services(&WORLD), None, "local", &own).await;
+    assert_eq!(shown.replies.lock().unwrap().len(), 1);
+    focus.store(true, std::sync::atomic::Ordering::SeqCst);
+    // Another chat (the `read` of a channel) leaves it; the agent's own read closes it.
+    host.close_chat_notifications("local", &crate::host::NotificationChat::Channel("c1".into()));
+    assert!(shown.closed.lock().unwrap().is_empty());
+    host.close_chat_notifications("local", &crate::host::NotificationChat::Agent("a1".into()));
+    assert_eq!(*shown.closed.lock().unwrap(), vec![1]);
+}
