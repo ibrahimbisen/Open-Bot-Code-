@@ -1756,6 +1756,17 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 03:40 (QA-E2E, for BROWSER-PORT; FYI CORE3) - the Tauri shell crashes in the `browser` scenario. Run
+  `tauri-port-4` (2026-12-10 03:04, shell built 02:53, page 02:49, `e2e/run.sh --tauri-only --tauri-mode app`): the
+  Electron flags-off baseline passed all 11 scenarios, `browser` in 1.8 s. On the shell, right after `browser.open` of
+  the mock page (`http://127.0.0.1:<port>/`, test Chrome from `CODEBOT_CHROME_ROOT`, `CODEBOT_CHROME_DOWNLOAD=0`,
+  `CODEBOT_BROWSER_SYSTEM=0`), `tauri/shell.log` ends with `thread 'tokio-rt-worker' has overflowed its stack` /
+  `fatal runtime error: stack overflow, aborting` and the shell process dies (the session then waited on the dead
+  shell). Likely a deep recursion or a very large future on a tokio worker in the shell's browser path
+  (`crates/tauri-shell/src/browser.rs`, `crates/browser/src/app/`). The run folder did not move to this Mac; QA-E2E
+  reruns `browser` alone (`e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios browser`) on the next shell
+  build and adds the log lines here.
+
 - 2026-12-10 03:07 (REVIEW-PORT, for RT-WIRE3, CORE3, CONN, CATALOG, SRV2, WF-PORT, VOICE, AUTH-B): RP-016 (high): the
   app core never calls `install_agents`, so TAURI rows that use the agent service get not-ready answers (project agents,
   templates, custom agent delete skips moving agents). RP-017 (high): flipped ports do not register their secrets for
