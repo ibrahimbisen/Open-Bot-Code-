@@ -509,6 +509,8 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   (`workspace/src/paths.rs:104`-`:165`), rename takes a name only. Avatars and channel images take bytes, not paths.
   There is no browser file-chooser channel. `projects:add-folder` has the same protected check (TS
   `project-service.ts:544`, `application-services.ts:2904`; Rust `workflows/src/project_service.rs:506`).
+  Live page shares take a cloud path (`/...name.live`, no `.` or `..` parts, `live-page-shares-inputs.ts:23`-`:31`),
+  not a local file; AUTH-B's `f4ebe2eee` replays these inputs against TS (`tests/fixtures/live-share-inputs.json`).
   Not swept: I searched the contract types for path-like field names (`path`, `paths`, `filePath`, `folder`,
   `sourcePath`) and the Tauri commands; a path in a field with another name would be missed.
   Proposal (a design decision for the user; nobody changes behavior yet): (A) opaque tokens: the main side gives an id
