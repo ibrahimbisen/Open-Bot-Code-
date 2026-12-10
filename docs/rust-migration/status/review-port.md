@@ -438,6 +438,11 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-22 (for RT-WIRE3; 2026-12-10 06:16, SECURITY, low; opt-in only): `CODEBOT_PORT_TRACE` (`611f02d58`) prints engine
+  error texts and reply messages to stderr unredacted (`agent-host/src/ports/mod.rs:734`-`:738`, `turns.rs:406`, `:480`;
+  also `conversation.rs:64`, `conversation/ports.rs:103`). Provider and port errors can carry keys or chat text. Ask:
+  pass the texts through `codebot_runtime::redaction::redact_text`, and note that the local server child inherits the
+  variable (`workspace-app/src/local_servers/lines.rs:185` drops only `ELECTRON_RUN_AS_NODE` and `CODEBOT_DEV_*`).
 - W-21 (for AUTH-B, CORE3; 2026-12-10 06:14, SECURITY, none now (live pages are off by default and not in the mod tree),
   HIGH once `CODEBOT_TAURI_LIVE_PAGES` is on; code read only, Tauri ACL rule from the Tauri capability docs, not run):
   AUTH-B `2bd37cec2` puts each live page in a child web view of the main window (`tauri-shell/src/live_pages/mod.rs:246`,
