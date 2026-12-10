@@ -231,3 +231,78 @@ fn the_trace_summary_is_that_of_trace_file_summarize() {
     );
     assert_eq!(summarize_trace(&folder.path().join("missing")), json!([]));
 }
+
+/// The exports over the real agent host (not a fake agent service): the shell saves to a folder of the test (as the
+/// test mode of the Tauri shell does with `CODEBOT_SHELL_TEST_SAVE_DIR`), and the file is there.
+fn real_app(folder: &Path, save_to: PathBuf) -> (App, Arc<codebot_agent_host::host::AgentHost>) {
+    use codebot_agent_host::host::{AgentHost, AgentHostConfig};
+    let (app, _) = app(folder, Some(save_to));
+    let host = AgentHost::new(AgentHostConfig {
+        user_data: folder.join("user-data"),
+        home: folder.join("home"),
+        app_version: "1.2.3".into(),
+        db: Arc::new(codebot_db::endpoints::MainDb::new(None)),
+        services: app.services.clone(),
+    });
+    app.services.install_agents(host.clone());
+    (app, host)
+}
+
+fn storage_3_folder() -> PathBuf {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../data/storage-3");
+    std::fs::create_dir_all(&base).unwrap();
+    tempfile::tempdir_in(base).unwrap().keep()
+}
+
+#[tokio::test]
+async fn the_real_host_backup_has_the_memories_and_redacts_secrets() {
+    codebot_runtime::redaction::register_secret_value(SECRET, false);
+    let folder = storage_3_folder();
+    let destination = folder.join("backup.zip");
+    let (app, host) = real_app(&folder, destination.clone());
+    let input = json!({ "projectId": "project-1", "name": "Ada", "role": "Reviewer", "avatarSeed": "seed-1" });
+    let agent = app.services.agents().create_project_agent(input).await.unwrap();
+    let id = agent["id"].as_str().unwrap().to_owned();
+    let memory = {
+        let id = id.clone();
+        host.run(move |host| async move { host.memories().with(&host, |m| m.create(&id, &format!("token {SECRET} and tea"))) })
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(export_data(app).await.unwrap(), json!({ "saved": true }));
+    let unpacked = folder.join("unpacked");
+    std::fs::create_dir(&unpacked).unwrap();
+    unzip(&destination, &unpacked);
+    let text = std::fs::read_to_string(unpacked.join(BACKUP_FOLDER).join(MANIFEST_FILE)).unwrap();
+    assert!(!text.contains(SECRET), "the secret is redacted: {text}");
+    let manifest: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(manifest["schemaVersion"], 4);
+    assert_eq!(manifest["agents"][0]["name"], "Ada");
+    assert!(manifest["agents"][0].get("workspacePath").is_none());
+    let memories = manifest["memories"].as_array().unwrap();
+    assert_eq!(memories.len(), 1, "the backup has the agent's memory: {text}");
+    assert_eq!(memories[0]["id"], memory.id);
+    assert_eq!(memories[0]["agentId"], json!(id));
+    assert!(memories[0]["text"].as_str().unwrap().ends_with(" and tea"));
+    assert_eq!(manifest["conversations"][0]["agentId"], json!(id));
+    assert_eq!(manifest["queues"][0]["agentId"], json!(id));
+}
+
+#[tokio::test]
+async fn the_real_host_diagnostics_are_written_without_secrets_or_names() {
+    codebot_runtime::redaction::register_secret_value(SECRET, false);
+    let folder = storage_3_folder();
+    let destination = folder.join("diagnostics.json");
+    let (app, _host) = real_app(&folder, destination.clone());
+    let input = json!({ "projectId": "project-1", "name": SECRET, "role": "Reviewer", "avatarSeed": "seed-1" });
+    app.services.agents().create_project_agent(input).await.unwrap();
+    assert_eq!(export_diagnostics(app).await.unwrap(), json!({ "saved": true }));
+    let text = std::fs::read_to_string(&destination).unwrap();
+    assert!(text.ends_with("}\n") && !text.contains(SECRET) && !text.contains("Reviewer"), "{text}");
+    let file: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(file["schemaVersion"], 4);
+    assert_eq!(file["agent"]["agentCount"], 1);
+    assert_eq!(file["privacy"], PRIVACY);
+    assert_eq!(file["application"]["version"], "1.2.3");
+}
