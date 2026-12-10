@@ -54,7 +54,7 @@ impl QueueState {
 
 /// The ports of [`QueueControls`] in the host.
 pub struct HostQueuePorts<'a> {
-    host: &'a Arc<AgentHost>,
+    pub(crate) host: &'a Arc<AgentHost>,
 }
 
 impl<'a> HostQueuePorts<'a> {

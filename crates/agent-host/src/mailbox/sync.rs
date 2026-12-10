@@ -358,7 +358,7 @@ pub fn retry_delivery_reconciliation(host: &Arc<AgentHost>, agent_id: &str, turn
 }
 
 /// Edits the live snapshot at `target` with `edit` (on a copy, outside the conversation lock) and gives the new value.
-pub(super) fn edit_live(host: &Arc<AgentHost>, target: &Target, edit: impl FnOnce(&Arc<AgentHost>, &mut Value)) -> Result<Value, String> {
+pub(crate) fn edit_live(host: &Arc<AgentHost>, target: &Target, edit: impl FnOnce(&Arc<AgentHost>, &mut Value)) -> Result<Value, String> {
     let current = host
         .conversation()
         .with(host, |runtime| runtime.edit_snapshot(target, |live| live.clone()))?

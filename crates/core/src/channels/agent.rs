@@ -119,6 +119,7 @@ pub const GROUP: Group = Group {
         "agent:edit-queued-message",
         "agent:update-queued-message",
         "agent:reorder-queue",
+        "agent:steer-queued-message", // AGENT-ROWS-2
     ],
     remote: &[],
     events: &["agent:event"],

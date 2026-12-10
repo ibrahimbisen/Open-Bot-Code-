@@ -176,6 +176,31 @@ pub fn steer(
     input: &Value,
     busy_mode_steer: bool,
 ) -> Result<(), SteerFailure> {
+    let prepared = steer_prepare(ports, input, busy_mode_steer)?;
+    let response = ports.steer_request(&prepared.client, &prepared.params);
+    steer_finish(ports, prepared, response)
+}
+
+/// The state of a steer between the checks and the `turn/steer` request ([`steer_prepare`], [`steer_finish`]): a host
+/// whose provider request is asynchronous runs the request between the two halves.
+pub struct SteerPrepared {
+    /// `providers.requireReadyClientForAgent(agent)`.
+    pub client: Value,
+    /// The `turn/steer` request parameters.
+    pub params: Value,
+    agent_id: String,
+    delivery_id: String,
+    turn_id: String,
+    public_thread_id: Option<String>,
+    context: Value,
+}
+
+/// `QueueControls.steer` up to the `turn/steer` request: the checks, the `markSteering` and the request parameters.
+pub fn steer_prepare(
+    ports: &mut dyn SteerPorts,
+    input: &Value,
+    busy_mode_steer: bool,
+) -> Result<SteerPrepared, SteerFailure> {
     let agent_id_in = string(input, "agentId").unwrap_or("");
     let delivery_id = string(input, "deliveryId").unwrap_or("").to_string();
     let agent = ports
@@ -372,7 +397,27 @@ pub fn steer(
     prompt.extend(ports.delivery_prompt_input(&context, &Value::Object(options)));
     params.insert("input".into(), Value::Array(prompt));
 
-    if let Err(error) = ports.steer_request(&client, &Value::Object(params)) {
+    Ok(SteerPrepared {
+        client,
+        params: Value::Object(params),
+        agent_id,
+        delivery_id,
+        turn_id,
+        public_thread_id,
+        context,
+    })
+}
+
+/// `QueueControls.steer` after the `turn/steer` request: `response` is the request's answer (its error is the message
+/// of the failure).
+pub fn steer_finish(
+    ports: &mut dyn SteerPorts,
+    prepared: SteerPrepared,
+    response: Result<Value, String>,
+) -> Result<(), SteerFailure> {
+    let SteerPrepared { agent_id, delivery_id, turn_id, public_thread_id, context, .. } = prepared;
+    let delivery = &context["delivery"];
+    if let Err(error) = response {
         ports
             .restore_unsteered(&delivery_id, &turn_id)
             .map_err(SteerFailure::failed)?;

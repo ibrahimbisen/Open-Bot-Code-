@@ -24,6 +24,7 @@ pub mod attention;
 pub mod background_processes;
 pub mod channels;
 pub mod channel_compact;
+pub mod queue_steer;
 pub mod client_ports;
 pub mod client_reader;
 pub mod compaction;
@@ -96,6 +97,7 @@ const AGENT_MODULES: &[&[&str]] = &[
     skill_suggestion::METHODS, // GAPS2
     session_settings::METHODS,
     channel_compact::METHODS,
+    queue_steer::METHODS,
 ];
 
 /// Every app channel that the host answers.
@@ -215,6 +217,7 @@ pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     skill_suggestion::register(registry, host); // GAPS2
     session_settings::register(registry, host);
     channel_compact::register(registry, host);
+    queue_steer::register(registry, host);
 }
 
 /// Registers the channels of [`background_process_methods`] (the core's `backgroundProcesses` group).

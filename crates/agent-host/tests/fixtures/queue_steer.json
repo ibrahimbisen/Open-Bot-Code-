@@ -1,0 +1,6401 @@
+{
+  "decoders": [
+    {
+      "payload": {
+        "agentId": "a1",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1"
+      },
+      "ok": {
+        "agentId": "a1",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1"
+      }
+    },
+    {
+      "payload": {
+        "agentId": "a1",
+        "deliveryId": "d1"
+      },
+      "error": "expectedTurnId is required."
+    },
+    {
+      "payload": {
+        "agentId": "",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1"
+      },
+      "error": "agentId is required."
+    },
+    {
+      "payload": {
+        "agentId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1"
+      },
+      "error": "agentId is too long."
+    },
+    {
+      "payload": {
+        "agentId": "a1",
+        "deliveryId": 4,
+        "expectedTurnId": "t1"
+      },
+      "error": "deliveryId is required."
+    },
+    {
+      "payload": {
+        "agentId": " a1 ",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1",
+        "extra": 1
+      },
+      "ok": {
+        "agentId": " a1 ",
+        "deliveryId": "d1",
+        "expectedTurnId": "t1"
+      }
+    },
+    {
+      "payload": null,
+      "error": "Invalid queued steer request."
+    },
+    {
+      "payload": "x",
+      "error": "Invalid queued steer request."
+    },
+    {
+      "payload": [],
+      "error": "Invalid queued steer request."
+    }
+  ],
+  "steers": [
+    {
+      "provider": "codex",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "codex",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "claude",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "grok",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "opencode",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "opencode",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "antigravity",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "cursor",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cursor",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "cline",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "kimi",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "devin",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "devin",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "copilot",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "copilot",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "mistral",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "pi",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "pi",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "muse",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "inception",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "deepseek",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "hermes",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "hermes",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "m1",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "m2",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "kimi/default",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "acp",
+      "model": "kimi/other",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "acp",
+      "model": "plain",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "acp",
+      "model": "other/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "codex/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "-bad/x",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "",
+      "models": [],
+      "steers": false
+    },
+    {
+      "provider": "acp",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": false
+    },
+    {
+      "provider": "unknown-x",
+      "model": "m1",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "m1",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "m2",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "m2",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "kimi/default",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "kimi/default",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "kimi/other",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "kimi/other",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "plain",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "plain",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "other/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "other/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "codex/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "codex/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "-bad/x",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "-bad/x",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "",
+      "models": [],
+      "steers": true
+    },
+    {
+      "provider": "unknown-x",
+      "model": "",
+      "models": [
+        {
+          "provider": "opencode",
+          "id": "m1",
+          "steersTurns": true
+        },
+        {
+          "provider": "opencode",
+          "id": "m2"
+        },
+        {
+          "provider": "acp",
+          "id": "kimi/default",
+          "steersTurns": true
+        },
+        {
+          "provider": "acp",
+          "id": "other/x",
+          "steersTurns": false
+        },
+        {
+          "provider": "acp",
+          "id": "plain",
+          "steersTurns": true
+        }
+      ],
+      "steers": true
+    }
+  ]
+}
