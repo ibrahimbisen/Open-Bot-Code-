@@ -718,6 +718,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:49 SRV2 `f856a4941` Team API direct messages (`host/src/api_server.rs`): every route uses the
+  signed-in member as one side of the conversation and checks the other with `require_direct_recipient`; the event
+  carries `memberIds` of the two members only (`:200`-`:209`). Wire shapes are checked by the TS replay
+  (`tests/fixtures/team-api.json`).
 - 2026-12-10 04:49 AGENT-TOOLS `65902e42e` `HostService` defaults before the team store is ready
   (`app-services/src/host.rs`): `agent_visible_to_members` false, `channel_person_is_remote` true for every person but
   `local`, `person_can_administer` only for a local person. All fail closed (a remote person gets no admin right).
