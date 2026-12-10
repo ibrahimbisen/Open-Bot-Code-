@@ -52,9 +52,17 @@ pub struct FacadeSpec {
     pub allow_no_models: bool,
     pub no_models_when_signed_out: bool,
     pub sign_in_message: String,
-    /// The built-in Kimi account readers (`extras.kimi`): `(python, signInCheck, agentEnvironment)`.
-    pub kimi: Option<(bool, bool, Vec<(String, String)>)>,
+    /// The built-in Kimi account readers (`extras.kimi`).
+    pub kimi: Option<KimiReaders>,
     pub profile_generation: bool,
+}
+
+/// `extras.kimi` of the TS facade client: how the Kimi account readers run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KimiReaders {
+    pub python: bool,
+    pub sign_in_check: bool,
+    pub agent_environment: Vec<(String, String)>,
 }
 
 /// The facade spec of `provider`, or `None` when TS would not send the provider to the facade (the `acpClient`
@@ -100,7 +108,7 @@ pub fn facade_spec(
                 allow_no_models: false,
                 no_models_when_signed_out: false,
                 sign_in_message: text("error.provider.kimiSignIn"),
-                kimi: Some((python, python, agent_environment)),
+                kimi: Some(KimiReaders { python, sign_in_check: python, agent_environment }),
                 profile_generation: false,
             })
         }
@@ -230,8 +238,12 @@ impl AcpFacadeRuntimeClient {
             authenticate: None,
             record_history: false,
             request_timeout: spec.request_timeout,
-            kimi: spec.kimi.as_ref().map(|(python, sign_in_check, environment)| {
-                codebot_providers::kimi::KimiAccount::new(*python, *sign_in_check, environment.iter().cloned().collect())
+            kimi: spec.kimi.as_ref().map(|readers| {
+                codebot_providers::kimi::KimiAccount::new(
+                    readers.python,
+                    readers.sign_in_check,
+                    readers.agent_environment.iter().cloned().collect(),
+                )
             }),
             profile_generation: spec.profile_generation,
             label: spec.label.clone(),
@@ -241,7 +253,7 @@ impl AcpFacadeRuntimeClient {
 
     /// `#withAgentEnvironment`: the Kimi readers read the agent environment of now.
     fn with_agent_environment(&self, params: Value) -> Value {
-        let Some((_, _, environment)) = &self.spec.kimi else { return params };
+        let Some(KimiReaders { agent_environment: environment, .. }) = &self.spec.kimi else { return params };
         let environment: serde_json::Map<String, Value> =
             environment.iter().map(|(name, value)| (name.clone(), json!(value))).collect();
         match params {
@@ -544,7 +556,7 @@ mod tests {
             spec.env,
             vec![("PATH".to_string(), "/opt/bin".to_string()), ("KIMI_CLI_NO_AUTO_UPDATE".to_string(), "1".to_string())]
         );
-        assert_eq!(spec.kimi, Some((false, false, Vec::new())));
+        assert_eq!(spec.kimi, Some(KimiReaders { python: false, sign_in_check: false, agent_environment: Vec::new() }));
         for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "grok", "antigravity"] {
             assert!(facade_spec(other, &cli, Duration::from_secs(30), &Context).is_none(), "{other}");
         }
