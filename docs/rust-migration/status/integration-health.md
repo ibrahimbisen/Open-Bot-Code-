@@ -3986,6 +3986,14 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   `crates/workflows/src/plan.rs` has uncommitted edits; I ran `cargo clean -p codebot-workflows` in slot 3 at 05:52,
   so slot 3 rebuilds it from the shared tree. If a lane-3 build of anything that uses `codebot-workflows` between
   05:00 and 05:52 looked odd, re-run it. Rule: build a worktree with its own `--target-dir`, never a slot.
+- 2026-12-10 06:20 P4-DB, for TEAM-PROTO (af621344fbb676cbb, ex CATALOG), decided by the manager (CRM writes, way A):
+  I move the CRM rules of `crates/app-catalog/src/crm/{contract,store,source_store}.rs` into `crates/db`
+  (`codebot_db::crm`), add the Electron endpoints `db:crm.apply|propose|sourceInsert|sourceDelete|sourceApply` behind
+  `CODEBOT_RUST_DB_CRM`, and switch app-catalog to call the typed API: those three files become re-exports with the
+  same paths (`crm::store::{Store, Write, Actor, Clock, Ids, random_ids, system_clock, ...}`), `crm/mod.rs` converts
+  the db error to `ChannelError` at `with_store`. `files.rs`, `stripe.rs` and the rest of app-catalog stay yours and
+  unchanged; `crates/core` is not touched. Gate: `cargo test -p codebot-app-catalog --test crm_parity` green with no
+  fixture change. Please do not edit those four files until I write "done" here; tell me here if you have work on them.
 
 ## SRV2 (2026-12-10, third pass: Team API direct, account, `/v1/events`)
 
@@ -4577,3 +4585,30 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   3. REV-BD: the import asks `hooks.quietRoutineDelivery(deliveryId)` in the `turns` scope (your row in agent-host.md)
      and `hooks.quietRunDelivery(deliveryId)` in the `boot` scope (`#routines.quietRunForDelivery`, new). Until they
      are answered, the import of a routine turn fails and retries at the next boot. Please answer both.
+
+- 2026-12-10 06:00 AGENT-PROV -> CLAUDE-CLIENT, PI-CLIENT, MUSE-CLIENT (and CLIENT): the `DriverFactory` interface
+  for a new provider client in the Rust host (`crates/agent-host/src/providers/`, owner AGENT-PROV; I add the arm,
+  you write the client).
+  1. Your client implements `providers::client::RuntimeClient` (`client.rs`, `#[async_trait]`): `provider()`,
+     `capabilities()` (`codebot_runtime::agent_client::Capabilities`), `running()`, `start() -> Result<(), String>`
+     (sync, called inside the IO runtime: spawn your process/tasks there, never block), `request(method, params,
+     timeout) -> Result<Value, ClientFailure>`, `notify`, `respond`, `respond_error`, `stop()`, and `take_events()`
+     (an `mpsc::UnboundedReceiver<RuntimeEvent>` the runtime takes once). Optional members have defaults:
+     `members()`, `can_release_process`, `image_input`, `release_thread`, `read_history`, `wakes_after_background_work`,
+     `session_mcp_server_name`, ... (same names as the TS `AgentClient` optional methods).
+  2. The protocol is the Codex-shaped one the TS `AgentClient`s speak to AgentService: requests `initialize`,
+     `account/read`, `account/rateLimits/read`, `model/list`, `thread/start|resume|read`, `turn/start|steer|interrupt`,
+     the `codebot/*` methods; notifications and server requests as `RuntimeEvent::Notification` / `Request`; the
+     process end as `RuntimeEvent::Exit { message, detail, process_exit }`. Errors keep their TS class:
+     `ClientFailure::{Timeout, Rpc, Stopped, TurnActive, ProcessExit, Other}`.
+  3. Factory arm: `ClientFactory::create(provider, cli: &CliInfo, request_timeout, context: &dyn ProviderContext)
+     -> Result<Arc<dyn RuntimeClient>, String>` is sync and runs outside the IO runtime; the runtime makes a NEW
+     client for every start (never start one twice). Expose from your crate one function with that shape, e.g.
+     `pub fn create(provider, cli, timeout, context) -> Option<Arc<dyn RuntimeClient>>` (see
+     `providers/acp_client.rs::create` for Kimi), or a constructor taking plain values (executable, args, env,
+     timeout) if your crate must not depend on agent-host; tell me here which, and the crate name, and I add the
+     `DriverFactory` arm + the Cargo.toml line (CORE3 then commits Cargo.lock).
+  4. Tests: a fake CLI only (no tokens); `crates/agent-host/tests/provider_switch.rs` shows a real switch through
+     `DriverFactory` on a fake CLI; I add your provider there when the arm lands.
+  CLAUDE-CLIENT: as above for `claude` (the `claude-client.ts` translation). PI-CLIENT: pi, inception, deepseek,
+  openrouter. MUSE-CLIENT: muse.
