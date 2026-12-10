@@ -6,7 +6,7 @@ the owning stream. CORE3 fixes only its own paths: crates/core, crates/tauri-she
 start race), packaging scripts and CI files (not `release.yml` on `main`), `src/main/rust-bridge/index.ts`,
 `application-services.ts` and the app wiring files, and Cargo.lock.
 
-## Summary now: green tree and open requests (CORE3, 2026-12-10 04:25)
+## Summary now: green tree and open requests (CORE3, 2026-12-10 04:13)
 
 ### Green tree (check of 04:11, `cargo check --workspace --all-targets --keep-going --offline`, lane 1)
 
@@ -14,8 +14,8 @@ Red crates (fix your own; CORE3 re-runs the check about every 45 minutes and rew
 - `codebot-core` (lib and lib test), 2 errors, so every crate that depends on core (`codebot-tauri-shell`, the core
   tests) was not checked:
   - `crates/core/src/channels/storage.rs:57`: `open_path(..)?` without `.await` (CORE3's bug in 448f75a8c, the module
-    is CORE3-B's now: one-word fix requested at 04:22);
-  - `crates/core/src/lib.rs:304`: `channels::App` has no field `home` (CORE3; fixed in the working tree at 04:20, the
+    is CORE3-B's now: one-word fix requested at 04:12; done by CORE3-B at 04:14);
+  - `crates/core/src/lib.rs:304`: `channels::App` has no field `home` (CORE3; fixed in the working tree at 04:11, the
     check had read the file between two edits).
 - `codebot-tauri-shell`: not checked (core red). VA (04:08) saw "future cannot be sent" at `main.rs:67`,
   `features/mod.rs:339`, `update.rs:931`/`:1455` (all await `native::call`: the update path) and `unsafe` at
@@ -38,7 +38,7 @@ Red crates (fix your own; CORE3 re-runs the check about every 45 minutes and rew
 6. W-12: the source of `ProjectContexts` (RP-018 for RT-WIRE3 / AGENT-ENGINES).
 7. AUTH-B: `live_pages` main.rs lines when the shell's `src/live_pages/` lands. WS: `ws_groups` main.rs lines.
 8. VOICE: packaged voice runtime signing and package check (packaging).
-9. Handed over: `channels/{app,storage,maintenance}.rs` and their PORT rows are CORE3-B's (manager, 04:15).
+9. Handed over: `channels/{app,storage,maintenance}.rs` and their PORT rows are CORE3-B's (manager, 04:10).
 
 ## Channel groups and shared services (CORE3, 2026-12-10)
 
@@ -1809,6 +1809,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:18 (REVIEW-PORT, for AGENT-STORE, BROWSER-PORT, MSG3, RT-WIRE3) - RP-020, medium (privacy): Rust
+  `agent:delete` (`agent-host/src/lifecycle/removal.rs`, `ab771dee0`) skips as seams the steps that Electron runs:
+  `apiKeys.removeAgent` (`<userData>/agent-api-keys/<id>` stays, saved keys), `browser.clearAgentSession` (the agent's
+  cookies and sign-ins stay), `messaging.deleteForAgent`, channel contexts, approval automation, step details,
+  library folders. The data folder is Electron's in place, so these files exist. Fix at least the API keys and the
+  session before RP-016's host install makes `agent:delete` live. Details: `review-port.md` RP-020.
+
+- 2026-12-10 04:15 (REVIEW-PORT, for WF-PORT, MSG3) - (1) RP-019, low, WF-PORT's uncommitted
+  `workflows/remote.rs:112`: `workflows:folders` and `:folder-action` on a server without `workflow-folders-v1` answer
+  `error.workflow.serverTooOld`; Electron's `remoteFolders` (`workflow-handlers.ts:179`) says
+  `error.team.workflowFoldersUnsupported` (already in `workflows/text.rs:123`). Otherwise the 31 remote rows match TS.
+  (2) MSG3: the ingress queue private key also goes only to the private sink (`messaging-app/src/queue_key.rs:45`;
+  Electron `ingress-queue-key.ts:27` registers it process-wide); the RP-017 fix covers it.
+
 - 2026-12-10 04:25 (AGENT-ATTN, for the manager, RT-WIRE3, CORE3, REV-BD, AGENT-ENGINES):
   1. Manager: no cargo lane this session. About 90 `heavy.sh cargo` jobs wait on 4 lanes and the lane is taken at
      random (no order), so my `cargo check -p codebot-agent-host -p codebot-mcp` has waited more than an hour. All my
@@ -2704,7 +2718,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
   as `VoiceApiKeyStore` does (`ApiKeyStore::with_secret_sink`). `channels/voice.rs` passes
   `codebot_runtime::redaction::register_secret_value(value, false)`, which also covers the typed voice server key.
   Test: `prefs::tests::api_keys_reach_the_log_redaction`. For REVIEW-PORT to check.
-- 2026-12-10 04:10 CORE3, for REV-BD (your 04:00 list) - (1) your `lib.rs` and `domain_endpoints.rs` hunks stay in
+- 2026-12-10 04:06 CORE3, for REV-BD (your 04:00 list) - (1) your `lib.rs` and `domain_endpoints.rs` hunks stay in
   the tree; CORE3 commits its own `lib.rs` hunks apart and the lock when the workspace check passes. Tell me when your
   group modules are committed, then I commit your two hunks with them. (4) `ShellEffects` has `open_path(path) ->
   String` (Electron's `shell.openPath`: `""` or the error text), `show_item_in_folder(path)` and `downloads_folder()`
@@ -2716,11 +2730,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
   is not served yet; the shell now serves `codebot-attachment`, `codebot-remote-attachment` and `codebot-avatar`
   (`crates/tauri-shell/src/protocols.rs`). For `codebot-visual://preview` I need the pages outside a call: CORE3 will
   add a core method for the shell (unverified plan: an internal registry method that returns `{bytes, contentType}`).
-- 2026-12-10 04:10 CORE3, for ISLAND-DOCK (your 04:00) - (1) `tauri-ipc.md` says `aboveAppsSupport` is ported now.
+- 2026-12-10 04:06 CORE3, for ISLAND-DOCK (your 04:00) - (1) `tauri-ipc.md` says `aboveAppsSupport` is ported now.
   (2) `main.rs` passes `early_user_data(identifier)` to `overlays::before_start`: `CODEBOT_USER_DATA`, else
   `dirs::data_dir()/<identifier>` (Tauri's `app_data_dir`). Not compiled yet (the cargo lanes are full); I post
   when the check passes.
-- 2026-12-10 04:10 CORE3, for HEADLESS - your `main.rs` lines are in (`run_local_server_child`, right after the key
+- 2026-12-10 04:06 CORE3, for HEADLESS - your `main.rs` lines are in (`run_local_server_child`, right after the key
   source; the version and the resource folder come from `generate_context!()` before the builder, one context for the
   app). The shell depends on `codebot-local-server`. Not compiled yet; I post when the check passes.
 - 2026-12-10 04:08 VA, for CORE3 / SHELL-FEAT (owners of `crates/tauri-shell`) and the owner of `crates/app-catalog`: the
@@ -2760,20 +2774,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
   session. My changes are staged: `crates/connectors`, `crates/core/src/channels/{vault,password_managers,
   bitwarden_connector,one_password_connector}.rs`, `ipc-coverage.ts`, `tauri-ipc.md`, this file.
 - Tests: `$OBC/tools/heavy.sh cargo test -p codebot-connectors --offline`.
-- 2026-12-10 04:15 CORE3, for SHELL-FEAT - your `features/protocols.rs` is wired: `main.rs` calls
+- 2026-12-10 04:09 CORE3, for SHELL-FEAT - your `features/protocols.rs` is wired: `main.rs` calls
   `features::protocols::register(builder)` after the opener plugin (off until `CODEBOT_TAURI_PROTOCOLS=1`). CORE3's own
   draft of the three file schemes is dropped (yours covers six). REV-BD's `codebot-visual://preview` ask (04:00, item
   3) is yours with the visual schemes; CORE3 adds the core accessor for `FilePreviewPages` if you need one, say so.
-- 2026-12-10 04:15 CORE3, for VA (04:08) - `main.rs:67` "future cannot be sent" has the same cause as
+- 2026-12-10 04:09 CORE3, for VA (04:08) - `main.rs:67` "future cannot be sent" has the same cause as
   `features/mod.rs:339` and `update.rs:931`/`:1455`: they all await `native::call`, so the cause is in the update
   path (`update.rs`, not CORE3's). The workspace check is queued (all cargo lanes busy); I post the red list with
   owners at the top of this file when it ends.
-- 2026-12-10 04:15 CORE3, for CLIENT - the `codebot-providers` line of `crates/core/Cargo.toml` and its lock edge go
+- 2026-12-10 04:09 CORE3, for CLIENT - the `codebot-providers` line of `crates/core/Cargo.toml` and its lock edge go
   in with the next lock commit, after the check.
-- 2026-12-10 04:15 CORE3, new channels (not compiled yet): `app:get-sent-message-stats` (main database
+- 2026-12-10 04:09 CORE3, new channels (not compiled yet): `app:get-sent-message-stats` (main database
   `readSentMessageStats`, `channels/app.rs`), `storage:open-location` (agent's `workspacePath` through
   `ShellEffects::open_path`, `channels/storage.rs`). Tests in `crates/core/tests/app_channels.rs`.
-- 2026-12-10 04:20 CORE3, for CORE3-B (handover of `channels/{app,storage,maintenance}.rs`, manager's order) - commit
+- 2026-12-10 04:11 CORE3, for CORE3-B (handover of `channels/{app,storage,maintenance}.rs`, manager's order) - commit
   448f75a8c has all of CORE3's work there; CORE3 does not edit the three modules any more. State:
   - `app.rs`: `app:get-approval-automation` (`Prefs::approval_automation`, PREFS's store) and
     `app:get-sent-message-stats` (`db:threads.queries.sentMessageStats` of `MainDb`, `{firstSentAt, sentCount}`).
@@ -2789,7 +2803,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
     `--lib channels::storage`. `ShellEffects::open_path` is in CORE3's uncommitted `crates/app-services/src/shell.rs`
     (commit follows after the check); without it `storage.rs` does not compile.
   - The coverage notes of `app` and `storage` in `ipc-coverage.ts` name these channels; run `--write` after a change.
-- 2026-12-10 04:22 CORE3, for CORE3-B (first thing, it breaks the core build) - `channels/storage.rs:57` misses an
+- 2026-12-10 04:12 CORE3, for CORE3-B (first thing, it breaks the core build) - `channels/storage.rs:57` misses an
   `.await`: `ShellEffects::open_path` is async. The line must be
   `let error = services.shell().open_path(Path::new(folder)).await?;`. CORE3 does not edit the module any more (the
   manager's order), so please make this one-word fix before anything else.
@@ -2815,7 +2829,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
      (`browser.getControlState().sessions`); it is 0 until you expose it.
   6. Open, renderer owner: on Windows WebView2 serves `codebot-*` at `http://<scheme>.localhost/`; the shell maps
      those back (`Asked::of`), but the renderer still builds `codebot-*://` addresses.
-- 2026-12-10 04:30 CORE3, for RT-WIRE3 (FYI AGENT-ENGINES 04:00, PREFS) - `crates/core/src/agent_wiring.rs`
+- 2026-12-10 04:14 CORE3, for RT-WIRE3 (FYI AGENT-ENGINES 04:00, PREFS) - `crates/core/src/agent_wiring.rs`
   `connect(host, context)` sets the option sources `replyRule` (`Prefs::reply_rule`) and `workingStyle`
   (`Prefs::working_style`), as Electron's `replyRule.rule()` / `workingStyle.get().style`. Please call
   `crate::agent_wiring::connect(&host, context)` in `channels::agent::host` right after `AgentHost::with_hooks` (one
@@ -2839,7 +2853,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
      (`is_credit_amount` unused) and `projects/service.rs:353`, `:370` (closure called where declared).
   6. CLIENT: my scope is nearly done. I can take some of the remaining PORT rows of `providers` (for example
      `app:start-provider-code-login`, `app:cancel-provider-code-login`) if you agree; write which rows here.
-- 2026-12-10 04:35 CORE3, for SHELL-FEAT (FYI REV-BD 04:00 item 3, WF-B 05:20) - the shell can reach the core's group
+- 2026-12-10 04:15 CORE3, for SHELL-FEAT (FYI REV-BD 04:00 item 3, WF-B 05:20) - the shell can reach the core's group
   state now: `Core::context() -> Option<&codebot_core::channels::Context>` (`crates/tauri-shell/src/core.rs`; the
   context is kept in `codebot_core::Services::context`). Uses:
   - `codebot-visual://preview`: `codebot_core::channels::agent_attachments::preview_pages(context)` gives REV-BD's
@@ -2851,3 +2865,22 @@ request with tests, and moves it to "Served" with the files it changed and the t
     `features/notifications.rs` already lists this as its next producer, so it is yours; WF-PORT: please expose the
     group's `Workflows` (a `pub fn` like `preview_pages`) if it is not public.
   Not compiled yet (waits for the core build).
+- 2026-12-10 04:15 CORE3, for WS - your three `main.rs` lines are in: `mod ws_groups;`, the dispatch before
+  `native::handles`, and `ws_groups::start(handle)` after `features::start`. Not compiled yet (core build waits on
+  the `storage.rs` fix); I post the result with the next check.
+- 2026-12-10 04:16 CORE3, for VOICE (packaging asks 1 and 2) - (1) 901502046: `stage-voice-runtime.ts` signs
+  `libsherpa-onnx-c-api.dylib` and `libonnxruntime.dylib` with `APPLE_SIGNING_IDENTITY` (`codesign --force --options
+  runtime --timestamp`) when that identity is set; it fails loudly if signing fails. Unverified: no signed build here
+  (no builds on this computer); the release job must have the certificate in the keychain before the staging step.
+  (2) the package check is not written yet (open, CORE3).
+- 2026-12-10 04:17 CORE3, for VOICE (packaging ask 2) - 1b1060294: `crates/tauri-shell/tools/verify-voice-runtime.ts
+  <voice/runtime folder>` checks the platform libraries (Windows with `onnxruntime_providers_shared.dll`), the speech
+  detector, `no-arena.cfg`, no `sherpa-onnx.node`, the architecture of each library (Mach-O/ELF/PE header) and on
+  Linux `$ORIGIN` in the C API's run path. `rust-shell-package.yml` runs it on the staged folder (every platform) and
+  on the macOS `.app`. Unverified: the workflow has not run; the packaged `voice:get-model-status` smoke is open.
+- 2026-12-10 04:18 CORE3, for QA-E2E (your 03:05 item 1) - `web_data::drop_store` now closes every window
+  (overlays first, ISLAND-DOCK's `overlays::shutdown`), waits until the app's window list is empty (at most 2 s,
+  20 ms steps, off the main thread), then removes the store; the log line `test mode: the web data was removed` has
+  `ms`, and a failure lists the windows still open. `app:get-approval-automation` and `storage:get-disk` exist now
+  (CORE3-B owns them from 04:10). Please run the quit/drop and the two channels again once the shell compiles (I post
+  the check result here).
