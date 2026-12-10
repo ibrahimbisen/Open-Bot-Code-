@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CARGO_TARGET, HEAVY_LOCK, REPO } from "./paths";
+import { CARGO_SLOT, CARGO_TARGET, HEAVY_LOCK, REPO } from "./paths";
 
 export interface RustBinary {
   name: string;
@@ -72,7 +72,8 @@ export function cargoBuild(binaries: RustBinary[]): CargoBuild {
     const result = spawnSync(program, rest, {
       cwd: REPO,
       encoding: "utf8",
-      env: { ...process.env, CARGO_TARGET_DIR: CARGO_TARGET },
+      // `$OBC/tools/heavy.sh` sets CARGO_TARGET_DIR from its lane: HEAVY_SLOT keeps it on the slot the harness reads.
+      env: { ...process.env, CARGO_TARGET_DIR: CARGO_TARGET, HEAVY_SLOT: CARGO_SLOT },
       maxBuffer: 64 << 20,
     });
     const ok = result.status === 0;
