@@ -6,7 +6,11 @@
 // (tauri 2.13 `event/listener.rs` `match_any_or_filter`). With its own label as the target, a listener gets the
 // events sent to all windows (`emit`) and the events sent to its own window, never those of another window.
 
-/** `event.listen` always takes a target: the webview's own label (see above). */
+/**
+ * `event.listen` always takes a target: the webview's own label (see above), or a `WebviewWindow` target for the
+ * events that Tauri sends with `emit_to_window` / `emit_to_webview` (the drag events): those match only `Window`,
+ * `Webview` or `WebviewWindow` targets, never a label alone (tauri 2.13 `manager/window.rs` `emit_to_window`).
+ */
 export interface TauriGlobal {
   core: {
     invoke: (cmd: string, args?: unknown, options?: { headers: Record<string, string> }) => Promise<unknown>;
@@ -17,7 +21,7 @@ export interface TauriGlobal {
     listen: (
       name: string,
       cb: (event: { payload: unknown }) => void,
-      options: { target: string },
+      options: { target: string | { kind: "WebviewWindow"; label: string } },
     ) => Promise<() => void>;
   };
 }

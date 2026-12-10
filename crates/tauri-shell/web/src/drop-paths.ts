@@ -163,8 +163,12 @@ export function installDropPaths(): void {
       if (file) droppedFolders.set(file, folder);
     });
   };
+  // Tauri sends the drag events with `emit_to_window` (a window's own web view) or `emit_to_webview` (a child web
+  // view). Both match only `Window`, `Webview` or `WebviewWindow` targets; a bare label (`AnyLabel`) never gets them.
+  // `WebviewWindow` matches both, and only this page's own drags.
+  const target = { kind: "WebviewWindow" as const, label };
   const on = (name: string, handle: (payload: unknown) => void) =>
-    void tauri.event.listen(name, (event) => handle(event.payload), { target: label });
+    void tauri.event.listen(name, (event) => handle(event.payload), { target });
 
   on("tauri://drag-enter", (payload) => {
     end();

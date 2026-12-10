@@ -154,7 +154,7 @@ void (async () => {
     if (!tauri) throw new Error("the fake Tauri global is missing");
     for (const name of ["tauri://drag-enter", "tauri://drag-over", "tauri://drag-leave", "tauri://drag-drop"]) {
       const targets = tauri.targets(name);
-      if (targets.length !== 1 || targets[0] !== "main")
+      if (targets.length !== 1 || targets[0]?.kind !== "WebviewWindow" || targets[0]?.label !== "main")
         throw new Error(`${name} listeners have targets ${JSON.stringify(targets)}`);
     }
     await home();
@@ -183,21 +183,21 @@ void (async () => {
     for (const type of types) window.addEventListener(type, record, true);
     try {
       const paths = ["/tmp/codebot-drag/notes.md", "/tmp/codebot-drag/pic.png"];
-      tauri.emit("tauri://drag-enter", { paths, position: at(outside.x, outside.y) });
+      tauri.emitToWindow("tauri://drag-enter", { paths, position: at(outside.x, outside.y) });
       await w.frame();
       if (active()) throw new Error("the drop overlay showed while the files were over the sidebar");
-      tauri.emit("tauri://drag-over", { position: at(inside.x, inside.y) });
+      tauri.emitToWindow("tauri://drag-over", { position: at(inside.x, inside.y) });
       await w.frame();
       if (!active()) throw new Error("the drop overlay did not show while the files were over the chat");
-      tauri.emit("tauri://drag-leave", null);
+      tauri.emitToWindow("tauri://drag-leave", null);
       await w.frame();
       if (active()) throw new Error("the drop overlay stayed after the files left the window");
-      tauri.emit("tauri://drag-enter", { paths, position: at(inside.x, inside.y) });
+      tauri.emitToWindow("tauri://drag-enter", { paths, position: at(inside.x, inside.y) });
       await w.frame();
-      tauri.emit("tauri://drag-over", { position: at(inside.x + 6, inside.y + 6) });
+      tauri.emitToWindow("tauri://drag-over", { position: at(inside.x + 6, inside.y + 6) });
       await w.frame();
       if (!active()) throw new Error("the drop overlay did not show when the files entered over the chat");
-      tauri.emit("tauri://drag-drop", { paths, position: at(inside.x + 6, inside.y + 6) });
+      tauri.emitToWindow("tauri://drag-drop", { paths, position: at(inside.x + 6, inside.y + 6) });
       await w.settle(300);
       const drops = seen.filter((event) => event.type === "drop");
       if (
@@ -212,9 +212,9 @@ void (async () => {
         throw new Error("no dragover reached the chat");
       if (drops[0].folders !== "false,false") throw new Error(`dropped files read as folders: ${drops[0].folders}`);
       const mixed = ["/tmp/codebot-drag/project", "/tmp/codebot-drag/notes.md"];
-      tauri.emit("tauri://drag-enter", { paths: mixed, position: at(inside.x, inside.y) });
+      tauri.emitToWindow("tauri://drag-enter", { paths: mixed, position: at(inside.x, inside.y) });
       await w.frame();
-      tauri.emit("tauri://drag-drop", { paths: mixed, position: at(inside.x, inside.y) });
+      tauri.emitToWindow("tauri://drag-drop", { paths: mixed, position: at(inside.x, inside.y) });
       await w.settle(300);
       const folderDrop = seen.filter((event) => event.type === "drop")[1];
       if (folderDrop?.names !== "project,notes.md" || folderDrop.folders !== "true,false")
@@ -346,10 +346,12 @@ void (async () => {
         const entered = await shellDrag({ phase: "enter", x, y, paths });
         if (entered.refused) w.skip(`the shell cannot drag in its test mode: ${entered.refused}`);
         await w.settle(200);
-        await shellDrag({ phase: "over", x: x + 6, y: y + 6, paths });
+        const over = await shellDrag({ phase: "over", x: x + 6, y: y + 6, paths });
         await w.settle(200);
         if (!active())
-          throw new Error(`the drop overlay did not show while the files were over the chat: ${JSON.stringify(seen)}`);
+          throw new Error(
+            `the drop overlay did not show while the files were over the chat: ${JSON.stringify({ seen, entered, over })}`,
+          );
         await shellDrag({ phase: "drop", x: x + 6, y: y + 6, paths });
         await w.settle(800);
         const drops = seen.filter((event) => event.type === "drop");

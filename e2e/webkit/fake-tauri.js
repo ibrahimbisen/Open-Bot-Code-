@@ -25,8 +25,13 @@
     invokes,
     answers,
     targets: (name) => listeners.filter((entry) => entry.name === name).map((entry) => entry.target),
-    emit: (name, payload) => {
-      for (const entry of listeners.filter((item) => item.name === name))
+    // As Tauri's `emit_to_window(label)` (the drag events): only listeners whose target is that window, a web view
+    // window of that label, or any target get the event; a bare label (`AnyLabel`) does not (tauri 2.13).
+    emitToWindow: (name, payload, label = "main") => {
+      const takes = (target) =>
+        target?.kind === "Any" ||
+        ((target?.kind === "Window" || target?.kind === "WebviewWindow") && target.label === label);
+      for (const entry of listeners.filter((item) => item.name === name && takes(item.target)))
         entry.callback({ event: name, id: 0, payload });
     },
   };

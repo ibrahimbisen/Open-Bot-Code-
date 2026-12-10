@@ -24,12 +24,15 @@ describe("dropped file paths in the Tauri shell", () => {
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   });
 
-  it("takes only the drags of its own window: Tauri also gives a listener without a target the drags of others", () => {
+  it("takes only the drags of its own window, with the target kind that Tauri's drag events match", () => {
     const listen = installTauri("chat-2");
     installDropPaths();
     const names = ["tauri://drag-enter", "tauri://drag-over", "tauri://drag-leave", "tauri://drag-drop"];
     expect(listen).toHaveBeenCalledTimes(names.length);
-    for (const name of names) expect(listen).toHaveBeenCalledWith(name, expect.any(Function), { target: "chat-2" });
+    for (const name of names)
+      expect(listen).toHaveBeenCalledWith(name, expect.any(Function), {
+        target: { kind: "WebviewWindow", label: "chat-2" },
+      });
   });
 
   it("reads Tauri's drag-over position and ignores anything else", () => {

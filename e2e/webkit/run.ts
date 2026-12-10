@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ensureElectron } from "../harness/electron-dist";
 import { CACHE, E2E_OUT, HEAVY_LOCK, NODE_BIN, REPO } from "../harness/paths";
@@ -473,7 +473,7 @@ async function shellCheck(): Promise<void> {
   if (velmd && !existsSync(velmd)) fail("shell", `no velmd at ${velmd}`);
   const out = join(runDir, "shell", "tauri");
   const shell = await runShellHost({
-    binary: values.shell,
+    binary: resolve(values.shell),
     pageDist: SHELL_DIST,
     mode,
     out,
