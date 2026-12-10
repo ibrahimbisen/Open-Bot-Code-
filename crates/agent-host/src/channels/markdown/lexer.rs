@@ -99,6 +99,24 @@ fn skip(e: &str, n: usize) -> &str {
     e.get(n..).unwrap_or("")
 }
 
+/// `&s[..n]` with `n` moved down to a char boundary (and clamped to the length): never panics.
+fn head(s: &str, n: usize) -> &str {
+    let mut n = n.min(s.len());
+    while !s.is_char_boundary(n) {
+        n -= 1;
+    }
+    &s[..n]
+}
+
+/// `&s[n..]` with `n` moved up to a char boundary (and clamped to the length): never panics.
+fn tail(s: &str, n: usize) -> &str {
+    let mut n = n.min(s.len());
+    while !s.is_char_boundary(n) {
+        n += 1;
+    }
+    &s[n..]
+}
+
 /// `s.slice(n)` for `n` UTF-16 units.
 fn slice_units(s: &str, n: usize) -> &str {
     let mut units = 0;
@@ -389,9 +407,9 @@ impl Lexer {
             // `e.slice(1)` of an astral char starts with a lone low surrogate, which `^` alternatives cannot pass:
             // a one-byte stand-in takes its place.
             let astral = e.chars().next().is_some_and(|c| c.len_utf16() == 2);
-            let probe = if astral { format!("\u{1}{}", &e[first..]) } else { e[first..].to_string() };
+            let probe = if astral { format!("\u{1}{}", tail(e, first)) } else { tail(e, first).to_string() };
             if let Some(start) = ext::math_block_start(&probe) {
-                cut = &e[..if astral { start - 1 + first } else { start + first }];
+                cut = head(e, if astral { (start + first).saturating_sub(1) } else { start + first });
             }
             if self.state.top
                 && let Some(token) = self.paragraph(cut)
@@ -516,23 +534,24 @@ impl Lexer {
                 let rest = lines.join("\n");
                 let combined = format!("{}\n{}", last.raw, rx("other.blockquoteSetextReplace2").replace_all(&rest, |_| String::new()));
                 let merged = self.blockquote(&combined)?;
-                let leftover = combined[merged.raw.len()..].strip_prefix('\n').unwrap_or(&combined[merged.raw.len()..]).to_string();
+                let after = tail(&combined, merged.raw.len());
+                let leftover = after.strip_prefix('\n').unwrap_or(after).to_string();
                 let leftover_lines = if leftover.is_empty() { 0 } else { leftover.split('\n').count() };
                 let kept: Vec<String> = if leftover_lines > 0 { lines[..lines.len().saturating_sub(leftover_lines)].to_vec() } else { lines.clone() };
                 if !kept.is_empty() {
                     raw = format!("{raw}\n{}", kept.join("\n"));
                 }
                 let last_text = last.text.clone().unwrap_or_default();
-                text = format!("{}{}", &text[..text.len().saturating_sub(last_text.len())], merged.text.clone().unwrap_or_default());
+                text = format!("{}{}", head(&text, text.len().saturating_sub(last_text.len())), merged.text.clone().unwrap_or_default());
                 *out.last_mut()? = merged;
                 break;
             } else if last_kind == Some("list") {
                 let last = out.last().cloned()?;
                 let combined = format!("{}\n{}", last.raw, lines.join("\n"));
                 let list = self.list(&combined)?;
-                raw = format!("{}{}", &raw[..raw.len().saturating_sub(last.raw.len())], list.raw);
-                text = format!("{}{}", &text[..text.len().saturating_sub(last.raw.len())], list.raw);
-                let rest = combined[list.raw.len()..].to_string();
+                raw = format!("{}{}", head(&raw, raw.len().saturating_sub(last.raw.len())), list.raw);
+                text = format!("{}{}", head(&text, text.len().saturating_sub(last.raw.len())), list.raw);
+                let rest = tail(&combined, list.raw.len()).to_string();
                 *out.last_mut()? = list;
                 lines = rest.split('\n').map(str::to_string).collect();
                 continue;
@@ -568,7 +587,7 @@ impl Lexer {
             let matched = item.whole().len();
             let bullet_len = item.get(1).map_or(0, utf16_len);
             let rest_of_line = first_line(item.get(2).unwrap_or("")).to_string();
-            e = e[matched..].to_string();
+            e = tail(&e, matched).to_string();
             let mut line = rx("other.leadingSpaceTab").replace_first(&rest_of_line, |m| expand_tabs(m.whole(), bullet_len));
             let mut next_line = first_line(&e).to_string();
             let mut empty = js_trim(&line).is_empty();
@@ -625,7 +644,7 @@ impl Lexer {
                     line = slice_units(&g, b).to_string();
                 }
             }
-            let raw = whole[start..consumed(&e)].to_string();
+            let raw = tail(head(whole, consumed(&e)), start).to_string();
             if !list.loose {
                 if blank_seen {
                     list.loose = true;
@@ -640,7 +659,7 @@ impl Lexer {
         let last = list.items.last_mut()?;
         last.raw = js_trim_end(&last.raw).to_string();
         last.text = last.text.as_deref().map(|text| js_trim_end(text).to_string());
-        list.raw = js_trim_end(&whole[..consumed(&e)]).to_string();
+        list.raw = js_trim_end(head(whole, consumed(&e))).to_string();
         let mut items = std::mem::take(&mut list.items);
         for item in &mut items {
             self.state.top = false;
@@ -804,7 +823,7 @@ impl Lexer {
             }
             match caps.get(1) {
                 Some(ticks) => {
-                    let inner = &whole[ticks.len()..whole.len() - ticks.len()];
+                    let inner = head(tail(whole, ticks.len()), whole.len().saturating_sub(2 * ticks.len()));
                     format!("{ticks}{}{ticks}", inner.replace('`', "+"))
                 }
                 None => whole.to_string(),
@@ -814,7 +833,7 @@ impl Lexer {
             let whole = caps.whole();
             let skipped = caps.get(3).map_or(0, str::len);
             // The groups of the rule: the third one (`(?<!`)()(?<b>...`) is the empty marker, so `u` is group 3.
-            format!("{}[{}]", &whole[..skipped], "a".repeat(whole.len().saturating_sub(skipped + 2)))
+            format!("{}[{}]", head(whole, skipped), "a".repeat(whole.len().saturating_sub(skipped + 2)))
         });
         let mut e: &str = src;
         let mut prev = String::new();
@@ -874,7 +893,7 @@ impl Lexer {
                 let has_content = rx("other.nonSpaceChar").is_match(&text);
                 let padded = rx("other.startingSpaceChar").is_match(&text) && rx("other.endingSpaceChar").is_match(&text);
                 if has_content && padded {
-                    text = text[1..text.len() - 1].to_string();
+                    text = head(tail(&text, 1), text.len().saturating_sub(2)).to_string();
                 }
                 let token = Token::new("codespan", caps.whole()).with_text(text);
                 e = skip(e, token.raw.len());
@@ -908,16 +927,16 @@ impl Lexer {
             }
             let mut cut = e;
             let first = e.chars().next().map_or(0, char::len_utf8);
-            let tail = &e[first..];
+            let after_first = tail(e, first);
             let mut start = usize::MAX;
-            if let Some(at) = tail.find("@[") {
+            if let Some(at) = after_first.find("@[") {
                 start = start.min(at);
             }
-            if let Some(at) = ext::math_start(tail) {
+            if let Some(at) = ext::math_start(after_first) {
                 start = start.min(at);
             }
             if start != usize::MAX {
-                cut = &e[..start + first];
+                cut = head(e, start + first);
             }
             if let Some(caps) = rx("inline.text").exec(cut) {
                 let raw = caps.whole();
@@ -990,7 +1009,7 @@ impl Lexer {
             if !rx("other.endAngleBracket").is_match(&trimmed) {
                 return None;
             }
-            let stripped = rtrim_char(&trimmed[..trimmed.len() - 1], '\\');
+            let stripped = rtrim_char(head(&trimmed, trimmed.len().saturating_sub(1)), '\\');
             if (trimmed.len() - stripped.len()) % 2 == 0 {
                 return None;
             }
@@ -1001,9 +1020,11 @@ impl Lexer {
             }
             if at > -1 {
                 let at = at as usize;
-                let cut = (if raw.starts_with('!') { 5 } else { 4 }) + caps.get(1).map_or(0, str::len) + at;
-                target.truncate(at);
-                raw = js_trim(&raw[..cut.min(raw.len())]).to_string();
+                // The cut is the byte offset of the target in `raw`, plus the closing paren (`at`) and itself.
+                let target_start = caps.group_start(2).map_or(0, |g| g.saturating_sub(caps.start()));
+                let cut = target_start + at + 1;
+                target = head(&target, at).to_string();
+                raw = js_trim(head(&raw, cut)).to_string();
             }
         }
         let _ = target;
@@ -1068,8 +1089,8 @@ impl Lexer {
         let first_text = first.to_string();
         let same = prev == first_text;
         let right = if first == '*' { rx("inline.emStrongRDelimAst") } else { rx("inline.emStrongRDelimUnd") };
-        let from = masked.len().saturating_sub(e.len() - o);
-        let tail = &masked[from..];
+        let from = masked.len().saturating_sub(e.len().saturating_sub(o));
+        let tail = tail(masked, from);
         let mut position = 0;
         let mut open = o as isize;
         let mut carry = 0isize;
@@ -1124,8 +1145,8 @@ impl Lexer {
             return None;
         }
         let o = ldelim.whole().chars().count() - 1;
-        let from = masked.len().saturating_sub(e.len() - o);
-        let tail = &masked[from..];
+        let from = masked.len().saturating_sub(e.len().saturating_sub(o));
+        let tail = tail(masked, from);
         let right = rx("inline.delRDelim");
         let mut position = 0;
         let mut open = o as isize;
@@ -1183,14 +1204,14 @@ fn in_text_html(src: &str, text: &str, offset: usize) -> bool {
     }
     let mut at = 0;
     while at < text.len() {
-        let c = text[at..].chars().next().unwrap_or('\0');
+        let c = tail(text, at).chars().next().unwrap_or('\0');
         let width = c.len_utf8();
         if c == '\\' {
-            at += width + text[at + width..].chars().next().map_or(0, char::len_utf8);
+            at += width + tail(text, at + width).chars().next().map_or(0, char::len_utf8);
             continue;
         }
         if c == '`'
-            && let Some(code) = rx("inline.code").exec(&text[at..])
+            && let Some(code) = rx("inline.code").exec(tail(text, at))
         {
             at += code.whole().len();
             continue;
@@ -1229,12 +1250,12 @@ fn indent_compensation(raw: &str, text: &str) -> String {
 fn mask_reflinks(src: &str, links: &HashSet<String>) -> String {
     fn mask(found: &str, links: &HashSet<String>) -> String {
         let bracket = found.rfind('[').unwrap_or(0);
-        let inner = &found[bracket + 1..found.len() - 1];
+        let inner = head(tail(found, bracket + 1), found.len().saturating_sub(bracket + 2));
         if !links.contains(&label_key(inner)) {
             return found.to_string();
         }
         if bracket > 1 && !found.starts_with('!') {
-            let outer = &found[1..bracket - 1];
+            let outer = head(tail(found, 1), bracket.saturating_sub(2));
             if link_in_text(outer, links) {
                 let masked = rx("inline.reflinkSearch").replace_all(outer, |caps| mask(caps.whole(), links));
                 return format!("[{masked}][{}]", "a".repeat(found.len() - bracket - 2));
@@ -1247,7 +1268,7 @@ fn mask_reflinks(src: &str, links: &HashSet<String>) -> String {
             return false;
         }
         for found in rx("inline.blockSkip").all(text) {
-            let before = text[..found.start()].chars().next_back();
+            let before = head(text, found.start()).chars().next_back();
             if rx("inline.link").is_match(found.whole()) && before != Some('!') {
                 return true;
             }
@@ -1255,8 +1276,8 @@ fn mask_reflinks(src: &str, links: &HashSet<String>) -> String {
         for found in rx("inline.reflinkSearch").all(text) {
             let whole = found.whole();
             let bracket = whole.rfind('[').unwrap_or(0);
-            if !(whole.starts_with('!') || !links.contains(&label_key(&whole[bracket + 1..whole.len() - 1])))
-                && !(bracket > 1 && link_in_text(&whole[1..bracket - 1], links))
+            if !(whole.starts_with('!') || !links.contains(&label_key(head(tail(whole, bracket + 1), whole.len().saturating_sub(bracket + 2)))))
+                && !(bracket > 1 && link_in_text(head(tail(whole, 1), bracket.saturating_sub(2)), links))
             {
                 return true;
             }

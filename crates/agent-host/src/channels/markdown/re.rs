@@ -26,6 +26,10 @@ impl<'t> Caps<'t> {
     pub fn truthy(&self, index: usize) -> Option<&'t str> {
         self.get(index).filter(|text| !text.is_empty())
     }
+    /// Byte offset where group `index` starts in the subject text.
+    pub fn group_start(&self, index: usize) -> Option<usize> {
+        self.groups.get(index).copied().flatten().map(|span| span.0)
+    }
     pub fn start(&self) -> usize {
         self.groups[0].map_or(0, |span| span.0)
     }

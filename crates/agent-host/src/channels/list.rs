@@ -4,7 +4,7 @@ use super::contract::{
     CHANNEL_PREVIEW_LIMIT, CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX, MCP_SIGN_IN_ITEM_TYPE_PREFIX, SETTING_LINK_ITEM_TYPE_PREFIX,
     decode_channel, is_channel_message,
 };
-use super::markdown::preview_text;
+use super::markdown::preview_text_safe;
 use super::store::ChannelStore;
 use crate::error::{AgentError, AgentResult};
 use codebot_runtime::js_text::{utf16_head, utf16_len};
@@ -23,7 +23,7 @@ fn failure(message: impl Into<String>) -> AgentError {
 fn preview(entry: &Value) -> String {
     let message = &entry["message"];
     let source = utf16_head(message["text"].as_str().unwrap_or(""), PREVIEW_SOURCE_LIMIT);
-    let text = preview_text(&source);
+    let text = preview_text_safe(&source);
     if utf16_len(&text) > 0 {
         return utf16_head(&text, CHANNEL_PREVIEW_LIMIT);
     }

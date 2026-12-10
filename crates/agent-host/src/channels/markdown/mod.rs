@@ -34,3 +34,11 @@ pub fn preview_text(body: &str) -> String {
     }
     js_trim(&out).to_string()
 }
+
+/// `preview_text` for untrusted text: a panic in the lexer falls back to the raw text (whitespace collapsed).
+pub fn preview_text_safe(body: &str) -> String {
+    std::panic::catch_unwind(|| preview_text(body)).unwrap_or_else(|_| {
+        let collapsed = body.split_whitespace().collect::<Vec<_>>().join(" ");
+        collapsed.chars().take(200).collect()
+    })
+}

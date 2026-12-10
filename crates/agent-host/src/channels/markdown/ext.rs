@@ -35,17 +35,17 @@ fn delimited(source: &str, open: &str, close: &str, display: bool) -> Option<(Ch
     let mut at = chars.iter().position(|(byte, _)| *byte >= open.len()).unwrap_or(chars.len());
     while at < chars.len() {
         let (byte, c) = chars[at];
-        if source[byte..].starts_with("\\\\") {
+        if source.get(byte..).unwrap_or("").starts_with("\\\\") {
             at += 2;
             continue;
         }
-        if source[byte..].starts_with(close) {
-            let tex = &source[open.len()..byte];
+        if source.get(byte..).unwrap_or("").starts_with(close) {
+            let tex = source.get(open.len()..byte).unwrap_or("");
             let trimmed = codebot_runtime::js_text::js_trim(tex);
             return if trimmed.is_empty() {
                 None
             } else {
-                Some((ChatMath { raw: source[..byte + close.len()].to_string(), tex: trimmed.to_string() }, display))
+                Some((ChatMath { raw: source.get(..byte + close.len()).unwrap_or(source).to_string(), tex: trimmed.to_string() }, display))
             };
         }
         if c == '\\' && close.starts_with('$') {
@@ -93,7 +93,7 @@ pub fn inline_math(source: &str) -> Option<ChatMath> {
         if is_js_space(before) || after.is_ascii_digit() {
             return None;
         }
-        return Some(ChatMath { raw: source[..byte + 1].to_string(), tex: source[1..byte].to_string() });
+        return Some(ChatMath { raw: source.get(..byte + 1).unwrap_or(source).to_string(), tex: source.get(1..byte).unwrap_or("").to_string() });
     }
     None
 }
@@ -101,20 +101,20 @@ pub fn inline_math(source: &str) -> Option<ChatMath> {
 /// `blockChatMath(source)`.
 pub fn block_math(source: &str) -> Option<ChatMath> {
     let indent = source.bytes().take(3).take_while(|byte| *byte == b' ').count();
-    let rest = &source[indent..];
+    let rest = source.get(indent..).unwrap_or("");
     for (open, close) in [("$$", "$$"), ("\\[", "\\]")] {
         if !rest.starts_with(open) {
             continue;
         }
         let (math, _) = delimited(rest, open, close, true)?;
-        let after = &rest[math.raw.len()..];
+        let after = rest.get(math.raw.len()..).unwrap_or("");
         let skipped = after.chars().take_while(|c| *c == ' ' || *c == '\t').map(char::len_utf8).sum::<usize>();
-        let tail = &after[skipped..];
+        let tail = after.get(skipped..).unwrap_or("");
         let newlines = tail.chars().take_while(|c| *c == '\n').count();
         if newlines == 0 && !tail.is_empty() {
             return None;
         }
-        return Some(ChatMath { raw: source[..indent + math.raw.len() + skipped + newlines].to_string(), tex: math.tex });
+        return Some(ChatMath { raw: source.get(..indent + math.raw.len() + skipped + newlines).unwrap_or(source).to_string(), tex: math.tex });
     }
     None
 }
