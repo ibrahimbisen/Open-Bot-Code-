@@ -387,7 +387,8 @@ fn plain_key_placeholders(saved: Option<&Value>, own: &Map<String, Value>) -> Ve
 const CODEX_UNFIT_SKILLS: [&str; 5] = ["openai-docs", "plugin-management:plugin-management", "work-pets:create-pet", "work-pets:pets", "work-pets:update-pet"];
 
 /// `codexPromptSettings(read)`: the settings that keep Codex's own prompt additions out, as config entries in order.
-pub fn codex_prompt_settings(read: Option<&Value>) -> Vec<(String, Value)> {
+/// `windows` selects the `node:path` flavour of the skill paths.
+pub fn codex_prompt_settings(read: Option<&Value>, windows: bool) -> Vec<(String, Value)> {
     let mut settings: Vec<(String, Value)> = vec![("features.tool_suggest".into(), json!(false)), ("features.recommended_plugins".into(), json!(false))];
     let Some(read) = read.filter(|r| !r.is_null()) else { return settings };
     let config = get_record(Some(read), "config");
@@ -396,7 +397,7 @@ pub fn codex_prompt_settings(read: Option<&Value>) -> Vec<(String, Value)> {
     }
     let own: Vec<&Value> = get_array(get_record(config, "skills"), "config").iter().filter(|e| e.is_object()).collect();
     let named: Vec<Option<&str>> = own.iter().map(|e| get_string(Some(e), "name")).collect();
-    let folders: Vec<String> = own.iter().filter_map(|e| get_string(Some(e), "path")).map(|p| super::ctx::basename(&super::ctx::dirname(p))).collect();
+    let folders: Vec<String> = own.iter().filter_map(|e| get_string(Some(e), "path")).map(|p| super::ctx::basename(windows, &super::ctx::dirname(windows, p))).collect();
     let added: Vec<Value> = CODEX_UNFIT_SKILLS
         .iter()
         .filter(|name| {

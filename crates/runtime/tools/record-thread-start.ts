@@ -1622,6 +1622,35 @@ add("captured-work-steps", {
     { op: "capturedWorkSteps", session: PS("ps-8", "ext-8") },
   ],
 });
+// ---- the history handoff of a new session (buildProviderHandoff, also folded in from record-thread-lifecycle.ts)
+const handoffOp = (thread = "pub-a1") => ({ op: "buildProviderHandoff", agent: "a1", thread });
+const HANDOFF_SESSIONS = [PS("ps-1", "ext-1"), session("ps-2", "pub-a1", "claude", "ext-2", "inactive")];
+const HANDOFF_HISTORY = [...HISTORY, row(6, "assistant", "Done.", "ps-9", "t3"), row(7, "assistant", "Checked again.", "ps-1", "t1")];
+add("handoff-execution-thread", { conv: { executions: ["exec-1"] }, sessions: HANDOFF_SESSIONS, history: HANDOFF_HISTORY, ops: [handoffOp("exec-1")] });
+add("handoff-no-sessions", { history: HANDOFF_HISTORY, ops: [handoffOp()] });
+add("handoff-sessions-and-steps", {
+  sessions: HANDOFF_SESSIONS,
+  history: HANDOFF_HISTORY,
+  files: { [P.steps("ps-1")]: JSON.stringify({ t1: "Ran tests; 3 passed." }), [P.steps("ps-2")]: JSON.stringify({ t2: "Edited tests." }) },
+  ops: [handoffOp()],
+});
+add("handoff-capture-unavailable", {
+  sessions: HANDOFF_SESSIONS,
+  history: HANDOFF_HISTORY,
+  files: { [P.steps("ps-2")]: JSON.stringify({ t2: "" }) },
+  fsFail: [{ op: "readFile", match: sha("ps-1"), code: "EACCES" }],
+  ops: [handoffOp()],
+});
+add("handoff-earlier-chat", { sessions: HANDOFF_SESSIONS, history: HANDOFF_HISTORY, reset: "m003", ops: [handoffOp()] });
+add("handoff-branch", { conv: { tasks: ["task-1"], executions: ["task-1"] }, options: { branchThread: (thread: string) => thread === "task-1" }, history: HANDOFF_HISTORY, ops: [handoffOp("task-1")] });
+add("handoff-task-thread-no-branch", { conv: { tasks: ["task-2"], executions: ["task-2"] }, history: HANDOFF_HISTORY, ops: [handoffOp("task-2")] });
+add("handoff-imported", { options: { importedHistory: (thread: string) => thread === "pub-a1" }, history: HANDOFF_HISTORY, ops: [handoffOp()] });
+add("handoff-empty-history", { sessions: HANDOFF_SESSIONS, history: [], reset: "m000", ops: [handoffOp()] });
+add("rotate-unloaded-session", {
+  sessions: [session("ps-1", "pub-a1", "codex", "ext-1")],
+  conv: { bound: [["ext-1", "a1", "pub-a1"]] },
+  ops: [{ op: "rotateProviderSession", agent: "a1", client: "c-codex", ext: "ext-1" }, { op: "consumePendingHandoff", thread: "ext-codex-1" }],
+});
 add("read-and-save-work-steps", {
   agents: [A.codex, A.claude],
   clients: [C.codex, C.claude],

@@ -1,13 +1,12 @@
-//! Replays the thread-lifecycle fixtures: `handoff-history.json` (the real `handoff-history.ts`: reads, renderers, digests) and
-//! `thread-lifecycle.json` (the real `ThreadLifecycle` rotation and handoff methods with logging fakes, see
-//! `tools/record-handoff-history.ts` and `tools/record-thread-lifecycle.ts`).
+//! Replays `handoff-history.json` (the real `handoff-history.ts`: reads, renderers, digests; see
+//! `tools/record-handoff-history.ts`). The `ThreadLifecycle` methods themselves (rotation, handoff, start, resume) are
+//! replayed by `tests/thread_start.rs` from `tools/record-thread-start.ts`.
 use codebot_runtime::redaction::Redactor;
-use codebot_runtime::thread_lifecycle::ThreadLifecycle;
 use codebot_runtime::thread_lifecycle::handoff_history::{
     HandoffHistory, HistoryDatabase, Names, Steps, append_routine_digest, handoff_has_history, has_earlier_chat, read_handoff_history, render_provider_handoff, render_routine_handoff,
     unsent_handoff,
 };
-use codebot_runtime::turn_lifecycle::{PortError, PortResult, TurnError, TurnPorts};
+use codebot_runtime::turn_lifecycle::PortError;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -103,63 +102,4 @@ fn long_step(seed: &str, n: usize) -> String {
         text.push_str(&format!("{seed} line {}. ", text.chars().count()));
     }
     text.chars().take(n).collect()
-}
-
-struct Replay<'a> {
-    expected: &'a [Value],
-    at: usize,
-    label: String,
-}
-
-impl TurnPorts for Replay<'_> {
-    fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
-        let Some(want) = self.expected.get(self.at) else { panic!("{}: extra call #{}: {name} {}", self.label, self.at, Value::Array(args.to_vec())) };
-        let want_args = &want["a"];
-        let got_args = Value::Array(args.to_vec());
-        if want["k"] != name || *want_args != got_args {
-            panic!("{}: call #{} differs\n  want {} {want_args}\n  got  {name} {got_args}", self.label, self.at, want["k"]);
-        }
-        self.at += 1;
-        Ok(want.get("r").cloned().unwrap_or(Value::Null))
-    }
-
-    fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
-}
-
-#[test]
-fn thread_lifecycle_matches_the_typescript_code() {
-    let all = fixture("thread-lifecycle.json");
-    let redactor = Redactor::new();
-    let mut checked = 0;
-    for scenario in all["scenarios"].as_array().unwrap() {
-        let name = scenario["name"].as_str().unwrap();
-        let agents = scenario["cfg"]["agents"].as_array().unwrap();
-        let mut lifecycle = ThreadLifecycle::new();
-        for (index, op) in scenario["ops"].as_array().unwrap().iter().enumerate() {
-            assert!(op["error"].is_null(), "{name}: the recorder failed");
-            let kind = op["op"]["op"].as_str().unwrap();
-            let mut replay = Replay { expected: op["calls"].as_array().unwrap(), at: 0, label: format!("{name} op {index} {kind}") };
-            let agent_id = op["op"]["agent"].as_str().unwrap();
-            let thread = op["op"]["thread"].as_str().unwrap_or("");
-            let ext = op["op"]["ext"].as_str().unwrap_or("");
-            let outcome: Result<Value, TurnError> = match kind {
-                "handoff" => lifecycle.build_provider_handoff(&mut replay, &redactor, agent_id, thread).map(|t| t.map_or(Value::Null, Value::String)),
-                "rotates" => lifecycle.rotates_session(&mut replay, agent_id, ext).map(Value::Bool),
-                "retire" => {
-                    let agent = agents.iter().find(|a| a["id"] == agent_id).unwrap_or(&agents[0]).clone();
-                    lifecycle.retire_provider_session(&mut replay, &agent, ext).map(|()| Value::Null)
-                }
-                "rotate" => lifecycle.rotate_provider_session(&mut replay, agent_id, "codex", ext).map(|t| t.map_or(Value::Null, Value::String)),
-                "drop" => lifecycle.drop_refused_provider_session(&mut replay, agent_id, ext).map(|()| Value::Null),
-                other => panic!("unknown op {other}"),
-            };
-            match outcome {
-                Ok(result) => assert_eq!(result, op["result"], "{}: result", replay.label),
-                Err(error) => panic!("{}: {error:?}", replay.label),
-            }
-            assert_eq!(replay.at, replay.expected.len(), "{}: fewer calls than the TS code made", replay.label);
-            checked += replay.at;
-        }
-    }
-    assert!(checked > 100, "only {checked} calls replayed");
 }

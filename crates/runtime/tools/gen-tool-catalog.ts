@@ -1,9 +1,7 @@
 // biome-ignore-all lint: generator script, run by hand with bun; it reads the real tool catalog.
 // Generates src/data/tool-catalog.json: the built-in tool catalog with its JSON Schemas (the output of zod through
 // advertisedJsonSchema, so Rust never needs zod), the tool-to-advanced-feature map (probed through the real gate), the
-// direct tools, the discovery tool schemas and the English error texts. The Velm tools (CODEBOT_VELM) are kept apart, in
-// `velm`, whatever the generating shell's switch: the Rust catalog puts them back after `velm.after` while its own switch
-// is on, like `velmToolDefinitions()` in src/backend/codebot-tools.ts. Run from the repo root:
+// direct tools, the discovery tool schemas and the English error texts. Run from the repo root:
 //   bun crates/runtime/tools/gen-tool-catalog.ts          (write)
 //   bun crates/runtime/tools/gen-tool-catalog.ts --check  (exit 1 when the file is stale)
 // A vitest test (src/main/rust-bridge/runtime-catalog-data.test.ts) compares buildToolCatalogData() with the file.
@@ -71,7 +69,6 @@ export function buildToolCatalogData() {
   const searched = discoverTools({ threadId: "t", turnId: "t", callId: "c", namespace: "codebot", tool: "tool_search", arguments: { query: "zzzznomatchzzzz" } } as never, "claude") as any;
   return {
     catalog,
-    // The entries BUILTIN_TOOL_CATALOG has for the Velm tools while they are on (made the same way).
     velm: {
       after: CRM_TOOL_DEFINITIONS.at(-1)?.name ?? null,
       catalog: VELM_TOOL_DEFINITIONS.map((definition) => ({

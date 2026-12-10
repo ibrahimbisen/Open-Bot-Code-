@@ -4,7 +4,7 @@
 //!
 //! The order of the port calls is the TS evaluation order (object literals and argument lists left to right).
 use super::ThreadLifecycle;
-use super::ctx::{Client, Res, effect, error_of, failure, gs, is_defect, is_provider_timeout, join, js_order, js_sort, sha256_hex, spread_into, sync, truthy};
+use super::ctx::{Client, Res, arr, effect, error_of, failure, gs, is_defect, is_provider_timeout, join_text, js_order, js_sort, sha256_hex, spread_into, sync, text_of, truthy};
 use super::mcp::{self, COMPUTER_USE_ID, GITHUB_ID};
 use super::provider::{self, descriptor};
 use crate::prompts::turn_context::{memory_context, memory_context_update};
@@ -52,12 +52,8 @@ fn put(params: &mut Map<String, Value>, key: &str, value: Option<&Value>) {
     }
 }
 
-fn arr(v: &Value) -> &[Value] {
-    v.as_array().map_or(&[], Vec::as_slice)
-}
-
 pub(super) fn session_name(agent: &Value) -> String {
-    format!("{SESSION_NAME_PREFIX}{}", gs(agent, "name").unwrap_or("undefined"))
+    format!("{SESSION_NAME_PREFIX}{}", text_of(agent.get("name")))
 }
 
 pub(super) fn session_name_prefix() -> &'static str {
@@ -67,7 +63,7 @@ pub(super) fn session_name_prefix() -> &'static str {
 /// `instructionsFileSection(file)` of `developer-instructions.ts`.
 fn instructions_file_section(file: &Value, redactor: &Redactor) -> Vec<String> {
     let Some(text) = gs(file, "text").filter(|t| !t.is_empty()) else { return Vec::new() };
-    let name = file.get("fileName").map_or_else(|| "undefined".to_string(), |v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
+    let name = text_of(file.get("fileName"));
     let mut lines = vec![
         format!("Your instruction file, {name} at your workspace root:"),
         "<agent_instructions>".to_string(),
@@ -174,7 +170,7 @@ impl ThreadLifecycle {
         let hidden: Vec<&str> = if cli_reads_project_files {
             provider::INSTRUCTION_FILE_NAMES
                 .into_iter()
-                .filter(|name| !read.contains(name) && (gs(&sent, "fileName") == Some(name) || arr(&missing).iter().any(|m| m.as_str() == Some(name))))
+                .filter(|name| !read.contains(name) && (gs(&sent, "fileName") == Some(*name) || arr(&missing).iter().any(|m| m.as_str() == Some(*name))))
                 .collect()
         } else {
             Vec::new()
@@ -189,10 +185,10 @@ impl ThreadLifecycle {
         if d.home_skills != "instructions" {
             return Ok(Vec::new());
         }
-        let workspace = gs(agent, "workspacePath").unwrap_or("undefined");
+        let workspace = text_of(agent.get("workspacePath"));
         let mut read: HashSet<String> = HashSet::new();
         for folder in d.skill_folders {
-            let names = effect(ports, "homeSkills.skillFolderNames", &[json!(join(&[workspace, folder]))])?;
+            let names = effect(ports, "homeSkills.skillFolderNames", &[json!(self.path(&[&workspace, folder]))])?;
             read.extend(arr(&names).iter().filter_map(Value::as_str).map(str::to_string));
         }
         let skills = effect(ports, "homeSkills.listHomeSkills", &[])?;
@@ -204,7 +200,7 @@ impl ThreadLifecycle {
         if client.provider != "codex" {
             return Ok(json!([]));
         }
-        let folder = join(&[gs(agent, "workspacePath").unwrap_or("undefined"), ".agents", "skills"]);
+        let folder = self.path(&[&text_of(agent.get("workspacePath")), ".agents", "skills"]);
         effect(ports, "homeSkills.userSkillFolderNames", &[json!(folder)])
     }
 
@@ -290,7 +286,7 @@ impl ThreadLifecycle {
         config.insert("features.goals".into(), json!(false));
         config.insert("features.request_permissions_tool".into(), json!(false));
         config.insert("features.multi_agent_v2_dynamic_tools".into(), json!(true));
-        for (key, value) in mcp::codex_prompt_settings(own.get("read")) {
+        for (key, value) in mcp::codex_prompt_settings(own.get("read"), self.config.windows_paths) {
             config.insert(key, value);
         }
         for key in ["plugins.browser@openai-bundled.enabled", "plugins.chrome@openai-bundled.enabled", "plugins.chrome-dev@openai-bundled.enabled", "plugins.chrome-internal@openai-bundled.enabled"] {
@@ -356,7 +352,7 @@ impl ThreadLifecycle {
         let mut identity = vec![field("name"), field("title"), field("description")];
         if truthy(Some(&sync(ports, "lockLevel.lockEnforced", &[agent.clone()])?)) {
             let level = sync(ports, "lockLevel.agentLockLevel", &[agent.clone()])?;
-            identity.push(json!(format!("lock-{}", level.as_str().map_or_else(|| level.to_string(), str::to_string))));
+            identity.push(json!(format!("lock-{}", text_of(Some(&level)))));
         }
         if !arr(&folders).is_empty() {
             let mut entry = vec![json!("folders")];
@@ -390,7 +386,8 @@ impl ThreadLifecycle {
             Value::Array(identity),
         ];
         if let Some(entries) = environment.as_object().filter(|o| !o.is_empty()) {
-            let mut pairs: Vec<(String, Value)> = entries.iter().map(|(k, v)| (format!("{k},{}", v.as_str().map_or_else(|| v.to_string(), str::to_string)), json!([k, v]))).collect();
+            // `Object.entries(environment).sort()`: the pairs compare as `String([name, value])`.
+            let mut pairs: Vec<(String, Value)> = entries.iter().map(|(k, v)| (format!("{k},{}", join_text(Some(v))), json!([k, v]))).collect();
             pairs.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
             list.push(Value::Array(pairs.into_iter().map(|(_, pair)| pair).collect()));
         }
@@ -405,7 +402,7 @@ impl ThreadLifecycle {
         if instructions_file.get("fileName") != Some(&json!("AGENTS.md")) {
             list.push(json!(["instructions-file", instructions_file.get("fileName").cloned().unwrap_or(Value::Null)]));
         }
-        if let Some(text) = instructions_file.get("found").and_then(|f| f.get("text")).filter(|t| truthy(Some(t))) {
+        if let Some(text) = instructions_file.get("found").and_then(|f| f.get("text")).filter(|t| truthy(Some(*t))) {
             list.push(json!(["instructions", text]));
         }
         if !catalog_commands.is_empty() {

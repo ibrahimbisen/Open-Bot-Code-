@@ -66,7 +66,7 @@ async fn qa_bug_6_today_a_lone_surrogate_makes_an_answer_without_id() {
     let answer = wire.send(REPLY_WITH_LONE_SURROGATE).await;
     assert!(answer["id"].is_null(), "{answer}");
     assert_eq!(answer["error"]["code"], -32700, "{answer}");
-    assert!(answer["error"]["message"].as_str().unwrap().contains("surrogate"), "{answer}");
+    assert!(answer["error"]["message"].as_str().unwrap().contains("hex escape"), "{answer}");
 }
 
 /// QA bug #6: a frame the TS side wrote must get an answer with its id (accepted, with U+FFFD for the lone surrogate

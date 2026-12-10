@@ -51,6 +51,8 @@ impl TurnPorts for Lenient {
         }
         Ok(self.resolve(want.get("r").unwrap_or(&Value::Null)))
     }
+
+    fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
 }
 
 /// The busy waits of `refusals` refusals in a row, as the Rust scheduler sets them.

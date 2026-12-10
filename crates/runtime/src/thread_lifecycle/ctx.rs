@@ -52,6 +52,14 @@ pub fn failure(kind: &str, message: &str, extra: &[(&str, Value)]) -> TurnError 
     TurnError::Port(Value::Object(error).to_string())
 }
 
+/// The text of an error as a port answers it: the error JSON, with the defect mark.
+pub fn error_text(e: &TurnError) -> String {
+    match e {
+        TurnError::Port(text) => text.clone(),
+        TurnError::Unsupported(reason) => json!({ "kind": "Error", "message": reason, "defect": true }).to_string(),
+    }
+}
+
 pub fn is_defect(e: &TurnError) -> bool {
     match e {
         TurnError::Port(text) => error_json(text).get("defect") == Some(&Value::Bool(true)),
@@ -153,15 +161,64 @@ impl Client {
     }
 }
 
-/// A client in a port answer: `None` for `undefined` / `null`.
-pub fn client_of(value: &Value) -> Option<Client> {
-    Client::from_json(value)
+/// The id of a client in a port answer or a parameter: `{"$client": id, ...}`, `{"id": id}` or a bare id.
+pub fn client_id_of(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(id) => Some(id.as_str()),
+        Value::Object(o) => o.get("$client").or_else(|| o.get("id")).and_then(Value::as_str),
+        _ => None,
+    }
+}
+
+/// `answer === client`: TS compares clients by identity, here by id.
+pub fn same_client(answer: &Value, client: &Client) -> bool {
+    client_id_of(answer) == Some(client.id.as_str())
+}
+
+/// A client in a port answer or a parameter; `None` for `undefined` / `null`. A full client JSON is read as it is; a
+/// reference without `provider` (a bare id, `{"$client": id}`) is described by the host port `clients.describe [id]`,
+/// which answers the full JSON. That port is not a TS call: the recordings send full clients.
+pub fn resolve_client(ports: &mut dyn TurnPorts, value: &Value) -> Res<Option<Client>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    if value.get("provider").is_some()
+        && let Some(client) = Client::from_json(value)
+    {
+        return Ok(Some(client));
+    }
+    let Some(id) = client_id_of(value) else { return Ok(None) };
+    let described = sync(ports, "clients.describe", &[json!(id)])?;
+    Ok(Client::from_json(&described))
 }
 
 // ---------------------------------------------------------------- values
 
 pub fn gs<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
+}
+
+/// The elements of a JSON array (none for another value).
+pub fn arr(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], Vec::as_slice)
+}
+
+/// An element of `Array.prototype.join` / `toString`: `undefined` and `null` are empty, the rest as `String(value)`.
+pub fn join_text(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        other => text_of(other),
+    }
+}
+
+/// `${value}` of a JSON value in a template string.
+pub fn text_of(v: Option<&Value>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) => "null".into(),
+        Some(other) => other.to_string(),
+    }
 }
 
 /// JS truthiness of a JSON value (`undefined` = `None`).
@@ -249,9 +306,9 @@ pub fn sha256_hex(text: &str) -> String {
 
 // ---------------------------------------------------------------- paths
 
-/// `path.join(...parts)` of Node on this platform (posix; win32 on Windows).
-pub fn join(parts: &[&str]) -> String {
-    if cfg!(windows) { join_win32(parts) } else { join_posix(parts) }
+/// `path.join(...parts)` of Node: `path.win32.join` when `windows`, else `path.posix.join`.
+pub fn join(windows: bool, parts: &[&str]) -> String {
+    if windows { join_win32(parts) } else { join_posix(parts) }
 }
 
 pub fn join_posix(parts: &[&str]) -> String {
@@ -292,18 +349,22 @@ pub fn normalize_posix(path: &str) -> String {
     if absolute { format!("/{text}") } else { text }
 }
 
-/// `path.win32.join`, for the paths this module builds (a drive or UNC root, then plain segments).
+/// `path.win32.join` for the paths this module builds: a drive or UNC root, then plain segments. Best effort: the
+/// recordings are POSIX paths.
 fn join_win32(parts: &[&str]) -> String {
     let joined = parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("\\");
     if joined.is_empty() {
         return ".".into();
     }
     let unified = joined.replace('/', "\\");
-    let (root, rest) = if unified.starts_with("\\\\") {
-        ("\\\\".to_string(), &unified[2..])
+    let (root, rest) = if let Some(rest) = unified.strip_prefix("\\\\") {
+        ("\\\\".to_string(), rest)
     } else if unified.len() >= 2 && unified.as_bytes()[1] == b':' {
         let drive = &unified[..2];
-        if unified[2..].starts_with('\\') { (format!("{drive}\\"), &unified[3..]) } else { (drive.to_string(), &unified[2..]) }
+        match unified[2..].strip_prefix('\\') {
+            Some(rest) => (format!("{drive}\\"), rest),
+            None => (drive.to_string(), &unified[2..]),
+        }
     } else if let Some(rest) = unified.strip_prefix('\\') {
         ("\\".to_string(), rest)
     } else {
@@ -335,18 +396,21 @@ fn join_win32(parts: &[&str]) -> String {
     format!("{root}{text}")
 }
 
-/// `path.dirname` (posix; `\` also separates on Windows).
-pub fn dirname(path: &str) -> String {
-    let sep = |c: char| c == '/' || (cfg!(windows) && c == '\\');
-    if path.is_empty() {
+fn is_separator(windows: bool, c: char) -> bool {
+    c == '/' || (windows && c == '\\')
+}
+
+/// `path.dirname`: the POSIX algorithm of Node; on Windows `\\` also separates (best effort for drive roots).
+pub fn dirname(windows: bool, path: &str) -> String {
+    let chars: Vec<char> = path.chars().collect();
+    if chars.is_empty() {
         return ".".into();
     }
-    let chars: Vec<char> = path.chars().collect();
-    let has_root = sep(chars[0]);
+    let has_root = is_separator(windows, chars[0]);
     let mut end: Option<usize> = None;
     let mut matched_slash = true;
     for i in (1..chars.len()).rev() {
-        if sep(chars[i]) {
+        if is_separator(windows, chars[i]) {
             if !matched_slash {
                 end = Some(i);
                 break;
@@ -357,21 +421,20 @@ pub fn dirname(path: &str) -> String {
     }
     match end {
         None => {
-            if has_root { "/".into() } else { ".".into() }
+            if has_root { chars[0].to_string() } else { ".".into() }
         }
-        Some(1) if has_root => "//".into(),
+        Some(1) if has_root => chars[..2].iter().collect(),
         Some(e) => chars[..e].iter().collect(),
     }
 }
 
-/// `path.basename` (posix; `\` also separates on Windows).
-pub fn basename(path: &str) -> String {
-    let sep = |c: char| c == '/' || (cfg!(windows) && c == '\\');
-    let trimmed = path.trim_end_matches(sep);
+/// `path.basename`: the last segment without trailing separators.
+pub fn basename(windows: bool, path: &str) -> String {
+    let trimmed = path.trim_end_matches(|c| is_separator(windows, c));
     if trimmed.is_empty() {
         return String::new();
     }
-    match trimmed.rfind(sep) {
+    match trimmed.rfind(|c| is_separator(windows, c)) {
         Some(i) => trimmed[i + 1..].to_string(),
         None => trimmed.to_string(),
     }
@@ -386,11 +449,14 @@ mod tests {
         assert_eq!(join_posix(&["/obc-user", "provider-work-steps/v2"]), "/obc-user/provider-work-steps/v2");
         assert_eq!(join_posix(&["/work/mia/", ".agents", "skills"]), "/work/mia/.agents/skills");
         assert_eq!(join_posix(&["/a/b", "../c"]), "/a/c");
-        assert_eq!(dirname("/home/u/.codex/skills/pets/SKILL.md"), "/home/u/.codex/skills/pets");
-        assert_eq!(basename("/home/u/.codex/skills/pets"), "pets");
-        assert_eq!(basename("SKILL.md"), "SKILL.md");
-        assert_eq!(dirname("SKILL.md"), ".");
-        assert_eq!(dirname("/x"), "/");
+        assert_eq!(join_posix(&["", "provider-handoffs"]), "provider-handoffs");
+        assert_eq!(dirname(false, "/home/u/.codex/skills/pets/SKILL.md"), "/home/u/.codex/skills/pets");
+        assert_eq!(basename(false, "/home/u/.codex/skills/pets"), "pets");
+        assert_eq!(basename(false, "SKILL.md"), "SKILL.md");
+        assert_eq!(dirname(false, "SKILL.md"), ".");
+        assert_eq!(dirname(false, "/x"), "/");
+        assert_eq!(join(true, &["C:\\Users\\u", "provider-handoffs", "ab"]), "C:\\Users\\u\\provider-handoffs\\ab");
+        assert_eq!(basename(true, &dirname(true, "C:\\u\\skills\\pets\\SKILL.md")), "pets");
     }
 
     #[test]

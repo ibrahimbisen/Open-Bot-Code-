@@ -31,7 +31,44 @@ fn known_bug(at: &str, zone: Option<&str>) -> Option<u32> {
     if at.starts_with("-000001") || at.starts_with("0000-") {
         return Some(4);
     }
+    // Not a port bug: jiff reads the system zone database (tz 2026f on this Mac), Node 24 has tz 2026e, and 2026f moved
+    // Cuba's 2026 fall-back to 2027-11-07. The Rust answer follows the newer rules (see `qa_havana_follows_the_system_database`).
+    if zone == "America/Havana" {
+        return Some(0);
+    }
+    if at.starts_with("+275760") || zone == "posixrules" || zone == "Factory" {
+        return Some(10);
+    }
     None
+}
+
+/// The only cases set aside as tz data (not code): Cuba, around the 2026 and 2027 changes, and nowhere else.
+#[test]
+fn qa_havana_follows_the_system_database() {
+    let all = fixture();
+    let mut differ = Vec::new();
+    for (at, zone, want) in cases(&all, |_, zone| zone == Some("America/Havana")) {
+        if routine_local_time(at, zone) != want {
+            differ.push(at.to_string());
+        }
+    }
+    assert!(differ.iter().all(|at| at.starts_with("2026-11-01") || at.starts_with("2027-03-1")), "{differ:?}");
+}
+
+/// QA bug #10: edges of the range. V8 gives a line for every `Date` up to `+275760-09-13` (8.64e15 ms); jiff stops at
+/// year 9999, so the Rust gives none. Intl rejects the tz file names `posixrules` and `Factory` (no line); jiff reads them.
+#[test]
+#[ignore = "QA bug #10"]
+fn qa_bug_10_range_and_zone_name_edges() {
+    let all = fixture();
+    let mut failures = Vec::new();
+    for (at, zone, want) in cases(&all, |at, zone| known_bug(at, zone) == Some(10)) {
+        let got = routine_local_time(at, zone);
+        if got != want {
+            failures.push(format!("{at:?} in {zone:?}: want {want:?} got {got:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
@@ -100,4 +137,44 @@ fn qa_date_parse_matches_v8_for_iso_forms() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The narrower `Date.parse` ports may refuse a spelling (they say which forms they read), but a value they do give
+/// must be V8's: `turn_lifecycle::util::parse_iso` (delivery `createdAt` -> queue wait), `parse_any_iso`, and
+/// `routine_timer::parse_iso` (routine times, `Retry-After`).
+fn narrow_parse_mismatches() -> Vec<String> {
+    use codebot_runtime::turn_lifecycle::util::{parse_any_iso, parse_iso};
+    let all = fixture();
+    let mut failures = Vec::new();
+    for case in all["dateParses"].as_array().unwrap() {
+        let text = case["text"].as_str().unwrap();
+        let want = case["ms"].as_i64();
+        let routine = codebot_runtime::routine_timer::parse_iso(text);
+        let ports: [(&str, Option<i64>); 3] = [
+            ("turn_lifecycle::util::parse_iso", parse_iso(text)),
+            ("turn_lifecycle::util::parse_any_iso", parse_any_iso(text)),
+            ("routine_timer::parse_iso", routine.is_finite().then_some(routine as i64)),
+        ];
+        for (port, got) in ports {
+            if got.is_some() && got != want {
+                failures.push(format!("{port}({text:?}) = {got:?}, V8 Date.parse = {want:?}"));
+            }
+        }
+    }
+    failures
+}
+
+/// QA bug #9: `turn_lifecycle::util::parse_iso` reads more than three fraction digits as milliseconds
+/// (`.123456Z` -> +123456 ms instead of +123 ms), where V8 keeps the first three.
+#[test]
+#[ignore = "QA bug #9"]
+fn qa_bug_9_narrow_date_parsers_never_give_a_wrong_value() {
+    let failures = narrow_parse_mismatches();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn qa_bug_9_today_only_the_fraction_digits_differ() {
+    let failures = narrow_parse_mismatches();
+    assert!(failures.iter().all(|f| f.starts_with("turn_lifecycle::util::parse_iso(") && f.contains('.')), "{}", failures.join("\n"));
 }
