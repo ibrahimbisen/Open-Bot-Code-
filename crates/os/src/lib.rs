@@ -10,6 +10,7 @@ pub mod machine;
 /// Child processes with extra file descriptors passed like Node does on Windows (the control pipe of a local server).
 pub mod node_spawn;
 pub mod notify;
+pub mod notify_click;
 pub mod resource;
 pub mod safe_storage;
 pub mod secrets;

@@ -94,6 +94,17 @@ pub fn emit_opened(app: &tauri::AppHandle, payload: serde_json::Value) -> bool {
     open(app, OPENED_CHANNEL, payload)
 }
 
+/// Shows a notification whose click sends `notifications:opened-event` with `payload` (`opened_payload`): the one
+/// call for the agent reply, request and thread producers. Blocking (run it with `spawn_blocking`). Returns whether
+/// this platform reports the click.
+pub fn show_opened(app: &tauri::AppHandle, request: &codebot_os::notify::NotificationRequest, payload: serde_json::Value) -> Result<bool, String> {
+    let handle = app.clone();
+    codebot_os::notify::show_with_click(request, move || {
+        emit_opened(&handle, payload);
+    })
+    .map_err(|error| error.to_string())
+}
+
 /// The click of a workflow notification.
 pub fn emit_workflow_opened(app: &tauri::AppHandle, workflow_id: &str) -> bool {
     open(app, WORKFLOW_OPENED_CHANNEL, workflow_opened_payload(workflow_id))

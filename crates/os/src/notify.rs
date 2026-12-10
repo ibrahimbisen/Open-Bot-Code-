@@ -71,15 +71,30 @@ pub fn show(request: &NotificationRequest) -> Result<(), NotifyError> {
 }
 
 /// Shows the notification and calls `on_click` once when the user clicks it (Electron's `Notification` `click`).
-/// Linux: the notification server's default action, awaited on a thread. macOS (needs a
-/// `UNUserNotificationCenter` delegate) and Windows (toast activation) do not report clicks yet: the notification is
-/// shown and `on_click` never runs. Returns whether this platform can report the click.
+/// Linux: the notification server's default action, awaited on a thread. macOS: `UNUserNotificationCenter` and its
+/// delegate (only in an app bundle; elsewhere the plain notification without a click). Windows: toast activation.
+/// Returns whether the click can be reported.
 pub fn show_with_click(request: &NotificationRequest, on_click: impl FnOnce() + Send + 'static) -> Result<bool, NotifyError> {
+    if request.title.trim().is_empty() {
+        return Err(NotifyError::EmptyTitle);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if crate::notify_click::in_app_bundle(std::env::current_exe().ok().as_deref()) {
+            crate::notify_click::macos::show(&request.title, &request.body, request.silent, Box::new(on_click)).map_err(NotifyError::Failed)?;
+            return Ok(true);
+        }
+        let _ = on_click;
+        show(request).map(|()| false)
+    }
+    #[cfg(windows)]
+    {
+        let app_id = windows_app_id().unwrap_or(tauri_winrt_notification::Toast::POWERSHELL_APP_ID);
+        crate::notify_click::windows::show(app_id, &request.title, &request.body, request.silent, Box::new(on_click)).map_err(NotifyError::Failed)?;
+        Ok(true)
+    }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        if request.title.trim().is_empty() {
-            return Err(NotifyError::EmptyTitle);
-        }
         let mut notification = notify_rust::Notification::new();
         notification.summary(&request.title).body(&request.body).action("default", "Open");
         let handle = notification.show().map_err(|error| NotifyError::Failed(error.to_string()))?;
@@ -91,11 +106,6 @@ pub fn show_with_click(request: &NotificationRequest, on_click: impl FnOnce() + 
             });
         });
         Ok(true)
-    }
-    #[cfg(not(all(unix, not(target_os = "macos"))))]
-    {
-        let _ = on_click;
-        show(request).map(|()| false)
     }
 }
 
