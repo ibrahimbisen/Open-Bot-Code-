@@ -522,6 +522,7 @@ impl HostEventsService {
         }
         let route = self.require_route(owner, &id)?;
         let secret = self.cipher.decrypt(&node_base64(&text(&route, "secretCiphertext")))?;
+        self.cipher.register_secret(&secret);
         let trigger = &routine["trigger"];
         let event_type = trigger.get("eventType").and_then(Value::as_str).unwrap_or(TEST_EVENT_TYPE).to_string();
         let filters = trigger.get("filters").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -782,7 +783,10 @@ impl HostEventsService {
         let owner = route["owner"].clone();
         let owner_kind = Some(text(&owner, "kind"));
         let secret = match self.cipher.decrypt(&node_base64(&text(&route, "secretCiphertext"))) {
-            Ok(secret) => secret,
+            Ok(secret) => {
+                self.cipher.register_secret(&secret);
+                secret
+            }
             Err(_) => {
                 tracing::warn!("A webhook signing secret could not be decrypted.");
                 return Ok(refused(503, "secret_unreadable", owner_kind, false));
@@ -977,6 +981,7 @@ impl HostEventsService {
 
     /// `#encrypt(secret)`: the ciphertext in base64.
     fn encrypt(&self, secret: &str) -> Result<String, HostError> {
+        self.cipher.register_secret(secret);
         self.cipher.encrypt(secret).map(|sealed| base64::engine::general_purpose::STANDARD.encode(sealed))
     }
 

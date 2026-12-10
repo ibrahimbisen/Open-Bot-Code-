@@ -30,6 +30,7 @@ pub mod event_adapter;
 pub mod agent_events;
 pub mod store;
 pub mod host;
+pub mod server;
 pub mod service;
 pub mod egress;
 pub mod egress_link;

@@ -179,7 +179,7 @@ fn member_name(member: &MemberSummary) -> String {
 }
 
 /// `serverAuditName(id, name)` (the name cut to 200 UTF-16 units).
-fn audit_name(member: &MemberSummary) -> Value {
+pub(crate) fn audit_name(member: &MemberSummary) -> Value {
     let name = member_name(member);
     let mut cut = String::new();
     let mut units = 0;
@@ -1146,7 +1146,12 @@ impl HostService {
     // ------------------------------------------------------------------------------------------------ members
 
     async fn list_remote_members(&self, host_id: &str) -> HostResult<Vec<RemoteDirectoryMember>> {
-        let members = self.services.account().list_remote_members(host_id).await.map_err(from_service)?;
+        // `listRemoteMembers: localServerChild ? () => localServerMembers.list() : centralAuth.listRemoteMembers`.
+        let parent = if self.options.password_owner { self.services.parent() } else { None };
+        let members = match parent {
+            Some(parent) => parent.list_members().await.map_err(from_service)?,
+            None => self.services.account().list_remote_members(host_id).await.map_err(from_service)?,
+        };
         members
             .iter()
             .map(|member| directory_member(member).ok_or_else(|| HostError::plain("Invalid remote member.")))
@@ -1389,6 +1394,22 @@ impl HostService {
         Ok(serde_json::to_value(sessions).unwrap_or(Value::Null))
     }
 
+    /// `#revokeWebRtcSession(sessionId)` (`onSessionRevoked` of the Team API): the account's end of the session and the
+    /// gateway's, together.
+    pub async fn revoke_web_rtc_session(&self, session_id: &str) -> HostResult<()> {
+        let account = self.services.account();
+        let end = async { account.end_remote_session(session_id).await.map_err(from_service) };
+        let gateway = async {
+            match &self.ports.webrtc {
+                Some(gateway) => gateway.revoke_session(session_id.to_string()).await,
+                None => Ok(()),
+            }
+        };
+        let (ended, revoked) = futures_util::join!(end, gateway);
+        ended?;
+        revoked
+    }
+
     /// `revokeSession(sessionId)`.
     pub async fn revoke_session(&self, session_id: &str) -> HostResult<()> {
         let _operation = self.operation();
@@ -1585,6 +1606,54 @@ impl HostService {
         if self.ports.api.set_local_typing(agent_id, typing) {
             self.ports.api.refresh_presence();
         }
+    }
+
+    // ------------------------------------------------------------------------------------- direct messages
+
+    /// `#currentMemberId()`.
+    async fn current_member_id(&self) -> HostResult<String> {
+        self.find_current_member_id().await.ok_or_else(|| HostError::text("error.host.teamAccessUnavailable"))
+    }
+
+    /// `listDirectThreads()`: none without a team or a current member.
+    pub async fn list_direct_threads(&self) -> HostResult<Value> {
+        if !self.configured() {
+            return Ok(json!([]));
+        }
+        match self.find_current_member_id().await {
+            Some(member_id) => self.ports.api.list_direct_threads(&member_id),
+            None => Ok(json!([])),
+        }
+    }
+
+    /// `readDirectConversation(memberId)`.
+    pub async fn read_direct_conversation(&self, member_id: &str) -> HostResult<Value> {
+        let current = self.current_member_id().await?;
+        self.ports.api.read_direct_conversation(&current, member_id)
+    }
+
+    /// `readDirectConversationPage(memberId, anchor, limit)`.
+    pub async fn read_direct_conversation_page(&self, member_id: &str, anchor: &Value, limit: f64) -> HostResult<Value> {
+        let current = self.current_member_id().await?;
+        self.ports.api.read_direct_conversation_page(&current, member_id, anchor, limit)
+    }
+
+    /// `sendDirectMessage(input)`.
+    pub async fn send_direct_message(&self, input: &Value) -> HostResult<Value> {
+        let current = self.current_member_id().await?;
+        self.ports.api.send_direct_message(&current, input)
+    }
+
+    /// `markDirectRead({ memberId, throughSequence })`.
+    pub async fn mark_direct_read(&self, member_id: &str, through_sequence: f64) -> HostResult<Value> {
+        let current = self.current_member_id().await?;
+        self.ports.api.mark_direct_read(&current, member_id, through_sequence)
+    }
+
+    /// `setDirectTyping({ memberId, typing })`.
+    pub async fn set_direct_typing(&self, member_id: &str, typing: bool) -> HostResult<()> {
+        let current = self.current_member_id().await?;
+        self.ports.api.set_local_direct_typing(&current, member_id, typing)
     }
 
     /// `#findCurrentMemberId()`.

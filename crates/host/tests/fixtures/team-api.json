@@ -1,0 +1,569 @@
+{
+  "appVersion": "1.2.3",
+  "owner": {
+    "username": "owner",
+    "password": "correct horse battery"
+  },
+  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"3d5a72b3-f8df-4921-968a-7cdeaaec6490\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAjOPY9mO0Ma0Fde+N228HUOOsUkRp7YrUhkzSKGlk+l4=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIAPT80kP4bMF0/lQ09c66lIkz6a3WurUkejI8TXnLggh\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"865254d1-42b9-43b3-942e-491e609caee6\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T09:49:51.694Z\",\"passwordSalt\":\"fEn1Ao6mh9j1wjOBMEUonQ\",\"passwordHash\":\"HxchNsOK8rqUAi6fgkUG4iINfjTh8nFvXEFU6gxMp69mSN8RfnwIY9GvCDb1Qu89ivlVbQDbI3cq8_kUi76hsQ\"}],\"invites\":[],\"sessions\":[]}]}\n",
+  "entries": [
+    {
+      "name": "compatibility without headers",
+      "method": "GET",
+      "target": "/v1/compatibility",
+      "headers": {},
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"appVersion\":\"1.2.3\",\"protocol\":{\"minimum\":1,\"maximum\":10},\"capabilities\":[\"browser-secret-handoff\",\"agent-runtime-snapshots\",\"browser-control\",\"conversation-pagination\",\"direct-messages\",\"hosted-site-event-markers\",\"remote-desktop\",\"routine-event-markers\",\"routine-run-event-markers\",\"sidebar-layout\",\"agent-duplication\",\"opencode\",\"local-providers\",\"local-providers-v2\",\"queue-edit-v1\",\"browser-navigation\",\"browser-view\",\"browser-view-frame-point\",\"browser-view-cursor\",\"browser-view-clipboard\",\"browser-view-viewport\",\"browser-view-context-menu\",\"agent-profile-generation\",\"agent-analytics\",\"host-analytics\",\"installed-skills\",\"agent-activity\",\"conversation-unread\",\"model-scoped-usage\",\"agent-create-model\",\"eml-attachments\",\"media-attachments\",\"zip-attachments\",\"member-leave-v1\",\"context-reset-v1\",\"quiet-turn-v1\",\"message-client-id-v1\",\"workspace-directory-v1\"]}\n"
+    },
+    {
+      "name": "compatibility v9",
+      "method": "GET",
+      "target": "/v1/compatibility",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"appVersion\":\"1.2.3\",\"protocol\":{\"minimum\":1,\"maximum\":10},\"capabilities\":[\"browser-secret-handoff\",\"agent-runtime-snapshots\",\"browser-control\",\"conversation-pagination\",\"direct-messages\",\"hosted-site-event-markers\",\"remote-desktop\",\"routine-event-markers\",\"routine-run-event-markers\",\"sidebar-layout\",\"agent-duplication\",\"opencode\",\"local-providers\",\"local-providers-v2\",\"local-providers-v3\",\"open-providers-v1\",\"long-capability-lists-v1\",\"queue-edit-v1\",\"browser-navigation\",\"browser-view\",\"browser-view-frame-point\",\"browser-view-cursor\",\"browser-view-clipboard\",\"browser-view-viewport\",\"browser-view-context-menu\",\"agent-profile-generation\",\"agent-analytics\",\"host-analytics\",\"installed-skills\",\"agent-activity\",\"conversation-unread\",\"model-scoped-usage\",\"agent-create-model\",\"eml-attachments\",\"media-attachments\",\"zip-attachments\",\"mp4-attachments\",\"agent-memories-v1\",\"member-leave-v1\",\"context-reset-v1\",\"quiet-turn-v1\",\"message-client-id-v1\",\"workspace-directory-v1\",\"conversation-file-search-v1\",\"history-extent-v1\",\"queue-window-v1\",\"ui-blocks-v1\",\"browser-user-control\",\"browser-page-state\",\"browser-sign-in\",\"side-question-v1\",\"subagents-v1\",\"prompt-multi-select-v1\",\"channel-attention-v1\",\"context-usage-v1\",\"ui-block-auto-answer-v1\",\"svg-attachments\",\"sidebar-folders-v1\",\"reasoning-efforts-v1\",\"context-compact-v1\",\"ui-block-vault-v1\",\"agent-colors-v1\",\"chat-colors-v1\",\"message-delete-v1\",\"conversation-unread-from-v1\",\"any-file-attachments\",\"agent-welcome-v1\",\"mcp-many-servers-v1\",\"chat-history-v1\",\"browser-teach-v1\",\"thread-message-search-v1\",\"agent-waits-v1\",\"message-pins-v1\",\"routines-once-v1\",\"agent-usage-limit-v1\",\"video-generation-v1\",\"channel-seen-subtasks-v1\",\"workflows-media-account-v1\",\"usage-tertiary-v1\",\"workflows-media-transparent-v1\",\"pending-approval-v1\",\"usage-credits-v1\",\"channel-task-waits-v1\",\"agent-pending-runtime-v1\",\"browser-sign-in-storage-v1\",\"browser-vault-skip-v1\",\"memory-changes-v1\",\"phone-feedback-v1\",\"feedback-withdraw-v1\",\"setting-link-markers-v1\",\"provider-model-source-v1\",\"workflows-media-size-v1\",\"browser-view-page-copy-v1\",\"ui-block-preview-edit-v1\",\"agent-active-queues-v1\",\"agent-create-operation-v1\"]}\n"
+    },
+    {
+      "name": "identity without protocol headers",
+      "method": "GET",
+      "target": "/v1/identity",
+      "headers": {},
+      "status": 426,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Update this OpenBot Code client before connecting to this host.\",\"code\":\"client_update_required\",\"host\":{\"appVersion\":\"1.2.3\",\"protocol\":{\"minimum\":1,\"maximum\":10},\"capabilities\":[\"browser-secret-handoff\",\"agent-runtime-snapshots\",\"browser-control\",\"conversation-pagination\",\"direct-messages\",\"hosted-site-event-markers\",\"remote-desktop\",\"routine-event-markers\",\"routine-run-event-markers\",\"sidebar-layout\",\"agent-duplication\",\"opencode\",\"local-providers\",\"local-providers-v2\",\"queue-edit-v1\",\"browser-navigation\",\"browser-view\",\"browser-view-frame-point\",\"browser-view-cursor\",\"browser-view-clipboard\",\"browser-view-viewport\",\"browser-view-context-menu\",\"agent-profile-generation\",\"agent-analytics\",\"host-analytics\",\"installed-skills\",\"agent-activity\",\"conversation-unread\",\"model-scoped-usage\",\"agent-create-model\",\"eml-attachments\",\"media-attachments\",\"zip-attachments\",\"member-leave-v1\",\"context-reset-v1\",\"quiet-turn-v1\",\"message-client-id-v1\",\"workspace-directory-v1\"]}}\n"
+    },
+    {
+      "name": "identity with a bad protocol",
+      "method": "GET",
+      "target": "/v1/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "abc",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Invalid Team API protocol headers.\",\"code\":\"protocol_error\",\"host\":{\"appVersion\":\"1.2.3\",\"protocol\":{\"minimum\":1,\"maximum\":10},\"capabilities\":[\"browser-secret-handoff\",\"agent-runtime-snapshots\",\"browser-control\",\"conversation-pagination\",\"direct-messages\",\"hosted-site-event-markers\",\"remote-desktop\",\"routine-event-markers\",\"routine-run-event-markers\",\"sidebar-layout\",\"agent-duplication\",\"opencode\",\"local-providers\",\"local-providers-v2\",\"queue-edit-v1\",\"browser-navigation\",\"browser-view\",\"browser-view-frame-point\",\"browser-view-cursor\",\"browser-view-clipboard\",\"browser-view-viewport\",\"browser-view-context-menu\",\"agent-profile-generation\",\"agent-analytics\",\"host-analytics\",\"installed-skills\",\"agent-activity\",\"conversation-unread\",\"model-scoped-usage\",\"agent-create-model\",\"eml-attachments\",\"media-attachments\",\"zip-attachments\",\"member-leave-v1\",\"context-reset-v1\",\"quiet-turn-v1\",\"message-client-id-v1\",\"workspace-directory-v1\"]}}\n"
+    },
+    {
+      "name": "identity with a future protocol",
+      "method": "GET",
+      "target": "/v1/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "99",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 426,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Update OpenBot Code on the host before connecting.\",\"code\":\"host_update_required\",\"host\":{\"appVersion\":\"1.2.3\",\"protocol\":{\"minimum\":1,\"maximum\":10},\"capabilities\":[\"browser-secret-handoff\",\"agent-runtime-snapshots\",\"browser-control\",\"conversation-pagination\",\"direct-messages\",\"hosted-site-event-markers\",\"remote-desktop\",\"routine-event-markers\",\"routine-run-event-markers\",\"sidebar-layout\",\"agent-duplication\",\"opencode\",\"local-providers\",\"local-providers-v2\",\"queue-edit-v1\",\"browser-navigation\",\"browser-view\",\"browser-view-frame-point\",\"browser-view-cursor\",\"browser-view-clipboard\",\"browser-view-viewport\",\"browser-view-context-menu\",\"agent-profile-generation\",\"agent-analytics\",\"host-analytics\",\"installed-skills\",\"agent-activity\",\"conversation-unread\",\"model-scoped-usage\",\"agent-create-model\",\"eml-attachments\",\"media-attachments\",\"zip-attachments\",\"member-leave-v1\",\"context-reset-v1\",\"quiet-turn-v1\",\"message-client-id-v1\",\"workspace-directory-v1\"]},\"client\":{\"appVersion\":\"1.2.3\",\"protocol\":99}}\n"
+    },
+    {
+      "name": "identity",
+      "method": "GET",
+      "target": "/v1/identity",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"SwPNmYlnNeOy3DGCDlEujPlLe0K6p8ERL3PktEm_H7U\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAjOPY9mO0Ma0Fde+N228HUOOsUkRp7YrUhkzSKGlk+l4=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
+    },
+    {
+      "name": "identity proof",
+      "method": "GET",
+      "target": "/v1/identity?challenge=abc",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "null\n"
+    },
+    {
+      "name": "invitation preview of an unknown token",
+      "method": "POST",
+      "target": "/v1/invitations/preview",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"tok_unknown\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The invitation is invalid or expired.\"}\n"
+    },
+    {
+      "name": "sign in with a wrong password",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"username\":\"owner\",\"password\":\"wrong\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The username or password is incorrect.\"}\n"
+    },
+    {
+      "name": "sign in without a user name",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"password\":\"x\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "sign in with bad JSON",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{not json",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "sign in with a body over the limit",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "bodySize": 1048577,
+      "status": 413,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Request body is too large.\"}\n"
+    },
+    {
+      "name": "account sign in",
+      "method": "POST",
+      "target": "/v1/auth/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"t\"}",
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"OpenBot Code sign-in is required.\"}\n"
+    },
+    {
+      "name": "sign in",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"username\":\"owner\",\"password\":\"correct horse battery\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "me without a token",
+      "method": "GET",
+      "target": "/v1/me",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Authentication required.\"}\n"
+    },
+    {
+      "name": "me with a wrong token",
+      "method": "GET",
+      "target": "/v1/me",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer nope"
+      },
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Authentication required.\"}\n"
+    },
+    {
+      "name": "me",
+      "method": "GET",
+      "target": "/v1/me",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false}\n"
+    },
+    {
+      "name": "presence",
+      "method": "GET",
+      "target": "/v1/team/presence",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "members",
+      "method": "GET",
+      "target": "/v1/team/members",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
+    },
+    {
+      "name": "invitations",
+      "method": "GET",
+      "target": "/v1/team/invites",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[]\n"
+    },
+    {
+      "name": "sessions",
+      "method": "GET",
+      "target": "/v1/team/sessions",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[{\"id\":\"<uuid>\",\"memberId\":\"<uuid>\",\"username\":\"owner\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"}]\n"
+    },
+    {
+      "name": "logo",
+      "method": "GET",
+      "target": "/v1/team/logo",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Server logo not found.\"}\n"
+    },
+    {
+      "name": "events over HTTP",
+      "method": "GET",
+      "target": "/v1/events",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 426,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Use WebSocket for remote events.\"}\n"
+    },
+    {
+      "name": "remote mac",
+      "method": "GET",
+      "target": "/v1/host/remote-mac",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 426,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Update required.\",\"code\":\"protocol_mismatch\"}\n"
+    },
+    {
+      "name": "an unknown route",
+      "method": "GET",
+      "target": "/v1/no-such-route",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    },
+    {
+      "name": "revoke an unknown invitation",
+      "method": "DELETE",
+      "target": "/v1/team/invites/nope",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 204,
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": ""
+    },
+    {
+      "name": "change the owner",
+      "method": "PATCH",
+      "target": "/v1/team/members/nope",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"role\":\"boss\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "password with a wrong current password",
+      "method": "POST",
+      "target": "/v1/auth/password",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{\"currentPassword\":\"wrong\",\"newPassword\":\"another long password\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The current password is incorrect.\"}\n"
+    },
+    {
+      "name": "events upgrade without the socket protocol",
+      "method": "GET",
+      "target": "/v1/events",
+      "headers": {
+        "Upgrade": "websocket",
+        "Connection": "Upgrade",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="
+      },
+      "upgrade": true,
+      "status": -1,
+      "responseHeaders": {},
+      "responseBody": "ECONNRESET"
+    },
+    {
+      "name": "events upgrade without a token",
+      "method": "GET",
+      "target": "/v1/events",
+      "headers": {
+        "Upgrade": "websocket",
+        "Connection": "Upgrade",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Protocol": "codebot-team-v1"
+      },
+      "upgrade": true,
+      "status": 401,
+      "responseHeaders": {},
+      "responseBody": ""
+    },
+    {
+      "name": "upgrade of another path",
+      "method": "GET",
+      "target": "/v1/other",
+      "headers": {
+        "Upgrade": "websocket",
+        "Connection": "Upgrade",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Protocol": "codebot-team-v1, codebot-token.<token>"
+      },
+      "upgrade": true,
+      "status": 404,
+      "responseHeaders": {},
+      "responseBody": ""
+    },
+    {
+      "name": "remote desktop upgrade",
+      "method": "GET",
+      "target": "/v1/remote-desktop",
+      "headers": {
+        "Upgrade": "websocket",
+        "Connection": "Upgrade",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Protocol": "codebot-team-v1, codebot-token.<token>"
+      },
+      "upgrade": true,
+      "status": 426,
+      "responseHeaders": {},
+      "responseBody": ""
+    },
+    {
+      "name": "sign out",
+      "method": "POST",
+      "target": "/v1/auth/logout",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 204,
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": ""
+    },
+    {
+      "name": "me after sign out",
+      "method": "GET",
+      "target": "/v1/me",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Authentication required.\"}\n"
+    }
+  ]
+}

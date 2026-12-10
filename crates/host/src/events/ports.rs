@@ -19,6 +19,9 @@ pub trait SecretCipher: Send + Sync {
     fn encrypt(&self, plain: &str) -> Result<Vec<u8>, HostError>;
     /// `decrypt(Buffer): string`.
     fn decrypt(&self, sealed: &[u8]) -> Result<String, HostError>;
+    /// `registerSecretValue(secret)` of `@codebot/logging`: every log line of the process hides the secret from now on
+    /// (RP-017). The app's cipher registers it in the process-wide redaction list.
+    fn register_secret(&self, _secret: &str) {}
 }
 
 /// `WebhookRouteStore` (`webhook-route-store.ts`): the webhook routes of agent routines, channel routines and

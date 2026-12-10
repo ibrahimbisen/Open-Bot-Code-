@@ -301,7 +301,7 @@ impl StoreIo for MemoryIo {
 
     fn write(&self, content: &str) -> std::io::Result<()> {
         if self.fail_writes.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(std::io::Error::other("disk full"));
+            return Err(std::io::Error::new(std::io::ErrorKind::StorageFull, "disk full"));
         }
         *self.lock() = Some(content.to_string());
         Ok(())

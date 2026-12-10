@@ -116,6 +116,11 @@ impl CentralAuth for Account {
         self.call(format!("email {} {}", input["email"].as_str().unwrap_or_default(), input["role"].as_str().unwrap_or_default()));
         Ok(())
     }
+    /// `record-host.ts` passes no `endRemoteSession`: ending the account's session is a no-op.
+    async fn end_remote_session(&self, _session_id: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
     async fn update_remote_host_appearance(&self, _host_id: &str, _appearance: Value) -> Result<(), ServiceError> {
         self.call("appearance".into());
         Ok(())
@@ -338,8 +343,10 @@ async fn a_configured_host_sends_its_status_and_a_signed_in_start_needs_webrtc()
     assert!(statuses.len() >= 2, "{statuses:?}");
     assert_eq!(statuses.last().unwrap()["message"], codebot_host::texts::text("status.host.registered"));
     assert_eq!(statuses.last().unwrap()["configured"], true);
-    let started = rpc::handle(&f.service, "host:start", &Value::Null).await;
-    assert_eq!(started.unwrap_err().message, codebot_host::texts::text("error.host.webRtcNotConfigured"));
+    // `#startRuntimeOperation` catches the failed attempt and answers the status with phase `error`.
+    let started = rpc::handle(&f.service, "host:start", &Value::Null).await.expect("a status");
+    assert_eq!(started["phase"], "error");
+    assert_eq!(started["message"], codebot_host::texts::text("error.host.webRtcNotConfigured"));
     let stopped = rpc::handle(&f.service, "host:stop", &Value::Null).await.expect("stopped");
     assert_eq!(stopped["phase"], "idle");
     assert_eq!(stopped["enabledOnLaunch"], false);

@@ -146,6 +146,41 @@ pub trait TeamApi: Send + Sync {
     fn set_local_typing(&self, _agent_id: Option<String>, _typing: bool) -> bool {
         false
     }
+    /// `api.listDirectThreads(memberId)`.
+    fn list_direct_threads(&self, _member_id: &str) -> HostResult<Value> {
+        Err(direct_messages_unavailable())
+    }
+    /// `api.readDirectConversation(memberId, otherMemberId)`.
+    fn read_direct_conversation(&self, _member_id: &str, _other_member_id: &str) -> HostResult<Value> {
+        Err(direct_messages_unavailable())
+    }
+    /// `api.readDirectConversationPage(memberId, otherMemberId, anchor, limit)`.
+    fn read_direct_conversation_page(
+        &self,
+        _member_id: &str,
+        _other_member_id: &str,
+        _anchor: &Value,
+        _limit: f64,
+    ) -> HostResult<Value> {
+        Err(direct_messages_unavailable())
+    }
+    /// `api.sendDirectMessage(senderMemberId, { memberId, text, clientMessageId })`.
+    fn send_direct_message(&self, _sender_member_id: &str, _input: &Value) -> HostResult<Value> {
+        Err(direct_messages_unavailable())
+    }
+    /// `api.markDirectRead(memberId, otherMemberId, throughSequence)`.
+    fn mark_direct_read(&self, _member_id: &str, _other_member_id: &str, _through_sequence: f64) -> HostResult<Value> {
+        Err(direct_messages_unavailable())
+    }
+    /// `api.setLocalDirectTyping(senderMemberId, recipientMemberId, typing)`.
+    fn set_local_direct_typing(&self, _sender: &str, _recipient: &str, _typing: bool) -> HostResult<()> {
+        Err(direct_messages_unavailable())
+    }
+}
+
+/// `#requireChat()` without a chat store: `new Error("Direct messages are unavailable.")`.
+pub fn direct_messages_unavailable() -> HostError {
+    HostError::plain("Direct messages are unavailable.")
 }
 
 /// The Team API server state of a host whose server is not reachable from other computers: no clients, and the

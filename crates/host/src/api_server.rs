@@ -1,0 +1,678 @@
+//! The Team API server of the host on a loopback socket (`src/main/team-api-server.ts`, owner SRV2 since 2026-12-10):
+//! [`LoopbackTeamApi`] is the [`TeamApi`] of the Tauri app. `start` binds `127.0.0.1` (`listenLoopback`), so
+//! `startLoopbackOnly` gives `apiUrl` `http://localhost:<port>` (the local server child reaches READY) and the WebRTC
+//! gateway gets a local port.
+//!
+//! What it answers, in the order of `#handle`:
+//! 1. Upgrades (`server.on("upgrade")`): the same refusals as TS (426, 401, 404). An accepted `/v1/events` socket is
+//!    not served yet (no WebSocket crate in the lock): it ends with 503 (documented gap in `srv2.md`).
+//! 2. The front of `codebot_team::host::TeamHost` on the app's one team store: compatibility, protocol check, identity,
+//!    invitation preview, join, sign in, bearer authentication (401), and `route-team.ts` (me, presence, members,
+//!    invitations, sessions, leave, sign out, password). Its effects run here, in the order of `applyRustEffects`.
+//! 3. What the front leaves to the host (TS passes `createInvite`, `updateMember`, `removeMember`): those member and
+//!    invitation routes go to [`HostService`] with the member as the audit actor (`memberAuditName`), and the logo file.
+//!    The account routes (`/v1/join/account`, `/v1/auth/account`) answer as a TS host without `redeemCentralTicket`
+//!    (401 `error.team.signInRequired`) until AUTH ports `redeemTeamAuthTicket`.
+//! 4. Every other route: 404 `error.team.routeNotFound`. The route groups after `#routeTeamFront` (agents, channels,
+//!    workflows, ...) are not served by the Rust host yet, so it advertises no capability for them
+//!    ([`served_capabilities`]): a client hides those features, as with an older host.
+//!
+//! Answers go through the same codecs as `#json` (the side route codec, else `teamHttpCodec(protocol)`), with a
+//! trailing newline and the headers of `#handle`.
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+
+use codebot_team::auth::{MSG_AUTHENTICATION_REQUIRED, TeamRole, bearer_token};
+use codebot_team::error::HttpError;
+use codebot_team::host::{
+    Effect, HostConfig as FrontConfig, HostRequest, IDENTIFIER_LIMIT, EMAIL_LIMIT, JSON_LIMIT, Outcome, TeamHost,
+    first_header_value, header_lookup, nullable_string, path_identifier, require_admin, split_target, string_field,
+};
+use codebot_team::server::{self, Handler, HandlerFuture, HttpRequest, HttpResponse, LoopbackServer};
+use codebot_team::side::{SideOptions, team_side_route_codec};
+use codebot_team::store::{MemberSummary, SharedTeamStore};
+use codebot_team::support;
+use codebot_team::v4_adapter::ResponseOptions;
+use codebot_team::webrtc_adapter::{HttpCodecOptions, team_http_codec};
+use serde_json::{Map, Value, json};
+
+use crate::error::HostError;
+use crate::chat::TeamChatStore;
+use crate::ports::{
+    BoxFuture, BrowserControl, ControlHolder, HostResult, RemoteScreen, TeamApi, direct_messages_unavailable,
+    presence_snapshot,
+};
+use crate::service::HostService;
+use crate::texts::{is_fixed_source_text, text};
+
+/// Called with every presence snapshot (`onPresence`: the host sends it as `presence` on `host_events()`).
+pub type PresenceListener = Arc<dyn Fn(&Value) + Send + Sync>;
+/// Called with the direct message events that concern the owner: `("directMessage" | "directTyping", event)`.
+pub type DirectListener = Arc<dyn Fn(&str, &Value) + Send + Sync>;
+
+/// `TEAM_PROTOCOL_V1_WEBSOCKET`.
+const WEBSOCKET_PROTOCOL: &str = "codebot-team-v1";
+/// `TEST_LEGACY_SNAPSHOT_PROTOCOL`, `TEST_LEGACY_EVENT_PROTOCOL` (accepted only without an app version).
+const TEST_LEGACY_PROTOCOLS: [&str; 2] = ["codebot-events-snapshot", "codebot-events"];
+const EVENTS_ROUTE: &str = "/v1/events";
+const REMOTE_DESKTOP_UPGRADE_ROUTE: &str = "/v1/remote-desktop";
+
+/// The capabilities the Rust host serves (`#servedCapabilities` of a host built with the ports the Rust app has). The
+/// base protocol (team, members, invitations, sessions, presence) needs none; every capability of `TEAM_CURRENT_
+/// CAPABILITIES` names routes or events this host does not answer yet, so none is advertised.
+pub fn served_capabilities() -> HashSet<String> {
+    HashSet::new()
+}
+
+/// The Team API server of the host.
+pub struct LoopbackTeamApi {
+    inner: Arc<Inner>,
+    server: tokio::sync::Mutex<Option<LoopbackServer>>,
+    port: Mutex<Option<u16>>,
+}
+
+struct Inner {
+    store: SharedTeamStore,
+    front: TeamHost,
+    screen: Arc<dyn RemoteScreen>,
+    browser: Arc<dyn BrowserControl>,
+    host: OnceLock<Weak<HostService>>,
+    on_presence: Option<PresenceListener>,
+    app_version: Option<String>,
+    live: Mutex<Live>,
+    /// `options.chat` (`TeamChatStore`).
+    chat: OnceLock<Arc<TeamChatStore>>,
+    /// `onDirectMessage` / `onDirectTyping`: `(name, event)` with `directMessage` or `directTyping`.
+    on_direct: OnceLock<DirectListener>,
+}
+
+#[derive(Default)]
+struct Live {
+    running: bool,
+    typing_agent_id: Option<String>,
+}
+
+impl LoopbackTeamApi {
+    /// The server of `store`. `app_version` turns on the protocol header check (as `options.appVersion`).
+    pub fn new(
+        store: SharedTeamStore,
+        screen: Arc<dyn RemoteScreen>,
+        browser: Arc<dyn BrowserControl>,
+        app_version: Option<String>,
+        on_presence: Option<PresenceListener>,
+    ) -> Self {
+        let config = FrontConfig {
+            app_version: app_version.clone(),
+            served_capabilities: Some(served_capabilities()),
+            external_create_invite: true,
+            local_create_invite: false,
+            external_update_member: true,
+            external_remove_member: true,
+        };
+        let front = TeamHost::new(store.clone(), config);
+        Self {
+            inner: Arc::new(Inner {
+                store,
+                front,
+                screen,
+                browser,
+                host: OnceLock::new(),
+                on_presence,
+                app_version,
+                live: Mutex::new(Live::default()),
+                chat: OnceLock::new(),
+                on_direct: OnceLock::new(),
+            }),
+            server: tokio::sync::Mutex::new(None),
+            port: Mutex::new(None),
+        }
+    }
+
+    /// The host service whose `createInvite`, `updateMember` and `removeMember` the member routes call.
+    pub fn attach(&self, host: &Arc<HostService>) {
+        let _ = self.inner.host.set(Arc::downgrade(host));
+    }
+
+    /// `options.chat`: the direct messages of the team (`TeamChatStore`), and where the owner's events go.
+    pub fn set_chat(&self, chat: Arc<TeamChatStore>, on_direct: Option<DirectListener>) {
+        let _ = self.inner.chat.set(chat);
+        if let Some(listener) = on_direct {
+            let _ = self.inner.on_direct.set(listener);
+        }
+    }
+}
+
+impl Inner {
+    /// `#requireChat()`.
+    fn chat(&self) -> HostResult<&Arc<TeamChatStore>> {
+        self.chat.get().ok_or_else(direct_messages_unavailable)
+    }
+
+    /// `#requireDirectRecipient(senderMemberId, recipientMemberId)`.
+    fn require_direct_recipient(&self, sender: &str, recipient: &str) -> HostResult<MemberSummary> {
+        let with_status = |status: u16, key: &str| HostError { status: Some(status), ..HostError::text(key) };
+        if sender == recipient {
+            return Err(with_status(400, "error.team.directMessageSelf"));
+        }
+        let store = self.store.lock();
+        let sender = store.member(sender);
+        let recipient = store.member(recipient);
+        drop(store);
+        if sender.is_none_or(|member| member.disabled) {
+            return Err(with_status(403, "error.host.teamAccessUnavailable"));
+        }
+        match recipient {
+            Some(member) if !member.disabled => Ok(member),
+            _ => Err(with_status(404, "error.team.directRecipientUnavailable")),
+        }
+    }
+
+    /// The owner is one of `member_ids` (the owner's app gets the event).
+    fn owner_among(&self, member_ids: &[&str]) -> bool {
+        self.store.lock().owner_member_id().is_some_and(|owner| member_ids.contains(&owner.as_str()))
+    }
+
+    /// `#publishDirectMessage(message)` (no event clients yet: the owner's app only).
+    fn publish_direct_message(&self, message: &Value) {
+        let sender = message.get("senderMemberId").and_then(Value::as_str).unwrap_or_default();
+        let recipient = message.get("recipientMemberId").and_then(Value::as_str).unwrap_or_default();
+        let event = json!({ "type": "team-direct-message", "message": message, "memberIds": [sender, recipient] });
+        if self.owner_among(&[sender, recipient])
+            && let Some(listener) = self.on_direct.get()
+        {
+            listener("directMessage", &event);
+        }
+    }
+
+    /// `#publishDirectTyping(sender, recipient, typing)`.
+    fn publish_direct_typing(&self, sender: &str, recipient: &str, typing: bool) {
+        let event = json!({
+            "type": "team-direct-typing",
+            "senderMemberId": sender,
+            "recipientMemberId": recipient,
+            "typing": typing,
+        });
+        if self.owner_among(&[sender, recipient])
+            && let Some(listener) = self.on_direct.get()
+        {
+            listener("directTyping", &event);
+        }
+    }
+}
+
+impl Inner {
+    fn live(&self) -> std::sync::MutexGuard<'_, Live> {
+        self.live.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn host(&self) -> Option<Arc<HostService>> {
+        self.host.get().and_then(Weak::upgrade)
+    }
+
+    /// `getPresence()` (no event clients yet: the owner is online while the server runs).
+    fn presence(&self) -> Value {
+        let store = self.store.lock();
+        let identity = store.identity();
+        let members = if store.configured() { store.list_members().unwrap_or_default() } else { Vec::new() };
+        drop(store);
+        let live = self.live();
+        presence_snapshot(
+            identity.as_ref().map(|identity| identity.server_id.as_str()),
+            &members,
+            live.running,
+            live.typing_agent_id.clone(),
+            now_iso(),
+        )
+    }
+
+    /// `#publishPresence()`.
+    fn publish_presence(&self) {
+        if let Some(listener) = &self.on_presence {
+            listener(&self.presence());
+        }
+    }
+}
+
+fn now_iso() -> String {
+    codebot_team::store::iso_from_ms(codebot_team::store::system_clock())
+}
+
+impl TeamApi for LoopbackTeamApi {
+    fn start(&self) -> BoxFuture<'_, HostResult<Option<u16>>> {
+        Box::pin(async move {
+            let mut slot = self.server.lock().await;
+            if let Some(running) = slot.as_ref() {
+                return Ok(Some(running.port()));
+            }
+            let routes: Arc<dyn Handler> = Arc::new(Routes(Arc::clone(&self.inner)));
+            let listening = server::listen_loopback(routes, None).await.map_err(|error| match error.kind() {
+                std::io::ErrorKind::AddrNotAvailable => HostError::text("error.team.bindFailed"),
+                _ => HostError::plain(error.to_string()),
+            })?;
+            let port = listening.port();
+            *slot = Some(listening);
+            *self.port.lock().unwrap_or_else(PoisonError::into_inner) = Some(port);
+            self.inner.live().running = true;
+            drop(slot);
+            self.inner.publish_presence();
+            Ok(Some(port))
+        })
+    }
+
+    fn stop(&self) -> BoxFuture<'_, HostResult<()>> {
+        Box::pin(async move {
+            let running = self.server.lock().await.take();
+            {
+                let mut live = self.inner.live();
+                live.typing_agent_id = None;
+            }
+            if let Some(running) = running {
+                running.stop().await;
+            }
+            *self.port.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            self.inner.live().running = false;
+            self.inner.publish_presence();
+            Ok(())
+        })
+    }
+
+    fn port(&self) -> Option<u16> {
+        *self.port.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn presence(&self, server_id: Option<&str>, members: &[MemberSummary], now_iso: String) -> Value {
+        let live = self.inner.live();
+        presence_snapshot(server_id, members, live.running, live.typing_agent_id.clone(), now_iso)
+    }
+
+    fn refresh_presence(&self) {
+        self.inner.publish_presence();
+    }
+
+    fn set_local_typing(&self, agent_id: Option<String>, typing: bool) -> bool {
+        let mut live = self.inner.live();
+        let next = if typing && live.running { agent_id } else { None };
+        if next == live.typing_agent_id {
+            return false;
+        }
+        live.typing_agent_id = next;
+        true
+    }
+
+    fn list_direct_threads(&self, member_id: &str) -> HostResult<Value> {
+        self.inner.chat()?.list_threads(member_id)
+    }
+
+    fn read_direct_conversation(&self, member_id: &str, other_member_id: &str) -> HostResult<Value> {
+        self.inner.require_direct_recipient(member_id, other_member_id)?;
+        self.inner.chat()?.read_conversation(member_id, other_member_id)
+    }
+
+    fn read_direct_conversation_page(
+        &self,
+        member_id: &str,
+        other_member_id: &str,
+        anchor: &Value,
+        limit: f64,
+    ) -> HostResult<Value> {
+        self.inner.require_direct_recipient(member_id, other_member_id)?;
+        self.inner.chat()?.read_conversation_page(member_id, other_member_id, anchor, limit)
+    }
+
+    fn send_direct_message(&self, sender_member_id: &str, input: &Value) -> HostResult<Value> {
+        let field = |name: &str| input.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
+        let recipient = field("memberId");
+        self.inner.require_direct_recipient(sender_member_id, &recipient)?;
+        let message =
+            self.inner.chat()?.send_message(&field("clientMessageId"), sender_member_id, &recipient, &field("text"), now_iso())?;
+        self.inner.publish_direct_message(&message);
+        Ok(message)
+    }
+
+    fn mark_direct_read(&self, member_id: &str, other_member_id: &str, through_sequence: f64) -> HostResult<Value> {
+        self.inner.require_direct_recipient(member_id, other_member_id)?;
+        self.inner.chat()?.mark_read(member_id, other_member_id, through_sequence, now_iso())
+    }
+
+    fn set_local_direct_typing(&self, sender: &str, recipient: &str, typing: bool) -> HostResult<()> {
+        self.inner.require_direct_recipient(sender, recipient)?;
+        self.inner.publish_direct_typing(sender, recipient, typing);
+        Ok(())
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------- routes
+
+struct Routes(Arc<Inner>);
+
+impl Handler for Routes {
+    fn handle(&self, request: HttpRequest) -> HandlerFuture {
+        let inner = Arc::clone(&self.0);
+        Box::pin(async move { inner.answer(request).await })
+    }
+}
+
+/// `#responseRoutes` entry: what `#json` reads to encode the answer.
+struct RouteInfo {
+    method: String,
+    path: String,
+    protocol: i64,
+    capabilities: HashSet<String>,
+}
+
+impl RouteInfo {
+    fn of(request: &HttpRequest) -> Self {
+        let lookup = header_lookup(&request.headers);
+        let protocol = support::request_protocol(&lookup);
+        let capabilities = support::request_capabilities(&lookup).into_iter().collect();
+        let path = split_target(&request.target).map_or_else(|| "/".to_string(), |(path, _)| path);
+        Self { method: request.method.clone(), path, protocol, capabilities }
+    }
+
+    fn has(&self, capability: &str) -> bool {
+        self.capabilities.contains(capability)
+    }
+}
+
+enum Answer {
+    Json(u16, Value),
+    Empty(u16),
+    Raw(HttpResponse),
+}
+
+/// The headers `#handle` sets before any route.
+fn base_headers() -> Vec<(String, String)> {
+    vec![("cache-control".into(), "no-store".into()), ("x-content-type-options".into(), "nosniff".into())]
+}
+
+impl Inner {
+    async fn answer(self: Arc<Self>, request: HttpRequest) -> HttpResponse {
+        if request.upgrade {
+            return self.upgrade(&request);
+        }
+        let route = RouteInfo::of(&request);
+        match self.route(&request).await {
+            Ok(Answer::Json(status, value)) => encode(&route, status, &value),
+            Ok(Answer::Empty(status)) => HttpResponse { status, headers: base_headers(), body: Vec::new() },
+            Ok(Answer::Raw(response)) => response,
+            Err(error) => encode(&route, error.status, &json!({ "error": error.message })),
+        }
+    }
+
+    /// `server.on("upgrade")`.
+    fn upgrade(&self, request: &HttpRequest) -> HttpResponse {
+        let path = split_target(&request.target).map_or_else(|| "/".to_string(), |(path, _)| path);
+        let protocols: Vec<String> = request
+            .header("sec-websocket-protocol")
+            .unwrap_or_default()
+            .split(',')
+            .map(|value| codebot_team::js::js_trim(value).to_string())
+            .collect();
+        let offers = |name: &str| protocols.iter().any(|offered| offered == name);
+        if self.app_version.is_some() && path == EVENTS_ROUTE && !offers(WEBSOCKET_PROTOCOL) {
+            return HttpResponse::refused_upgrade(426);
+        }
+        let token = protocols.iter().find_map(|value| value.strip_prefix("codebot-token.")).unwrap_or_default();
+        let member = if token.len() <= 512 { self.store.lock().authenticate(token) } else { None };
+        if member.is_none() {
+            return HttpResponse::refused_upgrade(401);
+        }
+        let legacy = self.app_version.is_none() && TEST_LEGACY_PROTOCOLS.iter().any(|name| offers(name));
+        if path == EVENTS_ROUTE && (offers(WEBSOCKET_PROTOCOL) || legacy) {
+            // The event socket (`#connectEvents`) is not served by the Rust host yet.
+            return HttpResponse::refused_upgrade(503);
+        }
+        if path == REMOTE_DESKTOP_UPGRADE_ROUTE {
+            return HttpResponse::refused_upgrade(426);
+        }
+        HttpResponse::refused_upgrade(404)
+    }
+
+    /// The front, then the routes the front leaves to the host.
+    async fn route(&self, request: &HttpRequest) -> Result<Answer, HttpError> {
+        let mut front_request = HostRequest {
+            method: request.method.clone(),
+            target: request.target.clone(),
+            headers: request.headers.clone(),
+            body: None,
+            remote_address: request.remote_address.clone(),
+            presence: None,
+            session: None,
+            public_only: false,
+            rate_limit_source: None,
+        };
+        if request.method == "GET" && split_target(&request.target).is_some_and(|(path, _)| path == "/v1/team/presence")
+        {
+            front_request.presence = Some(self.presence());
+        }
+        let mut outcome = self.front.handle(&front_request);
+        if outcome == Outcome::NeedBody {
+            front_request.body = Some(body_of(request));
+            outcome = self.front.handle(&front_request);
+        }
+        match outcome {
+            Outcome::Json { status, value, effects } => {
+                self.apply(effects).await;
+                Ok(Answer::Json(status, value))
+            }
+            Outcome::Empty { status, effects } => {
+                self.apply(effects).await;
+                Ok(Answer::Empty(status))
+            }
+            Outcome::NeedBody | Outcome::NeedState => Err(HttpError::new(500, text("error.team.requestFailed"))),
+            Outcome::Unmatched => {
+                front_request.body = Some(body_of(request));
+                self.host_routes(&front_request).await
+            }
+        }
+    }
+
+    /// `applyRustEffects`.
+    async fn apply(&self, effects: Vec<Effect>) {
+        for effect in effects {
+            let done = match effect {
+                Effect::RefreshPresence => {
+                    self.publish_presence();
+                    Ok(())
+                }
+                Effect::RevokeRemoteScreenMember { member_id } => self.screen.revoke_member(member_id).await,
+                Effect::RevokeRemoteScreenSession { session_id } => self.screen.revoke_team_session(session_id).await,
+                Effect::ReleaseBrowserControlMember { member_id } => {
+                    self.browser.release_user_control_held_by(ControlHolder::Member(member_id));
+                    Ok(())
+                }
+                Effect::ReleaseBrowserControlSession { session_id } => {
+                    self.browser.release_user_control_held_by(ControlHolder::Session(session_id));
+                    Ok(())
+                }
+                Effect::RevokeBrowserViewSession { session_id } => self.browser.revoke_view_session(session_id).await,
+                Effect::SessionRevoked { session_id } => match self.host() {
+                    Some(host) => host.revoke_web_rtc_session(&session_id).await,
+                    None => Ok(()),
+                },
+                Effect::CloseRemoteSession { session_id } => {
+                    self.store.lock().close_remote_session(&session_id);
+                    Ok(())
+                }
+            };
+            if let Err(error) = done {
+                tracing::warn!(error = %error.message, "A Team API request effect failed");
+            }
+        }
+    }
+
+    /// The routes of `routeTeam` that TS runs with the host's callbacks, the logo file, the account routes, and the
+    /// final 404.
+    async fn host_routes(&self, request: &HostRequest) -> Result<Answer, HttpError> {
+        let (path, query) = split_target(&request.target).unwrap_or_else(|| ("/".to_string(), Vec::new()));
+        let method = request.method.as_str();
+        let protocol = support::request_protocol(header_lookup(&request.headers));
+        if method == "POST" && (path == "/v1/join/account" || path == "/v1/auth/account") {
+            self.front.read_json(request, &path, protocol)?;
+            // No `redeemCentralTicket` in the Rust host yet: the user is `undefined`.
+            return Err(HttpError::new(401, text("error.team.signInRequired")));
+        }
+        let token = bearer_token(first_header_value(&request.headers, "authorization").as_deref());
+        let session = token.as_deref().and_then(|token| self.store.lock().authenticate_session(token));
+        let Some(session) = session else { return Err(HttpError::new(401, MSG_AUTHENTICATION_REQUIRED)) };
+        let member = &session.member;
+        let actor = || Some(crate::service::audit_name(member));
+        if method == "POST" && path == "/v1/team/leave" {
+            let host = self.required_host()?;
+            host.remove_member(&member.id, actor()).await.map_err(http_error)?;
+            return Ok(Answer::Empty(204));
+        }
+        if let Some(raw) = path.strip_prefix("/v1/team/members/").filter(|rest| !rest.is_empty() && !rest.contains('/')) {
+            if method == "PATCH" {
+                require_admin(member)?;
+                let body = self.body(request, &path, protocol)?;
+                let role = match body.get("role") {
+                    None => None,
+                    Some(Value::String(role)) if role == "admin" => Some(TeamRole::Admin),
+                    Some(Value::String(role)) if role == "member" => Some(TeamRole::Member),
+                    Some(_) => return Err(HttpError::new(400, "Invalid role.")),
+                };
+                let disabled = match body.get("disabled") {
+                    None => None,
+                    Some(Value::Bool(flag)) => Some(*flag),
+                    Some(_) => return Err(HttpError::new(400, "disabled must be a boolean.")),
+                };
+                let member_id = path_identifier(raw, "memberId")?;
+                let host = self.required_host()?;
+                let updated = host.update_member(&member_id, role, disabled, actor()).await.map_err(http_error)?;
+                return Ok(Answer::Json(200, updated));
+            }
+            if method == "DELETE" {
+                require_admin(member)?;
+                let member_id = path_identifier(raw, "memberId")?;
+                let host = self.required_host()?;
+                host.remove_member(&member_id, actor()).await.map_err(http_error)?;
+                return Ok(Answer::Empty(204));
+            }
+        }
+        if method == "POST" && path == "/v1/team/invites" {
+            require_admin(member)?;
+            let body = self.body(request, &path, protocol)?;
+            let role = string_field(&body, "role", false, IDENTIFIER_LIMIT)?;
+            let role = match role.as_str() {
+                "admin" => TeamRole::Admin,
+                "member" => TeamRole::Member,
+                _ => return Err(HttpError::new(400, "Invalid role.")),
+            };
+            let email = nullable_string(&body, "email", EMAIL_LIMIT)?;
+            let permanent = match body.get("permanent") {
+                None => None,
+                Some(Value::Bool(flag)) => Some(*flag),
+                Some(_) => return Err(HttpError::new(400, "Invalid invitation.")),
+            };
+            let host = self.required_host()?;
+            // `...(permanent ? { permanent } : {})`: only `true` is passed on.
+            let created =
+                host.create_invite(role, email, permanent.filter(|flag| *flag)).await.map_err(http_error)?;
+            return Ok(Answer::Json(201, created));
+        }
+        if method == "GET" && path == "/v1/team/logo" {
+            return self.logo(&query).await;
+        }
+        Err(HttpError::new(404, text("error.team.routeNotFound")))
+    }
+
+    fn body(&self, request: &HostRequest, path: &str, protocol: i64) -> Result<Map<String, Value>, HttpError> {
+        self.front.read_json(request, path, protocol)?.ok_or_else(|| HttpError::new(500, text("error.team.requestFailed")))
+    }
+
+    fn required_host(&self) -> Result<Arc<HostService>, HttpError> {
+        self.host().ok_or_else(|| HttpError::new(503, text("error.team.inviteServiceUnavailable")))
+    }
+
+    /// `GET /v1/team/logo`.
+    async fn logo(&self, query: &[(String, String)]) -> Result<Answer, HttpError> {
+        let logo = self.store.lock().resolve_logo();
+        let wanted = query.iter().find(|(key, _)| key == "v").map(|(_, value)| value.as_str()).filter(|v| !v.is_empty());
+        let Some(logo) = logo.filter(|logo| wanted.is_none_or(|version| version == logo.version)) else {
+            return Ok(Answer::Json(404, json!({ "error": text("error.team.logoNotFound") })));
+        };
+        let bytes = tokio::fs::read(&logo.path).await.map_err(|error| http_error(HostError::plain(error.to_string())))?;
+        Ok(Answer::Raw(HttpResponse {
+            status: 200,
+            headers: vec![
+                ("content-type".into(), logo.mime_type),
+                ("cache-control".into(), "private, max-age=31536000, immutable".into()),
+                ("x-content-type-options".into(), "nosniff".into()),
+            ],
+            body: bytes,
+        }))
+    }
+}
+
+/// The body for the front: `readBodyWithin(request, JSON_LIMIT)` gave `null` for a larger body, which the front
+/// sees as one byte over the limit (413).
+fn body_of(request: &HttpRequest) -> Vec<u8> {
+    request.body.clone().unwrap_or_else(|| vec![b' '; JSON_LIMIT + 1])
+}
+
+/// The catch block of `#handle`: a `TeamStoreError` is 400, an error with an HTTP status keeps it, and any other
+/// error is 500 with its text when it is a fixed source text (else `error.team.requestFailed`).
+fn http_error(error: HostError) -> HttpError {
+    if error.tag.as_deref() == Some("TeamStoreError") {
+        return HttpError::new(400, error.message);
+    }
+    // `HttpError` (named `Error`) and `RemoteScreenError` keep their status; an `AuthApiError` is not expected.
+    if let Some(status) = error.status.filter(|_| error.name != "AuthApiError") {
+        return HttpError::new(status, error.message);
+    }
+    if is_fixed_source_text(&error.message) {
+        return HttpError::new(500, error.message);
+    }
+    tracing::error!(error = %error.message, "Team API request failed:");
+    HttpError::new(500, text("error.team.requestFailed"))
+}
+
+/// `#json(response, status, value)`: the route codec of the peer, a trailing newline, and the headers of `#handle`.
+fn encode(route: &RouteInfo, status: u16, value: &Value) -> HttpResponse {
+    let encoded = if let Some(side) = team_side_route_codec(&route.path) {
+        let options = SideOptions {
+            history_extent: route.has("history-extent-v1"),
+            channel_attention: route.has("channel-attention-v1"),
+            agent_task_ui_blocks: route.has("agent-task-ui-blocks-v1"),
+            channel_isolation: route.has("channel-isolation-v1"),
+            channel_picture: route.has("channel-picture-v1"),
+            channel_browser: route.has("channel-browser-v1"),
+            channel_seen_subtasks: route.has("channel-seen-subtasks-v1"),
+            channel_task_waits: route.has("channel-task-waits-v1"),
+            mcp_many_servers: route.has("mcp-many-servers-v1"),
+            provider_many_accounts: route.has("provider-many-accounts-v1"),
+            routine_results_whatsapp: route.has("routine-results-whatsapp-v1"),
+            storage_workflow_files: route.has("storage-workflow-files-v1"),
+        };
+        side.response(&route.path, status, value, &options).map(|value| codebot_team::js::stringify(&value)).ok()
+    } else {
+        let options = HttpCodecOptions {
+            agent_create_model: false,
+            response: ResponseOptions {
+                preserve_semantic_tags: route.has("installed-skills"),
+                history_extent: route.has("history-extent-v1"),
+                ui_blocks: route.has("ui-blocks-v1"),
+                subagents: route.has("subagents-v1"),
+                prompt_multi_select: route.has("prompt-multi-select-v1"),
+                video_generation: route.has("video-generation-v1"),
+                usage_tertiary: route.has("usage-tertiary-v1"),
+                usage_groups: route.has("usage-groups-v1"),
+                usage_read_failed: route.has("usage-read-failed-v1"),
+                agent_pending_runtime: route.has("agent-pending-runtime-v1"),
+                memory_changes: route.has("memory-changes-v1"),
+                queue_hold: route.has("queue-hold-v1"),
+                queue_hold_sign_in: route.has("queue-hold-sign-in-v1"),
+            },
+        };
+        team_http_codec(Some(route.protocol)).encode_response(&route.method, &route.path, status, value, &options).ok()
+    };
+    // A value the codec refuses is a failed request (`#json` throws inside the catch of `#handle`).
+    let (status, body) = match encoded {
+        Some(body) => (status, body),
+        None => (500, codebot_team::js::stringify(&json!({ "error": text("error.team.requestFailed") }))),
+    };
+    let mut headers = base_headers();
+    headers.push(("content-type".into(), "application/json; charset=utf-8".into()));
+    HttpResponse { status, headers, body: format!("{body}\n").into_bytes() }
+}

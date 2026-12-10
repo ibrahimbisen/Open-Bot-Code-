@@ -37,8 +37,8 @@ use crate::webrtc_adapter::{HttpCodecOptions, team_http_codec};
 
 /// `JSON_LIMIT`.
 pub const JSON_LIMIT: usize = 1024 * 1024;
-const IDENTIFIER_LIMIT: usize = 128;
-const EMAIL_LIMIT: usize = 254;
+pub const IDENTIFIER_LIMIT: usize = 128;
+pub const EMAIL_LIMIT: usize = 254;
 const SEMANTIC_TAGS_CAPABILITY: &str = "installed-skills";
 const AGENT_CREATE_MODEL_CAPABILITY: &str = "agent-create-model";
 
@@ -641,7 +641,8 @@ impl TeamHost {
     }
 
     /// `readJson`: the body through the side codec or the HTTP codec of the peer's protocol. `None` while the body is unread.
-    fn read_json(
+    /// `readJson(request)` for a route of the caller (the body must be set: `None` means unread).
+    pub fn read_json(
         &self,
         request: &HostRequest,
         pathname: &str,
@@ -686,12 +687,12 @@ impl TeamHost {
     }
 }
 
-fn require_admin(member: &MemberSummary) -> Result<(), HttpError> {
+pub fn require_admin(member: &MemberSummary) -> Result<(), HttpError> {
     if can_administer_server(Some(member.role)) { Ok(()) } else { Err(HttpError::new(403, MSG_ADMIN_REQUIRED)) }
 }
 
 /// `stringField(value, field, allowEmpty, maxLength)`.
-fn string_field(
+pub fn string_field(
     body: &Map<String, Value>,
     field: &str,
     allow_empty: bool,
@@ -708,7 +709,7 @@ fn string_field(
 }
 
 /// `nullableString`.
-fn nullable_string(body: &Map<String, Value>, field: &str, max_length: usize) -> Result<Option<String>, HttpError> {
+pub fn nullable_string(body: &Map<String, Value>, field: &str, max_length: usize) -> Result<Option<String>, HttpError> {
     match body.get(field) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(text)) if text.is_empty() => Ok(None),
@@ -743,7 +744,7 @@ pub fn decode_uri_component(text: &str) -> Option<String> {
 }
 
 /// `pathIdentifier`.
-fn path_identifier(raw: &str, field: &str) -> Result<String, HttpError> {
+pub fn path_identifier(raw: &str, field: &str) -> Result<String, HttpError> {
     let invalid = || HttpError::new(400, format!("{field} is invalid."));
     let decoded = decode_uri_component(raw).ok_or_else(invalid)?;
     if decoded.is_empty() || crate::js::utf16_len(&decoded) > IDENTIFIER_LIMIT {
@@ -753,12 +754,12 @@ fn path_identifier(raw: &str, field: &str) -> Result<String, HttpError> {
 }
 
 /// `firstHeaderValue`: the first of the comma separated values, trimmed.
-fn first_header_value(headers: &[(String, String)], name: &str) -> Option<String> {
+pub fn first_header_value(headers: &[(String, String)], name: &str) -> Option<String> {
     let value = headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name))?.1.as_str();
     value.split(',').next().map(|first| crate::js::js_trim(first).to_string())
 }
 
-fn header_lookup(headers: &[(String, String)]) -> impl Fn(&str) -> Option<HeaderValue> + '_ {
+pub fn header_lookup(headers: &[(String, String)]) -> impl Fn(&str) -> Option<HeaderValue> + '_ {
     move |name| {
         let values: Vec<&str> =
             headers.iter().filter(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str()).collect();
@@ -767,7 +768,7 @@ fn header_lookup(headers: &[(String, String)]) -> impl Fn(&str) -> Option<Header
 }
 
 /// `new URL(target, "http://127.0.0.1")`: the path name (still percent encoded) and the decoded query pairs.
-fn split_target(target: &str) -> Option<(String, Vec<(String, String)>)> {
+pub fn split_target(target: &str) -> Option<(String, Vec<(String, String)>)> {
     let base = url::Url::parse("http://127.0.0.1").ok()?;
     let url = base.join(if target.is_empty() { "/" } else { target }).ok()?;
     let query = url.query_pairs().map(|(key, value)| (key.into_owned(), value.into_owned())).collect();

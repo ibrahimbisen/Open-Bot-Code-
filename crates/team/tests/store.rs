@@ -487,7 +487,7 @@ fn a_damaged_file_is_never_overwritten() {
 fn a_failed_write_leaves_the_memory_as_it_was() {
     let (mut store, io, _) = configured();
     io.fail_writes(true);
-    assert_eq!(store.create_invite(TeamRole::Member, None, false).unwrap_err().0, "disk full");
+    assert_eq!(store.create_invite(TeamRole::Member, None, false).unwrap_err().0, "ENOSPC: no space left on device");
     assert!(store.list_invites().unwrap().is_empty());
     assert!(store.login("owner.one", PASSWORD).is_err());
     assert!(store.list_sessions().unwrap().is_empty());

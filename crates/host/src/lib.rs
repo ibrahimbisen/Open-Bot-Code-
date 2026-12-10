@@ -9,4 +9,6 @@ pub mod status;
 pub mod texts;
 pub mod service;
 pub mod rpc;
+pub mod chat;
 pub mod app;
+pub mod api_server;

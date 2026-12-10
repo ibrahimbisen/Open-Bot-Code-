@@ -13,7 +13,8 @@ use serde_json::Value;
 
 use crate::error::HostError;
 use crate::events::EventsApp;
-use crate::ports::{IdleRemoteScreen, LocalTeamApi, NoBrowser, NoMemberStores, NoRuntimeLockedAccess, app_platform};
+use crate::api_server::LoopbackTeamApi;
+use crate::ports::{IdleRemoteScreen, NoBrowser, NoMemberStores, NoRuntimeLockedAccess, app_platform};
 use crate::service::{HostConfig, HostOptions, HostPorts, HostService, StatusListener, central_user};
 
 /// A host error as the shared services give it: the text and the reference the renderer reads.
@@ -22,6 +23,17 @@ pub fn service_error(error: HostError) -> ServiceError {
         Some(reference) => ServiceError::with_reference(error.message, reference),
         None => ServiceError::new(error.message),
     }
+}
+
+/// What the app tells the host at the start.
+#[derive(Clone, Default)]
+pub struct HostAppOptions {
+    /// `options.appVersion` (`app.getVersion()`): the Team API checks the protocol headers of its peers.
+    pub app_version: Option<String>,
+    /// The process is a local server child (`localServerChild !== null`): `passwordOwner`.
+    pub local_server_child: bool,
+    /// The app database: the direct messages of the team (`TeamChatStore`). Without it they are unavailable.
+    pub db: Option<Arc<codebot_db::endpoints::MainDb>>,
 }
 
 /// The host and its account hooks.
@@ -51,25 +63,60 @@ impl HostApp {
     /// The host of the data folder with the ports of the Tauri app: no remote desktop runtime, the Team API without a
     /// socket, no WebRTC gateway, no browser control holder, no locked screen runtime, no per member stores.
     pub fn new(user_data: &Path, services: AppServices, on_status: Option<StatusListener>) -> Arc<Self> {
+        Self::with_options(user_data, services, on_status, HostAppOptions::default())
+    }
+
+    /// [`HostApp::new`] with the app's version (the Team API's protocol check) and the local server child switch.
+    pub fn with_options(
+        user_data: &Path,
+        services: AppServices,
+        on_status: Option<StatusListener>,
+        options: HostAppOptions,
+    ) -> Arc<Self> {
         let platform = app_platform();
         let locked: Arc<dyn crate::ports::LockedScreenAccess> =
             Arc::new(NoRuntimeLockedAccess { platform: platform.to_string() });
+        let screen: Arc<dyn crate::ports::RemoteScreen> =
+            Arc::new(IdleRemoteScreen::new(platform, false, false, Some(Arc::clone(&locked))));
+        let browser: Arc<dyn crate::ports::BrowserControl> = Arc::new(NoBrowser);
+        let store = open_team_store(user_data);
+        // `onPresence: (snapshot) => this.emit("presence", snapshot)`: the core sends it as `servers:presence` of
+        // the local server.
+        let events = services.clone();
+        let on_presence: crate::api_server::PresenceListener =
+            Arc::new(move |snapshot| events.host_events().publish("presence", &serde_json::json!([snapshot])));
+        let api = Arc::new(LoopbackTeamApi::new(
+            store.clone(),
+            Arc::clone(&screen),
+            Arc::clone(&browser),
+            options.app_version.clone(),
+            Some(on_presence),
+        ));
         let ports = HostPorts {
-            screen: Arc::new(IdleRemoteScreen::new(platform, false, false, Some(Arc::clone(&locked)))),
-            api: Arc::new(LocalTeamApi::default()),
+            screen,
+            api: Arc::clone(&api) as Arc<dyn crate::ports::TeamApi>,
             webrtc: None,
-            browser: Arc::new(NoBrowser),
+            browser,
             locked: Some(locked),
             members: Arc::new(NoMemberStores),
         };
         let service = HostService::new(HostConfig {
-            store: open_team_store(user_data),
+            store,
             services: services.clone(),
             policy: Some(crate::remote_control::policy_store(user_data)),
             ports,
-            options: HostOptions::default(),
+            options: HostOptions { password_owner: options.local_server_child, ..HostOptions::default() },
             on_status,
         });
+        api.attach(&service);
+        if let Some(db) = options.db {
+            // `onDirectMessage` / `onDirectTyping`: the core sends them as `servers:*` of the local server.
+            let events = services.clone();
+            let on_direct: crate::api_server::DirectListener =
+                Arc::new(move |name, event| events.host_events().publish(name, &serde_json::json!([event])));
+            let chat = crate::chat::TeamChatStore::new(Arc::new(crate::chat::MainChatDb(db)));
+            api.set_chat(Arc::new(chat), Some(on_direct));
+        }
         Arc::new(Self {
             service,
             services,
@@ -254,6 +301,39 @@ impl codebot_app_services::HostService for SharedHost {
         let typing = input.get("typing").and_then(Value::as_bool).unwrap_or(false);
         self.service.set_typing(agent_id, typing);
         Ok(())
+    }
+
+    async fn list_direct_threads(&self) -> Result<Value, ServiceError> {
+        self.service.list_direct_threads().await.map_err(service_error)
+    }
+
+    async fn read_direct_conversation(&self, member_id: &str) -> Result<Value, ServiceError> {
+        self.service.read_direct_conversation(member_id).await.map_err(service_error)
+    }
+
+    async fn read_direct_conversation_page(
+        &self,
+        member_id: &str,
+        anchor: Value,
+        limit: u32,
+    ) -> Result<Value, ServiceError> {
+        self.service.read_direct_conversation_page(member_id, &anchor, f64::from(limit)).await.map_err(service_error)
+    }
+
+    async fn send_direct_message(&self, input: Value) -> Result<Value, ServiceError> {
+        self.service.send_direct_message(&input).await.map_err(service_error)
+    }
+
+    async fn mark_direct_read(&self, input: Value) -> Result<Value, ServiceError> {
+        let member_id = input.get("memberId").and_then(Value::as_str).unwrap_or_default();
+        let through = input.get("throughSequence").and_then(Value::as_f64).unwrap_or(0.0);
+        self.service.mark_direct_read(member_id, through).await.map_err(service_error)
+    }
+
+    async fn set_direct_typing(&self, input: Value) -> Result<(), ServiceError> {
+        let member_id = input.get("memberId").and_then(Value::as_str).unwrap_or_default();
+        let typing = input.get("typing").and_then(Value::as_bool).unwrap_or(false);
+        self.service.set_direct_typing(member_id, typing).await.map_err(service_error)
     }
 
     async fn start_loopback_only(&self) -> Result<Value, ServiceError> {

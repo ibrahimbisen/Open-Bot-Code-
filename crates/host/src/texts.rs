@@ -79,6 +79,11 @@ pub fn js_number(number: f64) -> String {
     format!("{number}")
 }
 
+/// `isFixedSourceText(text)`: the text is a source text without placeholders (of the families in this catalog).
+pub fn is_fixed_source_text(message: &str) -> bool {
+    catalog().values().any(|value| value.as_str().is_some_and(|template| template == message && !template.contains('{')))
+}
+
 /// `sourceText(key)`: the English text, or the key when the catalog has no such text.
 pub fn text(key: &str) -> String {
     text_with(key, &[])
