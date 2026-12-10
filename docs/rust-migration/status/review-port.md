@@ -449,6 +449,10 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   `CODEBOT_SHELL_TEST` mode, the tool-runtime installer makes no network call (refuse with the normal download error, or
   use a local registry address given by the test), and a test proves it (a test-mode start with setup not completed
   sends no request). Until then: do not start the shell by hand outside the e2e harness.
+  04:48: QA-E2E `297e03315` runs the `browser` scenario without the sandbox (Chrome cannot start inside it) and
+  blocks the runtime downloads by making `<user data>/provider-runtimes/.downloads` a file (`tauri-session.ts`). That
+  run is then kept in only by the egress proxy: the other `.no_proxy()` clients (GitHub, voice, MCP fetch) are not
+  blocked, and I did not check whether the test Chrome's own traffic goes through the proxy (not verified).
 
 - W-17 (for the manager and the user; 2026-12-10 04:45, SECURITY, trust boundary, high; not a parity bug: TS and
   Rust do the same): channels take file paths from the renderer, and the main side reads, uploads, grants or runs them.
