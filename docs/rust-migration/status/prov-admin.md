@@ -116,13 +116,14 @@ Done:
 Verified 04:20: `cargo test -p codebot-provider-admin` 56 of 56; `cargo clippy -p codebot-provider-admin --all-targets
 -- -D warnings` clean.
 
-Not verified (blocked by other streams' in-progress edits, see integration-health 04:15):
-- `cargo test -p codebot-core --lib -- channels::`: first `channels/storage.rs:57` (CORE3, since fixed), then
-  `channels/local_model_servers/inputs.rs:34` (missing lifetime). The core type check reached no error in my modules.
-- `cargo clippy -p codebot-core`: stops in `codebot-workflow-app` (WF-PORT).
+Verified 04:50: `cargo test -p codebot-core --lib -- channels::` compiles with my modules; 51 of 52 pass. The one
+failure is CORE3's `channels::app::tests::the_font_list_is_parsed_as_parse_font_families` (`app/tests.rs:191`).
+
+Not verified: `cargo clippy -p codebot-core` stops in `codebot-workflow-app` (WF-PORT, `workflows/remote.rs:295`,
+`projects/service.rs:353`, `:370`); the e2e rerun (QA-E2E).
 
 Next steps, in order:
-1. `heavy.sh cargo test --offline -p codebot-core --lib -- channels::` when core compiles.
+1. `heavy.sh cargo clippy -p codebot-core --all-targets -- -D warnings` when workflow-app is clean.
 2. QA-E2E reruns `port-provider-admin` (asked 04:15). Expected: `bun` as Electron; `opencode`, `hermes` differ until
    agent status is wired.
 3. If CLIENT agrees (integration-health 04:15 item 6): PORT rows of `providers`.
