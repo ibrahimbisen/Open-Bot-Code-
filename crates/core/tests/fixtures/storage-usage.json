@@ -20,258 +20,6 @@
     "files/gen1.png": 300,
     "files/gen2.txt": 70
   },
-  "parsers": {
-    "usage": [
-      {
-        "input": null,
-        "error": "Invalid storage request."
-      },
-      {
-        "input": [],
-        "error": "Invalid storage request."
-      },
-      {
-        "input": {},
-        "error": "Invalid storage scope."
-      },
-      {
-        "input": {
-          "scope": "nope"
-        },
-        "error": "Invalid storage scope."
-      },
-      {
-        "input": {
-          "scope": "host"
-        },
-        "ok": {
-          "scope": "host"
-        }
-      },
-      {
-        "input": {
-          "scope": "host",
-          "force": 1
-        },
-        "error": "Invalid storage refresh flag."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "force": true
-        },
-        "ok": {
-          "scope": "host",
-          "force": true
-        }
-      },
-      {
-        "input": {
-          "scope": "agent"
-        },
-        "error": "Invalid storage agent."
-      },
-      {
-        "input": {
-          "scope": "agent",
-          "agentId": "ag1"
-        },
-        "ok": {
-          "scope": "agent",
-          "agentId": "ag1"
-        }
-      },
-      {
-        "input": {
-          "scope": "agent",
-          "agentId": ""
-        },
-        "error": "Invalid storage agent."
-      },
-      {
-        "input": {
-          "scope": "agent",
-          "agentId": null
-        },
-        "error": "Invalid storage agent."
-      },
-      {
-        "input": {
-          "scope": "conversation"
-        },
-        "error": "Invalid storage conversation."
-      },
-      {
-        "input": {
-          "scope": "conversation",
-          "conversationId": "th1"
-        },
-        "ok": {
-          "scope": "conversation",
-          "conversationId": "th1"
-        }
-      },
-      {
-        "input": {
-          "scope": "channel"
-        },
-        "error": "Invalid storage channel."
-      },
-      {
-        "input": {
-          "scope": "channel",
-          "channelId": "ch1"
-        },
-        "ok": {
-          "scope": "channel",
-          "channelId": "ch1"
-        }
-      },
-      {
-        "input": {
-          "scope": "host",
-          "channelId": "ch1"
-        },
-        "error": "Invalid storage channel."
-      },
-      {
-        "input": {
-          "scope": "channel",
-          "channelId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        },
-        "error": "Invalid storage channel."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": "ag1",
-          "extra": 1
-        },
-        "ok": {
-          "scope": "host",
-          "agentId": "ag1"
-        }
-      }
-    ],
-    "delete": [
-      {
-        "input": null,
-        "error": "Invalid file request."
-      },
-      {
-        "input": {},
-        "error": "Invalid file."
-      },
-      {
-        "input": {
-          "fileId": ""
-        },
-        "error": "Invalid file."
-      },
-      {
-        "input": {
-          "fileId": 4
-        },
-        "error": "Invalid file."
-      },
-      {
-        "input": {
-          "fileId": "f1"
-        },
-        "ok": {
-          "fileId": "f1"
-        }
-      },
-      {
-        "input": {
-          "fileId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        },
-        "error": "Invalid file."
-      }
-    ],
-    "clear": [
-      {
-        "input": null,
-        "error": "Invalid clear request."
-      },
-      {
-        "input": {},
-        "error": "Invalid storage category."
-      },
-      {
-        "input": {
-          "category": "logs"
-        },
-        "ok": {
-          "category": "logs"
-        }
-      },
-      {
-        "input": {
-          "category": "caches"
-        },
-        "ok": {
-          "category": "caches"
-        }
-      },
-      {
-        "input": {
-          "category": "downloads"
-        },
-        "error": "Invalid storage category."
-      },
-      {
-        "input": {
-          "category": 1
-        },
-        "error": "Invalid storage category."
-      }
-    ],
-    "openFile": [
-      {
-        "input": null,
-        "error": "Invalid file request."
-      },
-      {
-        "input": {},
-        "error": "Invalid file action."
-      },
-      {
-        "input": {
-          "fileId": "a",
-          "action": "save"
-        },
-        "ok": {
-          "fileId": "a",
-          "action": "save"
-        }
-      },
-      {
-        "input": {
-          "fileId": "a",
-          "action": "open"
-        },
-        "ok": {
-          "fileId": "a",
-          "action": "open"
-        }
-      },
-      {
-        "input": {
-          "fileId": "a",
-          "action": "x"
-        },
-        "error": "Invalid file action."
-      },
-      {
-        "input": {
-          "fileId": "",
-          "action": "open"
-        },
-        "error": "Invalid file."
-      }
-    ]
-  },
   "steps": [
     {
       "call": "usage",
@@ -1358,682 +1106,6 @@
       }
     }
   ],
-  "decoders": {
-    "usage": [
-      {
-        "input": null,
-        "error": "Invalid storage usage."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "ok": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        }
-      },
-      {
-        "input": {
-          "scope": "x",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "error": "Invalid storage scope."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": -1,
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "error": "Invalid free space."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "x",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "error": "Invalid stored file status."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false,
-          "channelId": "c",
-          "extra": 1
-        },
-        "ok": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "channelId": "c",
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        }
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": "no"
-        },
-        "error": "Invalid storage usage."
-      },
-      {
-        "input": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true,
-              "workflow": {
-                "id": "w",
-                "name": "n",
-                "folder": null
-              }
-            }
-          ],
-          "truncated": false
-        },
-        "ok": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true,
-              "workflow": {
-                "id": "w",
-                "name": "n",
-                "folder": null
-              }
-            }
-          ],
-          "truncated": false
-        }
-      }
-    ],
-    "channel": [
-      {
-        "input": null,
-        "error": "Invalid channel storage."
-      },
-      {
-        "input": {
-          "channelId": "c",
-          "scannedAt": "$NOW",
-          "truncated": false,
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ]
-        },
-        "ok": {
-          "scope": "channel",
-          "agentId": null,
-          "conversationId": null,
-          "channelId": "c",
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        }
-      },
-      {
-        "input": {
-          "channelId": "",
-          "scannedAt": "$NOW",
-          "truncated": false,
-          "files": []
-        },
-        "error": "Invalid storage channel."
-      },
-      {
-        "input": {
-          "channelId": "c",
-          "scannedAt": "$NOW",
-          "truncated": false,
-          "files": [{}]
-        },
-        "error": "Invalid stored file."
-      }
-    ],
-    "scope": [
-      {
-        "result": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "input": {
-          "scope": "host"
-        },
-        "ok": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        }
-      },
-      {
-        "result": {
-          "scope": "host",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "input": {
-          "scope": "agent",
-          "agentId": "a"
-        },
-        "error": "Storage response does not match the request."
-      },
-      {
-        "result": {
-          "scope": "agent",
-          "agentId": "a",
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        },
-        "input": {
-          "scope": "agent",
-          "agentId": "a"
-        },
-        "ok": {
-          "scope": "agent",
-          "agentId": "a",
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false
-        }
-      },
-      {
-        "result": {
-          "scope": "channel",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false,
-          "channelId": "c"
-        },
-        "input": {
-          "scope": "channel",
-          "channelId": "c"
-        },
-        "ok": {
-          "scope": "channel",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false,
-          "channelId": "c"
-        }
-      },
-      {
-        "result": {
-          "scope": "channel",
-          "agentId": null,
-          "conversationId": null,
-          "scannedAt": "$NOW",
-          "freeBytes": "$FREE",
-          "breakdown": [],
-          "agents": [],
-          "conversations": [],
-          "files": [
-            {
-              "id": "f",
-              "name": "f.txt",
-              "size": 1,
-              "kind": "file",
-              "mimeType": "text/plain",
-              "previewKind": "none",
-              "previewUrl": null,
-              "source": "attachment",
-              "agentId": null,
-              "conversation": null,
-              "messageId": null,
-              "createdAt": "t",
-              "status": "available",
-              "deletable": true
-            }
-          ],
-          "truncated": false,
-          "channelId": "c"
-        },
-        "input": {
-          "scope": "channel",
-          "channelId": "d"
-        },
-        "error": "Storage response does not match the request."
-      }
-    ]
-  },
   "stored": [
     {
       "attachment": {
@@ -2167,5 +1239,933 @@
       "owner_id": "th2:b1",
       "created_at": "2026-01-02T00:00:11.000Z"
     }
-  ]
+  ],
+  "parsers": {
+    "usage": [
+      {
+        "input": null,
+        "error": "Invalid storage request."
+      },
+      {
+        "input": [],
+        "error": "Invalid storage request."
+      },
+      {
+        "input": {},
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "nope"
+        },
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "host"
+        },
+        "ok": {
+          "scope": "host"
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "force": 1
+        },
+        "error": "Invalid storage refresh flag."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "force": true
+        },
+        "ok": {
+          "scope": "host",
+          "force": true
+        }
+      },
+      {
+        "input": {
+          "scope": "agent"
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": "ag1"
+        },
+        "ok": {
+          "scope": "agent",
+          "agentId": "ag1"
+        }
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": ""
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": null
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "conversation"
+        },
+        "error": "Invalid storage conversation."
+      },
+      {
+        "input": {
+          "scope": "conversation",
+          "conversationId": "th1"
+        },
+        "ok": {
+          "scope": "conversation",
+          "conversationId": "th1"
+        }
+      },
+      {
+        "input": {
+          "scope": "channel"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "channel",
+          "channelId": "ch1"
+        },
+        "ok": {
+          "scope": "channel",
+          "channelId": "ch1"
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "channelId": "ch1"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "channel",
+          "channelId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": "ag1",
+          "extra": 1
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": "ag1"
+        }
+      }
+    ],
+    "delete": [
+      {
+        "input": null,
+        "error": "Invalid file request."
+      },
+      {
+        "input": {},
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": ""
+        },
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": 4
+        },
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": "f1"
+        },
+        "ok": {
+          "fileId": "f1"
+        }
+      },
+      {
+        "input": {
+          "fileId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Invalid file."
+      }
+    ],
+    "clear": [
+      {
+        "input": null,
+        "error": "Invalid clear request."
+      },
+      {
+        "input": {},
+        "error": "Invalid storage category."
+      },
+      {
+        "input": {
+          "category": "logs"
+        },
+        "ok": {
+          "category": "logs"
+        }
+      },
+      {
+        "input": {
+          "category": "caches"
+        },
+        "ok": {
+          "category": "caches"
+        }
+      },
+      {
+        "input": {
+          "category": "downloads"
+        },
+        "error": "Invalid storage category."
+      },
+      {
+        "input": {
+          "category": 1
+        },
+        "error": "Invalid storage category."
+      }
+    ],
+    "openFile": [
+      {
+        "input": null,
+        "error": "Invalid file request."
+      },
+      {
+        "input": {},
+        "error": "Invalid file action."
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "save"
+        },
+        "ok": {
+          "fileId": "a",
+          "action": "save"
+        }
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "open"
+        },
+        "ok": {
+          "fileId": "a",
+          "action": "open"
+        }
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "x"
+        },
+        "error": "Invalid file action."
+      },
+      {
+        "input": {
+          "fileId": "",
+          "action": "open"
+        },
+        "error": "Invalid file."
+      }
+    ]
+  },
+  "decoders": {
+    "usage": [
+      {
+        "input": null,
+        "error": "Invalid storage usage."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "scope": "x",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": -1,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid free space."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "x",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid stored file status."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c",
+          "extra": 1
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "channelId": "c",
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": "no"
+        },
+        "error": "Invalid storage usage."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true,
+              "workflow": {
+                "id": "w",
+                "name": "n",
+                "folder": null
+              }
+            }
+          ],
+          "truncated": false
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true,
+              "workflow": {
+                "id": "w",
+                "name": "n",
+                "folder": null
+              }
+            }
+          ],
+          "truncated": false
+        }
+      }
+    ],
+    "channel": [
+      {
+        "input": null,
+        "error": "Invalid channel storage."
+      },
+      {
+        "input": {
+          "channelId": "c",
+          "scannedAt": "t",
+          "truncated": false,
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ]
+        },
+        "ok": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "channelId": "c",
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "channelId": "",
+          "scannedAt": "t",
+          "truncated": false,
+          "files": []
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "channelId": "c",
+          "scannedAt": "t",
+          "truncated": false,
+          "files": [{}]
+        },
+        "error": "Invalid stored file."
+      }
+    ],
+    "scope": [
+      {
+        "result": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "host"
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "result": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "agent",
+          "agentId": "a"
+        },
+        "error": "Storage response does not match the request."
+      },
+      {
+        "result": {
+          "scope": "agent",
+          "agentId": "a",
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "agent",
+          "agentId": "a"
+        },
+        "ok": {
+          "scope": "agent",
+          "agentId": "a",
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "result": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        },
+        "input": {
+          "scope": "channel",
+          "channelId": "c"
+        },
+        "ok": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        }
+      },
+      {
+        "result": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "t",
+          "freeBytes": null,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        },
+        "input": {
+          "scope": "channel",
+          "channelId": "d"
+        },
+        "error": "Storage response does not match the request."
+      }
+    ]
+  }
 }

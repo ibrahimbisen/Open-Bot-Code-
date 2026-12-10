@@ -357,7 +357,11 @@ const decoders = {
   })),
 };
 
-const fixture = mask({ tree, parsers, steps, decoders, stored: initialStored, agents, threads, sizes, placements });
+const fixture = {
+  ...(mask({ tree, steps, stored: initialStored, agents, threads, sizes, placements }) as object),
+  parsers,
+  decoders,
+};
 rmSync(root, { recursive: true, force: true });
 writeFileSync(new URL("../fixtures/storage-usage.json", import.meta.url), `${JSON.stringify(fixture, null, 1)}\n`);
 console.log("recorded", steps.length, "steps");

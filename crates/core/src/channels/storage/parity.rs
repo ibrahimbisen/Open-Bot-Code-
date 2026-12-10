@@ -38,8 +38,8 @@ fn check(cases: &Value, name: &str, parse: &dyn Fn(&Value) -> Value) {
 fn the_parsers_match_ts() {
     let parsers = &fixture()["parsers"];
     check(parsers, "usage", &|input| outcome(parse::parse_get_usage(input), |usage| usage.to_value()));
-    check(parsers, "delete", &|input| outcome(parse::parse_delete(input), Value::String));
-    check(parsers, "clear", &|input| outcome(parse::parse_clear(input), Value::String));
+    check(parsers, "delete", &|input| outcome(parse::parse_delete(input), |file| json!({ "fileId": file })));
+    check(parsers, "clear", &|input| outcome(parse::parse_clear(input), |category| json!({ "category": category })));
     check(parsers, "openFile", &|input| {
         outcome(parse::parse_open_file(input), |(file, action)| json!({ "fileId": file, "action": action }))
     });
@@ -48,21 +48,31 @@ fn the_parsers_match_ts() {
 #[test]
 fn the_remote_decoders_match_ts() {
     let decoders = &fixture()["decoders"];
-    check(decoders, "usage", &|input| outcome(parse::decode_usage(input), |value| value));
-    check(decoders, "channel", &|input| outcome(parse::decode_channel_usage(input), |value| value));
+    // The text of a refused answer never reaches the renderer (it becomes the "unsafe data" error): only the verdict
+    // and the decoded value count.
+    for (name, decode) in [("usage", parse::decode_usage as fn(&Value) -> Result<Value, String>), ("channel", parse::decode_channel_usage)] {
+        for case in decoders[name].as_array().unwrap() {
+            match decode(&case["input"]) {
+                Ok(value) => assert_eq!(case["ok"], value, "{name} {case}"),
+                Err(_) => assert!(case.get("error").is_some(), "{name} {case}"),
+            }
+        }
+    }
     for case in decoders["scope"].as_array().unwrap() {
-        let input = parse::parse_get_usage(&case["input"]);
-        // The recorded inputs of the scope check are the request parts: `host` alone needs no more.
-        let input = input.unwrap_or_else(|_| parse::UsageInput {
-            scope: case["input"]["scope"].as_str().unwrap().to_owned(),
-            agent_id: case["input"]["agentId"].as_str().map(str::to_owned),
+        let text = |key: &str| case["input"][key].as_str().map(str::to_owned);
+        let input = parse::UsageInput {
+            scope: text("scope").unwrap(),
+            agent_id: text("agentId"),
             conversation_id: None,
-            channel_id: case["input"]["channelId"].as_str().map(str::to_owned),
+            channel_id: text("channelId"),
             force: None,
-        });
-        let got = outcome(parse::assert_scope(case["result"].clone(), &input), |value| value);
-        assert_eq!(with_input(&case["input"], got)["ok"].is_null(), case["ok"].is_null(), "{case}");
+        };
+        let got = match parse::assert_scope(case["result"].clone(), &input) {
+            Ok(_) => json!({ "ok": null }),
+            Err(error) => json!({ "error": error }),
+        };
         assert_eq!(got.get("error"), case.get("error"), "{case}");
+        assert_eq!(got.get("ok").is_some(), case.get("ok").is_some(), "{case}");
     }
 }
 
