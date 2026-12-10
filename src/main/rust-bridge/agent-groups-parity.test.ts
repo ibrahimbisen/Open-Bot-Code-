@@ -93,11 +93,11 @@ function stdioHost(): AgentDatabaseHostProcess {
 }
 
 const DUMPS: Record<string, string> = {
-  projection_agent_memories: "SELECT * FROM projection_agent_memories ORDER BY agent_id, created_at, memory_id",
-  agent_memory_selections: "SELECT * FROM agent_memory_selections ORDER BY agent_id, memory_id",
-  projection_channel_memories: "SELECT * FROM projection_channel_memories ORDER BY channel_id, created_at, memory_id",
+  projection_agent_memories: "SELECT * FROM projection_agent_memories ORDER BY agent_id, created_at, rowid",
+  agent_memory_selections: "SELECT * FROM agent_memory_selections ORDER BY rowid",
+  projection_channel_memories: "SELECT * FROM projection_channel_memories ORDER BY channel_id, created_at, rowid",
   orchestration_events:
-    "SELECT * FROM orchestration_events WHERE aggregate_kind IN ('agent-memory', 'channel-memory') ORDER BY sequence",
+    "SELECT * FROM orchestration_events WHERE aggregate_type IN ('agent-memory', 'channel-memory') ORDER BY sequence",
   orchestration_command_receipts: "SELECT * FROM orchestration_command_receipts ORDER BY rowid",
 };
 

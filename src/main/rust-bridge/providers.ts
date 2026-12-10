@@ -13,7 +13,7 @@ import { visibleDynamicTools, withCatalogTools, withChannelTools } from "../../b
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
 import { PendingServerRequests } from "../../backend/pending-server-requests";
 import type { ImageFitter } from "../../backend/agent/image-reader";
-import { DEVIN_ACP_FLAVOR, customAgentFlavor } from "../../backend/acp-flavor";
+import { DEVIN_ACP_FLAVOR, KIMI_ACP_FLAVOR, customAgentFlavor } from "../../backend/acp-flavor";
 import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
 import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../../backend/agent-client";
@@ -703,14 +703,37 @@ export function rustAcpFacadeEnabled(env: NodeJS.ProcessEnv = process.env): bool
 /** The key the host uses to pick the Rust flavor for `flavor` (a custom agent's command decides it). */
 function facadeFlavorKey(flavor: AcpProviderOptions["flavor"]): string {
   if (flavor === DEVIN_ACP_FLAVOR) return "devin";
+  if (flavor === KIMI_ACP_FLAVOR) return "kimi";
   for (const command of ["omp", "hermes", "kimi", "kiro-cli"]) if (flavor === customAgentFlavor(command)) return `custom:${command}`;
   return "custom";
 }
 
-export interface RustAcpFacadeOptions {
+/** What starts the agent process: the final command (launcher rewrite and confinement applied) and its environment. */
+export interface RustAcpLaunch {
   executable: string;
   args: readonly string[];
   env: Record<string, string>;
+  /** Sent to the host as `prepared`. */
+  prepared?: boolean | undefined;
+  lostTurnsCommand?: { executable: string; args: readonly string[]; windowsVerbatim: boolean } | undefined;
+}
+
+/** The built-in Kimi provider: Rust reads its usage (`readKimiUsage`) and checks its saved sign-in (`kimiSavedSignInCheck`). */
+export interface RustKimiAccount {
+  python: boolean;
+  signInCheck: boolean;
+  /** `context.agentEnvironment()`, read again for each request like the TS readers do. */
+  agentEnvironment: () => Readonly<Record<string, string>> | undefined;
+}
+
+/** What only some built-in providers give the facade (see `createRustAcpFacadeClient`). */
+export interface RustFacadeExtras {
+  kimi?: { python: boolean; agentEnvironment: () => Readonly<Record<string, string>> | undefined } | undefined;
+}
+
+export interface RustAcpFacadeOptions extends RustAcpLaunch {
+  /** Made again at each start, as the TS connection does (`confine`, `extraEnv`); without it the fields above are used. */
+  launch?: (() => RustAcpLaunch) | undefined;
   label: string;
   provider: string;
   flavor: string;
@@ -733,8 +756,6 @@ export interface RustAcpFacadeOptions {
     AcpFlavor,
     "contextCompaction" | "compactsItself" | "streamAnswerBeforePromptReturns" | "promptOpenForBackgroundTasks" | "mcpToolsFixedAtStart" | "mcpServerName"
   >;
-  /** The final launch (launcher rewrite and confinement already applied); sent to the host as `prepared`. */
-  prepared?: boolean | undefined;
   /** Private temp folder of the agent process (created at start, removed at stop or exit). */
   privateTemp?: AcpProviderOptions["privateTemp"];
   /** `servesModel`: false for a model whose saved endpoint was removed (the turn is refused). */
@@ -743,7 +764,9 @@ export interface RustAcpFacadeOptions {
   history?: AcpHistoryPersistence | undefined;
   /** Replaces secrets in diagnostics that the provider options name. */
   redactValues?: (() => readonly string[]) | undefined;
-  lostTurnsCommand?: { executable: string; args: readonly string[]; windowsVerbatim: boolean } | undefined;
+  kimi?: RustKimiAccount | undefined;
+  /** `profileGeneration`: a client for tool-less profile turns; the host cancels every permission request. */
+  profileGeneration?: boolean | undefined;
 }
 
 const IMAGE_FIT_BYTES = 1024 * 1024;
@@ -757,9 +780,11 @@ const LOST_TURNS_SESSION = "{sessionId}";
  * Done here, in TS: the app's own MCP bridge (the `LocalMcpBridge` HTTP server and its tool calls go to the
  * app as `item/tool/call` requests), per-thread MCP servers, and the image fitter.
  * Also served: developer instructions and turn context blocks (`turnContext = true`), release of a thread, the app's
- * history store (`history.append`/`read`), `servesModel`, confinement and the private temp folder.
- * Not served (the options or the flavor make `createRustAcpFacadeClient` pick the TS client): provider specific account
- * readers, saved key checks, endpoint rewrites, background wake turns and task watching, subagent folding, stdio relays.
+ * history store (`history.append`/`read`), `servesModel`, confinement and the private temp folder, unsent background
+ * turns and task turns (Kimi), subagent cards of ACP subagent tools, profile clients, and the built-in Kimi account
+ * readers (usage, saved sign-in check).
+ * Not served (the options or the flavor make `createRustAcpFacadeClient` pick the TS client): other provider specific
+ * account readers, saved key checks, endpoint rewrites, wake turns after the prompt ends, child sessions, stdio relays.
  * See `docs/rust-migration/status/p3-providers.md`.
  */
 export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implements Partial<AgentClient> {
@@ -894,7 +919,9 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   start(): void {
     if (this.#running) return;
     this.#running = true;
+    let launch: RustAcpLaunch;
     try {
+      launch = this.#options.launch?.() ?? this.#options;
       this.#temp = this.#options.privateTemp ? createProviderTemp({ ...this.#options.privateTemp, provider: this.#options.provider }) : null;
     } catch (error) {
       this.#running = false;
@@ -902,15 +929,16 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       return;
     }
     this.#host.subscribe(this.#name, (event) => this.#deliver(event));
+    const kimi = this.#options.kimi;
     this.#opened = this.#host
       .call("open", {
         client: this.#name,
         kind: "acp-facade",
-        executable: this.#options.executable,
-        args: this.#options.args,
-        ...(this.#options.prepared === undefined ? {} : { prepared: this.#options.prepared }),
+        executable: launch.executable,
+        args: launch.args,
+        ...(launch.prepared === undefined ? {} : { prepared: launch.prepared }),
         recordHistory: this.#options.history?.append !== undefined,
-        env: { ...this.#options.env, ...this.#temp?.env },
+        env: { ...launch.env, ...this.#temp?.env },
         label: this.#options.label,
         provider: this.#options.provider,
         flavor: this.#options.flavor,
@@ -919,7 +947,9 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         noModelsWhenSignedOut: this.#options.noModelsWhenSignedOut === true,
         signInMessage: this.#options.signInMessage ?? "",
         ...(this.#options.turnStallMs === undefined ? {} : { turnStallMs: this.#options.turnStallMs }),
-        ...(this.#options.lostTurnsCommand ? { lostTurnsCommand: this.#options.lostTurnsCommand } : {}),
+        ...(launch.lostTurnsCommand ? { lostTurnsCommand: launch.lostTurnsCommand } : {}),
+        ...(kimi ? { kimi: { python: kimi.python, signInCheck: kimi.signInCheck, agentEnvironment: { ...kimi.agentEnvironment() } } } : {}),
+        profileGeneration: this.#options.profileGeneration === true,
         timeoutMs: this.#options.requestTimeoutMs,
       })
       .catch((error: HostError) => {
@@ -976,7 +1006,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
             result = await this.#host.call("request", {
               client: this.#name,
               method,
-              params: prepared.params,
+              params: this.#withAgentEnvironment(prepared.params),
               ...(timeoutMs === undefined ? {} : { timeoutMs }),
             });
           } catch (error) {
@@ -1000,6 +1030,15 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           ? hostFailure(cause, method, this.#options.label)
           : new ProviderClientOperationError({ cause }),
     });
+
+  /** The Kimi readers in the host read the app's agent environment of now, as `context.agentEnvironment()` does in TS. */
+  #withAgentEnvironment(params: unknown): unknown {
+    const kimi = this.#options.kimi;
+    if (!kimi) return params;
+    const codebotAgentEnvironment = { ...kimi.agentEnvironment() };
+    if (isRecord(params)) return { ...params, codebotAgentEnvironment };
+    return params === undefined || params === null ? { codebotAgentEnvironment } : params;
+  }
 
   /**
    * The `turn/started` event and the `turn/start` answer travel on two paths, so the answer can reach the app first.
@@ -1349,52 +1388,68 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
 
 /**
  * The Rust-facade client for an ACP agent, or null when the options need something the facade does not
- * serve (confinement, a private temp folder, an in-process agent): the caller then uses the pipe client.
+ * serve (an in-process agent, provider specific account code, a stdio relay): the caller then uses the pipe client.
+ * `extras.kimi` lets Rust run the built-in Kimi provider's `readRateLimits` and `savedSignInCheck`.
  */
 export function createRustAcpFacadeClient(
   host: RustProviderHost,
   cli: AgentCliInfo,
   requestTimeoutMs: number,
   options: AcpProviderOptions,
+  extras: RustFacadeExtras = {},
 ): RustAcpFacadeClient | null {
-  if (options.inProcessAgent || options.profileGeneration) return null;
+  if (options.inProcessAgent || options.mediaGeneration) return null;
   // A stdio relay of the app's MCP servers (OpenCode, Antigravity) lives in the TS client.
   if (options.flavor.relayStdioMcpServers) return null;
   const flavor = options.flavor;
+  const flavorKey = facadeFlavorKey(flavor);
   const watchesBackground = flavor.unsentBackgroundTurns || flavor.unsentTaskTurns;
-  if ((watchesBackground && facadeFlavorKey(flavor) !== "custom:kimi") || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
-  if (flavor.sdkHarness || flavor.approvedEditSweep || flavor.childSessionUpdates || flavor.subagentTools || flavor.restartNoticeOnReload) return null;
+  if ((watchesBackground && flavorKey !== "custom:kimi" && flavorKey !== "kimi") || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
+  if (flavor.sdkHarness || flavor.approvedEditSweep || flavor.childSessionUpdates || flavor.restartNoticeOnReload) return null;
+  const kimi =
+    extras.kimi && options.provider === "kimi" && flavorKey === "kimi"
+      ? { python: extras.kimi.python, signInCheck: options.savedSignInCheck !== undefined, agentEnvironment: extras.kimi.agentEnvironment }
+      : undefined;
   // Provider specific sign-in and account code runs in the TS client against its own connection.
-  if (options.authenticate || options.readAccount || options.readRateLimits || options.savedSignInCheck) return null;
+  if (options.authenticate || options.readAccount) return null;
+  if ((options.readRateLimits || options.savedSignInCheck) && !kimi) return null;
   if (options.savedKeyRefusedMessage || options.authBlockedMessage || options.additionalModels || options.modelName) return null;
   if (options.encodesModelIds || options.customEndpoint) return null;
-  // Same launch steps as the TS connection: launcher rewrite, then confinement (the private temp folder is made at start).
-  const direct = cliSpawnTarget(cli.executable, options.argv);
-  const target = options.confine ? options.confine(direct) : direct;
-  const discard = flavor.lostTurns ? cliSpawnTarget(cli.executable, flavor.lostTurns.discard(LOST_TURNS_SESSION)) : null;
-  const discardTarget = discard && options.confine ? options.confine(discard) : discard;
+  // Same launch steps as the TS connection, at each start: launcher rewrite, then confinement and `extraEnv`.
+  const launch = (): RustAcpLaunch => {
+    const direct = cliSpawnTarget(cli.executable, options.argv);
+    const target = options.confine ? options.confine(direct) : direct;
+    const discard = flavor.lostTurns ? cliSpawnTarget(cli.executable, flavor.lostTurns.discard(LOST_TURNS_SESSION)) : null;
+    const discardTarget = discard && options.confine ? options.confine(discard) : discard;
+    return {
+      executable: target.command,
+      args: target.args,
+      prepared: target.windowsVerbatimArguments,
+      env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
+      ...(discardTarget
+        ? {
+            lostTurnsCommand: {
+              executable: discardTarget.command,
+              args: discardTarget.args,
+              windowsVerbatim: discardTarget.windowsVerbatimArguments === true,
+            },
+          }
+        : {}),
+    };
+  };
   return new RustAcpFacadeClient(host, {
-    executable: target.command,
-    args: target.args,
-    prepared: target.windowsVerbatimArguments,
-    ...(discardTarget
-      ? {
-          lostTurnsCommand: {
-            executable: discardTarget.command,
-            args: discardTarget.args,
-            windowsVerbatim: discardTarget.windowsVerbatimArguments === true,
-          },
-        }
-      : {}),
+    ...launch(),
+    launch,
+    kimi,
+    profileGeneration: options.profileGeneration === true,
     privateTemp: options.privateTemp,
     servesModel: options.servesModel,
     history: options.history,
     redactValues: options.redactValues,
     flavorFlags: options.flavor,
-    env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
     label: options.label ?? options.provider,
     provider: options.provider,
-    flavor: facadeFlavorKey(options.flavor),
+    flavor: flavorKey,
     discoveryCwd: options.discoveryCwd?.() ?? process.cwd(),
     requestTimeoutMs,
     ...(options.turnStallMs === undefined ? {} : { turnStallMs: options.turnStallMs }),

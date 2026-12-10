@@ -41,6 +41,11 @@ vi.mock("node:crypto", async (importOriginal) => {
   return { ...original, randomUUID: () => `uuid-${String(++counter).padStart(6, "0")}` };
 });
 
+/** `AgentLifecycleFailed` of agent-service.ts: the agent service fails with the error in `cause`. */
+function lifecycleFailed(operation: string, message: string) {
+  return { _tag: "AgentLifecycleFailed" as const, operation, cause: new Error(message) };
+}
+
 const FIXTURES = join(import.meta.dirname, "..", "..", "..", "crates", "workflow-app", "tests", "projects", "fixtures.json");
 const TRUSTED = { senderFrame: { url: "codebot-app://app/index.html" }, sender: { id: 1 } };
 const ROOT = "<root>";
@@ -145,16 +150,16 @@ class AgentHost {
       sharedRoot: this.sharedRoot,
       listAgents: () => this.agents.map((agent) => ({ ...agent })),
       createProjectAgent: (input: Json) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           this.record({ call: "createProjectAgent", input });
-          if (input.name === "Refused") throw new Error("The agent limit is reached.");
-          return { ...this.make(input) };
-        }).pipe(Effect.catchAllDefect((cause) => Effect.fail(cause))),
+          if (input.name === "Refused") return Effect.fail(lifecycleFailed("create agent", "The agent limit is reached."));
+          return Effect.succeed({ ...this.make(input) });
+        }),
       updateAgent: (input: Json) =>
         Effect.suspend(() => {
           this.record({ call: "updateAgent", input });
           const agent = this.agents.find((candidate) => candidate.id === input.agentId);
-          if (!agent) return Effect.fail(new Error(`Agent ${input.agentId} was not found.`));
+          if (!agent) return Effect.fail(lifecycleFailed("update agent", `Agent ${input.agentId} was not found.`));
           for (const [key, value] of Object.entries(input)) if (key !== "agentId") agent[key] = value;
           return Effect.succeed({ ...agent });
         }),
@@ -168,7 +173,7 @@ class AgentHost {
       startTask: (input: Json, sender: Json) =>
         Effect.suspend(() => {
           this.record({ call: "startTask", input, sender: sender ?? null });
-          if (input.text === "refuse") return Effect.fail(new Error("The agent is busy."));
+          if (input.text === "refuse") return Effect.fail(lifecycleFailed("start task", "The agent is busy."));
           this.nextTask += 1;
           const now = new Date().toISOString();
           const task = {
@@ -400,7 +405,8 @@ class Recorder {
       this.steps.push({ kind: "call", channel, payload, result: this.rooted(result), events, after: await this.later() });
       return result;
     } catch (error) {
-      if (!(error instanceof Error)) throw error;
+      if (!(error instanceof Error))
+        throw new Error(`${channel} threw ${String(error)} for ${JSON.stringify(payload)}`, { cause: error });
       const reference = /^Error\[ref:(.+)\]$/u.exec(error.name)?.[1] ?? null;
       const events = this.emitted.splice(0);
       this.steps.push({
@@ -413,6 +419,13 @@ class Recorder {
       });
       return undefined;
     }
+  }
+
+  /** A call whose answer the scenario uses: a failure stops the recording with the recorded error. */
+  async must(channel: string, payload: Json): Promise<Json> {
+    const result = await this.call(channel, payload);
+    if (result === undefined) throw new Error(`${channel} failed: ${JSON.stringify(this.steps.at(-1))}`);
+    return result;
   }
 
   dump(files: string[]): void {
@@ -477,7 +490,7 @@ async function scenario(r: Recorder): Promise<void> {
   // Alpha: folders, rules, two agents (one with instructions and a runtime).
   r.clock(at("09:01:00"));
   r.setSender({ id: "member-1", name: "Ada", kind: "user" } as never);
-  const alpha = await r.call(
+  const alpha = await r.must(
     "projects:create",
     local({
       name: "  Alpha ",
@@ -498,7 +511,7 @@ async function scenario(r: Recorder): Promise<void> {
   const [ann, bob] = alpha.project.agentIds as string[];
   r.setSender(null);
   r.clock(at("09:02:00"));
-  const gamma = await r.call("projects:create", local({ name: "Gamma", mainFolder: outside }));
+  const gamma = await r.must("projects:create", local({ name: "Gamma", mainFolder: outside }));
   const gammaId: string = gamma.project.id;
   await r.call("projects:list", local());
   await r.call("projects:get", local(alphaId));
@@ -561,7 +574,7 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("projects:remove-folder", local({ projectId: alphaId, path: outside }));
   await r.call("projects:create-agent", local({ projectId: alphaId, name: " ", role: "" }));
   await r.call("projects:create-agent", local({ projectId: alphaId, name: "Refused", role: "" }));
-  const cyProject = await r.call(
+  const cyProject = await r.must(
     "projects:create-agent",
     local({ projectId: alphaId, name: " Cy ", role: " helper ", instructions: "Help.\n" }),
   );
@@ -585,6 +598,7 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("projects:add-agent", local({ projectId: alphaId, agentId: "agent-6" }));
   await r.call("projects:add-agent", local({ projectId: gammaId, agentId: bob }));
   await r.call("projects:remove-agent", local({ projectId: gammaId, agentId: bob }));
+  await r.call("projects:add-agent", local({ projectId: alphaId, agentId: bob }));
   await r.call("projects:remove-agent", local({ projectId: alphaId, agentId: "agent-6" }));
   await r.call("projects:remove-agent", local({ projectId: alphaId, agentId: "agent-404" }));
   await r.call("projects:get", local(alphaId));
@@ -600,20 +614,29 @@ async function scenario(r: Recorder): Promise<void> {
     "projects:start-chat",
     local({ projectId: alphaId, agentId: ann, text: "hi", runtime: { provider: "claude", model: "opus", reasoningEffort: "low" } }),
   );
-  const first = await r.call("projects:start-chat", local({ projectId: alphaId, agentId: ann, text: "Plan the launch" }));
+  const first = await r.must("projects:start-chat", local({ projectId: alphaId, agentId: ann, text: "Plan the launch" }));
   r.clock(at("10:01:00"));
-  const second = await r.call(
+  await r.call(
+    "projects:start-chat",
+    local({
+      projectId: alphaId,
+      agentId: ann,
+      text: "Bad account",
+      runtime: { provider: "codex", model: "gpt-5", reasoningEffort: "high", providerAccountId: "acct-1" },
+    }),
+  );
+  const second = await r.must(
     "projects:start-chat",
     local({
       projectId: alphaId,
       agentId: ann,
       text: "Write the notes",
       clientMessageId: "client-1",
-      runtime: { provider: "codex", model: "gpt-5", reasoningEffort: "high", providerAccountId: "acct-1" },
+      runtime: { provider: "codex", model: "gpt-5", reasoningEffort: "high", providerAccountId: "a0123456789abcdef" },
     }),
   );
   r.clock(at("10:02:00"));
-  const third = await r.call("projects:start-chat", local({ projectId: alphaId, agentId: bob, text: "Check the build" }));
+  const third = await r.must("projects:start-chat", local({ projectId: alphaId, agentId: bob, text: "Check the build" }));
   r.setSender(null);
   for (const [id, thread, text, ordinal] of [
     ["m1", "thread-1", "The launch plan has five steps.", 1],
@@ -633,7 +656,7 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("projects:list-chats", local({ projectId: alphaId, limit: 0 }));
   await r.call("projects:list-chats", local({ projectId: alphaId, archived: "maybe" }));
   await r.call("projects:list-chats", local({ projectId: alphaId, cursor: "not-a-cursor" }));
-  const page = await r.call("projects:list-chats", local({ projectId: alphaId, limit: 2 }));
+  const page = await r.must("projects:list-chats", local({ projectId: alphaId, limit: 2 }));
   await r.call("projects:list-chats", local({ projectId: alphaId, limit: 2, cursor: page.nextCursor }));
   await r.call("projects:list-chats", local({ projectId: gammaId }));
   await r.call("projects:get-chat", local({ agentId: ann, taskId: first.taskId }));

@@ -18,6 +18,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { CodeBotDatabase } from "../../backend/codebot-database";
+import { runCauseEffect } from "../../backend/effect-boundary";
 import { createCrm } from "../../backend/crm/crm";
 import { CrmError } from "../../backend/crm/crm-handle";
 import { stripeSource } from "../../backend/crm/crm-stripe";
@@ -67,7 +68,7 @@ type Outcome = { result: Json } | { error: { message: string; reference: string 
 interface Step {
   method: string;
   params: Json;
-  /** The `crm-changed` events to wait for after the call (the background Stripe sync sends one when it ends). */
+  /** The `crm-changed` events to wait for after the call, the event of the background Stripe sync's end included. */
   wait: number;
   /** Changes to the fake Stripe answers before the call (`null` removes an answer: Stripe answers 404). */
   stripe: StripeAnswers;
@@ -127,6 +128,7 @@ async function record(name: string, clock: string, script: (run: Run) => Promise
   const requests: string[] = [];
   let events = 0;
   const database = new CodeBotDatabase(folder);
+  await runCauseEffect(database.initialize());
   const preference = createCrmPreferenceStore(join(folder, SETTINGS_FILE));
   await Effect.runPromise(preference.load());
   const keyStore = new VoiceApiKeyStore({ path: join(folder, KEY_FILE), cipher: fakeCipher });
@@ -655,7 +657,7 @@ async function stripe(run: Run): Promise<void> {
   await run("crm:payments", local({ state: "paid" }));
   // The open invoice is gone from the lists: the sync reads it alone, now paid.
   await run("crm:source-sync", local({ sourceId: source }), {
-    wait: 1,
+    wait: 2,
     stripe: {
       ...lists({ active: [page([subscriptionOne])], customers: page([ada]) }),
       "/v1/invoices/in_1?expand%5B%5D=customer": {
@@ -667,15 +669,15 @@ async function stripe(run: Run): Promise<void> {
   await run("crm:payments", local({ state: "paid" }));
   await run("crm:overview", local());
   // A sync that fails: the key is refused, then the rate limit, then a body that does not fit.
-  await run("crm:source-sync", local({ sourceId: source }), { wait: 1, stripe: { "/v1/account": { status: 401, body: {} } } });
+  await run("crm:source-sync", local({ sourceId: source }), { wait: 2, stripe: { "/v1/account": { status: 401, body: {} } } });
   await run("crm:overview", local());
   await run("crm:source-sync", local({ sourceId: source }), {
-    wait: 1,
+    wait: 2,
     stripe: { "/v1/account": { status: 403, body: {} }, ...lists({ active: [{ status: 429, body: {} }] }) },
   });
   await run("crm:overview", local());
   await run("crm:source-sync", local({ sourceId: source }), {
-    wait: 1,
+    wait: 2,
     stripe: lists({ active: [page([{ id: "sub_x" }])] }),
   });
   await run("crm:overview", local());
