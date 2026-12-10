@@ -30,7 +30,7 @@ use codebot_runtime::host_ports::engines::DRAIN_CHANGED_EVENT;
 use codebot_runtime::turn_lifecycle::TurnPorts;
 use serde_json::{Value, json};
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use tokio::sync::{mpsc, oneshot};
 
@@ -46,6 +46,8 @@ pub struct DrainRoute {
     queue: OnceLock<mpsc::UnboundedSender<Job>>,
     /// Requests sent and not yet ended.
     pending: AtomicUsize,
+    /// True while the queue runs a request (its port answers may run meanwhile).
+    running: AtomicBool,
     /// `#settlingStaleTaskTurns`.
     settling_stale_task_turns: Mutex<HashSet<String>>,
 }
@@ -55,6 +57,7 @@ impl Default for DrainRoute {
         Self {
             queue: OnceLock::new(),
             pending: AtomicUsize::new(0),
+            running: AtomicBool::new(false),
             settling_stale_task_turns: Mutex::default(),
         }
     }
@@ -101,6 +104,8 @@ pub(super) fn install(host: &Arc<AgentHost>) {
         }
     });
     host.set_schedule_drain(Arc::new(schedule_drain));
+    host.mailbox().queue_state().set_schedule_drain(Arc::new(schedule_drain));
+    host.mailbox().sync_state().set_queue_hold(Arc::new(queue_hold));
     register_hooks(host);
     register_turn_ports(host);
 }
@@ -109,7 +114,9 @@ pub(super) fn install(host: &Arc<AgentHost>) {
 async fn run_queue(host: Weak<AgentHost>, mut jobs: mpsc::UnboundedReceiver<Job>) {
     while let Some(job) = jobs.recv().await {
         let Some(host) = host.upgrade() else { break };
+        host.engine_routes().drain().running.store(true, Ordering::SeqCst);
         let result = request(&host, job.method, job.params).await;
+        host.engine_routes().drain().running.store(false, Ordering::SeqCst);
         match job.reply {
             Some(reply) => {
                 let _ = reply.send(result);
@@ -177,8 +184,21 @@ fn tell(host: &Arc<AgentHost>, method: &'static str, params: Value) {
     }
 }
 
-/// A request whose result the caller waits for.
+/// True when a wait for the queue could wait for itself: a port answer that waits runs while the queue runs a request
+/// (the request may be the one that waits for this answer, and it ends only after it).
+fn waits_for_itself(host: &Arc<AgentHost>) -> bool {
+    crate::ports::answering() && host.engine_routes().drain().running.load(Ordering::SeqCst)
+}
+
+/// A request whose result the caller waits for. From a port answer that waits while the queue runs a request, the
+/// request is sent and not waited for (known difference: TypeScript runs it at once; here it runs after the request
+/// that waits for the answer, so its result is `null`).
 async fn ask(host: &Arc<AgentHost>, method: &'static str, params: Value) -> AgentResult<Value> {
+    if waits_for_itself(host) {
+        tracing::debug!(method, "A drain request from a port answer runs after the drain request that waits for it.");
+        tell(host, method, params);
+        return Ok(Value::Null);
+    }
     let (reply, result) = oneshot::channel();
     if !host.engine_routes().drain().send(Job { method, params, reply: Some(reply) }) {
         return Err(AgentError::text("error.app.notReady"));
@@ -257,10 +277,11 @@ pub async fn release_session_settings(host: &Arc<AgentHost>, hold: SettingsHold)
     ask(host, "releaseSessionSettings", json!({ "hold": hold.0 })).await.map(drop)
 }
 
-/// `taskFor(agentId)` and `pendingTasks()`: a wait for the drain requests sent so far, `None` when none runs.
+/// `taskFor(agentId)` and `pendingTasks()`: a wait for the drain requests sent so far, `None` when none runs (or when
+/// the caller is a port answer of a running request, which the wait would wait for).
 pub fn task_for(host: &Arc<AgentHost>) -> Option<impl std::future::Future<Output = ()> + 'static> {
     let route = host.engine_routes().drain();
-    if route.pending.load(Ordering::SeqCst) == 0 {
+    if route.pending.load(Ordering::SeqCst) == 0 || waits_for_itself(host) {
         return None;
     }
     let (reply, result) = oneshot::channel();
@@ -360,6 +381,33 @@ pub fn has_starting_deliveries(host: &Arc<AgentHost>, provider: &str) -> AgentRe
 pub fn drain_calls(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<u64> {
     let agent = agent_id.to_string();
     read(host, move |drain, _| Ok(drain.drain_calls(&agent)))
+}
+
+// ---------- the queue holds of `MailboxSync` ----------
+
+/// `hooks.queueHold(agentId)` of `MailboxSync` (`agent-service.ts`): the channel hold of an agent that runs one turn at
+/// a time, else `#providerRestartHold`, else `#signInHold`.
+fn queue_hold(host: &Arc<AgentHost>, agent_id: &str) -> Option<Value> {
+    // `this.channels.queueHold(agentId)` when `#tasks.oneTurnAtATime(agentId)`: the channel coordinator is not in the
+    // host yet (AGENT-TASKS), so no channel holds a queue.
+    let store = host.store().ok()?;
+    let agent = Value::Object(store.get(agent_id)?);
+    let provider = crate::providers::runtime::provider_for_agent(&agent);
+    let reload = awaits_endpoint_reload(host, agent_id).unwrap_or_else(|error| {
+        tracing::debug!(agent_id, error = %error.message, "The endpoint reload of an agent could not be read.");
+        false
+    });
+    if host.providers().is_replacing_cli(&provider) || reload {
+        return Some(json!({ "reason": "provider-restart", "provider": provider }));
+    }
+    match own_chat_hold(host, agent_id) {
+        Ok(Some("sign-in")) => Some(json!({ "reason": "sign-in", "provider": provider })),
+        Ok(_) => None,
+        Err(error) => {
+            tracing::debug!(agent_id, error = %error.message, "The hold of an agent's chat could not be read.");
+            None
+        }
+    }
 }
 
 // ---------- the hooks of the `DrainScheduler` constructor that are AgentService code ----------

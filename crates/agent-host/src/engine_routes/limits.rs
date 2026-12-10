@@ -593,11 +593,10 @@ async fn run_exclusive<T>(host: &Arc<AgentHost>, work: impl std::future::Future<
     work.await
 }
 
-/// `#applyAgentUpdate(input, undefined, move)` (AGENT-STORE, the agent update path): true when the agent changed.
+/// `yield* #applyAgentUpdate(input, undefined, move); return true` (AGENT-PROV's agent update path).
 async fn apply_agent_update(host: &Arc<AgentHost>, input: Map<String, Value>, kind: Option<&'static str>) -> AgentResult<bool> {
-    let _ = (input, kind);
-    seam(host, "AgentService.applyAgentUpdate");
-    Ok(false)
+    Box::pin(crate::providers::agent_update::apply_agent_update(host, input, None, kind, false)).await?;
+    Ok(true)
 }
 
 /// The end of `clearAgentContext` (AGENT-STORE).

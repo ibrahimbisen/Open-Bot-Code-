@@ -18,7 +18,9 @@ pub mod drain;
 pub mod fs;
 pub mod limits;
 pub mod thread_calls;
+pub mod thread_ports;
 pub mod user_errors;
+pub mod workspace;
 
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
@@ -36,6 +38,10 @@ pub const SCOPES: [&str; 3] = ["drain", "boot", "threads"];
 pub struct EngineRoutes {
     drain: drain::DrainRoute,
     limits: limits::Limits,
+    /// `foundFolders` of `workspace-sandbox.ts`.
+    folders: workspace::Folders,
+    /// The app values behind the thread lifecycle's options.
+    options: thread_ports::OptionSources,
     /// The engines got their construction values (`runtime:threads.init`, `runtime:drain.init`).
     started: tokio::sync::OnceCell<()>,
     /// The thread lifecycle values that the app gives (`serverHost`, `agentCursorDrawn`, `computerUseOnWayland`,
@@ -53,6 +59,16 @@ impl EngineRoutes {
     /// The state of the usage-limit and runtime follow-ups.
     pub fn limits(&self) -> &limits::Limits {
         &self.limits
+    }
+
+    /// The folders that `checkAgentFolders` found.
+    pub fn folders(&self) -> &workspace::Folders {
+        &self.folders
+    }
+
+    /// The sources of the thread lifecycle's options ([`thread_ports::set_option_source`]).
+    pub fn options(&self) -> &thread_ports::OptionSources {
+        &self.options
     }
 
     /// Sets the thread lifecycle values of the app (before the first engine request; later values are not used).
@@ -76,9 +92,14 @@ pub fn install(host: &Arc<AgentHost>) {
     for scope in SCOPES {
         crate::providers::register_ports(host, scope);
     }
+    for scope in ["drain", "boot"] {
+        crate::mailbox::sync::register_ports(host, scope);
+    }
     crate::usage_limits::register_ports(host, "drain");
     // The answers of these routes.
     fs::register_ports(host, "threads");
+    workspace::register_ports(host);
+    thread_ports::register_ports(host);
     thread_calls::install(host);
     user_errors::register_ports(host, "drain");
     boot::register_hooks(host);
@@ -179,7 +200,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     /// The ports that the drain scheduler, boot recovery and the thread lifecycle call, by scope (from the runtime's
-    /// sources: `drain_scheduler*`, `turn_slots.rs`, `start_retry.rs`, `boot_recovery.rs`, `thread_lifecycle*`).
+    /// sources: `drain_scheduler*`, `turn_slots.rs`, `start_retry.rs`, `boot_recovery.rs`, `thread_lifecycle*`), and
+    /// under `turns` the turn-engine ports that AGENT-ENGINES answers.
     const ENGINE_PORTS: &str = include_str!("engine_ports.json");
 
     /// The ports with no answer yet, by owner (the gap table of `agent-host.md`). A port that gets an answer leaves the
@@ -200,8 +222,12 @@ mod tests {
         )
     }
 
-    // Ignored until KNOWN_GAPS is filled from its first run (handoff step 1 in `agent-host.md`).
-    #[ignore]
+    /// The ports that the runtime answers itself (`host_ports/native.rs`: the plan chains; `host_ports/engines.rs`:
+    /// the drain scheduler's `threads.*` with `nativeThreads` and its `timers.*`).
+    fn native(scope: &str, name: &str) -> bool {
+        name.starts_with("planContinuation.") || (scope == "drain" && (name.starts_with("threads.") || name.starts_with("timers.")))
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn every_engine_port_has_an_answer_or_is_a_known_gap() {
         let host = host();
@@ -211,7 +237,7 @@ mod tests {
         let mut filled = BTreeSet::new();
         for (scope, names) in &ports {
             let answered: BTreeSet<String> = host.ports().answered(scope).into_iter().collect();
-            for name in names.as_array().unwrap().iter().filter_map(Value::as_str) {
+            for name in names.as_array().unwrap().iter().filter_map(Value::as_str).filter(|name| !native(scope, name)) {
                 let key = format!("{scope} {name}");
                 match (answered.contains(name), known.contains(key.as_str())) {
                     (false, false) => missing.insert(key),
@@ -220,7 +246,7 @@ mod tests {
                 };
             }
         }
-        eprintln!("Known gaps now answered (remove them from KNOWN_GAPS): {filled:#?}");
         assert!(missing.is_empty(), "Engine ports with no answer and no gap entry: {missing:#?}");
+        assert!(filled.is_empty(), "Known gaps that now have an answer (remove them from KNOWN_GAPS): {filled:#?}");
     }
 }

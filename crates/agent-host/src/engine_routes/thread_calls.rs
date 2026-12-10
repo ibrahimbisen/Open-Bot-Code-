@@ -31,6 +31,162 @@ pub async fn main_runs_background_work(host: &Arc<AgentHost>, agent: &Value) -> 
     Ok(result.as_bool().unwrap_or(false))
 }
 
+// ---------- the calls of `AgentService` to `#threads` (each one `runtime:threads.<method>` request) ----------
+
+fn unit(result: AgentResult<Value>) -> AgentResult<()> {
+    result.map(drop)
+}
+
+/// `#threads.refreshAllAgentRuntimes(timing)` (`"now"` or `"after-background-work"`).
+pub async fn refresh_all_agent_runtimes(host: &Arc<AgentHost>, timing: &str) -> AgentResult<()> {
+    unit(request(host, "refreshAllAgentRuntimes", json!({ "timing": timing })).await)
+}
+
+/// `#threads.refreshAgentRuntime(agentId)`.
+pub async fn refresh_agent_runtime(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
+    unit(request(host, "refreshAgentRuntime", json!({ "agentId": agent_id })).await)
+}
+
+/// `#threads.rotateProviderSession(agentId, client, threadId)`: the new external thread id, `None` when it did not
+/// rotate.
+pub async fn rotate_provider_session(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    client: &SharedClient,
+    thread_id: &str,
+) -> AgentResult<Option<String>> {
+    let client = describe_client(host, client);
+    let rotated =
+        request(host, "rotateProviderSession", json!({ "agentId": agent_id, "client": client, "externalThreadId": thread_id }))
+            .await?;
+    Ok(rotated.as_str().map(str::to_string))
+}
+
+/// `#threads.loadSessionForCompaction(agentId, client, threadId)`.
+pub async fn load_session_for_compaction(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    client: &SharedClient,
+    thread_id: &str,
+) -> AgentResult<bool> {
+    let client = describe_client(host, client);
+    let loaded = request(
+        host,
+        "loadSessionForCompaction",
+        json!({ "agentId": agent_id, "client": client, "externalThreadId": thread_id }),
+    )
+    .await?;
+    Ok(loaded.as_bool().unwrap_or(false))
+}
+
+/// `#threads.releaseIdleSession(threadId, client, held)` (`held` is the port `caller.held`).
+pub async fn release_idle_session(
+    host: &Arc<AgentHost>,
+    thread_id: &str,
+    client: &SharedClient,
+) -> AgentResult<crate::idle_sessions::IdleRelease> {
+    use crate::idle_sessions::IdleRelease;
+    let client = describe_client(host, client);
+    let release = request(host, "releaseIdleSession", json!({ "externalThreadId": thread_id, "client": client })).await?;
+    Ok(match release.as_str() {
+        Some("released") => IdleRelease::Released,
+        Some("gone") => IdleRelease::Gone,
+        _ => IdleRelease::Held,
+    })
+}
+
+/// `#threads.dropRefusedProviderSession(agentId, externalThreadId)`.
+pub async fn drop_refused_provider_session(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> AgentResult<()> {
+    unit(request(host, "dropRefusedProviderSession", json!({ "agentId": agent_id, "externalThreadId": thread_id })).await)
+}
+
+/// `#threads.closeRoutineThread(externalThreadId, archive)`: the TypeScript result as JSON.
+pub async fn close_routine_thread(host: &Arc<AgentHost>, thread_id: &str, archive: bool) -> AgentResult<Value> {
+    request(host, "closeRoutineThread", json!({ "externalThreadId": thread_id, "archive": archive })).await
+}
+
+/// `#threads.addRoutineDigest(agent, routineName, answer, routineThreadId)`.
+pub async fn add_routine_digest(
+    host: &Arc<AgentHost>,
+    agent: &Value,
+    routine_name: &str,
+    answer: &str,
+    routine_thread_id: Option<&str>,
+) -> AgentResult<()> {
+    let params = json!({ "agent": agent, "routineName": routine_name, "answer": answer, "routineThreadId": routine_thread_id });
+    unit(request(host, "addRoutineDigest", params).await)
+}
+
+/// `#threads.capturedWorkSteps(session)`: the work steps of a provider session (`{turnId: text}`).
+pub async fn captured_work_steps(host: &Arc<AgentHost>, session: &Value) -> AgentResult<Value> {
+    request(host, "capturedWorkSteps", json!({ "session": session })).await
+}
+
+/// `#threads.readWorkSteps(session)`.
+pub async fn read_work_steps(host: &Arc<AgentHost>, session: &Value) -> AgentResult<Value> {
+    request(host, "readWorkSteps", json!({ "session": session })).await
+}
+
+/// `#threads.saveWorkSteps(session, captured)`.
+pub async fn save_work_steps(host: &Arc<AgentHost>, session: &Value, captured: &Value) -> AgentResult<()> {
+    unit(request(host, "saveWorkSteps", json!({ "session": session, "captured": captured })).await)
+}
+
+/// `#threads.mainContextBusy(agent)`.
+pub async fn main_context_busy(host: &Arc<AgentHost>, agent: &Value) -> AgentResult<bool> {
+    Ok(request(host, "mainContextBusy", json!({ "agent": agent })).await?.as_bool().unwrap_or(false))
+}
+
+/// `#threads.providerContextBusy(agent)`.
+pub async fn provider_context_busy(host: &Arc<AgentHost>, agent: &Value) -> AgentResult<bool> {
+    Ok(request(host, "providerContextBusy", json!({ "agent": agent })).await?.as_bool().unwrap_or(false))
+}
+
+/// `#threads.endThreadContext(threadId)`.
+pub async fn end_thread_context(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<()> {
+    unit(request(host, "endThreadContext", json!({ "threadId": thread_id })).await)
+}
+
+/// `#threads.releaseDeletedSession(externalThreadId)`.
+pub async fn release_deleted_session(host: &Arc<AgentHost>, thread_id: &str) -> AgentResult<()> {
+    unit(request(host, "releaseDeletedSession", json!({ "externalThreadId": thread_id })).await)
+}
+
+/// `#threads.releaseAgentSessions(agentId, recorded)`.
+pub async fn release_agent_sessions(host: &Arc<AgentHost>, agent_id: &str, recorded: &Value) -> AgentResult<()> {
+    unit(request(host, "releaseAgentSessions", json!({ "agentId": agent_id, "recorded": recorded })).await)
+}
+
+/// `#threads.retireProviderSession(agent, externalThreadId)`.
+pub async fn retire_provider_session(host: &Arc<AgentHost>, agent: &Value, thread_id: &str) -> AgentResult<()> {
+    unit(request(host, "retireProviderSession", json!({ "agent": agent, "externalThreadId": thread_id })).await)
+}
+
+/// `#threads.deleteProviderSessionFiles(sessionId, databaseSessionId)`.
+pub async fn delete_provider_session_files(
+    host: &Arc<AgentHost>,
+    session_id: &str,
+    database_session_id: Option<&str>,
+) -> AgentResult<()> {
+    let params = json!({ "sessionId": session_id, "databaseSessionId": database_session_id });
+    unit(request(host, "deleteProviderSessionFiles", params).await)
+}
+
+/// `#threads.reconcileProviderSessionFiles()` (at the start of the service).
+pub async fn reconcile_provider_session_files(host: &Arc<AgentHost>) -> AgentResult<()> {
+    unit(request(host, "reconcileProviderSessionFiles", json!({})).await)
+}
+
+/// `#threads.runtimeRefreshPending(agentId)`.
+pub async fn runtime_refresh_pending(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<bool> {
+    Ok(request(host, "runtimeRefreshPending", json!({ "agentId": agent_id })).await?.as_bool().unwrap_or(false))
+}
+
+/// `#threads.dispose()` (at the stop of the service).
+pub async fn dispose(host: &Arc<AgentHost>) -> AgentResult<()> {
+    unit(request(host, "dispose", json!({})).await)
+}
+
 /// The capabilities and the optional members of a client, without its lock: from the provider runtime, else (a client
 /// that the runtime did not make) only when its lock is free.
 fn client_parts(host: &AgentHost, client: &SharedClient) -> Option<(Capabilities, ClientMembers)> {
@@ -73,14 +229,6 @@ pub fn describe_client(host: &AgentHost, client: &SharedClient) -> Value {
     host.ports().encode_client(client, &provider, reads_history)
 }
 
-/// `loadSessionForCompaction` / `rotateProviderSession` of the compaction runner (a request with the described client).
-async fn session_call(host: &Arc<AgentHost>, method: &str, agent_id: &str, client: &SharedClient, thread_id: &str) -> Result<Value, String> {
-    let client = describe_client(host, client);
-    request(host, method, json!({ "agentId": agent_id, "client": client, "externalThreadId": thread_id }))
-        .await
-        .map_err(|error| error.message)
-}
-
 /// `#threads.rotatesSession(agentId, externalThreadId)`, at once: the session is the active session of the agent's own
 /// thread or of a channel thread. It reads only the ports (no state of the thread lifecycle), so it runs here with the
 /// `threads` scope answered on the agent thread, without the engine lock that a running thread request holds.
@@ -110,14 +258,12 @@ pub(super) fn install(host: &Arc<AgentHost>) {
     host.compaction().set_sessions(crate::compaction::SessionHooks {
         load: Arc::new(|host, agent_id, client, thread_id| {
             Box::pin(async move {
-                let loaded = session_call(&host, "loadSessionForCompaction", &agent_id, &client, &thread_id).await?;
-                Ok(loaded.as_bool().unwrap_or(false))
+                load_session_for_compaction(&host, &agent_id, &client, &thread_id).await.map_err(|error| error.message)
             })
         }),
         rotate: Arc::new(|host, agent_id, client, thread_id| {
             Box::pin(async move {
-                let rotated = session_call(&host, "rotateProviderSession", &agent_id, &client, &thread_id).await?;
-                Ok(rotated.as_str().map(str::to_string))
+                rotate_provider_session(&host, &agent_id, &client, &thread_id).await.map_err(|error| error.message)
             })
         }),
         rotates: Arc::new(|host, agent_id, thread_id| match rotates_session(host, agent_id, thread_id) {
