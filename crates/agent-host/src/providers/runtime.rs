@@ -271,6 +271,8 @@ struct State {
     provider_starts: HashMap<String, StartCompletion>,
     connection_commands: HashMap<String, StartCompletion>,
     replacing_cli: HashSet<String>,
+    /// `#removingCustomRuntime`.
+    removing_custom_runtime: bool,
     released: OrderedSet,
     environment_reload_pending: HashSet<String>,
     environment_reload_waits_since: HashMap<String, Instant>,
@@ -558,6 +560,7 @@ impl ProviderRuntime {
                 provider_starts: HashMap::new(),
                 connection_commands: HashMap::new(),
                 replacing_cli: HashSet::new(),
+                removing_custom_runtime: false,
                 released: OrderedSet::default(),
                 environment_reload_pending: HashSet::new(),
                 environment_reload_waits_since: HashMap::new(),
@@ -1061,6 +1064,9 @@ impl ProviderRuntime {
 
     /// `requireReadyClient(provider)`.
     pub fn require_ready_client(&self, provider: &str) -> Result<SharedClient, ProviderError> {
+        if provider == "acp" && self.state().removing_custom_runtime {
+            return Err(ProviderError::Other(text("error.provider.registryRemoveBusy")));
+        }
         self.require_provider_on(provider)?;
         if !self.is_ready() {
             return Err(ProviderError::Other(text("error.provider.noneReady")));
@@ -1413,6 +1419,9 @@ impl ProviderRuntime {
 
     /// `ensureProvider(provider)`.
     pub async fn ensure_provider(&self, provider: &str) -> Result<(), ProviderError> {
+        if provider == "acp" && self.state().removing_custom_runtime {
+            return Err(ProviderError::Other(text("error.provider.registryRemoveBusy")));
+        }
         self.require_provider_on(provider)?;
         let wake = {
             let mut state = self.state();
@@ -1680,7 +1689,7 @@ impl ProviderRuntime {
         Box::pin(async move {
             let (pending, completion) = {
                 let mut state = runtime.state();
-                if state.off.contains(&provider) {
+                if state.off.contains(&provider) || (provider == "acp" && state.removing_custom_runtime) {
                     return Ok(());
                 }
                 match state.provider_starts.get(&provider).cloned() {
@@ -3293,6 +3302,46 @@ impl ProviderRuntime {
     }
 
     // ----- reloads, credentials and provider use -----
+
+    /// `withCustomAgentRuntimeRemoval(operation)`: stops the ACP runtime and keeps it stopped while `operation` (the
+    /// removal of the agent's files and records) runs. A busy ACP runtime refuses with `registryRemoveBusy`.
+    pub async fn with_custom_agent_runtime_removal<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce() -> BoxFuture<Result<T, ProviderError>> + Send + 'static,
+    ) -> Result<T, ProviderError> {
+        let runtime = self.arc();
+        self.run_provider_connection_command("acp", false, move || -> BoxFuture<Result<T, ProviderError>> {
+            Box::pin(async move {
+                {
+                    let mut state = runtime.state();
+                    state.removing_custom_runtime = true;
+                    state.replacing_cli.insert("acp".to_string());
+                }
+                runtime.hooks().on_provider_held("acp");
+                crate::mailbox::record_restart_activity();
+                let result = async {
+                    let start = runtime.state().provider_starts.get("acp").cloned();
+                    if let Some(start) = start {
+                        let _ = start.wait().await;
+                    }
+                    if runtime.hooks().is_provider_busy("acp") {
+                        return Err(ProviderError::Other(text("error.provider.registryRemoveBusy")));
+                    }
+                    runtime.stop_provider_client("acp").await;
+                    operation().await
+                }
+                .await;
+                {
+                    let mut state = runtime.state();
+                    state.removing_custom_runtime = false;
+                    state.replacing_cli.remove("acp");
+                }
+                runtime.hooks().on_provider_resumed("acp");
+                result
+            })
+        })
+        .await
+    }
 
     /// `#stopProviderClient(provider)`.
     async fn stop_provider_client(&self, provider: &str) {

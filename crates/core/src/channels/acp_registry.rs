@@ -5,8 +5,8 @@
 //! `<userData>/acp-registry/installed.json`, the catalog download, install, cancel, remove; the parity test replays
 //! `tests/fixtures/client-b-acp-registry.json`, recorded from the TypeScript class).
 //!
-//! One difference: `withRuntimeRemoval` (the agent service stops the runtime of a custom agent before its files go)
-//! is not wired yet (`service::removal_alone`): RT-WIRE3 has to give the agent service that hook.
+//! `remove` stops the ACP runtime first, as `withRuntimeRemoval` does: `ProviderRuntime::with_custom_agent_runtime_removal`
+//! of the agent host (a busy runtime refuses with the `registryRemoveBusy` text).
 //!
 //! One difference: a records file that is not JSON fails with the `registryInvalid` text here; Electron shows the
 //! `JSON.parse` error text.
@@ -318,6 +318,27 @@ impl Agents for AppAgents {
     }
 }
 
+/// `withRuntimeRemoval(customAgentIds, operation)` of application-services.ts: the agent host's provider runtime.
+fn runtime_removal(context: &Context) -> service::RuntimeRemoval {
+    let host = super::agent::host(context);
+    Arc::new(move |_custom_agent_ids, operation| {
+        let host = Arc::clone(&host);
+        Box::pin(async move {
+            let outcome = host
+                .run(move |host| async move {
+                    host.providers()
+                        .with_custom_agent_runtime_removal(move || {
+                            Box::pin(async move { operation.await.map_err(codebot_agent_host::providers::runtime::ProviderError::Other) })
+                        })
+                        .await
+                })
+                .await
+                .map_err(|error| error.message)?;
+            outcome.map_err(|error| error.message())
+        })
+    })
+}
+
 /// The app's registry (`createAcpRegistry` of application-services.ts), one per process; its stop is
 /// `TEARDOWN_ORDER.providerRuntimes - 1`.
 fn service(context: &Context) -> Arc<AcpRegistry> {
@@ -334,7 +355,7 @@ fn service(context: &Context) -> Arc<AcpRegistry> {
                 Box::pin(async move { catalog::read_registry(&client).await })
             }),
             prepare: prepare::app_prepare(client, target.clone()),
-            runtime_removal: service::removal_alone(),
+            runtime_removal: runtime_removal(context),
             target,
         });
         let stopping = registry.clone();
