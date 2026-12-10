@@ -139,7 +139,12 @@ fn decode_ticket(value: &Value) -> AppResult<(String, HashMap<String, Value>)> {
 /// What `receiveGitHubDelivery` needs of the workflows (`Pick<WorkflowsHandle, "receiveGitHub">`).
 pub trait GitHubWorkflows: Send + Sync {
     /// `receiveGitHub({ event, deliveryId, body })`: the `kind` of the answer (`saved`, ...).
-    fn receive_github(&self, event: String, delivery_id: String, body: Value) -> BoxFuture<'static, Result<String, String>>;
+    fn receive_github(
+        &self,
+        event: String,
+        delivery_id: String,
+        body: Value,
+    ) -> BoxFuture<'static, Result<String, String>>;
     /// `githubOffline(from, to)` (ms since the epoch).
     fn github_offline(&self, from: u64, to: u64) -> BoxFuture<'static, Result<(), String>>;
 }
@@ -187,7 +192,12 @@ mod tests {
     struct Workflows(Mutex<Vec<(String, String, Value)>>, &'static str);
 
     impl GitHubWorkflows for Workflows {
-        fn receive_github(&self, event: String, delivery_id: String, body: Value) -> BoxFuture<'static, Result<String, String>> {
+        fn receive_github(
+            &self,
+            event: String,
+            delivery_id: String,
+            body: Value,
+        ) -> BoxFuture<'static, Result<String, String>> {
             self.0.lock().unwrap().push((event, delivery_id, body));
             let kind = self.1.to_owned();
             Box::pin(async move { Ok(kind) })
@@ -212,6 +222,57 @@ mod tests {
         assert_eq!(receive_github_delivery(&ignored, delivery("[]")).await, Ok(404));
     }
 
+    /// A relay over the app's account (signed out: the socket never opens) and the bindings' test doubles.
+    fn relay(folder: &std::path::Path) -> (Arc<GitHubRelay>, Arc<crate::relay::AppRelayAccount>, Arc<Bindings>) {
+        let bindings = Arc::new(Bindings::new(codebot_app_services::AppServices::default()));
+        let slot = Arc::new(std::sync::OnceLock::new());
+        let account = Arc::new(crate::relay::AppRelayAccount::new(
+            Arc::clone(&bindings),
+            folder.to_path_buf(),
+            Arc::new(codebot_services::FakeCipher { persist: true }),
+            None,
+            Arc::clone(&slot),
+        ));
+        let ingress =
+            RelayIngress::new(Arc::clone(&account) as Arc<dyn codebot_messaging::relay::account::RelayAccount>);
+        let github = Arc::new(GitHubRelay::new(ingress, Arc::clone(&bindings)));
+        let _ = slot.set(Arc::downgrade(&github));
+        (github, account, bindings)
+    }
+
+    #[tokio::test]
+    async fn the_route_is_issued_for_the_held_repositories_with_the_github_token() {
+        use codebot_messaging::relay::account::RelayAccount;
+        let folder = tempfile::tempdir().unwrap();
+        let (github, account, bindings) = relay(folder.path());
+        github.set_repositories(&["Owner/B".into(), "owner/a".into(), "OWNER/b".into()]);
+        assert_eq!(github.repositories(), ["owner/a", "owner/b"]);
+        assert!(!github.connected());
+        // No token: GitHub is not connected (the relay account's answer too).
+        assert_eq!(github.issue_route("host-1").await.unwrap_err().message, GITHUB_NOT_CONNECTED);
+        assert_eq!(account.github_route("host-1").await.unwrap_err(), GITHUB_NOT_CONNECTED);
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let noted = Arc::clone(&asked);
+        *bindings.test.routes.lock().unwrap() = Some(Arc::new(move |route: &str, host_id: &str| {
+            noted.lock().unwrap().push(format!("{route} {host_id}"));
+            Ok(json!({ "ticket": "ticket-1", "repositories": [{ "fullName": "Owner/A", "id": 7 }] }))
+        }));
+        let token: GitHubToken = Arc::new(|| Box::pin(async { Ok(None) }));
+        github.set_token(Some(token));
+        assert_eq!(github.issue_route("host-1").await.unwrap_err().message, GITHUB_NOT_CONNECTED);
+        let token: GitHubToken = Arc::new(|| Box::pin(async { Ok(Some("gho_token".to_owned())) }));
+        github.set_token(Some(token));
+        assert_eq!(account.github_route("host-1").await.unwrap(), "ticket-1");
+        assert_eq!(*asked.lock().unwrap(), ["github host-1"]);
+        assert_eq!(github.routed("OWNER/a").unwrap()["id"], 7);
+        assert!(github.routed("owner/b").is_none());
+        // No repository: the route goes, and so does the routed list.
+        github.set_repositories(&[]);
+        assert!(github.repositories().is_empty());
+        assert!(github.routed("owner/a").is_none());
+        github.stop();
+    }
+
     #[test]
     fn a_route_ticket_keys_its_repositories_by_lower_case_name() {
         let (ticket, routed) = decode_ticket(&json!({
@@ -221,6 +282,9 @@ mod tests {
         .unwrap();
         assert_eq!(ticket, "t");
         assert_eq!(routed["owner/repo"], json!({ "fullName": "Owner/Repo", "id": 1 }));
-        assert_eq!(decode_ticket(&json!({ "ticket": "t" })).unwrap_err().message, "The GitHub route has no repository list.");
+        assert_eq!(
+            decode_ticket(&json!({ "ticket": "t" })).unwrap_err().message,
+            "The GitHub route has no repository list."
+        );
     }
 }
