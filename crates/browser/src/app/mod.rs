@@ -971,10 +971,13 @@ impl BrowserApp {
         let navigated = match queue {
             Some(queue) => {
                 let _guard = queue.lock().await;
-                self.host.handle("navigate", json!({"tabId": host_id, "url": url, "waitUntil": "load", "timeoutMs": NAVIGATION_MS})).await
+                let navigated = self.host.handle("navigate", json!({"tabId": host_id, "url": url, "waitUntil": "load", "timeoutMs": NAVIGATION_MS})).await;
+                let _ = self.host.handle("historyClear", json!({"tabId": host_id})).await;
+                navigated
             }
             None => Ok(Value::Null),
         };
+        self.refresh_history(&tab_id).await;
         match navigated {
             Ok(_) => {
                 if let Some(t) = lock(&self.state).tab_mut(&tab_id) {

@@ -45,6 +45,21 @@ pub fn screencast_box(g: Geometry) -> (f64, f64) {
     (MAX_FRAME_WIDTH.min((g.width * g.scale).round()), MAX_FRAME_HEIGHT.min((g.height * g.scale).round()))
 }
 
+/// A number as JSON gives it to the host from JS: a whole number is an integer (the host reads sizes as integers).
+fn js_json(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_991.0 { json!(value as i64) } else { json!(value) }
+}
+
+/// The host's `viewport` for the panel's size.
+fn viewport_params(host_tab_id: &str, g: Geometry) -> Value {
+    json!({"tabId": host_tab_id, "width": js_json(g.width), "height": js_json(g.height), "scale": js_json(g.scale)})
+}
+
+/// The host's `screencastStart` for the frame box.
+fn screencast_params(host_tab_id: &str, (width, height): (f64, f64)) -> Value {
+    json!({"tabId": host_tab_id, "quality": 70, "maxWidth": js_json(width), "maxHeight": js_json(height)})
+}
+
 /// `uploadTargetProbe`: the element at a point that takes files, marked for the host's `uploadFiles`.
 pub fn upload_target_probe(x: f64, y: f64, mark: &str, any_element: bool) -> String {
     let n = |v: f64| serde_json::to_string(&v).unwrap_or_else(|_| "0".into());
@@ -579,7 +594,11 @@ impl Pane {
             let Some(pane) = me.upgrade() else { return };
             let quiet = |pane: &Pane| {
                 let s = lock(&pane.state);
-                s.view.as_ref().filter(|v| v.id == id && v.running && v.raw_frames == seen.0 && v.watch == seen.1).map(|v| (v.host_tab_id.clone(), v.tab_id.clone()))
+                let wanted = s.shown.as_ref().map(|(_, g)| (g.width.round() as u32, g.height.round() as u32));
+                s.view
+                    .as_ref()
+                    .filter(|v| v.id == id && v.running && v.watch == seen.1 && (v.raw_frames == seen.0 || v.last_frame != wanted))
+                    .map(|v| (v.host_tab_id.clone(), v.tab_id.clone()))
             };
             if quiet(&pane).is_none() {
                 return;
@@ -591,8 +610,8 @@ impl Pane {
             let (w, h) = screencast_box(shown);
             let restarted = async {
                 pane.call("screencastStop", json!({"tabId": host_tab_id})).await?;
-                pane.call("screencastStart", json!({"tabId": host_tab_id, "quality": 70, "maxWidth": w, "maxHeight": h})).await?;
-                pane.call("viewport", json!({"tabId": host_tab_id, "width": shown.width, "height": shown.height, "scale": shown.scale})).await
+                pane.call("viewport", viewport_params(&host_tab_id, shown)).await?;
+                pane.call("screencastStart", screencast_params(&host_tab_id, (w, h))).await
             }
             .await;
             match restarted {
@@ -628,7 +647,7 @@ impl Pane {
             let (bw, bh) = screencast_box(shown);
             let old = if running { started.map(screencast_box) } else { None };
             if old == Some((bw, bh)) {
-                self.call("viewport", json!({"tabId": host_tab_id, "width": shown.width, "height": shown.height, "scale": shown.scale})).await?;
+                self.call("viewport", viewport_params(&host_tab_id, shown)).await?;
                 if let Some(v) = lock(&self.state).view.as_mut().filter(|v| v.id == id) {
                     v.started = Some(shown);
                 }
@@ -649,8 +668,8 @@ impl Pane {
                 v.running = true;
                 v.started = Some(shown);
             }
-            self.call("screencastStart", json!({"tabId": host_tab_id, "quality": 70, "maxWidth": bw, "maxHeight": bh})).await?;
-            self.call("viewport", json!({"tabId": host_tab_id, "width": shown.width, "height": shown.height, "scale": shown.scale})).await?;
+            self.call("viewport", viewport_params(&host_tab_id, shown)).await?;
+            self.call("screencastStart", screencast_params(&host_tab_id, (bw, bh))).await?;
             self.watch_frames(id, 0);
             Ok(())
         }

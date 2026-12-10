@@ -159,7 +159,7 @@ async fn tabs_pages_history_preview_and_saved_tabs() {
 
     let second = format!("http://127.0.0.1:{port}/02-links.html");
     app.navigate(inputs::parse_navigate(&json!({"tabId": id, "url": second})).unwrap()).await.unwrap();
-    let moved = until_tab(&app, 5_000, &id, |t| t["url"] == second.as_str() && t["canGoBack"] == true).await;
+    let moved = until_tab(&app, 5_000, &id, |t| t["url"] == second.as_str() && t["title"] == "02-links" && t["loading"] == false).await;
     assert_eq!((moved["title"].clone(), moved["canGoBack"].clone(), moved["canGoForward"].clone()), (json!("02-links"), json!(true), json!(false)), "{moved}");
     app.navigate(inputs::parse_navigate(&json!({"tabId": id, "direction": "back"})).unwrap()).await.unwrap();
     let back = until_tab(&app, 5_000, &id, |t| t["url"] == first.as_str() && t["canGoForward"] == true).await;
@@ -173,8 +173,8 @@ async fn tabs_pages_history_preview_and_saved_tabs() {
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.strip_prefix("data:image/jpeg;base64,").unwrap()).unwrap();
     assert_eq!(jpeg_size(&bytes), Some((960, 600)));
 
-    let empty = app.open(inputs::parse_open(&json!({"url": " ", "ownerThreadId": "thread-1"})).unwrap()).await.unwrap_err();
-    assert_eq!(empty.message, source_text("error.backend.browserUrlRequired", &[]));
+    let empty = inputs::parse_open(&json!({"url": " ", "ownerThreadId": "thread-1"})).unwrap_err();
+    assert_eq!(empty.message, "url is required.");
     let script = app.open(inputs::parse_open(&json!({"url": "javascript:alert(1)", "ownerThreadId": "thread-1"})).unwrap()).await.unwrap_err();
     assert_eq!(script.message, source_text("error.backend.browserUrlProtocol", &[]));
     assert_eq!(app.activate("nope").await.unwrap_err().message, "Unknown browser tab: nope");
@@ -208,9 +208,10 @@ async fn tabs_pages_history_preview_and_saved_tabs() {
 
 /// The newest frame's sequence, after acknowledging every frame so far.
 async fn frame(app: &BrowserApp, shell: &TestShell, tab: &str) -> u64 {
-    assert!(until(10_000, || shell.with(|r| r.frames.iter().any(|f| f.1 == tab))).await, "a frame of the tab");
-    let (sequence, width, height) = shell.with(|r| r.frames.iter().rev().find(|f| f.1 == tab).map(|f| (f.2, f.3, f.4)).unwrap());
-    assert_eq!((width, height), (800, 600));
+    let newest = || shell.with(|r| r.frames.iter().rev().find(|f| f.1 == tab).map(|f| (f.2, f.3, f.4)));
+    let sized = until(10_000, || newest().is_some_and(|(_, width, height)| (width, height) == (800, 600))).await;
+    assert!(sized, "a frame of the panel's size, not {:?}", newest());
+    let (sequence, _, _) = newest().unwrap();
     app.send_live_view_input(inputs::decode_view_input(&json!({"type": "ack", "sequence": sequence})).unwrap());
     sequence
 }
