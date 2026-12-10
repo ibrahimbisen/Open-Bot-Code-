@@ -146,10 +146,10 @@ pub fn errno_code(message: &str) -> Option<&str> {
 }
 
 pub fn message_reference(raw: &str) -> Option<String> {
-    if let Some(carried) = REFERENCE_CARRIER.captures(raw).and_then(|found| found.get(1)) {
-        if safe_reference(carried.as_str()) {
-            return Some(carried.as_str().to_owned());
-        }
+    if let Some(carried) = REFERENCE_CARRIER.captures(raw).and_then(|found| found.get(1))
+        && safe_reference(carried.as_str())
+    {
+        return Some(carried.as_str().to_owned());
     }
     let message = normalize_message(raw);
     let token = errno_code(&message).map(str::to_owned).or_else(|| TOKEN.captures(&message).map(|found| found[1].to_owned()));
@@ -172,10 +172,10 @@ pub fn message_reference(raw: &str) -> Option<String> {
 pub fn errno(error: &std::io::Error) -> Option<(&'static str, &'static str)> {
     use std::io::ErrorKind as Kind;
     #[cfg(unix)]
-    if let Some(raw) = error.raw_os_error() {
-        if let Some(found) = unix_errno(raw) {
-            return Some(found);
-        }
+    if let Some(raw) = error.raw_os_error()
+        && let Some(found) = unix_errno(raw)
+    {
+        return Some(found);
     }
     Some(match error.kind() {
         Kind::NotFound => ("ENOENT", "no such file or directory"),

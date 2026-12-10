@@ -4,7 +4,7 @@ use super::inputs::{
     VAULT_PASSWORD_LIMIT, VAULT_TEXT_LIMIT, vault_website,
 };
 use super::store::{Change, StoredApiKey, StoredCard, StoredContact, StoredLogin, VaultRecord, VaultStore};
-use super::totp::{normalize_two_step_key, parse_two_step_key, two_step_code, two_step_remaining_ms};
+use super::totp::{normalize_two_step_key, parse_two_step_key, two_step_code, two_step_key_secret, two_step_remaining_ms};
 use crate::cipher::SecretCipher;
 use crate::error::ConnError;
 use crate::events::Events;
@@ -260,10 +260,10 @@ fn put_card(record: &VaultRecord, input: &SaveInput, added_by: Option<&str>) -> 
     let Some(number) = number else {
         return Err(refuse("error.vault.cardNumberInvalid"));
     };
-    if let Some(contact) = billing_contact_id {
-        if !record.contacts.iter().any(|item| &item.id == contact) {
-            return Err(refuse("error.vault.contactMissing"));
-        }
+    if let Some(contact) = billing_contact_id
+        && !record.contacts.iter().any(|item| &item.id == contact)
+    {
+        return Err(refuse("error.vault.contactMissing"));
     }
     let kept_sites: Vec<_> = existing
         .and_then(|card| card.fill_sites.clone())
@@ -507,6 +507,41 @@ pub fn import_rows(record: &VaultRecord, parsed: &ParsedCsv) -> (Change, ImportC
     (change, ImportCount { imported, skipped })
 }
 
+/// Groups of four characters with a space between (`value.replace(/(.{4})(?=.)/gu, "$1 ")`).
+fn grouped(value: &str, separator: char) -> String {
+    let mut out = String::with_capacity(value.len() + value.len() / 4);
+    for (index, character) in value.chars().enumerate() {
+        if index > 0 && index % 4 == 0 {
+            out.push(separator);
+        }
+        out.push(character);
+    }
+    out
+}
+
+/// `registerSecrets(record)` of src/main/vault-service.ts: every secret of the vault goes to the log and transcript
+/// redaction (the passwords, the two-step keys and their grouped forms, the card numbers with spaces and dashes, the API
+/// keys).
+pub fn register_secrets(record: &VaultRecord) {
+    use codebot_runtime::redaction::register_secret_values;
+    register_secret_values(record.logins.iter().map(|login| login.password.as_str()), true);
+    let two_step: Vec<String> = record
+        .logins
+        .iter()
+        .filter_map(|login| login.two_step_key.as_deref().filter(|key| !key.is_empty()))
+        .filter_map(|key| {
+            let secret = two_step_key_secret(key)?;
+            let spaced = grouped(&secret, ' ');
+            Some([key.to_owned(), secret.to_lowercase(), secret, spaced.to_lowercase(), spaced])
+        })
+        .flatten()
+        .collect();
+    register_secret_values(two_step.iter().map(String::as_str), false);
+    let numbers: Vec<String> = record.cards.iter().flat_map(|card| [card.number.clone(), grouped(&card.number, ' '), grouped(&card.number, '-')]).collect();
+    register_secret_values(numbers.iter().map(String::as_str), false);
+    register_secret_values(record.api_keys.iter().map(|item| item.key.as_str()), true);
+}
+
 pub struct VaultService {
     store: Arc<VaultStore>,
     cipher: Arc<dyn SecretCipher>,
@@ -538,6 +573,7 @@ impl VaultService {
         }
         let status = if self.store.load() { VaultStatus::Ready } else { VaultStatus::Unreadable };
         self.set_status(status);
+        register_secrets(&self.store.read());
         status
     }
 
@@ -578,7 +614,8 @@ impl VaultService {
         F: FnOnce(&VaultRecord) -> Result<Change, ConnError> + Send + 'static,
     {
         self.require_change()?;
-        if self.store.update(change).await?.is_some() {
+        if let Some(next) = self.store.update(change).await? {
+            register_secrets(&next);
             self.emit().await;
         }
         Ok(())

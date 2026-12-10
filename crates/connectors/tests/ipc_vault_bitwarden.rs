@@ -90,7 +90,7 @@ async fn vault_channels_answer_like_electron() {
     let revealed = client.call("vault:host-reveal", scoped(json!({ "id": id, "field": "password" }))).await;
     assert_eq!(revealed.ok(), &json!("secret-pw"));
     let remote = client.call("vault:host-list", json!({ "serverId": "team-1" })).await;
-    assert_eq!(remote.message(), "Remote server not found.");
+    assert_eq!(remote.message(), codebot_connectors::text::text("error.team.vaultUnsupported"));
     let invalid = client.call("vault:host-list", json!("local")).await;
     assert_eq!(invalid.message(), "Invalid agent request.");
     let missing_server = client.call("vault:host-delete", json!({ "payload": id })).await;

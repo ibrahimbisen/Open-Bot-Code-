@@ -14,7 +14,11 @@ pub const GROUP: Group = Group {
         "bitwarden-connector:host-connect",
         "bitwarden-connector:host-disconnect",
     ],
-    remote: &[],
+    remote: &[
+        "bitwarden-connector:host-status",
+        "bitwarden-connector:host-connect",
+        "bitwarden-connector:host-disconnect",
+    ],
     events: &["bitwarden-connector:changed"],
     register,
 };

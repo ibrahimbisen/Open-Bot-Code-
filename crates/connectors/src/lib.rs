@@ -1,3 +1,4 @@
+pub mod agent_environment;
 pub mod bitwarden;
 pub mod cipher;
 pub mod effects;

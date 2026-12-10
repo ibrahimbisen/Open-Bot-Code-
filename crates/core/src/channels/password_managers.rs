@@ -18,7 +18,13 @@ pub const GROUP: Group = Group {
         "password-managers:host-disconnect",
         "password-managers:host-open-sign-in",
     ],
-    remote: &[],
+    remote: &[
+        "password-managers:host-list",
+        "password-managers:host-connect",
+        "password-managers:host-cancel",
+        "password-managers:host-disconnect",
+        "password-managers:host-open-sign-in",
+    ],
     events: &["password-managers:changed"],
     register,
 };

@@ -1,0 +1,214 @@
+[
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "macOS, connected, parameters",
+    "platform": "darwin",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ":99"
+    },
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_PARAMETERS": "'credential.https://github.com.helper=' 'credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='\\''='\\'' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\''\\t'\\'' -v r=\"$p\" '\\''BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }'\\'' '\\''/data/provider-state/github/repositories'\\'' 2>/dev/null); test -n \"$t\" || { o=$({ printf '\\''protocol=%s\\nhost=%s\\n'\\'' \"$s\" \"$h\"; test -z \"$p\" || printf '\\''path=%s\\n'\\'' \"$p\"; test -z \"$u\" || printf '\\''username=%s\\n'\\'' \"$u\"; echo; } | (unset GH_CONFIG_DIR; m=$(printf '\\''\\047%s\\047'\\'' credential.https://github.com.useHttpPath=true); case $GIT_CONFIG_PARAMETERS in (*\"$m\"*) a=${GIT_CONFIG_PARAMETERS##*\"$m\"};; (*) a=;; esac; a='\\'''\\''$a; GIT_CONFIG_PARAMETERS=${a# }; export GIT_CONFIG_PARAMETERS; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '\\''%s\\n'\\'' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '\\''%s\\n'\\'' \"$l\";; esac; done); case $c in (*password=*) printf '\\''%s\\n'\\'' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf '\\''password='\\''; if test -n \"$t\"; then printf '\\''%s'\\'' \"$t\"; else cat '\\''/data/provider-state/github/token'\\''; fi; echo; }; f' 'credential.https://github.com.useHttpPath=true'"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": false,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "Linux display only (not connected)",
+    "platform": "linux",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ":99"
+    },
+    "expected": {
+      "DISPLAY": ":99"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": false,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "Linux display only (no GitHub App)",
+    "platform": "linux",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ":3"
+    },
+    "expected": {
+      "DISPLAY": ":3"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "Linux, empty display",
+    "platform": "linux",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ""
+    },
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_PARAMETERS": "'credential.https://github.com.helper=' 'credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='\\''='\\'' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\''\\t'\\'' -v r=\"$p\" '\\''BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }'\\'' '\\''/data/provider-state/github/repositories'\\'' 2>/dev/null); test -n \"$t\" || { o=$({ printf '\\''protocol=%s\\nhost=%s\\n'\\'' \"$s\" \"$h\"; test -z \"$p\" || printf '\\''path=%s\\n'\\'' \"$p\"; test -z \"$u\" || printf '\\''username=%s\\n'\\'' \"$u\"; echo; } | (unset GH_CONFIG_DIR; m=$(printf '\\''\\047%s\\047'\\'' credential.https://github.com.useHttpPath=true); case $GIT_CONFIG_PARAMETERS in (*\"$m\"*) a=${GIT_CONFIG_PARAMETERS##*\"$m\"};; (*) a=;; esac; a='\\'''\\''$a; GIT_CONFIG_PARAMETERS=${a# }; export GIT_CONFIG_PARAMETERS; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '\\''%s\\n'\\'' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '\\''%s\\n'\\'' \"$l\";; esac; done); case $c in (*password=*) printf '\\''%s\\n'\\'' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf '\\''password='\\''; if test -n \"$t\"; then printf '\\''%s'\\'' \"$t\"; else cat '\\''/data/provider-state/github/token'\\''; fi; echo; }; f' 'credential.https://github.com.useHttpPath=true'"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "Windows ignores the display",
+    "platform": "win32",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ":1"
+    },
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_PARAMETERS": "'credential.https://github.com.helper=' 'credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='\\''='\\'' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\''\\t'\\'' -v r=\"$p\" '\\''BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }'\\'' '\\''/data/provider-state/github/repositories'\\'' 2>/dev/null); test -n \"$t\" || { o=$({ printf '\\''protocol=%s\\nhost=%s\\n'\\'' \"$s\" \"$h\"; test -z \"$p\" || printf '\\''path=%s\\n'\\'' \"$p\"; test -z \"$u\" || printf '\\''username=%s\\n'\\'' \"$u\"; echo; } | (unset GH_CONFIG_DIR; m=$(printf '\\''\\047%s\\047'\\'' credential.https://github.com.useHttpPath=true); case $GIT_CONFIG_PARAMETERS in (*\"$m\"*) a=${GIT_CONFIG_PARAMETERS##*\"$m\"};; (*) a=;; esac; a='\\'''\\''$a; GIT_CONFIG_PARAMETERS=${a# }; export GIT_CONFIG_PARAMETERS; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '\\''%s\\n'\\'' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '\\''%s\\n'\\'' \"$l\";; esac; done); case $c in (*password=*) printf '\\''%s\\n'\\'' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf '\\''password='\\''; if test -n \"$t\"; then printf '\\''%s'\\'' \"$t\"; else cat '\\''/data/provider-state/github/token'\\''; fi; echo; }; f' 'credential.https://github.com.useHttpPath=true'"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "parameters",
+    "connected": false,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "nothing at all",
+    "platform": "darwin",
+    "environment": {},
+    "expected": {}
+  },
+  {
+    "inherited": {
+      "GIT_CONFIG_COUNT": "2",
+      "GH_CONFIG_DIR": "/home/o'brien/.config/gh"
+    },
+    "gitConfig": "count",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "Linux, display and count form",
+    "platform": "linux",
+    "environment": {
+      "CODEBOT_AGENT_DISPLAY": ":1"
+    },
+    "expected": {
+      "DISPLAY": ":1",
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_COUNT": "5",
+      "GIT_CONFIG_KEY_2": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_2": "",
+      "GIT_CONFIG_KEY_3": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_3": "!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='=' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\t' -v r=\"$p\" 'BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }' '/data/provider-state/github/repositories' 2>/dev/null); test -n \"$t\" || { o=$({ printf 'protocol=%s\\nhost=%s\\n' \"$s\" \"$h\"; test -z \"$p\" || printf 'path=%s\\n' \"$p\"; test -z \"$u\" || printf 'username=%s\\n' \"$u\"; echo; } | (GH_CONFIG_DIR='/home/o'\\''brien/.config/gh'; export GH_CONFIG_DIR; GIT_CONFIG_COUNT=2; export GIT_CONFIG_COUNT; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '%s\\n' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '%s\\n' \"$l\";; esac; done); case $c in (*password=*) printf '%s\\n' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf 'password='; if test -n \"$t\"; then printf '%s' \"$t\"; else cat '/data/provider-state/github/token'; fi; echo; }; f",
+      "GIT_CONFIG_KEY_4": "credential.https://github.com.useHttpPath",
+      "GIT_CONFIG_VALUE_4": "true"
+    }
+  },
+  {
+    "inherited": {
+      "GIT_CONFIG_COUNT": "2x"
+    },
+    "gitConfig": "count",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "count form, bad count",
+    "platform": "darwin",
+    "environment": {},
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_COUNT": "3",
+      "GIT_CONFIG_KEY_0": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_0": "",
+      "GIT_CONFIG_KEY_1": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_1": "!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='=' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\t' -v r=\"$p\" 'BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }' '/data/provider-state/github/repositories' 2>/dev/null); test -n \"$t\" || { o=$({ printf 'protocol=%s\\nhost=%s\\n' \"$s\" \"$h\"; test -z \"$p\" || printf 'path=%s\\n' \"$p\"; test -z \"$u\" || printf 'username=%s\\n' \"$u\"; echo; } | (unset GH_CONFIG_DIR; GIT_CONFIG_COUNT=0; export GIT_CONFIG_COUNT; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '%s\\n' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '%s\\n' \"$l\";; esac; done); case $c in (*password=*) printf '%s\\n' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf 'password='; if test -n \"$t\"; then printf '%s' \"$t\"; else cat '/data/provider-state/github/token'; fi; echo; }; f",
+      "GIT_CONFIG_KEY_2": "credential.https://github.com.useHttpPath",
+      "GIT_CONFIG_VALUE_2": "true"
+    }
+  },
+  {
+    "inherited": {
+      "GIT_CONFIG_COUNT": "007"
+    },
+    "gitConfig": "count",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "count form, padded count",
+    "platform": "darwin",
+    "environment": {},
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_COUNT": "10",
+      "GIT_CONFIG_KEY_7": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_7": "",
+      "GIT_CONFIG_KEY_8": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_8": "!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='=' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\t' -v r=\"$p\" 'BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }' '/data/provider-state/github/repositories' 2>/dev/null); test -n \"$t\" || { o=$({ printf 'protocol=%s\\nhost=%s\\n' \"$s\" \"$h\"; test -z \"$p\" || printf 'path=%s\\n' \"$p\"; test -z \"$u\" || printf 'username=%s\\n' \"$u\"; echo; } | (unset GH_CONFIG_DIR; GIT_CONFIG_COUNT=7; export GIT_CONFIG_COUNT; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '%s\\n' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '%s\\n' \"$l\";; esac; done); case $c in (*password=*) printf '%s\\n' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf 'password='; if test -n \"$t\"; then printf '%s' \"$t\"; else cat '/data/provider-state/github/token'; fi; echo; }; f",
+      "GIT_CONFIG_KEY_9": "credential.https://github.com.useHttpPath",
+      "GIT_CONFIG_VALUE_9": "true"
+    }
+  },
+  {
+    "inherited": {
+      "GIT_CONFIG_PARAMETERS": "'core.askpass=' 'user.name=O'\\''Brien'",
+      "GH_CONFIG_DIR": ""
+    },
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "parameters form keeps inherited parameters",
+    "platform": "darwin",
+    "environment": {},
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_PARAMETERS": "'core.askpass=' 'user.name=O'\\''Brien' 'credential.https://github.com.helper=' 'credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='\\''='\\'' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\''\\t'\\'' -v r=\"$p\" '\\''BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }'\\'' '\\''/data/provider-state/github/repositories'\\'' 2>/dev/null); test -n \"$t\" || { o=$({ printf '\\''protocol=%s\\nhost=%s\\n'\\'' \"$s\" \"$h\"; test -z \"$p\" || printf '\\''path=%s\\n'\\'' \"$p\"; test -z \"$u\" || printf '\\''username=%s\\n'\\'' \"$u\"; echo; } | (GH_CONFIG_DIR='\\'''\\''; export GH_CONFIG_DIR; m=$(printf '\\''\\047%s\\047'\\'' credential.https://github.com.useHttpPath=true); case $GIT_CONFIG_PARAMETERS in (*\"$m\"*) a=${GIT_CONFIG_PARAMETERS##*\"$m\"};; (*) a=;; esac; a='\\'''\\''\\'\\'''\\''core.askpass='\\''\\'\\'''\\'' '\\''\\'\\'''\\''user.name=O'\\''\\'\\'''\\''\\'\\''\\'\\'''\\'''\\''\\'\\'''\\''Brien'\\''\\'\\'''\\'''\\''$a; GIT_CONFIG_PARAMETERS=${a# }; export GIT_CONFIG_PARAMETERS; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '\\''%s\\n'\\'' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '\\''%s\\n'\\'' \"$l\";; esac; done); case $c in (*password=*) printf '\\''%s\\n'\\'' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf '\\''password='\\''; if test -n \"$t\"; then printf '\\''%s'\\'' \"$t\"; else cat '\\''/data/provider-state/github/token'\\''; fi; echo; }; f' 'credential.https://github.com.useHttpPath=true'"
+    }
+  },
+  {
+    "inherited": {
+      "GIT_CONFIG_PARAMETERS": ""
+    },
+    "gitConfig": "parameters",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "/data/provider-state/github",
+    "name": "parameters form, empty inherited parameters",
+    "platform": "darwin",
+    "environment": {},
+    "expected": {
+      "GH_CONFIG_DIR": "/data/provider-state/github/gh",
+      "GIT_CONFIG_PARAMETERS": "'credential.https://github.com.helper=' 'credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='\\''='\\'' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\''\\t'\\'' -v r=\"$p\" '\\''BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }'\\'' '\\''/data/provider-state/github/repositories'\\'' 2>/dev/null); test -n \"$t\" || { o=$({ printf '\\''protocol=%s\\nhost=%s\\n'\\'' \"$s\" \"$h\"; test -z \"$p\" || printf '\\''path=%s\\n'\\'' \"$p\"; test -z \"$u\" || printf '\\''username=%s\\n'\\'' \"$u\"; echo; } | (unset GH_CONFIG_DIR; m=$(printf '\\''\\047%s\\047'\\'' credential.https://github.com.useHttpPath=true); case $GIT_CONFIG_PARAMETERS in (*\"$m\"*) a=${GIT_CONFIG_PARAMETERS##*\"$m\"};; (*) a=;; esac; a='\\'''\\''$a; GIT_CONFIG_PARAMETERS=${a# }; export GIT_CONFIG_PARAMETERS; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '\\''%s\\n'\\'' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '\\''%s\\n'\\'' \"$l\";; esac; done); case $c in (*password=*) printf '\\''%s\\n'\\'' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf '\\''password='\\''; if test -n \"$t\"; then printf '\\''%s'\\'' \"$t\"; else cat '\\''/data/provider-state/github/token'\\''; fi; echo; }; f' 'credential.https://github.com.useHttpPath=true'"
+    }
+  },
+  {
+    "inherited": {},
+    "gitConfig": "count",
+    "connected": true,
+    "app": true,
+    "toolDirectory": "C:\\Users\\o'b\\AppData\\provider-state\\github",
+    "name": "Windows-style tool folder with a quote",
+    "platform": "win32",
+    "environment": {},
+    "expected": {
+      "GH_CONFIG_DIR": "C:\\Users\\o'b\\AppData\\provider-state\\github/gh",
+      "GIT_CONFIG_COUNT": "3",
+      "GIT_CONFIG_KEY_0": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_0": "",
+      "GIT_CONFIG_KEY_1": "credential.https://github.com.helper",
+      "GIT_CONFIG_VALUE_1": "!f() { test \"$1\" = get || exit 0; p=; s=; h=; u=; while IFS='=' read -r k v; do case $k in (path) p=$v;; (protocol) s=$v;; (host) h=$v;; (username) u=$v;; esac; done; t=; test -n \"$p\" && t=$(awk -F '\\t' -v r=\"$p\" 'BEGIN { sub(/\\/+$/, \"\", r); sub(/\\.git$/, \"\", r) } tolower($1) == tolower(r) { print $2; exit }' 'C:/Users/o'\\''b/AppData/provider-state/github/repositories' 2>/dev/null); test -n \"$t\" || { o=$({ printf 'protocol=%s\\nhost=%s\\n' \"$s\" \"$h\"; test -z \"$p\" || printf 'path=%s\\n' \"$p\"; test -z \"$u\" || printf 'username=%s\\n' \"$u\"; echo; } | (unset GH_CONFIG_DIR; GIT_CONFIG_COUNT=0; export GIT_CONFIG_COUNT; GIT_ASKPASS= SSH_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never exec git credential fill) 2>/dev/null) || o=; c=$(printf '%s\\n' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '%s\\n' \"$l\";; esac; done); case $c in (*password=*) printf '%s\\n' \"$c\"; exit 0;; esac; }; echo username=x-access-token; printf 'password='; if test -n \"$t\"; then printf '%s' \"$t\"; else cat 'C:/Users/o'\\''b/AppData/provider-state/github/token'; fi; echo; }; f",
+      "GIT_CONFIG_KEY_2": "credential.https://github.com.useHttpPath",
+      "GIT_CONFIG_VALUE_2": "true"
+    }
+  }
+]

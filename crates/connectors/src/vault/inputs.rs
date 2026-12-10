@@ -26,6 +26,15 @@ pub enum SecretField {
 }
 
 impl SecretField {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Password => "password",
+            Self::Number => "number",
+            Self::SecurityCode => "securityCode",
+            Self::Key => "key",
+        }
+    }
+
     fn parse(value: &Value) -> Option<Self> {
         match value.as_str()? {
             "password" => Some(Self::Password),
@@ -170,7 +179,7 @@ fn card_number(value: &str) -> Option<String> {
         }
         sum += digit;
     }
-    (sum % 10 == 0).then_some(digits)
+    sum.is_multiple_of(10).then_some(digits)
 }
 
 fn integer(value: Option<&Value>) -> Option<f64> {
@@ -287,10 +296,10 @@ fn decode_item(value: &Map<String, Value>) -> Result<SaveItem, ConnError> {
                 return Err(ConnError::text("error.vault.cardNumberInvalid"));
             }
             let security_code = nullable_text(value.get("securityCode"), "securityCode", 8)?;
-            if let Some(code) = security_code.as_deref().filter(|code| !code.is_empty()) {
-                if !(3..=4).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_digit()) {
-                    return Err(ConnError::text("error.vault.securityCodeInvalid"));
-                }
+            if let Some(code) = security_code.as_deref().filter(|code| !code.is_empty())
+                && (!(3..=4).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_digit()))
+            {
+                return Err(ConnError::text("error.vault.securityCodeInvalid"));
             }
             let billing_contact_id = match value.get("billingContactId") {
                 Some(Value::Null) => None,
@@ -315,6 +324,78 @@ fn decode_item(value: &Map<String, Value>) -> Result<SaveItem, ConnError> {
             Ok(SaveItem::ApiKey { id: item_id, name, notes: text(value.get("notes"), "notes", VAULT_NOTES_LIMIT)?, key })
         }
         _ => Err(ConnError::new("Invalid Vault item kind.")),
+    }
+}
+
+impl SecretRequest {
+    /// The decoded request as `decodeVaultSecretRequest` gives it (the body of a remote `reveal`).
+    pub fn to_value(&self) -> Value {
+        serde_json::json!({ "id": self.id, "field": self.field.name() })
+    }
+}
+
+impl SaveInput {
+    /// The decoded input as `decodeVaultSaveInput` gives it (the body of a remote `save`).
+    pub fn to_value(&self) -> Value {
+        use serde_json::json;
+        let mut out = Map::new();
+        let mut put = |key: &str, value: Value| {
+            out.insert(key.to_owned(), value);
+        };
+        match &self.item {
+            SaveItem::Login { id, website, username, notes, password, two_step_key } => {
+                put("kind", json!("login"));
+                put("id", json!(id));
+                put("website", json!(website));
+                put("username", json!(username));
+                put("notes", json!(notes));
+                put("password", json!(password));
+                if let Some(key) = two_step_key {
+                    put("twoStepKey", json!(key));
+                }
+            }
+            SaveItem::Card { id, label, name_on_card, exp_month, exp_year, billing_contact_id, number, security_code, fill_sites } => {
+                put("kind", json!("card"));
+                put("id", json!(id));
+                put("label", json!(label));
+                put("nameOnCard", json!(name_on_card));
+                put("expMonth", json!(exp_month));
+                put("expYear", json!(exp_year));
+                put("billingContactId", json!(billing_contact_id));
+                put("number", json!(number));
+                put("securityCode", json!(security_code));
+                if let Some(sites) = fill_sites {
+                    put("fillSites", json!(sites));
+                }
+            }
+            SaveItem::Contact { id, fields } => {
+                put("kind", json!("contact"));
+                put("id", json!(id));
+                put("label", json!(fields.label));
+                put("fullName", json!(fields.full_name));
+                put("address", json!(fields.address));
+                put("address2", json!(fields.address2));
+                put("city", json!(fields.city));
+                put("region", json!(fields.region));
+                put("postalCode", json!(fields.postal_code));
+                put("country", json!(fields.country));
+                put("phone", json!(fields.phone));
+                put("email", json!(fields.email));
+            }
+            SaveItem::ApiKey { id, name, notes, key } => {
+                put("kind", json!("apiKey"));
+                put("id", json!(id));
+                put("name", json!(name));
+                put("notes", json!(notes));
+                put("key", json!(key));
+            }
+        }
+        match &self.scope {
+            SaveScope::Absent => {}
+            SaveScope::Everyone => put("agents", Value::Null),
+            SaveScope::Agents(agents) => put("agents", json!(agents)),
+        }
+        Value::Object(out)
     }
 }
 

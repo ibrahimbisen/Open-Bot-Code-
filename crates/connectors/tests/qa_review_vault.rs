@@ -60,7 +60,6 @@ async fn start(folder: &std::path::Path) -> Client {
 /// `VaultService` (`vault/service.rs` `load`, `update`) never calls `codebot_runtime::redaction` (`crate::redact`), so a
 /// vault password that an agent, a tool output, a log line or an error text shows stays readable.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-017"]
 async fn rp017_saved_vault_secrets_are_redacted() {
     let folder = tempfile::tempdir().unwrap();
     let mut client = start(folder.path()).await;

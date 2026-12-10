@@ -19,7 +19,11 @@ pub const GROUP: Group = Group {
         "onepassword-connector:host-connect-with-token",
         "onepassword-connector:host-disconnect",
     ],
-    remote: &[],
+    remote: &[
+        "onepassword-connector:host-status",
+        "onepassword-connector:host-connect-with-token",
+        "onepassword-connector:host-disconnect",
+    ],
     events: &["onepassword-connector:changed"],
     register,
 };

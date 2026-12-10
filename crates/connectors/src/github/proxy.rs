@@ -48,11 +48,18 @@ fn single_sign_on_hint(owner: &str) -> String {
     )
 }
 
+/// `canRead(owner, repository, signal)`: whether the user may read the repository (`None`: not known).
+pub type ReadCheck = Pending<Option<bool>>;
+pub type CanRead = Arc<dyn Fn(String, String, CancellationToken) -> ReadCheck + Send + Sync>;
+
+/// `botToken(owner, repository)`: the GitHub App token of the repository's installation, if any.
+pub type BotToken = Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>;
+
 pub struct ProxyHooks {
     pub secret: Arc<dyn Fn() -> String + Send + Sync>,
     pub user_token: Arc<dyn Fn() -> Pending<Option<String>> + Send + Sync>,
-    pub bot_token: Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>,
-    pub can_read: Arc<dyn Fn(String, String, CancellationToken) -> Pending<Option<bool>> + Send + Sync>,
+    pub bot_token: BotToken,
+    pub can_read: CanRead,
     pub refused: Arc<dyn Fn(&str) + Send + Sync>,
 }
 

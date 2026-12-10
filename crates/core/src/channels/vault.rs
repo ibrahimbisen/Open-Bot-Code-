@@ -28,12 +28,23 @@ pub const GROUP: Group = Group {
         "vault:host-codes",
         "vault:host-import-csv",
     ],
-    remote: &[],
+    remote: &[
+        "vault:host-list",
+        "vault:host-save",
+        "vault:host-delete",
+        "vault:host-reveal",
+        "vault:host-copy",
+        "vault:host-reset",
+        "vault:host-codes",
+        "vault:host-import-csv",
+    ],
     events: &["vault:changed"],
     register,
 };
 
-pub(super) fn connectors(context: &Context) -> Arc<Connectors> {
+/// The one `Connectors` of the app (built and started on first use). Also read by the shell's `ProviderContext` for
+/// `agent_environment()` (`Connectors::agent_environment`).
+pub fn connectors(context: &Context) -> Arc<Connectors> {
     let connectors = context.shared(|context| {
         let mut config = ConnectorsConfig::new(context.user_data.clone());
         config.cipher = Some(context.cipher(SECRET_STORAGE_UNAVAILABLE));

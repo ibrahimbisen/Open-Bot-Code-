@@ -1,7 +1,7 @@
 use crate::Connectors;
 use crate::error::ConnError;
 use crate::events::Events;
-use crate::ipc::{on, on_scoped, string_payload};
+use crate::ipc::{on, on_routed, string_payload};
 use codebot_bridge::server::Registry;
 use codebot_services::bitwarden::BwError;
 use codebot_services::bw_cli::{CliInstaller, ManagedCli};
@@ -16,6 +16,10 @@ pub const URL_LIMIT: usize = 2_048;
 pub const KEY_LIMIT: usize = 256;
 pub const PASSWORD_LIMIT: usize = 1_024;
 pub const SESSION_KEY_LIMIT: usize = 4096;
+pub const CAPABILITY: &str = "bitwarden-connector-v1";
+pub const STATUS_ROUTE: &str = "/v1/admin/connectors/bitwarden/status";
+pub const CONNECT_ROUTE: &str = "/v1/admin/connectors/bitwarden/connect";
+pub const DISCONNECT_ROUTE: &str = "/v1/admin/connectors/bitwarden/disconnect";
 
 pub struct Bitwarden {
     host: Arc<BwHost>,
@@ -47,12 +51,48 @@ fn require(value: Option<&Value>, field: &str, limit: usize) -> Result<String, C
 pub fn decode_host_connect_input(value: &Value) -> Result<HostInput, ConnError> {
     let object = value.as_object().ok_or_else(|| ConnError::new("Invalid Bitwarden connect input."))?;
     let trimmed = |text: String| codebot_catalog::skills::js_trim(&text).to_owned();
-    Ok(HostInput {
+    let input = HostInput {
         server_url: trimmed(require(object.get("serverUrl"), "serverUrl", URL_LIMIT)?),
         client_id: trimmed(require(object.get("clientId"), "clientId", KEY_LIMIT)?),
         client_secret: trimmed(require(object.get("clientSecret"), "clientSecret", KEY_LIMIT)?),
         master_password: require(object.get("masterPassword"), "masterPassword", PASSWORD_LIMIT)?,
-    })
+    };
+    crate::redact::register_secret(&input.client_id);
+    crate::redact::register_secret(&input.client_secret);
+    crate::redact::register_short_secret(&input.master_password);
+    Ok(input)
+}
+
+impl HostInput {
+    /// The decoded input as `decodeHostConnectInput` gives it (the body of a remote `connect`).
+    pub fn to_value(&self) -> Value {
+        serde_json::json!({
+            "serverUrl": self.server_url,
+            "clientId": self.client_id,
+            "clientSecret": self.client_secret,
+            "masterPassword": self.master_password,
+        })
+    }
+}
+
+/// `decodeHostBitwardenConnectorStatus(value)`.
+pub fn decode_host_status(value: &Value) -> Result<Value, String> {
+    let invalid = || "Invalid Bitwarden connector response.".to_owned();
+    let status = value.as_object().ok_or_else(invalid)?;
+    let state = status.get("state").and_then(Value::as_str).ok_or_else(invalid)?;
+    if !crate::remote::is_nullable_string(status.get("serverUrl")) || !crate::remote::is_nullable_string(status.get("error")) {
+        return Err(invalid());
+    }
+    Ok(serde_json::json!({
+        "connected": state == "connected",
+        "connecting": state == "connecting",
+        "serverUrl": status["serverUrl"],
+        "error": status["error"],
+    }))
+}
+
+async fn remote_post(connectors: &Connectors, server: &str, path: &'static str, body: Value) -> Result<Value, ConnError> {
+    crate::remote::post(connectors, server, CAPABILITY, path, body, decode_host_status).await
 }
 
 fn status_value(snapshot: &Snapshot) -> Value {
@@ -108,6 +148,7 @@ impl Bitwarden {
     }
 
     pub async fn connect(self: &Arc<Self>, key: String) -> Result<Value, ConnError> {
+        crate::redact::register_secret(&key);
         self.run(move |host| host.connect(&key)).await
     }
 
@@ -161,10 +202,31 @@ pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
         connectors.bitwarden().connect(key).await
     });
     on(registry, connectors, "bitwarden-connector:disconnect", |connectors, _| async move { connectors.bitwarden().disconnect().await });
-    on_scoped(registry, connectors, "bitwarden-connector:host-status", |connectors, _| async move { Ok(connectors.bitwarden().status()) });
-    on_scoped(registry, connectors, "bitwarden-connector:host-connect", |connectors, payload| async move {
-        let input = decode_host_connect_input(&payload)?;
-        connectors.bitwarden().connect_with_api_key(input).await
-    });
-    on_scoped(registry, connectors, "bitwarden-connector:host-disconnect", |connectors, _| async move { connectors.bitwarden().disconnect().await });
+    on_routed(
+        registry,
+        connectors,
+        "bitwarden-connector:host-status",
+        |connectors, _| async move { Ok(connectors.bitwarden().status()) },
+        |connectors, server, _| async move { remote_post(&connectors, &server, STATUS_ROUTE, serde_json::json!({})).await },
+    );
+    on_routed(
+        registry,
+        connectors,
+        "bitwarden-connector:host-connect",
+        |connectors, payload| async move {
+            let input = decode_host_connect_input(&payload)?;
+            connectors.bitwarden().connect_with_api_key(input).await
+        },
+        |connectors, server, payload| async move {
+            let input = decode_host_connect_input(&payload)?;
+            remote_post(&connectors, &server, CONNECT_ROUTE, input.to_value()).await
+        },
+    );
+    on_routed(
+        registry,
+        connectors,
+        "bitwarden-connector:host-disconnect",
+        |connectors, _| async move { connectors.bitwarden().disconnect().await },
+        |connectors, server, _| async move { remote_post(&connectors, &server, DISCONNECT_ROUTE, serde_json::json!({})).await },
+    );
 }

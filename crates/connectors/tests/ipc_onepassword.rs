@@ -102,7 +102,7 @@ async fn onepassword_channels_answer_like_electron() {
     assert_eq!(client.call("onepassword-connector:connect-with-token", json!("  ")).await.message(), "token is required.");
     assert_eq!(client.call("onepassword-connector:connect-with-token", json!("a".repeat(4097))).await.message(), "token is too long.");
     assert_eq!(client.call("onepassword-connector:host-connect-with-token", scoped(json!(5))).await.message(), "Invalid 1Password connect input.");
-    assert_eq!(client.call("onepassword-connector:host-connect-with-token", json!({ "serverId": "s1", "payload": { "token": "x" } })).await.message(), "Remote server not found.");
+    assert_eq!(client.call("onepassword-connector:host-connect-with-token", json!({ "serverId": "s1", "payload": { "token": "x" } })).await.message(), codebot_connectors::text::text("error.team.connectorsUnsupported"));
 
     let reply = client.call("onepassword-connector:connect", json!({ "accountId": null })).await;
     let choose = status(

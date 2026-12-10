@@ -1,0 +1,1884 @@
+[
+  {
+    "name": "vault list unsupported",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": [],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "This server cannot open its Vault from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list v1",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {
+      "/v1/admin/vault/list": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true
+          },
+          {
+            "id": "c1",
+            "kind": "card",
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "brand": "visa",
+            "last4": "4242",
+            "expMonth": 4,
+            "expYear": 2030,
+            "billingContactId": null,
+            "fillSites": ["https://shop.test"]
+          },
+          {
+            "id": "p1",
+            "kind": "contact",
+            "label": "Home",
+            "fullName": "Ann",
+            "address": "1 Road",
+            "address2": "",
+            "city": "Town",
+            "region": "",
+            "postalCode": "1000",
+            "country": "NL",
+            "phone": "",
+            "email": "ann@a.test",
+            "addedBy": "Bob"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "hasTwoStep": false
+          },
+          {
+            "id": "c1",
+            "kind": "card",
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "brand": "visa",
+            "last4": "4242",
+            "expMonth": 4,
+            "expYear": 2030,
+            "billingContactId": null,
+            "fillSites": ["https://shop.test"]
+          },
+          {
+            "id": "p1",
+            "addedBy": "Bob",
+            "kind": "contact",
+            "label": "Home",
+            "fullName": "Ann",
+            "address": "1 Road",
+            "address2": "",
+            "city": "Town",
+            "region": "",
+            "postalCode": "1000",
+            "country": "NL",
+            "phone": "",
+            "email": "ann@a.test"
+          }
+        ]
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list v4 scoped",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1", "vault-v2", "vault-v3", "vault-v4"],
+    "answers": {
+      "/v1/admin/vault/v4/list": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "hasTwoStep": true,
+            "agents": ["a1"],
+            "addedBy": "Ann"
+          },
+          {
+            "id": "k1",
+            "kind": "apiKey",
+            "name": "OPENAI_KEY",
+            "notes": "n",
+            "hasKey": true,
+            "agents": []
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "addedBy": "Ann",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "hasTwoStep": true,
+            "agents": ["a1"]
+          },
+          {
+            "id": "k1",
+            "kind": "apiKey",
+            "name": "OPENAI_KEY",
+            "notes": "n",
+            "hasKey": true,
+            "agents": []
+          }
+        ],
+        "agentScope": true
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v4/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list v2 secret in answer",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v2"],
+    "answers": {
+      "/v1/admin/vault/v2/list": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "password": "leak"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v2/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list v3 bad card",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/list": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "c1",
+            "kind": "card",
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "brand": "visa",
+            "last4": "42a2",
+            "expMonth": 4,
+            "expYear": 2030,
+            "billingContactId": null,
+            "fillSites": ["https://shop.test"]
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list v3 bad status",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/list": {
+        "status": "open",
+        "items": []
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault list no answer",
+    "channel": "vault:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "Remote server not found."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save login v3",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "login",
+        "id": null,
+        "website": " a.test ",
+        "username": " ann ",
+        "notes": "",
+        "password": "pw-abc",
+        "twoStepKey": "jbsw y3dp ehpk 3pxp"
+      }
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/save": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "hasTwoStep": true
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true,
+            "hasTwoStep": true
+          }
+        ]
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/save",
+        "body": {
+          "kind": "login",
+          "id": null,
+          "website": "a.test",
+          "username": "ann",
+          "notes": "",
+          "password": "pw-abc",
+          "twoStepKey": "JBSWY3DPEHPK3PXP"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save api key v4 scoped",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "apiKey",
+        "id": null,
+        "name": "MY_KEY",
+        "notes": " n ",
+        "key": "sk-1",
+        "agents": ["a1", "a1", "a2"]
+      }
+    },
+    "capabilities": ["vault-v4"],
+    "answers": {
+      "/v1/admin/vault/v4/save": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "k1",
+            "kind": "apiKey",
+            "name": "OPENAI_KEY",
+            "notes": "n",
+            "hasKey": true,
+            "agents": ["a1", "a2"]
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "k1",
+            "kind": "apiKey",
+            "name": "OPENAI_KEY",
+            "notes": "n",
+            "hasKey": true,
+            "agents": ["a1", "a2"]
+          }
+        ],
+        "agentScope": true
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v4/save",
+        "body": {
+          "kind": "apiKey",
+          "id": null,
+          "name": "MY_KEY",
+          "notes": "n",
+          "key": "sk-1",
+          "agents": ["a1", "a2"]
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save card v1",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "card",
+        "id": "c1",
+        "label": "Visa",
+        "nameOnCard": "Ann",
+        "expMonth": 4,
+        "expYear": 2030,
+        "billingContactId": null,
+        "number": "4242 4242 4242 4242",
+        "securityCode": "123",
+        "fillSites": ["https://shop.test"],
+        "agents": null
+      }
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {
+      "/v1/admin/vault/save": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "c1",
+            "kind": "card",
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "brand": "visa",
+            "last4": "4242",
+            "expMonth": 4,
+            "expYear": 2030,
+            "billingContactId": null,
+            "fillSites": ["https://shop.test"]
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "c1",
+            "kind": "card",
+            "label": "Visa",
+            "nameOnCard": "Ann",
+            "brand": "visa",
+            "last4": "4242",
+            "expMonth": 4,
+            "expYear": 2030,
+            "billingContactId": null,
+            "fillSites": ["https://shop.test"]
+          }
+        ]
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/save",
+        "body": {
+          "kind": "card",
+          "id": "c1",
+          "label": "Visa",
+          "nameOnCard": "Ann",
+          "expMonth": 4,
+          "expYear": 2030,
+          "billingContactId": null,
+          "number": "4242424242424242",
+          "securityCode": "123",
+          "fillSites": ["https://shop.test"],
+          "agents": null
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save contact v2",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "contact",
+        "id": "p1",
+        "label": "Home",
+        "fullName": "Ann",
+        "address": "1 Road",
+        "address2": "",
+        "city": "Town",
+        "region": "",
+        "postalCode": "1000",
+        "country": "nl",
+        "phone": "",
+        "email": "ann@a.test",
+        "id2": 1
+      }
+    },
+    "capabilities": ["vault-v2"],
+    "answers": {
+      "/v1/admin/vault/v2/save": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "p1",
+            "kind": "contact",
+            "label": "Home",
+            "fullName": "Ann",
+            "address": "1 Road",
+            "address2": "",
+            "city": "Town",
+            "region": "",
+            "postalCode": "1000",
+            "country": "NL",
+            "phone": "",
+            "email": "ann@a.test"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "p1",
+            "kind": "contact",
+            "label": "Home",
+            "fullName": "Ann",
+            "address": "1 Road",
+            "address2": "",
+            "city": "Town",
+            "region": "",
+            "postalCode": "1000",
+            "country": "NL",
+            "phone": "",
+            "email": "ann@a.test"
+          }
+        ]
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v2/save",
+        "body": {
+          "kind": "contact",
+          "id": "p1",
+          "label": "Home",
+          "fullName": "Ann",
+          "address": "1 Road",
+          "address2": "",
+          "city": "Town",
+          "region": "",
+          "postalCode": "1000",
+          "country": "NL",
+          "phone": "",
+          "email": "ann@a.test"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save bad kind",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "note"
+      }
+    },
+    "capabilities": ["vault-v4"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "id is invalid."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault save unsupported",
+    "channel": "vault:host-save",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "kind": "apiKey",
+        "id": null,
+        "name": "MY_KEY",
+        "notes": "",
+        "key": "sk-1"
+      }
+    },
+    "capabilities": ["connectors-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "This server cannot open its Vault from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault delete v2",
+    "channel": "vault:host-delete",
+    "payload": {
+      "serverId": "s1",
+      "payload": "l1"
+    },
+    "capabilities": ["vault-v2"],
+    "answers": {
+      "/v1/admin/vault/v2/delete": {
+        "status": "ready",
+        "items": []
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "ready",
+        "items": []
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v2/delete",
+        "body": {
+          "id": "l1"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault delete bad id",
+    "channel": "vault:host-delete",
+    "payload": {
+      "serverId": "s1",
+      "payload": " "
+    },
+    "capabilities": ["vault-v2"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "id is required."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault reveal v3",
+    "channel": "vault:host-reveal",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "id": "l1",
+        "field": "password"
+      }
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/reveal": {
+        "value": "pw-remote-1"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": "pw-remote-1"
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/reveal",
+        "body": {
+          "id": "l1",
+          "field": "password"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault reveal bad answer",
+    "channel": "vault:host-reveal",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "id": "c1",
+        "field": "securityCode"
+      }
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {
+      "/v1/admin/vault/reveal": {
+        "value": 123
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/reveal",
+        "body": {
+          "id": "c1",
+          "field": "securityCode"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault copy v4",
+    "channel": "vault:host-copy",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "id": "k1",
+        "field": "key"
+      }
+    },
+    "capabilities": ["vault-v4"],
+    "answers": {
+      "/v1/admin/vault/v4/reveal": {
+        "value": "sk-remote-2"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": null
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v4/reveal",
+        "body": {
+          "id": "k1",
+          "field": "key"
+        }
+      }
+    ],
+    "clipboard": ["sk-remote-2"],
+    "links": []
+  },
+  {
+    "name": "vault codes v2",
+    "channel": "vault:host-codes",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v2"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "result": {
+        "codes": []
+      }
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault codes v4 only",
+    "channel": "vault:host-codes",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v4"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "result": {
+        "codes": []
+      }
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault codes v3",
+    "channel": "vault:host-codes",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/codes": {
+        "codes": [
+          {
+            "id": "l1",
+            "code": "123456",
+            "period": 30,
+            "remainingMs": 1200,
+            "extra": 1
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "codes": [
+          {
+            "id": "l1",
+            "code": "123456",
+            "period": 30,
+            "remainingMs": 1200
+          }
+        ]
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/codes",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault codes v3 bad code",
+    "channel": "vault:host-codes",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v3"],
+    "answers": {
+      "/v1/admin/vault/v3/codes": {
+        "codes": [
+          {
+            "id": "l1",
+            "code": "12a456",
+            "period": 30,
+            "remainingMs": 1
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/v3/codes",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault reset v1",
+    "channel": "vault:host-reset",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {
+      "/v1/admin/vault/reset": {
+        "status": "unavailable",
+        "items": []
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "status": "unavailable",
+        "items": []
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/reset",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault import unsupported",
+    "channel": "vault:host-import-csv",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v4"],
+    "answers": {},
+    "csv": "url,username,password,totp\nhttps://a.test,ann,pw-123456,JBSWY3DPEHPK3PXP\nhttps://b.test,bob,pw-654321,\n",
+    "outcome": {
+      "error": "This server cannot open its Vault from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault import canceled",
+    "channel": "vault:host-import-csv",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v4", "vault-import-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "result": null
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault import",
+    "channel": "vault:host-import-csv",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v4", "vault-import-v1"],
+    "answers": {
+      "/v1/admin/vault/import": {
+        "imported": 2,
+        "skipped": 0
+      },
+      "/v1/admin/vault/v4/list": {
+        "status": "ready",
+        "items": [
+          {
+            "id": "l1",
+            "kind": "login",
+            "website": "https://a.test",
+            "username": "ann",
+            "notes": "",
+            "hasPassword": true
+          }
+        ]
+      }
+    },
+    "csv": "url,username,password,totp\nhttps://a.test,ann,pw-123456,JBSWY3DPEHPK3PXP\nhttps://b.test,bob,pw-654321,\n",
+    "outcome": {
+      "result": {
+        "imported": 2,
+        "skipped": 0,
+        "state": {
+          "status": "ready",
+          "items": [
+            {
+              "id": "l1",
+              "kind": "login",
+              "website": "https://a.test",
+              "username": "ann",
+              "notes": "",
+              "hasPassword": true,
+              "hasTwoStep": false
+            }
+          ],
+          "agentScope": true
+        }
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/vault/import",
+        "body": {
+          "csv": "url,username,password,totp\nhttps://a.test,ann,pw-123456,JBSWY3DPEHPK3PXP\nhttps://b.test,bob,pw-654321,\n"
+        }
+      },
+      {
+        "path": "/v1/admin/vault/v4/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "vault import bad csv",
+    "channel": "vault:host-import-csv",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1", "vault-import-v1"],
+    "answers": {},
+    "csv": "name,notes\nx,y\n",
+    "outcome": {
+      "error": "This file is not a password export in CSV format."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers list unsupported",
+    "channel": "password-managers:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["vault-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "This server cannot manage its connections from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers list",
+    "channel": "password-managers:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/list": {
+        "managers": [
+          {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://account.proton.me/login?x=1",
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          },
+          {
+            "manager": "lastpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://account.proton.me/login?x=1",
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          },
+          {
+            "manager": "bitwarden",
+            "state": "weird",
+            "step": "setup",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": null,
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "plan"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": [
+        {
+          "manager": "protonpass",
+          "state": "signing-in",
+          "step": "browser",
+          "methods": ["browser", "key"],
+          "signInUrl": "https://account.proton.me/login?x=1",
+          "vaultNames": ["Personal"],
+          "loginCount": null,
+          "expiresAt": 1700000000000,
+          "error": null,
+          "errorCode": null
+        },
+        {
+          "manager": "bitwarden",
+          "state": "disconnected",
+          "step": null,
+          "methods": ["browser", "key"],
+          "signInUrl": null,
+          "vaultNames": ["Personal"],
+          "loginCount": null,
+          "expiresAt": 1700000000000,
+          "error": null,
+          "errorCode": "plan"
+        }
+      ]
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers list bad count",
+    "channel": "password-managers:host-list",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/list": {
+        "managers": [
+          {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://account.proton.me/login?x=1",
+            "vaultNames": ["Personal"],
+            "loginCount": -1,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers connect key",
+    "channel": "password-managers:host-connect",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "manager": "protonpass",
+        "method": {
+          "kind": "key",
+          "key": "pass-key-1",
+          "extra": true
+        }
+      }
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/connect": {
+        "manager": "protonpass",
+        "state": "connected",
+        "step": "browser",
+        "methods": ["browser", "key", "magic"],
+        "signInUrl": "https://account.proton.me/login?x=1",
+        "vaultNames": ["Personal"],
+        "loginCount": 3,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": "other"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "manager": "protonpass",
+        "state": "connected",
+        "step": null,
+        "methods": ["browser", "key"],
+        "signInUrl": null,
+        "vaultNames": ["Personal"],
+        "loginCount": 3,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/connect",
+        "body": {
+          "manager": "protonpass",
+          "method": {
+            "kind": "key",
+            "key": "pass-key-1"
+          }
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers connect unknown manager answer",
+    "channel": "password-managers:host-connect",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "manager": "protonpass",
+        "method": {
+          "kind": "extra-password",
+          "password": "pw"
+        }
+      }
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/connect": {
+        "manager": "lastpass",
+        "state": "signing-in",
+        "step": "browser",
+        "methods": ["browser", "key", "magic"],
+        "signInUrl": "https://account.proton.me/login?x=1",
+        "vaultNames": ["Personal"],
+        "loginCount": null,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": "other"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/connect",
+        "body": {
+          "manager": "protonpass",
+          "method": {
+            "kind": "extra-password",
+            "password": "pw"
+          }
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers connect bad method",
+    "channel": "password-managers:host-connect",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "manager": "protonpass",
+        "method": {
+          "kind": "magic"
+        }
+      }
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "Invalid password manager connect method."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers cancel",
+    "channel": "password-managers:host-cancel",
+    "payload": {
+      "serverId": "s1",
+      "payload": "protonpass"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/cancel": {
+        "manager": "protonpass",
+        "state": "disconnected",
+        "step": "browser",
+        "methods": ["browser", "key", "magic"],
+        "signInUrl": "https://account.proton.me/login?x=1",
+        "vaultNames": ["Personal"],
+        "loginCount": null,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": "other"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "manager": "protonpass",
+        "state": "disconnected",
+        "step": null,
+        "methods": ["browser", "key"],
+        "signInUrl": null,
+        "vaultNames": ["Personal"],
+        "loginCount": null,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/cancel",
+        "body": {
+          "manager": "protonpass"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers disconnect",
+    "channel": "password-managers:host-disconnect",
+    "payload": {
+      "serverId": "s1",
+      "payload": "bitwarden"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/disconnect": {
+        "manager": "bitwarden",
+        "state": "failed",
+        "step": "browser",
+        "methods": ["browser", "key", "magic"],
+        "signInUrl": "https://account.proton.me/login?x=1",
+        "vaultNames": ["Personal"],
+        "loginCount": null,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": "other"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "manager": "bitwarden",
+        "state": "failed",
+        "step": null,
+        "methods": ["browser", "key"],
+        "signInUrl": null,
+        "vaultNames": ["Personal"],
+        "loginCount": null,
+        "expiresAt": 1700000000000,
+        "error": null,
+        "errorCode": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/disconnect",
+        "body": {
+          "manager": "bitwarden"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers open sign in",
+    "channel": "password-managers:host-open-sign-in",
+    "payload": {
+      "serverId": "s1",
+      "payload": "protonpass"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/list": {
+        "managers": [
+          {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://account.proton.me/login?x=1",
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": null
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": ["https://account.proton.me/login?x=1"]
+  },
+  {
+    "name": "password managers open sign in not signing in",
+    "channel": "password-managers:host-open-sign-in",
+    "payload": {
+      "serverId": "s1",
+      "payload": "protonpass"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/list": {
+        "managers": [
+          {
+            "manager": "protonpass",
+            "state": "connected",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://account.proton.me/login?x=1",
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "No sign-in page is open. Connect again."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers open sign in other host",
+    "channel": "password-managers:host-open-sign-in",
+    "payload": {
+      "serverId": "s1",
+      "payload": "protonpass"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {
+      "/v1/admin/password-managers/list": {
+        "managers": [
+          {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": ["browser", "key", "magic"],
+            "signInUrl": "https://evil.test/login",
+            "vaultNames": ["Personal"],
+            "loginCount": null,
+            "expiresAt": 1700000000000,
+            "error": null,
+            "errorCode": "other"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "No sign-in page is open. Connect again."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/password-managers/list",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "password managers open sign in bad manager",
+    "channel": "password-managers:host-open-sign-in",
+    "payload": {
+      "serverId": "s1",
+      "payload": "lastpass"
+    },
+    "capabilities": ["password-managers-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "Invalid password manager."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "bitwarden status unsupported",
+    "channel": "bitwarden-connector:host-status",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["connectors-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "This server cannot manage its connections from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "bitwarden status",
+    "channel": "bitwarden-connector:host-status",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["bitwarden-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/bitwarden/status": {
+        "state": "connected",
+        "serverUrl": "https://vault.test",
+        "error": null,
+        "x": 1
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "connected": true,
+        "connecting": false,
+        "serverUrl": "https://vault.test",
+        "error": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/bitwarden/status",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "bitwarden connect",
+    "channel": "bitwarden-connector:host-connect",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "serverUrl": " https://vault.test ",
+        "clientId": " id ",
+        "clientSecret": " bw-client-secret-1 ",
+        "masterPassword": " pw "
+      }
+    },
+    "capabilities": ["bitwarden-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/bitwarden/connect": {
+        "state": "connecting",
+        "serverUrl": null,
+        "error": "slow"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "connected": false,
+        "connecting": true,
+        "serverUrl": null,
+        "error": "slow"
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/bitwarden/connect",
+        "body": {
+          "serverUrl": "https://vault.test",
+          "clientId": "id",
+          "clientSecret": "bw-client-secret-1",
+          "masterPassword": " pw "
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "bitwarden connect missing password",
+    "channel": "bitwarden-connector:host-connect",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "serverUrl": "https://vault.test",
+        "clientId": "id",
+        "clientSecret": "secret"
+      }
+    },
+    "capabilities": ["bitwarden-connector-v1"],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "masterPassword is required."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "bitwarden disconnect bad answer",
+    "channel": "bitwarden-connector:host-disconnect",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["bitwarden-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/bitwarden/disconnect": {
+        "serverUrl": null,
+        "error": null
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/bitwarden/disconnect",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "1password status connected",
+    "channel": "onepassword-connector:host-status",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["onepassword-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/onepassword/status": {
+        "state": "connected",
+        "vaultNames": ["Private"],
+        "loginCount": 7,
+        "error": null,
+        "accounts": [
+          {
+            "id": "x",
+            "label": "y"
+          }
+        ]
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "state": "connected",
+        "setup": {
+          "cli": "checking",
+          "cliVersion": null,
+          "canInstall": false,
+          "appIntegration": null
+        },
+        "accounts": [],
+        "vaultNames": ["Private"],
+        "loginCount": 7,
+        "error": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/onepassword/status",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "1password status choose account",
+    "channel": "onepassword-connector:host-status",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["onepassword-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/onepassword/status": {
+        "state": "choose-account",
+        "vaultNames": ["Private"],
+        "loginCount": 7,
+        "error": "pick"
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "state": "disconnected",
+        "setup": {
+          "cli": "checking",
+          "cliVersion": null,
+          "canInstall": false,
+          "appIntegration": null
+        },
+        "accounts": [],
+        "vaultNames": [],
+        "loginCount": null,
+        "error": "pick"
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/onepassword/status",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "1password connect with token",
+    "channel": "onepassword-connector:host-connect-with-token",
+    "payload": {
+      "serverId": "s1",
+      "payload": {
+        "token": "  ops_token_1  "
+      }
+    },
+    "capabilities": ["onepassword-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/onepassword/connect": {
+        "state": "connecting",
+        "vaultNames": [],
+        "loginCount": null,
+        "error": null
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "result": {
+        "state": "connecting",
+        "setup": {
+          "cli": "checking",
+          "cliVersion": null,
+          "canInstall": false,
+          "appIntegration": null
+        },
+        "accounts": [],
+        "vaultNames": [],
+        "loginCount": null,
+        "error": null
+      }
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/onepassword/connect",
+        "body": {
+          "token": "ops_token_1"
+        }
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "1password disconnect unsupported",
+    "channel": "onepassword-connector:host-disconnect",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": [],
+    "answers": {},
+    "csv": null,
+    "outcome": {
+      "error": "This server cannot manage its connections from here. Update OpenBot Code on the host."
+    },
+    "calls": [],
+    "clipboard": [],
+    "links": []
+  },
+  {
+    "name": "1password disconnect bad answer",
+    "channel": "onepassword-connector:host-disconnect",
+    "payload": {
+      "serverId": "s1",
+      "payload": null
+    },
+    "capabilities": ["onepassword-connector-v1"],
+    "answers": {
+      "/v1/admin/connectors/onepassword/disconnect": {
+        "state": "disconnected",
+        "vaultNames": [],
+        "loginCount": "7",
+        "error": null
+      }
+    },
+    "csv": null,
+    "outcome": {
+      "error": "The host returned data that this app could not safely use."
+    },
+    "calls": [
+      {
+        "path": "/v1/admin/connectors/onepassword/disconnect",
+        "body": {}
+      }
+    ],
+    "clipboard": [],
+    "links": []
+  }
+]

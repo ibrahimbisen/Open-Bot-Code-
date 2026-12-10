@@ -17,9 +17,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
+type Answers = VecDeque<Result<(u16, Value), HttpError>>;
+/// What the fake GitHub MCP server saw: the `Authorization` and session headers and the body.
+type Seen = (Option<String>, Option<String>, Value);
+
 #[derive(Default)]
 struct FakeHttp {
-    routes: Mutex<HashMap<String, VecDeque<Result<(u16, Value), HttpError>>>>,
+    routes: Mutex<HashMap<String, Answers>>,
     requests: Mutex<Vec<HttpRequest>>,
 }
 
@@ -57,7 +61,7 @@ impl Http for FakeHttp {
 
 #[derive(Default)]
 struct Upstream {
-    seen: Mutex<Vec<(Option<String>, Option<String>, Value)>>,
+    seen: Mutex<Vec<Seen>>,
 }
 
 fn sse(message: &Value) -> hyper::Response<Full<Bytes>> {
@@ -194,6 +198,7 @@ const BOTH: &str = "application/json, text/event-stream";
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn github_channels_answer_like_electron() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let folder = tempfile::tempdir().unwrap();
     let http = Arc::new(FakeHttp::default());
@@ -248,6 +253,10 @@ async fn github_channels_answer_like_electron() {
     assert_eq!(environment[1], ("GIT_CONFIG_COUNT".to_owned(), "3".to_owned()));
     assert_eq!(environment[2], ("GIT_CONFIG_KEY_0".to_owned(), "credential.https://github.com.helper".to_owned()));
     assert!(environment[5].1.starts_with("!f() { test \"$1\" = get || exit 0;"));
+    // The agent variables hold no token (the helper reads the private files), and the tokens are redacted in logs.
+    assert!(environment.iter().all(|(_, value)| !value.contains("ghu_mock") && !value.contains("ghr_mock")));
+    let logged = codebot_connectors::redact::redact_text("token ghu_mock_access_token_0001 refresh ghr_mock_refresh_token_0001");
+    assert!(!logged.contains("ghu_mock") && !logged.contains("ghr_mock"), "{logged}");
 
     http.answer("GET", "https://api.github.com/user/installations?per_page=100", vec![Ok((200, json!({ "installations": [{ "id": 7, "events": ALL_EVENTS }, { "id": 9 }] })))]);
     http.answer(

@@ -269,6 +269,12 @@ pub fn disconnected_status(manager: &str, methods: &[&str]) -> Map<String, Value
     status
 }
 
+/// `registerRecord(record)` of proton-pass-driver.ts: the access token and the session key go to the redaction.
+fn register_record(record: &ProtonRecord) {
+    crate::redact::register_secret(&record.token);
+    crate::redact::register_secret(&record.encryption_key);
+}
+
 fn session_env(directory: &Path, record: &ProtonRecord, with_token: bool) -> BTreeMap<String, String> {
     let mut env = BTreeMap::from([
         ("PROTON_PASS_SESSION_DIR".to_owned(), directory.join("session").to_string_lossy().into_owned()),
@@ -426,6 +432,7 @@ impl ProtonPass {
         let Some(record) = self.store.read() else {
             return;
         };
+        register_record(&record);
         if record.expires_at.is_some_and(|at| at <= self.now()) {
             self.set_error(&Failure::new(text("error.connector.protonPassExpired"), Some("expired")));
             return;
@@ -434,6 +441,7 @@ impl ProtonPass {
     }
 
     pub async fn connect_extra_password(&self, password: String) -> Result<Value, ConnError> {
+        crate::redact::register_short_secret(&password);
         let answer = {
             let state = lock(&self.state);
             let attempt = state.attempt.clone();
@@ -454,11 +462,13 @@ impl ProtonPass {
     }
 
     pub async fn connect_key(&self, key: &str) -> Result<Value, ConnError> {
+        crate::redact::register_secret(key);
         let Some(key) = proton_pass_access_key(key) else {
             self.stop();
             self.set_error(&Failure::text("error.connector.protonPassKeyInvalid"));
             return Ok(self.status());
         };
+        crate::redact::register_secret(&key);
         let me = self.me();
         self.start("setup", move |attempt| {
             Box::pin(async move { me.store_access(&attempt, key, None, AccessMethod::Key, None).await })
@@ -675,6 +685,7 @@ impl ProtonPass {
             ("PROTON_PASS_ENCRYPTION_KEY".to_owned(), crate::installer::random_hex(32)),
             ("PROTON_PASS_EXTRA_PASSWORD_FILE".to_owned(), pipe.path.to_string_lossy().into_owned()),
         ]);
+        crate::redact::register_secret(&env["PROTON_PASS_ENCRYPTION_KEY"]);
         let signed_in = self.sign_in_steps(attempt, &executable, &env, &signal).await;
         let quiet = CancellationToken::new();
         let logout = self.call(&executable, args(&["logout"]), env.clone(), &quiet, SIGN_OUT, None).await.ok();
@@ -748,6 +759,7 @@ impl ProtonPass {
         let agent = call(args(&["agent", "create", &agent_name, "--expiration", AGENT_EXPIRATION, "--vault", SHARED_VAULT])).await?;
         let token = if agent.code == Some(0) { proton_created_access_key(&agent.stdout) } else { None };
         let token = token.ok_or_else(|| Failure::text("error.connector.protonPassSetupFailed"))?;
+        crate::redact::register_secret(&token);
         Ok((token, agent_name))
     }
 
@@ -771,6 +783,7 @@ impl ProtonPass {
             vault_names: Vec::new(),
             connected_at: self.now(),
         };
+        register_record(&record);
         let executable = self.cli(&signal).await?;
         let session = self.data_directory.join("session");
         tokio::task::spawn_blocking(move || crate::files::remove_forced(&session))
@@ -964,7 +977,13 @@ impl ProtonPass {
             self.agent_call(vec!["item".into(), "view".into(), format!("{item}/totp?totp=code")]).await.map(|output| Some(codebot_catalog::skills::js_trim(&output).to_owned()))
         };
         match read {
-            Ok(value) => Ok(value.filter(|value| !value.is_empty())),
+            Ok(value) => {
+                let value = value.filter(|value| !value.is_empty());
+                if let Some(secret) = &value {
+                    crate::redact::register_short_secret(secret);
+                }
+                Ok(value)
+            }
             Err(failure) => {
                 if self.logins(0.0).await.map_err(|failure| failure.error())?.iter().any(|(key, _)| key == id) {
                     Err(failure.error())

@@ -3,7 +3,7 @@ use super::service::VAULT_CSV_LIMIT;
 use crate::Connectors;
 use crate::effects::FileChoice;
 use crate::error::ConnError;
-use crate::ipc::{on, on_scoped, string_payload};
+use crate::ipc::{on, on_routed, string_payload};
 use codebot_bridge::server::Registry;
 use serde_json::Value;
 use std::sync::Arc;
@@ -61,6 +61,28 @@ async fn copy(connectors: Arc<Connectors>, payload: Value) -> Result<Value, Conn
     Ok(Value::Null)
 }
 
+async fn remote_import_csv(connectors: Arc<Connectors>, server: String) -> Result<Value, ConnError> {
+    if !crate::remote::supports(&connectors, &server, super::remote::VAULT_IMPORT_CAPABILITY).await {
+        return Err(ConnError::text("error.team.vaultUnsupported"));
+    }
+    match read_csv(&connectors, (super::remote::VAULT_IMPORT_CSV_LIMIT * 4) as u64).await? {
+        None => Ok(Value::Null),
+        Some(csv) => super::remote::import_csv(&connectors, &server, csv).await,
+    }
+}
+
+async fn remote_reveal(connectors: Arc<Connectors>, server: String, payload: Value) -> Result<Value, ConnError> {
+    let request = decode_secret_request(&payload)?;
+    super::remote::reveal(&connectors, &server, &request).await.map(Value::String)
+}
+
+async fn remote_copy(connectors: Arc<Connectors>, server: String, payload: Value) -> Result<Value, ConnError> {
+    let request = decode_secret_request(&payload)?;
+    let secret = super::remote::reveal(&connectors, &server, &request).await?;
+    connectors.effects().write_clipboard(secret).await?;
+    Ok(Value::Null)
+}
+
 pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
     on(registry, connectors, "vault:list", |connectors, _| async move { Ok(connectors.vault().reload().await) });
     on(registry, connectors, "vault:save", save);
@@ -70,12 +92,36 @@ pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
     on(registry, connectors, "vault:import-csv", |connectors, _| import_csv(connectors));
     on(registry, connectors, "vault:reset", |connectors, _| async move { connectors.vault().reset().await });
     on(registry, connectors, "vault:codes", |connectors, _| async move { Ok(connectors.vault().codes()) });
-    on_scoped(registry, connectors, "vault:host-list", |connectors, _| async move { Ok(connectors.vault().reload().await) });
-    on_scoped(registry, connectors, "vault:host-save", save);
-    on_scoped(registry, connectors, "vault:host-delete", delete);
-    on_scoped(registry, connectors, "vault:host-reveal", reveal);
-    on_scoped(registry, connectors, "vault:host-copy", copy);
-    on_scoped(registry, connectors, "vault:host-reset", |connectors, _| async move { connectors.vault().reset().await });
-    on_scoped(registry, connectors, "vault:host-codes", |connectors, _| async move { Ok(connectors.vault().codes()) });
-    on_scoped(registry, connectors, "vault:host-import-csv", |connectors, _| import_csv(connectors));
+    on_routed(
+        registry,
+        connectors,
+        "vault:host-list",
+        |connectors, _| async move { Ok(connectors.vault().reload().await) },
+        |connectors, server, _| async move { super::remote::list(&connectors, &server).await },
+    );
+    on_routed(registry, connectors, "vault:host-save", save, |connectors, server, payload| async move {
+        let input = decode_save_input(&payload)?;
+        super::remote::save(&connectors, &server, &input).await
+    });
+    on_routed(registry, connectors, "vault:host-delete", delete, |connectors, server, payload| async move {
+        let id = string_payload(&payload, "id", 64)?;
+        super::remote::delete(&connectors, &server, &id).await
+    });
+    on_routed(registry, connectors, "vault:host-reveal", reveal, remote_reveal);
+    on_routed(registry, connectors, "vault:host-copy", copy, remote_copy);
+    on_routed(
+        registry,
+        connectors,
+        "vault:host-reset",
+        |connectors, _| async move { connectors.vault().reset().await },
+        |connectors, server, _| async move { super::remote::reset(&connectors, &server).await },
+    );
+    on_routed(
+        registry,
+        connectors,
+        "vault:host-codes",
+        |connectors, _| async move { Ok(connectors.vault().codes()) },
+        |connectors, server, _| async move { super::remote::codes(&connectors, &server).await },
+    );
+    on_routed(registry, connectors, "vault:host-import-csv", |connectors, _| import_csv(connectors), |connectors, server, _| remote_import_csv(connectors, server));
 }

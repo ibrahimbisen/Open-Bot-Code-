@@ -1,10 +1,11 @@
 pub mod pipe;
 pub mod proton;
+pub mod remote;
 
 use crate::Connectors;
 use crate::error::ConnError;
 use crate::events::Events;
-use crate::ipc::{on, on_scoped, string_payload};
+use crate::ipc::{on, on_routed, string_payload};
 use crate::record_store::RecordStore;
 use codebot_bridge::server::Registry;
 use proton::{ProtonOptions, ProtonPass, ProtonRunner, SystemRunner};
@@ -22,6 +23,18 @@ pub enum ConnectMethod {
     Browser,
     Key(String),
     ExtraPassword(String),
+}
+
+impl ConnectInput {
+    /// The decoded input as `decodeConnectInput` gives it (the body of a remote `connect`).
+    pub fn to_value(&self) -> Value {
+        let method = match &self.method {
+            ConnectMethod::Browser => serde_json::json!({ "kind": "browser" }),
+            ConnectMethod::Key(key) => serde_json::json!({ "kind": "key", "key": key }),
+            ConnectMethod::ExtraPassword(password) => serde_json::json!({ "kind": "extra-password", "password": password }),
+        };
+        serde_json::json!({ "manager": self.manager, "method": method })
+    }
 }
 
 impl ConnectMethod {
@@ -54,8 +67,16 @@ pub fn decode_method(value: &Value) -> Result<ConnectMethod, ConnError> {
     let field = |name: &str| method.get(name).cloned().unwrap_or(Value::Null);
     match method.get("kind").and_then(Value::as_str) {
         Some("browser") => Ok(ConnectMethod::Browser),
-        Some("key") => string_payload(&field("key"), "key", KEY_LIMIT).map(ConnectMethod::Key),
-        Some("extra-password") => string_payload(&field("password"), "password", PASSWORD_LIMIT).map(ConnectMethod::ExtraPassword),
+        Some("key") => {
+            let key = string_payload(&field("key"), "key", KEY_LIMIT)?;
+            crate::redact::register_secret(&key);
+            Ok(ConnectMethod::Key(key))
+        }
+        Some("extra-password") => {
+            let password = string_payload(&field("password"), "password", PASSWORD_LIMIT)?;
+            crate::redact::register_short_secret(&password);
+            Ok(ConnectMethod::ExtraPassword(password))
+        }
         _ => Err(invalid()),
     }
 }
@@ -173,6 +194,14 @@ impl PasswordManagers {
         let url = self.proton.sign_in_url();
         codebot_catalog::password::allowed_sign_in_page(url.as_deref(), proton::SIGN_IN_HOSTS)
     }
+
+    /// `signInPage(manager, status)`: the sign-in page of a status that another server gave.
+    pub fn sign_in_page_of(&self, manager: &str, status: &Value) -> Option<String> {
+        if manager != "protonpass" {
+            return None;
+        }
+        codebot_catalog::password::allowed_sign_in_page(status.get("signInUrl").and_then(Value::as_str), proton::SIGN_IN_HOSTS)
+    }
 }
 
 async fn open_sign_in(connectors: Arc<Connectors>, payload: Value) -> Result<Value, ConnError> {
@@ -205,9 +234,24 @@ pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
     on(registry, connectors, "password-managers:cancel", cancel);
     on(registry, connectors, "password-managers:disconnect", disconnect);
     on(registry, connectors, "password-managers:open-sign-in", open_sign_in);
-    on_scoped(registry, connectors, "password-managers:host-list", |connectors, _| async move { Ok(connectors.password_managers().list()) });
-    on_scoped(registry, connectors, "password-managers:host-connect", connect);
-    on_scoped(registry, connectors, "password-managers:host-cancel", cancel);
-    on_scoped(registry, connectors, "password-managers:host-disconnect", disconnect);
-    on_scoped(registry, connectors, "password-managers:host-open-sign-in", open_sign_in);
+    on_routed(
+        registry,
+        connectors,
+        "password-managers:host-list",
+        |connectors, _| async move { Ok(connectors.password_managers().list()) },
+        |connectors, server, _| async move { remote::list(&connectors, &server).await },
+    );
+    on_routed(registry, connectors, "password-managers:host-connect", connect, |connectors, server, payload| async move {
+        let input = decode_connect_input(&payload)?;
+        remote::post_status(&connectors, &server, remote::CONNECT_ROUTE, input.to_value()).await
+    });
+    on_routed(registry, connectors, "password-managers:host-cancel", cancel, |connectors, server, payload| async move {
+        let manager = decode_manager(&payload)?;
+        remote::post_status(&connectors, &server, remote::CANCEL_ROUTE, serde_json::json!({ "manager": manager })).await
+    });
+    on_routed(registry, connectors, "password-managers:host-disconnect", disconnect, |connectors, server, payload| async move {
+        let manager = decode_manager(&payload)?;
+        remote::post_status(&connectors, &server, remote::DISCONNECT_ROUTE, serde_json::json!({ "manager": manager })).await
+    });
+    on_routed(registry, connectors, "password-managers:host-open-sign-in", open_sign_in, remote::open_sign_in);
 }
