@@ -351,6 +351,18 @@ impl AgentService for AgentHost {
         Ok(crate::mailbox::service::routine_run_turns(self, delivery_id).await?)
     }
 
+    /// `routineRecords.get(owner, routineId)`: `agentRoutines.getRecord` refuses an agent that the store does not have
+    /// (`Unknown agent: <id>`). The routine records themselves are not ported yet, so a known owner has none.
+    async fn get_routine_record(&self, owner: Value, _routine_id: &str) -> Result<Option<Value>, ServiceError> {
+        if owner.get("kind").and_then(Value::as_str) == Some("agent")
+            && let Some(id) = owner.get("id").and_then(Value::as_str)
+            && !self.store()?.has(id)
+        {
+            return Err(ServiceError::new(crate::texts::text_with("error.agent.unknown", &[("id", crate::texts::Param::Text(id))])));
+        }
+        Ok(None)
+    }
+
     // ---------- providers (AGENT-PROV, `crate::providers::service`) ----------
 
     async fn list_models(&self) -> Result<Vec<Value>, ServiceError> {

@@ -6,6 +6,14 @@ use codebot_catalog::skills::js_trim;
 use std::io::ErrorKind;
 use std::time::{Duration, Instant};
 
+/// undici's `badPorts` (the same list as `crates/mcp/src/fetch.rs`).
+const BAD_PORTS: [u16; 82] = [
+    1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,
+    111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
+    540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061,
+    6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+];
+
 /// A longer time-out could overflow the deadline clock; the app asks for seconds.
 const LONGEST_READ_MS: u64 = 24 * 60 * 60 * 1000;
 
@@ -15,6 +23,11 @@ pub struct HttpServerReader;
 
 impl ServerReader for HttpServerReader {
     fn read(&self, request: &ReadRequest) -> Result<Answer, ReadFailure> {
+        // The fetch standard's bad ports fail before they connect (`fetch failed`, cause `bad port`), which the reader
+        // takes for an unreachable server, not a refused one.
+        if request.url.port().is_some_and(|port| BAD_PORTS.contains(&port)) {
+            return Err(ReadFailure::Unreachable);
+        }
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .max_redirects(0)
             .http_status_as_error(false)
@@ -98,6 +111,13 @@ fn is_name_lookup_failure(error: &std::io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bad_port_is_unreachable_not_refused() {
+        let url = url::Url::parse("http://127.0.0.1:9/models").unwrap();
+        let request = ReadRequest { url: &url, credentials: None, timeout_ms: 1000, body_limit: 1024, accept: "application/json" };
+        assert_eq!(HttpServerReader.read(&request).unwrap_err(), ReadFailure::Unreachable);
+    }
 
     #[test]
     fn declared_lengths_read_like_number() {
