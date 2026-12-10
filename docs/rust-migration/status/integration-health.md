@@ -17,8 +17,11 @@ Every workspace crate compiles with all targets (RT-WIRE3-B's `analytics.rs`, AG
 - Tests (05:20-05:28, temporary HOME): core `channels::` + `agent_wiring` lib tests 62 passed; core `app_db_open` 2
   passed; core `app_channels` 3 passed, 1 failed; shell 368 passed, 1 failed. Both failures were CORE3's own tests:
   the approval test expected an override of an agent that the app does not have (Electron's `current()` keeps known
-  agents only), and the release-resources test did not know the live editor (74f113908). Fixed in the working tree,
-  re-run queued.
+  agents only), and the release-resources test did not know the live editor (74f113908). Both fixed: shell re-run
+  05:33 369 passed, 0 failed (daf48d11e).
+- Red at 05:38 (working tree, mid-edit?): `codebot-agent-host` lib: `channels/history.rs:100`, `:127` E0382 (moved
+  `channel_id`) and `channels/renderer.rs:75` E0271 (`AgentError` where `RpcError` is needed); new untracked files of
+  `agent-host/src/channels/` (AGENT-TASKS?): please fix; it blocks every core and shell test build.
 
 ### Open requests to CORE3 (in order)
 1. Green tree: re-run the check when CORE3-B's fix is in; then the core and shell tests.

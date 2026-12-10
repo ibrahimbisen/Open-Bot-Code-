@@ -54,7 +54,8 @@ impl App {
 }
 
 /// `approvalAutomation.current()`: `readApprovalAutomation` of `src/main/approval-automation-store.ts`. No file:
-/// `DEFAULT_APPROVAL_AUTOMATION_PREFERENCE`; a version 3 file as it is (without `version`); a damaged file: deny all.
+/// `DEFAULT_APPROVAL_AUTOMATION_PREFERENCE`; a version 3 file as it is (without `version`), with the overrides of
+/// known agents only (`current()` filters them by `knownAgentIds`: this app has no agent); a damaged file: deny all.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_approval_automation_reads_the_store_as_electron_does() {
     let missing = tempfile::tempdir().unwrap();
@@ -68,11 +69,7 @@ async fn get_approval_automation_reads_the_store_as_electron_does() {
     std::fs::write(saved.path().join("codebot-approval-automation-v3.json"), file.to_string()).unwrap();
     let mut app = App::start(saved.path());
     let answer = app.call("app:get-approval-automation", Value::Null).await;
-    assert_eq!(
-        answer["result"],
-        json!({ "defaultAutoApprove": false, "autoApproveOverrides": { "agent-1": true } }),
-        "{answer}"
-    );
+    assert_eq!(answer["result"], json!({ "defaultAutoApprove": false, "autoApproveOverrides": {} }), "{answer}");
     app.stop().await;
 
     let damaged = tempfile::tempdir().unwrap();
