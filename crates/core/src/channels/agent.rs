@@ -43,6 +43,7 @@ pub const GROUP: Group = Group {
         "agent:channels:read", // RT-WIRE3-B
         // analytics (RT-WIRE3-B)
         "agent:get-analytics", // RT-WIRE3-B
+        "agent:get-usage", // BOOT
         // "agent:session-settings:read", // RT-WIRE3-B
         // "agent:session-settings:set", // RT-WIRE3-B
         // "agent:session-settings:reset", // RT-WIRE3-B

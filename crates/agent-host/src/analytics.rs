@@ -17,7 +17,9 @@ use std::sync::Arc;
 
 pub const GET_ANALYTICS: &str = "agent:get-analytics";
 
-pub const METHODS: &[&str] = &[GET_ANALYTICS];
+pub const GET_USAGE: &str = "agent:get-usage";
+
+pub const METHODS: &[&str] = &[GET_ANALYTICS, GET_USAGE];
 
 /// `WORKFLOWS_USAGE_ID`: the usage of the workflows (no agent).
 pub const WORKFLOWS_USAGE_ID: &str = "codebot:workflows";
@@ -625,13 +627,27 @@ pub fn get_analytics(host: &AgentHost, input: &AnalyticsInput) -> AgentResult<Va
 }
 
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
-    let host = Arc::clone(host);
+    let analytics_host = Arc::clone(host);
     registry.register(GET_ANALYTICS, move |call| {
-        let host = Arc::clone(&host);
+        let host = Arc::clone(&analytics_host);
         async move {
             host.remember(&call);
             let input = parse_agent_analytics_input(&scoped_payload(&call.params)?)?;
             Ok(host.run(move |host| async move { get_analytics(&host, &input) }).await??)
+        }
+    });
+    // `agent:get-usage` (BOOT): `parseOptionalAgentId`, then `AgentService.getUsage(agentId)`.
+    let usage_host = Arc::clone(host);
+    registry.register(GET_USAGE, move |call| {
+        let host = Arc::clone(&usage_host);
+        async move {
+            host.remember(&call);
+            let payload = scoped_payload(&call.params)?;
+            let agent_id = match &payload {
+                Value::Null => None,
+                other => Some(crate::request::agent_id(other)?),
+            };
+            Ok(codebot_app_services::AgentService::get_usage(&*host, agent_id.as_deref()).await?)
         }
     });
 }
