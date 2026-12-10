@@ -19,6 +19,8 @@ use std::sync::Arc;
 /// One `runtime:boot.<method>` request.
 async fn request(host: &Arc<AgentHost>, method: &str, params: Value) -> AgentResult<Value> {
     start_engines(host).await?;
+    // The boot engine holds the agent engine, as a drain request does (see `drain::ask`).
+    let _engine = super::drain::agent_engine_busy(host);
     let reply = host
         .engine_call(&format!("runtime:boot.{method}"), params)
         .await

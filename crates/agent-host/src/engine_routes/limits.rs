@@ -567,10 +567,10 @@ pub(super) fn install(host: &Arc<AgentHost>) {
         };
         let agent_id = agent(request);
         let queued_runs = texts(request.arg(1));
-        Answer::Later(Box::pin(async move {
+        Answer::Later(Box::pin(drain::in_drain_answer(async move {
             start_requested_new_chat(&host, &agent_id, &queued_runs).await;
             Ok(Value::Null)
-        }))
+        })))
     });
     host.usage_limits().set_held(Arc::new(held));
     host.usage_limits().set_released(Arc::new(released));
@@ -599,19 +599,21 @@ async fn apply_agent_update(host: &Arc<AgentHost>, input: Map<String, Value>, ki
     Ok(true)
 }
 
-/// The end of `clearAgentContext` (AGENT-STORE).
+/// The end of `clearAgentContext`.
 enum ClearOutcome {
-    #[allow(dead_code, reason = "the seam never clears; AGENT-STORE's clearAgentContext gives it")]
     Cleared,
     /// `ContextResetBusyError`: the request stays.
     Busy,
 }
 
-/// `clearAgentContext(agentId, queuedRuns)` (AGENT-STORE). Until it is in, the chat stays and the request waits.
+/// `clearAgentContext(agentId, queuedRuns)` (AGENT-STORE's `lifecycle::context`). It ends the plan continuation
+/// through the drain queue: from inside a drain request that request is sent after it (see `drain::ask`).
 async fn clear_agent_context(host: &Arc<AgentHost>, agent_id: &str, queued_runs: &[String]) -> AgentResult<ClearOutcome> {
-    let _ = (agent_id, queued_runs);
-    seam(host, "AgentService.clearAgentContext");
-    Ok(ClearOutcome::Busy)
+    match Box::pin(crate::lifecycle::context::clear_agent_context(host, agent_id, queued_runs)).await {
+        Ok(()) => Ok(ClearOutcome::Cleared),
+        Err(error) if crate::lifecycle::context::is_context_reset_busy(&error) => Ok(ClearOutcome::Busy),
+        Err(error) => Err(error),
+    }
 }
 
 /// `channels.wake()` (AGENT-TASKS).

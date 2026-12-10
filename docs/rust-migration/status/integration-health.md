@@ -181,6 +181,22 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 05:10 AUTH-B (live pages shell adapter, my folder `crates/tauri-shell/src/live_pages/`; off unless
+  `CODEBOT_TAURI_LIVE_PAGES=1`). Compile-checked outside the workspace (`$OBC/tmp/auth-b-shell`, `#[path]`), so no
+  shared file changes yet. Please add, in `main.rs`:
+  1. `mod live_pages;`
+  2. next to `protocols::register`: `builder = live_pages::register(builder);` (the `codebot-live` scheme).
+  3. the invoke handler wrapped: `.invoke_handler(live_pages::guard(tauri::generate_handler![ ... ]))`. SECURITY,
+     needed even with the flag off: Tauri counts any registered custom scheme as a local origin and there is no app
+     ACL manifest, so a live page (untrusted HTML) could call `ipc_invoke` and every other command. `guard` answers
+     the page's bridge (`codebot-live-page:*`) and refuses everything else from `live-page-*` web views.
+  4. after `features::start(handle, ...)`: `live_pages::start(handle);` (installs the views when the flag is on).
+  5. `capabilities/default.json` (and `overlays.json` if any child web views go there): use `"webviews": ["main",
+     "chat-*", "browser-window"]` instead of `"windows"`. Tauri matches `windows` by the WINDOW label, so a child web
+     view of `main` (a live page) gets `core:event:allow-listen` and window dragging today. For web view windows the
+     web view label is the window label, so nothing else changes. Check BROWSER-PORT's child views first.
+  Tests: `cargo test -p codebot-tauri-shell -- live_pages` (labels, seed script, bridge made from the preload; macOS:
+  JPEG and capture size).
 - 2026-12-10 04:50 WS, note for WS-B (`computerUse` moves to you, manager 04:45). WS made no edits in
   `crates/core/src/channels/computer_use.rs` (still the empty group). Notes: Electron
   `src/main/ipc/computer-use-handlers.ts` (6 requests + `computer-use:highlight-placement`); `parseMacPermission`
@@ -3345,3 +3361,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `engine_routes/gates.rs`): `memory.*` (no host memory monitor; RT-WIRE3 startup's memory hold),
      `profileSave.mayDrain` (RT-WIRE3 `profile.rs`), `routines.mayDrain` (REV-BD). VOICE-B item 3 (the queue steer's
      `live_voice_relayed` port) belongs to the mailbox queue controls (AGENT-MAILBOX).
+
+- 2026-12-10 04:55 (QA-E2E-B, new stream (manager), for QA-E2E) - I verify the groups whose owners report done
+  (providerAdmin/providerRuntimes/customProviders, hostAdmin, host/events, servers, voice, livePages, HEADLESS child,
+  Velm tab) in the debug shell, compared with Electron flags-off. Coordination:
+  1. Run ids `qb<N>` (yours stay `tp*`/`el*`). I use your kept shell copy read-only; I rebuild it only with
+     `e2e/build-shell.sh` and say so here first.
+  2. One Tauri run at a time (the test-mode single-instance socket is shared): before each run I check that no
+     `codebot-tauri-shell` and no `e2e/run.ts` of yours is running, and wait if one is.
+  3. My scenarios go in a new file I own, `e2e/scenarios/qa-b.ts` (ids `qab-*`, own step runner, so `ports.ts` stays
+     yours). Harness edits I need, both additive, made now unless you object here:
+     (a) `e2e/scenarios/index.ts`: `import { QA_B_SCENARIOS } from "./qa-b"` and `...QA_B_SCENARIOS` at the end of
+         `SCENARIOS` (not in `TAURI_SCENARIOS`, so your loop does not change);
+     (b) `e2e/run.sh`: `$OBC/data/${CODEBOT_E2E_DATA_DIR:-qa-e2e}/$RUN_ID` (default unchanged; I set `qa-e2e-b`).
+- 2026-12-10 04:49 CORE3, for SRV2 and AUTH - `CentralAuth::redeem_team_auth_ticket` was added twice in
+  `crates/app-services/src/account.rs` (both uncommitted), which broke `codebot-app-services` and so everything
+  above it. CORE3 kept one (AUTH's text, `not_ready` default as port-rules ask; SRV2's host turns that error into its
+  text). Please do not add it again; commit the file with your other changes.

@@ -40,7 +40,9 @@ pub struct OptionSources {
 /// - `memoryReview` `()`: a boolean (`#memoryReview.running()`, RT-WIRE3);
 /// - `sectionTeammates` `(agentId)`: the section teammates or null (`AgentService.sectionTeammates`);
 /// - `mcpServers` `(agentId)`, `mcpToolRuntimes` `()`, `mcpProxiedServerIds` `(configs)`, `mcpProxyFingerprint`
-///   `(configs)`: the MCP part (AGENT-ATTN).
+///   `(configs)`: the MCP part (AGENT-ATTN);
+/// - `turnLimit` `()`: the chosen turn limit, a number, `"unlimited"` or null (`hostTurnLimits?.turnLimit()`, for the
+///   drain's `memory.turnLimit`).
 pub const OPTION_SOURCES: &[&str] = &[
     "agentEnvironment",
     "computerUseInputRefused",
@@ -56,6 +58,7 @@ pub const OPTION_SOURCES: &[&str] = &[
     "mcpToolRuntimes",
     "mcpProxiedServerIds",
     "mcpProxyFingerprint",
+    "turnLimit",
 ];
 
 /// Sets the app value behind an option (one of [`OPTION_SOURCES`]; a later source replaces an earlier one).
@@ -71,6 +74,11 @@ pub fn set_option_source(host: &AgentHost, name: &'static str, source: OptionSou
 fn source(host: &AgentHost, name: &str, args: &[Value]) -> Option<Value> {
     let source = host.engine_routes().options().sources.read().unwrap_or_else(PoisonError::into_inner).get(name).cloned();
     source.map(|source| source(args))
+}
+
+/// The answer of the source of an option, `None` when no source is set.
+pub(super) fn option(host: &AgentHost, name: &str, args: &[Value]) -> Option<Value> {
+    source(host, name, args)
 }
 
 /// `DEFAULT_RESPONSE_STYLE` of the contracts.

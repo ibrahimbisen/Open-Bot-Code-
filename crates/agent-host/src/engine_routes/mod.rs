@@ -16,6 +16,7 @@
 pub mod boot;
 pub mod drain;
 pub mod fs;
+pub mod gates;
 pub mod limits;
 pub mod thread_calls;
 pub mod thread_ports;
@@ -98,6 +99,8 @@ pub fn install(host: &Arc<AgentHost>) {
     crate::usage_limits::register_ports(host, "drain");
     // The answers of these routes.
     fs::register_ports(host, "threads");
+    // RT-WIRE3's `client.*` answers: the thread lifecycle names the client in the first argument.
+    crate::client_ports::register_ports(host, "threads");
     workspace::register_ports(host);
     thread_ports::register_ports(host);
     thread_calls::install(host);
@@ -105,6 +108,7 @@ pub fn install(host: &Arc<AgentHost>) {
     boot::register_hooks(host);
     limits::install(host);
     drain::install(host);
+    gates::register_ports(host);
 }
 
 /// `process.platform`.
@@ -206,7 +210,38 @@ mod tests {
 
     /// The ports with no answer yet, by owner (the gap table of `agent-host.md`). A port that gets an answer leaves the
     /// list; a new port with no answer fails the test.
-    const KNOWN_GAPS: &[&str] = &[];
+    const KNOWN_GAPS: &[&str] = &[
+        // AGENT-TASKS: the channel and messaging deliveries (asked only for those deliveries).
+        "drain channels.accepted",
+        "drain channels.deliveryFailed",
+        "drain channels.deliveryUncertain",
+        "drain channels.delta",
+        "drain channels.prepare",
+        "drain channels.resumesAfterSubtasks",
+        "drain channels.sendsDelta",
+        "drain messaging.accepted",
+        "drain messaging.deliveryFailed",
+        "drain messaging.deliverySettled",
+        "drain messaging.delta",
+        "drain messaging.prepare",
+        "drain messaging.sendsDelta",
+        // REV-BD: the routine runs (asked only for routine deliveries).
+        "drain routines.continuesWait",
+        "drain routines.linkedRunForDelivery",
+        "drain routines.runForDelivery",
+        "drain routines.skippedBefore",
+        "drain routines.timezoneForDelivery",
+        "drain routines.wokenWaits",
+        "drain routines.workflowRunSource",
+        "boot hooks.retriesAfterRestart",
+        // RT-WIRE3: client members and the handoff steps.
+        "boot client.readHistory",
+        "threads client.sessionMcpServerName",
+        "threads handoffToolSteps.readCapturedSteps",
+        // AGENT-ATTN: MCP.
+        "threads mcpShapes.usableMcpServers",
+        "threads toolRuntimes.catalogCommand",
+    ];
 
     fn host() -> Arc<AgentHost> {
         let folder = std::env::temp_dir().join(format!("codebot-engine-routes-{}", uuid::Uuid::new_v4()));
