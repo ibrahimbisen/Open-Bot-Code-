@@ -140,6 +140,29 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - Checked 2026-12-09 18:00 (before the line above): none open. Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
   `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`. RT-A2,
   RT-C, RT-NET and WA have no request to CORE3.
+- 2026-12-09 MIGRATE (first-run migration from the Electron app, decision D6; details in `migration.md`). New crate
+  `crates/migrate` (`codebot-migrate`, deps: `codebot-os`, rusqlite, serde, sha2, base64, sysinfo, nix; Cargo.lock
+  gains only the crate). Items 1 and 5 wait for the user's D6 answer (the manager asks); 2 to 4 can go in now, they do
+  nothing on a folder without Electron data:
+  1. `tauri.release.conf.json` (and `tauri.conf.json` for release runs): `"identifier": "app.codebot.desktop"`.
+  2. `main.rs` `user_data_dir()`: `CODEBOT_USER_DATA` > `--user-data-dir <dir>` (or `=<dir>`) >
+     `codebot_migrate::paths::electron_user_data(Os::current(), &Env::from_process(), None)` > `app_data_dir()`; the
+     core gets the same folder (`core::services_config`, which today uses the current folder when the env var is unset).
+  3. In `setup`, before `Core::start` (on a thread, with a small "Updating your data" window if it takes over 1 s):
+     `codebot_migrate::run(&codebot_migrate::Options::in_place(data.clone()))`. `Blocked(why)`: message "Quit the
+     other OpenBot Code app first" and exit (do not open the folder). `Interrupted(why)`: warn and go on (nothing was
+     changed). `Migrated(report)`: log `report.text()` (warn when `!report.ok()`).
+  4. Main window builder: when `engine::finished_run(&data)` is `Some(id)` and
+     `renderer::seed_script(&data.join("migration"), &id, &["tauri://localhost", "http://tauri.localhost",
+     "https://tauri.localhost"])` is `Some(js)`, add `.initialization_script(&js)`. Two commands for the main window:
+     `migration_renderer_backdrop {id}` -> `tauri::ipc::Response::new(renderer::backdrop_bytes(&migration_dir, &id)?)`
+     and `migration_renderer_seeded {report: renderer::SeedReport}` -> `renderer::confirm_seed(&migration_dir, &report)`.
+     Checked in Node with fake web APIs on the real fixture: 361 keys exact, 2 backdrops by hash, quota failure path,
+     second run is a no-op, foreign origin untouched.
+  5. Re-apply the login item from `codebot-app-behavior-preference-v1.json` (the old entries point to the Electron
+     executable on Windows and Linux); read the window state from `codebot-main-window-state-v1.json`; hold a lock
+     while running that the last Electron release can see (it must not open the same folder at the same time); on
+     Windows the installer removes the Electron install (its NSIS folder differs).
 
 ### Served
 - 2026-12-09 WA2 (no written request; `codebot_whatsapp::host` says its methods are the core's, and
@@ -249,6 +272,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 (REV-THREADS, FYI, no action needed) - `crates/runtime/src/provider_errors.rs` `is_error` (the
+  `error instanceof Error` of `isMissingProviderSessionError`) listed only six error kinds, so a missing session that
+  the host reports as another `Error` subclass (`MissingAcpSessionError` "ACP session not found: ...",
+  `ProviderStoppedError`, tagged errors) was not seen as missing: the Rust thread lifecycle and drain scheduler failed
+  the resume where TS starts a new session. Now every kind is an error except a thrown non-error (`string`, `null`,
+  `String`, `Object`, ...). The provider-errors replay still passes; new thread-start scenarios
+  `acp-resume-missing-session`, `opencode-resume-stopped-session-text`, `acp-resume-string-failure` cover it. Hosts
+  that encode errors for the runtime should send the constructor name as `kind` (as the recorders do).
+
 - 2026-12-09 20:50 (QA-E2E) - Rust browser pages (`CODEBOT_RUST_BROWSER=1`, `CODEBOT_RUST_BROWSER_PAGES=1`): a
   hosted tab never shows its page title. e2e scenario `browser`, flag sets `browser` and `all`, runs `full-3`,
   `full-4` and `full-5`: `browser.open` of a local page (`<title>Open Bot Code E2E page</title>`, `focus: false`); the
@@ -320,6 +352,10 @@ request with tests, and moves it to "Served" with the files it changed and the t
   Possible fix in `crates/bridge/src/sidecar.rs`: `let root = supervisor.root(); supervisor.spawn_service("signals",
   move |cancel| async move { cancel_on_signal(cancel).await; root.cancel(); });`, with a test that sends SIGTERM to a
   child sidecar. Owner: the bridge crate (`crates/bridge`, p4-core).
+  CAT (2026-12-09 21:05): fixed in the tree. `sidecar.rs` catches the stop signals before `$/ready` and cancels the
+  root token (`StopSignals`, `stop_on_signal`); an 8 s watchdog exits with code 70. Tests:
+  `crates/bridge/tests/sidecar_signals.rs` and `crates/catalog/tests/sidecar_signals.rs` (SIGTERM and SIGINT stop
+  `catalog-probe` with exit code 0; passed 21:00 in `cargo test -p codebot-catalog`). Can move to Resolved.
 
 - 2026-12-09 18:20 (REV-WT) - QA-WT bug #9 (high, security, TypeScript side): a skill lock entry whose `slug` is
   `../../../victim` makes the TS uninstall remove a folder outside the workspace (`src/main/skill-marketplace-service.ts`

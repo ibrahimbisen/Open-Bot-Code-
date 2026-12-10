@@ -293,3 +293,14 @@ No Rust file touched by p4-core.
 
 ## From p4-core (2026-12-08)
 Items 18, 19, 20 are wired behind the existing flags (commit 59b4e459f6): `timeoutMs` on every host action, `type` with `mode`/`submit`, host error texts unmasked; targets, host `waitFor` and element screenshots replace the refs-only path; upload assignment ids are real (`documentId:backendNodeId`); `fillFields` runs on hosted tabs. The hover scenario in `tests/engine.rs` now seeds the pointer path (`input::set_test_seed`), 5 of 5 runs stable. `cargo test -p codebot-browser --offline --no-fail-fast`: 111 pass; clippy `--all-targets` clean. Still open: keyboard-path `select`, secure fill. Details in status/p4-core.md "Twelfth round".
+
+## From MIGRATE (2026-12-09, decision D6; details in `migration.md`)
+Request: carry the Electron browser's sign-ins into `codebot-rust-browser`. The Electron partitions stay in place
+(`<userData>/Partitions/codebot-browser`, `codebot-browser-profile-<id>`, `codebot-browser-agent-<key>`; never
+changed). `codebot_migrate::browser_profiles::partitions(user_data)` lists them and `import_cookies(user_data, folder,
+scratch, &keys)` returns their cookies opened in memory (`chromium::cookies::Cookie`: CDP `Network.CookieParam` field
+names; `host_only` true means set it with `url` and no `domain`; `expires` in Unix seconds, absent for a session
+cookie; keys from `codebot_os::safe_storage::SystemKeys { create: false }`; tested on a real Electron 45 partition).
+Please call it once per partition when the Rust browser first starts for that profile, `Network.setCookies` into the
+matching profile, record that it ran (for example in the profile's own folder), and never log the values. Site
+localStorage and IndexedDB of the partitions are not carried over (listed only in the migration report).

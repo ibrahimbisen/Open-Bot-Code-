@@ -4,10 +4,11 @@ Crate `crates/catalog` (lib `codebot_catalog`, bin `catalog-probe`) and adapter 
 (flag `CODEBOT_RUST_CATALOG`, off by default). When the flag is off, only the TypeScript code runs. When it is on, the
 switched TypeScript callers ask Rust first and use their own code when Rust cannot answer.
 
-State (2026-12-09 18:55): the crate compiles and clippy is clean for it. `cargo test -p codebot-catalog`: behavior 17,
-conformance 2 (256 fixtures), ports 11. Vitest: `catalog.test.ts` 3, `catalog-client.test.ts` 22; of the 6 other bridge
-test files that load the switched modules, 5 pass and 1 is skipped. `tsc -p tsconfig.rust-bridge.json`: no error in the
-catalog files or the switched callers. Every switched caller returns the recorded TypeScript results through Rust with
+State (2026-12-09 21:00): the crate compiles and clippy is clean for it (`--all-targets`). `cargo test -p
+codebot-catalog`: behavior 17, conformance 2 (256 fixtures), ports 11, sidecar_signals 2 (added by the bridge stream).
+Checked at 18:55 (no TS change since): Vitest: `catalog.test.ts` 3, `catalog-client.test.ts` 22; of the 6 other bridge test files that
+load the switched modules, 5 pass and 1 is skipped; `tsc -p tsconfig.rust-bridge.json`: no error in the catalog files
+or the switched callers. Every switched caller returns the recorded TypeScript results through Rust with
 zero fallbacks (the flag-on replay in `catalog.test.ts`).
 
 ## Methods
@@ -134,15 +135,17 @@ zero fallbacks (the flag-on replay in `catalog.test.ts`).
   in `resources/plugin-catalog/catalog.json` and `apps/auth-api/src/lib/plugin-catalog.generated.ts`. Now `--check`
   passes, and `behavior.rs` `plugin_catalog_validates_and_loads` expects zero problems, so a hand edit without the
   generator fails `cargo test -p codebot-catalog`. CI does not run `--check` (`plans/015`).
-- Bridge signal bug (reported in `integration-health.md`, Open problems): `sidecar::run` ignores SIGTERM and Ctrl+C.
-  `catalog-sync.ts` closes the stdin of its helper before it kills it, so the helper always stops.
+- Bridge signal bug (reported 17:50 in `integration-health.md`): `sidecar::run` ignored SIGTERM and Ctrl+C. Fixed by
+  the bridge stream (`crates/bridge/src/sidecar.rs`: a stop signal cancels the root token; an 8 s watchdog exits with
+  code 70). `crates/catalog/tests/sidecar_signals.rs` (SIGTERM and SIGINT stop `catalog-probe` with exit code 0)
+  passes. `catalog-sync.ts` still closes the stdin of its helper before it kills it.
 - e2e run `full-3` (QA-E2E harness, code before the fix above): in profile `catalog` the sync helper worker did not
   start (it inherited `--inspect-brk`), so three sync calls waited 60 s each and the `skills` scenario took 180 s.
   Reproduced and fixed (see "Flag routing"); checked with Electron 45.3 under `--inspect-brk` with an attached
-  session and Playwright over CDP. The same problem very probably delayed profile `db-areas` (`db-sync.ts`, DB
-  stream; reported in `integration-health.md`). The `catalog` profile must run again. In that run the app quit after
-  the crash took 9.6 s (other profiles up to 3.2 s); the cause is not known (a hung worker does not slow the quit in
-  the reproduction).
+  session and Playwright over CDP. The DB stream fixed the same problem in `db-sync.ts`. Runs `full-4` and `full-5`
+  (QA-E2E, `integration-health.md` 20:55): `catalog` and `catalog-inspect` (the worker keeps `--inspect-brk`, to test
+  this fix) are `safe`, and the `skills` scenario takes 35 to 190 ms. The 9.6 s quit after the crash in `full-3` was
+  not checked again by CAT.
 
 ## Not ported (other owners or open decisions)
 - Password manager state (connect flows, login index cache, extra-password pipe, encrypted record store), `op` JSON

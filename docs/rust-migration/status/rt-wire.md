@@ -180,6 +180,25 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
     `conversation.$putSnapshot` wrote the copy back. So the user message lost its turn and delivery state. The app
     now answers these two ports with the changed snapshot.
 
+### Snapshot writes keep the app's own changes (RT-WIRE3)
+- The engine works on JSON copies of the live conversation snapshot. While it waits for a port answer, the app can
+  change the live object itself: for example `mailboxSync.emitQueue` (a port of the turn start and end) syncs the
+  mailbox messages into it, and a user message can arrive. Before, each snapshot that the engine sent
+  (`conversation.$putSnapshot` or a snapshot argument) replaced the whole live object, so these changes were lost
+  until the next sync, and an emit in between wrote the loss to the database (a removed message is deleted from
+  `projection_thread_messages`).
+- Now `HostPortServer` keeps, for each conversation (agent and thread), the last snapshot that the engine saw (the
+  snapshot answers it got and the copies it sent). A copy from the engine changes only what the engine changed
+  against that base (`mergeSnapshot` in `rust-host-ports.ts`): top-level keys, and messages by id and then by key. A
+  message that the app added stays after its neighbour; a message that the engine removed goes; when both changed the
+  same key, the engine's value wins. Without a base (the first write), the copy replaces the live object, as before.
+- A deferred `conversation.emitConversation` (sent after the engine operation ended) emits the live snapshot. Its own
+  copy is from the time it was queued, so writing it would undo the engine's later writes and the app's changes. The
+  default `detail` (`activeTurnId`, `messageCount`) still comes from the queued copy, as in the TypeScript.
+- QA-E2E runs `full-3` and `full-4` had 1 user message in the `turn` scenario of `runtime-turns` and `runtime-data`;
+  `full-5` had 2, with the same `codebot-core` binary and nearly the same TypeScript. So the loss depended on timing,
+  which fits these lost writes. This stream did not find the exact interleaving.
+
 ### App side (TypeScript)
 - `src/main/rust-bridge/runtime.ts`: the parts (`RUNTIME_PARTS`, `uses(part)`), the host-call server, the typed
   `turns`, `boot`, `threads`, `drain` and `data` wrappers, `onTurnsChanged` and `onDrainChanged`.

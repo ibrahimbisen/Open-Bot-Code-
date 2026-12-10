@@ -29,6 +29,7 @@ All code is in `crates/runtime`. Every module is a state machine over `serde_jso
 - New recorder `tools/record-thread-start.ts`. It runs the REAL class with logging fakes. Fixture `tests/fixtures/thread-start.json`: **112 scenarios, 284 operations, 8169 calls, 42 errors (6 defects)**. Providers: Codex, Claude, Grok, OpenCode, Antigravity, ACP, Pi, Hermes. MCP sets: none, stdio, HTTP, own Codex servers, name conflicts, dropped servers, Computer Use. Instruction files: AGENTS.md, CLAUDE.md, files hidden from the CLI. Resume: same and other client, archived Codex session, missing session, changed turn context, changed rules, changed tools. Also config read and write errors, CLI time-outs, bad responses, failed preparation and cleanup, defects of the synchronous dependencies.
 - Replay `tests/thread_start.rs`. It sends each operation through the port contract (`ThreadLifecycle::call`) and compares every dependency call (name, arguments, order), the result and the error (failure or defect).
 - The rotation and handoff scenarios of the old `tools/record-thread-lifecycle.ts` are in the new recorder now. The old recorder, `tests/fixtures/thread-lifecycle.json` and its replay function are removed. `tests/thread_lifecycle.rs` keeps the handoff-history replay.
+- Test runs (2026-12-09): `cargo test -p codebot-runtime --offline` at 18:40: all 71 test targets pass (the doc-tests stopped on a `Cargo.toml` edit of RT-NET2 during the run). `--features rpc` at 20:25: all targets and the doc-tests pass, except `tests/date_parse.rs` (QA-RT date bugs, not this stream). The replay passed on its first run; there are no compiler warnings in these files.
 
 ### The `threads.*` port contract (for RT-WIRE2)
 With this contract, the host does not need the TS `ThreadLifecycle` for the `threads.*` ports.
@@ -65,6 +66,10 @@ With this contract, the host does not need the TS `ThreadLifecycle` for the `thr
   `qa_drain_scheduler.rs`, `qa_host_wire.rs` and `qa_local_time.rs` are plain tests. Re-record:
   `PATH=$HOME/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PATH node crates/runtime/tools/record-date-parse.mjs`
   (Node 24, not bun).
+- Test run 2026-12-09 20:45: `cargo test --features codebot-runtime/rpc` of runtime, bridge, line-json, workflows,
+  team, claude, providers, workspace, os and remote: all pass, `tests/date_parse.rs` included (at 20:25 it found a NUL
+  and a SystemV difference in `codebot-workflows`, both fixed, see `qa-runtime.md`). Clippy: no warning in the REV-RT
+  code (the `drain_scheduler` warnings are older lines).
 
 ## Done
 

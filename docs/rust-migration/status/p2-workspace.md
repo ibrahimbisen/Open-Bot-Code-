@@ -68,6 +68,12 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   src/main/rust-bridge/workspace.test.ts src/main/local-servers` (4 files, 19 tests).
   `workspace-children.test.ts` includes a run of `LocalServers` against the real `codebot-core` binary (skipped when it
   is not built, and on Windows).
+- Real app (2026-12-09 21:15): `./e2e/run.sh --profiles workspace --only team --run-id ws-local-servers-1` (Electron
+  dev build, profile `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WORKSPACE=1`): verdict safe, `team` (create a local server,
+  wait until online, team API requests, delete) matches the flags-off run, quit leaves no processes. A process
+  logger during the run showed the server's main process as a child of Electron with the flags off and as a child of
+  `codebot-core` in the `workspace` session, so the process really ran under the core. The e2e stream's full run
+  `full-4` (19:06 build) was also safe for `workspace` and for `team` under `all` (`explorer,localServers`).
 - Re-record: `bun tests/conformance/record-workspace.ts`, `bun crates/workspace/tools/record-channel-folders.ts`.
 - Typecheck: `bun scripts/type-checker.ts --noEmit -p tsconfig.node.json` has no errors in these files (the errors
   it shows today are in messaging and other streams' qa tests).

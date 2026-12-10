@@ -23,7 +23,9 @@ All heavy work runs inside one `~/Developer/heavy-lock.sh` call (`e2e/harness/ba
 called directly there, since the lock is already held; one `cargo build` per crate, so a crate that does not compile
 at that moment keeps its last built binary and the others are still rebuilt; `manifest.json` records each crate's
 result and each binary's build time), the electron-vite build of main and preload, and one session per flag set. One call means one wait in the lock queue; `--batch N` splits the sessions into calls of N flag sets so
-other workers get the lock in between. A session stops itself after 20 minutes and still writes its result.
+other workers get the lock in between. A session stops itself after 20 minutes and still writes its result. Each flag
+set runs in its own process that loads `e2e/` when it starts, so an edit of `e2e/` during a run changes the later
+flag sets only (do not edit it while a run is going).
 Output: `.codebot-build/e2e/runs/<run id>/` with `summary.md`, `summary.json`, `manifest.json` (Electron, binary
 hashes and build times, git head, dirty file count) and per flag set `profiles/<name>/result.json`,
 `app-A.log` / `app-B.log` / `app-C.log` (first launch, restart, after the crash) and `codex.jsonl` (fake Codex log).
@@ -85,7 +87,7 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
 | explorer | launch A | agent folder: `explorer.roots`, `create` a file, `list`, `read` (the group that `CODEBOT_RUST_GROUPS=explorer` sends to Rust) |
 | skills | launch A | a skill folder in the agent folder: `skills.localCreate` (archive check: `catalog:skills.inspectArchive` with `CATALOG`), `localList`, `localGet`; `customAgents.list` (both stores run in Rust with `SERVICES`) |
 | turn | launch A | one chat turn end to end through the fake provider, reply completed, turn cleared, number of user messages in the conversation (evidence: every message with author, turn and status) |
-| tools | launch A | in one turn: memory `remember` (committed after the turn), shared data create/insert/query, `codebot_browser.open` of the local mock page; then `listMemories` and `listTables` |
+| tools | launch A | in one turn: memory `remember` (committed after the turn, and the conversation gets the "Memory: 1 saved, 0 updated, 0 forgotten." notice), shared data create/insert/query, `codebot_browser.open` of the local mock page; then `listMemories` and `listTables` |
 | routines | launch A | `createRoutine` + `testRoutine`, the run ends `succeeded` (its reply goes to the routine's own thread, not the chat) |
 | workflows | launch A | workflow prompt -> agent step, `startRun`, the run and the agent step end `done` |
 | browser | launch A | browser panel `browser.open` of the local page, tab title, close |
@@ -96,7 +98,7 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
 | crash-orphans | kill B | SIGKILL of the main process during a streaming turn: no Rust sidecar keeps running |
 | crash | launch C | after the crash the killed turn is settled (not stuck) and a new turn works |
 | shutdown-after-crash | quit C | graceful quit after recovery |
-| rust-live | whole session | the Rust sidecars the flag set needs really ran (flags off: none ran), and the app logs (A, B, C, up to the quit) show no Rust fallback or failed Rust call: the warnings that name Rust and TypeScript (catalog, Team host, database helper, messaging loop, local model server, project rule, workflow plan, turn engine, runtime gone), failed turn-loop port calls, helper time-outs |
+| rust-live | whole session | the Rust sidecars the flag set needs really ran (flags off: none ran); a runtime part that runs inside `codebot-core` logged that it is on (`turns`: "The Rust turn engine runs new turns.", `tools`: "The Rust tool router answers CodeBot tools."); and the app logs (A, B, C, up to the quit) show no Rust fallback or failed Rust call: the warnings that name Rust and TypeScript (catalog, Team host, database helper, messaging loop, local model server, project rule, workflow plan, turn engine, runtime gone), failed turn-loop port calls, helper time-outs |
 
 ## Flag sets
 
@@ -114,7 +116,8 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | claude | `CLAUDE` | p3-claude (S2b) | none (only Claude agents use it) |
 | runtime | `CORE`, `RUNTIME=1` | RT (p4-runtime) | codebot-core |
 | runtime-turns | `CORE`, `RUNTIME=1,turns` | RT-WIRE | codebot-core |
-| runtime-data | `CORE`, `RUNTIME=1,turns,channels,data` | RT-WIRE | codebot-core |
+| runtime-data | `CORE`, `RUNTIME=1,turns,channels,data,tools` | RT-WIRE | codebot-core |
+| runtime-tools | `CORE`, `RUNTIME=1,tools` (CodeBot tool router in Rust, turns on TypeScript) | RT-WIRE | codebot-core |
 | workflows | `CORE`, `WORKFLOWS` | WF (p4-workflows) | codebot-core |
 | browser | `BROWSER`, `BROWSER_PAGES` | p4-core (S3 browser) | codebot-browser-host |
 | messaging | `CORE`, `MESSAGING` | MSG2 | codebot-core |
@@ -124,7 +127,7 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | catalog-inspect | `CATALOG`; worker threads keep `--inspect-brk` | CAT (p2-catalog) | catalog-probe |
 | workspace | `CORE`, `WORKSPACE` | WS (p2-workspace) | codebot-core |
 | whatsapp | `CORE`, `WHATSAPP` | WA (whatsapp) | codebot-core |
-| all | every switch above, `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
+| all | every switch above (`RUNTIME=1,turns,channels,data,tools`), `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
 | remote (not in the default run) | `REMOTE` | p4-remote (S10) | decision: stays off |
 
 `CODEBOT_RUST_MAIN_DB` and `CODEBOT_RUST_OS` have no reader in the app today (checked 2026-12-09), so they are not
