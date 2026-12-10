@@ -28,7 +28,40 @@ function renderView(value: VelmSessionView) {
 
 afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+  Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+  Reflect.deleteProperty(document, "fullscreenEnabled");
+  Reflect.deleteProperty(document, "fullscreenElement");
+  Reflect.deleteProperty(document, "exitFullscreen");
 });
+
+function fakeFullScreen(options: { refuse?: boolean } = {}) {
+  let current: Element | null = null;
+  const requested: string[] = [];
+  const exits: string[] = [];
+  const change = (next: Element | null) => {
+    current = next;
+    document.dispatchEvent(new Event("fullscreenchange"));
+  };
+  Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+  Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => current });
+  Object.defineProperty(document, "exitFullscreen", {
+    configurable: true,
+    value: async () => {
+      exits.push(current instanceof HTMLElement ? current.className : "none");
+      change(null);
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
+    configurable: true,
+    value(this: HTMLElement) {
+      requested.push(this.className);
+      if (options.refuse) return Promise.reject(new TypeError("Permissions check failed"));
+      change(this);
+      return Promise.resolve();
+    },
+  });
+  return { requested, exits, leave: () => change(null) };
+}
 
 function recordPopovers(): string[] {
   const calls: string[] = [];
@@ -104,6 +137,99 @@ describe("the Velm page states", () => {
     await vi.waitFor(() => expect(page).not.toHaveAttribute("data-presenting"));
     expect(screen.getByTitle("Velm boards")).toBeVisible();
     expect(calls).toEqual(["velm-surface manual"]);
+  });
+
+  it("puts the window in full screen while Velm presents, and ends the presentation when the window leaves it", async () => {
+    const popovers = recordPopovers();
+    const screenState = fakeFullScreen();
+    const [presenting, setPresenting] = createSignal(false);
+    const onEndPresentation = vi.fn();
+    render(() => (
+      <VelmPageView
+        view={view({ live: true, presenting: presenting() })}
+        frame="window"
+        onBack={vi.fn()}
+        onRetry={vi.fn()}
+        onReload={vi.fn()}
+        onFrame={vi.fn()}
+        onFrameLoad={vi.fn()}
+        onEndPresentation={onEndPresentation}
+      />
+    ));
+    const board = screen.getByTitle("Velm boards");
+
+    setPresenting(true);
+    await vi.waitFor(() => expect(screenState.requested).toEqual(["velm-surface"]));
+    await vi.waitFor(() => expect(board).toHaveFocus());
+    expect(popovers).toEqual([]);
+
+    screenState.leave();
+    expect(onEndPresentation).toHaveBeenCalledTimes(1);
+    setPresenting(false);
+    await vi.waitFor(() => expect(screen.getByRole("region", { name: "Velm" })).not.toHaveAttribute("data-presenting"));
+    expect(screenState.exits).toEqual([]);
+
+    setPresenting(true);
+    await vi.waitFor(() => expect(screenState.requested).toEqual(["velm-surface", "velm-surface"]));
+    await vi.waitFor(() => expect(document.fullscreenElement).not.toBeNull());
+    setPresenting(false);
+    await vi.waitFor(() => expect(screenState.exits).toEqual(["velm-surface"]));
+    expect(onEndPresentation).toHaveBeenCalledTimes(1);
+    expect(popovers).toEqual([]);
+  });
+
+  it("fills the window instead when full screen is refused", async () => {
+    const popovers = recordPopovers();
+    const screenState = fakeFullScreen({ refuse: true });
+    const [presenting, setPresenting] = createSignal(false);
+    const handlers = { onBack: vi.fn(), onRetry: vi.fn(), onReload: vi.fn(), onFrame: vi.fn(), onFrameLoad: vi.fn() };
+    render(() => <VelmPageView view={view({ live: true, presenting: presenting() })} frame="window" {...handlers} />);
+
+    setPresenting(true);
+    await vi.waitFor(() => expect(popovers).toEqual(["velm-surface manual"]));
+    expect(screenState.requested).toEqual(["velm-surface"]);
+    expect(screen.getByTitle("Velm boards")).toHaveFocus();
+    setPresenting(false);
+    await vi.waitFor(() => expect(screen.getByRole("region", { name: "Velm" })).not.toHaveAttribute("data-presenting"));
+    expect(screen.getByTitle("Velm boards")).toBeVisible();
+  });
+
+  it("offers Velm's commands in the header once the board view is live", async () => {
+    const onCommand = vi.fn();
+    const onOpenSettings = vi.fn();
+    const [live, setLive] = createSignal(false);
+    const handlers = { onBack: vi.fn(), onRetry: vi.fn(), onReload: vi.fn(), onFrame: vi.fn(), onFrameLoad: vi.fn() };
+    render(() => (
+      <VelmPageView
+        view={view({ live: live() })}
+        frame="window"
+        {...handlers}
+        onCommand={onCommand}
+        onOpenSettings={onOpenSettings}
+      />
+    ));
+    expect(screen.queryByRole("button", { name: "Velm commands" })).toBeNull();
+    setLive(true);
+
+    const menu = await screen.findByRole("button", { name: "Velm commands" });
+    fireEvent.keyDown(menu, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Commands",
+      "Presentation mode",
+      "Keyboard shortcuts",
+      "Documentation",
+      "About Velm",
+      "Velm settings",
+    ]);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Keyboard shortcuts" }), { key: "Enter" });
+    await vi.waitFor(() => expect(onCommand).toHaveBeenCalledWith("KeyboardShortcuts"));
+    expect(screen.getByTitle("Velm boards")).toHaveFocus();
+
+    fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Velm settings" }), { key: "Enter" });
+    await vi.waitFor(() => expect(onOpenSettings).toHaveBeenCalledTimes(1));
+    expect(onCommand).toHaveBeenCalledTimes(1);
   });
 
   it("shows the reload as busy while the page pushes its edits", () => {

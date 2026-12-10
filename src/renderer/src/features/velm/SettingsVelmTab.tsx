@@ -1,7 +1,7 @@
 import { Button, ItemGroup, SettingsSection, Spinner, SwitchField } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { For, Match, onSettled, Show, Switch } from "solid-js";
+import { For, onSettled, Show } from "solid-js";
 import type { VelmSettingRow, VelmSettings } from "./velm-embed-protocol";
 import {
   changeVelmSetting,
@@ -12,6 +12,7 @@ import {
   velmSettingsPhase,
   velmSettingValue,
 } from "./velm-settings";
+import "./velm.css";
 
 interface VelmSettingsGroup {
   readonly title: string;
@@ -42,16 +43,17 @@ export function SettingsVelmTab(props: { onOpenVelm: (source: HTMLElement) => vo
     <Show
       when={velmSettings()}
       fallback={
-        <Switch
-          fallback={
-            <div class="settings-modal-note velm-settings-wait" role="status">
-              <Spinner size="sm" />
-              {t("velm.settings.starting")}
-            </div>
-          }
-        >
-          <Match when={velmSettingsPhase() === "unavailable"}>
-            <div class="velm-settings-wait">
+        <SettingsSection title={t("velm.title")}>
+          <Show
+            when={velmSettingsPhase() === "unavailable"}
+            fallback={
+              <p class="settings-modal-note velm-settings-state" role="status">
+                <Spinner size="sm" />
+                {t("velm.settings.starting")}
+              </p>
+            }
+          >
+            <div class="velm-settings-state">
               <p class="settings-modal-note" role="alert">
                 {t("velm.settings.unavailable")}
               </p>
@@ -64,40 +66,37 @@ export function SettingsVelmTab(props: { onOpenVelm: (source: HTMLElement) => vo
                 {t("velm.settings.openVelm")}
               </Button>
             </div>
-          </Match>
-        </Switch>
+          </Show>
+        </SettingsSection>
       }
     >
       {(settings) => (
-        <>
-          <Show when={settings().error}>
-            {(error) => (
-              <p class="settings-modal-note" role="alert">
-                {error()}
-              </p>
-            )}
-          </Show>
-          <For each={groupsOf(settings())}>
-            {(group) => (
-              <SettingsSection title={group.title || t("velm.title")}>
-                <ItemGroup class="settings-modal-card">
-                  <For each={group.rows}>
-                    {(row) => (
-                      <SwitchField
-                        data-settings-row={`velm.${row.key}`}
-                        checked={velmSettingValue(row.key) ?? row.fallback}
-                        disabled={!ready() || velmSettingPending(row.key)}
-                        onChange={(on) => changeVelmSetting(row.key, on)}
-                        label={row.label}
-                        description={row.description}
-                      />
-                    )}
-                  </For>
-                </ItemGroup>
-              </SettingsSection>
-            )}
-          </For>
-        </>
+        <For each={groupsOf(settings())}>
+          {(group, index) => (
+            <SettingsSection title={group.title || t("velm.title")}>
+              <Show when={index() === 0 && settings().error}>
+                {(error) => (
+                  <p class="settings-modal-note" role="alert">
+                    {error()}
+                  </p>
+                )}
+              </Show>
+              <ItemGroup class="settings-modal-card">
+                <For each={group.rows}>
+                  {(row) => (
+                    <SwitchField
+                      checked={velmSettingValue(row.key) ?? row.fallback}
+                      disabled={!ready() || velmSettingPending(row.key)}
+                      onChange={(on) => changeVelmSetting(row.key, on)}
+                      label={row.label}
+                      description={row.description}
+                    />
+                  )}
+                </For>
+              </ItemGroup>
+            </SettingsSection>
+          )}
+        </For>
       )}
     </Show>
   );

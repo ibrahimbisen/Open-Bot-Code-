@@ -121,7 +121,7 @@ function Harness(props: {
     ...(props.clock ? { clock: props.clock } : {}),
     ...(props.locale ? { locale: props.locale } : {}),
     ...(props.openSettings ? { openSettings: props.openSettings } : {}),
-  })
+  });
   props.onSession?.(session);
   return (
     <VelmPageView
@@ -707,8 +707,22 @@ describe("Velm's settings in the app's settings page", () => {
   const offer = (values: DynamicRecord, extra: DynamicRecord = {}) => ({
     type: "velm:settings",
     schema: [
-      { key: "align_objects", type: "boolean", section: "Board", label: "Align objects", description: "Guides.", default: true },
-      { key: "snap_to_grid", type: "boolean", section: "Board", label: "Snap to grid", description: "Grid.", default: false },
+      {
+        key: "align_objects",
+        type: "boolean",
+        section: "Board",
+        label: "Align objects",
+        description: "Guides.",
+        default: true,
+      },
+      {
+        key: "snap_to_grid",
+        type: "boolean",
+        section: "Board",
+        label: "Snap to grid",
+        description: "Grid.",
+        default: false,
+      },
     ],
     values,
     revision: "r1",
@@ -724,7 +738,9 @@ describe("Velm's settings in the app's settings page", () => {
     await vi.waitFor(() => expect(velmSettingsPhase()).toBe("ready"));
 
     child.say(offer({ align_objects: true, snap_to_grid: false }));
-    await vi.waitFor(() => expect(velmSettings()?.rows.map((row) => row.key)).toEqual(["align_objects", "snap_to_grid"]));
+    await vi.waitFor(() =>
+      expect(velmSettings()?.rows.map((row) => row.key)).toEqual(["align_objects", "snap_to_grid"]),
+    );
     expect(velmSettingValue("snap_to_grid")).toBe(false);
 
     expect(changeVelmSetting("snap_to_grid", true)).toBe(true);
