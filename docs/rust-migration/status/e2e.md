@@ -640,3 +640,45 @@ Next, in order:
 
 How to run: see "OBC-Finish Mac loop" at the top. Every run's output is in `.codebot-build/e2e/runs/<id>/`, logs in
 `$OBC/logs/qa-e2e/`.
+
+## QA-E2E-B: verification of the groups reported done (from 2026-12-10 04:55)
+
+Owner QA-E2E-B (manager's stream beside QA-E2E). Scenarios in `e2e/scenarios/qa-b.ts` (ids `qab-*`, own step runner:
+an argument `"$u8:<base64>"` becomes a `Uint8Array` in the page, so byte calls go through the `$bytes` shim). They are
+in `SCENARIOS` only with `CODEBOT_E2E_QA_B=1` (QA-E2E's loop is unchanged). Data folders: `$OBC/data/qa-e2e-b/<run>`
+(`CODEBOT_E2E_DATA_DIR`, default `qa-e2e`). One Tauri run at a time with QA-E2E (shared single-instance socket).
+
+```sh
+CODEBOT_E2E_QA_B=1 CODEBOT_E2E_DATA_DIR=qa-e2e-b e2e/run.sh --tauri-only --tauri-mode app --run-id qbN \
+  --tauri-scenarios qab-provider-admin,qab-host-admin,qab-host,qab-servers,qab-voice,qab-live-pages
+# HEADLESS child (real services, test mode, loopback-only sandbox so no update check leaves the Mac):
+SMOKE_REAL=1 $OBC/tools/heavy.sh /usr/bin/sandbox-exec -p '<LOOPBACK_ONLY_PROFILE of e2e/harness/shell.ts>' \
+  /bin/bash crates/local-server/tools/smoke.sh <copy of the kept shell> $OBC/data/qa-e2e-b/headless-N
+```
+
+Sandbox note: the Tauri shell runs loopback-only (`sandbox-exec`), Electron behind the refusing proxy. A refused
+download reads `connect ECONNRESET <host>:443` in Tauri and `Request was cancelled.` in Electron; these diffs are the
+harness, not the app, and are not filed.
+
+### Pass table
+
+| time | run | shell built | group (scenario) | result | notes |
+|---|---|---|---|---|---|
+| 12-10 04:58 | `qb2` | 10:38Z | hostAdmin (`qab-host-admin`, 32 calls: every read, timezone and turn limits set/read/bad/restore) | same | |
+| 12-10 04:58 | `qb2` | 10:38Z | servers (`qab-servers`, 13: select, mute, notification level, presence, remove local, bad invite) | same | |
+| 12-10 04:58 | `qb2` | 10:38Z | voice (`qab-voice`, 10: `transcribe` with a WAV, an empty and a non-byte audio through `$bytes`; stream, speech, server probe) | same | three different transcribe errors, as Electron: the bytes arrive |
+| 12-10 04:58 | `qb2` | 10:38Z | livePages, livePageShares (`qab-live-pages`, 5) | same | |
+| 12-10 04:58 | `qb2` | 10:38Z | host, events (`qab-host`, 13 + Team API probe) | differs (1) | `events:list-activity` (SRV2). Signed out, `host:configure` is refused in both apps, so the desktop Team API is not reached; covered by the HEADLESS row |
+| 12-10 04:58 | `qb2` | 10:38Z | providerAdmin, providerRuntimes, customProviders (`qab-provider-admin`, 19) | differs | `hermes` row (PROV-ADMIN); `clear-api-key` error has no reference (AGENT-PROV); the rest is the sandbox text |
+| 12-10 04:50 | `headless-1` | 10:38Z | HEADLESS local server child (shell binary, `SMOKE_REAL=1`) | pass | READY with a loopback `apiUrl`, Team API answers (426 for an unknown route), account directory taken, stop with exit 0 |
+| 12-10 04:39 | VA `va7` | VA's velm-qa shell | Velm tab (`e2e/velm/run.sh --tauri`, VA's run) | 24/25 | only "⌘Q quits in order" fails; cause known (wry child web view, `velm-tab.md`); not rerun by QA-E2E-B to avoid a second shell beside VA |
+
+### Open diffs filed by QA-E2E-B
+
+1. SRV2: `events:list-activity` for an unknown agent: Electron `Unknown agent: agent-none`, Tauri `This routine no longer
+   exists.` (TS checks the agent first). `qb2`, step `qab-host.activity`.
+2. PROV-ADMIN: the `hermes` row of the runtime snapshot. Electron: `ready`/100 at the first read, `not-downloaded` from
+   the next reads on. Tauri: absent at the first two reads, `ready`/100 (version null) at the end. `qb2`, steps
+   `runtimes`, `download`, `cancel`, `status`.
+3. AGENT-PROV / RT-WIRE3: `provider-admin:clear-api-key` (deepseek, no Pi CLI): Electron `Error[ref:code/missing]: The
+   Pi CLI is not installed. Download it in Settings.`, Tauri the same text without the `[ref:code/missing]` reference.

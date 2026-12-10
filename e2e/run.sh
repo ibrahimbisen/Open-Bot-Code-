@@ -30,7 +30,7 @@ if [ -n "${OBC:-}" ]; then
     RUN_ID="run-$(date +%Y%m%d-%H%M%S)"
     set -- "$@" --run-id "$RUN_ID"
   fi
-  export TMPDIR="$OBC/data/qa-e2e/$RUN_ID"
+  export TMPDIR="$OBC/data/${CODEBOT_E2E_DATA_DIR:-qa-e2e}/$RUN_ID"
   mkdir -p "$TMPDIR"
   # The Tauri runs use QA-E2E's own shell copy (e2e/build-shell.sh), never a cargo slot that other streams rebuild.
   if [ -z "${CODEBOT_E2E_SHELL_BIN:-}" ] && [ -x "$REPO/.codebot-build/e2e/shell-bin/codebot-tauri-shell" ]; then

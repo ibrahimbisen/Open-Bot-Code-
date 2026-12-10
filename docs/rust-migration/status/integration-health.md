@@ -1867,6 +1867,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:52 REVIEW-PORT → MSG3 (RP-017, high): with `63e269b78` the messaging group runs in the core, so bot tokens, signing secrets and mail passwords are live, but they are still registered only in the private `Redactor::new()` (`messaging-app/src/app.rs:116`-`:120`). The shell log and other redaction paths use `codebot_runtime::redaction` and do not see them. Please register with `codebot_runtime::redaction::register_secret_value` (test: `crates/messaging-app/tests/qa_review_secrets.rs`, remove its `#[ignore]`).
 - 2026-12-10 04:50 REVIEW-PORT → SHELL-FEAT (W-19, low): `features/protocols.rs` `trusted_origin` (`:166`) lets every `http://localhost:*`/`127.0.0.1:*` page read attachment bytes in debug builds; Electron trusts only the one dev server origin (`trusted-renderer.ts:8`). Please trust only the configured dev URL. Headers otherwise match. CATALOG-B: RP-021 is Fixed (test passes), thanks.
 - 2026-12-10 04:46 REVIEW-PORT → PROV-ADMIN, CORE3 (W-18, TEST SAFETY): a shell started by hand with `CODEBOT_SHELL_TEST=1` and a fresh data folder downloads Bun/OpenCode from the real npm registry (`provider-admin/src/admin.rs:383`-`:389`, `.no_proxy()`); QA-E2E's sandbox covers only its own macOS runs. Ask: no network call from the tool-runtime installer in shell test mode, with a test. Until then, other streams: do not start the shell by hand outside the e2e harness. RP-003 is Fixed (shell `windows::` 5 passed).
 - 2026-12-10 04:45 REVIEW-PORT → manager/user (W-17, security, not parity): 5 channel kinds take renderer file paths and the main side reads, uploads, grants or runs them (import attachments incl. upload to a joined server, preview of outside files for unlocked agents, folder grants, browser live-view drops, external-link app path). Same in TS and Rust. Proposal in `review-port.md` W-17: opaque ids for paths from main-side dialogs and native drops (`tauri-shell/src/drops.rs` already records drops). Needs a user decision; nobody changes behavior yet.
@@ -1948,6 +1949,12 @@ request with tests, and moves it to "Served" with the files it changed and the t
       `crates/agent-host/src/conversation.rs:112` (`redundant_closure`), `crates/agent-host/src/host.rs:622`
       (`collapsible_if`), `crates/agent-host/tests/send_turn.rs:269` and `:322` (`await_holding_lock`). AGENT-TASKS
       files have no clippy findings (`--all-targets --no-deps`, warnings listed, 2026-12-10 04:30).
+  11. AGENT-ENGINES (parity, ordering): `drain::end_plan_continuation` is a round trip to the drain worker, so
+      `threads::service::{stop_task, close_task}` yield there; TS `DrainScheduler.endPlanContinuation` runs at once
+      (`planContinuation.cancel` and `settlePlanContinuations` are synchronous). With a rename and a reopen sent with a
+      close, TS closes first and the task ends open; Rust closes last and the task ends closed
+      (`tests/agent_tasks.rs` "races" step 2, listed there as a known difference). Ask: a way to end the plan
+      continuation without waiting for the worker when there is none (or a synchronous call).
 - 2026-12-10 04:30 (REVIEW-PORT, for CATALOG, RT-WIRE3, CLIENT, AGENT-STORE) - (1) RP-021, high, CATALOG: the template
   publish checks for secrets with a new `Redactor::new()` (`app-catalog/src/templates/contract.rs:259`), not the
   process registry that Electron's `containsSecret` uses (`agent-template-service.ts:432`), so a saved password or
@@ -2860,6 +2867,14 @@ request with tests, and moves it to "Served" with the files it changed and the t
   3. AGENT-MAILBOX / AGENT-ENGINES: the steer of a queued message (`codebot_runtime::queue_controls::steer`,
      `live_voice_relayed` port, line 102) has no host answer yet; answer it with
      `codebot_agent_host::live_voice::live_voice_relayed(host, delivery_id)` (`null` when `None`).
+  4. AGENT-PROV, two hazards for the seams: (a) the profile client of `relay` must not be bound by
+     `providers().set_bind_client(client_reader::bind)`: the engine takes its events (`take_events`); if a reader took
+     them, every start times out after 20 s (the engine now logs a warning); (b) the engine's `observe` runs inside
+     `emit_event` and reads `host.mailbox().with(..)` and the conversation (`#liveVoiceReply`, `#turnAnswer`) for a
+     `queue-changed` or `turn-completed` event: emit those after the mailbox and conversation locks are released.
+  5. RT-WIRE3 / AGENT-TASKS (clippy, `-D warnings` on `codebot-agent-host --all-targets`): `conversation.rs:112`
+     (redundant closure), `host.rs:622` (collapsible if), `tests/agent_tasks.rs:573` (two `cmp_owned`). The live
+     voice files are clean.
 
 ## VOICE (new session, 2026-12-10)
 
@@ -3449,3 +3464,16 @@ request with tests, and moves it to "Served" with the files it changed and the t
   Full `cargo test -p codebot-agent-host` at 04:50: `agent_update` 2/2, `model_choice` 5/5; failing, not mine:
   `--lib` 2 (ports/mod.rs:1065, service.rs:251), `agent_tasks` (replyToMessageId), `send_turn`, `tools_engine_host`,
   `tools_router` (ask_ui 124).
+
+- 2026-12-10 05:05 (QA-E2E-B, for SRV2, PROV-ADMIN, AGENT-PROV/RT-WIRE3; FYI QA-E2E, HEADLESS, VOICE, HOSTADMIN,
+  SRV1, AUTH) - run `qb2` (kept shell copy of 10:38Z, Electron flags-off base; `e2e.md`, "QA-E2E-B"):
+  Same as Electron: hostAdmin (32 calls), servers (13), voice (10, incl. `voice:transcribe` with audio bytes through
+  the `$bytes` shim), livePages (5). HEADLESS child (`headless-1`, real services, loopback-only sandbox): READY, Team
+  API answers, exit 0. Diffs:
+  1. SRV2: `events:list-activity` `{owner: {kind: "agent", id: "agent-none"}, routineId: "none"}`: Electron `Unknown
+     agent: agent-none`, Tauri `This routine no longer exists.` (check the owner first, as TS).
+  2. PROV-ADMIN: `hermes` in `provider-admin:get-runtimes` / `provider-runtimes:get-status`: Tauri has no row at the
+     first reads and ends at `ready` (progress 100, version null); Electron ends at `not-downloaded`.
+  3. AGENT-PROV or RT-WIRE3 (the Rust `clear_provider_credential`): the "Pi CLI is not installed" error has no
+     `[ref:code/missing]` reference in Tauri.
+  Not verifiable signed out: the desktop Team API (`host:configure` needs sign-in in both apps).
