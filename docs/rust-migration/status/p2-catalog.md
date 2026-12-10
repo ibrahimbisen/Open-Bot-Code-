@@ -4,6 +4,11 @@ Crate `crates/catalog` (lib `codebot_catalog`, bin `catalog-probe`) and adapter 
 (flag `CODEBOT_RUST_CATALOG`, off by default). When the flag is off, only the TypeScript code runs. When it is on, the
 switched TypeScript callers ask Rust first and use their own code when Rust cannot answer.
 
+Update 2026-12-10 (CATALOG, new Mac): the Tauri `skills` group (15) now uses this crate's skill code from
+`crates/app-catalog/src/skills/` (`inspect_archive`, `FolderProvider`, `locale_compare`); nothing in `crates/catalog`
+changed. Still not switched: `createPluginAppConfig` (renderer), `validate_catalog` (build script), the contract
+validator. Details, tests and next steps: `catalog-app.md`.
+
 State (2026-12-09 21:00): the crate compiles and clippy is clean for it (`--all-targets`). `cargo test -p
 codebot-catalog`: behavior 17, conformance 2 (256 fixtures), ports 11, sidecar_signals 2 (added by the bridge stream).
 Checked at 18:55 (no TS change since): Vitest: `catalog.test.ts` 3, `catalog-client.test.ts` 22; of the 6 other bridge test files that
