@@ -11,14 +11,13 @@
 //! Every name is a real channel of `packages/contracts/src/ipc-endpoints.ts` (a test reads that file) or a `shell:` name.
 //! The channels of `IPC_ENDPOINTS` that are not here and not in the core stay unanswered ("channel not implemented"),
 //! never guessed.
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use crate::update::{self, Preference, ShellBackend, Updates};
-use crate::{dialogs, shell};
+use crate::dialogs;
+use crate::update::{self, ShellBackend, Updates};
 
 pub const APP_CHANNELS: &[&str] = &[
     "app:open-url",
@@ -34,7 +33,6 @@ pub const UPDATE_CHANNELS: &[&str] = &[
     "update:get-preference",
     "update:set-preference",
     "update:restart-now",
-    // Idle and scheduled restarts are not ported: they answer with the unchanged status.
     "update:cancel-scheduled-restart",
     "update:restart-when-idle",
     "update:cancel-idle-restart",
@@ -86,31 +84,22 @@ pub fn http_link(text: &str) -> Result<String, String> {
 
 pub struct Native {
     updates: Updates<ShellBackend>,
-    preference_file: PathBuf,
 }
 
 impl Native {
     pub fn new(app: &AppHandle) -> Arc<Self> {
-        // The Electron file in the data folder (`UPDATE_PREFERENCE_FILE`), so the setting carries over.
-        let preference_file = crate::user_data_dir(app).join(update::PREFERENCE_FILE);
-        let emitter = app.clone();
-        let updates = Updates::new(
-            &app.package_info().version.to_string(),
-            update::shell_backend(app),
-            update::read_preference(&preference_file),
-            Box::new(move |status| {
-                let _ = shell::emit_to_app_windows(&emitter, "update:event", json!(status));
-            }),
-        );
-        Arc::new(Self {
-            updates,
-            preference_file,
-        })
+        // The Electron files in the data folder (`UPDATE_PREFERENCE_FILE`, `logs/update`), so the setting carries over.
+        let options = update::shell_options(app, &crate::user_data_dir(app));
+        let preference = update::read_preference(&options.preference_file);
+        let host = Arc::new(update::ShellHost { app: app.clone() });
+        let updates = Updates::new(update::shell_backend(app), host, preference, options);
+        Arc::new(Self { updates })
     }
-}
 
-fn status(native: &Native) -> Result<Value, String> {
-    serde_json::to_value(native.updates.status()).map_err(|e| e.to_string())
+    /// The updater (`features::start` starts it with the feed, `features::update_feed` changes the feed).
+    pub fn updates(&self) -> &Updates<ShellBackend> {
+        &self.updates
+    }
 }
 
 fn object_arg(args: &[Value]) -> Value {
@@ -134,7 +123,9 @@ pub async fn call(
     channel: &str,
     args: &[Value],
 ) -> Result<Value, String> {
-    let to_value = |status: update::Status| serde_json::to_value(status).map_err(|e| e.to_string());
+    if UPDATE_CHANNELS.contains(&channel) {
+        return native.updates.call(channel, args).await;
+    }
     match channel {
         "app:open-url" => {
             let text = url_payload(args.first())?;
@@ -152,24 +143,6 @@ pub async fn call(
                 .map_err(|e| e.to_string())
         }
         "app:choose-external-link-app" => links(app)?.choose_app().await,
-        "update:get-status"
-        | "update:cancel-scheduled-restart"
-        | "update:restart-when-idle"
-        | "update:cancel-idle-restart" => status(native),
-        "update:check" => to_value(native.updates.check().await),
-        "update:download" => to_value(native.updates.download().await),
-        "update:install" | "update:restart-now" => to_value(native.updates.install().await),
-        "update:get-preference" => {
-            serde_json::to_value(native.updates.preference()).map_err(|e| e.to_string())
-        }
-        "update:set-preference" => {
-            let preference: Preference = native.updates.set_preference(&object_arg(args));
-            update::write_preference(&native.preference_file, &preference)
-                .map_err(|e| e.to_string())?;
-            let value = serde_json::to_value(preference).map_err(|e| e.to_string())?;
-            let _ = shell::emit_to_app_windows(app, "update:preference-event", value.clone());
-            Ok(value)
-        }
         "shell:dialog.open" => Ok(dialogs::open_result(
             dialogs::open(app, &dialogs::parse_open(&object_arg(args))).await?,
         )),

@@ -23,6 +23,18 @@ pub trait HostService: Send + Sync {
         not_ready()
     }
 
+    /// `describeRestartBlockers(): string[]`: the host work that a restart would stop (remote desktop, file
+    /// transfers, ...; the restart readiness of the updater). Not ready: none.
+    async fn describe_restart_blockers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The team store's `resolveLogo(): { path, mimeType, version } | null`: the logo of this computer's server (the
+    /// `codebot-server-logo` scheme of the shell). Not ready: none.
+    async fn resolve_logo(&self) -> Option<Value> {
+        None
+    }
+
     /// `configure(input: ConfigureHostInput, background?): HostStatus`.
     async fn configure(&self, input: Value, background: bool) -> Result<Value, ServiceError> {
         not_ready()

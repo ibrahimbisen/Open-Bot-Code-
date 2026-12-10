@@ -1,21 +1,74 @@
-//! The `update:*` channels for the Tauri shell: the state machine behind `UpdateStatus` and the three renderer calls
-//! that matter (check, download, install). It mirrors the core of `src/main/update-service.ts` (phases, error codes,
-//! auto download, "checking is not started twice"); idle and scheduled restarts, host-managed updates and the
-//! sibling-instance guard are not ported (those channels answer with the unchanged status).
+//! The `update:*` channels of the Tauri shell: a port of Electron's `src/main/update-service.ts` (the update service),
+//! `idle-restart.ts` (the restart when idle), the local part of `requested-update.ts` (the automatic install, the
+//! scheduled restart and the preference) and `update-readiness.ts` (what a restart would stop), with the handlers of
+//! `ipc/update-handlers.ts`.
 //!
-//! The machine is generic over [`Backend`], so every rule is tested with a fake backend. The real backend is
-//! `tauri-plugin-updater` (cargo feature `updater`, runtime flag `CODEBOT_TAURI_UPDATER=1`). Without it the status is
-//! `unsupported`. Update feed: `CODEBOT_UPDATE_URL` (the same variable as the Electron build, an https folder URL) plus
-//! `tauri-latest.json` (see [`feed_endpoint`]).
+//! Same as Electron: the phases and their order, the progress in percent (0 to 100), the error codes and the catalog
+//! texts, the first check 12 s after the start and one check per hour, the time limits of the busy phases (check 90 s,
+//! a download without progress 120 s, install 300 s), a check while an update is ready looks for a newer release,
+//! the automatic download, the automatic install (`autoInstall`) at a random time in the next 30 minutes and only when
+//! no work runs, the restart when idle (new routine runs wait, `routine-hold.json`), the install refusals (other
+//! sessions of the app on macOS, a read-only app location, a moved AppImage), the install record of macOS
+//! (`update-install.json`, "The last restart did not install the update") and the diagnostics file
+//! `<data>/logs/update/update.log`.
+//!
+//! Not ported, because the Tauri app does not have them yet: host-managed updates (`managedByHost`, the host update
+//! coordinator), the minimum version (`required-update.ts`), the staged rollout of electron-updater, the manual
+//! download of unsigned macOS builds, and the requests of server members (`requested-update.ts` `start`,
+//! `requestWhenIdle`; SRV2's host channels call [`Updates::change_settings`] for `changeSettings`).
+//!
+//! The machine is generic over [`Backend`] and [`Host`], so every rule is tested with fakes. The real backend is
+//! `tauri-plugin-updater` (cargo feature `updater`, see [`shell_backend`]); a test runs it against a local mock feed.
+//! Without a backend the status is `unsupported`, as Electron's disabled updater.
 //!
 //! The Tauri updater cannot update an existing Electron install (different manifest and signature, docs/rust-migration/
-//! status/p3-tauri.md "Updater plan", decision D6): the first Tauri build is installed by hand or by one last Electron update.
+//! status/p3-tauri.md "Updater plan", decision D6): the first Tauri build is installed by hand or by one last Electron
+//! update.
 use std::future::Future;
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
+use tokio::sync::{Notify, watch};
+
+/// The English catalog texts (`packages/i18n/src/messages/en/error/update.ts`, `appUpdate.ts`); a test compares them.
+pub mod text {
+    pub const UNSUPPORTED: &str = "Updates are available in installed desktop builds.";
+    pub const NOT_READY: &str = "An update is not ready to install.";
+    pub const RESTART_FAILED: &str = "OpenBot Code could not restart to install the update.";
+    pub const DOWNLOAD_STALLED: &str = "The update download stopped responding. Try again.";
+    pub const INSTALL_FAILED: &str = "Could not install the update. Quit and reopen OpenBot Code, then try again.";
+    pub const NOT_INSTALLED: &str = "The last restart did not install the update. Restart to try again.";
+    pub const DOWNLOAD_FAILED: &str = "Could not download the update. Try again.";
+    pub const SIGNATURE_NOT_CONFIRMED: &str = "OpenBot Code could not verify the update. Try again. If this error continues, download OpenBot Code from codebot.example/download.";
+    pub const CHECK_FAILED: &str = "Could not check for updates. Try again.";
+    pub const CHECK_STALLED: &str = "The update check stopped responding. Try again.";
+    pub const CHECK_OFFLINE: &str =
+        "Could not reach the update service. Check your internet connection, then try again.";
+    pub const CHECK_UNAVAILABLE: &str =
+        "The update service did not answer. OpenBot Code tries again on its own in a few minutes.";
+    pub const CHECK_NO_RELEASE: &str =
+        "No published update was found for this platform. OpenBot Code tries again on its own in a few minutes.";
+    pub const MANAGED_BY_NIX: &str = "Nix installs updates for this copy of OpenBot Code. Update it with Nix.";
+    pub const SIBLING_SESSION: &str = "Another OpenBot Code session is still running from this application. Stop OpenBot Code in every other macOS user account first, then install the update again.";
+    pub const SIBLING_SESSION_SAME_ACCOUNT: &str =
+        "Another OpenBot Code process is still running in this user account. Quit it, then install the update again.";
+    pub const SIBLING_CHECK_FAILED: &str =
+        "Could not verify other OpenBot Code sessions. Try again before installing.";
+    pub const READ_ONLY_LOCATION: &str = "OpenBot Code cannot install updates from this location. Quit OpenBot Code. In Finder, drag OpenBot Code into the Applications folder (if it is already there, drag it out and back in). Then open OpenBot Code and install the update again.";
+    pub const APP_IMAGE_MISSING: &str = "OpenBot Code cannot install the update because its AppImage file was moved, renamed or replaced. Quit OpenBot Code, then open the AppImage file again.";
+    pub const APP_IMAGE_READ_ONLY: &str = "OpenBot Code cannot install updates in the folder of its AppImage file. Quit OpenBot Code, move the AppImage file to a folder in your home folder, then open it and install the update again.";
+    pub const REMOTE_DISABLED: &str = "Updates from server admins are turned off on this computer.";
+    pub const RESTART_STARTED: &str = "OpenBot Code is already restarting to install the update.";
+    pub const ALREADY_RESTARTING: &str = "OpenBot Code is already restarting.";
+    pub const NO_SERVER: &str = crate::features::update_feed::NO_SERVER;
+    /// `parseUpdatePreference` and `parseIdleRestartTarget` (`src/main/ipc/app-inputs.ts`).
+    pub const PREFERENCE_REQUIRED: &str = "Update preference is required.";
+    pub const TARGET_REQUIRED: &str = "A restart target is required.";
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -32,6 +85,7 @@ pub enum Phase {
 }
 
 impl Phase {
+    /// `isUpdateBusyPhase`.
     fn busy(self) -> bool {
         matches!(self, Self::Checking | Self::Downloading | Self::Installing)
     }
@@ -46,17 +100,65 @@ pub enum FailureCode {
     InstallFailed,
 }
 
-/// The shape of `UpdateStatus` in `packages/contracts/src/ipc-app-auth.ts` (fields that this shell fills).
+/// `UpdateRestartMode` (`now` comes with a member's request, SRV2's host channels).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RestartMode {
+    WhenIdle,
+}
+
+/// `ScheduledUpdateRestart`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledRestart {
+    pub requested_by: Option<String>,
+    pub mode: RestartMode,
+    pub waiting_for: Vec<String>,
+}
+
+/// `IdleRestartTarget`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IdleTarget {
+    Relaunch,
+    Update,
+}
+
+impl IdleTarget {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Relaunch => "relaunch",
+            Self::Update => "update",
+        }
+    }
+}
+
+/// `IdleRestart` (the status of the restart when idle).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IdleRestart {
+    pub target: IdleTarget,
+    pub waiting_for: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// `UpdateStatus` of `packages/contracts/src/ipc-app-auth.ts` (`managedByHost`, `stagedVersion` and
+/// `requiredVersion` are never set here; they are left out as in Electron).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub phase: Phase,
     pub current_version: String,
     pub available_version: Option<String>,
-    pub progress: Option<f64>,
+    pub progress: Option<u32>,
     pub checked_at: Option<String>,
     pub message: Option<String>,
     pub error_code: Option<FailureCode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheduled_restart: Option<ScheduledRestart>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle_restart: Option<IdleRestart>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,211 +173,1891 @@ impl Default for Preference {
     /// Same defaults as `update-preference-store.ts` (`DEFAULT_PREFERENCE`): download in the background, allow remote
     /// updates, ask before installing.
     fn default() -> Self {
-        Self {
-            auto_download: true,
-            allow_remote_updates: true,
-            auto_install: false,
+        Self { auto_download: true, allow_remote_updates: true, auto_install: false }
+    }
+}
+
+/// `UpdatePreferenceChange`: the switches that the call names.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PreferenceChange {
+    pub auto_download: Option<bool>,
+    pub allow_remote_updates: Option<bool>,
+    pub auto_install: Option<bool>,
+}
+
+impl PreferenceChange {
+    fn apply(self, preference: &mut Preference) {
+        if let Some(value) = self.auto_download {
+            preference.auto_download = value;
+        }
+        if let Some(value) = self.allow_remote_updates {
+            preference.allow_remote_updates = value;
+        }
+        if let Some(value) = self.auto_install {
+            preference.auto_install = value;
         }
     }
 }
 
-/// What the machine needs from an updater.
-pub trait Backend: Send + Sync + 'static {
-    /// The newest version when it is newer than the running one.
-    fn check(&self) -> impl Future<Output = Result<Option<String>, String>> + Send;
-    /// Downloads the update that `check` found; `progress` gets values from 0 to 1.
-    fn download(
-        &self,
-        progress: &(dyn Fn(f64) + Sync),
-    ) -> impl Future<Output = Result<(), String>> + Send;
-    /// Installs the downloaded update and restarts the app (does not return when it works).
-    fn install(&self) -> impl Future<Output = Result<(), String>> + Send;
+/// `parseUpdatePreference` (`parseSwitches`): an object with at least one of the three switches; each named switch is
+/// a boolean.
+pub fn parse_preference_change(input: &Value) -> Result<PreferenceChange, String> {
+    let object = input.as_object().ok_or(text::PREFERENCE_REQUIRED)?;
+    let mut change = PreferenceChange::default();
+    for (key, field) in [
+        ("autoDownload", &mut change.auto_download),
+        ("allowRemoteUpdates", &mut change.allow_remote_updates),
+        ("autoInstall", &mut change.auto_install),
+    ] {
+        match object.get(key) {
+            None => {}
+            Some(Value::Bool(value)) => *field = Some(*value),
+            Some(_) => return Err(text::PREFERENCE_REQUIRED.into()),
+        }
+    }
+    if change == PreferenceChange::default() {
+        return Err(text::PREFERENCE_REQUIRED.into());
+    }
+    Ok(change)
 }
 
-/// Called with every new status (the shell turns it into the `update:event` event).
-pub type Emit = Box<dyn Fn(&Status) + Send + Sync>;
+/// `parseIdleRestartTarget`.
+pub fn parse_idle_target(input: &Value) -> Result<IdleTarget, String> {
+    match input.as_str() {
+        Some("relaunch") => Ok(IdleTarget::Relaunch),
+        Some("update") => Ok(IdleTarget::Update),
+        _ => Err(text::TARGET_REQUIRED.into()),
+    }
+}
 
+/// `RestartReadinessInput` (`update-readiness.ts`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReadinessInput {
+    pub agent_work: Vec<String>,
+    pub host_blockers: Vec<String>,
+    pub active_browser_controls: usize,
+    pub active_file_transfers: bool,
+    pub updater_busy: bool,
+    pub initialization_pending: bool,
+}
+
+/// `RestartReadiness`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Readiness {
+    pub safe_to_restart: bool,
+    pub reasons: Vec<String>,
+}
+
+/// `checkRestartReadiness`.
+pub fn check_restart_readiness(input: ReadinessInput) -> Readiness {
+    let mut reasons = input.agent_work;
+    reasons.extend(input.host_blockers);
+    if input.active_browser_controls > 0 {
+        reasons.push("browser-control".into());
+    }
+    if input.active_file_transfers {
+        reasons.push("file-transfer".into());
+    }
+    if input.updater_busy {
+        reasons.push("update-operation".into());
+    }
+    if input.initialization_pending {
+        reasons.push("initialization".into());
+    }
+    Readiness { safe_to_restart: reasons.is_empty(), reasons }
+}
+
+/// `[...new Set(reasons)]`.
+fn unique(reasons: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(reasons.len());
+    for reason in reasons {
+        if !out.contains(&reason) {
+            out.push(reason);
+        }
+    }
+    out
+}
+
+/// A failure of the updater backend, with the fields that Electron reads from electron-updater's errors (`code`,
+/// `statusCode`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BackendError {
+    pub message: String,
+    pub code: Option<String>,
+    pub status: Option<u16>,
+}
+
+impl From<String> for BackendError {
+    fn from(message: String) -> Self {
+        Self { message, ..Self::default() }
+    }
+}
+
+impl From<&str> for BackendError {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
+const OFFLINE_ERROR_CODES: [&str; 12] = [
+    "EAI_AGAIN",
+    "ECONNABORTED",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "EHOSTUNREACH",
+    "ENETDOWN",
+    "ENETUNREACH",
+    "ENOTFOUND",
+    "EPIPE",
+    "ETIMEDOUT",
+    "ERR_INTERNET_DISCONNECTED",
+    "ERR_NAME_NOT_RESOLVED",
+];
+const NO_RELEASE_ERROR_CODES: [&str; 3] =
+    ["ERR_UPDATER_CHANNEL_FILE_NOT_FOUND", "ERR_UPDATER_NO_PUBLISHED_VERSIONS", "ERR_UPDATER_INVALID_RELEASE_FEED"];
+
+/// `describeCheckFailure`.
+pub fn describe_check_failure(error: &BackendError) -> &'static str {
+    let code = error.code.as_deref().unwrap_or("");
+    let text = format!("{code} {}", error.message);
+    if OFFLINE_ERROR_CODES.iter().any(|candidate| text.contains(candidate)) {
+        return text::CHECK_OFFLINE;
+    }
+    if NO_RELEASE_ERROR_CODES.contains(&code) {
+        return text::CHECK_NO_RELEASE;
+    }
+    if error.status.is_some_and(|status| status == 429 || status >= 500) {
+        return text::CHECK_UNAVAILABLE;
+    }
+    if code == "ERR_UPDATER_LATEST_VERSION_NOT_FOUND" {
+        return text::CHECK_UNAVAILABLE;
+    }
+    text::CHECK_FAILED
+}
+
+/// `downloadFailureMessage`: a signature that is not accepted has its own text.
+fn download_failure_message(error: &BackendError) -> Option<&'static str> {
+    (error.code.as_deref() == Some("ERR_UPDATER_INVALID_SIGNATURE")).then_some(text::SIGNATURE_NOT_CONFIRMED)
+}
+
+/// `errorMessage`.
+fn error_message(code: FailureCode) -> &'static str {
+    match code {
+        FailureCode::DownloadFailed => text::DOWNLOAD_FAILED,
+        FailureCode::InstallFailed => text::INSTALL_FAILED,
+        FailureCode::CheckFailed => text::CHECK_FAILED,
+    }
+}
+
+/// `clampProgress`: percent, rounded, 0 to 100.
+fn clamp_progress(percent: f64) -> Option<u32> {
+    percent.is_finite().then(|| percent.round().clamp(0.0, 100.0) as u32)
+}
+
+/// What the machine needs from an updater (electron-updater's adapter in Electron).
+pub trait Backend: Send + Sync + 'static {
+    /// The newest version when it is newer than the running one.
+    fn check(&self) -> impl Future<Output = Result<Option<String>, BackendError>> + Send;
+    /// Downloads the update that `check` found (and checks its signature); `progress` gets the percent (0 to 100).
+    fn download(&self, progress: &(dyn Fn(f64) + Sync)) -> impl Future<Output = Result<(), BackendError>> + Send;
+    /// `quitAndInstall(false, true)`: installs the downloaded update, then the app starts again.
+    fn install(&self) -> impl Future<Output = Result<(), BackendError>> + Send;
+}
+
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Another process of the app (`CodeBotSiblingInstance`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sibling {
+    pub pid: u32,
+    pub uid: u32,
+}
+
+/// What the machine needs from the app around it.
+pub trait Host: Send + Sync + 'static {
+    /// `update:event` to the app windows (`forwardUpdateStatus`).
+    fn status_changed(&self, status: &Status);
+    /// `update:preference-event` to the app windows (`forwardUpdatePreference`).
+    fn preference_changed(&self, preference: &Preference);
+    /// The inputs of `describeRestartReadiness` without `updaterBusy` (the machine adds it).
+    fn readiness(&self) -> BoxFuture<'_, ReadinessInput>;
+    /// `prepareForUpdateInstall`: the quit is for the update.
+    fn before_install(&self) -> BoxFuture<'_, Result<(), String>>;
+    /// `checkSiblingInstances` (a packaged macOS app only); the error is the text of the refusal.
+    fn siblings(&self) -> BoxFuture<'_, Result<Vec<Sibling>, String>>;
+    /// The restart when idle with the target `relaunch` (`relaunchApp` when packaged, then `app.quit()`).
+    fn relaunch(&self);
+    /// `service.holdRoutines()`.
+    fn hold_routines(&self);
+    /// `service.releaseRoutines()`.
+    fn release_routines(&self);
+    /// `Math.random()` for the spread of the automatic restarts.
+    fn random(&self) -> f64;
+}
+
+/// The time rules (`UpdateServiceOptions` and the `RequestedUpdate`, `IdleRestart` options); tests make them short.
+#[derive(Debug, Clone, Copy)]
+pub struct Timing {
+    pub initial_check: Duration,
+    pub check_interval: Duration,
+    pub check_timeout: Duration,
+    pub download_stall: Duration,
+    pub install_timeout: Duration,
+    /// The poll of both restarts (`DEFAULT_POLL_MS`).
+    pub poll: Duration,
+    /// `DEFAULT_GRACE_MS` of the scheduled restart.
+    pub grace: Duration,
+    /// `AUTOMATIC_RESTART_SPREAD_MS`.
+    pub automatic_spread: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Self {
+            initial_check: Duration::from_millis(12_000),
+            check_interval: Duration::from_millis(60 * 60 * 1_000),
+            check_timeout: Duration::from_millis(90_000),
+            download_stall: Duration::from_millis(120_000),
+            install_timeout: Duration::from_millis(300_000),
+            poll: Duration::from_millis(5_000),
+            grace: Duration::from_millis(1_000),
+            automatic_spread: Duration::from_millis(30 * 60 * 1_000),
+        }
+    }
+}
+
+/// The options of the service.
+#[derive(Debug, Clone)]
+pub struct Options {
+    pub current_version: String,
+    /// `process.platform` names: `darwin`, `win32`, `linux`.
+    pub platform: &'static str,
+    /// The text of the `unsupported` phase when this build cannot update (`error.update.unsupported`, or
+    /// `managedByNix` for a Nix store install).
+    pub unsupported_message: &'static str,
+    /// `codebot-update-preference-v1.json` in the data folder.
+    pub preference_file: PathBuf,
+    /// `<data>/logs/update` (`update.log`).
+    pub log_directory: Option<PathBuf>,
+    /// `<data>/update-install.json` (macOS).
+    pub install_record: Option<PathBuf>,
+    /// `<data>/routine-hold.json`.
+    pub routine_hold_file: Option<PathBuf>,
+    /// The `.app` folder of a packaged macOS app.
+    pub app_bundle: Option<PathBuf>,
+    /// `$APPIMAGE` of a Linux AppImage.
+    pub app_image: Option<PathBuf>,
+    /// `process.getuid()`.
+    pub current_uid: Option<u32>,
+    pub timing: Timing,
+}
+
+/// `UPDATE_PREFERENCE_FILE` of `update-preference-store.ts` (in the data folder).
+pub const PREFERENCE_FILE: &str = "codebot-update-preference-v1.json";
+/// `UPDATE_INSTALL_RECORD_FILE` of `update-install-guard.ts`.
+pub const INSTALL_RECORD_FILE: &str = "update-install.json";
+/// `ROUTINE_HOLD_FILE` of `routine-hold-file.ts`.
+pub const ROUTINE_HOLD_FILE: &str = "routine-hold.json";
+const MAX_LOG_BYTES: u64 = 1024 * 1024;
+const MAX_DIAGNOSTIC_EVENTS: usize = 20;
+
+type CheckResult = Result<Option<String>, BackendError>;
+
+/// `RequestedUpdate`'s schedule (the automatic install; a member's request when `member_id` is set, SRV2).
+#[derive(Debug, Clone)]
+struct Schedule {
+    id: u64,
+    member_id: Option<String>,
+    requested_by: Option<String>,
+    mode: RestartMode,
+    waiting_for: Vec<String>,
+    waiting_since: Option<Instant>,
+}
+
+impl Schedule {
+    /// `describe(schedule)`.
+    fn describe(&self) -> String {
+        match &self.member_id {
+            None => "the automatic install".into(),
+            Some(id) => format!("member {id}"),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Requested {
+    allowed: bool,
+    auto_install: bool,
+    schedule: Option<Schedule>,
+    timer: u64,
+    spread_timer: u64,
+    spread_version: Option<String>,
+    declined_version: Option<String>,
+    installing: bool,
+}
+
+#[derive(Default)]
+struct Idle {
+    status: Option<IdleRestart>,
+    held_since: Option<SystemTime>,
+    timer: u64,
+    restarting: bool,
+    handed_off: bool,
+}
+
+struct State {
+    status: Status,
+    feed_configured: bool,
+    auto_download: bool,
+    downloaded_version: Option<String>,
+    not_installed_version: Option<String>,
+    started: bool,
+    checks_scheduled: bool,
+    timers: u64,
+    check_timer: u64,
+    phase_timer: u64,
+    check_generation: u64,
+    download_generation: u64,
+    install_generation: u64,
+    active_download: Option<u64>,
+    check_request: Option<watch::Receiver<Option<CheckResult>>>,
+    download_in_flight: bool,
+    download_cancel: Option<Arc<Notify>>,
+    install_started: bool,
+    pending_install_requests: u32,
+    teardown_committed: bool,
+    history: Vec<Value>,
+    requested: Requested,
+    idle: Idle,
+}
+
+impl State {
+    fn next_timer(&mut self) -> u64 {
+        self.timers += 1;
+        self.timers
+    }
+
+    /// `#canDownload`.
+    fn can_download(&self) -> bool {
+        match self.status.phase {
+            Phase::Available => true,
+            Phase::Error => {
+                self.status.error_code == Some(FailureCode::DownloadFailed) && self.status.available_version.is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// `#canInstall`.
+    fn can_install(&self) -> bool {
+        self.downloaded_version.is_some() && self.status.phase == Phase::Ready
+    }
+
+    /// `RequestedUpdate.#restarting`.
+    fn requested_restarting(&self) -> bool {
+        self.requested.installing || self.status.phase == Phase::Installing
+    }
+
+    fn cancel_download(&mut self) {
+        if let Some(cancel) = self.download_cancel.take() {
+            cancel.notify_one();
+        }
+    }
+}
+
+/// The update service, the restart when idle and the scheduled restart of one app.
 pub struct Updates<B: Backend> {
+    inner: Arc<Inner<B>>,
+}
+
+impl<B: Backend> Clone for Updates<B> {
+    fn clone(&self) -> Self {
+        Self { inner: Arc::clone(&self.inner) }
+    }
+}
+
+struct Inner<B> {
     backend: Option<B>,
-    state: Mutex<Status>,
-    preference: Mutex<Preference>,
-    emit: Emit,
+    host: Arc<dyn Host>,
+    options: Options,
+    state: Mutex<State>,
+    log_lock: Mutex<()>,
+    preference_lock: Mutex<()>,
+}
+
+/// Runs background work on the current runtime (the app's, or a test's).
+fn spawn(work: impl Future<Output = ()> + Send + 'static) {
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) => {
+            handle.spawn(work);
+        }
+        Err(_) => {
+            tauri::async_runtime::spawn(work);
+        }
+    }
 }
 
 impl<B: Backend> Updates<B> {
-    /// `backend` is `None` when this build cannot update (feature off, no feed): the status is `unsupported`.
-    pub fn new(
-        current_version: &str,
-        backend: Option<B>,
-        preference: Preference,
-        emit: Emit,
-    ) -> Self {
-        let phase = if backend.is_some() {
-            Phase::Idle
-        } else {
-            Phase::Unsupported
-        };
+    /// `backend` is `None` when this build cannot update (feature off, no key): the status is `unsupported`.
+    /// `preference` is the saved preference; the feed is set by [`Updates::start`].
+    pub fn new(backend: Option<B>, host: Arc<dyn Host>, preference: Preference, options: Options) -> Self {
+        let not_installed_version =
+            options.install_record.as_deref().and_then(|path| read_not_installed(path, &options.current_version));
+        if let Some(version) = &not_installed_version {
+            tracing::warn!("The last update restart did not install CodeBot {version}.");
+        }
+        let message = if backend.is_some() { text::NO_SERVER } else { options.unsupported_message };
         let status = Status {
-            phase,
-            current_version: current_version.to_owned(),
+            phase: Phase::Unsupported,
+            current_version: options.current_version.clone(),
             available_version: None,
             progress: None,
             checked_at: None,
-            message: (phase == Phase::Unsupported)
-                .then(|| "Updates are not set up in this build.".to_owned()),
+            message: Some(message.to_owned()),
             error_code: None,
+            scheduled_restart: None,
+            idle_restart: None,
         };
-        Self {
+        let state = State {
+            status,
+            feed_configured: false,
+            auto_download: preference.auto_download,
+            downloaded_version: None,
+            not_installed_version,
+            started: false,
+            checks_scheduled: false,
+            timers: 0,
+            check_timer: 0,
+            phase_timer: 0,
+            check_generation: 0,
+            download_generation: 0,
+            install_generation: 0,
+            active_download: None,
+            check_request: None,
+            download_in_flight: false,
+            download_cancel: None,
+            install_started: false,
+            pending_install_requests: 0,
+            teardown_committed: false,
+            history: Vec::new(),
+            requested: Requested {
+                allowed: preference.allow_remote_updates,
+                auto_install: preference.auto_install,
+                ..Requested::default()
+            },
+            idle: Idle::default(),
+        };
+        let inner = Arc::new(Inner {
             backend,
-            state: Mutex::new(status),
-            preference: Mutex::new(preference),
-            emit,
+            host,
+            options,
+            state: Mutex::new(state),
+            log_lock: Mutex::new(()),
+            preference_lock: Mutex::new(()),
+        });
+        let event = inner.record(&mut inner.lock());
+        inner.append_log(&event);
+        Self { inner }
+    }
+
+    /// `updater.start()` with the feed of `updateFeed.connect`: the first check after 12 s, then every hour.
+    pub fn start(&self, feed_configured: bool) {
+        let inner = &self.inner;
+        let mut state = inner.lock();
+        if state.started {
+            return;
+        }
+        state.started = true;
+        state.feed_configured = feed_configured;
+        let (phase, message) = inner.resting(&state);
+        state.status.phase = phase;
+        state.status.message = message;
+        state.checks_scheduled = true;
+        if inner.active(&state) {
+            inner.schedule_check(&mut state, inner.options.timing.initial_check);
         }
     }
 
+    /// `stop()` of the update service and `dispose()` of the restart when idle (the quit): no more checks; a held
+    /// routine window is saved.
+    pub fn stop(&self) {
+        let inner = &self.inner;
+        let mut state = inner.lock();
+        state.check_timer = 0;
+        if state.status.phase != Phase::Installing {
+            state.phase_timer = 0;
+        }
+        state.idle.timer = 0;
+        state.requested.timer = 0;
+        state.requested.spread_timer = 0;
+        let held = state.idle.held_since;
+        drop(state);
+        inner.keep_hold(held);
+    }
+
+    /// `getStatus()`.
     pub fn status(&self) -> Status {
-        self.state.lock().unwrap().clone()
+        self.inner.status()
     }
 
-    pub fn preference(&self) -> Preference {
-        *self.preference.lock().unwrap()
+    /// `setFeed(configured)`: a new update server.
+    pub fn set_feed(&self, configured: bool) {
+        self.inner.set_feed(configured);
     }
 
-    /// Merges the given fields into the preference; returns the new value.
-    pub fn set_preference(&self, change: &Value) -> Preference {
-        let mut guard = self.preference.lock().unwrap();
-        // Borrow through the plain reference: separate fields of the guard cannot be borrowed at once.
-        let preference: &mut Preference = &mut guard;
-        for (name, field) in [
-            ("autoDownload", &mut preference.auto_download),
-            ("allowRemoteUpdates", &mut preference.allow_remote_updates),
-            ("autoInstall", &mut preference.auto_install),
-        ] {
-            if let Some(value) = change.get(name).and_then(Value::as_bool) {
-                *field = value;
-            }
+    /// `checkForUpdates()`.
+    pub async fn check(&self) -> Status {
+        self.inner.check(true).await
+    }
+
+    /// `downloadUpdate()`.
+    pub async fn download(&self) -> Status {
+        self.inner.download().await
+    }
+
+    /// The `update:install` handler: with work that a restart would stop (other than the agent start), the restart
+    /// waits until no work runs (`idleRestart.request("update")`); else `installUpdate()`.
+    pub async fn install(&self) -> Result<Status, String> {
+        let readiness = self.inner.readiness().await;
+        if readiness.reasons.iter().any(|reason| reason != "initialization") {
+            return self.inner.idle_request(IdleTarget::Update);
         }
-        *preference
+        self.inner.install().await?;
+        Ok(self.status())
     }
 
-    fn update(&self, change: impl FnOnce(&mut Status)) -> Status {
-        let status = {
-            let mut state = self.state.lock().unwrap();
-            change(&mut state);
-            state.clone()
+    /// `readUpdatePreference(updatePreferenceFile)`.
+    pub fn preference(&self) -> Result<Preference, String> {
+        read_preference_file(&self.inner.options.preference_file)
+    }
+
+    /// `requestedUpdate.setPreference(change)`.
+    pub fn set_preference(&self, change: PreferenceChange) -> Result<Preference, String> {
+        self.inner.set_preference(change)
+    }
+
+    /// `requestedUpdate.changeSettings(change)` of the host's update channel: refused when remote updates are off,
+    /// else the preference changes and every app window hears of it (`update:preference-event`).
+    #[allow(dead_code)] // SRV2's host update channel calls it (the `hostUpdate` settings of a server member).
+    pub fn change_settings(&self, change: PreferenceChange) -> Result<Preference, String> {
+        self.inner.assert_allowed()?;
+        let preference = self.inner.set_preference(change)?;
+        self.inner.host.preference_changed(&preference);
+        Ok(preference)
+    }
+
+    /// `update:cancel-scheduled-restart`: `requestedUpdate.cancel()`, then the status.
+    pub fn cancel_scheduled_restart(&self) -> Result<Status, String> {
+        self.inner.requested_cancel()?;
+        Ok(self.status())
+    }
+
+    /// `idleRestart.request(target)`.
+    pub fn restart_when_idle(&self, target: IdleTarget) -> Result<Status, String> {
+        self.inner.idle_request(target)
+    }
+
+    /// `idleRestart.cancel()`.
+    pub fn cancel_idle_restart(&self) -> Result<Status, String> {
+        self.inner.idle_cancel()
+    }
+
+    /// `idleRestart.restartNow()`.
+    pub fn restart_now(&self) -> Result<Status, String> {
+        self.inner.idle_restart_now()
+    }
+
+    /// Runs one `update:*` request channel; `args` are the renderer's arguments.
+    pub async fn call(&self, channel: &str, args: &[Value]) -> Result<Value, String> {
+        let first = args.first().unwrap_or(&Value::Null);
+        let status = match channel {
+            "update:get-status" => self.status(),
+            "update:check" => self.check().await,
+            "update:download" => self.download().await,
+            "update:install" => self.install().await?,
+            "update:get-preference" => return to_json(&self.preference()?),
+            "update:set-preference" => {
+                let change = parse_preference_change(first)?;
+                return to_json(&self.set_preference(change)?);
+            }
+            "update:cancel-scheduled-restart" => self.cancel_scheduled_restart()?,
+            "update:restart-when-idle" => self.restart_when_idle(parse_idle_target(first)?)?,
+            "update:cancel-idle-restart" => self.cancel_idle_restart()?,
+            "update:restart-now" => self.restart_now()?,
+            other => return Err(format!("channel not handled by the updater: {other}")),
         };
-        (self.emit)(&status);
-        status
+        to_json(&status)
+    }
+}
+
+fn to_json(value: &impl Serialize) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
+impl<B: Backend> Inner<B> {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn fail(&self, code: FailureCode, message: String) -> Status {
-        self.update(|status| {
+    /// `#active`: this build can update and a feed is set.
+    fn active(&self, state: &State) -> bool {
+        self.backend.is_some() && state.feed_configured
+    }
+
+    /// `#restingState`.
+    fn resting(&self, state: &State) -> (Phase, Option<String>) {
+        if self.backend.is_none() {
+            (Phase::Unsupported, Some(self.options.unsupported_message.to_owned()))
+        } else if !state.feed_configured {
+            (Phase::Unsupported, Some(text::NO_SERVER.to_owned()))
+        } else {
+            (Phase::Idle, None)
+        }
+    }
+
+    fn status(&self) -> Status {
+        self.lock().status.clone()
+    }
+
+    /// `#recordStatus`: the last 20 phases, and one line for `update.log`.
+    fn record(&self, state: &mut State) -> Value {
+        let event = json!({
+            "at": now_iso(),
+            "phase": state.status.phase,
+            "errorCode": state.status.error_code,
+        });
+        if state.history.len() >= MAX_DIAGNOSTIC_EVENTS {
+            state.history.remove(0);
+        }
+        state.history.push(event.clone());
+        event
+    }
+
+    /// `appendUpdateLog`: `<logs>/update.log` (0600, folder 0700), moved to `update.log.1` at 1 MiB. Failures are
+    /// ignored.
+    fn append_log(&self, event: &Value) {
+        let Some(directory) = &self.options.log_directory else { return };
+        let _guard = self.log_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = append_update_log(directory, event);
+    }
+
+    /// `#setStatus`: the change, the record, the time limit of the phase, then the `status` event (the renderer and the
+    /// scheduled restart hear of it).
+    fn set_status(self: &Arc<Self>, change: impl FnOnce(&mut Status)) {
+        let (status, event) = {
+            let mut state = self.lock();
+            change(&mut state.status);
+            let event = self.record(&mut state);
+            self.arm_phase_timer(&mut state);
+            (state.status.clone(), event)
+        };
+        self.append_log(&event);
+        self.host.status_changed(&status);
+        self.advance();
+    }
+
+    /// `#setError`.
+    fn set_error(self: &Arc<Self>, code: FailureCode, message: Option<&str>) {
+        let message = message.unwrap_or_else(|| error_message(code)).to_owned();
+        self.set_status(|status| {
             status.phase = Phase::Error;
             status.progress = None;
-            status.error_code = Some(code);
+            status.checked_at = Some(now_iso());
             status.message = Some(message);
-        })
+            status.error_code = Some(code);
+        });
     }
 
-    /// Looks for an update. Does nothing while another step runs. With `autoDownload` a found update is downloaded at once.
-    pub async fn check(&self) -> Status {
-        let Some(backend) = &self.backend else {
-            return self.status();
+    /// `#armPhaseTimer`: a busy phase that does not change in its time fails (`#failStalledPhase`).
+    fn arm_phase_timer(self: &Arc<Self>, state: &mut State) {
+        let timing = &self.options.timing;
+        let timeout = match state.status.phase {
+            Phase::Checking => timing.check_timeout,
+            Phase::Downloading => timing.download_stall,
+            Phase::Installing => timing.install_timeout,
+            _ => {
+                state.phase_timer = 0;
+                return;
+            }
         };
-        if self.status().phase.busy() {
-            return self.status();
+        let id = state.next_timer();
+        state.phase_timer = id;
+        let this = Arc::clone(self);
+        spawn(async move {
+            tokio::time::sleep(timeout).await;
+            {
+                let mut state = this.lock();
+                if state.phase_timer != id {
+                    return;
+                }
+                state.phase_timer = 0;
+            }
+            this.fail_stalled_phase();
+        });
+    }
+
+    /// `#failStalledPhase`.
+    fn fail_stalled_phase(self: &Arc<Self>) {
+        let mut state = self.lock();
+        match state.status.phase {
+            Phase::Checking => {
+                state.check_generation += 1;
+                drop(state);
+                self.set_error(FailureCode::CheckFailed, Some(text::CHECK_STALLED));
+                let mut state = self.lock();
+                self.schedule_check(&mut state, self.options.timing.check_interval);
+            }
+            Phase::Downloading => {
+                state.download_generation += 1;
+                state.active_download = None;
+                state.cancel_download();
+                drop(state);
+                self.set_error(FailureCode::DownloadFailed, Some(text::DOWNLOAD_STALLED));
+            }
+            Phase::Installing => {
+                state.install_generation += 1;
+                drop(state);
+                self.set_error(FailureCode::InstallFailed, Some(text::INSTALL_FAILED));
+            }
+            _ => {}
         }
-        self.update(|status| {
+    }
+
+    /// `#scheduleCheck`: one timer; a new one replaces the old.
+    fn schedule_check(self: &Arc<Self>, state: &mut State, delay: Duration) {
+        let id = state.next_timer();
+        state.check_timer = id;
+        let this = Arc::clone(self);
+        spawn(async move {
+            tokio::time::sleep(delay).await;
+            {
+                let mut state = this.lock();
+                if state.check_timer != id {
+                    return;
+                }
+                state.check_timer = 0;
+            }
+            this.check(false).await;
+        });
+    }
+
+    /// `setFeed(configured)`.
+    fn set_feed(self: &Arc<Self>, configured: bool) {
+        let pending = {
+            let mut state = self.lock();
+            if self.backend.is_none() || state.install_started {
+                state.feed_configured = configured;
+                return;
+            }
+            let pending = state.check_request.clone();
+            state.feed_configured = configured;
+            state.check_generation += 1;
+            state.download_generation += 1;
+            state.active_download = None;
+            state.cancel_download();
+            state.downloaded_version = None;
+            state.check_timer = 0;
+            pending
+        };
+        self.set_status(|status| {
+            status.available_version = None;
+            status.progress = None;
+            status.error_code = None;
+            if configured {
+                status.phase = Phase::Idle;
+                status.message = None;
+            } else {
+                status.phase = Phase::Unsupported;
+                status.message = Some(text::NO_SERVER.to_owned());
+            }
+        });
+        let mut state = self.lock();
+        if !configured || !state.started || !state.checks_scheduled {
+            return;
+        }
+        let Some(mut pending) = pending else {
+            self.schedule_check(&mut state, Duration::ZERO);
+            return;
+        };
+        drop(state);
+        let this = Arc::clone(self);
+        spawn(async move {
+            while pending.borrow().is_none() {
+                if pending.changed().await.is_err() {
+                    break;
+                }
+            }
+            let mut state = this.lock();
+            if this.active(&state) && state.check_timer == 0 && state.status.phase == Phase::Idle {
+                this.schedule_check(&mut state, Duration::ZERO);
+            }
+        });
+    }
+
+    /// `#check(joinOutstandingRequest)`.
+    async fn check(self: &Arc<Self>, join: bool) -> Status {
+        enum Start {
+            Answer(Status),
+            Superseding,
+            Check(u64),
+        }
+        let start = {
+            let mut state = self.lock();
+            if !self.active(&state) || state.teardown_committed {
+                Start::Answer(state.status.clone())
+            } else if state.status.phase == Phase::Ready {
+                Start::Superseding
+            } else if state.status.phase.busy() {
+                if state.status.phase == Phase::Downloading && !join {
+                    self.schedule_check(&mut state, self.options.timing.check_interval);
+                }
+                Start::Answer(state.status.clone())
+            } else if state.check_request.is_some() && !join {
+                self.schedule_check(&mut state, self.options.timing.check_interval);
+                Start::Answer(state.status.clone())
+            } else {
+                state.check_generation += 1;
+                Start::Check(state.check_generation)
+            }
+        };
+        let generation = match start {
+            Start::Answer(status) => return status,
+            Start::Superseding => return self.check_superseding().await,
+            Start::Check(generation) => generation,
+        };
+        self.set_status(|status| {
             status.phase = Phase::Checking;
+            status.progress = None;
             status.message = None;
             status.error_code = None;
         });
-        match backend.check().await {
+        let checked = self.issue_check().await;
+        {
+            let mut state = self.lock();
+            if state.check_generation != generation {
+                return state.status.clone();
+            }
+            self.schedule_check(&mut state, self.options.timing.check_interval);
+        }
+        match checked {
+            Err(error) => self.set_error(FailureCode::CheckFailed, Some(describe_check_failure(&error))),
             Ok(Some(version)) => {
-                self.update(|status| {
-                    status.phase = Phase::Available;
-                    status.available_version = Some(version);
+                {
+                    let mut state = self.lock();
+                    if state.downloaded_version.as_deref() != Some(version.as_str()) {
+                        state.downloaded_version = None;
+                    }
+                }
+                self.mark_available(version);
+            }
+            Ok(None) => {
+                self.lock().downloaded_version = None;
+                self.set_status(|status| {
+                    status.phase = Phase::UpToDate;
+                    status.available_version = None;
+                    status.progress = None;
+                    status.message = None;
+                    status.error_code = None;
                     status.checked_at = Some(now_iso());
                 });
-                if self.preference().auto_download {
-                    self.download().await
-                } else {
-                    self.status()
+            }
+        }
+        self.download_when_automatic();
+        self.status()
+    }
+
+    /// `if (this.#autoDownload && this.#status.phase === "available") fork(downloadUpdate())`.
+    fn download_when_automatic(self: &Arc<Self>) {
+        let start = {
+            let state = self.lock();
+            state.auto_download && state.status.phase == Phase::Available
+        };
+        if start {
+            self.fork_download();
+        }
+    }
+
+    fn fork_download(self: &Arc<Self>) {
+        let this = Arc::clone(self);
+        spawn(async move {
+            this.download().await;
+        });
+    }
+
+    /// `#checkSupersedingRelease`: a check while an update is ready downloads a newer release in its place.
+    async fn check_superseding(self: &Arc<Self>) -> Status {
+        let downloaded = {
+            let mut state = self.lock();
+            self.schedule_check(&mut state, self.options.timing.check_interval);
+            if !state.auto_download || state.check_request.is_some() {
+                return state.status.clone();
+            }
+            state.downloaded_version.clone()
+        };
+        let Ok(found) = self.issue_check().await else { return self.status() };
+        let version = {
+            let mut state = self.lock();
+            let newer = match (&found, &downloaded) {
+                (Some(found), Some(downloaded)) => crate::features::start_attempts::is_newer_release(found, downloaded),
+                _ => false,
+            };
+            if state.status.phase != Phase::Ready
+                || state.downloaded_version != downloaded
+                || state.install_started
+                || state.pending_install_requests > 0
+                || state.teardown_committed
+                || !state.auto_download
+                || !newer
+            {
+                return state.status.clone();
+            }
+            state.downloaded_version = None;
+            found.unwrap_or_default()
+        };
+        self.mark_available(version);
+        self.fork_download();
+        self.status()
+    }
+
+    /// `#issueCheck`: one request to the feed at a time; a second caller waits for the same answer.
+    async fn issue_check(self: &Arc<Self>) -> CheckResult {
+        type Pending = watch::Receiver<Option<CheckResult>>;
+        enum Turn {
+            Wait(Pending),
+            Ask(watch::Sender<Option<CheckResult>>, Pending),
+        }
+        let turn = {
+            let mut state = self.lock();
+            match &state.check_request {
+                Some(pending) => Turn::Wait(pending.clone()),
+                None => {
+                    let (sender, receiver) = watch::channel(None);
+                    state.check_request = Some(receiver.clone());
+                    Turn::Ask(sender, receiver)
                 }
             }
-            Ok(None) => self.update(|status| {
-                status.phase = Phase::UpToDate;
-                status.available_version = None;
-                status.checked_at = Some(now_iso());
-            }),
-            Err(message) => self.fail(FailureCode::CheckFailed, message),
+        };
+        match turn {
+            Turn::Wait(mut pending) => loop {
+                if let Some(result) = pending.borrow().clone() {
+                    return result;
+                }
+                if pending.changed().await.is_err() {
+                    return Err("The update check stopped.".into());
+                }
+            },
+            Turn::Ask(sender, receiver) => {
+                let result = match &self.backend {
+                    Some(backend) => backend.check().await,
+                    None => Err(text::UNSUPPORTED.into()),
+                };
+                if let Err(error) = &result {
+                    log_failure("CodeBot update check failed.", error);
+                }
+                let _ = sender.send(Some(result.clone()));
+                let mut state = self.lock();
+                if state.check_request.as_ref().is_some_and(|pending| pending.same_channel(&receiver)) {
+                    state.check_request = None;
+                }
+                result
+            }
         }
     }
 
-    /// Downloads the update that `check` found. Only from the `available` phase.
-    pub async fn download(&self) -> Status {
-        let Some(backend) = &self.backend else {
-            return self.status();
-        };
-        if self.status().phase != Phase::Available {
-            return self.status();
-        }
-        self.update(|status| {
-            status.phase = Phase::Downloading;
-            status.progress = Some(0.0);
+    /// `#markAvailable`.
+    fn mark_available(self: &Arc<Self>, version: String) {
+        self.set_status(|status| {
+            status.phase = Phase::Available;
+            status.available_version = Some(version);
+            status.progress = None;
+            status.message = None;
+            status.error_code = None;
+            status.checked_at = Some(now_iso());
         });
-        let report = |fraction: f64| {
-            self.update(|status| status.progress = Some(fraction.clamp(0.0, 1.0)));
+    }
+
+    /// `#markReady`.
+    fn mark_ready(self: &Arc<Self>, version: Option<String>) {
+        let message = {
+            let mut state = self.lock();
+            state.downloaded_version = version.clone();
+            version
+                .as_ref()
+                .filter(|version| state.not_installed_version.as_ref() == Some(*version))
+                .map(|_| text::NOT_INSTALLED.to_owned())
         };
-        match backend.download(&report).await {
-            Ok(()) => self.update(|status| {
-                status.phase = Phase::Ready;
-                status.progress = Some(1.0);
-            }),
-            Err(message) => self.fail(FailureCode::DownloadFailed, message),
+        self.set_status(|status| {
+            status.phase = Phase::Ready;
+            status.available_version = version;
+            status.progress = Some(100);
+            status.message = message;
+            status.error_code = None;
+        });
+    }
+
+    fn download_live(&self, generation: u64) -> bool {
+        let state = self.lock();
+        state.active_download == Some(generation) && state.download_generation == generation
+    }
+
+    /// `downloadUpdate()`.
+    async fn download(self: &Arc<Self>) -> Status {
+        let (generation, cancel) = {
+            let mut state = self.lock();
+            if !self.active(&state) || state.teardown_committed || !state.can_download() || state.download_in_flight
+            {
+                return state.status.clone();
+            }
+            state.download_in_flight = true;
+            state.download_generation += 1;
+            let generation = state.download_generation;
+            state.active_download = Some(generation);
+            let cancel = Arc::new(Notify::new());
+            state.download_cancel = Some(Arc::clone(&cancel));
+            (generation, cancel)
+        };
+        self.set_status(|status| {
+            status.phase = Phase::Downloading;
+            status.progress = None;
+            status.message = None;
+            status.error_code = None;
+        });
+        let report = |percent: f64| {
+            if self.download_live(generation) {
+                self.set_status(|status| {
+                    status.phase = Phase::Downloading;
+                    status.progress = clamp_progress(percent);
+                    status.error_code = None;
+                });
+            }
+        };
+        let result = match &self.backend {
+            Some(backend) => tokio::select! {
+                result = backend.download(&report) => result,
+                () = cancel.notified() => Err(BackendError::from("The update download was stopped.")),
+            },
+            None => Err(text::UNSUPPORTED.into()),
+        };
+        match result {
+            Ok(()) => {
+                if self.download_live(generation) {
+                    let version = {
+                        let mut state = self.lock();
+                        state.active_download = None;
+                        state.status.available_version.clone()
+                    };
+                    self.mark_ready(version);
+                }
+            }
+            Err(error) => {
+                let current = self.lock().download_generation == generation;
+                if current {
+                    log_failure("CodeBot update download failed.", &error);
+                    self.lock().active_download = None;
+                    self.set_error(FailureCode::DownloadFailed, download_failure_message(&error));
+                }
+            }
+        }
+        {
+            let mut state = self.lock();
+            state.download_in_flight = false;
+            if state.download_cancel.as_ref().is_some_and(|current| Arc::ptr_eq(current, &cancel)) {
+                state.download_cancel = None;
+            }
+        }
+        self.status()
+    }
+
+    /// `installUpdate()`: the refusals, then `installing`, `beforeInstall`, the install record and `quitAndInstall`.
+    async fn install(self: &Arc<Self>) -> Result<(), String> {
+        {
+            let mut state = self.lock();
+            if !state.can_install() || state.install_started {
+                return Err(text::NOT_READY.into());
+            }
+            state.pending_install_requests += 1;
+        }
+        let siblings = self.host.siblings().await;
+        self.lock().pending_install_requests -= 1;
+        let siblings = siblings?;
+        if !siblings.is_empty() {
+            return Err(sibling_message(&siblings, self.options.current_uid).into());
+        }
+        if let Some(problem) = install_location_problem(
+            self.options.platform,
+            self.options.app_bundle.as_deref(),
+            self.options.app_image.as_deref(),
+        ) {
+            tracing::warn!("{}", problem.log_line());
+            return Err(problem.message().into());
+        }
+        let generation = {
+            let mut state = self.lock();
+            if !state.can_install() || state.install_started {
+                return Err(text::NOT_READY.into());
+            }
+            state.install_generation += 1;
+            state.install_started = true;
+            state.install_generation
+        };
+        self.set_status(|status| {
+            status.phase = Phase::Installing;
+            status.progress = Some(100);
+            status.message = None;
+            status.error_code = None;
+        });
+        let handed_over = self.hand_over(generation).await;
+        match handed_over {
+            Err(error) if self.lock().install_generation == generation => {
+                log_failure("CodeBot update install failed.", &error);
+                self.set_error(FailureCode::InstallFailed, Some(text::INSTALL_FAILED));
+                Err(text::RESTART_FAILED.into())
+            }
+            _ => Ok(()),
         }
     }
 
-    /// Installs the downloaded update and restarts the app. Only from the `ready` phase.
-    pub async fn install(&self) -> Status {
-        let Some(backend) = &self.backend else {
-            return self.status();
+    async fn hand_over(self: &Arc<Self>, generation: u64) -> Result<(), BackendError> {
+        self.lock().teardown_committed = true;
+        self.host.before_install().await.map_err(BackendError::from)?;
+        let pending = {
+            let state = self.lock();
+            if state.install_generation != generation {
+                return Ok(());
+            }
+            state.check_request.clone()
         };
-        if self.status().phase != Phase::Ready {
-            return self.status();
+        if let Some(mut pending) = pending {
+            while pending.borrow().is_none() {
+                if pending.changed().await.is_err() {
+                    break;
+                }
+            }
         }
-        self.update(|status| status.phase = Phase::Installing);
-        match backend.install().await {
-            // A working install restarts the app. If it returns, there is nothing more to show.
-            Ok(()) => self.status(),
-            Err(message) => self.fail(FailureCode::InstallFailed, message),
+        let downloaded = {
+            let state = self.lock();
+            if state.install_generation != generation {
+                return Ok(());
+            }
+            state.downloaded_version.clone()
+        };
+        if self.options.platform == "darwin"
+            && let (Some(path), Some(target)) = (&self.options.install_record, downloaded)
+            && let Err(error) = write_install_record(path, &self.options.current_version, &target)
+        {
+            tracing::warn!(%error, "The update install record was not saved.");
+        }
+        let Some(backend) = &self.backend else { return Err(text::UNSUPPORTED.into()) };
+        backend.install().await?;
+        let mut state = self.lock();
+        self.arm_phase_timer(&mut state);
+        Ok(())
+    }
+
+    /// The restart readiness of now (`describeRestartReadiness`).
+    async fn readiness(self: &Arc<Self>) -> Readiness {
+        let mut input = self.host.readiness().await;
+        input.updater_busy = self.lock().status.phase.busy();
+        check_restart_readiness(input)
+    }
+
+    // The scheduled restart (`requested-update.ts`, local part).
+
+    /// `#onStatus` / `#advance`: what the schedule does on each new status.
+    fn advance(self: &Arc<Self>) {
+        let mut state = self.lock();
+        if state.requested.schedule.is_none() {
+            drop(state);
+            self.install_automatically();
+            return;
+        }
+        match state.status.phase {
+            Phase::Available => {
+                drop(state);
+                self.fork_download();
+            }
+            Phase::Ready => {
+                if state.requested.timer == 0 {
+                    self.schedule_attempt(&mut state, self.options.timing.grace);
+                }
+            }
+            Phase::UpToDate | Phase::Error | Phase::Unsupported => {
+                drop(state);
+                self.clear_schedule();
+            }
+            _ => {}
+        }
+    }
+
+    /// `#installAutomatically`: with `autoInstall`, a found update is downloaded and installed when no work runs, at
+    /// a random time within 30 minutes (so the computers of a team do not restart at once).
+    fn install_automatically(self: &Arc<Self>) {
+        let mut state = self.lock();
+        if !state.requested.auto_install {
+            return;
+        }
+        let Some(available) = state.status.available_version.clone() else { return };
+        if state.requested.declined_version.as_ref() == Some(&available) {
+            return;
+        }
+        match state.status.phase {
+            Phase::Available => {
+                drop(state);
+                self.fork_download();
+            }
+            Phase::Ready => {
+                if state.requested.spread_timer != 0 {
+                    return;
+                }
+                if state.requested.spread_version.as_ref() != Some(&available) {
+                    state.requested.spread_version = Some(available.clone());
+                    let spread = self.options.timing.automatic_spread.as_millis() as f64;
+                    let wait = (self.host.random() * spread).floor();
+                    if wait > 0.0 {
+                        tracing::info!(
+                            "The automatic restart into {available} waits {} s.",
+                            (wait / 1000.0).round() as u64
+                        );
+                        let id = state.next_timer();
+                        state.requested.spread_timer = id;
+                        let this = Arc::clone(self);
+                        spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(wait as u64)).await;
+                            {
+                                let mut state = this.lock();
+                                if state.requested.spread_timer != id {
+                                    return;
+                                }
+                                state.requested.spread_timer = 0;
+                            }
+                            this.advance();
+                        });
+                        return;
+                    }
+                }
+                let id = state.next_timer();
+                state.requested.schedule = Some(Schedule {
+                    id,
+                    member_id: None,
+                    requested_by: None,
+                    mode: RestartMode::WhenIdle,
+                    waiting_for: Vec::new(),
+                    waiting_since: None,
+                });
+                tracing::info!("Scheduled the automatic restart into {available}.");
+                drop(state);
+                self.publish_schedule();
+                let mut state = self.lock();
+                self.schedule_attempt(&mut state, self.options.timing.grace);
+            }
+            _ => {}
+        }
+    }
+
+    /// `#scheduleAttempt`.
+    fn schedule_attempt(self: &Arc<Self>, state: &mut State, delay: Duration) {
+        let id = state.next_timer();
+        state.requested.timer = id;
+        let this = Arc::clone(self);
+        spawn(async move {
+            tokio::time::sleep(delay).await;
+            {
+                let mut state = this.lock();
+                if state.requested.timer != id {
+                    return;
+                }
+                state.requested.timer = 0;
+            }
+            this.attempt().await;
+        });
+    }
+
+    /// `#attemptEffect`: waits while work runs (`when-idle`), then installs.
+    async fn attempt(self: &Arc<Self>) {
+        let mode = {
+            let state = self.lock();
+            let Some(schedule) = &state.requested.schedule else { return };
+            if state.status.phase != Phase::Ready {
+                return;
+            }
+            schedule.mode
+        };
+        let waiting_for = if mode == RestartMode::WhenIdle { self.waiting_for().await } else { Vec::new() };
+        enum Next {
+            Stop,
+            Wait { publish: bool },
+            Install { id: u64, automatic: bool, available: Option<String>, republish: bool },
+        }
+        let next = {
+            let mut state = self.lock();
+            let available = state.status.available_version.clone();
+            match state.requested.schedule.as_mut() {
+                None => Next::Stop,
+                Some(schedule) if !waiting_for.is_empty() => {
+                    schedule.waiting_since.get_or_insert_with(Instant::now);
+                    let publish = waiting_for != schedule.waiting_for;
+                    if publish {
+                        schedule.waiting_for = waiting_for.clone();
+                        tracing::info!(
+                            "The update restart that {} asked for waits for: {}.",
+                            schedule.describe(),
+                            waiting_for.join(", ")
+                        );
+                    }
+                    Next::Wait { publish }
+                }
+                Some(schedule) => {
+                    if let Some(since) = schedule.waiting_since {
+                        tracing::info!(
+                            "The update restart that {} asked for stopped waiting after {} s.",
+                            schedule.describe(),
+                            since.elapsed().as_secs_f64().round() as u64
+                        );
+                    }
+                    let republish = !schedule.waiting_for.is_empty();
+                    schedule.waiting_for.clear();
+                    tracing::info!("Restarting to install the update that {} asked for.", schedule.describe());
+                    let next =
+                        Next::Install { id: schedule.id, automatic: schedule.member_id.is_none(), available, republish };
+                    state.requested.installing = true;
+                    next
+                }
+            }
+        };
+        let (id, automatic, available) = match next {
+            Next::Stop => return,
+            Next::Wait { publish } => {
+                if publish {
+                    self.publish_schedule();
+                }
+                let mut state = self.lock();
+                self.schedule_attempt(&mut state, self.options.timing.poll);
+                return;
+            }
+            Next::Install { id, automatic, available, republish } => {
+                if republish {
+                    self.publish_schedule();
+                }
+                (id, automatic, available)
+            }
+        };
+        let installed = self.install().await;
+        let mut state = self.lock();
+        state.requested.installing = false;
+        if let Err(error) = installed {
+            tracing::info!("The requested update restart failed: {error}");
+            if state.requested.schedule.as_ref().is_some_and(|schedule| schedule.id == id) {
+                if automatic {
+                    state.requested.declined_version = available;
+                }
+                drop(state);
+                self.clear_schedule();
+            }
+        }
+    }
+
+    /// `#waitingFor` (no client use in the desktop app).
+    async fn waiting_for(self: &Arc<Self>) -> Vec<String> {
+        let readiness = self.readiness().await;
+        if readiness.safe_to_restart { Vec::new() } else { unique(readiness.reasons) }
+    }
+
+    /// `#clear`.
+    fn clear_schedule(self: &Arc<Self>) {
+        {
+            let mut state = self.lock();
+            state.requested.timer = 0;
+            state.requested.schedule = None;
+        }
+        self.publish_schedule();
+    }
+
+    /// `#publish`: `setScheduledRestart` (the `status` event without a new `#advance`).
+    fn publish_schedule(self: &Arc<Self>) {
+        let status = {
+            let mut state = self.lock();
+            state.status.scheduled_restart = state.requested.schedule.as_ref().map(|schedule| ScheduledRestart {
+                requested_by: schedule.requested_by.clone(),
+                mode: schedule.mode,
+                waiting_for: schedule.waiting_for.clone(),
+            });
+            state.status.clone()
+        };
+        self.host.status_changed(&status);
+    }
+
+    /// `setPreference(change)`: the file, then the automatic download and install and the schedule follow it.
+    fn set_preference(self: &Arc<Self>, change: PreferenceChange) -> Result<Preference, String> {
+        let preference = {
+            let _guard = self.preference_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let mut preference = read_preference_file(&self.options.preference_file)?;
+            change.apply(&mut preference);
+            write_preference(&self.options.preference_file, &preference).map_err(|error| error.to_string())?;
+            preference
+        };
+        // `setAutoDownload`.
+        let download = {
+            let mut state = self.lock();
+            state.auto_download = preference.auto_download;
+            preference.auto_download && self.active(&state) && state.status.phase == Phase::Available
+        };
+        if download {
+            self.fork_download();
+        }
+        let clear = {
+            let mut state = self.lock();
+            state.requested.allowed = preference.allow_remote_updates;
+            state.requested.auto_install = preference.auto_install;
+            match &state.requested.schedule {
+                Some(schedule) if !state.requested_restarting() => {
+                    if schedule.member_id.is_none() { !state.requested.auto_install } else { !state.requested.allowed }
+                }
+                _ => false,
+            }
+        };
+        if clear {
+            self.clear_schedule();
+        }
+        self.advance();
+        Ok(preference)
+    }
+
+    /// `#assertAllowed` (no host-managed updates in this app).
+    fn assert_allowed(&self) -> Result<(), String> {
+        let state = self.lock();
+        if !state.requested.allowed {
+            return Err(text::REMOTE_DISABLED.into());
+        }
+        if state.status.phase == Phase::Unsupported {
+            return Err(text::UNSUPPORTED.into());
+        }
+        Ok(())
+    }
+
+    /// `requestedUpdate.cancel()`.
+    fn requested_cancel(self: &Arc<Self>) -> Result<(), String> {
+        let mut state = self.lock();
+        if state.requested_restarting() {
+            return Err(text::RESTART_STARTED.into());
+        }
+        let Some(schedule) = &state.requested.schedule else { return Ok(()) };
+        tracing::info!("The update restart that {} asked for was cancelled.", schedule.describe());
+        state.requested.declined_version = state.status.available_version.clone();
+        drop(state);
+        self.clear_schedule();
+        Ok(())
+    }
+
+    // The restart when idle (`idle-restart.ts`).
+
+    /// `request(target)`.
+    fn idle_request(self: &Arc<Self>, target: IdleTarget) -> Result<Status, String> {
+        let hold = {
+            let mut state = self.lock();
+            if state.idle.restarting || state.status.phase == Phase::Installing {
+                return Err(text::ALREADY_RESTARTING.into());
+            }
+            if target == IdleTarget::Update && state.status.phase != Phase::Ready {
+                return Err(text::NOT_READY.into());
+            }
+            let hold = state.idle.held_since.is_none();
+            if hold {
+                state.idle.held_since = Some(SystemTime::now());
+            }
+            hold
+        };
+        if hold {
+            self.host.hold_routines();
+        }
+        tracing::info!("The user asked for a restart when idle ({}).", target.name());
+        self.idle_publish(Some(IdleRestart { target, waiting_for: Vec::new(), error: None }));
+        let mut state = self.lock();
+        self.idle_schedule(&mut state, Duration::ZERO);
+        Ok(state.status.clone())
+    }
+
+    /// `restartNow()`.
+    fn idle_restart_now(self: &Arc<Self>) -> Result<Status, String> {
+        let status = {
+            let mut state = self.lock();
+            if state.idle.restarting || state.status.phase == Phase::Installing {
+                return Err(text::ALREADY_RESTARTING.into());
+            }
+            let Some(status) = state.idle.status.clone().filter(|status| status.error.is_none()) else {
+                return Ok(state.status.clone());
+            };
+            state.idle.timer = 0;
+            status
+        };
+        let waiting = if status.waiting_for.is_empty() { "nothing".to_owned() } else { status.waiting_for.join(", ") };
+        tracing::info!("The user asked to restart now while waiting for: {waiting}.");
+        self.idle_start_restart(&status);
+        let this = Arc::clone(self);
+        spawn(async move { this.idle_restart(status).await });
+        Ok(self.status())
+    }
+
+    /// `cancel()`.
+    fn idle_cancel(self: &Arc<Self>) -> Result<Status, String> {
+        {
+            let state = self.lock();
+            if state.idle.restarting {
+                return Err(text::ALREADY_RESTARTING.into());
+            }
+            if state.idle.status.as_ref().is_some_and(|status| status.error.is_none()) {
+                tracing::info!("The restart when idle was cancelled.");
+            }
+        }
+        self.idle_end(None);
+        Ok(self.status())
+    }
+
+    fn idle_schedule(self: &Arc<Self>, state: &mut State, delay: Duration) {
+        let id = state.next_timer();
+        state.idle.timer = id;
+        let this = Arc::clone(self);
+        spawn(async move {
+            tokio::time::sleep(delay).await;
+            {
+                let mut state = this.lock();
+                if state.idle.timer != id {
+                    return;
+                }
+                state.idle.timer = 0;
+            }
+            this.idle_attempt().await;
+        });
+    }
+
+    /// `#attempt`.
+    async fn idle_attempt(self: &Arc<Self>) {
+        let Some(status) = self.lock().idle.status.clone().filter(|status| status.error.is_none()) else { return };
+        let readiness = self.readiness().await;
+        if self.lock().idle.status.as_ref() != Some(&status) {
+            // Cancelled or ended while the readiness was read.
+            return;
+        }
+        if !readiness.safe_to_restart {
+            let waiting_for = unique(readiness.reasons);
+            if waiting_for != status.waiting_for {
+                self.idle_publish(Some(IdleRestart { waiting_for, ..status }));
+            }
+            let mut state = self.lock();
+            self.idle_schedule(&mut state, self.options.timing.poll);
+            return;
+        }
+        tracing::info!("No work runs.");
+        self.idle_start_restart(&status);
+        self.idle_restart(status).await;
+    }
+
+    /// `#startRestart`.
+    fn idle_start_restart(self: &Arc<Self>, status: &IdleRestart) {
+        let held = {
+            let mut state = self.lock();
+            state.idle.restarting = true;
+            state.idle.held_since
+        };
+        self.idle_publish(Some(IdleRestart { waiting_for: Vec::new(), ..status.clone() }));
+        self.keep_hold(held);
+    }
+
+    /// `#restart`.
+    async fn idle_restart(self: &Arc<Self>, status: IdleRestart) {
+        if status.target == IdleTarget::Relaunch {
+            tracing::info!("Restarting CodeBot.");
+            self.host.relaunch();
+            return;
+        }
+        tracing::info!("Installing the update.");
+        match self.install().await {
+            Ok(()) => {
+                {
+                    let mut state = self.lock();
+                    state.idle.restarting = false;
+                    state.idle.handed_off = true;
+                }
+                self.idle_publish(None);
+            }
+            Err(message) => {
+                tracing::info!("The restart when idle failed: {message}");
+                {
+                    let mut state = self.lock();
+                    state.idle.restarting = false;
+                    if state.status.error_code == Some(FailureCode::InstallFailed) {
+                        state.idle.handed_off = true;
+                    }
+                }
+                self.idle_end(Some(IdleRestart { waiting_for: Vec::new(), error: Some(message), ..status }));
+            }
+        }
+    }
+
+    /// `#end`.
+    fn idle_end(self: &Arc<Self>, status: Option<IdleRestart>) {
+        self.lock().idle.timer = 0;
+        self.idle_publish(status);
+        let release = {
+            let mut state = self.lock();
+            let release = state.idle.held_since.is_some() && !state.idle.handed_off;
+            if release {
+                state.idle.held_since = None;
+            }
+            release
+        };
+        if release {
+            self.record_hold(None);
+            self.host.release_routines();
+        }
+    }
+
+    /// `#keepHold`: the routines stay held at the next start until this restart is over.
+    fn keep_hold(&self, held_since: Option<SystemTime>) {
+        if let Some(since) = held_since {
+            self.record_hold(Some((since, SystemTime::now())));
+        }
+    }
+
+    /// `recordHold`: `writeRoutineHold` or `clearRoutineHold`.
+    fn record_hold(&self, window: Option<(SystemTime, SystemTime)>) {
+        let Some(path) = &self.options.routine_hold_file else { return };
+        let result = match window {
+            Some((since, until)) => std::fs::write(
+                path,
+                json!({ "version": 1, "since": iso_from_time(since), "until": iso_from_time(until) }).to_string(),
+            ),
+            None => match std::fs::remove_file(path) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            },
+        };
+        if let Err(error) = result {
+            tracing::warn!(%error, "The routine hold could not be saved.");
+        }
+    }
+
+    /// `#publish` of the restart when idle: `setIdleRestart` (the `status` event).
+    fn idle_publish(self: &Arc<Self>, idle: Option<IdleRestart>) {
+        let status = {
+            let mut state = self.lock();
+            state.idle.status = idle.clone();
+            state.status.idle_restart = idle;
+            state.status.clone()
+        };
+        self.host.status_changed(&status);
+        self.advance();
+    }
+}
+
+/// `#logFailure`.
+fn log_failure(text: &str, error: &BackendError) {
+    tracing::warn!(code = ?error.code, status_code = ?error.status, message = %error.message, "{text}");
+}
+
+/// `#siblingSessionMessage`.
+fn sibling_message(siblings: &[Sibling], current_uid: Option<u32>) -> &'static str {
+    match current_uid {
+        Some(uid) if siblings.iter().all(|sibling| sibling.uid == uid) => text::SIBLING_SESSION_SAME_ACCOUNT,
+        _ => text::SIBLING_SESSION,
+    }
+}
+
+/// Why an install cannot start from where the app is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocationProblem {
+    ReadOnlyVolume,
+    AppImageMissing,
+    AppImageReadOnly,
+}
+
+impl LocationProblem {
+    fn message(self) -> &'static str {
+        match self {
+            Self::ReadOnlyVolume => text::READ_ONLY_LOCATION,
+            Self::AppImageMissing => text::APP_IMAGE_MISSING,
+            Self::AppImageReadOnly => text::APP_IMAGE_READ_ONLY,
+        }
+    }
+
+    fn log_line(self) -> &'static str {
+        match self {
+            Self::ReadOnlyVolume => "CodeBot update install refused: the application runs from a read-only volume.",
+            Self::AppImageMissing => "CodeBot update install refused: the AppImage file is missing.",
+            Self::AppImageReadOnly => "CodeBot update install refused: the AppImage folder is not writable.",
         }
     }
 }
 
-/// Reads the saved preference. A missing or broken file gives the defaults (the same as a first start).
-/// `UPDATE_PREFERENCE_FILE` of `update-preference-store.ts` (in the data folder).
-pub const PREFERENCE_FILE: &str = "codebot-update-preference-v1.json";
+/// `isOnReadOnlyVolume` (macOS bundle; App Translocation counts) and `findAppImageInstallProblem` (Linux).
+pub fn install_location_problem(platform: &str, bundle: Option<&Path>, app_image: Option<&Path>) -> Option<LocationProblem> {
+    if platform == "darwin"
+        && let Some(bundle) = bundle
+    {
+        if bundle.to_string_lossy().contains("/AppTranslocation/") {
+            return Some(LocationProblem::ReadOnlyVolume);
+        }
+        if let Err(error) = writable(bundle)
+            && error.raw_os_error() == Some(EROFS)
+        {
+            return Some(LocationProblem::ReadOnlyVolume);
+        }
+    }
+    if platform == "linux"
+        && let Some(image) = app_image
+    {
+        if let Err(error) = std::fs::metadata(image)
+            && (error.kind() == std::io::ErrorKind::NotFound || error.raw_os_error() == Some(ENOTDIR))
+        {
+            return Some(LocationProblem::AppImageMissing);
+        }
+        let folder = image.parent().unwrap_or(Path::new("."));
+        if writable(folder).is_err() {
+            return Some(LocationProblem::AppImageReadOnly);
+        }
+    }
+    None
+}
 
-/// `readUpdatePreference`: the default unless the file has `version: 1` and a boolean `autoDownload`; a field that is
-/// not a boolean takes its default.
-pub fn read_preference(path: &std::path::Path) -> Preference {
-    let defaults = Preference::default();
-    let Some(value) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
-        return defaults;
+#[cfg(unix)]
+const EROFS: i32 = libc::EROFS;
+#[cfg(not(unix))]
+const EROFS: i32 = 30;
+#[cfg(unix)]
+const ENOTDIR: i32 = libc::ENOTDIR;
+#[cfg(not(unix))]
+const ENOTDIR: i32 = 20;
+
+/// `access(path, W_OK)`.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn writable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(std::io::Error::other)?;
+    // SAFETY: `name` is a valid C string for the call.
+    if unsafe { libc::access(name.as_ptr(), libc::W_OK) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(not(unix))]
+fn writable(path: &Path) -> std::io::Result<()> {
+    let metadata = std::fs::metadata(path)?;
+    if metadata.permissions().readonly() { Err(std::io::Error::other("read-only")) } else { Ok(()) }
+}
+
+/// `parseSiblingInstances`: the lines of `/bin/ps -ax -o pid=,uid=,comm=` that run this executable, without this
+/// process and the `excluded` ones (the local server children, `excludedPids`).
+pub fn parse_siblings(output: &str, executable: &str, current_pid: u32, excluded: &[u32]) -> Vec<Sibling> {
+    let mut siblings = Vec::new();
+    if executable.trim().is_empty() {
+        return siblings;
+    }
+    for line in output.split('\n') {
+        // `/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/`
+        let rest = line.trim_start();
+        let Some((pid, rest)) = rest.split_once(char::is_whitespace) else { continue };
+        let rest = rest.trim_start();
+        let Some((uid, command)) = rest.split_once(char::is_whitespace) else { continue };
+        let digits = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+        if !digits(pid) || !digits(uid) {
+            continue;
+        }
+        let (Ok(pid), Ok(uid)) = (pid.parse::<u32>(), uid.parse::<u32>()) else { continue };
+        let command = command.trim();
+        if command.is_empty() || pid == current_pid || excluded.contains(&pid) {
+            continue;
+        }
+        if command != executable && !command.starts_with(&format!("{executable} ")) {
+            continue;
+        }
+        siblings.push(Sibling { pid, uid });
+    }
+    siblings
+}
+
+/// `readNotInstalledUpdate`: the version that the last install restart did not install, else the record goes.
+pub fn read_not_installed(path: &Path, current_version: &str) -> Option<String> {
+    let record = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let from = record.as_ref().and_then(|record| record.get("fromVersion")).and_then(Value::as_str);
+    let target = record.as_ref().and_then(|record| record.get("targetVersion")).and_then(Value::as_str);
+    if let (Some(from), Some(target)) = (from, target)
+        && from == current_version
+        && target != current_version
+    {
+        return Some(target.to_owned());
+    }
+    let _ = std::fs::remove_file(path);
+    None
+}
+
+/// `writeUpdateInstallRecord` (0600).
+fn write_install_record(path: &Path, from: &str, target: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let text = json!({ "fromVersion": from, "targetVersion": target }).to_string();
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)?.write_all(text.as_bytes())
+}
+
+/// `appendUpdateLog`.
+fn append_update_log(directory: &Path, event: &Value) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(directory)?;
+    let path = directory.join("update.log");
+    let size = std::fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+    if size >= MAX_LOG_BYTES {
+        let rotated = directory.join("update.log.1");
+        let _ = std::fs::remove_file(&rotated);
+        std::fs::rename(&path, &rotated)?;
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(&path)?.write_all(format!("{event}\n").as_bytes())
+}
+
+/// `readUpdatePreference` for the channels: the default unless the file has `version: 1` and a boolean
+/// `autoDownload` (a field that is not a boolean takes its default); a missing file or text that is not JSON gives the
+/// defaults, other read errors fail.
+pub fn read_preference_file(path: &Path) -> Result<Preference, String> {
+    let text = match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Preference::default()),
+        Err(error) => return Err(error.to_string()),
     };
-    let (Some(1), Some(auto_download)) = (value.get("version").and_then(Value::as_u64), value.get("autoDownload").and_then(Value::as_bool)) else {
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Ok(Preference::default()) };
+    Ok(preference_of(&value))
+}
+
+fn preference_of(value: &Value) -> Preference {
+    let defaults = Preference::default();
+    let (Some(1), Some(auto_download)) =
+        (value.get("version").and_then(Value::as_u64), value.get("autoDownload").and_then(Value::as_bool))
+    else {
         return defaults;
     };
     Preference {
         auto_download,
-        allow_remote_updates: value.get("allowRemoteUpdates").and_then(Value::as_bool).unwrap_or(defaults.allow_remote_updates),
+        allow_remote_updates: value
+            .get("allowRemoteUpdates")
+            .and_then(Value::as_bool)
+            .unwrap_or(defaults.allow_remote_updates),
         auto_install: value.get("autoInstall").and_then(Value::as_bool).unwrap_or(defaults.auto_install),
     }
 }
 
+/// Reads the saved preference for the start: any failure gives the defaults (the same as a first start).
+pub fn read_preference(path: &Path) -> Preference {
+    read_preference_file(path).unwrap_or_default()
+}
+
 /// `writeUpdatePreference`: `{ version: 1, ...preference }` through a temporary file (`writePreferenceFile`).
-pub fn write_preference(path: &std::path::Path, preference: &Preference) -> std::io::Result<()> {
+pub fn write_preference(path: &Path, preference: &Preference) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -286,9 +2068,14 @@ pub fn write_preference(path: &std::path::Path, preference: &Preference) -> std:
     crate::prefs::write_json_atomically(path, &value)
 }
 
+/// `isNixStoreInstall`.
+pub fn unsupported_message(executable: &Path) -> &'static str {
+    if executable.starts_with("/nix/store/") { text::MANAGED_BY_NIX } else { text::UNSUPPORTED }
+}
+
 /// The backend this build uses: `tauri-plugin-updater` with the feature `updater`, none without it.
 #[cfg(feature = "updater")]
-pub type ShellBackend = tauri_backend::TauriBackend;
+pub type ShellBackend = tauri_backend::TauriBackend<tauri::Wry>;
 
 /// Without the feature there is no backend; this type is never made (`Updates::new` gets `None`).
 #[cfg(not(feature = "updater"))]
@@ -296,13 +2083,13 @@ pub enum ShellBackend {}
 
 #[cfg(not(feature = "updater"))]
 impl Backend for ShellBackend {
-    async fn check(&self) -> Result<Option<String>, String> {
+    async fn check(&self) -> Result<Option<String>, BackendError> {
         match *self {}
     }
-    async fn download(&self, _progress: &(dyn Fn(f64) + Sync)) -> Result<(), String> {
+    async fn download(&self, _progress: &(dyn Fn(f64) + Sync)) -> Result<(), BackendError> {
         match *self {}
     }
-    async fn install(&self) -> Result<(), String> {
+    async fn install(&self) -> Result<(), BackendError> {
         match *self {}
     }
 }
@@ -323,11 +2110,10 @@ pub fn shell_backend(app: &tauri::AppHandle) -> Option<ShellBackend> {
         .and_then(|updater| updater.get("pubkey"))
         .and_then(Value::as_str)
         .map(str::to_owned);
-    let built_in = option_env!("CODEBOT_UPDATER_PUBKEY").map(str::to_owned).or(config_key).filter(|key| !key.trim().is_empty());
-    let pubkey = std::env::var("CODEBOT_UPDATER_PUBKEY")
-        .ok()
-        .filter(|key| !key.trim().is_empty())
-        .or_else(|| built_in.clone())?;
+    let built_in =
+        option_env!("CODEBOT_UPDATER_PUBKEY").map(str::to_owned).or(config_key).filter(|key| !key.trim().is_empty());
+    let pubkey =
+        std::env::var("CODEBOT_UPDATER_PUBKEY").ok().filter(|key| !key.trim().is_empty()).or_else(|| built_in.clone())?;
     let on = updater_switch(
         std::env::var("CODEBOT_TAURI_UPDATER").ok().as_deref(),
         crate::features::packaged(),
@@ -336,13 +2122,14 @@ pub fn shell_backend(app: &tauri::AppHandle) -> Option<ShellBackend> {
     if !on {
         return None;
     }
-    app.plugin(
-        tauri_plugin_updater::Builder::new()
-            .pubkey(pubkey.clone())
-            .build(),
-    )
-    .ok()?;
-    Some(tauri_backend::TauriBackend::new(app.clone(), pubkey))
+    app.plugin(tauri_plugin_updater::Builder::new().pubkey(pubkey.clone()).build()).ok()?;
+    let feed = app.clone();
+    Some(tauri_backend::TauriBackend::new(
+        app.clone(),
+        pubkey,
+        Box::new(move || crate::features::update_endpoint(&feed)),
+        Box::new(crate::features::lifecycle::relaunch_after_update),
+    ))
 }
 
 /// `CODEBOT_TAURI_UPDATER` when it is a known switch value, else on only in a packaged app with a key of the build.
@@ -361,51 +2148,97 @@ pub fn shell_backend(_app: &tauri::AppHandle) -> Option<ShellBackend> {
 }
 
 #[cfg(feature = "updater")]
-mod tauri_backend {
-    use super::Backend;
+pub mod tauri_backend {
+    use super::{Backend, BackendError};
+    use tauri::Runtime;
     use tauri_plugin_updater::{Update, UpdaterExt};
     use tokio::sync::Mutex;
 
-    /// `tauri-plugin-updater`: checks the feed, downloads (the signature is checked by the plugin) and installs.
-    pub struct TauriBackend {
-        app: tauri::AppHandle,
+    /// The feed's manifest URL at each check (`features::update_endpoint`).
+    pub type Endpoint = Box<dyn Fn() -> Option<url::Url> + Send + Sync>;
+    /// The app starts again after the files are replaced (`quitAndInstall(false, true)`).
+    pub type Restart<R> = Box<dyn Fn(&tauri::AppHandle<R>) + Send + Sync>;
+
+    /// `tauri-plugin-updater`: checks the feed, downloads (the plugin checks the signature) and installs.
+    pub struct TauriBackend<R: Runtime> {
+        app: tauri::AppHandle<R>,
         pubkey: String,
+        endpoint: Endpoint,
+        restart: Restart<R>,
         found: Mutex<Option<Update>>,
         bytes: Mutex<Option<Vec<u8>>>,
     }
 
-    impl TauriBackend {
-        pub fn new(app: tauri::AppHandle, pubkey: String) -> Self {
-            Self {
-                app,
-                pubkey,
-                found: Mutex::new(None),
-                bytes: Mutex::new(None),
-            }
+    impl<R: Runtime> TauriBackend<R> {
+        pub fn new(app: tauri::AppHandle<R>, pubkey: String, endpoint: Endpoint, restart: Restart<R>) -> Self {
+            Self { app, pubkey, endpoint, restart, found: Mutex::new(None), bytes: Mutex::new(None) }
         }
-    }
 
-    impl Backend for TauriBackend {
-        async fn check(&self) -> Result<Option<String>, String> {
-            let feed = crate::features::update_endpoint(&self.app)
-                .ok_or(crate::features::update_feed::NO_SERVER)?;
+        async fn ask(&self) -> Result<Option<Update>, BackendError> {
+            let feed = (self.endpoint)().ok_or(crate::features::update_feed::NO_SERVER)?;
             let updater = self
                 .app
                 .updater_builder()
                 .endpoints(vec![feed])
-                .map_err(|e| e.to_string())?
+                .map_err(error)?
                 .pubkey(self.pubkey.clone())
                 .build()
-                .map_err(|e| e.to_string())?;
-            let update = updater.check().await.map_err(|e| e.to_string())?;
+                .map_err(error)?;
+            updater.check().await.map_err(error)
+        }
+    }
+
+    /// electron-updater's codes for the plugin's failures, so `describeCheckFailure` and `downloadFailureMessage`
+    /// choose the same texts.
+    pub fn error(failure: tauri_plugin_updater::Error) -> BackendError {
+        use tauri_plugin_updater::Error;
+        let message = failure.to_string();
+        let (code, status) = match &failure {
+            Error::Reqwest(request) => {
+                let code = if request.is_timeout() {
+                    Some("ETIMEDOUT")
+                } else if request.is_connect() {
+                    Some("ECONNREFUSED")
+                } else {
+                    None
+                };
+                (code.map(str::to_owned), request.status().map(|status| status.as_u16()))
+            }
+            // Every endpoint answered without a success status (a missing file is the usual case).
+            Error::ReleaseNotFound => (Some("ERR_UPDATER_CHANNEL_FILE_NOT_FOUND".to_owned()), None),
+            Error::TargetNotFound(_) | Error::TargetsNotFound(_) => {
+                (Some("ERR_UPDATER_NO_PUBLISHED_VERSIONS".to_owned()), None)
+            }
+            Error::Serialization(_) | Error::Semver(_) => (Some("ERR_UPDATER_INVALID_RELEASE_FEED".to_owned()), None),
+            Error::Minisign(_) | Error::SignatureUtf8(_) | Error::Base64(_) => {
+                (Some("ERR_UPDATER_INVALID_SIGNATURE".to_owned()), None)
+            }
+            Error::Network(text) => (None, network_status(text)),
+            _ => (None, None),
+        };
+        BackendError { message, code, status }
+    }
+
+    /// The status of the plugin's `Network("Download request failed with status: 503 ...")`.
+    fn network_status(text: &str) -> Option<u16> {
+        text.split_whitespace().find_map(|word| word.parse::<u16>().ok().filter(|status| (100..600).contains(status)))
+    }
+
+    impl<R: Runtime> Backend for TauriBackend<R> {
+        async fn check(&self) -> Result<Option<String>, BackendError> {
+            let update = self.ask().await?;
             let version = update.as_ref().map(|update| update.version.clone());
             *self.found.lock().await = update;
             *self.bytes.lock().await = None;
             Ok(version)
         }
 
-        async fn download(&self, progress: &(dyn Fn(f64) + Sync)) -> Result<(), String> {
-            let found = self.found.lock().await;
+        async fn download(&self, progress: &(dyn Fn(f64) + Sync)) -> Result<(), BackendError> {
+            // `#ensureCancellationToken`: the found update of the last check, else a new check.
+            let mut found = self.found.lock().await;
+            if found.is_none() {
+                *found = self.ask().await?;
+            }
             let update = found.as_ref().ok_or("No update was found.")?;
             let mut received: u64 = 0;
             let bytes = update
@@ -413,55 +2246,183 @@ mod tauri_backend {
                     |chunk, total| {
                         received += chunk as u64;
                         if let Some(total) = total.filter(|total| *total > 0) {
-                            progress(received as f64 / total as f64);
+                            progress(received as f64 * 100.0 / total as f64);
                         }
                     },
                     || {},
                 )
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(error)?;
             *self.bytes.lock().await = Some(bytes);
             Ok(())
         }
 
-        async fn install(&self) -> Result<(), String> {
+        async fn install(&self) -> Result<(), BackendError> {
             let found = self.found.lock().await;
             let bytes = self.bytes.lock().await;
             let (Some(update), Some(bytes)) = (found.as_ref(), bytes.as_ref()) else {
-                return Err("The update is not downloaded.".to_owned());
+                return Err("The update is not downloaded.".into());
             };
-            // `prepareForUpdateInstall`: the quit is for the update (a clean end for the run marker), also when the
-            // Windows installer ends this process.
-            crate::features::lifecycle::record_exit("update");
-            update.install(bytes).map_err(|e| e.to_string())?;
-            // macOS and Linux replace the files in place; the new version starts when the app starts again.
-            // (On Windows the installer ends this process by itself.)
-            self.app.restart()
+            // macOS and Linux replace the files in place; Windows runs the installer (passive), which ends this
+            // process and starts the new version.
+            update.install(bytes).map_err(error)?;
+            (self.restart)(&self.app);
+            Ok(())
         }
     }
 }
 
-/// The feed of the Tauri updater: the folder URL of `CODEBOT_UPDATE_URL` plus `tauri-latest.json`. Only https folder
-/// URLs without credentials, query or fragment are accepted. The updater now takes its feed from
-/// `features::update_feed` (the full `validUpdateFeedUrl` rule: Settings URL, environment, build).
-#[allow(dead_code)]
-pub fn feed_endpoint(folder_url: &str) -> Option<url::Url> {
-    let text = folder_url.trim();
-    let folder = if text.ends_with('/') {
-        text.to_owned()
-    } else {
-        format!("{text}/")
+/// The app around the machine: the windows, the core's services, the quit.
+pub struct ShellHost {
+    pub app: tauri::AppHandle,
+}
+
+impl ShellHost {
+    fn services(&self) -> Option<codebot_app_services::AppServices> {
+        use tauri::Manager;
+        self.app.try_state::<Arc<crate::core::Core>>().map(|core| core.app_services())
+    }
+}
+
+impl Host for ShellHost {
+    fn status_changed(&self, status: &Status) {
+        if let Ok(value) = serde_json::to_value(status) {
+            let _ = crate::shell::emit_to_app_windows(&self.app, "update:event", value);
+        }
+    }
+
+    fn preference_changed(&self, preference: &Preference) {
+        if let Ok(value) = serde_json::to_value(preference) {
+            let _ = crate::shell::emit_to_app_windows(&self.app, "update:preference-event", value);
+        }
+    }
+
+    fn readiness(&self) -> BoxFuture<'_, ReadinessInput> {
+        Box::pin(async move {
+            let Some(services) = self.services() else {
+                return ReadinessInput { initialization_pending: true, ..ReadinessInput::default() };
+            };
+            let agents = services.agents();
+            ReadinessInput {
+                agent_work: agents.work_before_restart().await,
+                host_blockers: services.host().describe_restart_blockers().await,
+                // The agents' browser actions (`browser.getControlState().sessions`): none run in this app yet.
+                active_browser_controls: 0,
+                active_file_transfers: services.servers().has_active_transfers().await,
+                updater_busy: false,
+                initialization_pending: !agents.initialization_succeeded(),
+            }
+        })
+    }
+
+    fn before_install(&self) -> BoxFuture<'_, Result<(), String>> {
+        Box::pin(async {
+            crate::features::lifecycle::record_exit("update");
+            Ok(())
+        })
+    }
+
+    fn siblings(&self) -> BoxFuture<'_, Result<Vec<Sibling>, String>> {
+        Box::pin(async {
+            if !cfg!(target_os = "macos") || !crate::features::packaged() {
+                return Ok(Vec::new());
+            }
+            let executable = std::env::current_exe().map_err(|_| text::SIBLING_CHECK_FAILED.to_owned())?;
+            let output = tokio::process::Command::new("/bin/ps")
+                .args(["-ax", "-o", "pid=,uid=,comm="])
+                .output()
+                .await
+                .ok()
+                .filter(|output| output.status.success())
+                .ok_or(text::SIBLING_CHECK_FAILED)?;
+            let siblings = parse_siblings(
+                &String::from_utf8_lossy(&output.stdout),
+                &executable.to_string_lossy(),
+                std::process::id(),
+                // The local server children (`localServers.pids()`): not known to the shell yet (HEADLESS).
+                &[],
+            );
+            if !siblings.is_empty() {
+                let list = siblings
+                    .iter()
+                    .map(|sibling| format!("pid {} (uid {})", sibling.pid, sibling.uid))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                tracing::warn!(
+                    "CodeBot update install refused: other CodeBot processes run from this application: {list}"
+                );
+            }
+            Ok(siblings)
+        })
+    }
+
+    fn relaunch(&self) {
+        crate::features::lifecycle::relaunch(&self.app);
+    }
+
+    fn hold_routines(&self) {
+        if let Some(services) = self.services() {
+            services.agents().hold_routines();
+        }
+    }
+
+    fn release_routines(&self) {
+        if let Some(services) = self.services() {
+            services.agents().release_routines();
+        }
+    }
+
+    fn random(&self) -> f64 {
+        // Not a secret: only the spread of the restart time. The clock's nanoseconds mixed with the process id.
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.subsec_nanos());
+        let mixed =
+            u64::from(nanos).wrapping_mul(6_364_136_223_846_793_005).wrapping_add(u64::from(std::process::id()));
+        (mixed >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// The options of the app's updater (`application-services.ts`).
+pub fn shell_options(app: &tauri::AppHandle, user_data: &Path) -> Options {
+    let executable = std::env::current_exe().unwrap_or_default();
+    let platform = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
     };
-    let parsed = url::Url::parse(&folder).ok()?;
-    let clean = parsed.scheme() == "https"
-        && parsed.host_str().is_some()
-        && parsed.username().is_empty()
-        && parsed.password().is_none()
-        && parsed.query().is_none()
-        && parsed.fragment().is_none();
-    clean
-        .then(|| parsed.join("tauri-latest.json").ok())
-        .flatten()
+    // `join(app.getPath("exe"), "..", "..", "..")`: the `.app` of a packaged macOS app.
+    let app_bundle = (platform == "darwin" && crate::features::packaged())
+        .then(|| executable.ancestors().nth(3).map(Path::to_path_buf))
+        .flatten();
+    let app_image = std::env::var("APPIMAGE")
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+    Options {
+        current_version: app.package_info().version.to_string(),
+        platform,
+        unsupported_message: unsupported_message(&executable),
+        preference_file: user_data.join(PREFERENCE_FILE),
+        log_directory: Some(user_data.join("logs").join("update")),
+        install_record: (platform == "darwin").then(|| user_data.join(INSTALL_RECORD_FILE)),
+        routine_hold_file: Some(user_data.join(ROUTINE_HOLD_FILE)),
+        app_bundle,
+        app_image,
+        current_uid: current_uid(),
+        timing: Timing::default(),
+    }
+}
+
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn current_uid() -> Option<u32> {
+    // SAFETY: `getuid` has no preconditions.
+    Some(unsafe { libc::getuid() })
+}
+
+#[cfg(not(unix))]
+fn current_uid() -> Option<u32> {
+    None
 }
 
 /// RFC 3339 UTC time with milliseconds, like JavaScript's `toISOString()`.
@@ -473,16 +2434,11 @@ pub fn iso_from_unix_millis(millis: u64) -> String {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_part + 2) / 5 + 1;
-    let month = if month_part < 10 {
-        month_part + 3
-    } else {
-        month_part - 9
-    };
+    let month = if month_part < 10 { month_part + 3 } else { month_part - 9 };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
@@ -493,298 +2449,13 @@ pub fn iso_from_unix_millis(millis: u64) -> String {
     )
 }
 
+fn iso_from_time(time: SystemTime) -> String {
+    iso_from_unix_millis(time.duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0)))
+}
+
 fn now_iso() -> String {
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0));
-    iso_from_unix_millis(millis)
+    iso_from_time(SystemTime::now())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    #[derive(Default)]
-    struct Fake {
-        newest: Option<String>,
-        check_error: Option<String>,
-        download_error: Option<String>,
-        install_error: Option<String>,
-        installs: Arc<AtomicUsize>,
-    }
-
-    impl Backend for Fake {
-        async fn check(&self) -> Result<Option<String>, String> {
-            self.check_error
-                .clone()
-                .map_or_else(|| Ok(self.newest.clone()), Err)
-        }
-        async fn download(&self, progress: &(dyn Fn(f64) + Sync)) -> Result<(), String> {
-            progress(0.5);
-            self.download_error.clone().map_or(Ok(()), Err)
-        }
-        async fn install(&self) -> Result<(), String> {
-            self.installs.fetch_add(1, Ordering::SeqCst);
-            self.install_error.clone().map_or(Ok(()), Err)
-        }
-    }
-
-    fn machine(fake: Fake, auto_download: bool) -> (Updates<Fake>, Arc<Mutex<Vec<Phase>>>) {
-        let seen: Arc<Mutex<Vec<Phase>>> = Arc::default();
-        let log = seen.clone();
-        let preference = Preference {
-            auto_download,
-            ..Preference::default()
-        };
-        let updates = Updates::new(
-            "1.0.0",
-            Some(fake),
-            preference,
-            Box::new(move |status| log.lock().unwrap().push(status.phase)),
-        );
-        (updates, seen)
-    }
-
-    #[tokio::test]
-    async fn without_a_backend_the_status_is_unsupported() {
-        let updates: Updates<Fake> =
-            Updates::new("1.0.0", None, Preference::default(), Box::new(|_| {}));
-        assert_eq!(updates.status().phase, Phase::Unsupported);
-        assert_eq!(updates.check().await.phase, Phase::Unsupported);
-        let json = serde_json::to_value(updates.status()).unwrap();
-        assert_eq!(json["phase"], "unsupported");
-        assert_eq!(json["currentVersion"], "1.0.0");
-        assert_eq!(json["availableVersion"], Value::Null);
-    }
-
-    #[tokio::test]
-    async fn a_new_version_is_found_downloaded_and_ready() {
-        let (updates, seen) = machine(
-            Fake {
-                newest: Some("1.1.0".into()),
-                ..Fake::default()
-            },
-            true,
-        );
-        let status = updates.check().await;
-        assert_eq!(status.phase, Phase::Ready);
-        assert_eq!(status.available_version.as_deref(), Some("1.1.0"));
-        assert_eq!(status.progress, Some(1.0));
-        assert!(
-            status
-                .checked_at
-                .as_deref()
-                .is_some_and(|t| t.ends_with('Z'))
-        );
-        assert_eq!(
-            *seen.lock().unwrap(),
-            [
-                Phase::Checking,
-                Phase::Available,
-                Phase::Downloading,
-                Phase::Downloading,
-                Phase::Ready
-            ]
-        );
-    }
-
-    #[tokio::test]
-    async fn without_auto_download_it_waits_in_available() {
-        let (updates, _) = machine(
-            Fake {
-                newest: Some("1.1.0".into()),
-                ..Fake::default()
-            },
-            false,
-        );
-        assert_eq!(updates.check().await.phase, Phase::Available);
-        assert_eq!(
-            updates.install().await.phase,
-            Phase::Available,
-            "install needs a finished download"
-        );
-        assert_eq!(updates.download().await.phase, Phase::Ready);
-    }
-
-    #[tokio::test]
-    async fn no_new_version_is_up_to_date() {
-        let (updates, _) = machine(Fake::default(), true);
-        let status = updates.check().await;
-        assert_eq!(status.phase, Phase::UpToDate);
-        assert_eq!(status.available_version, None);
-    }
-
-    #[tokio::test]
-    async fn failures_carry_their_code_and_the_next_check_clears_them() {
-        let (updates, _) = machine(
-            Fake {
-                check_error: Some("offline".into()),
-                ..Fake::default()
-            },
-            true,
-        );
-        let status = updates.check().await;
-        assert_eq!(
-            (status.phase, status.error_code, status.message.as_deref()),
-            (
-                Phase::Error,
-                Some(FailureCode::CheckFailed),
-                Some("offline")
-            )
-        );
-        assert_eq!(
-            serde_json::to_value(&status).unwrap()["errorCode"],
-            "check_failed"
-        );
-
-        let (updates, _) = machine(
-            Fake {
-                newest: Some("2.0.0".into()),
-                download_error: Some("disk full".into()),
-                ..Fake::default()
-            },
-            true,
-        );
-        let status = updates.check().await;
-        assert_eq!(
-            (status.phase, status.error_code),
-            (Phase::Error, Some(FailureCode::DownloadFailed))
-        );
-        assert_eq!(status.progress, None);
-    }
-
-    #[tokio::test]
-    async fn install_runs_once_from_ready_and_reports_failure() {
-        let installs = Arc::new(AtomicUsize::new(0));
-        let (updates, _) = machine(
-            Fake {
-                newest: Some("1.1.0".into()),
-                install_error: Some("locked".into()),
-                installs: installs.clone(),
-                ..Fake::default()
-            },
-            true,
-        );
-        updates.check().await;
-        let status = updates.install().await;
-        assert_eq!(
-            (status.phase, status.error_code),
-            (Phase::Error, Some(FailureCode::InstallFailed))
-        );
-        assert_eq!(installs.load(Ordering::SeqCst), 1);
-        assert_eq!(
-            updates.install().await.phase,
-            Phase::Error,
-            "no second install from the error phase"
-        );
-        assert_eq!(installs.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn preference_changes_merge() {
-        let (updates, _) = machine(Fake::default(), true);
-        assert_eq!(
-            updates.preference(),
-            Preference {
-                auto_download: true,
-                allow_remote_updates: true,
-                auto_install: false
-            }
-        );
-        let changed = updates
-            .set_preference(&json!({ "autoInstall": true, "autoDownload": false, "ignored": 5 }));
-        assert_eq!(
-            changed,
-            Preference {
-                auto_download: false,
-                allow_remote_updates: true,
-                auto_install: true
-            }
-        );
-        assert_eq!(
-            serde_json::to_value(changed).unwrap(),
-            json!({ "autoDownload": false, "allowRemoteUpdates": true, "autoInstall": true })
-        );
-    }
-
-    #[test]
-    fn the_preference_file_round_trips_and_survives_damage() {
-        let dir = std::env::temp_dir().join(format!("codebot-update-pref-{}", std::process::id()));
-        let file = dir.join("nested").join("update-preference.json");
-        assert_eq!(read_preference(&file), Preference::default());
-        let changed = Preference {
-            auto_download: false,
-            allow_remote_updates: true,
-            auto_install: true,
-        };
-        write_preference(&file, &changed).unwrap();
-        assert_eq!(read_preference(&file), changed);
-        let stored: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(stored, json!({ "version": 1, "autoDownload": false, "allowRemoteUpdates": true, "autoInstall": true }));
-        std::fs::write(&file, r#"{ "version": 1, "autoDownload": false, "autoInstall": "yes" }"#).unwrap();
-        assert_eq!(read_preference(&file), Preference { auto_download: false, ..Preference::default() });
-        std::fs::write(&file, r#"{ "version": 2, "autoDownload": false }"#).unwrap();
-        assert_eq!(read_preference(&file), Preference::default());
-        std::fs::write(&file, "{ not json").unwrap();
-        assert_eq!(read_preference(&file), Preference::default());
-        let store = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/update-preference-store.ts")).unwrap();
-        assert!(store.contains("const DEFAULT_PREFERENCE: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };"));
-        assert!(store.contains(&format!("export const UPDATE_PREFERENCE_FILE = \"{PREFERENCE_FILE}\";")));
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn the_updater_is_on_in_a_packaged_app_with_a_key() {
-        assert!(updater_switch(None, true, true));
-        assert!(!updater_switch(None, true, false));
-        assert!(!updater_switch(None, false, true));
-        assert!(updater_switch(Some(" On "), false, false));
-        assert!(!updater_switch(Some("0"), true, true));
-        assert!(updater_switch(Some("maybe"), true, true));
-    }
-
-    #[test]
-    fn the_feed_is_an_https_folder_plus_the_manifest_name() {
-        assert_eq!(
-            feed_endpoint("https://example.com/codebot-updates/")
-                .unwrap()
-                .as_str(),
-            "https://example.com/codebot-updates/tauri-latest.json"
-        );
-        assert_eq!(
-            feed_endpoint(" https://example.com/u ").unwrap().as_str(),
-            "https://example.com/u/tauri-latest.json"
-        );
-        for bad in [
-            "http://example.com/u/",
-            "https://user:pw@example.com/u/",
-            "https://example.com/u/?x=1",
-            "https://example.com/u/#f",
-            "ftp://x/",
-            "not a url",
-            "",
-        ] {
-            assert!(feed_endpoint(bad).is_none(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn iso_time_matches_javascript() {
-        assert_eq!(iso_from_unix_millis(0), "1970-01-01T00:00:00.000Z");
-        assert_eq!(
-            iso_from_unix_millis(1_700_000_000_123),
-            "2023-11-14T22:13:20.123Z"
-        );
-        assert_eq!(
-            iso_from_unix_millis(951_782_400_000),
-            "2000-02-29T00:00:00.000Z"
-        );
-        assert_eq!(
-            iso_from_unix_millis(4_102_444_799_999),
-            "2099-12-31T23:59:59.999Z"
-        );
-    }
-}
+mod tests;

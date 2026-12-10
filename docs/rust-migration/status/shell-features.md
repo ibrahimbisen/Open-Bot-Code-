@@ -11,40 +11,39 @@ Status words:
 - **Waits**: the code is ready, but it needs a service that the Tauri shell does not have yet.
 - **N/A**: the Electron app does not have this feature.
 
-## Handoff (2026-12-10, paused by the manager)
+## Handoff (2026-12-10 05:30)
 
-Done in this step (code compiles; 35 new and changed unit tests pass: `cargo test -p codebot-tauri-shell -p codebot-os
---offline -- run_marker start_attempts start_recovery linux_desktop crash_note text:: single_instance navigation
-notify`):
-- Single instance per data folder (`features/single_instance.rs`; plugin swap in `main.rs`; `migration.rs` `holds`).
-  Test-mode run: two folders side by side, a third start exits 0 and forwards; socket removed at exit.
-- Navigation guard, main frame only (`features/navigation.rs`). Test-mode run: iframes load, top navigation refused.
-- Run marker, start attempts, start recovery window and dialog, crash note (`features/run_marker.rs`,
-  `start_attempts.rs`, `start_recovery.rs`, `crash_note.rs`), wired in `features/mod.rs` (`setup`, `on_page_load`),
-  `lifecycle.rs` (`record_exit`, 30 s quit deadline, `clean` in `on_exit`, recovery in `on_second_instance`),
-  `power.rs` (sleep, wake, OS shut down), `logs.rs` (panic hook), `quit.rs` (`signal`), `update.rs` (`update`),
-  `renderer_recovery.rs` (`gone`), `main.rs` (`tracked_start`, `start_recovery::gate`). Texts in `text.rs`.
-- Linux AppImage launcher entry (`features/linux_desktop.rs`; `main.rs`: `set_program_name`, `start` before
-  `register_all`).
-- Windows toasts: `codebot_os::notify::set_windows_app_id`, set by `features::notifications::setup`.
-- Dead code: none left in SHELL-FEAT's files in the last cross clippy; the new files are not cross-checked yet.
+Done in this step:
+- Updater, full client side (`update.rs`, tests in `update/tests.rs`): port of `update-service.ts`, `idle-restart.ts`,
+  the local part of `requested-update.ts`, `update-readiness.ts`, `update-install-guard.ts`,
+  `update-sibling-instances.ts`, `routine-hold-file.ts` and `ipc/update-handlers.ts`. All 10 `update:*` channels and
+  both events answer as Electron (progress is now percent 0-100, was 0-1). `native.rs` sends the channels to
+  `Updates::call`; `features::start` starts it with the feed, `app-update:set-feed-url` calls `set_feed` on a change
+  (`updateFeed.connect`), `lifecycle::on_exit` stops it, `lifecycle::relaunch` / `relaunch_after_update` restart.
+  Tested with a fake updater on the paused clock, and the real `tauri-plugin-updater` against a local mock feed on
+  127.0.0.1 with a test minisign key (`update/tests.rs` `mock_feed`; key made by `$OBC/scratch/shell-feat-sign`,
+  seed of sevens, not a release key): found, downloaded, wrong signature refused, missing manifest.
+- App URL schemes (`features/protocols.rs`, off unless `CODEBOT_TAURI_PROTOCOLS=1`): attachment, remote-attachment,
+  avatar, remote-avatar, server-logo, remote-server-logo with Electron's headers and byte ranges.
+- New service trait methods with not-ready defaults (app-services `agents.rs`, `host.rs`, `servers.rs`), see
+  integration-health 04:35.
 
-Not finished, next steps in order:
-1. Build the binary and run `/private/tmp/claude-501/s/091829126090/scratchpad/run4/check.sh` (or its steps again:
-   test mode, temporary `HOME` and data folder): a SIGKILLed run gives the unclean-run warning; SIGTERM ends with the
-   marker `clean`; a crafted start loop (2 failures + failed attempt) opens the hidden recovery window,
-   `CODEBOT_SHELL_TEST_RECOVERY_ACTIONS=retry` goes on with the start and resets the count, `=quit` exits 0; a second
-   start during the recovery exits 0. It was blocked: other crates (`connectors`, `servers`, `app-catalog`) did not
-   compile at the time.
-2. Cross clippy for Windows and Linux with `scratchpad/cross.sh` (new code: `crash_note.rs` Windows filter,
-   `start_recovery.rs` `os_release` and dialogs, `run_marker.rs` `system_uptime`, `linux_desktop.rs`,
-   `power.rs` logind `PrepareForShutdown`, `notify.rs` `app_id`). Fix what it finds.
-3. macOS clippy `--no-deps` with and without `--features updater`; the full crate tests.
-4. Later (Windows packaging phase, CORE3's request): on Windows, when launch at login is on, rewrite the Run value
-   `app.codebot.desktop` that the Electron install left to the current executable.
-5. Open: a Windows session-end hook (`query-session-end`, `session-end`, reason `session_end`).
+Next steps in order:
+1. When CORE3 adds the `main.rs` line (`features::protocols::register`), run the app in the test mode with
+   `CODEBOT_TAURI_PROTOCOLS=1` and load a `codebot-attachment://file/<id>` image.
+2. `codebot-visual` and `codebot-remote-visual` once REV-BD ports `chatVisualDocument` and CORE3 exposes the preview
+   store; then the explorer files (`isExplorerFileRequest`) and `codebot-video`.
+3. `notifications:opened-event` and `notifications:workflow-opened-event` are still not emitted: they need the
+   agent and workflow notification forwarder of `renderer-forwarders.ts` (click callbacks of `codebot_os::notify`).
+4. Old items: the crash-loop test-mode run; cross clippy (Windows, Linux) of the new files; a Windows session-end
+   hook; the Windows Run value rewrite.
 
-Open requests to other agents: none waiting on them. FYI posts are in `integration-health.md` (2026-12-10 02:40).
+Open problems: the sibling scan does not exclude the local server children yet (`excludedPids`, HEADLESS); the
+readiness reasons wait for the owners of the new trait methods and for BROWSER-PORT's session count; Windows
+`http://<scheme>.localhost` addresses in the renderer.
+
+How to test: `$OBC/tools/heavy.sh cargo test -p codebot-tauri-shell --offline --features updater -- update::
+features::protocols native:: features::lifecycle`.
 
 ## Checks
 
@@ -102,8 +101,9 @@ Open requests to other agents: none waiting on them. FYI posts are in `integrati
 | Main log file: `<data>/logs/main/main.log`, 1 MiB then `.1`, mode 0600, redacted, `ISO LEVEL [main] message`. Rust panics go to it. | `provider-log.ts` `startMainLog` | `features/logs.rs`, `main.rs` `init_logging` | Done. | Unit tests; test-mode run |
 | Run marker, start attempts, start recovery and crash note. | `run-marker.ts`, `start-attempts.ts`, `start-recovery-window.ts`, `start-recovery-release.ts`, `released-schema-versions.ts`, `download-url.ts`, `installer-download.ts`, `maintenance-service.ts` (`exportStartDiagnostics`), `trace-file.ts` (`summarize`), `index.ts` (`crashReporter.start`, `recordExit`, `forceExitAfterShutdownDeadline`, `recoverFromStartLoop`) | `features/run_marker.rs`, `start_attempts.rs`, `start_recovery.rs`, `crash_note.rs`; hooks in `features/mod.rs` (`setup`, `on_page_load`), `lifecycle.rs`, `power.rs`, `logs.rs`, `quit.rs`, `update.rs`, `main.rs` (`tracked_start`, `start_recovery::gate`) | Done. The run marker (`codebot-run-marker-v1.json`: same record, 0600 writes through `.tmp`, heartbeat 60 s, sleep and wake, OS shut down (macOS `NSWorkspaceWillPowerOffNotification`, Linux logind `PrepareForShutdown`), the first quit reason (`update` from the updater, `signal`, `main_window_closed`, menu, tray, shortcut), the 30 s quit deadline (`quit_timeout`, then exit) and `clean` at exit) and Electron's warning about an unclean previous run. The start attempts (`codebot-start-attempts-v1.json`: same record and `classify`; `failed("error")` when `start` fails, `failed("exception")` from the panic hook, `finished` at the main page's first load, macOS `ApplePersistenceIgnoreState` after a failure) and Electron's warning. At 3 failures the start waits for the recovery window (`data:` page with Electron's HTML and CSS, links through the navigation handler: Try again goes on with the start, Quit and the close quit, Download previous version (when `compatiblePreviousRelease` allows it, with the released schema table and a read-only `codebot.db` read) or latest, Export diagnostics (save dialog, JSON with the trace summary), Open data folder); a second start shows it again; after 15 s without a load or when its web process stops, a native dialog with the same buttons (macOS `NSAlert`, Linux GTK; Windows: the dialog plugin's three: Try again, the download, Quit). The crash note: a fatal signal (macOS, Linux) or unhandled exception (Windows) writes one `.dmp` note to `<data>/Crashpad/completed/` (Electron's crash dump folder), then the crash goes on; so the next start counts a crash as Electron does. Differences: no plush picture (npm assets not bundled; Electron's own no-plush page); the latest-version link opens the update folder (no `latest*.yml` read); the diagnostics name Tauri and the web view in place of Electron, Chromium and Node; in the test mode the window stays hidden and the dialog is not shown (its place quits); a panic in any thread during the start counts as a failed start; Windows has no session-end hook yet (`query-session-end`, `session-end`). | Unit tests (records against the TS shapes and constants, heartbeat, warnings, classify, loop, versions compare, previous release, schema read, page HTML and CSS against the TS source, links, installer URLs, trace summary, texts against the catalog, a real crash and an abort in a child process leave one note); test-mode run (see Checks) |
 | Update server URL (Settings > Updates): the saved URL, then `CODEBOT_UPDATE_URL`, then the build's GitHub releases. https, or http on the own network only. | `app-update/update-feed.ts`, `update-feed-service.ts`, `ipc/app-update-handlers.ts` | `features/update_feed.rs` | Done: `app-update:get-feed`, `app-update:set-feed-url`, the same file and log lines as Electron. | Unit tests (URL rules, order, file, catalog texts); test-mode run |
-| Updater: check, download (signature checked), install, restart. | `update-service.ts` | `update.rs` (with CORE3), `tauri.updater.conf.json` | Prepared. On in a packaged app with a public key of the build; `CODEBOT_TAURI_UPDATER` turns it on or off. It reads the feed at each check and asks for `tauri-latest.json`. Windows installs in the passive mode and starts the app again (`quitAndInstall(false, true)`). Release steps below. | Unit tests; Signed build |
-| Update preference: `codebot-update-preference-v1.json` in the data folder, `{version: 1, ...}`, defaults as Electron. | `update-preference-store.ts` | `update.rs`, `native.rs` | Done (it was `update-preference.json` in the shell's own folder, with another default). | Unit tests |
+| Updater: check, download (signature checked), install, restart; the restart when idle; the automatic install; the restart readiness; the install refusals; `update.log`. | `update-service.ts`, `idle-restart.ts`, `requested-update.ts` (local part), `update-readiness.ts`, `update-install-guard.ts`, `update-sibling-instances.ts`, `routine-hold-file.ts`, `ipc/update-handlers.ts` | `update.rs` (+ `update/tests.rs`), `native.rs` (the 10 channels go to `Updates::call`), `features/mod.rs` (start, feed change), `lifecycle.rs` (stop, relaunch) | Done for the client side: all 10 `update:*` channels and both events with Electron's phases, progress in percent, codes, catalog texts, times (12 s, 1 h, 90/120/300 s, poll 5 s, grace 1 s, spread 30 min), superseding check, install record (macOS), routine hold, sibling refusal (packaged macOS), read-only bundle and AppImage refusals, `<data>/logs/update/update.log`. On in a packaged app with a public key of the build; `CODEBOT_TAURI_UPDATER` turns it on or off. No signing key or feed exists yet. Not ported: host-managed updates, minimum version, staged rollout, member requests (SRV2 calls `change_settings`). Readiness inputs wait for owners (integration-health 04:35). | Unit tests with a fake updater and app on the paused clock; TS source checks |
+| Update preference: `codebot-update-preference-v1.json` in the data folder, `{version: 1, ...}`, defaults as Electron. | `update-preference-store.ts` | `update.rs` | Done (it was `update-preference.json` in the shell's own folder, with another default). Strict read for the channels as Electron; only a server admin's change sends `update:preference-event`. | Unit tests |
+| App URL schemes: `codebot-attachment`, `codebot-remote-attachment`, `codebot-avatar`, `codebot-remote-avatar`, `codebot-server-logo`, `codebot-remote-server-logo`. | `session-configuration.ts`, `file-response.ts`, `content-disposition.ts`, `chat-visual-protocol.ts` (headers) | `features/protocols.rs` | Written, off unless `CODEBOT_TAURI_PROTOCOLS=1`; needs CORE3's `main.rs` line and the services' new methods (integration-health 04:35). Not yet: `codebot-visual`, `codebot-remote-visual` (need `chatVisualDocument` and the preview store accessor), explorer files, `codebot-video`. Windows `http://<scheme>.localhost` is mapped back in the shell; the renderer side is open. | Unit tests (ranges, headers, names, address parsing, TS source checks) |
 | Tauri capabilities (least privilege). | - | `capabilities/default.json`, `capabilities/overlays.json` | Done: only event listen and unlisten, window start dragging, and toggle maximize (main and chat). | Test-mode run (refused calls) |
 
 ## Release steps for the Tauri updater (not done here)

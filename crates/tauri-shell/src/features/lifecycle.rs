@@ -209,6 +209,30 @@ pub fn quit(app: &AppHandle, reason: &str) {
     app.exit(0);
 }
 
+/// The restart when idle with the target `relaunch` (`update-handlers.ts`: `relaunchApp()` when packaged, then
+/// `app.quit()`): the quit, and a packaged app starts again after the exit with its own arguments.
+pub fn relaunch(app: &AppHandle) {
+    if super::packaged() {
+        request_own_relaunch(app);
+    }
+    quit(app, "quit");
+}
+
+/// After `tauri-plugin-updater` replaced the app's files (macOS, Linux; the Windows installer ends this process
+/// itself): the quit for the update, then the new version starts (`quitAndInstall(false, true)`).
+#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+pub fn relaunch_after_update(app: &AppHandle) {
+    request_own_relaunch(app);
+    quit(app, "update");
+}
+
+fn request_own_relaunch(app: &AppHandle) {
+    let own: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(early) = life(app) {
+        early.life.request_relaunch(own);
+    }
+}
+
 /// `recordExit(reason)`: the first reason of the quit goes to the start attempts and the run marker.
 pub fn record_exit(reason: &str) {
     static RECORDED: AtomicBool = AtomicBool::new(false);
@@ -279,6 +303,10 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>) -> bool {
 pub fn on_exit(app: &AppHandle) {
     super::flush_window_state(app);
     super::power::stop(app);
+    // `updater.stop()` and `idleRestart.dispose()`: no more checks; a held routine window is kept for the next start.
+    if let Some(native) = app.try_state::<std::sync::Arc<crate::native::Native>>() {
+        native.updates().stop();
+    }
     // The end of `prepareForShutdown`: this run ended cleanly.
     super::run_marker::clean();
     super::single_instance::on_exit();

@@ -919,6 +919,25 @@ pub trait AgentService: Send + Sync {
         Vec::new()
     }
 
+    /// `workBeforeRestart(): string[]`: the agent work that a restart would stop (the restart readiness of the
+    /// updater). Not ready: none.
+    async fn work_before_restart(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `holdRoutines(): void`: new routine runs wait until the restart when idle (SHELL-FEAT `update.rs`). Not
+    /// ready: nothing to hold.
+    fn hold_routines(&self) {}
+
+    /// `releaseRoutines(): void`: the end of `holdRoutines`. Not ready: nothing to release.
+    fn release_routines(&self) {}
+
+    /// Whether the agent start of the app has succeeded (application-services.ts `agentInitialization.succeeded`;
+    /// until then the restart readiness has the reason `initialization`). Not ready: true, no agent service starts.
+    fn initialization_succeeded(&self) -> bool {
+        true
+    }
+
     /// `stopTurns(agentIds): number` (how many turns stopped). Not ready: none.
     async fn stop_turns(&self, agent_ids: Vec<String>) -> Result<u32, ServiceError> {
         Ok(0)
@@ -987,6 +1006,12 @@ pub trait AgentService: Send + Sync {
 
     /// `resolveAvatar(agentId): { path, mimeType, version } | null`. Not ready: none.
     async fn resolve_avatar(&self, agent_id: &str) -> Option<Value> {
+        None
+    }
+
+    /// `resolveChannelImage(channelId): { path, mimeType, version } | null` (the `codebot-avatar://channel/` scheme of
+    /// the shell). Not ready: none.
+    async fn resolve_channel_image(&self, channel_id: &str) -> Option<Value> {
         None
     }
 

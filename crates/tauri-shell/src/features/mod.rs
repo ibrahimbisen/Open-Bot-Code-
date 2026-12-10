@@ -22,6 +22,7 @@ pub mod login_item;
 pub mod notifications;
 pub mod permissions;
 pub mod power;
+pub mod protocols;
 pub mod renderer_recovery;
 pub mod run_marker;
 pub mod single_instance;
@@ -240,7 +241,16 @@ pub async fn call(app: &AppHandle, label: &str, channel: &str, args: &[Value]) -
         update_feed::SET_CHANNEL => {
             let url = update_feed::parse_set_input(args.first().unwrap_or(&Value::Null))?;
             let feed = Arc::clone(&started.update_feed);
-            run_blocking(move || feed.set_saved(url.as_deref()).map(|feed| feed.to_json())).await
+            let before = feed.current().url;
+            let saved = run_blocking(move || feed.set_saved(url.as_deref()).map(|feed| feed.to_json())).await?;
+            // `updateFeed.connect`: a new server restarts the updater's checks (`updater.setFeed`).
+            let after = started.update_feed.current().url;
+            if after != before
+                && let Some(native) = app.try_state::<Arc<crate::native::Native>>()
+            {
+                native.updates().set_feed(after.is_some());
+            }
+            Ok(saved)
         }
         _ => Err(format!("channel not implemented in the Rust shell: {channel}")),
     }
@@ -280,6 +290,10 @@ pub fn start(app: &AppHandle, user_data: &Path) {
         tracing::warn!(%error, "the app menu could not be made");
     }
     app.on_menu_event(|app, event| app_input::on_menu_event(app, event.id().as_ref()));
+    // `updater.start()`: the first check 12 s after the start when an update server is set.
+    if let (Some(native), Some(started)) = (app.try_state::<Arc<crate::native::Native>>(), app.try_state::<Started>()) {
+        native.updates().start(started.update_feed.current().url.is_some());
+    }
     #[cfg(target_os = "macos")]
     keys::install(app);
     power::start(app);
