@@ -22,6 +22,7 @@ pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
 pub mod channels;
+pub mod channel_compact;
 pub mod client_ports;
 pub mod client_reader;
 pub mod compaction;
@@ -92,6 +93,7 @@ const AGENT_MODULES: &[&[&str]] = &[
     mailbox::channels::METHODS,
     analytics::METHODS, // RT-WIRE3-B
     session_settings::METHODS,
+    channel_compact::METHODS,
 ];
 
 /// Every app channel that the host answers.
@@ -209,6 +211,7 @@ pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     mailbox::channels::register(registry, host);
     analytics::register(registry, host); // RT-WIRE3-B
     session_settings::register(registry, host);
+    channel_compact::register(registry, host);
 }
 
 /// Registers the channels of [`background_process_methods`] (the core's `backgroundProcesses` group).

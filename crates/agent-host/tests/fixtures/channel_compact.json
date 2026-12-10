@@ -1,0 +1,199 @@
+{
+  "fixed": {
+    "claude": "native",
+    "codex": null,
+    "acp": "unsupported",
+    "kimi": null,
+    "gemini": null,
+    "grok": null
+  },
+  "rows": [
+    {
+      "provider": "claude",
+      "last": null,
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "claude",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "claude",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "claude",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "claude",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "claude",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "codex",
+      "last": null,
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "codex",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "codex",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "codex",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "codex",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "codex",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "acp",
+      "last": null,
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "acp",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "acp",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "acp",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "acp",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "acp",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "kimi",
+      "last": null,
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "kimi",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "kimi",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "kimi",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "kimi",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "kimi",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "gemini",
+      "last": null,
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "gemini",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "gemini",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "gemini",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "gemini",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "gemini",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "grok",
+      "last": null,
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "grok",
+      "last": "events",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "grok",
+      "last": "request",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "grok",
+      "last": "native",
+      "mayCompactOnRequest": false
+    },
+    {
+      "provider": "grok",
+      "last": "handoff",
+      "mayCompactOnRequest": true
+    },
+    {
+      "provider": "grok",
+      "last": "unsupported",
+      "mayCompactOnRequest": false
+    }
+  ],
+  "texts": {
+    "error.backend.channelWaitBeforeCompact": "Wait until the work in this channel stops, then compact it.",
+    "error.backend.channelCompactNoSession": "The members of this channel have no conversation to compact yet. Compact it after a member answers in the channel.",
+    "error.backend.channelCompactNotSupported": "No member of this channel can compact on request. Members that support it compact their context automatically when it is almost full.",
+    "error.backend.channelCompactProviderUnavailable": "The provider of the channel members does not work now. Refresh the providers, then compact the channel again.",
+    "error.backend.channelCompactUnavailable": "No member of this channel can compact its context now. A member must answer in the channel first, and its provider must support compaction."
+  }
+}

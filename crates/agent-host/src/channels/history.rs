@@ -204,7 +204,7 @@ impl Members for ServiceMembers {
 
 /// `#channelSessionBusy(agent, threadId)`: the thread has a turn, or the agent's provider session of it is held by a
 /// compaction. False for an agent that is not stored.
-fn channel_session_busy(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> AgentResult<bool> {
+pub(crate) fn channel_session_busy(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> AgentResult<bool> {
     let Some(agent) = host.store()?.get(agent_id) else { return Ok(false) };
     let loaded_turn = host
         .conversation()

@@ -45,6 +45,8 @@ pub const GROUP: Group = Group {
         "agent:channels:delete-message", // GAPS2 (channel_store parity)
         "agent:channels:set-image", // GAPS2
         "agent:channels:clear-context", // GAPS2
+        "agent:channels:compact-context", // AGENT-ROWS-2
+        "agent:channels:compact-availability", // AGENT-ROWS-2
         "agent:channels:delete-history", // GAPS2
         // analytics (RT-WIRE3-B)
         "agent:get-analytics", // RT-WIRE3-B
