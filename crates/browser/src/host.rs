@@ -439,6 +439,8 @@ impl Host {
             } else {
                 vec![]
             },
+            // Never a DevTools port for the agents' browser: CDP runs over the pipe only (see `pipe.rs`).
+            debug_port: false,
         };
         let policy = match p["dialogPolicy"].as_str() {
             Some("accept") => DialogPolicy::Accept,
@@ -1122,7 +1124,7 @@ impl Host {
     async fn browser_lost(&self, lost: &Browser) {
         let _starting = self.starting.lock().await;
         let current = self.browser.lock().await.clone();
-        if current.is_some_and(|b| b.cdp_ws_url() == lost.cdp_ws_url()) {
+        if current.is_some_and(|b| b.same(lost)) {
             eprintln!("browser: the browser ended on its own; the next tab starts it again");
             self.stop_browser_parts(Some("crashed")).await;
         }

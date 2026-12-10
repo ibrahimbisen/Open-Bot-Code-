@@ -49,6 +49,10 @@ tokio = { version = "1.54.1", features = ["test-util", "rt-multi-thread", "macro
 # tests/cookie_import.rs: an Electron cookie database made in the test.
 rusqlite = { version = "0.43", features = ["bundled"] }
 
-# Windows only: the Job Object that ends the whole browser tree (src/jobobject.rs).
+# Unix only: `dup2` / `fcntl` that put the DevTools pipe at the browser's fds 3 and 4 (src/pipe.rs); already in Cargo.lock.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Windows only: the Job Object that ends the whole browser tree (src/jobobject.rs) and the DevTools pipe (src/pipe.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading"] }

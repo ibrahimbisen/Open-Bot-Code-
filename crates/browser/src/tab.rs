@@ -310,7 +310,8 @@ struct Inner {
     revision: AtomicU64,
     policy: DialogPolicy,
     download_dir: Option<PathBuf>,
-    ws_url: String,
+    /// Only with `LaunchOpts::debug_port` (developer tools).
+    ws_url: Option<String>,
     proxy_sign_in: Option<(String, String)>,
     /// Sign-in answers per session and request id (a proxy that keeps refusing gets `PROXY_SIGN_IN_ANSWERS` tries).
     auth_answers: Mutex<HashMap<String, u32>>,
@@ -396,14 +397,7 @@ fn tab_info(v: &Value) -> TabInfo {
 impl Browser {
     pub async fn launch(o: BrowserOpts) -> Res<Browser> {
         let l = launch::launch(&o.exe, &o.profile, &o.launch).await?;
-        let cdp = match Cdp::connect(&l.ws_url).await {
-            Ok(c) => c,
-            Err(e) => {
-                let mut l = l;
-                launch::kill_launched(&mut l).await;
-                return Err(e);
-            }
-        };
+        let cdp = l.cdp.clone();
         let ws_url = l.ws_url.clone();
         let pid = l.child.id();
         let (events, _) = broadcast::channel(1024);
@@ -462,9 +456,15 @@ impl Browser {
         self.inner.by_session.lock().unwrap().get(session).map(|s| s.target_id.clone())
     }
 
-    /// Browser-level DevTools WebSocket URL (a second client, e.g. the TS reference tool, may connect to it).
-    pub fn cdp_ws_url(&self) -> String {
+    /// Browser-level DevTools WebSocket URL for a second client (the TS reference tools): only when the browser was
+    /// launched with `LaunchOpts::debug_port`; the app's browser has no port.
+    pub fn cdp_ws_url(&self) -> Option<String> {
         self.inner.ws_url.clone()
+    }
+
+    /// Both handles are the same browser (not two launches).
+    pub fn same(&self, other: &Browser) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
     }
 
     /// The process id of the browser (the leader of its process group on Unix).

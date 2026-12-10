@@ -1,5 +1,5 @@
-//! Launch Chrome with a profile dir and optional proxy, read the DevTools port, and stop the whole
-//! process tree. Profiles passed in by callers; this module never picks a profile location.
+//! Launch Chrome with a profile dir and optional proxy, connect CDP over the DevTools pipe (no TCP port, see `pipe.rs`),
+//! and stop the whole process tree. Profiles passed in by callers; this module never picks a profile location.
 use crate::{Res, err};
 use std::{
     path::{Path, PathBuf},
@@ -17,6 +17,10 @@ pub struct LaunchOpts {
     pub headless: bool,
     pub window: (u32, u32),
     pub extra: Vec<String>,
+    /// Developer tools only (`examples/golden*.rs`): also open a DevTools TCP port on 127.0.0.1 so a second client (the
+    /// TS reference engine) can connect (`Launched::ws_url`). Any local process could use that port, so the host never
+    /// sets it; the host's own connection is always the pipe.
+    pub debug_port: bool,
 }
 
 impl Default for LaunchOpts {
@@ -27,6 +31,7 @@ impl Default for LaunchOpts {
             headless: true,
             window: (1280, 800),
             extra: vec![],
+            debug_port: false,
         }
     }
 }
@@ -35,10 +40,17 @@ pub struct Launched {
     pub child: Child,
     /// Windows: the job the browser runs in (kills the tree, also if this host dies). Empty elsewhere.
     pub tree: crate::jobobject::Tree,
-    pub ws_url: String,
+    /// The CDP connection over the browser's DevTools pipe (it already answered `Browser.getVersion`).
+    pub cdp: crate::cdp::Cdp,
+    /// The DevTools WebSocket URL, only with `LaunchOpts::debug_port` (developer tools).
+    pub ws_url: Option<String>,
     pub profile: PathBuf,
-    pub spawn_to_ws_ms: u128,
+    /// From the start of the program to the first CDP answer.
+    pub spawn_to_ready_ms: u128,
 }
+
+/// How long a starting browser has to answer on its DevTools pipe (the old port file wait: 800 x 25 ms).
+const START_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// What a Linux machine reports about running Chrome's sandbox, read from `/proc` and a few folders.
 #[derive(Clone, Debug, Default)]
@@ -108,9 +120,16 @@ pub fn platform_args() -> Vec<String> {
     if cfg!(target_os = "linux") { linux_args(&LinuxProbe::read()) } else { vec![] }
 }
 
+/// A DevTools switch other than the pipe: never passed on from `extra` (it would open the browser to other programs).
+fn opens_devtools(arg: &str) -> bool {
+    ["--remote-debugging-port", "--remote-debugging-address", "--remote-allow-origins", "--remote-debugging-pipe", "--remote-debugging-io-pipes"]
+        .iter()
+        .any(|s| arg == *s || arg.starts_with(&format!("{s}=")))
+}
+
 pub fn chrome_args(profile: &Path, o: &LaunchOpts) -> Vec<String> {
     let mut args: Vec<String> = vec![
-        "--remote-debugging-port=0".into(),
+        "--remote-debugging-pipe".into(),
         format!("--user-data-dir={}", profile.display()),
         "--no-first-run".into(),
         "--no-default-browser-check".into(),
@@ -129,14 +148,18 @@ pub fn chrome_args(profile: &Path, o: &LaunchOpts) -> Vec<String> {
             args.push("--proxy-bypass-list=<-loopback>".into());
         }
     }
-    args.extend(o.extra.iter().cloned());
+    if o.debug_port {
+        args.push("--remote-debugging-port=0".into());
+    }
+    args.extend(o.extra.iter().filter(|a| !opens_devtools(a)).cloned());
     args.push("about:blank".into());
     args
 }
 
 pub async fn launch(exe: &Path, profile: &Path, o: &LaunchOpts) -> Res<Launched> {
     std::fs::create_dir_all(profile)?;
-    let _ = std::fs::remove_file(profile.join("DevToolsActivePort"));
+    let port_file = profile.join("DevToolsActivePort");
+    let _ = std::fs::remove_file(&port_file);
     let t0 = Instant::now();
     let mut cmd = Command::new(exe);
     // What this platform needs on top (Linux sandbox and shared memory); what the caller already asked for is not repeated.
@@ -146,38 +169,65 @@ pub async fn launch(exe: &Path, profile: &Path, o: &LaunchOpts) -> Res<Launched>
             o.extra.push(arg);
         }
     }
-    cmd.args(chrome_args(profile, &o))
+    let mut pipes = crate::pipe::BrowserPipes::new()?;
+    let mut args = chrome_args(profile, &o);
+    // Windows: the handles of the pipe (`--remote-debugging-io-pipes`), next to `--remote-debugging-pipe`.
+    for (at, arg) in pipes.args().into_iter().enumerate() {
+        if !args.contains(&arg) {
+            args.insert(at, arg);
+        }
+    }
+    cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true);
     #[cfg(unix)]
     cmd.process_group(0); // own group so the whole tree can be killed
-    let mut child = cmd.spawn()?;
+    let mut child = pipes.spawn(&mut cmd)?;
     // At once, so the processes Chrome starts while it comes up are in the job too (Windows).
     let tree = crate::jobobject::Tree::attach(&child);
-    let port_file = profile.join("DevToolsActivePort");
-    for _ in 0..800 {
-        if let Ok(s) = std::fs::read_to_string(&port_file) {
-            let mut l = s.lines();
-            if let (Some(port), Some(path)) = (l.next(), l.next()) {
-                return Ok(Launched {
-                    tree,
-                    child,
-                    ws_url: format!("ws://127.0.0.1:{port}{path}"),
-                    profile: profile.into(),
-                    spawn_to_ws_ms: t0.elapsed().as_millis(),
-                });
-            }
+    let crate::pipe::BrowserPipes { to_browser, from_browser, .. } = pipes;
+    let cdp = match crate::cdp::Cdp::over_pipe(to_browser, from_browser) {
+        Ok(cdp) => cdp,
+        Err(e) => {
+            kill_with(&tree, &mut child).await;
+            return Err(e);
         }
-        if let Ok(Some(status)) = child.try_wait() {
-            kill_with(&tree, &mut child).await; // helpers it already started
-            return err(format!("browser exited during start: {status}"));
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+    };
+    // Ready when the browser answers on the pipe; a browser that exits first (bad switch, locked profile) is reported.
+    let ready = tokio::select! {
+        r = cdp.send_timeout("Browser.getVersion", serde_json::json!({}), None, START_TIMEOUT) => r.map(|_| ()),
+        status = child.wait() => match status {
+            Ok(status) => err(format!("browser exited during start: {status}")),
+            Err(e) => Err(e.into()),
+        },
+    };
+    if let Err(e) = ready {
+        cdp.close();
+        kill_with(&tree, &mut child).await;
+        let text = e.to_string();
+        return if text.starts_with("browser exited") { Err(e) } else { err(format!("The browser did not answer on its DevTools pipe: {text}")) };
     }
-    kill_with(&tree, &mut child).await;
-    err("DevToolsActivePort never appeared")
+    let mut ws_url = None;
+    if o.debug_port {
+        for _ in 0..800 {
+            if let Ok(s) = std::fs::read_to_string(&port_file) {
+                let mut l = s.lines();
+                if let (Some(port), Some(path)) = (l.next(), l.next()) {
+                    ws_url = Some(format!("ws://127.0.0.1:{port}{path}"));
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        if ws_url.is_none() {
+            cdp.close();
+            kill_with(&tree, &mut child).await;
+            return err("DevToolsActivePort never appeared");
+        }
+    }
+    Ok(Launched { tree, child, cdp, ws_url, profile: profile.into(), spawn_to_ready_ms: t0.elapsed().as_millis() })
 }
 
 /// One step of ending a browser and everything it started.
@@ -325,10 +375,23 @@ mod tests {
     }
 
     #[test]
-    fn chrome_args_stay_as_before() {
+    fn chrome_args_use_the_pipe_and_never_a_port() {
         let args = chrome_args(Path::new("/p"), &LaunchOpts::default());
-        assert_eq!(args.first().map(String::as_str), Some("--remote-debugging-port=0"));
+        assert_eq!(args.first().map(String::as_str), Some("--remote-debugging-pipe"));
         assert_eq!(args.last().map(String::as_str), Some("about:blank"));
         assert!(args.contains(&"--headless=new".to_string()) && args.contains(&"--user-data-dir=/p".to_string()));
+        assert!(!args.iter().any(|a| a.starts_with("--remote-debugging-port")));
+        // A DevTools switch in `extra` is dropped; other extras stay.
+        let o = LaunchOpts {
+            extra: vec!["--remote-debugging-port=9222".into(), "--remote-debugging-address=0.0.0.0".into(), "--remote-allow-origins=*".into(), "--ignore-certificate-errors".into()],
+            ..LaunchOpts::default()
+        };
+        let args = chrome_args(Path::new("/p"), &o);
+        assert!(!args.iter().any(|a| a.starts_with("--remote-debugging-port") || a.starts_with("--remote-debugging-address") || a.starts_with("--remote-allow-origins")), "{args:?}");
+        assert!(args.contains(&"--ignore-certificate-errors".to_string()));
+        assert_eq!(args.iter().filter(|a| *a == "--remote-debugging-pipe").count(), 1);
+        // Developer tools only: a port on top of the pipe.
+        let args = chrome_args(Path::new("/p"), &LaunchOpts { debug_port: true, ..LaunchOpts::default() });
+        assert!(args.contains(&"--remote-debugging-port=0".to_string()) && args.contains(&"--remote-debugging-pipe".to_string()));
     }
 }

@@ -24,6 +24,7 @@ pub mod launch;
 pub mod location;
 pub mod pacing;
 pub mod pane;
+pub mod pipe;
 pub mod policy;
 pub mod profiles;
 pub mod recorder;

@@ -94,11 +94,21 @@ pub fn temp_dir(tag: &str) -> PathBuf {
 }
 
 pub async fn launch(tag: &str, policy: DialogPolicy) -> (Browser, PathBuf) {
+    launch_with(tag, policy, LaunchOpts::default()).await
+}
+
+/// `launch` with a DevTools port on top of the pipe, for the developer tools that connect a second client
+/// (`examples/golden*.rs`, `Browser::cdp_ws_url`).
+pub async fn launch_with_port(tag: &str, policy: DialogPolicy) -> (Browser, PathBuf) {
+    launch_with(tag, policy, LaunchOpts { debug_port: true, ..LaunchOpts::default() }).await
+}
+
+pub async fn launch_with(tag: &str, policy: DialogPolicy, launch: LaunchOpts) -> (Browser, PathBuf) {
     let root = temp_dir(tag);
     let b = Browser::launch(BrowserOpts {
         exe: chrome().unwrap(),
         profile: root.join("profile"),
-        launch: LaunchOpts::default(),
+        launch,
         download_dir: Some(root.join("dl")),
         dialog_policy: policy,
         proxy_sign_in: None,

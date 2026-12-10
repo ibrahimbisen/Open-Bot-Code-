@@ -12,8 +12,8 @@ async fn main() {
     let repo = dir.join("../..");
     let only = std::env::args().nth(1);
     let (port, server) = common::serve().await;
-    let (b, root) = common::launch("golden-engine", DialogPolicy::Dismiss).await;
-    let ws = b.cdp_ws_url();
+    let (b, root) = common::launch_with_port("golden-engine", DialogPolicy::Dismiss).await;
+    let ws = b.cdp_ws_url().expect("launched with a DevTools port");
     let mut names: Vec<_> = std::fs::read_dir(dir.join("tests/scenarios"))
         .unwrap()
         .filter_map(|e| e.ok()?.path().file_stem().map(|s| s.to_string_lossy().to_string()))

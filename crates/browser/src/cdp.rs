@@ -1,7 +1,8 @@
-//! Own async CDP client over one WebSocket with flattened sessions.
+//! Own async CDP client with flattened sessions, over the browser's DevTools pipe (`over_pipe`, what the app uses: no
+//! TCP port, see `pipe.rs`) or over a WebSocket (`connect`, for the developer tools that record goldens).
 //!
 //! Owned tasks: a writer and a reader, both stopped by one `CancellationToken` (cancelled when the
-//! last `Cdp` clone drops, or by `close`). Pending calls fail at once when the socket closes.
+//! last `Cdp` clone drops, or by `close`). Pending calls fail at once when the connection closes.
 use crate::{Res, err};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -34,6 +35,38 @@ struct Inner {
 impl Drop for Inner {
     fn drop(&mut self) {
         self.token.cancel();
+    }
+}
+
+/// One message of the browser: the reply to a call (by `id`) or an event.
+fn dispatch(pending: &Pending, events: &broadcast::Sender<Event>, text: &str) {
+    let Ok(v) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    if let Some(id) = v.get("id").and_then(Value::as_u64) {
+        let tx = pending.lock().unwrap().remove(&id);
+        if let Some(tx) = tx {
+            let r = match v.get("error") {
+                Some(e) => Err(e.get("message").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| e.to_string())),
+                None => Ok(v.get("result").cloned().unwrap_or(Value::Null)),
+            };
+            let _ = tx.send(r);
+        }
+    } else if let Some(m) = v.get("method").and_then(Value::as_str) {
+        let _ = events.send(Event {
+            method: m.into(),
+            params: v.get("params").cloned().unwrap_or(Value::Null),
+            session_id: v.get("sessionId").and_then(Value::as_str).map(Into::into),
+        });
+    }
+}
+
+/// The connection is gone: say so and fail every call still waiting.
+fn closed_down(pending: &Pending, closed: &watch::Sender<bool>) {
+    let _ = closed.send(true);
+    let drained: Vec<_> = pending.lock().unwrap().drain().collect();
+    for (_, tx) in drained {
+        let _ = tx.send(Err("connection closed".into()));
     }
 }
 
@@ -77,35 +110,68 @@ impl Cdp {
                     m = stream.next() => match m { Some(Ok(m)) => m, _ => break },
                 };
                 let Message::Text(text) = msg else { continue };
-                let Ok(v) = serde_json::from_str::<Value>(text.as_str()) else {
-                    continue;
-                };
-                if let Some(id) = v.get("id").and_then(Value::as_u64) {
-                    let tx = p2.lock().unwrap().remove(&id);
-                    if let Some(tx) = tx {
-                        let r = match v.get("error") {
-                            Some(e) => Err(e
-                                .get("message")
-                                .and_then(Value::as_str)
-                                .map(str::to_string)
-                                .unwrap_or_else(|| e.to_string())),
-                            None => Ok(v.get("result").cloned().unwrap_or(Value::Null)),
-                        };
-                        let _ = tx.send(r);
-                    }
-                } else if let Some(m) = v.get("method").and_then(Value::as_str) {
-                    let _ = ev2.send(Event {
-                        method: m.into(),
-                        params: v.get("params").cloned().unwrap_or(Value::Null),
-                        session_id: v.get("sessionId").and_then(Value::as_str).map(Into::into),
-                    });
+                dispatch(&p2, &ev2, text.as_str());
+            }
+            closed_down(&p2, &closed_tx);
+        });
+        Ok(Cdp {
+            out,
+            pending,
+            next: Arc::new(AtomicU64::new(1)),
+            events,
+            closed,
+            inner: Arc::new(Inner { token }),
+        })
+    }
+
+    /// CDP over the browser's DevTools pipe (`pipe::BrowserPipes`): `to_browser` gets the commands, `from_browser` gives
+    /// the replies and events. Two threads do the blocking pipe reads and writes; closing (or dropping the last clone)
+    /// ends the writer, which closes the browser's command pipe.
+    pub fn over_pipe(to_browser: std::fs::File, from_browser: std::fs::File) -> Res<Cdp> {
+        let (out, mut rx) = mpsc::channel::<String>(1024);
+        let pending: Pending = Arc::default();
+        let (events, _) = broadcast::channel(4096);
+        let (closed_tx, closed) = watch::channel(false);
+        let token = CancellationToken::new();
+        let (to_thread, from_task) = std::sync::mpsc::channel::<String>();
+        std::thread::Builder::new().name("cdp-pipe-write".into()).spawn(move || {
+            use std::io::Write;
+            let mut pipe = to_browser;
+            while let Ok(text) = from_task.recv() {
+                let mut bytes = text.into_bytes();
+                bytes.push(0);
+                if pipe.write_all(&bytes).is_err() {
+                    break;
                 }
             }
-            let _ = closed_tx.send(true);
-            let drained: Vec<_> = p2.lock().unwrap().drain().collect();
-            for (_, tx) in drained {
-                let _ = tx.send(Err("connection closed".into()));
+        })?;
+        let (in_tx, mut in_rx) = mpsc::channel::<String>(1024);
+        std::thread::Builder::new()
+            .name("cdp-pipe-read".into())
+            .spawn(move || crate::pipe::read_messages(from_browser, crate::pipe::MAX_MESSAGE, |m| in_tx.blocking_send(m).is_ok()))?;
+        let t1 = token.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = t1.cancelled() => break,
+                    m = rx.recv() => match m {
+                        Some(text) => if to_thread.send(text).is_err() { break },
+                        None => break,
+                    },
+                }
             }
+            // `to_thread` dropped here: the writer thread ends and closes the pipe.
+        });
+        let (p2, ev2, t2) = (pending.clone(), events.clone(), token.clone());
+        tokio::spawn(async move {
+            loop {
+                let text = tokio::select! {
+                    _ = t2.cancelled() => break,
+                    m = in_rx.recv() => match m { Some(m) => m, None => break },
+                };
+                dispatch(&p2, &ev2, &text);
+            }
+            closed_down(&p2, &closed_tx);
         });
         Ok(Cdp {
             out,

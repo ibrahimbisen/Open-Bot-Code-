@@ -31,8 +31,8 @@ async fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (port, server) = common::serve().await;
-    let (b, root) = common::launch("golden", DialogPolicy::Dismiss).await;
-    let ws = b.cdp_ws_url();
+    let (b, root) = common::launch_with_port("golden", DialogPolicy::Dismiss).await;
+    let ws = b.cdp_ws_url().expect("launched with a DevTools port");
     for name in NAMES {
         let url = if name.starts_with("11-") {
             format!("http://127.0.0.1:{port}/{name}.html")

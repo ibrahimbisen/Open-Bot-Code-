@@ -1,5 +1,6 @@
-//! Chrome-for-Testing downloader with SHA-256 pinning. Google publishes no hashes, so the
-//! pin is a constant recorded in this repo (trust on first download, then verified forever).
+//! Chrome-for-Testing downloader with SHA-256 pinning. The Chrome for Testing metadata lists URLs but no hashes, so
+//! each pin is a constant recorded in this repo from the published zip, checked against the MD5 that Google's storage
+//! publishes for that object (`x-goog-hash`); every download is verified against it before anything is unpacked.
 use crate::{Res, err};
 use sha2::{Digest, Sha256};
 use std::{
@@ -79,6 +80,18 @@ pub fn ensure_chrome(root: &Path, record: bool) -> Res<PathBuf> {
 /// Download `url` to `part`, hash it, let `check` accept the SHA-256 (hex), then extract it into `dir` (replaced).
 /// `progress(received, total)` follows the download. Returns the hash.
 fn fetch_zip(url: &str, part: &Path, dir: &Path, progress: &dyn Fn(u64, Option<u64>), check: &dyn Fn(&str) -> Res<()>) -> Res<String> {
+    fetch_zip_limited(url, part, dir, None, progress, check)
+}
+
+/// `fetch_zip` that stops (and removes the part file) once more than `limit` bytes arrived.
+fn fetch_zip_limited(
+    url: &str,
+    part: &Path,
+    dir: &Path,
+    limit: Option<u64>,
+    progress: &dyn Fn(u64, Option<u64>),
+    check: &dyn Fn(&str) -> Res<()>,
+) -> Res<String> {
     if let Some(parent) = part.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -94,9 +107,14 @@ fn fetch_zip(url: &str, part: &Path, dir: &Path, progress: &dyn Fn(u64, Option<u
         if n == 0 {
             break;
         }
+        received += n as u64;
+        if limit.is_some_and(|max| received > max) {
+            drop(file);
+            fs::remove_file(part).ok();
+            return err("The download is larger than the published file; it was stopped and nothing was installed.");
+        }
         hasher.update(&buf[..n]);
         file.write_all(&buf[..n])?;
-        received += n as u64;
         progress(received, total);
     }
     file.sync_all()?;
@@ -127,34 +145,42 @@ pub fn find_chrome(root: &Path) -> Option<PathBuf> {
 /// Chrome Headless Shell of the pinned Chrome for Testing release: the browser the app downloads (once, after the person
 /// agreed) when no Chromium browser is installed. About half the download of the full Chrome for Testing, no window
 /// code, and less memory per page; it runs headless only, which is all the agents' browser needs.
+#[derive(Clone, Debug)]
 pub struct ShellPin {
     pub platform: &'static str,
     pub url: &'static str,
-    /// SHA-256 of the zip, once recorded in this repo (`fetch --record`). Until then the download trusts HTTPS and the
-    /// hash of the first download is kept next to the install, and a later download must match it.
-    pub sha256: Option<&'static str>,
+    /// SHA-256 of the zip (lowercase hex): a download that differs is refused and nothing is unpacked.
+    pub sha256: &'static str,
+    /// Size of the zip in bytes: a download that grows past it is stopped at once.
+    pub size: u64,
     /// Executable path relative to the extracted directory.
     pub exe: &'static str,
 }
 
-/// The Headless Shell pin for an OS and CPU (`std::env::consts` names). Linux arm64 has no build.
+/// The Headless Shell pin for an OS and CPU (`std::env::consts` names).
+///
+/// Recorded on 2026-12-09 for 158.0.8127.107 (`tools/record-shell-pins.sh`): every platform the Chrome for Testing
+/// metadata (`chrome-for-testing/158.0.8127.107.json`, `chrome-headless-shell`) lists, each zip matching the MD5 of
+/// Google's storage. A new `VERSION` needs new pins from the same script.
 pub fn shell_pin_for(os: &str, arch: &str) -> Res<ShellPin> {
     macro_rules! pin {
-        ($platform:literal, $exe:literal) => {
+        ($platform:literal, $exe:literal, $sha256:literal, $size:literal) => {
             ShellPin {
                 platform: $platform,
                 url: concat!("https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/", $platform, "/chrome-headless-shell-", $platform, ".zip"),
-                sha256: None,
+                sha256: $sha256,
+                size: $size,
                 exe: concat!("chrome-headless-shell-", $platform, "/", $exe),
             }
         };
     }
     match (os, arch) {
-        ("macos", "aarch64") => Ok(pin!("mac-arm64", "chrome-headless-shell")),
-        ("macos", "x86_64") => Ok(pin!("mac-x64", "chrome-headless-shell")),
-        ("windows", "x86") => Ok(pin!("win32", "chrome-headless-shell.exe")),
-        ("windows", _) => Ok(pin!("win64", "chrome-headless-shell.exe")),
-        ("linux", "x86_64") => Ok(pin!("linux64", "chrome-headless-shell")),
+        ("macos", "aarch64") => Ok(pin!("mac-arm64", "chrome-headless-shell", "9ab7c86e4bee7ad5d0d6ae4eb7f23ebf82392cb404ed1e92664095bd152265e7", 105_065_585)),
+        ("macos", "x86_64") => Ok(pin!("mac-x64", "chrome-headless-shell", "342b6f94805bc36cfd19118e34991d8416956d79189cf027c6c1fd74d75b91b7", 111_826_542)),
+        ("windows", "x86") => Ok(pin!("win32", "chrome-headless-shell.exe", "ecca3c8c728ca1f3c46527f4e9f1663207d239fcf64117e4a3b0b70044742411", 122_600_800)),
+        ("windows", _) => Ok(pin!("win64", "chrome-headless-shell.exe", "8d16d67cab7cd6a45a90af8cb56446c02afad7e5d6f2e3741f026054607b7de8", 129_064_493)),
+        ("linux", "x86_64") => Ok(pin!("linux64", "chrome-headless-shell", "a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af", 132_004_236)),
+        ("linux", "aarch64") => Ok(pin!("linux-arm64", "chrome-headless-shell", "efa5fb5763113b9ef27ca815ec53550e20626c033681a59a7f00bbbde7a59bcd", 129_988_285)),
         (os, arch) => err(format!("Chrome Headless Shell has no build for {os}/{arch}.")),
     }
 }
@@ -179,21 +205,29 @@ pub fn find_downloaded(root: &Path) -> Option<PathBuf> {
 /// Download and unpack the Headless Shell under `root` (only call this after the person agreed). Returns its program.
 pub fn ensure_headless_shell(root: &Path, progress: &dyn Fn(u64, Option<u64>)) -> Res<PathBuf> {
     let pin = shell_pin_for(std::env::consts::OS, std::env::consts::ARCH)?;
-    let dir = shell_dir(root, &pin);
+    install_headless_shell(root, &pin, pin.url, progress)
+}
+
+/// The text of a refused download (what the person sees in the download prompt).
+pub fn shell_mismatch_text(got: &str, want: &str) -> String {
+    format!(
+        "The download of Chrome Headless Shell was refused: it is not the file Google published (SHA-256 {got}, expected {want}). Nothing was installed."
+    )
+}
+
+/// `ensure_headless_shell` for `pin`, fetching the zip from `url` (the pin's own URL; tests serve one on loopback). The
+/// zip must have the pin's SHA-256 (and not be larger than its size) before anything is unpacked.
+pub fn install_headless_shell(root: &Path, pin: &ShellPin, url: &str, progress: &dyn Fn(u64, Option<u64>)) -> Res<PathBuf> {
+    let dir = shell_dir(root, pin);
     let exe = dir.join(pin.exe);
     if exe.is_file() {
         return Ok(exe);
     }
-    let kept = root.join(VERSION).join(format!("headless-shell-{}.sha256", pin.platform));
-    let expected = pin.sha256.map(String::from).or_else(|| fs::read_to_string(&kept).ok().map(|t| t.trim().to_string()));
     let part = root.join(VERSION).join(format!("headless-shell-{}.zip.part", pin.platform));
-    let got = fetch_zip(pin.url, &part, &dir, progress, &|got| match &expected {
-        Some(want) if want != got => err(format!("The download of Chrome Headless Shell is not the expected file (SHA-256 {got}, expected {want}).")),
-        _ => Ok(()),
+    let limit = Some(pin.size);
+    fetch_zip_limited(url, &part, &dir, limit, progress, &|got| {
+        if got.eq_ignore_ascii_case(pin.sha256) { Ok(()) } else { err(shell_mismatch_text(got, pin.sha256)) }
     })?;
-    if pin.sha256.is_none() {
-        fs::write(&kept, format!("{got}\n"))?;
-    }
     if !exe.is_file() {
         let _ = fs::remove_dir_all(&dir);
         return err("The downloaded Chrome Headless Shell has no program in it.");
@@ -633,11 +667,108 @@ mod tests {
             assert_eq!(pin.platform, platform);
             assert_eq!(pin.url, format!("https://storage.googleapis.com/chrome-for-testing-public/{VERSION}/{platform}/chrome-headless-shell-{platform}.zip"));
             assert_eq!(pin.exe, format!("chrome-headless-shell-{platform}/{exe}"));
-            if let Some(hash) = pin.sha256 {
-                assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()), "{os}: {hash}");
-            }
         }
-        assert!(shell_pin_for("linux", "aarch64").is_err());
+        assert!(shell_pin_for("linux", "riscv64").is_err() && shell_pin_for("freebsd", "x86_64").is_err());
+    }
+
+    #[test]
+    fn every_headless_shell_platform_has_its_own_recorded_hash_and_size() {
+        let mut hashes = std::collections::HashSet::new();
+        for (os, arch) in [("macos", "aarch64"), ("macos", "x86_64"), ("windows", "x86_64"), ("windows", "x86"), ("linux", "x86_64"), ("linux", "aarch64")] {
+            let pin = shell_pin_for(os, arch).unwrap();
+            assert!(pin.sha256.len() == 64 && pin.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), "{os}/{arch}: {}", pin.sha256);
+            assert!(pin.size > 50_000_000, "{os}/{arch}: {}", pin.size);
+            assert!(hashes.insert(pin.sha256), "{os}/{arch} repeats a hash");
+        }
+        assert_eq!(shell_pin_for("linux", "aarch64").unwrap().platform, "linux-arm64");
+    }
+
+    /// A zip that holds one small program at `exe`.
+    fn shell_zip(exe: &str) -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.start_file(exe, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(b"#!/bin/sh\nexit 0\n").unwrap();
+        w.finish().unwrap().into_inner()
+    }
+
+    /// A loopback HTTP server that answers every request (at most 4) with `body`.
+    fn serve(body: Vec<u8>) -> String {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let url = format!("http://127.0.0.1:{}/chrome-headless-shell-test.zip", listener.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(4) {
+                let Ok(mut s) = stream else { continue };
+                // The whole request head first: closing with unread bytes could reset the connection mid-reply.
+                let mut head = vec![];
+                let mut b = [0u8; 1024];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match s.read(&mut b) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => head.extend_from_slice(&b[..n]),
+                    }
+                }
+                let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes());
+                let _ = s.write_all(&body);
+            }
+        });
+        url
+    }
+
+    fn sha256_hex(bytes: &[u8]) -> String {
+        Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    fn test_pin(sha256: &str, size: u64) -> ShellPin {
+        ShellPin {
+            platform: "test-os",
+            url: "",
+            sha256: Box::leak(sha256.to_string().into_boxed_str()),
+            size,
+            exe: "chrome-headless-shell-test-os/chrome-headless-shell",
+        }
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("obc-pin-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        root
+    }
+
+    #[test]
+    fn a_download_with_the_pinned_hash_is_unpacked() {
+        let zip = shell_zip("chrome-headless-shell-test-os/chrome-headless-shell");
+        let (url, root) = (serve(zip.clone()), scratch("match"));
+        let pin = test_pin(&sha256_hex(&zip), zip.len() as u64);
+        let seen = std::sync::Mutex::new(0u64);
+        let exe = install_headless_shell(&root, &pin, &url, &|received, _| *seen.lock().unwrap() = received).unwrap();
+        assert_eq!(exe, shell_dir(&root, &pin).join(pin.exe));
+        assert_eq!(fs::read(&exe).unwrap(), b"#!/bin/sh\nexit 0\n");
+        assert_eq!(*seen.lock().unwrap(), zip.len() as u64);
+        assert!(!root.join(VERSION).join("headless-shell-test-os.zip.part").exists());
+        // Installed: the next call does not download again (the server is not asked).
+        assert_eq!(install_headless_shell(&root, &pin, "http://127.0.0.1:9/never", &|_, _| {}).unwrap(), exe);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_download_with_another_hash_or_more_bytes_is_refused_and_nothing_is_installed() {
+        let zip = shell_zip("chrome-headless-shell-test-os/chrome-headless-shell");
+        let url = serve(zip.clone());
+        let got = sha256_hex(&zip);
+        let want = "0".repeat(64);
+        let root = scratch("mismatch");
+        let pin = test_pin(&want, zip.len() as u64);
+        let e = install_headless_shell(&root, &pin, &url, &|_, _| {}).unwrap_err().to_string();
+        assert_eq!(e, shell_mismatch_text(&got, &want));
+        assert!(e.contains("was refused") && e.contains(&got) && e.contains(&want) && e.contains("Nothing was installed"), "{e}");
+        assert!(!shell_dir(&root, &pin).exists(), "nothing unpacked");
+        assert!(!root.join(VERSION).join("headless-shell-test-os.zip.part").exists(), "no partial file left");
+        // The right hash but a server that sends more than the published size: stopped, nothing kept.
+        let pin = test_pin(&got, zip.len() as u64 - 1);
+        let e = install_headless_shell(&root, &pin, &url, &|_, _| {}).unwrap_err().to_string();
+        assert!(e.contains("larger than the published file"), "{e}");
+        assert!(!shell_dir(&root, &pin).exists() && !root.join(VERSION).join("headless-shell-test-os.zip.part").exists());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
