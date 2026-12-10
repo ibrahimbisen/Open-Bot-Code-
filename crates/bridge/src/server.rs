@@ -5,7 +5,9 @@
 //! (so `$/cancel` can always be read). The outbound queue is bounded: when the client
 //! reads slowly, tasks wait on it and finish later.
 //! Shutdown order: stop reading, cancel running requests, wait (with a time limit),
-//! drop the queue, flush the writer, return.
+//! close the queue, write what is in it and flush (with a time limit), return.
+//! A service can keep the `EventSink` of a call after its reply, so the writer does not wait
+//! for every sender to go: once the queue is closed, `EventSink::emit` returns false.
 use crate::framing::{Frame, read_frame};
 use crate::protocol::{BadFrame, Id, Incoming, Outgoing, PROTOCOL_VERSION, RpcError, code, encode, leading_id, parse_incoming};
 use serde_json::{Value, json};
@@ -24,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 pub struct EventSink(mpsc::Sender<Outgoing>);
 
 impl EventSink {
-    /// Returns false when the connection is closed.
+    /// Returns false when the connection is closed or the server is shutting down.
     pub async fn emit(&self, event: impl Into<String>, payload: Value) -> bool {
         self.0.send(Outgoing::event(event, payload)).await.is_ok()
     }
@@ -134,7 +136,8 @@ where
     W: AsyncWrite + Unpin + Send + 'static,
 {
     let (out_tx, out_rx) = mpsc::channel::<Outgoing>(config.outbound_capacity.max(1));
-    let writer_task = tokio::spawn(write_loop(writer, out_rx));
+    let close_output = CancellationToken::new();
+    let writer_task = tokio::spawn(write_loop(writer, out_rx, close_output.clone()));
     let stop_requests = CancellationToken::new();
     let inflight: Inflight = Arc::default();
     let permits = Arc::new(Semaphore::new(config.max_inflight.max(1)));
@@ -232,8 +235,10 @@ where
         tracing::warn!("requests did not end in time, aborting them");
         tasks.abort_all();
     }
-    // 4: close the queue and flush the writer.
+    // 4: close the queue, write what is in it and flush. Services can still hold senders (a kept `EventSink`), so
+    // the writer is told to close; dropping our sender alone would not end it.
     drop(out_tx);
+    close_output.cancel();
     if tokio::time::timeout(config.shutdown_grace, writer_task).await.is_err() {
         tracing::warn!("the output did not flush in time");
     }
@@ -253,8 +258,20 @@ fn cancel_request(inflight: &Inflight, params: &Value) {
     }
 }
 
-async fn write_loop<W: AsyncWrite + Unpin>(mut writer: W, mut rx: mpsc::Receiver<Outgoing>) {
-    while let Some(message) = rx.recv().await {
+/// Writes until every sender is gone or `close` is cancelled. On `close` the queue refuses new messages (a waiting
+/// or later `send` fails) and the loop ends when the messages already in it are written.
+async fn write_loop<W: AsyncWrite + Unpin>(mut writer: W, mut rx: mpsc::Receiver<Outgoing>, close: CancellationToken) {
+    let mut closed = false;
+    loop {
+        let message = tokio::select! {
+            message = rx.recv() => message,
+            () = close.cancelled(), if !closed => {
+                rx.close();
+                closed = true;
+                continue;
+            }
+        };
+        let Some(message) = message else { break };
         if writer.write_all(&encode(&message)).await.is_err() {
             return;
         }

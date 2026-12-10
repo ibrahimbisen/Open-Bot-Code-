@@ -1,8 +1,9 @@
 use codebot_bridge::conformance::{load_dir, replay_through_server};
-use codebot_bridge::server::{Registry, ServerConfig, serve};
+use codebot_bridge::server::{EventSink, ExitReason, Registry, ServerConfig, serve};
 use codebot_bridge::stub::stub_registry;
 use serde_json::{Value, json};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
@@ -173,4 +174,80 @@ async fn input_close_stops_the_server() {
     let mut h = start(Registry::with_builtin(), ServerConfig::default()).await;
     h.write.shutdown().await.unwrap();
     assert_eq!(h.server.await.unwrap(), codebot_bridge::server::ExitReason::InputClosed);
+}
+
+/// A registry whose `t.keep` emits one event, keeps the call's event sink in `kept` and answers.
+fn keeping_registry(kept: &Arc<Mutex<Option<EventSink>>>) -> Registry {
+    let mut registry = Registry::with_builtin();
+    let kept = Arc::clone(kept);
+    registry.register("t.keep", move |call| {
+        let kept = Arc::clone(&kept);
+        async move {
+            call.events.emit("t:kept", json!({ "n": 1 })).await;
+            *kept.lock().unwrap() = Some(call.events);
+            Ok(json!({ "kept": true }))
+        }
+    });
+    registry
+}
+
+/// QA-E2E (4): services keep the event sink of a call (the runtime link, messaging, WhatsApp). `shutdown` must not
+/// wait for them: the queued lines are written, the output ends, and the kept sink is refused from then on. The grace
+/// is 30 s, so the old wait for every sender would fail the 5 s limit.
+#[tokio::test]
+async fn shutdown_does_not_wait_for_a_kept_event_sink() {
+    let kept: Arc<Mutex<Option<EventSink>>> = Arc::default();
+    let config = ServerConfig { shutdown_grace: Duration::from_secs(30), ..ServerConfig::default() };
+    let mut h = start(keeping_registry(&kept), config).await;
+    h.send(json!({"id":1,"method":"t.keep"})).await;
+    assert_eq!(h.recv().await["event"], "t:kept");
+    assert_eq!(h.recv().await["result"]["kept"], true);
+    let sink = kept.lock().unwrap().clone().expect("the endpoint kept its sink");
+    assert!(sink.emit("t:kept", json!({ "n": 2 })).await, "the kept sink works while the server runs");
+    assert_eq!(h.recv().await["payload"]["n"], 2);
+
+    h.send(json!({"id":2,"method":"shutdown"})).await;
+    assert_eq!(h.recv().await["result"]["ok"], true);
+    let reason = tokio::time::timeout(Duration::from_secs(5), h.server).await.expect("serve waited for the kept sink");
+    assert_eq!(reason.unwrap(), ExitReason::Requested);
+    assert!(!sink.emit("t:late", json!({})).await, "the kept sink is refused after the shutdown");
+    let end = tokio::time::timeout(Duration::from_secs(5), h.lines.next_line()).await.expect("the output stays open");
+    let end = end.unwrap();
+    assert!(end.is_none(), "nothing follows the reply: {end:?}");
+}
+
+/// A service that sends events all the time (a running turn) when the input closes: the server ends, every line it
+/// wrote is whole, and the service's next `emit` returns false, so its loop ends.
+#[tokio::test]
+async fn a_service_that_streams_events_stops_with_the_server() {
+    let kept: Arc<Mutex<Option<EventSink>>> = Arc::default();
+    let config = ServerConfig { shutdown_grace: Duration::from_secs(30), ..ServerConfig::default() };
+    let mut h = start(keeping_registry(&kept), config).await;
+    h.send(json!({"id":1,"method":"t.keep"})).await;
+    assert_eq!(h.recv().await["event"], "t:kept");
+    assert_eq!(h.recv().await["result"]["kept"], true);
+    let sink = kept.lock().unwrap().clone().expect("the endpoint kept its sink");
+    let streamer = tokio::spawn(async move {
+        let mut sent = 0_u64;
+        while sink.emit("t:stream", json!({ "n": sent })).await {
+            sent += 1;
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        sent
+    });
+    for _ in 0..5 {
+        assert_eq!(h.recv().await["event"], "t:stream");
+    }
+
+    h.write.shutdown().await.unwrap();
+    let reason = tokio::time::timeout(Duration::from_secs(5), h.server).await.expect("serve waited for the stream");
+    assert_eq!(reason.unwrap(), ExitReason::InputClosed);
+    let sent = tokio::time::timeout(Duration::from_secs(5), streamer).await.expect("the stream did not stop").unwrap();
+    let mut read = 5;
+    while let Some(line) = tokio::time::timeout(Duration::from_secs(5), h.lines.next_line()).await.unwrap().unwrap() {
+        let value: Value = serde_json::from_str(&line).expect("a whole JSON line");
+        assert_eq!(value["payload"]["n"], read, "{value}");
+        read += 1;
+    }
+    assert_eq!(read, sent, "every event that `emit` accepted was written");
 }

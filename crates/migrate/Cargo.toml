@@ -1,0 +1,33 @@
+[package]
+name = "codebot-migrate"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "First-run migration from the Electron app to the Tauri app (decision D6): inventory, verified snapshot or copy, secrets check, renderer localStorage and IndexedDB, browser partitions, report"
+
+[lib]
+name = "codebot_migrate"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-migrate"
+path = "src/bin/codebot-migrate.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+rusqlite = { version = "0.43", features = ["bundled"] }
+codebot-os = { path = "../os" }
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["hostname", "user"] }
+
+[dev-dependencies]
+tempfile = "3"
