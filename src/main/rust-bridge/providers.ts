@@ -9,7 +9,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { redactText } from "@codebot/logging";
 import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@codebot/contracts/ipc";
 import { type AcpHistoryPersistence, type AcpProviderOptions, AcpAgentClient, isDynamicToolNamespace } from "../../backend/acp-client";
-import { withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
+import { visibleDynamicTools, withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
 import { PendingServerRequests } from "../../backend/pending-server-requests";
 import type { ImageFitter } from "../../backend/agent/image-reader";
@@ -1055,7 +1055,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     const plain = { params, done: async () => undefined, failed: () => undefined };
     if (!isRecord(params)) return plain;
     if (method === "turn/start" || method === "turn/steer") return { ...plain, params: this.#withPreparedImages(params) };
-    if (method !== "thread/start" && method !== "thread/resume") return plain;
+    const history = method === "codebot/historyFragments";
+    if (method !== "thread/start" && method !== "thread/resume" && !history) return plain;
     const listed = (Array.isArray(params.dynamicTools) ? params.dynamicTools : []).filter(isDynamicToolNamespace);
     const given = params.channelTools === true ? withChannelTools(listed) : listed;
     const tools: DynamicToolNamespace[] = this.#options.catalogAsMcpTools
@@ -1105,8 +1106,18 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         ...(codebotMcpServers === undefined ? {} : { codebotMcpServers }),
       },
       done: async (result) => {
-        const id = isRecord(result) && isRecord(result.thread) && typeof result.thread.id === "string" ? result.thread.id : null;
-        if (id === null) return;
+        const opened = isRecord(result) && result.opened === true;
+        const id = history
+          ? opened
+            ? requestedId
+            : null
+          : isRecord(result) && isRecord(result.thread) && typeof result.thread.id === "string"
+            ? result.thread.id
+            : null;
+        if (id === null) {
+          if (history) created?.close();
+          return;
+        }
         threadId = id;
         this.#openThreads.add(id);
         this.#keepsHistory.set(id, keeps);
@@ -1310,7 +1321,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       const cwd = request.cwd;
       yield* self.request("initialize", { clientInfo: { name: "codebot", title: "CodeBot", version: "0.1.0" } }, (value) => value);
       const replay = yield* self
-        .request("codebot/historyFragments", { threadId: request.threadId, cwd, items: request.items }, (value) => value)
+        .request(
+          "codebot/historyFragments",
+          { threadId: request.threadId, cwd, items: request.items, dynamicTools: visibleDynamicTools(self.provider) },
+          (value) => value,
+        )
         .pipe(
           Effect.catchIf(
             (error) => /ACP session not found/u.test(String(error.cause instanceof Error ? error.cause.message : error.cause)),

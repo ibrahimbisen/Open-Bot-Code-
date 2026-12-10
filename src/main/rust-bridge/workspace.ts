@@ -171,8 +171,11 @@ export function withRustExplorer(
       const stop = rpc.onEvent((event, payload) => {
         if (event !== "explorer:changed") return;
         // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-        const change = payload as ExplorerChange;
-        if (change.scope.agentId === input.scope.agentId) notify(change);
+        const sent = payload as ExplorerChange & { subscriber?: string };
+        if (sent.scope.agentId !== input.scope.agentId) return;
+        // `subscriber` names the watching window for the Tauri shell; the page gets the change without it.
+        const { serverId, scope, directories, files, roots, git, overflow } = sent;
+        notify({ serverId, scope, directories, files, roots, git, overflow });
       });
       try {
         await rpc.request("explorer:watch", explorerParams(input, input.scope, deps));

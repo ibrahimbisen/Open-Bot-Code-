@@ -69,10 +69,12 @@ describe("withRustExplorer", () => {
       git: false,
       overflow: false,
     };
-    emit("explorer:changed", change);
+    // The sidecar names the watching window (`subscriber`, for the Tauri shell); the page never sees it.
+    emit("explorer:changed", { ...change, subscriber: "main" });
     emit("explorer:changed", { ...change, scope: { agentId: "other" } });
     emit("other:event", change);
     expect(seen).toEqual([change]);
+    expect(Object.keys(seen[0] ?? {})).not.toContain("subscriber");
     explorer.unwatch("1", scope);
     expect(listeners.size).toBe(0);
     expect(calls.map((c) => c.method)).toEqual(["explorer:watch", "explorer:unwatch"]);

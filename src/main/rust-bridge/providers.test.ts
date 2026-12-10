@@ -6,6 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import { visibleDynamicTools } from "../../backend/agent/tool-catalog";
 import { TurnContext } from "../../backend/agent/turn-context";
 import type { AcpProviderOptions } from "../../backend/acp-client";
 import { type AcpFlavor, customAgentFlavor, KIMI_ACP_FLAVOR } from "../../backend/acp-flavor";
@@ -338,6 +339,70 @@ describe("rust providers adapter", () => {
       }
     },
   );
+  it.skipIf(!existsSync(binary) || !existsSync(settingsAgent))(
+    "loads a session for its history after a relaunch with the app's tools, and the next turn keeps that session",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "rust-acp-history-"));
+      const config = join(dir, "agent.json");
+      const log = join(dir, "load.jsonl");
+      const earlier = { sessionUpdate: "user_message_chunk", content: { type: "text", text: "earlier question" }, messageId: "u1" };
+      writeFileSync(
+        config,
+        JSON.stringify({
+          newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" } },
+          logLoad: log,
+          loadHistory: [earlier],
+          prompts: { "*": {} },
+        }),
+      );
+      const host = new RustProviderHost(process.env, binary);
+      const client = new RustAcpFacadeClient(host, {
+        executable: process.execPath,
+        args: [settingsAgent],
+        env: { AGENT_CONFIG: config },
+        label: "Fake",
+        provider: "acp",
+        flavor: "custom",
+        discoveryCwd: dir,
+        requestTimeoutMs: 10_000,
+        signInMessage: "sign in",
+      });
+      const call = (method: string, params: unknown) => Effect.runPromise(client.request(method, params, anything));
+      const completed: string[] = [];
+      client.on("notification", (note) => {
+        if (note.method === "turn/completed") completed.push(String(anything(note.params).turn.id));
+      });
+      const loads = () => readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      try {
+        client.start();
+        const seen: string[] = [];
+        await Effect.runPromise(
+          client.readHistory({ threadId: "old-1", cwd: dir, items: "full" }, (fragment) => Effect.sync(() => (seen.push(fragment.turnId), true))),
+        );
+        expect(seen.length).toBeGreaterThan(0);
+        expect(loads()).toHaveLength(1);
+        const servers = loads()[0].mcpServers as Array<{ name: string; url: string; headers: Array<{ name: string; value: string }> }>;
+        expect(servers.map((server) => server.name)).toEqual(["codebot", "codebot_browser"]);
+        const mcp = new Client({ name: "test", version: "0" });
+        await mcp.connect(
+          new StreamableHTTPClientTransport(new URL(servers[0]!.url), {
+            requestInit: { headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])) },
+          }),
+        );
+        expect((await mcp.listTools()).tools.length).toBeGreaterThan(0);
+        await mcp.close();
+        await call("thread/resume", { threadId: "old-1", cwd: dir, dynamicTools: visibleDynamicTools("acp") });
+        const turn = await call("turn/start", { threadId: "old-1", input: [{ type: "text", text: "next" }] });
+        await until(() => !completed.includes(turn.turn.id));
+        expect(loads()).toHaveLength(1);
+      } finally {
+        await Effect.runPromise(client.stop());
+        await host.shutdown();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   /** A host that records its calls and lets the test push events (no process). */
   function fakeHost(answer: (op: string, params: Record<string, any>) => unknown) {
     const calls: Array<{ op: string; params: Record<string, any> }> = [];
