@@ -155,17 +155,55 @@ fn test_result((tool_count, error): (u64, Option<String>)) -> Value {
     json!({ "toolCount": tool_count, "error": error })
 }
 
-/// `#mcpServersFor(configs, agentId)`: without an agent (or without an access source) every server; with one, the
-/// saved servers the agent may use and every built-in one.
+/// `#mcpServersFor(configs, agentId)`: without an agent every server; with one, the saved servers the agent may use
+/// and every built-in one. With an agent but no access source set yet, this fails closed: no grants, so only the
+/// built-in servers (what TS gives an agent with no grants).
 fn servers_for(
     host: &AgentHost,
     configs: Vec<McpServerConfig>,
     agent_id: Option<&str>,
 ) -> AgentResult<Vec<McpServerConfig>> {
     let access = host.parts().mcp.agent_access.read().unwrap_or_else(PoisonError::into_inner).clone();
-    let (Some(agent_id), Some(allows)) = (agent_id, access) else { return Ok(configs) };
+    let Some(agent_id) = agent_id else { return Ok(configs) };
     let saved: Vec<String> = gateway(host).list().map_err(failed)?.into_iter().map(|server| server.id).collect();
-    Ok(configs.into_iter().filter(|config| !saved.contains(&config.id) || allows(&config.id, agent_id)).collect())
+    Ok(filter_for_agent(configs, &saved, agent_id, access.as_ref()))
+}
+
+fn filter_for_agent(
+    configs: Vec<McpServerConfig>,
+    saved: &[String],
+    agent_id: &str,
+    access: Option<&AgentAccess>,
+) -> Vec<McpServerConfig> {
+    configs
+        .into_iter()
+        .filter(|config| !saved.contains(&config.id) || access.is_some_and(|allows| allows(&config.id, agent_id)))
+        .collect()
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+
+    fn config(id: &str) -> McpServerConfig {
+        McpServerConfig::from_json(&json!({
+            "id": id, "name": id, "transport": "stdio", "enabled": true, "command": "c", "args": [], "env": [],
+            "envPassthrough": [], "workingDirectory": "", "url": "", "headers": [],
+        }))
+        .expect("config")
+    }
+
+    #[test]
+    fn an_agent_without_an_access_source_gets_only_the_built_in_servers() {
+        let configs = vec![config("saved-1"), config("builtin")];
+        let saved = vec!["saved-1".to_owned()];
+        let ids = |list: Vec<McpServerConfig>| list.into_iter().map(|config| config.id).collect::<Vec<_>>();
+        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", None)), ["builtin"]);
+        let allow: AgentAccess = Arc::new(|_, _| true);
+        assert_eq!(ids(filter_for_agent(configs.clone(), &saved, "a1", Some(&allow))), ["saved-1", "builtin"]);
+        let deny: AgentAccess = Arc::new(|_, _| false);
+        assert_eq!(ids(filter_for_agent(configs, &saved, "a1", Some(&deny))), ["builtin"]);
+    }
 }
 
 // ---------------------------------------------------------------- the AgentService methods
