@@ -398,16 +398,17 @@ pub fn voice_server_routes(value: Option<&Value>) -> Option<VoiceServerRoutes> {
 pub const OPENAI_VOICES: [&str; 9] = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"];
 pub const VOICE_SERVER_VOICE_PATHS: [&str; 2] = ["audio/voices", "audio/speech/voices"];
 
+// JavaScript's `/i` without `u` folds ASCII letters only (`ſ` is not `s`): `(?i-u)`.
 static TRANSCRIPTION_MODEL: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"(?i)whisper|transcri|stt|asr|parakeet|scribe|canary|sensevoice|speech-to-text").expect("regex")
+    regex::Regex::new(r"(?i-u)whisper|transcri|stt|asr|parakeet|scribe|canary|sensevoice|speech-to-text").expect("regex")
 });
 static SPEECH_MODEL: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"(?i)tts|kokoro|piper|orpheus|xtts|kitten|chatterbox|melo|zonos|supertonic|text-to-speech")
+    regex::Regex::new(r"(?i-u)tts|kokoro|piper|orpheus|xtts|kitten|chatterbox|melo|zonos|supertonic|text-to-speech")
         .expect("regex")
 });
 
 static REALTIME_ONLY_MODEL: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"(?i)(?:^|/)gpt-(?:[^/]*[-_.])?(?:realtime|live)(?:[-_.]|$)").expect("regex")
+    regex::Regex::new(r"(?:^|/)(?i-u:gpt-)(?:[^/]*[-_.])?(?i-u:realtime|live)(?:[-_.]|$)").expect("regex")
 });
 
 fn realtime_only(id: &str) -> bool {
@@ -619,4 +620,20 @@ pub fn model_files(id: &str) -> &'static ModelFiles {
 /// A JSON object from pairs, in order.
 pub fn object(pairs: Vec<(&str, Value)>) -> Value {
     Value::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect::<Map<String, Value>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn model_names_fold_ascii_letters_only_like_javascript() {
+        let ids = ["WHISPER-1", "\u{17f}tt-small", "Kokoro", "\u{212a}okoro", "GPT-Realtime", "gpt-4o-mini-tts"];
+        let body = json!({ "data": ids.iter().map(|id| json!({ "id": id })).collect::<Vec<_>>() });
+        let (transcription, speech) = voice_server_model_lists(&body).unwrap();
+        assert_eq!(transcription, ["WHISPER-1"]);
+        assert_eq!(speech, ["Kokoro", "gpt-4o-mini-tts"]);
+        assert!(realtime_only("openai/GPT-4o-REALTIME-preview"));
+    }
 }

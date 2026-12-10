@@ -1,5 +1,5 @@
 //! HTTP for the voice services: model downloads (Electron's `net.fetch`: redirects followed, system proxy) and the
-//! provider calls (`fetch` with `redirect: "manual"`). TLS is rustls on the ring provider with the platform's
+//! provider calls (Node's `fetch` with `redirect: "manual"`: no proxy). TLS is rustls on the ring provider with the platform's
 //! certificate check (the system trust store, as Chromium and Node use), and the webpki roots when that check is not
 //! available.
 use futures_util::StreamExt;
@@ -25,19 +25,17 @@ fn tls_config() -> rustls::ClientConfig {
     }
 }
 
-fn client(redirects: reqwest::redirect::Policy) -> reqwest::Client {
-    reqwest::Client::builder()
-        .tls_backend_preconfigured(TLS.as_ref().clone())
-        .redirect(redirects)
-        .build()
-        .expect("HTTP client")
+fn client(redirects: reqwest::redirect::Policy) -> reqwest::ClientBuilder {
+    reqwest::Client::builder().tls_backend_preconfigured(TLS.as_ref().clone()).redirect(redirects)
 }
 
-/// The client of the model downloads: redirects are followed.
-pub static DOWNLOADS: LazyLock<reqwest::Client> = LazyLock::new(|| client(reqwest::redirect::Policy::limited(20)));
+/// The client of the model downloads: redirects are followed, through the system proxy.
+pub static DOWNLOADS: LazyLock<reqwest::Client> =
+    LazyLock::new(|| client(reqwest::redirect::Policy::limited(20)).build().expect("HTTP client"));
 
-/// The client of the provider calls: a redirect is an answer.
-pub static CALLS: LazyLock<reqwest::Client> = LazyLock::new(|| client(reqwest::redirect::Policy::none()));
+/// The client of the provider calls: a redirect is an answer, and no proxy is used.
+pub static CALLS: LazyLock<reqwest::Client> =
+    LazyLock::new(|| client(reqwest::redirect::Policy::none()).no_proxy().build().expect("HTTP client"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyFailure {

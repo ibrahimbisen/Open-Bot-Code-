@@ -1,0 +1,888 @@
+{
+  "defaultVoiceSettings": [
+    {
+      "locale": "en-US",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "de-DE",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "de",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "zh-CN",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "zh-TW",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "ja",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "pt-BR",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "fr-CA",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "xx",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "EN-us",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "es_ES",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "he",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "ar-EG",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "ko-KR",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "nl",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "pl",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "ru",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "tr",
+      "settings": {
+        "modelId": "whisper-turbo",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "it-IT",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    },
+    {
+      "locale": "system",
+      "settings": {
+        "modelId": "parakeet-tdt-0.6b-v3",
+        "language": "automatic"
+      }
+    }
+  ],
+  "modelLanguage": [
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "parakeet-unified-en-0.6b",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "bark-3.0-plus",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "whisper-turbo",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "automatic",
+      "used": "en"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "he",
+      "used": "en"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "uk",
+      "used": "en"
+    },
+    {
+      "modelId": "cohere-transcribe-03-2026",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "elevenlabs-scribe-v2-realtime",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "groq-whisper-large-v3-turbo",
+      "language": "vi",
+      "used": "vi"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "automatic",
+      "used": "automatic"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "en",
+      "used": "en"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "de",
+      "used": "de"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "ja",
+      "used": "ja"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "zh",
+      "used": "zh"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "he",
+      "used": "he"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "ar",
+      "used": "ar"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "pl",
+      "used": "pl"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "uk",
+      "used": "uk"
+    },
+    {
+      "modelId": "groq-whisper-large-v3",
+      "language": "vi",
+      "used": "vi"
+    }
+  ],
+  "defaultSpeechSettings": {
+    "readReplies": false,
+    "modelId": "supertonic-3",
+    "voice": "F1",
+    "elevenLabsVoice": "alice",
+    "xaiVoice": "eve",
+    "speed": 1,
+    "codexLive": false,
+    "codexLiveVoice": null,
+    "turnPauseMs": 1500
+  },
+  "liveVoiceOf": [
+    {
+      "settings": {},
+      "voice": "juniper"
+    },
+    {
+      "settings": {
+        "codexLiveVoice": "marin"
+      },
+      "voice": "marin"
+    },
+    {
+      "settings": {
+        "voice": "M2"
+      },
+      "voice": "cove"
+    },
+    {
+      "settings": {
+        "modelId": "xai-tts",
+        "xaiVoice": "rex"
+      },
+      "voice": "cove"
+    },
+    {
+      "settings": {
+        "modelId": "xai-tts",
+        "xaiVoice": "sal"
+      },
+      "voice": null
+    },
+    {
+      "settings": {
+        "modelId": "elevenlabs-v3",
+        "elevenLabsVoice": "sarah"
+      },
+      "voice": "juniper"
+    },
+    {
+      "settings": {
+        "modelId": "elevenlabs-v3",
+        "elevenLabsVoice": "eric"
+      },
+      "voice": "cove"
+    }
+  ],
+  "modelLists": [
+    {
+      "body": {
+        "data": [
+          {
+            "id": "whisper-1"
+          },
+          {
+            "id": "tts-1"
+          },
+          {
+            "id": "gpt-4o-mini-tts"
+          },
+          {
+            "id": "gpt-4o-realtime-preview"
+          },
+          {
+            "id": "gpt-4o"
+          }
+        ]
+      },
+      "lists": {
+        "transcription": [
+          "whisper-1"
+        ],
+        "speech": [
+          "tts-1",
+          "gpt-4o-mini-tts"
+        ]
+      }
+    },
+    {
+      "body": {
+        "data": []
+      },
+      "lists": {
+        "transcription": [],
+        "speech": []
+      }
+    },
+    {
+      "body": {
+        "data": "x"
+      },
+      "lists": null
+    },
+    {
+      "body": {},
+      "lists": null
+    },
+    {
+      "body": null,
+      "lists": null
+    },
+    {
+      "body": [],
+      "lists": null
+    },
+    {
+      "body": {
+        "data": [
+          {
+            "id": "openai/gpt-4o-transcribe"
+          },
+          {
+            "id": "kokoro"
+          },
+          {
+            "id": "Systran/faster-whisper-small"
+          },
+          {
+            "id": "gpt-live-1"
+          },
+          {
+            "id": "x/gpt-realtime"
+          },
+          {
+            "id": 5
+          },
+          {
+            "x": 1
+          }
+        ]
+      },
+      "lists": {
+        "transcription": [
+          "openai/gpt-4o-transcribe",
+          "Systran/faster-whisper-small"
+        ],
+        "speech": [
+          "kokoro"
+        ]
+      }
+    },
+    {
+      "body": {
+        "models": [
+          {
+            "id": "whisper-large"
+          }
+        ]
+      },
+      "lists": null
+    }
+  ],
+  "voiceNames": [
+    {
+      "body": {
+        "voices": [
+          "a",
+          "b"
+        ]
+      },
+      "names": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "body": {
+        "voices": [
+          {
+            "name": "x"
+          },
+          {
+            "id": "y"
+          },
+          {
+            "voice_id": "z"
+          }
+        ]
+      },
+      "names": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    {
+      "body": {
+        "data": [
+          {
+            "id": "q"
+          }
+        ]
+      },
+      "names": [
+        "q"
+      ]
+    },
+    {
+      "body": [
+        "r",
+        "s"
+      ],
+      "names": [
+        "r",
+        "s"
+      ]
+    },
+    {
+      "body": {},
+      "names": []
+    },
+    {
+      "body": null,
+      "names": []
+    },
+    {
+      "body": {
+        "voices": [
+          1,
+          null,
+          "",
+          "dup",
+          "dup"
+        ]
+      },
+      "names": [
+        "dup"
+      ]
+    }
+  ],
+  "shortModels": [
+    {
+      "model": "whisper-1",
+      "short": "whisper-1"
+    },
+    {
+      "model": "openai/gpt-4o-transcribe",
+      "short": "gpt-4o-transcribe"
+    },
+    {
+      "model": "Systran/faster-whisper-small",
+      "short": "faster-whisper-small"
+    },
+    {
+      "model": "a/b/c",
+      "short": "c"
+    },
+    {
+      "model": "",
+      "short": ""
+    },
+    {
+      "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "short": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  ],
+  "hosts": [
+    {
+      "address": "http://localhost:8000/v1",
+      "host": "localhost:8000"
+    },
+    {
+      "address": "https://user@example.com:443/x",
+      "host": "example.com"
+    },
+    {
+      "address": "http://[::1]:9000",
+      "host": "[::1]:9000"
+    },
+    {
+      "address": "http://192.168.1.2",
+      "host": "192.168.1.2"
+    },
+    {
+      "address": "not a url",
+      "host": "?"
+    },
+    {
+      "address": "https://Example.COM/",
+      "host": "example.com"
+    }
+  ],
+  "wavs": [
+    {
+      "wav": "UklGRioAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQYAAAABAAIAAwA=",
+      "decoded": {
+        "pcm": "AQACAAMA",
+        "sampleRate": 24000
+      }
+    },
+    {
+      "wav": "UklGRiwAAABXQVZFZm10IBAAAAABAAIAwF0AAAB3AQAEABAAZGF0YQgAAAABAP7/AwAEAA==",
+      "decoded": {
+        "pcm": "AAADAA==",
+        "sampleRate": 24000
+      }
+    },
+    {
+      "wav": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=",
+      "decoded": {
+        "pcm": "",
+        "sampleRate": 16000
+      }
+    },
+    {
+      "wav": "UklGRgAA",
+      "decoded": null
+    },
+    {
+      "wav": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAIA+AAABAAgAZGF0YQQAAAABAAIA",
+      "decoded": null
+    }
+  ],
+  "encodedWavs": [
+    {
+      "pcm": "AQD+/ywB",
+      "sampleRate": 24000,
+      "wav": "UklGRioAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQYAAAABAP7/LAE="
+    },
+    {
+      "pcm": "",
+      "sampleRate": 16000,
+      "wav": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+    }
+  ]
+}

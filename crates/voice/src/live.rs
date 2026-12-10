@@ -282,7 +282,13 @@ impl LiveVoice {
                 .await
                 .map_err(service_error)?;
             let session = js::string(started.get("sessionId")).unwrap_or_default().to_owned();
-            self.inner.state().remote.push((session, server_id));
+            // `remoteSessions.set(sessionId, target)`: a known session keeps its place and takes the new server.
+            let mut state = self.inner.state();
+            match state.remote.iter_mut().find(|(known, _)| *known == session) {
+                Some(entry) => entry.1 = server_id,
+                None => state.remote.push((session, server_id)),
+            }
+            drop(state);
             started
         };
         let session_id = js::string(session.get("sessionId")).unwrap_or_default().to_owned();
@@ -290,7 +296,13 @@ impl LiveVoice {
             self.inner.stop_live(&session_id).await?;
             return Err(VoiceError::text("error.voice.live.disconnected"));
         }
-        self.inner.state().owners.entry(owner).or_default().push(session_id);
+        // `liveSessions.get(owner).add(sessionId)`: a set, in insertion order.
+        let mut state = self.inner.state();
+        let sessions = state.owners.entry(owner).or_default();
+        if !sessions.contains(&session_id) {
+            sessions.push(session_id);
+        }
+        drop(state);
         Ok(session)
     }
 

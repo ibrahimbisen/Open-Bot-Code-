@@ -28,11 +28,14 @@ impl Reply {
     }
 }
 
+/// A request that the server got: method, path, headers and body.
+pub type Request = (String, String, Vec<(String, String)>, Vec<u8>);
+
 #[derive(Clone)]
 pub struct Server {
     pub address: String,
     pub replies: Arc<Mutex<HashMap<String, Reply>>>,
-    pub requests: Arc<Mutex<Vec<(String, String, Vec<(String, String)>, Vec<u8>)>>>,
+    pub requests: Arc<Mutex<Vec<Request>>>,
 }
 
 impl Server {

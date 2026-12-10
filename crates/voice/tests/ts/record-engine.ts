@@ -20,7 +20,23 @@ interface HostAnswer {
   readonly sampleRate?: number;
 }
 
-type Accept = (value: unknown, respond: (answer: HostAnswer) => void) => void;
+interface HostRequest {
+  readonly id: number;
+  readonly addonPath: string;
+  readonly speechDetector?: string;
+  readonly pcm?: Uint8Array;
+  readonly modelDirectory?: string;
+  readonly engine?: string;
+  readonly language?: string;
+  readonly leadingSilenceSamples?: number;
+  readonly numThreads?: number;
+  readonly sessionConfig?: string;
+  readonly text?: string;
+  readonly speakerId?: number;
+  readonly loadOnly?: boolean;
+}
+
+type Accept = (value: HostRequest, respond: (answer: HostAnswer) => void) => void;
 
 async function host(file: string): Promise<Accept> {
   const source = readFileSync(join(root, "src/main", file), "utf8");
@@ -29,7 +45,7 @@ async function host(file: string): Promise<Accept> {
   return (await import(copy)).accept;
 }
 
-function ask(accept: Accept, request: object): Promise<HostAnswer> {
+function ask(accept: Accept, request: HostRequest): Promise<HostAnswer> {
   return new Promise((done) => accept(request, done));
 }
 

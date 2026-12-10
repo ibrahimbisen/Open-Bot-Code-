@@ -1,0 +1,1597 @@
+[
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRi4AAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQoAAAAAAGQAnP//fwCA"
+      }
+    },
+    "result": {
+      "audio": {
+        "$bytes": "UklGRi4AAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQoAAAAAAGQAnP//fwCA"
+      }
+    }
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+      }
+    },
+    "result": {
+      "audio": {
+        "$bytes": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+      }
+    }
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRg=="
+      }
+    },
+    "error": "Voice audio has an invalid length.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": null,
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": "x",
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": [
+        1,
+        2,
+        3
+      ]
+    },
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {},
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAIAgD4AAAD6AAAEABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAIA+AAABAAgAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAADAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBIAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGWCgAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZYZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceTranscription",
+    "input": {
+      "audio": {
+        "$bytes": "UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAATElTVAQAAAABAAIA"
+      }
+    },
+    "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceRecording",
+    "input": {
+      "audio": {
+        "$bytes": "GkXfowEC"
+      }
+    },
+    "result": {
+      "audio": {
+        "$bytes": "GkXfowEC"
+      }
+    }
+  },
+  {
+    "parser": "voiceRecording",
+    "input": {
+      "audio": {
+        "$bytes": "GkXfow=="
+      }
+    },
+    "error": "Voice audio has an invalid length.",
+    "reference": null
+  },
+  {
+    "parser": "voiceRecording",
+    "input": {
+      "audio": {
+        "$bytes": "GkXfpAA="
+      }
+    },
+    "error": "Voice audio must be a WebM file.",
+    "reference": null
+  },
+  {
+    "parser": "voiceRecording",
+    "input": {
+      "audio": {
+        "$bytes": ""
+      }
+    },
+    "error": "Voice audio has an invalid length.",
+    "reference": null
+  },
+  {
+    "parser": "voiceRecording",
+    "input": {},
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceRecording",
+    "input": null,
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": {
+      "modelId": "whisper-turbo"
+    },
+    "result": {
+      "modelId": "whisper-turbo"
+    }
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": {
+      "modelId": "groq-whisper-large-v3"
+    },
+    "result": {
+      "modelId": "groq-whisper-large-v3"
+    }
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": {
+      "modelId": "nope"
+    },
+    "error": "A known voice model is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": {},
+    "error": "A known voice model is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": null,
+    "error": "A known voice model is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": [],
+    "error": "A known voice model is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceModelRequest",
+    "input": {
+      "modelId": 1
+    },
+    "error": "A known voice model is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "whisper-turbo",
+      "language": "de"
+    },
+    "result": {
+      "modelId": "whisper-turbo",
+      "language": "de"
+    }
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "whisper-turbo",
+      "language": "automatic"
+    },
+    "result": {
+      "modelId": "whisper-turbo",
+      "language": "automatic"
+    }
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "whisper-turbo",
+      "language": "xx"
+    },
+    "error": "Voice settings need a known model and language.",
+    "reference": null
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "x",
+      "language": "en"
+    },
+    "error": "Voice settings need a known model and language.",
+    "reference": null
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "parakeet-tdt-0.6b-v3"
+    },
+    "error": "Voice settings need a known model and language.",
+    "reference": null
+  },
+  {
+    "parser": "voiceSettings",
+    "input": null,
+    "error": "Voice settings need a known model and language.",
+    "reference": null
+  },
+  {
+    "parser": "voiceSettings",
+    "input": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "en",
+      "extra": 1
+    },
+    "result": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "en"
+    }
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "  gsk_abc  "
+    },
+    "result": {
+      "provider": "groq",
+      "key": "gsk_abc"
+    }
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": null
+    },
+    "result": {
+      "provider": "groq",
+      "key": null
+    }
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": ""
+    },
+    "error": "A provider key is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "   "
+    },
+    "error": "A provider key is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "a b"
+    },
+    "error": "The provider key contains a space or a character that a key cannot contain.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "ключ"
+    },
+    "error": "The provider key contains a space or a character that a key cannot contain.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": {
+        "$repeat": [
+          "x",
+          512
+        ]
+      }
+    },
+    "result": {
+      "provider": "groq",
+      "key": {
+        "$repeat": [
+          "x",
+          512
+        ]
+      }
+    }
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": {
+        "$repeat": [
+          "x",
+          513
+        ]
+      }
+    },
+    "error": "The provider key is too long.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx "
+    },
+    "error": "The provider key is too long.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq"
+    },
+    "error": "A provider key is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "groq",
+      "key": 5
+    },
+    "error": "A provider key is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "xai",
+      "key": "k"
+    },
+    "error": "A dictation provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "provider": "elevenlabs",
+      "key": "k"
+    },
+    "result": {
+      "provider": "elevenlabs",
+      "key": "k"
+    }
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": {
+      "key": "k"
+    },
+    "error": "A dictation provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceApiKey",
+    "input": null,
+    "error": "A dictation provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "  gsk_abc  "
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": null
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": ""
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "   "
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "a b"
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": "ключ"
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": {
+        "$repeat": [
+          "x",
+          512
+        ]
+      }
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": {
+        "$repeat": [
+          "x",
+          513
+        ]
+      }
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx "
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq"
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "groq",
+      "key": 5
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "xai",
+      "key": "k"
+    },
+    "result": {
+      "provider": "xai",
+      "key": "k"
+    }
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "provider": "elevenlabs",
+      "key": "k"
+    },
+    "result": {
+      "provider": "elevenlabs",
+      "key": "k"
+    }
+  },
+  {
+    "parser": "speechApiKey",
+    "input": {
+      "key": "k"
+    },
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "speechApiKey",
+    "input": null,
+    "error": "A speech provider is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": "a"
+    },
+    "result": {
+      "streamId": "a"
+    }
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": ""
+    },
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "result": {
+      "streamId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": 1
+    },
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStream",
+    "input": null,
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "result": {
+      "streamId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    }
+  },
+  {
+    "parser": "voiceStream",
+    "input": {
+      "streamId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a",
+      "pcm": {
+        "$bytes": "AAE="
+      }
+    },
+    "result": {
+      "streamId": "a",
+      "pcm": {
+        "$bytes": "AAE="
+      }
+    }
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a",
+      "pcm": {
+        "$bytes": "AA=="
+      }
+    },
+    "error": "Voice audio has an invalid length.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a",
+      "pcm": {
+        "$bytes": ""
+      }
+    },
+    "result": {
+      "streamId": "a",
+      "pcm": {
+        "$bytes": ""
+      }
+    }
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a"
+    },
+    "error": "Voice audio is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "pcm": {
+        "$bytes": "AAE="
+      }
+    },
+    "error": "A voice stream is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a",
+      "pcm": {
+        "$zeros": 160000
+      }
+    },
+    "result": {
+      "streamId": "a",
+      "pcm": {
+        "$zeros": 160000
+      }
+    }
+  },
+  {
+    "parser": "voiceStreamAudio",
+    "input": {
+      "streamId": "a",
+      "pcm": {
+        "$zeros": 160002
+      }
+    },
+    "error": "Voice audio has an invalid length.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "result": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    }
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "result": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    }
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": "1",
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 1000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": "juniper",
+      "turnPauseMs": 2000
+    },
+    "result": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": "juniper",
+      "turnPauseMs": 2000
+    }
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": "nope",
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "xai-tts",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "result": {
+      "readReplies": true,
+      "modelId": "xai-tts",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    }
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "x",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "Z",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "eve",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "alice",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": 1,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": null,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "turnPauseMs": 2000
+    },
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "speechSettings",
+    "input": null,
+    "error": "Speech settings need a known model, voice, speed and pause.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "a",
+        "sdp": "v=0"
+      }
+    },
+    "result": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "a",
+        "sdp": "v=0"
+      }
+    }
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "",
+        "sdp": "v=0"
+      }
+    },
+    "error": "Live voice needs an agent and an offer.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "a",
+        "sdp": {
+          "$repeat": [
+            "x",
+            65536
+          ]
+        }
+      }
+    },
+    "result": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "a",
+        "sdp": {
+          "$repeat": [
+            "x",
+            65536
+          ]
+        }
+      }
+    }
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "local",
+      "payload": {
+        "agentId": "a",
+        "sdp": {
+          "$repeat": [
+            "x",
+            65537
+          ]
+        }
+      }
+    },
+    "error": "The live voice offer is too long.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "",
+      "payload": {
+        "agentId": "a",
+        "sdp": "v"
+      }
+    },
+    "error": "serverId is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "payload": {
+        "agentId": "a",
+        "sdp": "v"
+      }
+    },
+    "error": "serverId is too long.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "payload": {
+        "agentId": "a",
+        "sdp": "v"
+      }
+    },
+    "error": "serverId is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": null,
+    "error": "Invalid agent request.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStart",
+    "input": {
+      "serverId": "local"
+    },
+    "error": "Live voice needs an agent and an offer.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStop",
+    "input": {
+      "sessionId": "s"
+    },
+    "result": {
+      "sessionId": "s"
+    }
+  },
+  {
+    "parser": "voiceLiveStop",
+    "input": {
+      "sessionId": ""
+    },
+    "error": "Live voice needs a session.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStop",
+    "input": {},
+    "error": "Live voice needs a session.",
+    "reference": null
+  },
+  {
+    "parser": "voiceLiveStop",
+    "input": null,
+    "error": "Live voice needs a session.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": "Hi",
+      "language": "en"
+    },
+    "result": {
+      "text": "Hi",
+      "language": "en"
+    }
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": "Hi",
+      "language": null
+    },
+    "result": {
+      "text": "Hi",
+      "language": null
+    }
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": "  ",
+      "language": "en"
+    },
+    "error": "Speech needs text and a known language.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": "Hi",
+      "language": "xx"
+    },
+    "error": "Speech needs text and a known language.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": "Hi"
+    },
+    "error": "Speech needs text and a known language.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": {
+        "$repeat": [
+          "x",
+          1000
+        ]
+      },
+      "language": "de"
+    },
+    "result": {
+      "text": {
+        "$repeat": [
+          "x",
+          1000
+        ]
+      },
+      "language": "de"
+    }
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": {
+        "$repeat": [
+          "x",
+          1001
+        ]
+      },
+      "language": "de"
+    },
+    "error": "The speech text is too long.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": {
+        "$repeat": [
+          "😀",
+          500
+        ]
+      },
+      "language": "de"
+    },
+    "result": {
+      "text": {
+        "$repeat": [
+          "😀",
+          500
+        ]
+      },
+      "language": "de"
+    }
+  },
+  {
+    "parser": "speechInput",
+    "input": {
+      "text": {
+        "$repeat": [
+          "😀",
+          501
+        ]
+      },
+      "language": "de"
+    },
+    "error": "The speech text is too long.",
+    "reference": null
+  },
+  {
+    "parser": "speechInput",
+    "input": null,
+    "error": "Speech needs text and a known language.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://localhost:8000/v1",
+      "apiKey": null
+    },
+    "result": {
+      "address": "http://localhost:8000/v1",
+      "apiKey": null
+    }
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://localhost:8000/v1/",
+      "apiKey": " key "
+    },
+    "result": {
+      "address": "http://localhost:8000/v1/",
+      "apiKey": "key"
+    }
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "https://example.com",
+      "apiKey": "  "
+    },
+    "result": {
+      "address": "https://example.com",
+      "apiKey": null
+    }
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "ftp://x",
+      "apiKey": null
+    },
+    "error": "The base URL must start with http:// or https://.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://user:pw@x.com",
+      "apiKey": null
+    },
+    "error": "The base URL must hold no username or password. Put the credential in a header.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "not a url"
+    },
+    "error": "The base URL is not a URL.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://x.com",
+      "apiKey": 5
+    },
+    "error": "The API key is not text.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://x.com",
+      "apiKey": "a b"
+    },
+    "error": "The provider key contains a space or a character that a key cannot contain.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://x.com",
+      "apiKey": {
+        "$repeat": [
+          "k",
+          512
+        ]
+      }
+    },
+    "result": {
+      "address": "http://x.com",
+      "apiKey": {
+        "$repeat": [
+          "k",
+          512
+        ]
+      }
+    }
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "http://x.com",
+      "apiKey": {
+        "$repeat": [
+          "k",
+          513
+        ]
+      }
+    },
+    "result": {
+      "address": "http://x.com",
+      "apiKey": {
+        "$repeat": [
+          "k",
+          513
+        ]
+      }
+    }
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {},
+    "error": "Base URL is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": null,
+    "error": "A voice server is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerConnection",
+    "input": {
+      "address": "  http://x.com/path?q=1#h  "
+    },
+    "result": {
+      "address": "  http://x.com/path?q=1#h  ",
+      "apiKey": null
+    }
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": null
+    },
+    "result": {
+      "server": null
+    }
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": {
+        "address": "http://x.com/v1",
+        "apiKey": "k",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "result": {
+      "server": {
+        "address": "http://x.com/v1",
+        "apiKey": "k",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    }
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": {
+        "address": "http://x.com/v1",
+        "routes": {
+          "dictation": true,
+          "speech": false,
+          "transcriptionModel": "whisper-1",
+          "speechModel": null,
+          "voice": null
+        }
+      }
+    },
+    "result": {
+      "server": {
+        "address": "http://x.com/v1",
+        "apiKey": null,
+        "routes": {
+          "dictation": true,
+          "speech": false,
+          "transcriptionModel": "whisper-1",
+          "speechModel": null,
+          "voice": null
+        }
+      }
+    }
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": {
+        "address": "http://x.com",
+        "routes": {
+          "dictation": "yes",
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "error": "A voice server needs valid routes.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": {
+        "address": "http://x.com"
+      }
+    },
+    "error": "A voice server needs valid routes.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {},
+    "error": "A voice server needs valid routes.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": null,
+    "error": "A voice server is required.",
+    "reference": null
+  },
+  {
+    "parser": "voiceServerSave",
+    "input": {
+      "server": {
+        "address": "bad",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "error": "The base URL is not a URL.",
+    "reference": null
+  }
+]

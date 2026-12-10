@@ -1,0 +1,474 @@
+[
+  {
+    "store": "voice",
+    "file": null,
+    "locale": "de-DE",
+    "set": {
+      "modelId": "whisper-turbo",
+      "language": "de"
+    },
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "saved": false
+    },
+    "changed": {
+      "result": {
+        "modelId": "whisper-turbo",
+        "language": "de",
+        "saved": true
+      }
+    },
+    "after": {
+      "modelId": "whisper-turbo",
+      "language": "de",
+      "saved": true
+    },
+    "fileAfter": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"de\"}\n"
+  },
+  {
+    "store": "voice",
+    "file": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "whisper-turbo",
+      "language": "ja",
+      "saved": true
+    },
+    "fileAfter": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}"
+  },
+  {
+    "store": "voice",
+    "file": "{\"version\":2,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}",
+    "locale": "fr-FR",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "saved": false
+    },
+    "fileAfter": "{\"version\":2,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}"
+  },
+  {
+    "store": "voice",
+    "file": "{\"version\":1,\"modelId\":\"nope\",\"language\":\"ja\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "saved": false
+    },
+    "fileAfter": "{\"version\":1,\"modelId\":\"nope\",\"language\":\"ja\"}"
+  },
+  {
+    "store": "voice",
+    "file": "not json",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "saved": false
+    },
+    "fileAfter": "not json"
+  },
+  {
+    "store": "voice",
+    "file": "﻿{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "language": "automatic",
+      "saved": false
+    },
+    "fileAfter": "﻿{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"ja\"}"
+  },
+  {
+    "store": "voice",
+    "file": "{\"version\":1.0,\"modelId\":\"whisper-turbo\",\"language\":\"en\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "modelId": "whisper-turbo",
+      "language": "en",
+      "saved": true
+    },
+    "fileAfter": "{\"version\":1.0,\"modelId\":\"whisper-turbo\",\"language\":\"en\"}"
+  },
+  {
+    "store": "speech",
+    "file": null,
+    "set": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "readReplies": false,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 1500
+    },
+    "changed": {
+      "result": {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 1.25,
+        "codexLive": false,
+        "codexLiveVoice": null,
+        "turnPauseMs": 2000
+      }
+    },
+    "after": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "fileAfter": "{\"version\":1,\"readReplies\":true,\"modelId\":\"supertonic-3\",\"voice\":\"F1\",\"elevenLabsVoice\":\"alice\",\"xaiVoice\":\"eve\",\"speed\":1.25,\"codexLive\":false,\"codexLiveVoice\":null,\"turnPauseMs\":2000}\n"
+  },
+  {
+    "store": "speech",
+    "file": "{\"readReplies\": true, \"modelId\": \"zzz\", \"voice\": \"F1\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 3, \"codexLive\": 1, \"codexLiveVoice\": \"juniper\", \"turnPauseMs\": 1500, \"version\": 1}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": "juniper",
+      "turnPauseMs": 1500
+    },
+    "fileAfter": "{\"readReplies\": true, \"modelId\": \"zzz\", \"voice\": \"F1\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 3, \"codexLive\": 1, \"codexLiveVoice\": \"juniper\", \"turnPauseMs\": 1500, \"version\": 1}"
+  },
+  {
+    "store": "speech",
+    "file": "{\"readReplies\": true, \"modelId\": \"supertonic-3\", \"voice\": \"nope\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 1.25, \"codexLive\": false, \"codexLiveVoice\": null, \"turnPauseMs\": 2000, \"version\": 1}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "readReplies": false,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 1500
+    },
+    "fileAfter": "{\"readReplies\": true, \"modelId\": \"supertonic-3\", \"voice\": \"nope\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 1.25, \"codexLive\": false, \"codexLiveVoice\": null, \"turnPauseMs\": 2000, \"version\": 1}"
+  },
+  {
+    "store": "speech",
+    "file": "{\"version\": 1, \"readReplies\": false, \"voice\": \"M3\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "readReplies": false,
+      "modelId": "supertonic-3",
+      "voice": "M3",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 1500
+    },
+    "fileAfter": "{\"version\": 1, \"readReplies\": false, \"voice\": \"M3\"}"
+  },
+  {
+    "store": "speech",
+    "file": "{\"readReplies\": true, \"modelId\": \"supertonic-3\", \"voice\": \"F1\", \"elevenLabsVoice\": \"alice\", \"xaiVoice\": \"eve\", \"speed\": 1.25, \"codexLive\": false, \"codexLiveVoice\": null, \"turnPauseMs\": 2000, \"version\": 1}",
+    "set": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 2,
+      "codexLive": false,
+      "codexLiveVoice": "cove",
+      "turnPauseMs": 5000
+    },
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 1.25,
+      "codexLive": false,
+      "codexLiveVoice": null,
+      "turnPauseMs": 2000
+    },
+    "changed": {
+      "result": {
+        "readReplies": true,
+        "modelId": "supertonic-3",
+        "voice": "F1",
+        "elevenLabsVoice": "alice",
+        "xaiVoice": "eve",
+        "speed": 2,
+        "codexLive": false,
+        "codexLiveVoice": "cove",
+        "turnPauseMs": 5000
+      }
+    },
+    "after": {
+      "readReplies": true,
+      "modelId": "supertonic-3",
+      "voice": "F1",
+      "elevenLabsVoice": "alice",
+      "xaiVoice": "eve",
+      "speed": 2,
+      "codexLive": false,
+      "codexLiveVoice": "cove",
+      "turnPauseMs": 5000
+    },
+    "fileAfter": "{\"version\":1,\"readReplies\":true,\"modelId\":\"supertonic-3\",\"voice\":\"F1\",\"elevenLabsVoice\":\"alice\",\"xaiVoice\":\"eve\",\"speed\":2,\"codexLive\":false,\"codexLiveVoice\":\"cove\",\"turnPauseMs\":5000}\n"
+  },
+  {
+    "store": "server",
+    "file": null,
+    "set": {
+      "server": {
+        "address": "http://x.com/v1",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "server": null
+    },
+    "changed": {
+      "result": {
+        "server": {
+          "address": "http://x.com/v1",
+          "routes": {
+            "dictation": true,
+            "speech": true,
+            "transcriptionModel": "whisper-1",
+            "speechModel": "tts-1",
+            "voice": "alloy"
+          }
+        }
+      }
+    },
+    "after": {
+      "server": {
+        "address": "http://x.com/v1",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "fileAfter": "{\"version\":1,\"server\":{\"address\":\"http://x.com/v1\",\"routes\":{\"dictation\":true,\"speech\":true,\"transcriptionModel\":\"whisper-1\",\"speechModel\":\"tts-1\",\"voice\":\"alloy\"}}}\n"
+  },
+  {
+    "store": "server",
+    "file": "{\"version\": 1, \"server\": {\"address\": \"http://x.com/v1\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": \"alloy\"}}}",
+    "set": {
+      "server": null
+    },
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "server": {
+        "address": "http://x.com/v1",
+        "routes": {
+          "dictation": true,
+          "speech": true,
+          "transcriptionModel": "whisper-1",
+          "speechModel": "tts-1",
+          "voice": "alloy"
+        }
+      }
+    },
+    "changed": {
+      "result": {
+        "server": null
+      }
+    },
+    "after": {
+      "server": null
+    },
+    "fileAfter": "{\"version\":1,\"server\":null}\n"
+  },
+  {
+    "store": "server",
+    "file": "{\"version\": 1, \"server\": {\"address\": \"http://x.com/v1\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": 5}}}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "server": null
+    },
+    "fileAfter": "{\"version\": 1, \"server\": {\"address\": \"http://x.com/v1\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": 5}}}"
+  },
+  {
+    "store": "server",
+    "file": "{\"version\": 1, \"server\": {\"address\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": \"alloy\"}}}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "server": null
+    },
+    "fileAfter": "{\"version\": 1, \"server\": {\"address\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"routes\": {\"dictation\": true, \"speech\": true, \"transcriptionModel\": \"whisper-1\", \"speechModel\": \"tts-1\", \"voice\": \"alloy\"}}}"
+  },
+  {
+    "store": "server",
+    "file": "{\"version\": 1, \"server\": null}",
+    "load": {
+      "result": null
+    },
+    "loaded": {
+      "server": null
+    },
+    "fileAfter": "{\"version\": 1, \"server\": null}"
+  },
+  {
+    "store": "key",
+    "file": null,
+    "set": "gsk_secret",
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "changed": {
+      "result": null
+    },
+    "after": "gsk_secret",
+    "fileAfter": "{\"version\":1,\"key\":\"ZW5jOnRlcmNlc19rc2c=\"}\n"
+  },
+  {
+    "store": "key",
+    "file": null,
+    "set": "gsk_secret",
+    "persist": false,
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "changed": {
+      "error": "System secret storage is unavailable.",
+      "reference": null
+    },
+    "after": null,
+    "fileAfter": null
+  },
+  {
+    "store": "key",
+    "file": "{\"version\": 1, \"key\": \"ZW5jOnRlcmNlcw==\"}",
+    "set": null,
+    "load": {
+      "result": null
+    },
+    "loaded": "secret",
+    "changed": {
+      "result": null
+    },
+    "after": null,
+    "fileAfter": null
+  },
+  {
+    "store": "key",
+    "file": "{\"version\": 1, \"key\": \"Z2FyYmFnZQ==\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "fileAfter": "{\"version\": 1, \"key\": \"Z2FyYmFnZQ==\"}"
+  },
+  {
+    "store": "key",
+    "file": "{\"version\": 1, \"key\": \"ZW5jOg==\"}",
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "fileAfter": "{\"version\": 1, \"key\": \"ZW5jOg==\"}"
+  },
+  {
+    "store": "key",
+    "file": "{\"version\": 1, \"key\": 5}",
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "fileAfter": "{\"version\": 1, \"key\": 5}"
+  },
+  {
+    "store": "key",
+    "file": null,
+    "set": null,
+    "load": {
+      "result": null
+    },
+    "loaded": null,
+    "changed": {
+      "result": null
+    },
+    "after": null,
+    "fileAfter": null
+  }
+]

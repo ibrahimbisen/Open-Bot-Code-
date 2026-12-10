@@ -447,9 +447,12 @@ async function recordService(
       return socket;
     },
   });
+  // A stream is named by the number of its start (1 = the first `start` step); an unknown id (an event before its
+  // start settled) takes the number of the latest start.
   const ids = new Map<string, number>();
+  let starts = 0;
   const idOf = (id: string) => {
-    if (!ids.has(id)) ids.set(id, ids.size + 1);
+    if (!ids.has(id)) ids.set(id, starts);
     return ids.get(id) as number;
   };
   const events: unknown[] = [];
@@ -464,13 +467,17 @@ async function recordService(
   for (const step of steps) {
     const started = calls.length;
     if (step.start) {
-      const index = calls.length;
+      starts += 1;
+      const number = starts;
       calls.push(
-        watch(Effect.runPromise(Effect.result(service.startStream())), (result: any) => {
-          if (result._tag === "Failure") throw result.failure.cause;
-          streamIds[index] = result.success.streamId;
-          return { stream: idOf(result.success.streamId) };
-        }),
+        watch(
+          Effect.runPromise(Effect.result(service.startStream())).then((result: any) => {
+            if (result._tag === "Failure") throw result.failure.cause;
+            streamIds.push(result.success.streamId);
+            ids.set(result.success.streamId, number);
+            return { stream: number };
+          }),
+        ),
       );
     }
     const stream = (number: unknown) =>

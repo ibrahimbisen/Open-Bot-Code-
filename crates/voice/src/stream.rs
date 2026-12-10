@@ -286,8 +286,10 @@ impl Core {
         self.next_timer += 1;
         let id = self.next_timer;
         let core = self.this.clone();
+        // The deadline counts from now (`setTimeout`), not from the first poll of the task.
+        let deadline = tokio::time::Instant::now() + delay;
         let task = runtime.spawn(async move {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep_until(deadline).await;
             let Some(core) = core.upgrade() else { return };
             let mut core = lock(&core);
             if core.timers[timer as usize].as_ref().is_some_and(|(armed, _)| *armed == id) {
