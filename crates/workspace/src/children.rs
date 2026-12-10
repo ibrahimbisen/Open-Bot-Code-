@@ -12,8 +12,8 @@
 //! - `workspace:local-server-process.kill` `{ id, signal: "SIGTERM" | "SIGKILL" }` -> `{ sent }`
 //!
 //! Events, to the connection that started the process: `workspace:local-server-process.line` `{ id, line }` (each
-//! output line, split like Node's `readline`) and `workspace:local-server-process.exit` `{ id, code, signal }` (like
-//! the `exit` event of a Node child: `signal` is a name such as `SIGTERM`).
+//! output line as [`LineSplitter`] cuts it) and `workspace:local-server-process.exit` `{ id, code, signal }` (like the
+//! `exit` event of a Node child: `signal` is a name such as `SIGTERM`).
 //!
 //! A process gets the descriptors that Node gives the child of `LocalServers`: `stdio: ["pipe", "pipe", "pipe"]` with
 //! the control lines on stdin (`controlFd` 0, macOS and Linux), or on Windows `["ignore", "pipe", "pipe", "pipe"]`
@@ -142,30 +142,28 @@ fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Splits output into lines like Node's `readline`: a line ends at `\n`, `\r\n` or a lone `\r`, and the text after
-/// the last line end is a line too. Bytes that are not UTF-8 become U+FFFD. Longer lines than `max` are dropped.
+/// Cuts output into lines so that `LocalServers` reads the same lines as from a Node child. It reads a child's
+/// stdout with `onJsonLines` (src/main/rust-bridge/json-lines.ts), and `RustLocalServerProcess` writes each line
+/// event back with `\n`: so a line here is the bytes before each `\n`, passed on as they are (a `\r` before the `\n`
+/// stays, and `onJsonLines` drops it as it does for a Node child), and the bytes after the last `\n` are a line when
+/// the output ends. Nothing else ends a line: node:readline would also end one at a lone `\r`, U+2028 and U+2029 and
+/// cut a JSON line in two. Bytes that are not UTF-8 become U+FFFD, as `toString("utf8")` makes them per line there.
+/// Lines longer than `max` bytes are dropped (one event must fit the bridge's frame limit).
 pub struct LineSplitter {
     line: Vec<u8>,
-    after_cr: bool,
     too_long: bool,
     max: usize,
 }
 
 impl LineSplitter {
     pub fn new(max: usize) -> Self {
-        Self { line: Vec::new(), after_cr: false, too_long: false, max }
+        Self { line: Vec::new(), too_long: false, max }
     }
 
     pub fn push(&mut self, bytes: &[u8], lines: &mut Vec<String>) {
         for &byte in bytes {
-            if std::mem::take(&mut self.after_cr) && byte == b'\n' {
-                continue;
-            }
             match byte {
-                b'\n' | b'\r' => {
-                    self.end_line(lines);
-                    self.after_cr = byte == b'\r';
-                }
+                b'\n' => self.end_line(lines),
                 _ if self.too_long => {}
                 _ if self.line.len() >= self.max => {
                     tracing::warn!(max = self.max, "a line of a server on this computer was too long and was dropped");
@@ -464,7 +462,11 @@ mod tests {
     use super::*;
 
     fn split(chunks: &[&[u8]]) -> Vec<String> {
-        let mut splitter = LineSplitter::new(8);
+        split_max(8, chunks)
+    }
+
+    fn split_max(max: usize, chunks: &[&[u8]]) -> Vec<String> {
+        let mut splitter = LineSplitter::new(max);
         let mut lines = Vec::new();
         for chunk in chunks {
             splitter.push(chunk, &mut lines);
@@ -474,9 +476,13 @@ mod tests {
     }
 
     #[test]
-    fn splits_lines_like_readline() {
-        assert_eq!(split(&[b"a\nb\r\nc\rd"]), ["a", "b", "c", "d"]);
-        assert_eq!(split(&[b"one\r", b"\ntwo\n"]), ["one", "two"], "a CRLF split over two reads is one line end");
+    fn cuts_lines_at_newlines_only() {
+        // The bytes of the TypeScript test "gives LocalServers the lines a Node child gives"
+        // (workspace-children.test.ts): these events read back through `onJsonLines` like the bytes themselves.
+        let mixed = "one\r\ntwo\rthree\n\u{2028}x\u{2029}\nlast\r";
+        assert_eq!(split_max(64, &[mixed.as_bytes()]), ["one\r", "two\rthree", "\u{2028}x\u{2029}", "last\r"]);
+        assert_eq!(split(&[b"a\nb\r\nc\rd"]), ["a", "b\r", "c\rd"]);
+        assert_eq!(split(&[b"one\r", b"\ntwo\n"]), ["one\r", "two"], "a line over two reads");
         assert_eq!(split(&[b"\n\n"]), ["", ""], "empty lines count");
         assert_eq!(split(&[b"x\n"]), ["x"], "no empty line after the last line end");
         assert_eq!(split(&[b"caf\xc3", b"\xa9\n\xff\n"]), ["caf\u{e9}", "\u{fffd}"]);

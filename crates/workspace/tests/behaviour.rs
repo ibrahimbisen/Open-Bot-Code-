@@ -437,7 +437,8 @@ async fn local_server_processes_stream_lines_take_input_and_stop() {
     use codebot_workspace::children::{END_INPUT, EXIT_EVENT, KILL, LINE_EVENT, SPAWN, WRITE};
     let mut h = harness().await;
     let path = std::env::var("PATH").unwrap();
-    // Lines with CRLF and a lone CR, the environment it got, one control line back, then it ends on SIGTERM.
+    // Lines cut at "\n" only (a CR stays, TypeScript drops the one before "\n" like for a Node child), the environment
+    // it got, one control line back, then it ends on SIGTERM.
     let script = r#"printf 'one\r\ntwo\rthree\n'; echo "env:${FOO:-none}:${HOME:-none}"; read line; echo "got:$line"; trap 'exit 7' TERM; while true; do sleep 0.05; done"#;
     let spawned = h
         .call_raw(SPAWN, Value::Null, json!({ "id": "p-1", "executable": "/bin/sh", "args": ["-c", script], "env": { "PATH": path, "FOO": "bar" } }))
@@ -445,12 +446,12 @@ async fn local_server_processes_stream_lines_take_input_and_stop() {
         .unwrap();
     let pid = spawned["pid"].as_u64().expect("a pid");
     let mut lines = Vec::new();
-    while lines.len() < 4 {
+    while lines.len() < 3 {
         let event = process_event(&mut h, Duration::from_secs(10)).await;
         assert_eq!((event["event"].as_str(), event["payload"]["id"].as_str()), (Some(LINE_EVENT), Some("p-1")));
         lines.push(event["payload"]["line"].as_str().unwrap().to_owned());
     }
-    assert_eq!(lines, ["one", "two", "three", "env:bar:none"], "only the given environment reaches the process");
+    assert_eq!(lines, ["one\r", "two\rthree", "env:bar:none"], "only the given environment reaches the process");
     let written = h.call_raw(WRITE, Value::Null, json!({ "id": "p-1", "data": "{\"type\":\"publish\"}\n" })).await.unwrap();
     assert_eq!(written["written"], true);
     let event = process_event(&mut h, Duration::from_secs(10)).await;
