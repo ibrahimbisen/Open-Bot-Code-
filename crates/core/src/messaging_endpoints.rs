@@ -41,20 +41,31 @@ pub fn register_messaging(registry: &mut Registry) {
     }
 }
 
-/// The app's direct-mode host: tokens in the OS secret store (`KeyringVault`), history in `codebot.db` of
-/// `CODEBOT_USER_DATA` (opened on first use; without the variable the host keeps no history, like a TS driver
-/// without a store). Register it with [`register_messaging_host`]. The end-to-end harness can point it at a local
+/// The app's messaging history: `codebot.db` of `CODEBOT_USER_DATA`, opened on first use ([`LazyHistory`]). Without
+/// the variable there is no history, like a TS driver without a store. The direct-mode host and the WhatsApp host
+/// share it.
+pub fn app_history() -> Option<Arc<dyn MessagingHistoryStore>> {
+    std::env::var_os("CODEBOT_USER_DATA")
+        .filter(|v| !v.is_empty())
+        .map(|dir| Arc::new(LazyHistory::new(PathBuf::from(dir))) as Arc<dyn MessagingHistoryStore>)
+}
+
+/// The app's direct-mode host: tokens in the OS secret store (`KeyringVault`), history in `history` (the app's is
+/// [`app_history`]). Register it with [`register_messaging_host`]. The end-to-end harness can point it at a local
 /// mock instead ([`TEST_ORIGIN_ENV`]).
-pub fn app_messaging_host() -> (Arc<MessagingHost>, mpsc::Receiver<HostEvent>) {
-    app_messaging_host_with(std::env::var(TEST_ORIGIN_ENV).ok().as_deref(), cfg!(debug_assertions))
+pub fn app_messaging_host(
+    history: Option<Arc<dyn MessagingHistoryStore>>,
+) -> (Arc<MessagingHost>, mpsc::Receiver<HostEvent>) {
+    app_messaging_host_with(std::env::var(TEST_ORIGIN_ENV).ok().as_deref(), cfg!(debug_assertions), history)
 }
 
 /// [`app_messaging_host`] with the value of [`TEST_ORIGIN_ENV`] given (read only when `debug_build`).
-pub fn app_messaging_host_with(test_origin: Option<&str>, debug_build: bool) -> (Arc<MessagingHost>, mpsc::Receiver<HostEvent>) {
+pub fn app_messaging_host_with(
+    test_origin: Option<&str>,
+    debug_build: bool,
+    history: Option<Arc<dyn MessagingHistoryStore>>,
+) -> (Arc<MessagingHost>, mpsc::Receiver<HostEvent>) {
     let (events_tx, events_rx) = mpsc::channel(1024);
-    let history = std::env::var_os("CODEBOT_USER_DATA")
-        .filter(|v| !v.is_empty())
-        .map(|dir| Arc::new(LazyHistory::new(PathBuf::from(dir))) as Arc<dyn MessagingHistoryStore>);
     if let Some(origins) = test_settings(test_origin, debug_build) {
         tracing::warn!(telegram = %origins.telegram_api, "messaging: test mode, direct mode uses a local mock and keeps tokens in memory");
         let vault = Arc::new(codebot_messaging::direct::vault::MemoryVault::default());
@@ -98,7 +109,10 @@ fn test_settings(value: Option<&str>, debug_build: bool) -> Option<codebot_messa
     }
     let origins = test_origins(value);
     if origins.is_none() {
-        tracing::warn!(value, "{TEST_ORIGIN_ENV} is ignored: it must be http://127.0.0.1:<port> or http://[::1]:<port>");
+        tracing::warn!(
+            value,
+            "{TEST_ORIGIN_ENV} is ignored: it must be http://127.0.0.1:<port> or http://[::1]:<port>"
+        );
     }
     origins
 }
@@ -345,7 +359,11 @@ mod tests {
                         if let Some(end) = text.find("\r\n\r\n") {
                             let length = text[..end]
                                 .lines()
-                                .find_map(|line| line.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0)))
+                                .find_map(|line| {
+                                    line.to_ascii_lowercase()
+                                        .strip_prefix("content-length:")
+                                        .map(|v| v.trim().parse().unwrap_or(0))
+                                })
                                 .unwrap_or(0usize);
                             if request.len() >= end + 4 + length {
                                 break;
@@ -376,7 +394,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn the_test_switch_points_direct_mode_at_the_mock() {
         let (origin, paths) = telegram_mock().await;
-        let (host, _events) = app_messaging_host_with(Some(&origin), true);
+        let (host, _events) = app_messaging_host_with(Some(&origin), true, None);
         let token = "123456789:AAE2eFakeTokenForTheCoreTestOnly0000";
         let probe: Value = host
             .call("messaging:direct.probe", json!({ "platform": "telegram", "botToken": token }))

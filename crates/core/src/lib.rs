@@ -1,7 +1,7 @@
 //! Registers the service crates into the sidecar's endpoint registry.
 //!
 //! - `explorer:*`, `workspace:*` -> codebot-workspace (files, git, watching, file map, local servers)
-//! - `catalog:*` -> codebot-catalog (`codebot_catalog::endpoints::register`: the 39 sync functions on a blocking
+//! - `catalog:*` -> codebot-catalog (`codebot_catalog::endpoints::register`: the sync functions on a blocking
 //!   thread, plus `catalog:password.opRun` and `catalog:password.protonRun`, which run the password CLIs with cancel;
 //!   `protonRun` streams `catalog:password.output` events)
 //! - `os:<method>` -> codebot-os host methods (secrets, notify, idle, launcher, machine load, resource). Launcher output
@@ -9,6 +9,8 @@
 //! - `db:*`, `runtime:*`, `workflows:*` (+ the routine scheduler), `services:*`, `team:*` (+ the egress links,
 //!   `egress_endpoints`), `messaging:*`: see `db_endpoints`, `domain_endpoints`, `routine_scheduler`,
 //!   `messaging_endpoints`.
+//! - `whatsapp:*` -> codebot-whatsapp (`codebot_whatsapp::host`: the Rust WhatsApp connector of the TypeScript
+//!   messaging service; idle until `whatsapp:init`, main process only).
 //! - `velm:*` -> codebot-velm-host (Velm's board server `velmd` as a supervised child; off unless `CODEBOT_VELM=1`,
 //!   macOS and Windows only); `velm:tools.*` -> codebot-velm-tools (the agents' board tools, main process only).
 //!
@@ -18,6 +20,7 @@ use codebot_bridge::protocol::{RpcError, code};
 use codebot_bridge::server::{EventSink, Registry};
 use codebot_messaging::host::MessagingHost;
 use codebot_velm_host::VelmHost;
+use codebot_whatsapp::host::WhatsAppHost;
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
 
 pub mod app_config;
@@ -67,6 +70,8 @@ pub struct Background {
     pub routines: Arc<routine_scheduler::RoutineScheduler>,
     /// The direct-mode messaging host (`messaging:direct.*`, `messaging:conn.*`).
     pub messaging: Arc<MessagingHost>,
+    /// The WhatsApp host (`whatsapp:*`): device stores, sessions and connections. Idle until `whatsapp:init`.
+    pub whatsapp: Arc<WhatsAppHost>,
     /// The browser egress links (`team:egress.*`), one per attached data channel.
     pub egress: Arc<egress_endpoints::EgressChannels>,
     /// The Velm host (`velm:*`): it supervises velmd. The Tauri shell also gives it the app's folders
@@ -75,19 +80,20 @@ pub struct Background {
 }
 
 impl Background {
-    /// Stops what runs in the background: the routine timer, the direct-mode messaging connections, the egress links
-    /// and their sockets, the workspace (watchers, local servers), and velmd. Each part has its own time limits.
+    /// Stops what runs in the background: the routine timer, the direct-mode messaging connections and the WhatsApp
+    /// sessions (side by side), the egress links and their sockets, the workspace (watchers, local servers), and velmd.
+    /// Each part has its own time limits.
     ///
     /// velmd stops at the same time as the other parts, not after them: its ordered stop can take some seconds, and
     /// the sidecar has a short cleanup time. If the process ends first, velmd still stops by itself (its stdin closes,
     /// and it watches the parent process). The app normally stopped it before, with `velm:stop` (the page pushes its
     /// edits first); then this returns at once.
     pub async fn shutdown(self) {
-        let Self { workspace, routines, messaging, egress, velm } = self;
+        let Self { workspace, routines, messaging, whatsapp, egress, velm } = self;
         let others = async move {
             routines.stop().await;
             egress.close_all();
-            messaging.shutdown().await;
+            tokio::join!(messaging.shutdown(), whatsapp.shutdown());
             workspace.close().await;
         };
         tokio::join!(velm.shutdown(), others);
@@ -115,8 +121,11 @@ impl Services {
         let egress = egress_endpoints::EgressChannels::new();
         egress_endpoints::register_egress(&mut registry, Arc::clone(&egress));
         messaging_endpoints::register_messaging(&mut registry);
-        let (messaging, messaging_events) = messaging_endpoints::app_messaging_host();
+        let history = messaging_endpoints::app_history();
+        let (messaging, messaging_events) = messaging_endpoints::app_messaging_host(history.clone());
         messaging_endpoints::register_messaging_host(&mut registry, Arc::clone(&messaging), messaging_events);
+        let (whatsapp, whatsapp_events) = codebot_whatsapp::host::app_host(history);
+        codebot_whatsapp::host::register(&mut registry, Arc::clone(&whatsapp), whatsapp_events);
         let routines = routine_scheduler::RoutineScheduler::new(main_db);
         routine_scheduler::register(&mut registry, Arc::clone(&routines));
         // Settings from the environment (`CODEBOT_VELM`, ...): off by default, and then every method answers
@@ -125,7 +134,7 @@ impl Services {
         // The agents' board tools (`velm:tools.list`, `velm:tools.call`; on the same switch) and the locator that gives
         // every tool call of this process, also the runtime's tool router, the velmd of this host.
         codebot_velm_tools::rpc::register(&mut registry, &velm);
-        Self { registry, background: Background { workspace, routines, messaging, egress, velm } }
+        Self { registry, background: Background { workspace, routines, messaging, whatsapp, egress, velm } }
     }
 }
 

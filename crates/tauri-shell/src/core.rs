@@ -212,6 +212,9 @@ mod tests {
             "messaging:text.chunks",
             "workspace:local-server.start",
             "workspace:port.open",
+            "whatsapp:init",
+            "whatsapp:store.open",
+            "whatsapp:session.send",
         ] {
             assert!(!core.has_method(internal), "{internal} must be hidden");
         }
@@ -245,7 +248,16 @@ mod tests {
         let passed: Arc<Mutex<Vec<String>>> = Arc::default();
         let record = passed.clone();
         let handler = renderer_events(move |channel, _| record.lock().unwrap().push(channel));
-        for channel in ["explorer:changed", "$/ready", "os:launcher", "messaging:conn", "team:egress.frame", "runtime:host.call"] {
+        for channel in [
+            "explorer:changed",
+            "$/ready",
+            "os:launcher",
+            "messaging:conn",
+            "whatsapp:host",
+            "whatsapp:conn",
+            "team:egress.frame",
+            "runtime:host.call",
+        ] {
             handler(channel.to_owned(), json!({}));
         }
         assert_eq!(*passed.lock().unwrap(), ["explorer:changed"]);

@@ -13,9 +13,20 @@ use std::sync::Arc;
 
 /// Name prefixes of core methods that belong to the main process. No core method with one of these prefixes is in
 /// [`RENDERER_METHODS`] (a test checks it). `os:` is whole (secrets, notifications, idle, launcher, resource);
-/// `workspace:` starts processes and opens ports (local servers), so it is main-process only as well.
-pub const MAIN_ONLY_PREFIXES: &[&str] =
-    &["db:", "runtime:", "os:", "catalog:", "workflows:", "services:", "team:", "messaging:", "workspace:"];
+/// `workspace:` starts processes and opens ports (local servers), so it is main-process only as well; `whatsapp:`
+/// opens the device stores with their keys and sends messages.
+pub const MAIN_ONLY_PREFIXES: &[&str] = &[
+    "db:",
+    "runtime:",
+    "os:",
+    "catalog:",
+    "workflows:",
+    "services:",
+    "team:",
+    "messaging:",
+    "workspace:",
+    "whatsapp:",
+];
 
 /// Core methods that are ALSO app IPC channels of the renderer (`packages/contracts/src/ipc-endpoints.ts`), with the
 /// same request and result shape as the Electron handler. Only these pass the Tauri shell's `ipc_invoke` straight to
@@ -53,9 +64,9 @@ pub const RENDERER_METHODS: &[&str] = &[
 /// Core events that are ALSO app IPC events of the renderer (`event<...>()("<channel>")` in
 /// `packages/contracts/src/ipc-endpoints.ts`), with the same payload as the Electron event. The Tauri shell passes
 /// only these to the renderer; every other core event is internal (`$/ready`, `os:launcher`, `messaging:conn`,
-/// `runtime:host.call`, `runtime:turns.changed`, `workflows:scheduler.*`, `team:egress.*`): some carry chat text,
-/// tokens of the user's bots or the bytes of a member's connection. The `velm:` events are those of
-/// `codebot_velm_host` (status, open request, flush request; never the token).
+/// `whatsapp:host`, `whatsapp:conn`, `runtime:host.call`, `runtime:turns.changed`, `workflows:scheduler.*`,
+/// `team:egress.*`): some carry chat text, tokens of the user's bots or the bytes of a member's connection. The
+/// `velm:` events are those of `codebot_velm_host` (status, open request, flush request; never the token).
 pub const RENDERER_EVENTS: &[&str] =
     &["explorer:changed", "velm:changed", "velm:open-requested", "velm:flush-requested"];
 

@@ -6,7 +6,18 @@ use codebot_core::{Services, ServicesConfig};
 async fn registry_has_every_group() {
     let services = Services::register_with(ServicesConfig::with_shared_folders(vec![]));
     let methods = services.registry.methods();
-    for prefix in ["explorer:", "catalog:", "os:", "runtime:", "workflows:", "services:", "team:", "messaging:", "velm:"] {
+    for prefix in [
+        "explorer:",
+        "catalog:",
+        "os:",
+        "runtime:",
+        "workflows:",
+        "services:",
+        "team:",
+        "messaging:",
+        "whatsapp:",
+        "velm:",
+    ] {
         assert!(methods.iter().any(|m| m.starts_with(prefix)), "no {prefix} methods");
     }
     // `db:*` stays unregistered while every CODEBOT_RUST_DB_<AREA> switch is off.
@@ -22,7 +33,9 @@ async fn registry_has_every_group() {
     // so are the workspace internals (local servers start processes, ports open sockets).
     assert!(visible.iter().any(|m| m.starts_with("explorer:")));
     assert!(visible.iter().all(|m| m.starts_with("explorer:") || m.starts_with("velm:")), "{visible:?}");
-    assert!(visible.iter().all(|m| !codebot_core::domain_endpoints::MAIN_ONLY_PREFIXES.iter().any(|p| m.starts_with(p))));
+    assert!(
+        visible.iter().all(|m| !codebot_core::domain_endpoints::MAIN_ONLY_PREFIXES.iter().any(|p| m.starts_with(p)))
+    );
     assert!(methods.iter().any(|m| m == "workspace:local-server.start"));
     assert!(!renderer_may_call("workspace:local-server.start"));
     // The local server processes (they start programs) are registered for the main process only, and their output
@@ -40,7 +53,7 @@ async fn registry_has_every_group() {
     }
 }
 
-/// Core serves the whole catalog (`codebot_catalog::endpoints::register`): the 39 sync functions and the two password
+/// Core serves the whole catalog (`codebot_catalog::endpoints::register`): the sync functions and the two password
 /// runners, all hidden from the renderer. The TS catalog adapter asks the core first (`useRustCatalog`).
 #[tokio::test]
 async fn every_catalog_method_is_registered_and_hidden() {

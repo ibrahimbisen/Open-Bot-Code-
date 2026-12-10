@@ -20,6 +20,7 @@ codebot-workflows = { path = "../workflows" }
 codebot-services = { path = "../services" }
 codebot-team = { path = "../team" }
 codebot-messaging = { path = "../messaging", features = ["db", "keyring"] }
+codebot-whatsapp = { path = "../whatsapp" }
 codebot-velm-host = { path = "../velm-host" }
 # The agents' Velm tools: `velm:tools.*` (main process and tool routers only) and the locator that finds velmd through
 # velm-host for the whole process (also for the runtime's tool router).
