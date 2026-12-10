@@ -1292,6 +1292,8 @@ export class ChannelStore {
     const rust = channelsGoToRust(this.database);
     if (rust) {
       this.#unreadCounts.delete(channelId);
+      // The read does not change `channel_json`, so the decoded channel read now is what the TS receipt keeps.
+      const row = this.#get("chGet", "SELECT channel_json FROM projection_channels WHERE channel_id = ?", [channelId]);
       return decodeChannel(
         rust.call<unknown>("db:channels.markRead", {
           commandId: `channel-read:${memberId}:${operationId}`,
@@ -1299,6 +1301,7 @@ export class ChannelStore {
           memberId,
           throughSequence,
           now: new Date().toISOString(),
+          ...(row ? { result: decodeChannel(JSON.parse(requiredStringColumn(row, "channel_json"))) } : {}),
         }),
       );
     }

@@ -270,7 +270,12 @@ impl<'a> ChannelMemoryStore<'a> {
                         sequences.first().copied().unwrap_or(0),
                     ],
                 )?;
-                Ok(memory.clone())
+                // The receipt keeps what the TS dispatch callback returns: the entry without `channelId`.
+                let mut receipt = serde_json::to_value(&memory).map_err(|e| DbError::Message(e.to_string()))?;
+                if let Some(entry) = receipt.as_object_mut() {
+                    entry.shift_remove("channelId");
+                }
+                Ok(receipt)
             },
         )?;
         Ok(memory)

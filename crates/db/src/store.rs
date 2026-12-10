@@ -92,12 +92,16 @@ impl CodeBotDb {
     }
 
     pub fn open_with(user_data_path: &Path, options: &MigrationOptions) -> Result<CodeBotDb> {
-        std::fs::create_dir_all(user_data_path)?;
+        // TS `mkdir(dirname(path), { recursive: true, mode: 0o700 })`: every folder it makes is 0700, a folder that
+        // exists keeps its mode (Electron's user data folder stays 0755).
+        let mut folder = std::fs::DirBuilder::new();
+        folder.recursive(true);
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(user_data_path, std::fs::Permissions::from_mode(0o700));
+            use std::os::unix::fs::DirBuilderExt;
+            folder.mode(0o700);
         }
+        folder.create(user_data_path)?;
         let path = user_data_path.join("codebot.db");
         let wal = PathBuf::from(format!("{}-wal", path.display()));
         let closed_cleanly = !wal.exists();
@@ -255,4 +259,32 @@ fn register_functions(conn: &Connection) -> Result<()> {
         })
     })?;
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod folder_mode_tests {
+    use super::CodeBotDb;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn mode(path: &std::path::Path) -> u32 {
+        std::fs::metadata(path).expect("folder").permissions().mode() & 0o777
+    }
+
+    /// `mkdir(dirname(path), { recursive: true, mode: 0o700 })`: a folder that exists keeps its mode, every folder
+    /// the open makes is 0700.
+    #[test]
+    fn open_keeps_the_mode_of_an_existing_folder_and_makes_new_folders_private() {
+        let root = tempfile::tempdir().expect("temp");
+        let existing = root.path().join("existing");
+        std::fs::create_dir(&existing).expect("mkdir");
+        std::fs::set_permissions(&existing, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        drop(CodeBotDb::open(&existing).expect("open existing"));
+        assert_eq!(mode(&existing), 0o755);
+
+        let nested = root.path().join("made").join("user-data");
+        drop(CodeBotDb::open(&nested).expect("open new"));
+        assert_eq!(mode(&nested), 0o700);
+        assert_eq!(mode(&root.path().join("made")), 0o700);
+        assert_eq!(mode(&nested.join("codebot.db")), 0o600);
+    }
 }

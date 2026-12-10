@@ -500,7 +500,12 @@ fn mark_read(db: &CodeBotDb, input: &Value) -> Result<Value> {
         )?;
         let text: Option<String> = conn.query_row("SELECT channel_json FROM projection_channels WHERE channel_id = ?", [channel_id], |r| r.get(0)).optional()?;
         let text = text.ok_or_else(|| DbError::Message("Channel not found.".into()))?;
-        serde_json::from_str::<Value>(&text).map_err(|e| DbError::Message(e.to_string()))
+        // TS keeps `this.get(channelId)`, the decoded channel. This crate has no channel decoder, so a caller that
+        // has one gives the decoded channel as `result`; without it the receipt keeps the stored channel.
+        match input.get("result") {
+            Some(result) if !result.is_null() => Ok(result.clone()),
+            _ => serde_json::from_str::<Value>(&text).map_err(|e| DbError::Message(e.to_string())),
+        }
     })?;
     Ok(done(outcome))
 }

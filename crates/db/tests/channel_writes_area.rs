@@ -183,6 +183,23 @@ fn channel_writes_follow_the_typescript_rules() {
         3
     );
     assert!(main.call("db:channels.markRead", &json!({ "commandId": "x", "channelId": "nope", "memberId": "u2", "throughSequence": 1, "now": AT })).is_err());
+    // With the caller's decoded channel as `result`, the receipt keeps it (TS keeps `this.get(channelId)`); a replay
+    // returns it.
+    let decoded = json!({ "id": "c1", "decoded": true });
+    let input = json!({ "commandId": "channel-read:u3:r1", "channelId": "c1", "memberId": "u3", "throughSequence": 2, "now": AT, "result": decoded });
+    assert_eq!(call("db:channels.markRead", input.clone()), decoded);
+    assert_eq!(call("db:channels.markRead", input), decoded);
+    let receipt: String = main
+        .with_db(|db| {
+            db.connection().query_row(
+                "SELECT result_json FROM orchestration_command_receipts WHERE command_id = 'channel-read:u3:r1'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap()
+        .unwrap();
+    assert_eq!(receipt, r#"{"id":"c1","decoded":true}"#);
 
     // deleteMessage: the row and every stored event that carried the message become the deleted shape.
     call(

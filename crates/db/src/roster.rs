@@ -105,6 +105,10 @@ impl<'a> AgentRoster<'a> {
         struct Payload {
             agents: Vec<Box<serde_json::value::RawValue>>,
         }
+        // TS `JSON.stringify` writes a lone UTF-16 surrogate as an escape (a text cut inside an emoji). serde_json keeps
+        // it in a raw value, and every later strict parse of that agent fails, so it becomes U+FFFD here, as everywhere
+        // else in this crate (`line_json`).
+        let payload = crate::line_json::replace_lone_surrogates(&payload).unwrap_or(payload);
         Ok(serde_json::from_str::<Payload>(&payload)
             .map(|p| p.agents.iter().map(|a| a.get().to_owned()).collect())
             .unwrap_or_default())
@@ -420,4 +424,40 @@ fn prune_roster_events(conn: &rusqlite::Connection, retained: i64) -> Result<()>
 /// `AgentRoster.ensureThreadProjection` for the conversation writer: `agent_json` is the stored agent.
 pub(crate) fn ensure_projection_of(conn: &rusqlite::Connection, agent_json: &str, sequence: i64) -> Result<()> {
     ensure_thread_projection(conn, &parse_agent(agent_json)?, sequence)
+}
+
+#[cfg(test)]
+mod lone_surrogate_tests {
+    use super::AgentRoster;
+    use crate::store::CodeBotDb;
+
+    /// TS `JSON.parse` reads a roster payload with a lone UTF-16 surrogate escape (a name cut inside an emoji); the
+    /// roster must not come back empty.
+    #[test]
+    fn latest_roster_agents_reads_a_payload_with_a_lone_surrogate() {
+        const BS: char = '\\';
+        let dir = tempfile::tempdir().expect("temp");
+        let db = CodeBotDb::open(dir.path()).expect("open");
+        let payload = format!(
+            r#"{{"agents":[{{"id":"a1","name":"Bot {BS}ud83d"}},{{"id":"a2","name":"ok {BS}ud83d{BS}ude00"}}]}}"#
+        );
+        db.connection()
+            .execute(
+                "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json)
+                 VALUES ('e1', 'c1', 'agents', 'agents', 'agents.replaced', '2026-01-01T00:00:00.000Z', ?)",
+                [payload],
+            )
+            .expect("insert");
+        let agents = AgentRoster::new(&db).latest_roster_agents().expect("read");
+        assert_eq!(
+            agents,
+            vec![
+                format!(r#"{{"id":"a1","name":"Bot {BS}uFFFD"}}"#),
+                format!(r#"{{"id":"a2","name":"ok {BS}ud83d{BS}ude00"}}"#),
+            ]
+        );
+        for agent in &agents {
+            serde_json::from_str::<serde_json::Value>(agent).expect("every agent parses");
+        }
+    }
 }

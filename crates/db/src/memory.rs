@@ -638,7 +638,8 @@ impl<'a> AgentMemoryStore<'a> {
                         memory.site
                     ],
                 )?;
-                Ok(memory.clone())
+                // The receipt keeps what the TS dispatch callback returns: the entry without `agentId`.
+                Ok(Memory { agent_id: None, ..memory.clone() })
             },
         )?;
         Ok(memory)
