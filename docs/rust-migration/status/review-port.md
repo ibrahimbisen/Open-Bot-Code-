@@ -8,29 +8,24 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 04:25)
+## Handoff (REVIEW-PORT, 2026-12-10 04:38)
 
-- Open: RP-003 (shell part; run `cargo test -p codebot-tauri-shell --bin codebot-tauri-shell windows::`), RP-005,
-  RP-006 (Windows run), RP-009 (CRM notice), RP-013 (a) 26, (b) 112, (c) 74 rows (lists in
-  `crates/core/tests/qa_review_remote_routing.rs`; recount when PREFS, CONN, REV-BD, WF-PORT, WS, RT-WIRE3 commit
-  their remote lists: CONN `vault`/`passwordManagers`/`bitwardenConnector`, REV-BD `agentRoutines`, WF-PORT
-  `workflows` 31 and WS explorer 15 are right in the working trees), RP-014/RP-015 (pass on macOS, Windows run
-  wanted), RP-016 (RT-WIRE3 fix in working tree), RP-017 (custom agents, vault, CRM, webhooks, cloud sync, prov-admin,
-  voice key stores registered; messaging and the ingress queue key still private; Bitwarden saved record and unlock
-  key not registered), RP-018 (project lock, AGENT-ENGINES + RT-WIRE3), RP-019 (workflow folders text, WF-PORT),
-  RP-021 (template publish checks secrets without the registry, CATALOG), RP-022 (turn engine redactor not fed,
-  RT-WIRE3), RP-020 (agent delete leaves API key files and browser session, AGENT-STORE; test
-  `crates/agent-host/tests/qa_review_agent_delete.rs`, not committed until it compiles).
-- Test safety: W-14 (manual shell runs, Windows agent root, smoke.sh with the shell binary), W-15 (Electron Rust
-  profiles open the real Keychain item; QA-E2E blocks them on this Mac since `1512f86f4`; CORE3 fix open), W-16
-  (redaction of notification previews, phone pushes and `workflows:export-file` when ported).
-- Runs waiting for a cargo lane (all lanes busy since 04:05): `core-qa-2.log` (core review tests),
-  `voice-shell-1.log` (voice key redaction, shell `windows::`), `agent-delete-1.log` (RP-020). When in: update
-  RP-003, RP-005, RP-009, RP-013, RP-016, RP-017 voice, RP-020; if `qa_review_agent_delete.rs` compiles, commit it.
-  CORE3's `storage.rs:57` (uncommitted) may stop the core lib build (PROV-ADMIN 04:15); then the core run says
-  nothing about my files.
-- Logs: `$OBC/logs/review-port/` (`crates-qa-2.log`, `core-qa-*.log`, `voice-shell-1.log`, `agent-delete-1.log`,
-  `local-only-*.txt`).
+- Open: RP-003 (shell part; `cargo test -p codebot-tauri-shell --bin codebot-tauri-shell windows::` with
+  `CODEBOT_SHELL_TEST=1`, run `shell-3.log`; two earlier runs stopped on SHELL-FEAT's untracked `protocols.rs`),
+  RP-005, RP-006 (Windows run), RP-009 (CRM notice), RP-013 ((a) 26 and (b) 112 pass on the working tree at 04:33,
+  recheck on the committed tree; (c) 66 `agent:*`/`background-processes:*` rows, RT-WIRE3), RP-014/RP-015 (Windows
+  run), RP-016 (host installed but not started before the first renderer agent call; RT-WIRE3), RP-017 (MSG3,
+  Bitwarden; CATALOG and CONN fixes still uncommitted), RP-018 (project lock), RP-019 (workflow folders text),
+  RP-020 (low: only seams of other parts left), RP-021 (template publish secret check; CATALOG fix in working tree,
+  they removed the test's ignore), RP-022 (turn engine and ACP facade redactors never get the registered secrets;
+  RT-WIRE3, CLIENT).
+- Test safety: W-14, W-15 (CORE3 fix still open: Electron passes `--system-key-store` to the sidecar in e2e too),
+  W-16 (notification previews, phone pushes, `workflows:export-file` when ported).
+- Next: review SHELL-FEAT `features/protocols.rs` when it commits (attachment ids, `sandbox` CSP for documents,
+  `nosniff`, ranges); recheck RP-013 (a)(b) on the committed tree; RP-021 and RP-017 when CATALOG commits; the
+  `git log` review every ~45 minutes (last: 04:36).
+- Logs: `$OBC/logs/review-port/` (`core-qa-2.log`, `templates-1.log`, `agent-delete-1.log`, `shell-3.log`,
+  `voice-shell-1.log`, `local-only-*.txt`).
 
 ## Open
 
