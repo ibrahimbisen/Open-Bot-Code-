@@ -49,8 +49,7 @@ Picture rows stay the overlays' (ISLAND-DOCK).
 - `crate::browser::visible(app)` (WS hidden reload) and `BrowserApp::visible()`.
 - Handoff (2026-12-10, BROWSER-PORT on the new Mac). Done: the stack fix, the select keyboard path, `visible`, the
   `check:ui` fix of `BrowserLiveView.tsx` (the IME field is the `@codebot/ui` `Textarea` without its typing sound (`data-cuelume-type`),
-  test `live-view-ime.test.tsx` 5 pass; not committed while the
-  hook fails on other streams' test files, see integration-health.md). `cargo test -p codebot-browser --offline
+  test `live-view-ime.test.tsx` 5 pass; commit 07e84ee10, through the full hook). `cargo test -p codebot-browser --offline
   --no-fail-fast`: 207 pass and 1 fail (the first `select_keys` fixture replaced the select on `focus` and the
   replacement never appeared; the cause was not looked into, and TS sends the same CDP calls; the fixture now replaces it
   on `change`): `--test select_keys` 2 pass; `cargo clippy -p codebot-browser
@@ -68,10 +67,10 @@ Picture rows stay the overlays' (ISLAND-DOCK).
     Keychain; `e2e/run.ts` refuses it until CORE3's fix). Tauri: see the e2e line below.
   Tauri e2e `browser` (run `browser-port-1`, debug shell of 04:56 with the fix): **pass** in 15 s, 6 of 6 steps,
   quit clean, no Chrome or shell left (the crash of `tauri-port-4` is gone).
-  `cargo clippy -p codebot-tauri-shell --no-deps --tests` could not run (another stream's `codebot-host` did not
-  compile at 05:20); the debug build of the shell has no warning in `browser.rs`. Run it again first.
-  Next, in this order: (1) commit `BrowserLiveView.tsx`/`browser-panel.css` when the hook is green; (2) the gaps
-  listed above, as their parts are ported (agent tabs and per-agent profiles first, with RT-WIRE3); (3) the Electron
+  `cargo clippy -p codebot-tauri-shell --no-deps --tests` could not run (05:20 `codebot-host` did not compile; 05:50
+  `crates/team-webrtc/` has no `Cargo.toml`, so cargo cannot load the workspace); the debug build of the shell has no warning in `browser.rs`. Run it again first.
+  Next, in this order: (1) W-10, per-agent tab sessions in `app/sessions.rs` (one `Host` per session; split agreed
+  with PREFS in integration-health.md 06:00); (2) the other gaps listed above; (3) the Electron
   smoke with `CODEBOT_RUST_BROWSER*` once W-15 is fixed (`e2e/run.sh --profiles browser`).
   Tauri e2e command (data stays in `$OBC/data/browser-port/`): `TMPDIR=$OBC/data/browser-port/e2e-N
   CODEBOT_E2E_SHELL_BIN=$OBC/target/slot4/debug/codebot-tauri-shell node node_modules/tsx/dist/cli.mjs e2e/run.ts
