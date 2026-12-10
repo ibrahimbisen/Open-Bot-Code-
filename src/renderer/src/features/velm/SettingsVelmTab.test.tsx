@@ -72,13 +72,30 @@ describe("Velm's section of the settings page", () => {
 
     fireEvent.click(align);
     expect(velm.set).toHaveBeenCalledWith("align_objects", true);
-    await vi.waitFor(() => expect(align).toBeDisabled());
-    expect(align).toBeChecked();
+    await vi.waitFor(() => expect(align).toBeChecked());
+    expect(align).toBeEnabled();
     expect(snap).toBeEnabled();
 
     publishVelmSettings({ ...offered, values: { ...offered.values, align_objects: true }, revision: "r2" });
-    await vi.waitFor(() => expect(align).toBeEnabled());
+    await Promise.resolve();
     expect(align).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Align objects" })).toBe(align);
+  });
+
+  it("keeps the switch and its focus when Velm answers, so a keyboard user can go on", async () => {
+    link();
+    publishVelmSettingsPhase("ready");
+    publishVelmSettings(offered);
+    render(() => <SettingsVelmTab onOpenVelm={vi.fn()} />);
+    const minimap = screen.getByRole("switch", { name: "Minimap" });
+    minimap.focus();
+
+    fireEvent.click(minimap);
+    publishVelmSettings({ ...offered, values: { ...offered.values, minimap: false }, revision: "r2" });
+
+    await vi.waitFor(() => expect(minimap).not.toBeChecked());
+    expect(screen.getByRole("switch", { name: "Minimap" })).toBe(minimap);
+    expect(minimap).toHaveFocus();
   });
 
   it("puts a switch back and shows Velm's reason when the change is refused", async () => {
@@ -90,11 +107,10 @@ describe("Velm's section of the settings page", () => {
 
     fireEvent.click(snap);
     await vi.waitFor(() => expect(snap).not.toBeChecked());
-    expect(snap).toBeDisabled();
     publishVelmSettings({ ...offered, error: "Velm could not save that: the server refused it." });
 
-    await vi.waitFor(() => expect(snap).toBeEnabled());
-    expect(snap).toBeChecked();
+    await vi.waitFor(() => expect(snap).toBeChecked());
+    expect(snap).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent("Velm could not save that: the server refused it.");
   });
 
