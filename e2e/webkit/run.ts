@@ -53,6 +53,7 @@ const { values } = parseArgs({
     shell: { type: "string", default: SHELL_BINARY },
     "shell-mode": { type: "string", default: "mock" },
     "shell-velm": { type: "boolean", default: false },
+    "shell-first-run": { type: "boolean", default: false },
     "run-id": { type: "string" },
     timeout: { type: "string", default: "900" },
   },
@@ -481,6 +482,7 @@ async function shellCheck(): Promise<void> {
     walk: values.walk ?? null,
     timeout: Number(values.timeout),
     ...(velmd && existsSync(velmd) ? { velmd } : {}),
+    setupDone: app && !values["shell-first-run"],
   });
   say(
     `shell: ${shell.status}${shell.error ? ` (${shell.error})` : ""}; page built ${shell.pageBuiltAt}, shell built ${shell.binaryBuiltAt}`,

@@ -36,6 +36,8 @@ export interface ShellHostOptions {
   walk: string | null;
   timeout: number;
   velmd?: string;
+  /** The first run is done in the run's data folder (`codebot-setup-v2.json`), so the app opens its workspace. */
+  setupDone?: boolean;
 }
 
 export interface ShellHostResult {
@@ -172,6 +174,11 @@ export async function runShellHost(options: ShellHostOptions): Promise<ShellHost
     copyFileSync(options.velmd, velmd);
     chmodSync(velmd, 0o755);
     Object.assign(velm, { CODEBOT_VELM: "1", CODEBOT_VELMD_PATH: velmd });
+  }
+  if (options.setupDone) {
+    // The file of Electron's `writeSetupState` (src/main/setup-store.ts); the Rust core reads the same file.
+    const setup = { version: 2, preferredProvider: "codex", completedAt: new Date().toISOString() };
+    writeFileSync(join(userData, "codebot-setup-v2.json"), `${JSON.stringify(setup)}\n`);
   }
   writeFileSync(join(drop, "project", "README.md"), "# dropped folder\n");
   writeFileSync(join(drop, "notes.md"), "# dropped file\n");
