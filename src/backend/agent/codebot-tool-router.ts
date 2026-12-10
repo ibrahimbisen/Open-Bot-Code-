@@ -657,7 +657,7 @@ export class CodeBotToolRouter {
       ? new RustToolRoute({
           rust: options.rustRuntime,
           ports: {
-            agentForThread: (threadId) => this.#conversation.agentForThread(threadId),
+            agentForThread: (threadId) => this.#conversation.agentForThread(threadId) ?? null,
             redactMcp: (text) => this.#hooks.redactMcp(text),
             redactMcpForAgent: (text) => this.#hooks.redactMcpForAgent(text),
             sidebar: this.#sidebarLayout,

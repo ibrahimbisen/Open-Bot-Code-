@@ -167,16 +167,10 @@ export class RustToolRoute {
         sidebar: this.#ports.sidebar !== null,
         tables: this.#ports.tables !== null,
       });
-      switch (reply.outcome) {
-        case "notHandled":
-          return { kind: "typescript" };
-        case "cancelled":
-          return { kind: "cancelled" };
-        case "answer":
-          return { kind: "answer", answer: reply.answer, remembered: reply.remembered };
-        case "error":
-          return { kind: "error", message: reply.message };
-      }
+      if (reply.outcome === "notHandled") return { kind: "typescript" };
+      if (reply.outcome === "cancelled") return { kind: "cancelled" };
+      if (reply.outcome === "error") return { kind: "error", message: reply.message };
+      return { kind: "answer", answer: reply.answer, remembered: reply.remembered };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       logger.warn("The Rust tool router did not answer a tool call.", { tool: params.tool, error: reason });
