@@ -179,7 +179,7 @@ impl MailboxStore {
         if let Some(key) = input.idempotency_key.as_deref().filter(|k| !k.is_empty())
             && let Some(existing) = self.state.idempotency_get(key).filter(|id| !id.is_empty())
         {
-            return self.receipt(&existing.to_string()).map(EnqueueStep::Done);
+            return self.receipt(existing).map(EnqueueStep::Done);
         }
         let recipients = dedupe(input.recipient_agent_ids.iter().cloned());
         let gate = self.prepare_delivery(&recipients)?;

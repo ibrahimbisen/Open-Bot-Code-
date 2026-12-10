@@ -136,6 +136,44 @@ impl AgentService for AgentHost {
         Ok(crate::threads::service::service_mark_task_read(self, input, member_id, options).await?)
     }
 
+    // ---------- the mailbox (AGENT-MAILBOX, `crate::mailbox::service`) ----------
+
+    async fn prepare_attachments(&self, paths: Vec<String>) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::mailbox::service::prepare_attachments(self, paths).await?)
+    }
+
+    async fn prepare_imported_attachments(&self, paths: Vec<String>, data: Vec<Value>) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::mailbox::service::prepare_imported_attachments(self, paths, data).await?)
+    }
+
+    async fn prepare_voice_recording(&self, audio: Vec<u8>) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::mailbox::service::prepare_voice_recording(self, audio).await?)
+    }
+
+    async fn discard_draft_attachment(&self, id: &str) -> Result<(), ServiceError> {
+        Ok(crate::mailbox::service::discard_draft_attachment(self, id).await?)
+    }
+
+    async fn resolve_attachment(&self, attachment_id: &str) -> Result<Option<Value>, ServiceError> {
+        Ok(crate::mailbox::service::resolve_attachment(self, attachment_id).await?)
+    }
+
+    async fn workflow_delivery(&self, delivery_id: &str) -> Option<Value> {
+        crate::mailbox::service::workflow_delivery(self, delivery_id).await
+    }
+
+    async fn workflow_attachment_path(&self, attachment_id: &str) -> Option<String> {
+        crate::mailbox::service::workflow_attachment_path(self, attachment_id).await
+    }
+
+    async fn keep_workflow_picture(&self, draft_id: &str, types: &[&str]) -> Result<String, ServiceError> {
+        Ok(crate::mailbox::service::keep_workflow_picture(self, draft_id, types).await?)
+    }
+
+    async fn routine_run_turns(&self, delivery_id: &str) -> Result<Option<Value>, ServiceError> {
+        Ok(crate::mailbox::service::routine_run_turns(self, delivery_id).await?)
+    }
+
     // ---------- providers (AGENT-PROV, `crate::providers::service`) ----------
 
     async fn list_models(&self) -> Result<Vec<Value>, ServiceError> {

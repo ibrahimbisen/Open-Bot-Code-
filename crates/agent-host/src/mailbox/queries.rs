@@ -928,7 +928,7 @@ impl MailboxStore {
                     continue;
                 }
             }
-            if !active && !(limit > completed as f64) && !limit.is_nan() {
+            if !active && limit <= completed as f64 {
                 continue;
             }
             selected.push(message);

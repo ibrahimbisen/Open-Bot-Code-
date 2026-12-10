@@ -57,6 +57,13 @@ pub struct HostQueuePorts<'a> {
     host: &'a Arc<AgentHost>,
 }
 
+impl<'a> HostQueuePorts<'a> {
+    /// The ports on `host` (for the steer's ports, which extend these).
+    pub fn new(host: &'a Arc<AgentHost>) -> Self {
+        Self { host }
+    }
+}
+
 fn message(error: crate::error::AgentError) -> String {
     error.message
 }
@@ -229,6 +236,12 @@ fn wake_later(host: &Arc<AgentHost>) {
 /// Runs the edit-hold wakes that are due.
 pub fn wake_due(host: &Arc<AgentHost>) {
     run(host, |_, _| ());
+}
+
+/// `queue.wakeAfterEditHold(agentId)`: a drain once the agent's edit hold ends (plus a second). On providers ready,
+/// TypeScript runs it for each of `mailbox.agentsWithEditHolds()`.
+pub fn wake_after_edit_hold(host: &Arc<AgentHost>, agent_id: &str) {
+    run(host, |controls, _| controls.wake_after_edit_hold(agent_id));
 }
 
 /// `queue.cancel(agentId, deliveryId)`.

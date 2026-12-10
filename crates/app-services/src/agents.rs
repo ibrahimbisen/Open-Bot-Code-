@@ -549,6 +549,13 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
+    /// The mailbox's `resolveAttachment(attachmentId)`: `{ path, mimeType, name }` of a draft, a sent or a generated
+    /// file, or none (an unknown or deleted one). The attachment channels open, save, zip and read the file at `path`.
+    /// Not ready: fails.
+    async fn resolve_attachment(&self, attachment_id: &str) -> Result<Option<Value>, ServiceError> {
+        not_ready()
+    }
+
     /// `listLocalWorkspaceDirectory(agentId, inputPath): WorkspaceDirectory`.
     async fn list_local_workspace_directory(&self, agent_id: &str, path: &str) -> Result<Value, ServiceError> {
         not_ready()

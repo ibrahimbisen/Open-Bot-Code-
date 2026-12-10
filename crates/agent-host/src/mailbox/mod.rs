@@ -14,6 +14,7 @@ pub mod ops;
 pub mod ports;
 pub mod queries;
 pub mod queue_controls;
+pub mod service;
 pub mod state;
 pub mod store;
 pub mod sync;

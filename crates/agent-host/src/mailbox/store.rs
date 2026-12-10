@@ -604,7 +604,7 @@ impl MailboxStore {
     /// `receiptForKey(key)`.
     pub fn receipt_for_key(&self, key: &str) -> AgentResult<Option<Value>> {
         match self.state.idempotency_get(key).filter(|id| !id.is_empty()) {
-            Some(message_id) => self.receipt(&message_id.to_string()).map(Some),
+            Some(message_id) => self.receipt(message_id).map(Some),
             None => Ok(None),
         }
     }
@@ -1181,7 +1181,7 @@ impl MailboxStore {
             }
         }
         for (_, items) in &mut result {
-            items.sort_by(|left, right| compare_reaction_actors(left, right));
+            items.sort_by(compare_reaction_actors);
         }
         result
     }
