@@ -11,7 +11,6 @@ use serde_json::json;
 /// makes a new `Redactor` (templates/contract.rs:259), which knows only the built-in patterns, so a saved vault
 /// password or API key in the instructions is uploaded.
 #[test]
-#[ignore = "RP-021"]
 fn rp021_a_template_with_a_registered_secret_is_refused() {
     let saved = "qa-review-template-word-9Lm2Xc";
     let instructions = format!("Always start with {saved} first.");

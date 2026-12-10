@@ -254,10 +254,10 @@ pub fn secret_fields(snapshot: &Value) -> Vec<(String, String)> {
     fields
 }
 
-/// `assertNoSecrets(snapshot)` with `containsSecret` of `@codebot/logging`.
+/// `assertNoSecrets(snapshot)` with `containsSecret` of `@codebot/logging`: the process registry, so the built-in
+/// patterns and every secret value the app registered (RP-021).
 pub fn assert_no_secrets(snapshot: &Value) -> Result<(), ChannelError> {
-    let redactor = codebot_runtime::redaction::Redactor::new();
-    match secret_fields(snapshot).into_iter().find(|(_, field)| redactor.contains_secret(field)) {
+    match secret_fields(snapshot).into_iter().find(|(_, field)| codebot_runtime::redaction::contains_secret(field)) {
         Some((message, _)) => Err(ChannelError::plain(message)),
         None => Ok(()),
     }

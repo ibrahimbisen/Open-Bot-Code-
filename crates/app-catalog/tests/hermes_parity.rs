@@ -208,9 +208,14 @@ impl SkillService for Skills {
 }
 
 fn normalize(value: &Value, root: &Path) -> Value {
-    let text = serde_json::to_string(value).unwrap();
-    let escaped = serde_json::to_string(&*root.to_string_lossy()).unwrap();
-    let text = text.replace(escaped.trim_matches('"'), "<root>");
+    let mut text = serde_json::to_string(value).unwrap();
+    // The service shows a folder under the home folder as `~/...` (`displayPath`), so a temp folder inside the home
+    // folder (TMPDIR under $HOME) appears in that form too.
+    let shown = codebot_app_catalog::import::hermes_reader::display_path(root);
+    for form in [root.to_string_lossy().into_owned(), shown] {
+        let escaped = serde_json::to_string(&form).unwrap();
+        text = text.replace(escaped.trim_matches('"'), "<root>");
+    }
     let uuid = regex::Regex::new(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
     serde_json::from_str(&uuid.replace_all(&text, "uuid")).unwrap()
 }
@@ -308,10 +313,10 @@ async fn the_hermes_import_answers_as_the_typescript_service() {
             }
             other => panic!("unknown step {other}"),
         };
-        if name.starts_with("stage") || name == "damaged links" {
-            if let Some(found) = outcome.as_ref().ok().and_then(|preview| preview.get("token")).and_then(Value::as_str) {
-                token = found.to_owned();
-            }
+        if (name.starts_with("stage") || name == "damaged links")
+            && let Some(found) = outcome.as_ref().ok().and_then(|preview| preview.get("token")).and_then(Value::as_str)
+        {
+            token = found.to_owned();
         }
         let log = Value::Array(world.state.lock().unwrap().log.clone());
         let step = match outcome {
