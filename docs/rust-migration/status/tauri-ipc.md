@@ -287,14 +287,14 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 947 |
+| TAURI | 953 |
 | TAURI-FLAG | 0 |
-| PORT | 48 |
+| PORT | 42 |
 | SHELL-FEAT | 8 |
 
-Coverage: 947 of 995 channels in scope (95.2%) are TAURI. With TAURI-FLAG: 947 (95.2%).
+Coverage: 953 of 995 channels in scope (95.8%) are TAURI. With TAURI-FLAG: 953 (95.8%).
 
-Local server only: 70 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 74 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
@@ -309,7 +309,7 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 |  | inline dock in the page; no overlay view (the Rust browser is a pane) |
 | `agentDock` | ISLAND-DOCK | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 13 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
 | `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 0 | 0 | 2 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
-| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 5 | 0 | 2 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
+| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 6 | 0 | 1 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
 | `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | all | 1 | 0 | 0 | 0 |  | Apple Events permission request |
 | `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 2 | 0 | 0 | 0 | 2 | `background-processes.ts` |
 | `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  | `leftover-limits/leftover-service.ts` |
@@ -339,14 +339,14 @@ Local server only: 70 of the TAURI rows are scoped requests of the core that no 
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 4 | 0 | 0 | 2 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 69 | 0 | 23 | 0 | 68 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 73 | 0 | 19 | 0 | 72 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
 | `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
 | `channelMemories` | REV-BD | 5 | 0 | 5 | `main/ipc/channel-memory-handlers.ts` | db (`memory.*`) | parts | 5 | 0 | 0 | 0 |  |  |
 | `channelFolders` | WS | 5 | 0 | 4 | `main/ipc/channel-folder-handlers.ts` | workspace + db | all | 5 | 0 | 0 | 0 |  |  |
 | `channelRoutines` | REV-BD | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 6 | 0 | 0 | 0 |  |  |
-| `workflows` | WF-PORT | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 31 | 0 | 1 | 0 |  | GitHub export and the workflow folders are TS |
+| `workflows` | WF-PORT | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 32 | 0 | 0 | 0 |  | GitHub export and the workflow folders are TS |
 | `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 |  | `backend/crm` |
 | `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 27 | 0 | 0 | 0 |  |  |
 | `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 5 | 0 | 0 | 0 |  | `backend/routine-results` |
@@ -548,7 +548,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
 | `computer-use:start-permission-app-drag` | request | `computerUse.startPermissionAppDrag` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
 | `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
-| `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | - (target: remote + os) | PORT |
+| `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | core event | TAURI |
 | `mac-automation:request` | request | `macAutomation.request` |  | `main/ipc/mac-automation-handlers.ts` | core `channels/mac_automation.rs` | TAURI |
 | `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
 | `background-processes:stop` | request | `backgroundProcesses.stop` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
@@ -950,11 +950,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:notification-levels:list` | request | `agent.listAgentNotificationLevels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:notification-levels:set` | request | `agent.setAgentNotificationLevel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:generate-profile` | request | `agent.generateProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:save-profile` | request | `agent.saveProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:save-profile` | request | `agent.saveProfile` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:ask-side-question` | request | `agent.askSideQuestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:save-skill-suggestion` | request | `agent.saveSkillSuggestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:create` | request | `agent.createAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:duplicate` | request | `agent.duplicateAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:duplicate` | request | `agent.duplicateAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:update` | request | `agent.updateAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:set-avatar` | request | `agent.setAvatar` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:delete` | request | `agent.deleteAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -969,9 +969,9 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:mark-conversation-read` | request | `agent.markConversationRead` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:mark-conversation-unread` | request | `agent.markConversationUnread` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:send-message` | request | `agent.sendMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:set-message-reaction` | request | `agent.setMessageReaction` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:set-message-reaction` | request | `agent.setMessageReaction` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:delete-conversation-message` | request | `agent.deleteConversationMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:withdraw-feedback` | request | `agent.withdrawFeedback` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:withdraw-feedback` | request | `agent.withdrawFeedback` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-queue` | request | `agent.listQueue` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-active-queues` | request | `agent.listActiveQueues` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-waits` | request | `agent.listWaits` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -1049,7 +1049,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `workflows:create` | request | `workflows.create` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
 | `workflows:rename` | request | `workflows.rename` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
 | `workflows:setPaused` | request | `workflows.setPaused` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
-| `workflows:export-file` | request | `workflows.exportFile` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
+| `workflows:export-file` | request | `workflows.exportFile` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
 | `workflows:delete` | request | `workflows.delete` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
 | `workflows:save-graph` | request | `workflows.saveGraph` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
 | `workflows:versions` | request | `workflows.versions` | yes | `main/ipc/workflow-handlers.ts` | core `channels/workflows.rs` | TAURI |
