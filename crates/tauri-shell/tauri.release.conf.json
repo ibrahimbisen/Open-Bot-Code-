@@ -9,7 +9,11 @@
     "shortDescription": "A local-first multi-agent desktop workspace.",
     "icon": ["icons/icon.png"],
     "resources": {
-      "../../.codebot-build/tauri-resources/voice/": "voice/"
+      "../../.codebot-build/tauri-resources/voice/": "voice/",
+      "../../vendor/live-editor/live-editor.html": "live-editor/live-editor.html",
+      "../../vendor/live-editor/live-editor.js": "live-editor/live-editor.js",
+      "../../vendor/live-editor/live-editor.css": "live-editor/live-editor.css",
+      "../../vendor/live-editor/LICENSES.txt": "licenses/live-editor-LICENSES.txt"
     },
     "createUpdaterArtifacts": false,
     "macOS": {
