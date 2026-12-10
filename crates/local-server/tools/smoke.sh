@@ -21,8 +21,12 @@ await() { for _ in $(seq 1 $(($2 * 10))); do line=$(grep -m1 "^$1" "$RUN/out" 2>
 trigger() { echo "$2" > "$RUN/probe/$1.tmp" && mv "$RUN/probe/$1.tmp" "$RUN/probe/triggers/$1.json"; }
 logged() { for _ in $(seq 1 50); do grep -q "$1" "$RUN/probe/log.jsonl" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
 
-CHILD_HOME=$HOME; EXTRA=()
+CHILD_HOME=$HOME; EXTRA=(); WRAP=()
 if [ "$REAL" = 1 ]; then
+  # The real child is a full core: it must reach no server but loopback (review W-18: it starts downloads such as the
+  # Bun runtime). The profile of the e2e harness (`e2e/harness/shell.ts`, LOOPBACK_ONLY_PROFILE). macOS only.
+  [ "$(uname)" = Darwin ] || { echo "SMOKE_REAL=1 needs macOS sandbox-exec (loopback-only); refusing to run"; exit 2; }
+  WRAP=(/usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))')
   CHILD_HOME="$RUN/home"; mkdir -p "$CHILD_HOME"
   EXTRA=(CODEBOT_SHELL_TEST=1 CODEBOT_SAFE_STORAGE_TEST_PASSWORD=smoke-test-keys)
 fi
@@ -30,7 +34,7 @@ env -i PATH="$PATH" HOME="$CHILD_HOME" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-C}
   CODEBOT_LOCAL_SERVER_PROBE="$RUN/probe" CODEBOT_LOCAL_SERVER_CHILD=1 CODEBOT_LOCAL_SERVER_ROOT="$RUN/agents" \
   CODEBOT_LOCAL_SERVER_NAME="Smoke server" CODEBOT_LOCAL_SERVER_SECRET="smoke-secret" \
   CODEBOT_LOCAL_SERVER_RUNTIMES="$RUN/runtimes" \
-  "$EXE" "--user-data-dir=$RUN/user-data" < "$RUN/control" > "$RUN/out" 2> "$RUN/err" &
+  ${WRAP[@]+"${WRAP[@]}"} "$EXE" "--user-data-dir=$RUN/user-data" < "$RUN/control" > "$RUN/out" 2> "$RUN/err" &
 PID=$!
 exec 3> "$RUN/control"
 
