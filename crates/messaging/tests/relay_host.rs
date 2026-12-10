@@ -742,16 +742,18 @@ async fn one_socket_carries_the_messaging_webhook_and_github_routes() {
             .send(json!({ "type": "webhook-ready", "version": 1 }))
             .await;
         socket.send(json!({ "type": ready, "version": 1 })).await;
+        // The relay's word reaches the ingress before the next hold closes this socket.
+        let github = ready == "github-ready";
+        assert!(
+            wait_for(|| setup.app.events().last().is_some_and(|event| {
+                event["snapshot"]["webhookReady"] == json!(true)
+                    && event["snapshot"]["githubReady"] == json!(github)
+            }))
+            .await,
+            "{:?}",
+            setup.app.events()
+        );
     }
-    assert!(
-        wait_for(|| setup.app.events().last().is_some_and(|event| {
-            event["snapshot"]["webhookReady"] == json!(true)
-                && event["snapshot"]["githubReady"] == json!(true)
-        }))
-        .await,
-        "{:?}",
-        setup.app.events()
-    );
     let changes: Vec<Value> = setup
         .app
         .events()

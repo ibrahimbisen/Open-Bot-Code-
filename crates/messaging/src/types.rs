@@ -514,13 +514,19 @@ pub struct DriverOptions {
     pub connection_id: String,
     /// Called with an ISO time when a platform asks the client to wait longer than a few seconds.
     pub rate_limited: Arc<dyn Fn(String) + Send + Sync>,
+    /// `isCurrent`: whether the service still runs this connection with this adapter (a stop, a new start or a
+    /// removal makes it false for good). An adapter that opens its connection on first use (WhatsApp's) does not
+    /// open it once this is false; work it started before goes on.
+    pub is_current: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 impl DriverOptions {
+    /// Options without a service: no rate limits are reported, and the adapter is always current.
     pub fn new(connection_id: impl Into<String>) -> Self {
         Self {
             connection_id: connection_id.into(),
             rate_limited: Arc::new(|_| {}),
+            is_current: Arc::new(|| true),
         }
     }
 }

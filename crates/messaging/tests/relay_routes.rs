@@ -10,8 +10,8 @@ mod relay_support;
 use async_trait::async_trait;
 use codebot_messaging::ingress::{Ingress, Release};
 use codebot_messaging::relay::{
-    Bootstrap, GithubDelivery, GithubHandler, HostAccess, RelayAccount, RelayIngress,
-    RelayTimings, RouteTicket, WebhookDelivery, WebhookHandler,
+    Bootstrap, GithubDelivery, GithubHandler, HostAccess, RelayAccount, RelayIngress, RelayTimings,
+    RouteTicket, WebhookDelivery, WebhookHandler,
 };
 use codebot_messaging::types::Platform;
 use futures_util::future::BoxFuture;
@@ -257,7 +257,12 @@ async fn replay(scenario: &Value) {
         let seen: Option<Value> = match (field("app"), field("server")) {
             ("webhookAnswers", _) => {
                 let answers: Answers = Arc::new(Mutex::new(
-                    step["answers"].as_array().unwrap().iter().cloned().collect(),
+                    step["answers"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .cloned()
+                        .collect(),
                 ));
                 ingress.handle_webhooks(Some(webhook_handler(&log, &answers, &gates)));
                 None
@@ -268,7 +273,12 @@ async fn replay(scenario: &Value) {
             }
             ("githubAnswers", _) => {
                 let answers: Answers = Arc::new(Mutex::new(
-                    step["answers"].as_array().unwrap().iter().cloned().collect(),
+                    step["answers"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .cloned()
+                        .collect(),
                 ));
                 ingress.handle_github(Some(Arc::new(Github {
                     log: Arc::clone(&log),
@@ -370,7 +380,9 @@ async fn replay(scenario: &Value) {
                 for _ in 0..count {
                     frames.push(peer.as_mut().expect("a socket").frame().await);
                 }
-                frames.sort_by_key(|frame| frame["requestId"].as_str().unwrap_or_default().to_string());
+                frames.sort_by_key(|frame| {
+                    frame["requestId"].as_str().unwrap_or_default().to_string()
+                });
                 Some(Value::Array(frames))
             }
             (_, "awaitEnd") => Some(end(peer.as_mut().expect("a socket")).await),
@@ -391,7 +403,8 @@ async fn replay(scenario: &Value) {
         };
         let recorded = entry.get("seen");
         assert_eq!(
-            seen.as_ref().map(|value| serde_json::to_string(value).unwrap()),
+            seen.as_ref()
+                .map(|value| serde_json::to_string(value).unwrap()),
             recorded.map(|value| serde_json::to_string(value).unwrap()),
             "{at}"
         );
@@ -430,7 +443,10 @@ macro_rules! scenario {
     };
 }
 
-scenario!(webhook_deliveries_reach_the_handler_and_its_status_goes_back, 0);
+scenario!(
+    webhook_deliveries_reach_the_handler_and_its_status_goes_back,
+    0
+);
 scenario!(github_deliveries_and_the_time_without_them, 1);
 scenario!(each_new_route_opens_the_one_socket_again_with_its_ticket, 2);
 scenario!(a_missing_ticket_leaves_its_route_out_and_is_asked_again, 3);

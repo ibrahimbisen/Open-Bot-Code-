@@ -1517,6 +1517,29 @@ impl RelayIngress {
         self.inner.acquire_route(RouteHold::Github)
     }
 
+    /// GitHub has been without its route since `at` (ms since the epoch) for the GitHub holds taken here: a socket
+    /// before this ingress lost it (the core restarted, or the app's own socket closed before it handed its holds
+    /// over). As for a route this socket lost, the time without GitHub events goes to the handler once the route is
+    /// ready (at once if it is ready now); an earlier time without it kept here stays. No GitHub hold: nothing.
+    pub fn github_lost_since(&self, at: u64) {
+        let ready_handler = {
+            let mut shared = self.inner.lock();
+            if shared.github_holders == 0 {
+                return;
+            }
+            if shared.github_ready {
+                shared.github_handler.clone()
+            } else {
+                let from = shared.github_lost_at.map_or(at, |known| known.min(at));
+                shared.github_lost_at = Some(from);
+                None
+            }
+        };
+        if let Some(handler) = ready_handler {
+            self.inner.spawn(handler.offline(at, now_ms()));
+        }
+    }
+
     /// Where the webhook deliveries go (`handleWebhooks`). `None`: they are answered 503.
     pub fn handle_webhooks(&self, handler: Option<WebhookHandler>) {
         self.inner.lock().webhook_handler = handler;

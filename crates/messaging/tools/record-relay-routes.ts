@@ -103,8 +103,8 @@ const scenarios: Array<{ name: string; steps: Json[] }> = [
       { app: "handled", count: 1 },
       { server: "close", code: 1012 },
       { server: "awaitEnd" },
-      { app: "readiness" },
       { app: "awaitState", state: "unavailable" },
+      { app: "readiness" },
       { server: "awaitSocket" },
       { server: "send", frame: READY },
       { app: "awaitState", state: "online" },
@@ -271,6 +271,8 @@ const scenarios: Array<{ name: string; steps: Json[] }> = [
       { app: "awaitReadiness", webhookReady: false, githubReady: true },
       { server: "close", code: 1012 },
       { server: "awaitEnd" },
+      { app: "awaitState", state: "unavailable" },
+      { app: "readiness" },
       { app: "release", hold: "g" },
       { app: "acquire", route: "github", hold: "g2" },
       { server: "awaitSocket" },
@@ -377,7 +379,11 @@ async function run(scenario: { name: string; steps: Json[] }): Promise<Json[]> {
   const tickets = { webhook: "ok", github: "ok" } as Record<string, string>;
   let issued = 0;
   const later = <A>(value: () => A) => Effect.promise(() => sleep(1).then(value));
-  const refused = () => Effect.flatMap(later(() => null), () => Effect.fail(new Error("not now") as Json));
+  const refused = () =>
+    Effect.flatMap(
+      later(() => null),
+      () => Effect.fail(new Error("not now") as Json),
+    );
   const ingress = new SignalIngress({
     hostId: () => "h1",
     signedIn: () => true,
@@ -408,7 +414,11 @@ async function run(scenario: { name: string; steps: Json[] }): Promise<Json[]> {
         if (!waiting.open) await new Promise<void>((resolve) => waiting.waiters.push(resolve));
       }
       return answer;
-    }).pipe(Effect.flatMap((answer: Json) => (answer.fail ? Effect.fail(new Error("failed")) : Effect.succeed({ status: answer.status }))));
+    }).pipe(
+      Effect.flatMap((answer: Json) =>
+        answer.fail ? Effect.fail(new Error("failed")) : Effect.succeed({ status: answer.status }),
+      ),
+    );
   };
   const text = (body: Uint8Array) => Buffer.from(body).toString("utf8");
   const holds = new Map<string, () => void>();
@@ -461,7 +471,11 @@ async function run(scenario: { name: string; steps: Json[] }): Promise<Json[]> {
       const route = step.route;
       holds.set(
         step.hold,
-        route === "webhooks" ? ingress.acquireWebhooks() : route === "github" ? ingress.acquireGitHub() : ingress.acquire(route),
+        route === "webhooks"
+          ? ingress.acquireWebhooks()
+          : route === "github"
+            ? ingress.acquireGitHub()
+            : ingress.acquire(route),
       );
     } else if (step.app === "release") {
       holds.get(step.hold)?.();
@@ -485,7 +499,9 @@ async function run(scenario: { name: string; steps: Json[] }): Promise<Json[]> {
         "the readiness",
       );
     } else if (step.app === "awaitState") {
-      seenNow = { state: await until(() => (ingress.state() === step.state ? step.state : undefined), sleep, step.state) };
+      seenNow = {
+        state: await until(() => (ingress.state() === step.state ? step.state : undefined), sleep, step.state),
+      };
     } else if (step.app === "handled") {
       if (step.count === 0) await sleep(100);
       await until(() => (handled.length - seen >= step.count ? true : undefined), sleep, "the handlers");
@@ -495,15 +511,33 @@ async function run(scenario: { name: string; steps: Json[] }): Promise<Json[]> {
     } else if (step.server === "awaitSocket") {
       current = await until(() => (peers.length > taken ? peers[taken] : undefined), sleep, "a socket");
       taken += 1;
-      const hello = await until(() => current?.frames.shift(), (ms) => peer().changed(ms), "the hello");
+      const hello = await until(
+        () => current?.frames.shift(),
+        (ms) => peer().changed(ms),
+        "the hello",
+      );
       seenNow = { hello: normalHello(hello) };
     } else if (step.server === "send") peer().socket.send(JSON.stringify(step.frame));
     else if (step.server === "awaitFrame") {
-      seenNow = JSON.parse(await until(() => peer().frames.shift(), (ms) => peer().changed(ms), "a frame"));
+      seenNow = JSON.parse(
+        await until(
+          () => peer().frames.shift(),
+          (ms) => peer().changed(ms),
+          "a frame",
+        ),
+      );
     } else if (step.server === "awaitFrames") {
       const frames: Json[] = [];
       while (frames.length < step.count)
-        frames.push(JSON.parse(await until(() => peer().frames.shift(), (ms) => peer().changed(ms), "a frame")));
+        frames.push(
+          JSON.parse(
+            await until(
+              () => peer().frames.shift(),
+              (ms) => peer().changed(ms),
+              "a frame",
+            ),
+          ),
+        );
       seenNow = frames.sort((a, b) => String(a.requestId).localeCompare(String(b.requestId)));
     } else if (step.server === "awaitEnd") {
       const end = await until(

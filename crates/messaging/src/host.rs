@@ -23,13 +23,14 @@
 //! one socket to the relay: the app's ingress (`SignalIngress`) opens none then, and hands it its holds, among them
 //! the webhook and GitHub ones, whose deliveries come back to the app's handlers (`ingressWebhook`, `ingressGithub`
 //! and `ingressGithubOffline` ports of [`crate::service::bridge`]). The app's view of it: `.ingress`
-//! (`{version, snapshot}`), `.ingressAcquire {platform}` or `{route: "webhooks" | "github"}` (`{holdId, version,
-//! snapshot}`: the state after the hold), `.ingressRelease {holdId}`, `.ingressReconnect` (`{version, snapshot}`),
-//! `.ingressTelegram {botId, method, params}`, `.ingressTelegramDownload {fileToken, destination, maxBytes}`,
-//! `.ingressTelegramUpload {uploadToken, path}` (the message id) and `.ingressDiscord {request, file?: {bytesBase64,
-//! mimeType}}`; and the `messaging:service` events `{type: "ingress", change, version, snapshot}` (`change`: `state`,
-//! `ready`, `discordRoutes`, `webhookReady` or `githubReady`; a lower `version` is older). When the relay ingress
-//! comes online, the loop's queued deliveries wait their full time again.
+//! (`{version, snapshot}`), `.ingressAcquire {platform}` or `{route: "webhooks" | "github", lostAt?}` (`{holdId,
+//! version, snapshot}`: the state after the hold; `lostAt`: GitHub has been without its route since then),
+//! `.ingressRelease {holdId}`, `.ingressReconnect` (`{version, snapshot}`), `.ingressTelegram {botId, method,
+//! params}`, `.ingressTelegramDownload {fileToken, destination, maxBytes}`, `.ingressTelegramUpload {uploadToken,
+//! path}` (the message id) and `.ingressDiscord {request, file?: {bytesBase64, mimeType}}`; and the
+//! `messaging:service` events `{type: "ingress", change, version, snapshot}` (`change`: `state`, `ready`,
+//! `discordRoutes`, `webhookReady` or `githubReady`; a lower `version` is older). When the relay ingress comes
+//! online, the loop's queued deliveries wait their full time again.
 //!
 //! The core registers every name of [`METHODS`] and calls [`MessagingHost::call`]; it forwards the events of the
 //! channel it gave to [`MessagingHost::new`] to the client that called last (like `os:launcher`).
@@ -61,7 +62,7 @@ use crate::types::{
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
@@ -157,6 +158,8 @@ struct Conn {
     credentials: HashMap<String, String>,
     adapter: Arc<dyn MessagingAdapter>,
     transport: Option<Arc<dyn MessagingTransport>>,
+    /// The adapter's `is_current`: true until the handle closes.
+    current: Arc<AtomicBool>,
 }
 
 pub struct MessagingHost {
@@ -922,6 +925,8 @@ impl MessagingHost {
     }
 
     async fn end(&self, conn: Conn) {
+        // The handle is closed: its adapter is not the connection's any more.
+        conn.current.store(false, Ordering::Release);
         if let Some(transport) = conn.transport {
             transport.stop().await;
         }
@@ -990,12 +995,18 @@ impl MessagingHost {
         let rate_limited = Arc::new(move |retry_at: String| {
             sink.send("rateLimited", fields(&[("retryAt", json!(retry_at))]));
         });
+        let current = Arc::new(AtomicBool::new(true));
+        let is_current = {
+            let current = Arc::clone(&current);
+            Arc::new(move || current.load(Ordering::Acquire))
+        };
         let adapter = driver
             .create_adapter(
                 &credentials,
                 DriverOptions {
                     connection_id: connection_id.clone(),
                     rate_limited,
+                    is_current,
                 },
             )
             .map_err(adapter_failed)?;
@@ -1008,6 +1019,7 @@ impl MessagingHost {
                 credentials,
                 adapter,
                 transport: None,
+                current,
             },
         );
         Ok(json!({ "handle": handle, "searchesHistory": searches_history }))
@@ -1067,7 +1079,15 @@ async fn ingress_call(
             let route: Option<String> = opt_arg(params, "route")?;
             let hold = match route.as_deref() {
                 Some("webhooks") => ingress.acquire_webhooks(),
-                Some("github") => ingress.acquire_github(),
+                Some("github") => {
+                    // `lostAt`: GitHub has been without its route since then (a socket before this one lost it).
+                    let lost_at: Option<u64> = opt_arg(params, "lostAt")?;
+                    let hold = ingress.acquire_github();
+                    if let Some(at) = lost_at {
+                        ingress.github_lost_since(at);
+                    }
+                    hold
+                }
                 Some(other) => return Err(invalid(format!("Unknown relay route {other}"))),
                 None => {
                     let platform: Platform = arg(params, "platform")?;

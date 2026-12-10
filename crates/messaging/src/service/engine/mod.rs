@@ -821,6 +821,19 @@ impl MessagingService {
                 MessagingService(inner).rate_limited(&live, retry_at);
             })
         };
+        // `isCurrent: () => this.#live.get(record.connectionId) === live`: false until the live entry is in the map.
+        let is_current = {
+            let service = Arc::downgrade(&self.0);
+            let cell = Arc::clone(&cell);
+            Arc::new(move || {
+                let (Some(inner), Some(live)) =
+                    (service.upgrade(), cell.get().and_then(Weak::upgrade))
+                else {
+                    return false;
+                };
+                MessagingService(inner).is_current(&live)
+            })
+        };
         let adapter: Arc<dyn MessagingAdapter> = match &credentials {
             Ok(credentials) => registered
                 .driver
@@ -829,6 +842,7 @@ impl MessagingService {
                     DriverOptions {
                         connection_id: connection_id.clone(),
                         rate_limited,
+                        is_current,
                     },
                 )
                 .unwrap_or_else(|error| Arc::new(FailedAdapter::new(record.platform, error))),

@@ -4,8 +4,8 @@
 //! host's events: `{"event": "messaging:service", "payload": {...}}`.
 //!
 //! For tests only (vitest runs the Rust relay ingress under the TypeScript app with it, against a local mock of the
-//! signal service: `src/main/one-relay-socket.test.ts`). Each request runs on its own task, as the core runs them.
-//! Direct-mode tokens stay in memory (`MemoryVault`) and there is no messaging history. Not shipped.
+//! signal service: `src/main/rust-bridge/messaging-one-socket.test.ts`). Each request runs on its own task, as the
+//! core runs them. Direct-mode tokens stay in memory (`MemoryVault`) and there is no messaging history. Not shipped.
 use codebot_messaging::direct::vault::MemoryVault;
 use codebot_messaging::host::MessagingHost;
 use serde_json::{Value, json};
@@ -14,7 +14,9 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
 fn write_line(out: &Mutex<std::io::Stdout>, value: &Value) {
-    let mut out = out.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut out = out
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = writeln!(out, "{value}").and_then(|()| out.flush());
 }
 

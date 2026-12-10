@@ -8,13 +8,14 @@ use async_trait::async_trait;
 use codebot_messaging::discord::api::{DiscordApiRequest, DiscordDelivery, DiscordUploadFile};
 use codebot_messaging::ingress::Ingress;
 use codebot_messaging::relay::{
-    Bootstrap, DeliveryHandler, HostAccess, IngressChange, RelayAccount, RelayIngress,
-    RelayTimings, RouteTicket,
+    Bootstrap, DeliveryHandler, GithubDelivery, GithubHandler, HostAccess, IngressChange,
+    RelayAccount, RelayIngress, RelayTimings, RouteTicket,
 };
 use codebot_messaging::types::{
     AdapterError, IngressAnswer, IngressDelivery, IngressState, Platform, SlackDeliveryKind,
 };
 use common::{Reply, wait_for};
+use futures_util::future::BoxFuture;
 use relay_support::Signal;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -322,7 +323,7 @@ async fn slack_deliveries_reach_the_handler_and_the_answer_goes_back() {
 }
 
 #[tokio::test]
-async fn webhook_and_github_deliveries_are_not_taken_here() {
+async fn webhook_and_github_deliveries_without_a_handler_are_answered_503() {
     let mut signal = Signal::plain().await;
     let ingress = RelayIngress::with_timings(Account::new(&signal.url), timings());
     let _hold = ingress.acquire(Platform::Slack);
@@ -342,6 +343,146 @@ async fn webhook_and_github_deliveries_are_not_taken_here() {
         peer.frame().await,
         json!({"type": "github-delivery-result", "version": 1, "requestId": "g1", "status": 503})
     );
+}
+
+/// The GitHub handler of these tests: its deliveries answer 202; it keeps the times without GitHub it hears.
+struct GithubLog(Arc<Mutex<Vec<(u64, u64)>>>);
+
+impl GithubHandler for GithubLog {
+    fn deliver(&self, _delivery: GithubDelivery) -> BoxFuture<'static, u16> {
+        Box::pin(async { 202 })
+    }
+    fn offline(&self, from: u64, to: u64) -> BoxFuture<'static, ()> {
+        self.0.lock().unwrap().push((from, to));
+        Box::pin(async {})
+    }
+}
+
+fn now_ms() -> u64 {
+    u64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn webhook_and_github_routes_ride_the_one_socket_and_say_when_they_are_ready() {
+    let mut signal = Signal::plain().await;
+    let account = Account::new(&signal.url);
+    let ingress = RelayIngress::with_timings(account.clone(), timings());
+    let changes: Arc<Mutex<Vec<IngressChange>>> = Arc::default();
+    let log = Arc::clone(&changes);
+    let _changes = ingress.on_change(Arc::new(move |change| log.lock().unwrap().push(change)));
+    let offline: Arc<Mutex<Vec<(u64, u64)>>> = Arc::default();
+    ingress.handle_github(Some(Arc::new(GithubLog(Arc::clone(&offline)))));
+    // The webhook routes alone open the socket with their ticket.
+    let webhooks = ingress.acquire_webhooks();
+    let mut peer = signal.peer().await;
+    let hello = peer.frame().await;
+    assert_eq!(hello["webhookRoute"], json!("webhook-ticket"));
+    assert_eq!(hello.get("githubRoute"), None);
+    assert_eq!(hello["webhookFormats"], json!(["standard-webhooks"]));
+    assert!(account.log().contains(&"webhookRoute host-1".to_string()));
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    assert!(!ingress.webhook_ready());
+    peer.send(json!({"type": "webhook-ready", "version": 1})).await;
+    assert!(wait_for(|| ingress.webhook_ready()).await);
+    assert!(ingress.snapshot().webhook_ready);
+    // GitHub too: the socket opens again with both tickets; nothing is ready on the new one yet.
+    let github = ingress.acquire_github();
+    assert!(!ingress.webhook_ready());
+    assert_eq!(peer.end().await, Some(1000));
+    let mut peer = signal.peer().await;
+    let hello = peer.frame().await;
+    assert_eq!(hello["webhookRoute"], json!("webhook-ticket"));
+    assert_eq!(hello["githubRoute"], json!("github-ticket"));
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    peer.send(json!({"type": "github-ready", "version": 1})).await;
+    assert!(wait_for(|| ingress.github_ready()).await);
+    // Ready, then not: the route went down while held, and the handler hears for how long once it is back.
+    let before = now_ms();
+    peer.close(1012).await;
+    assert!(wait_for(|| !ingress.github_ready()).await);
+    let mut peer = signal.peer().await;
+    peer.frame().await;
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    assert!(offline.lock().unwrap().is_empty());
+    peer.send(json!({"type": "github-ready", "version": 1})).await;
+    assert!(wait_for(|| !offline.lock().unwrap().is_empty()).await);
+    let (from, to) = offline.lock().unwrap()[0];
+    assert!(before <= from && from <= to && to <= now_ms(), "{from} {to}");
+    let seen = changes.lock().unwrap().clone();
+    let readiness: Vec<&IngressChange> = seen
+        .iter()
+        .filter(|change| matches!(change, IngressChange::WebhookReady | IngressChange::GithubReady))
+        .collect();
+    // Webhooks: ready, down (the GitHub hold's reconnect); GitHub: ready, down (the close), ready.
+    assert_eq!(
+        readiness,
+        [
+            &IngressChange::WebhookReady,
+            &IngressChange::WebhookReady,
+            &IngressChange::GithubReady,
+            &IngressChange::GithubReady,
+            &IngressChange::GithubReady
+        ]
+    );
+    drop(webhooks);
+    drop(github);
+    assert_eq!(peer.end().await, Some(1000));
+    assert_eq!(offline.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_time_without_github_from_before_reaches_the_handler_once() {
+    let mut signal = Signal::plain().await;
+    let ingress = RelayIngress::with_timings(Account::new(&signal.url), timings());
+    let offline: Arc<Mutex<Vec<(u64, u64)>>> = Arc::default();
+    ingress.handle_github(Some(Arc::new(GithubLog(Arc::clone(&offline)))));
+    // Without a GitHub hold, there is no one to tell.
+    ingress.github_lost_since(500);
+    let github = ingress.acquire_github();
+    // Lost since 2000 (the core restarted), then a hold that knew an earlier time: the earlier one counts.
+    ingress.github_lost_since(2000);
+    ingress.github_lost_since(1000);
+    ingress.github_lost_since(3000);
+    let mut peer = signal.peer().await;
+    peer.frame().await;
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    assert!(offline.lock().unwrap().is_empty());
+    peer.send(json!({"type": "github-ready", "version": 1})).await;
+    assert!(wait_for(|| !offline.lock().unwrap().is_empty()).await);
+    let (from, to) = offline.lock().unwrap()[0];
+    assert_eq!(from, 1000);
+    assert!(to >= now_ms() - 5_000);
+    // On a ready route, the time goes to the handler at once.
+    ingress.github_lost_since(4000);
+    assert!(wait_for(|| offline.lock().unwrap().len() == 2).await);
+    assert_eq!(offline.lock().unwrap()[1].0, 4000);
+    // Once only: a later github-ready has nothing to tell.
+    peer.send(json!({"type": "github-ready", "version": 1})).await;
+    assert!(peer.silent(Duration::from_millis(200)).await);
+    assert_eq!(offline.lock().unwrap().len(), 2);
+    // Let go of GitHub: the time is forgotten, as `#githubLostAt` is.
+    drop(github);
+    assert_eq!(peer.end().await, Some(1000));
+    let _again = ingress.acquire_github();
+    ingress.handle_github(Some(Arc::new(GithubLog(Arc::clone(&offline)))));
+    let mut peer = signal.peer().await;
+    peer.frame().await;
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    peer.send(json!({"type": "github-ready", "version": 1})).await;
+    assert!(wait_for(|| ingress.github_ready()).await);
+    assert!(peer.silent(Duration::from_millis(200)).await);
+    assert_eq!(offline.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]

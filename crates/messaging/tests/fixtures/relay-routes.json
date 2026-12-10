@@ -1,0 +1,2037 @@
+{
+ "scenarios": [
+  {
+   "name": "webhook deliveries reach the handler and its status goes back",
+   "steps": [
+    {
+     "step": {
+      "app": "webhookAnswers",
+      "answers": [
+       {
+        "status": 202
+       },
+       {
+        "status": 401
+       },
+       {
+        "fail": true
+       }
+      ]
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": true,
+      "githubReady": false
+     },
+     "seen": {
+      "webhookReady": true,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q1",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-1",
+       "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "bodyBase64": "eyJhIjoxfQ=="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "webhook-delivery-result",
+      "version": 1,
+      "requestId": "q1",
+      "status": 202
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 1
+     },
+     "seen": [
+      {
+       "webhook": {
+        "routeId": "route-1",
+        "deliveryId": "d-1",
+        "timestamp": "1700000000",
+        "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "body": "{\"a\":1}"
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q2",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "msg_2",
+       "signature": "v1,c2lnbmF0dXJl",
+       "bodyBase64": "cGF5bG9hZA==",
+       "format": "standard-webhooks"
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "webhook-delivery-result",
+      "version": 1,
+      "requestId": "q2",
+      "status": 401
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q3",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-3",
+       "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "bodyBase64": ""
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "webhook-delivery-result",
+      "version": 1,
+      "requestId": "q3",
+      "status": 503
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 2
+     },
+     "seen": [
+      {
+       "webhook": {
+        "routeId": "route-1",
+        "deliveryId": "msg_2",
+        "timestamp": "1700000000",
+        "signature": "v1,c2lnbmF0dXJl",
+        "body": "payload",
+        "format": "standard-webhooks"
+       }
+      },
+      {
+       "webhook": {
+        "routeId": "route-1",
+        "deliveryId": "d-3",
+        "timestamp": "1700000000",
+        "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "body": ""
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "app": "webhooksOff"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q4",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-4",
+       "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "bodyBase64": "e30="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "webhook-delivery-result",
+      "version": 1,
+      "requestId": "q4",
+      "status": 503
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 0
+     },
+     "seen": []
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "quiet",
+      "ms": 300
+     },
+     "seen": {
+      "quiet": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "github deliveries, and the time without them once the route is back",
+   "steps": [
+    {
+     "step": {
+      "app": "githubAnswers",
+      "answers": [
+       {
+        "status": 202
+       },
+       {
+        "fail": true
+       }
+      ]
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": false,
+      "githubReady": true
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": true
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-delivery",
+       "version": 1,
+       "requestId": "q1",
+       "event": "push",
+       "deliveryId": "d-1",
+       "bodyBase64": "eyJyZWYiOiJtYWluIn0="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "github-delivery-result",
+      "version": 1,
+      "requestId": "q1",
+      "status": 202
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 1
+     },
+     "seen": [
+      {
+       "github": {
+        "event": "push",
+        "deliveryId": "d-1",
+        "body": "{\"ref\":\"main\"}"
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-delivery",
+       "version": 1,
+       "requestId": "q2",
+       "event": "issues",
+       "deliveryId": "d-2",
+       "bodyBase64": "e30="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "github-delivery-result",
+      "version": 1,
+      "requestId": "q2",
+      "status": 503
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 1
+     },
+     "seen": [
+      {
+       "github": {
+        "event": "issues",
+        "deliveryId": "d-2",
+        "body": "{}"
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "server": "close",
+      "code": 1012
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1012
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "unavailable"
+     },
+     "seen": {
+      "state": "unavailable"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 0
+     },
+     "seen": []
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": false,
+      "githubReady": true
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": true
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 1
+     },
+     "seen": [
+      {
+       "offline": {
+        "ordered": true
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "app": "githubOff"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-delivery",
+       "version": 1,
+       "requestId": "q3",
+       "event": "push",
+       "deliveryId": "d-3",
+       "bodyBase64": "e30="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "github-delivery-result",
+      "version": 1,
+      "requestId": "q3",
+      "status": 503
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "quiet",
+      "ms": 300
+     },
+     "seen": {
+      "quiet": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "each new route opens the one socket again with its ticket",
+   "steps": [
+    {
+     "step": {
+      "app": "acquire",
+      "route": "slack",
+      "hold": "s"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "discord",
+      "hold": "d"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "telegram",
+      "hold": "t"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"discordRoute\":\"discord-ticket\",\"telegramRoute\":\"telegram-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"discordRoute\":\"discord-ticket\",\"webhookRoute\":\"webhook-ticket\",\"telegramRoute\":\"telegram-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": true,
+      "githubReady": false
+     },
+     "seen": {
+      "webhookReady": true,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"discordRoute\":\"discord-ticket\",\"webhookRoute\":\"webhook-ticket\",\"telegramRoute\":\"telegram-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w2"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g2"
+     }
+    },
+    {
+     "step": {
+      "server": "silent",
+      "ms": 300
+     },
+     "seen": {
+      "silent": true
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w2"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "s"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "d"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "t"
+     }
+    },
+    {
+     "step": {
+      "server": "silent",
+      "ms": 300
+     },
+     "seen": {
+      "silent": true
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g2"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "quiet",
+      "ms": 300
+     },
+     "seen": {
+      "quiet": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "a missing webhook or GitHub ticket leaves its route out and is asked for again",
+   "steps": [
+    {
+     "step": {
+      "app": "tickets",
+      "webhook": "fail"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "slack",
+      "hold": "s"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "tickets",
+      "webhook": "ok"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": true,
+      "githubReady": false
+     },
+     "seen": {
+      "webhookReady": true,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "app": "tickets",
+      "github": "fail"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "tickets",
+      "github": "ok"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"slackRoute\":\"slack-ticket\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "silent",
+      "ms": 300
+     },
+     "seen": {
+      "silent": true
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "s"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "a missing ticket of the only route is a failed open that waits and tries again",
+   "steps": [
+    {
+     "step": {
+      "app": "tickets",
+      "github": "fail"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "quiet",
+      "ms": 500
+     },
+     "seen": {
+      "quiet": true
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "unavailable"
+     },
+     "seen": {
+      "state": "unavailable"
+     }
+    },
+    {
+     "step": {
+      "app": "tickets",
+      "github": "ok"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "deliveries reach the handlers in the order they came, and wait for them apart",
+   "steps": [
+    {
+     "step": {
+      "app": "webhookAnswers",
+      "answers": [
+       {
+        "status": 202,
+        "wait": "first"
+       },
+       {
+        "status": 200
+       }
+      ]
+     }
+    },
+    {
+     "step": {
+      "app": "githubAnswers",
+      "answers": [
+       {
+        "status": 202
+       }
+      ]
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q1",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-1",
+       "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "bodyBase64": "Zmlyc3Q="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q2",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-2",
+       "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "bodyBase64": "c2Vjb25k"
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-delivery",
+       "version": 1,
+       "requestId": "q3",
+       "event": "push",
+       "deliveryId": "d-3",
+       "bodyBase64": "dGhpcmQ="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrames",
+      "count": 2
+     },
+     "seen": [
+      {
+       "type": "webhook-delivery-result",
+       "version": 1,
+       "requestId": "q2",
+       "status": 200
+      },
+      {
+       "type": "github-delivery-result",
+       "version": 1,
+       "requestId": "q3",
+       "status": 202
+      }
+     ]
+    },
+    {
+     "step": {
+      "server": "silent",
+      "ms": 200
+     },
+     "seen": {
+      "silent": true
+     }
+    },
+    {
+     "step": {
+      "app": "open",
+      "gate": "first"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitFrame"
+     },
+     "seen": {
+      "type": "webhook-delivery-result",
+      "version": 1,
+      "requestId": "q1",
+      "status": 202
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 3
+     },
+     "seen": [
+      {
+       "webhook": {
+        "routeId": "route-1",
+        "deliveryId": "d-1",
+        "timestamp": "1700000000",
+        "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "body": "first"
+       }
+      },
+      {
+       "webhook": {
+        "routeId": "route-1",
+        "deliveryId": "d-2",
+        "timestamp": "1700000000",
+        "signature": "sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "body": "second"
+       }
+      },
+      {
+       "github": {
+        "event": "push",
+        "deliveryId": "d-3",
+        "body": "third"
+       }
+      }
+     ]
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "a broken webhook or GitHub frame closes the socket",
+   "steps": [
+    {
+     "step": {
+      "app": "webhookAnswers",
+      "answers": []
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q1",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-1",
+       "signature": "v1,abc",
+       "bodyBase64": "e30="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1002
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-delivery",
+       "version": 1,
+       "requestId": "q2",
+       "routeId": "route-1",
+       "timestamp": "1700000000",
+       "deliveryId": "d-2",
+       "signature": "v1,c2lnbmF0dXJl",
+       "bodyBase64": "e30=",
+       "format": "other"
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1002
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-delivery",
+       "version": 1,
+       "requestId": "q3",
+       "event": "not an event",
+       "deliveryId": "d-3",
+       "bodyBase64": "e30="
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1002
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 0
+     },
+     "seen": []
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "letting go of GitHub forgets the time it was down",
+   "steps": [
+    {
+     "step": {
+      "app": "githubAnswers",
+      "answers": []
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": false,
+      "githubReady": true
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": true
+     }
+    },
+    {
+     "step": {
+      "server": "close",
+      "code": 1012
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1012
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "unavailable"
+     },
+     "seen": {
+      "state": "unavailable"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g2"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": false,
+      "githubReady": true
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": true
+     }
+    },
+    {
+     "step": {
+      "server": "silent",
+      "ms": 300
+     },
+     "seen": {
+      "silent": true
+     }
+    },
+    {
+     "step": {
+      "app": "handled",
+      "count": 0
+     },
+     "seen": []
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g2"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "a reconnect takes the readiness away at once",
+   "steps": [
+    {
+     "step": {
+      "app": "acquire",
+      "route": "webhooks",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "acquire",
+      "route": "github",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "github-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": true,
+      "githubReady": true
+     },
+     "seen": {
+      "webhookReady": true,
+      "githubReady": true
+     }
+    },
+    {
+     "step": {
+      "app": "reconnect"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    },
+    {
+     "step": {
+      "server": "awaitSocket"
+     },
+     "seen": {
+      "hello": "{\"type\":\"hello\",\"version\":1,\"peer\":\"ingress\",\"token\":\"<ticket>\",\"webhookRoute\":\"webhook-ticket\",\"githubRoute\":\"github-ticket\",\"webhookFormats\":[\"standard-webhooks\"]}"
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "ready",
+       "version": 1,
+       "connectionId": null,
+       "resumeToken": "r",
+       "iceServers": [],
+       "capabilities": []
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitState",
+      "state": "online"
+     },
+     "seen": {
+      "state": "online"
+     }
+    },
+    {
+     "step": {
+      "app": "readiness"
+     },
+     "seen": {
+      "webhookReady": false,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "server": "send",
+      "frame": {
+       "type": "webhook-ready",
+       "version": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "app": "awaitReadiness",
+      "webhookReady": true,
+      "githubReady": false
+     },
+     "seen": {
+      "webhookReady": true,
+      "githubReady": false
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "w"
+     }
+    },
+    {
+     "step": {
+      "app": "release",
+      "hold": "g"
+     }
+    },
+    {
+     "step": {
+      "server": "awaitEnd"
+     },
+     "seen": {
+      "end": 1000
+     }
+    }
+   ]
+  }
+ ]
+}

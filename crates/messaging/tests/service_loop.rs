@@ -2124,6 +2124,90 @@ async fn live_changes_reach_the_reader_in_order() {
     harness.service.stop().await;
 }
 
+type IsCurrent = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// The script driver that also keeps each adapter's `is_current` (`DriverOptions`).
+struct CurrentDriver {
+    inner: ScriptDriver,
+    current: Arc<Mutex<Vec<IsCurrent>>>,
+}
+
+impl MessagingDriver for CurrentDriver {
+    fn platform(&self) -> Platform {
+        self.inner.platform()
+    }
+    fn required_credential(&self) -> &'static str {
+        self.inner.required_credential()
+    }
+    fn create_adapter(
+        &self,
+        credentials: &HashMap<String, String>,
+        options: DriverOptions,
+    ) -> Result<Arc<dyn MessagingAdapter>, AdapterError> {
+        self.current
+            .lock()
+            .unwrap()
+            .push(Arc::clone(&options.is_current));
+        self.inner.create_adapter(credentials, options)
+    }
+    fn create_transport(
+        &self,
+        credentials: &HashMap<String, String>,
+        identity: &ConnectionIdentity,
+    ) -> Result<Arc<dyn MessagingTransport>, AdapterError> {
+        self.inner.create_transport(credentials, identity)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_is_current_while_the_service_runs_its_connection_with_it() {
+    let scenario = timer_scenario(json!({}));
+    let harness = Harness::new(&scenario).await;
+    let current: Arc<Mutex<Vec<IsCurrent>>> = Arc::default();
+    let drivers = Arc::new(DriverRegistry::new());
+    drivers.register(
+        Arc::new(CurrentDriver {
+            inner: ScriptDriver {
+                platform: Platform::Slack,
+                adapter: harness.adapter.clone(),
+                transport: Arc::new(ScriptTransport::default()),
+                rate_limited: Arc::default(),
+                credentials: Arc::default(),
+            },
+            current: current.clone(),
+        }),
+        None,
+    );
+    let service = MessagingService::new(ServiceOptions {
+        store: harness.store.clone(),
+        ports: harness.ports.clone(),
+        drivers,
+        vault: None,
+        downloads_root: std::env::temp_dir(),
+        status_path: None,
+        import_path: None,
+        on_live: Box::new(|_| {}),
+    });
+    service.start(&["c1".to_string()]).await;
+    let record = harness.store.connection("c1").unwrap();
+    service.start_connection(record.clone()).await.unwrap();
+    let first = current.lock().unwrap()[0].clone();
+    assert!(first(), "the running connection's adapter");
+    // A new start of the connection makes a new adapter: the old one is not current any more (`isCurrent: () =>
+    // this.#live.get(id) === live`).
+    service.start_connection(record).await.unwrap();
+    let second = current.lock().unwrap()[1].clone();
+    assert!(!first());
+    assert!(second());
+    // Stopped: no adapter of it is current, also after the service stopped.
+    service.stop_connection("c1").await;
+    assert!(!second());
+    service.stop().await;
+    drop(service);
+    assert!(!first() && !second());
+    harness.service.stop().await;
+}
+
 // ---- the bridge ---------------------------------------------------------------------------------------------------
 
 #[tokio::test]
