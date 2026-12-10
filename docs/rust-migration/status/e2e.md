@@ -2,6 +2,55 @@
 
 Owner: QA-E2E. Paths: `e2e/` (harness, scenarios, mocks, fixtures) and this file. No product code was changed.
 
+## OBC-Finish Mac loop (from 2026-12-10 03:35)
+
+The harness runs in `/Users/ibrahimbisen/OBC-Finish/repo`. `e2e/run.sh` sources `$OBC/tools/env.sh` (Node 24, cargo
+home and caches in `$OBC`), uses `$OBC/tools/heavy.sh` as the lock, the Electron of `node_modules/electron/dist` (no
+download), and puts every run's temp profiles (HOME, user data, workspace, Codex home) in
+`$OBC/data/qa-e2e/<run id>/` (a run id is made when none is given). Rust sidecar builds (Electron flag sets) go to
+cargo slot `CODEBOT_E2E_CARGO_SLOT` (default 1). The Tauri runs use the kept shell copy
+`.codebot-build/e2e/shell-bin/codebot-tauri-shell`, made by `e2e/build-shell.sh [--web] [tries]` (debug
+`heavy.sh cargo build -p codebot-tauri-shell` in slot 1, `--web` first builds `crates/tauri-shell/web/dist`; a build
+that fails on another stream's crate mid-edit is tried again after 2 minutes).
+
+W-15 (REVIEW-PORT 03:48): an Electron flag set with a Rust flag gives the sidecar `--system-key-store`, which opens
+the real Keychain. `e2e/run.sh` refuses every Electron flag set but `off` on this Mac until CORE3's fix is checked
+(`CODEBOT_E2E_RUST_PROFILES_OK=1` lifts it). The Tauri shell runs in test mode (`CODEBOT_SHELL_TEST=1`, temp HOME):
+test keys.
+
+Loop command (about every 60 to 90 minutes, after streams commit):
+
+```sh
+e2e/build-shell.sh                                                      # new shell copy
+e2e/run.sh --tauri-only --tauri-mode app --run-id tpN                   # 9 port-* + explorer, Electron flags-off base
+e2e/run.sh --tauri-only --tauri-mode app --run-id tpNb --tauri-scenarios browser   # browser alone (shell crash)
+```
+
+### Tauri pass count over time
+
+`same` = the scenario's outcome equals the Electron flags-off run; channels = channels the shell answered / channels
+the page called (the harness's own calls included). The rows before 03:35 are from the old Mac.
+
+| time | run | shell built | same | differs | not ready | crash/fail | channels | notes |
+|---|---|---|---|---|---|---|---|---|
+| 12-10 00:44 | `tauri-app-7` | 00:42 | - | - | - | - | 11/46 | app mode starts, "channel not implemented: projects:list" |
+| 12-10 03:00 | `tauri-port-3` | 02:53 | 2 (auth, voice) | 3 (projects, servers, provider-admin) | 4 (prefs, messaging, connectors, catalog) | store not removed at quit | 74/117 | |
+| 12-10 03:04 | `tauri-port-4` | 02:53 | - | - | - | `browser`: shell stack overflow | - | stopped at the pause |
+
+### Open diffs (Tauri vs Electron flags off), with owners
+
+Kept current after every loop run; each was filed in `integration-health.md` ("Open problems").
+
+1. CORE3: test-mode WebKit store not removed at the quit, quit 3.3 s (`tauri-port-3`).
+2. CORE3: `app:get-approval-automation` (and `storage:get-disk`) not implemented (`port-prefs`).
+3. RT-WIRE3 / WF-PORT: `projects:create` answers `OpenBot Code is not ready.` (AgentService not installed, RP-016).
+4. SRV2: `servers:get-presence` never answers (double lock, `crates/host/src/ports.rs:185`);
+   `servers:list-direct-threads` not ready.
+5. PROV-ADMIN / RT-WIRE3: `hermes` missing from the runtimes and no start-up runtime downloads (`bun`, `opencode`).
+6. BROWSER-PORT: the shell dies with a stack overflow after `browser.open` (`tauri-port-4`; filed 03:40).
+7. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" failed twice after VA item 16 (`e2e/velm/run.sh --tauri`,
+   REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
+
 ## One command
 
 ```sh

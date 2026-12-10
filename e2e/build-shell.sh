@@ -1,6 +1,6 @@
 #!/bin/sh
 # QA-E2E: build the debug Tauri shell through $OBC/tools/heavy.sh and keep a copy for the e2e runs.
-# Usage: e2e/build-shell.sh [--web] [tries]   (--web: build the page bundle crates/tauri-shell/web/dist first)
+# Usage: [HEAVY_SLOT=N] e2e/build-shell.sh [--web] [tries]   (--web: build the page bundle crates/tauri-shell/web/dist first)
 # The copy goes to .codebot-build/e2e/shell-bin/codebot-tauri-shell (the harness's "kept copy"); other streams
 # rebuild the shell in the cargo slots, so the runs never read a slot directly. A failed build (another stream's
 # crate mid-edit) is tried again after 2 minutes, up to [tries] times (default 3).
@@ -21,7 +21,7 @@ fi
 n=1
 while [ "$n" -le "$TRIES" ]; do
   log="$LOGS/shell-build-$(date +%H%M%S).log"
-  HEAVY_SLOT=${HEAVY_SLOT:-1} "$OBC/tools/heavy.sh" cargo build --offline -p codebot-tauri-shell > "$log" 2>&1
+  "$OBC/tools/heavy.sh" cargo build --offline -p codebot-tauri-shell > "$log" 2>&1
   rc=$?
   if [ "$rc" = 0 ]; then
     lane=$(sed -n 's/.*heavy.sh: lane \([0-9]\) .*/\1/p' "$log" | head -1)
