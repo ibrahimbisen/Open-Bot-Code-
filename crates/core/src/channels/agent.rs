@@ -41,6 +41,10 @@ pub const GROUP: Group = Group {
         "agent:save-profile", // RT-WIRE3-B
         // channels (AGENT-TASKS)
         "agent:channels:read", // RT-WIRE3-B
+        "agent:channels:delete-message", // GAPS2 (channel_store parity)
+        "agent:channels:set-image", // GAPS2
+        "agent:channels:clear-context", // GAPS2
+        "agent:channels:delete-history", // GAPS2
         // analytics (RT-WIRE3-B)
         "agent:get-analytics", // RT-WIRE3-B
         "agent:get-usage", // BOOT
