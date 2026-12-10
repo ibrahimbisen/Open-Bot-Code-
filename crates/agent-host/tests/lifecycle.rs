@@ -1,14 +1,18 @@
 //! Rust-only checks of the agent delete (`AgentRemoval`), the context methods (`clearAgentContext`,
-//! `deleteAgentHistory`, `compactAgentContext`) and the message delete (`MessageDeletion`) on a real host with a real
+//! `deleteAgentHistory`, `compactAgentContext`), the message delete (`MessageDeletion`), the duplicate
+//! (`DuplicationGate`), `createAgentProfile`, `setMessageReaction` and `withdrawFeedback` on a real host with a real
 //! store and database (AGENT-STORE). The TypeScript behaviour they follow is in `src/backend/agent/agent-removal.ts`,
 //! `message-deletion.ts` and `src/backend/agent-service.ts`; no TypeScript recording covers them yet, because they
 //! need the whole `AgentService`.
-use codebot_agent_host::lifecycle::{context, removal};
+use codebot_agent_host::lifecycle::{context, create, duplicate, feedback, profile_save, reaction, removal};
 use codebot_agent_host::reads::message_deletion::{self, Access, DeleteInput, Failure, Refusal};
-use codebot_agent_host::texts::text;
+use codebot_agent_host::texts::{Param, text, text_with};
 use codebot_agent_host::{AgentHost, AgentHostConfig};
 use codebot_app_services::AppServices;
 use codebot_db::endpoints::MainDb;
+use codebot_runtime::tools::ToolError;
+use codebot_runtime::tools::net::BoxFuture;
+use codebot_runtime::tools::net::feedback::{Feedback, SendResult, SimilarIssue, WithdrawResult};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -275,4 +279,264 @@ async fn a_message_is_deleted_from_the_chat() {
     assert_eq!(deleted, Ok(()));
     assert!(messages(&world).await.is_empty());
     assert_eq!(Refusal::NotFound.error().message, text("error.backend.messageDeleteNotFound"));
+}
+
+// ---------- the messaging part of the delete (MSG-DB's port) ----------
+
+#[derive(Default)]
+struct FakeMessaging {
+    calls: Mutex<Vec<String>>,
+}
+
+impl removal::AgentMessaging for FakeMessaging {
+    fn thread_ids_for_agent(&self, agent_id: &str) -> Vec<String> {
+        self.calls.lock().unwrap().push(format!("threads {agent_id}"));
+        vec!["messaging-thread-1".into()]
+    }
+
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, String> {
+        self.calls.lock().unwrap().push(format!("delete {agent_id}"));
+        Ok(vec!["connection-1".into()])
+    }
+
+    fn restore_orchestrator(&self, agent_id: &str, connections: &[String]) -> Result<(), String> {
+        self.calls.lock().unwrap().push(format!("restore {agent_id} {}", connections.join(",")));
+        Ok(())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_messaging_part_of_the_delete_runs_through_the_port() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let messaging = Arc::new(FakeMessaging::default());
+    world.host.lifecycle().set_messaging(messaging.clone());
+    world.host.run(|host| async move { removal::delete_agent(&host, AGENT).await }).await.unwrap().unwrap();
+    assert_eq!(*messaging.calls.lock().unwrap(), vec![format!("threads {AGENT}"), format!("delete {AGENT}")]);
+}
+
+// `tapError`: a later stage fails (here the API key folder cannot go), the agent stays, and it gets its orchestrator
+// roles back.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_delete_gives_the_orchestrator_roles_back() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let messaging = Arc::new(FakeMessaging::default());
+    world.host.lifecycle().set_messaging(messaging.clone());
+    let keys = folder.path().join("userData").join("agent-api-keys");
+    std::fs::create_dir_all(keys.join(AGENT)).unwrap();
+    std::fs::write(keys.join(AGENT).join("OPENAI_API_KEY"), "sk-test").unwrap();
+    std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let result = world.host.run(|host| async move { removal::delete_agent(&host, AGENT).await }).await.unwrap();
+    std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(result.unwrap_err().message, text("error.agent.deleteIncomplete"));
+    assert!(world.host.store().unwrap().has(AGENT));
+    let calls = messaging.calls.lock().unwrap().clone();
+    assert_eq!(calls.last(), Some(&format!("restore {AGENT} connection-1")));
+}
+
+// ---------- agent:set-message-reaction ----------
+
+fn reaction(message_id: &str, emoji: Option<&str>) -> reaction::ReactionInput {
+    reaction::ReactionInput { agent_id: AGENT.into(), message_id: message_id.into(), emoji: emoji.map(str::to_string) }
+}
+
+async fn react(world: &World, input: reaction::ReactionInput) -> Result<(), String> {
+    world
+        .host
+        .run(move |host| async move { reaction::set_message_reaction(&host, &input, None).await })
+        .await
+        .unwrap()
+        .map_err(|error| error.message)
+}
+
+fn reaction_on(world: &World, message_id: &str) -> Option<String> {
+    world.host.mailbox().with(|mailbox| mailbox.reaction_for(AGENT, message_id, None))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reaction_on_a_message_is_saved_and_taken_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    seed(&world).await;
+    assert_eq!(react(&world, reaction("seeded-1", Some("👍"))).await, Ok(()));
+    assert_eq!(reaction_on(&world, "seeded-1").as_deref(), Some("👍"));
+    assert_eq!(react(&world, reaction("seeded-1", None)).await, Ok(()));
+    assert_eq!(reaction_on(&world, "seeded-1"), None);
+    assert_eq!(react(&world, reaction("nope", Some("👍"))).await, Err(text("error.agent.messageUnavailable")));
+    let unknown = reaction::ReactionInput { agent_id: "agent-nobody".into(), ..reaction("seeded-1", Some("👍")) };
+    assert!(react(&world, unknown).await.is_err());
+}
+
+// ---------- agent:duplicate ----------
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_duplicate_is_placed_after_its_source_and_committed() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let result = world.host.run(|host| async move { duplicate::duplicate_into_layout(&host, AGENT).await }).await.unwrap().unwrap();
+    let copy_id = result["agent"]["id"].as_str().unwrap().to_string();
+    assert_ne!(copy_id, AGENT);
+    let store = world.host.store().unwrap();
+    assert!(store.has(AGENT) && store.has(&copy_id));
+    assert!(world.host.lifecycle().pending_agents().is_empty());
+    assert!(world.host.lifecycle().may_drain(AGENT) && world.host.lifecycle().may_drain(&copy_id));
+    let layout = result["layout"].to_string();
+    let (source_at, copy_at) = (layout.find(AGENT).unwrap(), layout.find(&copy_id).unwrap());
+    assert!(source_at < copy_at, "the copy comes after its source: {layout}");
+    let listed = agents_changed(&world).last().cloned().unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|agent| agent["id"] == copy_id.as_str()));
+    // A second duplication does not wait for the first: its commit gave the lock back.
+    let again = world.host.run(|host| async move { duplicate::duplicate_into_layout(&host, AGENT).await }).await.unwrap();
+    assert!(again.is_ok());
+    assert_eq!(world.host.store().unwrap().list().len(), 3);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unknown_agent_is_not_duplicated() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let result = world.host.run(|host| async move { duplicate::duplicate_into_layout(&host, "agent-nobody").await }).await.unwrap();
+    assert!(result.is_err());
+    assert_eq!(world.host.store().unwrap().list().len(), 1);
+    assert!(world.host.lifecycle().may_drain(AGENT));
+}
+
+// ---------- createAgentProfile ----------
+
+async fn create_profile(world: &World, input: Value) -> Result<Value, String> {
+    world
+        .host
+        .run(move |host| async move { create::create_agent_profile(&host, input.as_object().unwrap()).await })
+        .await
+        .unwrap()
+        .map(Value::Object)
+        .map_err(|error| error.message)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_profile_agent_is_made_with_its_title() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    let input = json!({ "name": "Scout", "title": "Researcher", "description": "Finds things.", "avatarSeed": "seed-1", "avatarHue": null });
+    let agent = create_profile(&world, input).await.unwrap();
+    let id = agent["id"].as_str().unwrap();
+    assert_eq!((agent["name"].as_str(), agent["title"].as_str()), (Some("Scout"), Some("Researcher")));
+    assert!(world.host.store().unwrap().has(id));
+    let listed = agents_changed(&world).last().cloned().unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|agent| agent["id"] == id));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_profile_agent_without_a_hue_is_refused_by_the_store() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    let input = json!({ "name": "Scout", "description": "", "avatarSeed": "seed-1" });
+    assert_eq!(create_profile(&world, input).await, Err("Invalid avatar hue.".to_string()));
+    assert!(world.host.store().unwrap().list().is_empty());
+}
+
+// ---------- agent:withdraw-feedback ----------
+
+#[derive(Default)]
+struct FakeFeedback {
+    withdrawn: Mutex<Vec<i64>>,
+}
+
+impl feedback::AgentFeedback for FakeFeedback {
+    fn signed_in(&self) -> bool {
+        true
+    }
+
+    fn similar<'a>(&'a self, _title: &'a str) -> BoxFuture<'a, Vec<SimilarIssue>> {
+        Box::pin(async { Vec::new() })
+    }
+
+    fn send<'a>(&'a self, _feedback: &'a Feedback) -> BoxFuture<'a, Result<SendResult, ToolError>> {
+        Box::pin(async { Err(ToolError::failed("Not in this test.")) })
+    }
+
+    fn withdraw(&self, number: i64) -> BoxFuture<'_, Result<WithdrawResult, ToolError>> {
+        self.withdrawn.lock().unwrap().push(number);
+        Box::pin(async { Ok(WithdrawResult::Withdrawn) })
+    }
+}
+
+async fn withdraw(world: &World, message_id: &str) -> Value {
+    let input = feedback::WithdrawInput { agent_id: AGENT.into(), message_id: message_id.into() };
+    world.host.run(move |host| async move { feedback::withdraw_card(&host, &input).await }).await.unwrap().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sent_report_is_withdrawn_and_its_card_changes() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let card = json!({
+        "id": "card-1",
+        "author": "system",
+        "source": "system",
+        "text": text_with("status.agent.feedbackSent", &[("title", Param::Text("Crash on start"))]),
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "status": "completed",
+        "itemType": "feedback-sent:42",
+    });
+    world
+        .host
+        .run(move |host| async move { codebot_agent_host::conversation::append_system_message(&host, AGENT, card, "test.seed") })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(withdraw(&world, "nope").await, json!({ "status": "notFound" }));
+    assert_eq!(withdraw(&world, "card-1").await, json!({ "status": "signedOut" }));
+    let client = Arc::new(FakeFeedback::default());
+    world.host.lifecycle().set_feedback(client.clone());
+    assert_eq!(withdraw(&world, "card-1").await, json!({ "status": "withdrawn" }));
+    let card = messages(&world).await.into_iter().find(|message| message["id"] == "card-1").unwrap();
+    assert_eq!(card["itemType"], "feedback-withdrawn:42");
+    assert_eq!(card["text"], text_with("status.agent.feedbackWithdrawn", &[("title", Param::Text("Crash on start"))]));
+    assert_eq!(withdraw(&world, "card-1").await, json!({ "status": "withdrawn" }));
+    assert_eq!(*client.withdrawn.lock().unwrap(), vec![42]);
+}
+
+// ---------- agent:save-profile ----------
+
+const OPERATION: &str = "4b0f6f2e-8f4e-4c55-9a43-2f1d6a1c0b7e";
+
+async fn save_profile(world: &World, value: Value) -> Result<Value, String> {
+    let input = profile_save::parse(&value).unwrap();
+    world
+        .host
+        .run(move |host| async move { profile_save::save_profile(&host, &input, None).await })
+        .await
+        .unwrap()
+        .map_err(|error| error.message)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reviewed_profile_is_saved_once_per_operation() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let draft = json!({ "name": "Scout", "title": "Researcher", "description": "Finds things.", "avatarSeed": "seed-2", "avatarHue": null, "sectionId": null });
+    let saved = save_profile(&world, json!({ "operationId": OPERATION, "agentId": AGENT, "draft": draft })).await.unwrap();
+    assert_eq!((saved["agent"]["name"].as_str(), saved["agent"]["title"].as_str()), (Some("Scout"), Some("Researcher")));
+    assert!(saved["layout"].is_object());
+    assert!(world.host.lifecycle().profile_may_drain(AGENT));
+    let listed = agents_changed(&world).last().cloned().unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|agent| agent["name"] == "Scout"));
+    // The same operation again gives the saved agent; for another agent it is refused.
+    let again = save_profile(&world, json!({ "operationId": OPERATION, "agentId": AGENT, "draft": draft })).await.unwrap();
+    assert_eq!(again["agent"]["id"], AGENT);
+    let other = save_profile(&world, json!({ "operationId": OPERATION, "agentId": "agent-other", "draft": draft })).await;
+    assert_eq!(other, Err(text("error.agent.saveOtherAgent")));
+    let gone = json!({ "operationId": "0e5b7d3c-1a2b-4c3d-8e4f-5a6b7c8d9e0f", "agentId": "agent-other", "draft": draft });
+    assert_eq!(save_profile(&world, gone).await, Err(text("error.agent.gone")));
 }

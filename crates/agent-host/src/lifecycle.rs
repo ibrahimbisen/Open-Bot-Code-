@@ -1,12 +1,18 @@
 //! `agent:list`, `agent:create`, `agent:duplicate`, `agent:update`, `agent:set-avatar`, `agent:delete`,
-//! `agent:list-installed-skills`, and the agent store's answers to the engines' port calls (`store.*`,
-//! `hooks.listAgents`).
+//! `agent:list-installed-skills`, `agent:set-message-reaction`, the context channels, and the agent store's answers to
+//! the engines' port calls (`store.*`, `hooks.listAgents`).
 //!
 //! Owner: AGENT-STORE. Each channel is added to [`METHODS`] when its handler is registered here (the Tauri shell passes
-//! only these names to the core). The state of the lifecycle parts of `AgentService` (the `DuplicationGate` sets and
-//! the `AgentRemoval` set) is [`Lifecycle`], on the host.
+//! only these names to the core). The state of the lifecycle parts of `AgentService` (the `DuplicationGate` sets, the
+//! commit lock and the `AgentRemoval` set) is [`Lifecycle`], on the host. `agent:create` waits for the `welcome` mark
+//! of RT-WIRE3's delivery input ([`create`]).
 pub mod context;
+pub mod create;
+pub mod duplicate;
+pub mod feedback;
 pub mod inputs;
+pub mod profile_save;
+pub mod reaction;
 pub mod removal;
 pub mod service;
 
@@ -28,9 +34,25 @@ const CLEAR_CONTEXT: &str = "agent:clear-context";
 const DELETE_HISTORY: &str = "agent:delete-history";
 const COMPACT_CONTEXT: &str = "agent:compact-context";
 const LIST_INSTALLED_SKILLS: &str = "agent:list-installed-skills";
+const SET_MESSAGE_REACTION: &str = "agent:set-message-reaction";
+const DUPLICATE: &str = "agent:duplicate";
+const WITHDRAW_FEEDBACK: &str = "agent:withdraw-feedback";
+const SAVE_PROFILE: &str = "agent:save-profile";
 
-pub const METHODS: &[&str] =
-    &[LIST, UPDATE, SET_AVATAR, DELETE, CLEAR_CONTEXT, DELETE_HISTORY, COMPACT_CONTEXT, LIST_INSTALLED_SKILLS];
+pub const METHODS: &[&str] = &[
+    LIST,
+    DUPLICATE,
+    UPDATE,
+    SET_AVATAR,
+    DELETE,
+    CLEAR_CONTEXT,
+    DELETE_HISTORY,
+    COMPACT_CONTEXT,
+    LIST_INSTALLED_SKILLS,
+    SET_MESSAGE_REACTION,
+    WITHDRAW_FEEDBACK,
+    SAVE_PROFILE,
+];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -51,9 +73,50 @@ pub struct Lifecycle {
     admin: crate::admin::Admin,
     /// The reader identity ([`crate::identity`]).
     identity: crate::identity::Identity,
+    /// The messaging part of the agent delete (MSG-DB), once the core sets it.
+    messaging: std::sync::OnceLock<Arc<dyn removal::AgentMessaging>>,
+    /// The account service client of the feedback reports, once it is set ([`feedback`]).
+    feedback: std::sync::OnceLock<Arc<dyn feedback::AgentFeedback>>,
+    /// `DuplicationGate.#pendingOperations`: the operation id and the source of each pending copy.
+    pending_operations: Mutex<std::collections::HashMap<String, (String, String)>>,
+    /// `DuplicationGate.#pendingReleases`: the commit lock that a pending copy holds until its commit or its delete.
+    pending_releases: Mutex<std::collections::HashMap<String, tokio::sync::OwnedMutexGuard<()>>>,
+    /// `DuplicationGate.#commitQueue`: one duplication at a time from its start to its commit, in order.
+    commit_lock: Arc<tokio::sync::Mutex<()>>,
+    /// `ProfileSave.#pendingAgents`: new agents whose profile save runs.
+    profile_pending: Mutex<HashSet<String>>,
+    /// `ProfileSave.#queue`: one profile save at a time.
+    profile_queue: tokio::sync::Mutex<()>,
 }
 
 impl Lifecycle {
+    /// Sets the messaging part of the agent delete (MSG-DB, `crates/core/src/channels/messaging.rs`). The first set
+    /// wins; without one the delete skips the messaging step.
+    pub fn set_messaging(&self, messaging: Arc<dyn removal::AgentMessaging>) {
+        let _ = self.messaging.set(messaging);
+    }
+
+    /// `ProfileSave.mayDrain(agentId)`: not a new agent whose profile save runs.
+    pub fn profile_may_drain(&self, agent_id: &str) -> bool {
+        !lock(&self.profile_pending).contains(agent_id)
+    }
+
+    /// The messaging part of the agent delete, when it is set.
+    pub fn messaging(&self) -> Option<Arc<dyn removal::AgentMessaging>> {
+        self.messaging.get().cloned()
+    }
+
+    /// Sets the account service client that removes feedback reports (`FeedbackWithdrawal`'s `feedback`). The first
+    /// set wins; without one a removal answers `signedOut`.
+    pub fn set_feedback(&self, client: Arc<dyn feedback::AgentFeedback>) {
+        let _ = self.feedback.set(client);
+    }
+
+    /// The account service client of the feedback reports, when it is set.
+    pub fn feedback(&self) -> Option<Arc<dyn feedback::AgentFeedback>> {
+        self.feedback.get().cloned()
+    }
+
     /// `DuplicationGate.visibleAgents(agents)`: the agents that are not pending copies.
     pub fn visible_agents(&self, agents: Vec<Agent>) -> Vec<Agent> {
         let pending = lock(&self.pending);
@@ -99,12 +162,15 @@ impl Lifecycle {
 
     /// The release step of `AgentRemoval.#deleteAgent`: the agent leaves `#deleting`.
     pub fn end_delete(&self, agent_id: &str) {
+        // `releaseForDelete(agentId).release()`: a deleted pending copy gives the commit lock back.
+        drop(lock(&self.pending_releases).remove(agent_id));
         lock(&self.deleting).remove(agent_id);
     }
 
     /// `DuplicationGate.forget(agentId)`.
     pub fn forget_pending(&self, agent_id: &str) {
         lock(&self.pending).retain(|id| id != agent_id);
+        lock(&self.pending_operations).remove(agent_id);
     }
 
     /// The exit step of `AgentRemoval.delete`: a delete that failed on a folder in use keeps the agent in
@@ -244,6 +310,32 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     });
     channel(registry, host, COMPACT_CONTEXT, crate::request::agent_id, |host, agent_id| {
         Box::pin(async move { context::compact_agent_context(&host, &agent_id).await.map(|()| Value::Null) })
+    });
+    // `duplicateAgentIntoLayout(service, sidebarLayout, agentId, undefined, copyAgentAccess)`.
+    channel(registry, host, DUPLICATE, crate::request::agent_id, |host, agent_id| {
+        Box::pin(async move { duplicate::duplicate_into_layout(&host, &agent_id).await })
+    });
+    // `service.saveProfile(input, sidebarLayout, host.conversationSender())`: a new agent gets its first message, so
+    // it waits for a running start first, as `agent:send-message`.
+    channel(registry, host, SAVE_PROFILE, profile_save::parse, |host, input| {
+        Box::pin(async move {
+            crate::startup::ready(&host).await;
+            let sender = crate::identity::conversation_sender(&host).await?;
+            profile_save::save_profile(&host, &input, sender).await
+        })
+    });
+    // `service.withdrawFeedback(input)`.
+    channel(registry, host, WITHDRAW_FEEDBACK, feedback::parse, |host, input| {
+        Box::pin(async move { feedback::withdraw_card(&host, &input).await })
+    });
+    // `service.setMessageReaction(parsed, host.conversationSender())`. Like `agent:send-message`, it waits for a
+    // running start first (the reaction may send a message).
+    channel(registry, host, SET_MESSAGE_REACTION, reaction::parse, |host, input| {
+        Box::pin(async move {
+            crate::startup::ready(&host).await;
+            let sender = crate::identity::conversation_sender(&host).await?;
+            reaction::set_message_reaction(&host, &input, sender).await.map(|()| Value::Null)
+        })
     });
 }
 

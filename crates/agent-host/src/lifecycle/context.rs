@@ -34,7 +34,7 @@ fn thread_of(agent: &Agent) -> Option<String> {
 }
 
 /// `conversation.requireKnownAgent(agentId)`: the agent of `listAgents()`, else `error.agent.unknown`.
-fn require_known_agent(host: &AgentHost, agent_id: &str) -> AgentResult<Agent> {
+pub(super) fn require_known_agent(host: &AgentHost, agent_id: &str) -> AgentResult<Agent> {
     super::list_agents(host)?
         .into_iter()
         .find(|agent| crate::store::agent::id(agent) == agent_id)

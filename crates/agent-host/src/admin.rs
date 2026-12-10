@@ -119,6 +119,35 @@ pub fn place_duplicate_after(
     Ok(layout)
 }
 
+/// `sidebarLayout.withProfileAssignment(sectionId, ...)`, first step: the section check; gives the layout of before.
+/// The steps do not hold the layout between them (TS queues the other layout writes meanwhile; the profile saves wait
+/// for each other in [`crate::lifecycle::profile_save`]).
+pub fn begin_profile_assignment(host: &AgentHost, section_id: Option<&str>) -> AgentResult<sidebar_layout::Layout> {
+    with_layout(host, |store| store.begin_profile_assignment(section_id))
+}
+
+/// The `assign(agentId)` step of `withProfileAssignment`.
+pub fn assign_profile(host: &AgentHost, agent_id: &str, section_id: Option<&str>) -> AgentResult<Value> {
+    let (layout, changed) = with_layout(host, |store| store.assign_profile(agent_id, section_id))?;
+    if changed {
+        layout_changed(host, &layout);
+    }
+    Ok(layout)
+}
+
+/// The rollback of `withProfileAssignment` after its operation failed.
+pub fn undo_profile_assignment(host: &AgentHost, previous: sidebar_layout::Layout) -> AgentResult<()> {
+    if let Some(layout) = with_layout(host, |store| store.undo_profile_assignment(previous))? {
+        layout_changed(host, &layout);
+    }
+    Ok(())
+}
+
+/// `sidebarLayout.getSnapshot()`.
+pub fn sidebar_layout_snapshot(host: &AgentHost) -> AgentResult<Value> {
+    with_layout(host, |store| Ok(store.snapshot()))
+}
+
 /// The pins listener: `forwardAgentEvent("local", { type: "sidebar-pins-changed", ...snapshot("owner") })` when the
 /// owner's pins changed.
 fn pins_changed(host: &AgentHost, key: &str) -> AgentResult<()> {

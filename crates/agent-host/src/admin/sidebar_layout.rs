@@ -668,6 +668,35 @@ impl SidebarLayoutStore {
         result
     }
 
+    /// The steps of [`Self::with_profile_assignment`] for an operation that waits between them (the profile save of a
+    /// new agent sends its first message): the section check, which gives the layout of before.
+    pub fn begin_profile_assignment(&self, section_id: Option<&str>) -> AgentResult<Layout> {
+        if let Some(section_id) = section_id {
+            require_custom_section(&self.layout, section_id)?;
+        }
+        Ok(self.layout.clone())
+    }
+
+    /// The `assign(agentId)` step: the agent goes into the section. Gives the layout and whether it changed.
+    pub fn assign_profile(&mut self, agent_id: &str, section_id: Option<&str>) -> AgentResult<(Value, bool)> {
+        let action = Action::Assign { agent_id: agent_id.to_string(), section_id: section_id.map(str::to_string) };
+        let Some(next) = apply(&self.layout, &action, &[agent_id.to_string()], &mut self.new_id)? else {
+            return Ok((self.snapshot(), false));
+        };
+        self.commit(next)?;
+        Ok((self.snapshot(), true))
+    }
+
+    /// The rollback after a failed operation: the layout of before with the next revision, when the layout changed.
+    pub fn undo_profile_assignment(&mut self, previous: Layout) -> AgentResult<Option<Value>> {
+        if self.layout.revision == previous.revision {
+            return Ok(None);
+        }
+        let revision = self.layout.revision + 1.0;
+        self.commit(Layout { revision, ..previous })?;
+        Ok(Some(self.snapshot()))
+    }
+
     /// `removeAgent(agentId)`: the agent leaves its section and the order (no write when it has neither).
     pub fn remove_agent(&mut self, agent_id: &str) -> AgentResult<(Value, bool)> {
         if !self.layout.agent_assignments.contains_key(agent_id) && !self.layout.agent_order.iter().any(|id| id == agent_id) {

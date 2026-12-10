@@ -2,10 +2,12 @@
 //! its data, the checks before it (`ensureDeletable`, `#assertIdle`), and `deleteData`, which the create and duplicate
 //! rollbacks use too.
 //!
-//! Owner: AGENT-STORE. The steps of other parts call their owners' functions (the provider process hooks call
-//! AGENT-PROV's runtime). The saved API keys and the agent's Electron browser partition are removed here (RP-020). A part that the host does not have yet is a seam: it skips
-//! the step and logs at debug level (channels, messaging lanes, routines, approval automation, memory review, step
-//! details, library folders). Data that Electron wrote for such a part stays on disk until its owner fills the seam.
+//! Owner: AGENT-STORE. The steps of other parts call their owners' functions: the provider process hooks call
+//! AGENT-PROV's runtime, the messaging step calls the [`AgentMessaging`] port that MSG-DB sets. The saved API keys and
+//! the agent's Electron browser partition are removed here (RP-020). A part that the host does not have yet is a seam:
+//! it skips the step and logs at debug level (channel contexts, routines, approval automation, memory review, step
+//! details, library folders, and messaging while no port is set). Data that Electron wrote for such a part stays on
+//! disk until its owner fills the seam.
 use crate::engine_routes::thread_calls;
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
@@ -20,6 +22,42 @@ const WORK_SETTLE_WAIT: Duration = Duration::from_secs(30);
 /// A step of another part that the host does not have yet.
 fn seam(name: &str) {
     tracing::debug!(seam = name, "This step of the agent removal has no Rust part yet. CodeBot skips it.");
+}
+
+/// The messaging part of the agent delete (`MessagingThreads.deleteForAgent`, `messaging.store.restoreOrchestrator`).
+/// MSG-DB sets it with `host.lifecycle().set_messaging(..)`, so that the host does not depend on the messaging app.
+pub trait AgentMessaging: Send + Sync {
+    /// The ids of the agent's messaging threads; each is forgotten as an execution thread before the delete.
+    fn thread_ids_for_agent(&self, agent_id: &str) -> Vec<String>;
+    /// Deletes the agent's messaging data and returns the connections it orchestrated. An error stops the removal.
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, String>;
+    /// Gives the orchestrator role of these connections back to the agent, after a removal that failed.
+    fn restore_orchestrator(&self, agent_id: &str, connections: &[String]) -> Result<(), String>;
+}
+
+/// Stage "messaging", `messaging.deleteForAgent(agentId)`: each messaging thread of the agent is forgotten
+/// (`hooks.forgetThread`, [`forget_execution_thread`]), then the messaging data goes. Without a port, a skipped step.
+async fn delete_messaging(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Vec<String>> {
+    let Some(messaging) = host.lifecycle().messaging() else {
+        seam("messaging.deleteForAgent");
+        return Ok(Vec::new());
+    };
+    for thread_id in messaging.thread_ids_for_agent(agent_id) {
+        forget_execution_thread(host, &thread_id).await?;
+    }
+    messaging.delete_for_agent(agent_id).map_err(AgentError::new)
+}
+
+/// The `tapError` of the removal: the agent keeps its orchestrator roles when it is still in the store.
+fn restore_orchestrator(host: &Arc<AgentHost>, agent_id: &str, connections: &[String]) {
+    let Some(messaging) = host.lifecycle().messaging() else { return };
+    let still_there = host.store().is_ok_and(|store| store.has(agent_id));
+    if !still_there {
+        return;
+    }
+    if let Err(error) = messaging.restore_orchestrator(agent_id, connections) {
+        tracing::warn!(error = %error, "Could not restore a deleted agent's orchestrator role.");
+    }
 }
 
 /// The cause kinds of `AgentRemovalFailed` that the delete keeps (`AgentFolderInUse`, `AgentFolderLocked`).
@@ -225,14 +263,14 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
         .collect();
     thread_calls::release_agent_sessions(host, &agent_id, &Value::Array(recorded)).await?;
     let mut stage = "provider-files";
+    let mut orchestrator_of: Vec<String> = Vec::new();
     let mut process_kept_for_work = false;
     let removed: Result<(), AgentError> = async {
         for session in &sessions {
             delete_session_files(host, session).await?;
         }
-        // Stage "messaging", `messaging.deleteForAgent(agentId)`: no messaging lane until that part lands (no
-        // orchestrator role to give back after a failure).
-        seam("messaging.deleteForAgent");
+        stage = "messaging";
+        orchestrator_of = delete_messaging(host, &agent_id).await?;
         stage = "tasks";
         delete_tasks(host, &agent_id).await?;
         stage = "mailbox";
@@ -263,6 +301,7 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
     }
     .await;
     if let Err(error) = removed {
+        restore_orchestrator(host, &agent_id, &orchestrator_of);
         tracing::warn!(stage, code = error_code(&error).unwrap_or_default(), "Agent deletion failed.");
         if stage == "agent-files-and-record" && error_code(&error) == Some("EBUSY") {
             if process_kept_for_work {
