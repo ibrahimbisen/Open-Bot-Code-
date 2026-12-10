@@ -62,6 +62,25 @@ async fn a_deleted_agent_leaves_the_store_and_its_folder() {
     assert_eq!(agents_changed(&world).last(), Some(&json!([])));
 }
 
+// RP-020: `AgentApiKeys.removeAgent` removes `agent-api-keys/<id>` and `agent-api-keys/.vault/<id>`, nothing else.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_agent_takes_its_saved_api_keys_with_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let keys = folder.path().join("userData").join("agent-api-keys");
+    let other = "agent-22222222-2222-4222-8222-222222222222";
+    for path in [keys.join(AGENT), keys.join(".vault").join(AGENT), keys.join(other)] {
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("OPENAI_API_KEY"), "sk-test").unwrap();
+    }
+    world.host.run(|host| async move { removal::delete_agent(&host, AGENT).await }).await.unwrap().unwrap();
+    assert!(!keys.join(AGENT).exists());
+    assert!(!keys.join(".vault").join(AGENT).exists());
+    assert!(keys.join(other).join("OPENAI_API_KEY").is_file());
+    assert!(keys.join(".vault").is_dir());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_delete_channel_removes_the_sidebar_place_too() {
     let folder = tempfile::tempdir().unwrap();

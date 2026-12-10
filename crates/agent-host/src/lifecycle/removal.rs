@@ -238,10 +238,10 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
         stage = "mailbox";
         // `channels.store.allContextThreads()`: no channel context until the channels part lands.
         host.mailbox().delete_agent_data(&agent_id, &[], crate::mailbox::Io::Spawn).await?;
-        // Stages "channel-contexts" (`hooks.clearChannelContexts`) and "api-keys" (`apiKeys.removeAgent`): no
-        // channel context and no agent API key until those parts land.
+        // Stage "channel-contexts" (`hooks.clearChannelContexts`): no channel context until the channels part lands.
         seam("channels.clearAgentContexts");
-        seam("apiKeys.removeAgent");
+        stage = "api-keys";
+        remove_api_keys(host, &agent_id).await?;
         // `hooks.stopAgentProcess(agentId)`: the provider runtime has no per-agent process yet (AGENT-PROV), and only
         // Windows keeps a shared process for work.
         seam("providers.stopAgentProcess");
@@ -294,6 +294,38 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
         }
     }
     host.compaction().forget_agent(&agent_id);
+    Ok(())
+}
+
+/// `AGENT_ID_PATTERN` of `agent-api-keys.ts`.
+fn api_key_agent_id(agent_id: &str) -> bool {
+    static PATTERN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$").expect("the agent id pattern")
+    });
+    PATTERN.is_match(agent_id)
+}
+
+/// `AgentApiKeys.removeAgent(agentId)`: `rm(path, { recursive: true, force: true })` of the agent's key folder
+/// `<userData>/agent-api-keys/<id>` and its vault key folder `agent-api-keys/.vault/<id>`. An id that
+/// `#agentFolder` refuses fails (`AgentApiKeyFailed`), before anything is removed.
+async fn remove_api_keys(host: &AgentHost, agent_id: &str) -> AgentResult<()> {
+    if !api_key_agent_id(agent_id) {
+        return Err(AgentError::text("error.backend.apiKeySaveFailed"));
+    }
+    let root = host.user_data().join("agent-api-keys");
+    for path in [root.join(agent_id), root.join(".vault").join(agent_id)] {
+        let removed = match tokio::fs::symlink_metadata(&path).await {
+            Ok(meta) if meta.is_dir() => tokio::fs::remove_dir_all(&path).await,
+            Ok(_) => tokio::fs::remove_file(&path).await,
+            Err(error) => Err(error),
+        };
+        match removed {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(crate::files::io_failure(error));
+            }
+            _ => {}
+        }
+    }
     Ok(())
 }
 
