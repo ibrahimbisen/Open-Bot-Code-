@@ -20,11 +20,12 @@
 //!
 //! With `relay: true` the loop also runs the relay connections of Slack, Discord and Telegram, on the Rust relay
 //! ingress ([`crate::relay::RelayIngress`]; its account is the app's, over the bridge). The app's view of it:
-//! `.ingress` (`{version, snapshot}`), `.ingressAcquire {platform}` (`{holdId}`), `.ingressRelease {holdId}`,
-//! `.ingressReconnect`, `.ingressTelegram {botId, method, params}`, `.ingressTelegramDownload {fileToken,
-//! destination, maxBytes}`, `.ingressTelegramUpload {uploadToken, path}` (the message id) and `.ingressDiscord
-//! {request, file?: {bytesBase64, mimeType}}`; and the `messaging:service` events `{type: "ingress", change, version,
-//! snapshot}` (`change`: `state`, `ready` or `discordRoutes`; a lower `version` is older).
+//! `.ingress` (`{version, snapshot}`), `.ingressAcquire {platform}` (`{holdId, version, snapshot}`: the state after
+//! the hold), `.ingressRelease {holdId}`, `.ingressReconnect`, `.ingressTelegram {botId, method, params}`,
+//! `.ingressTelegramDownload {fileToken, destination, maxBytes}`, `.ingressTelegramUpload {uploadToken, path}` (the
+//! message id) and `.ingressDiscord {request, file?: {bytesBase64, mimeType}}`; and the `messaging:service` events
+//! `{type: "ingress", change, version, snapshot}` (`change`: `state`, `ready` or `discordRoutes`; a lower `version` is
+//! older). When the relay ingress comes online, the loop's queued deliveries wait their full time again.
 //!
 //! The core registers every name of [`METHODS`] and calls [`MessagingHost::call`]; it forwards the events of the
 //! channel it gave to [`MessagingHost::new`] to the client that called last (like `os:launcher`).
@@ -49,8 +50,9 @@ use crate::telegram::TelegramDriver;
 use crate::telegram::gateway::TelegramCallResult;
 use crate::types::{
     AdapterError, AnswerFile, ConnectionIdentity, ConnectionState, DriverOptions, HistoryFilter,
-    InboundAction, InboundFile, InboundMessage, IngressState, MessageBody, MessageTarget, MessagingAdapter,
-    MessagingDriver, MessagingTransport, Platform, RecentMessages, StatusReaction, TransportSink,
+    InboundAction, InboundFile, InboundMessage, IngressState, MessageBody, MessageTarget,
+    MessagingAdapter, MessagingDriver, MessagingTransport, Platform, RecentMessages,
+    StatusReaction, TransportSink,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -1068,7 +1070,10 @@ async fn ingress_call(
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .insert(id, hold);
-            Ok(json!({ "holdId": id }))
+            // The state after the hold: a new platform has closed the socket to open it again with its ticket.
+            let mut answer = relay.current();
+            answer["holdId"] = json!(id);
+            Ok(answer)
         }
         "messaging:service.ingressRelease" => {
             let id: u64 = arg(params, "holdId")?;

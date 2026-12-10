@@ -226,8 +226,9 @@ impl Setup {
         .expect("the loop opens")
     }
 
-    /// The app holds the ingress for `platform`; a new socket comes with its route ticket and gets ready.
-    async fn hold(&mut self, platform: &str, capabilities: &[&str]) -> (u64, Peer, Value) {
+    /// The app holds the ingress for `platform` (the answer: `{holdId, version, snapshot}`); a new socket comes with its
+    /// route ticket and gets ready.
+    async fn hold(&mut self, platform: &str, capabilities: &[&str]) -> (Value, Peer, Value) {
         let before = self.app.events().len();
         let held = self
             .call(
@@ -243,7 +244,7 @@ impl Setup {
             self.app.shows_after(before, "online").await,
             "the ingress comes online"
         );
-        (held["holdId"].as_u64().unwrap(), peer, hello)
+        (held, peer, hello)
     }
 }
 
@@ -356,7 +357,7 @@ async fn the_loop_runs_its_telegram_connection_on_the_relay_ingress() {
     })
     .to_string();
     let body = encode_base64(update.as_bytes());
-    peer.send(json!({"type": "telegram-delivery", "version": 1, "botId": "12", "chatId": "-100", "bodyBase64": body, "linked": false}))
+    peer.send(json!({"type": "telegram-delivery", "version": 1, "botId": "12", "chatId": "-100", "bodyBase64": body}))
         .await;
     assert!(
         wait_for(|| !setup.app.calls("setCredentials").is_empty()).await,
@@ -436,7 +437,8 @@ async fn the_app_answers_the_relay_deliveries_and_calls_the_ingress() {
     assert_eq!(whatsapp.code, INVALID_PARAMS);
 
     let (slack, mut peer, hello) = setup.hold("slack", &[]).await;
-    assert_eq!(slack, 1);
+    assert_eq!(slack["holdId"], json!(1));
+    let slack = slack["holdId"].as_u64().unwrap();
     assert_eq!(hello["slackRoute"], json!("slack-ticket"));
     assert_eq!(
         setup.app.events().last().unwrap()["snapshot"]["slackRoutes"],
@@ -467,8 +469,15 @@ async fn the_app_answers_the_relay_deliveries_and_calls_the_ingress() {
     );
 
     // Telegram calls go over the socket once Telegram is held too (a new socket with its ticket).
+    let online = setup.app.events().last().unwrap()["version"]
+        .as_u64()
+        .unwrap();
     let (telegram, mut peer, hello) = setup.hold("telegram", &["telegram"]).await;
-    assert_eq!(telegram, 2);
+    assert_eq!(telegram["holdId"], json!(2));
+    // The answer has the state after the hold: the new platform closed the online socket.
+    assert_ne!(telegram["snapshot"]["state"], json!("online"));
+    assert!(telegram["version"].as_u64().unwrap() > online);
+    let telegram = telegram["holdId"].as_u64().unwrap();
     assert_eq!(hello["token"], json!("ticket-2"));
     assert_eq!(hello["slackRoute"], json!("slack-ticket"));
     assert_eq!(hello["telegramRoute"], json!("telegram-ticket"));
@@ -646,7 +655,7 @@ async fn a_new_open_replaces_the_relay_ingress_and_without_relay_there_is_none()
         json!(0)
     );
     let (hold, _peer, hello) = setup.hold("slack", &[]).await;
-    assert_eq!(hold, 1);
+    assert_eq!(hold["holdId"], json!(1));
     assert_eq!(hello["token"], json!("ticket-2"));
     assert_eq!(setup.app.events()[before]["version"], json!(1));
     assert_eq!(

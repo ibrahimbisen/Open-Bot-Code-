@@ -70,7 +70,8 @@ pub enum ServerMessage {
     },
     DiscordDelivery {
         guild_id: String,
-        delivery: DiscordDelivery,
+        /// Boxed: a Discord delivery is far larger than the other frames.
+        delivery: Box<DiscordDelivery>,
     },
     QueuedDelivery {
         id: String,
@@ -414,7 +415,10 @@ pub fn decode_server_message(value: &Value) -> Decoded<Option<ServerMessage>> {
             let guild_id = identifier(field("guildId"))?;
             let delivery =
                 decode_discord_delivery(field("delivery").ok_or(Invalid)?).map_err(|_| Invalid)?;
-            ServerMessage::DiscordDelivery { guild_id, delivery }
+            ServerMessage::DiscordDelivery {
+                guild_id,
+                delivery: Box::new(delivery),
+            }
         }
         "queued-delivery" => {
             let sealed = text(field("sealed"))?;
@@ -763,7 +767,7 @@ mod tests {
             ),
             Ok(Some(ServerMessage::DiscordDelivery {
                 guild_id: "g".into(),
-                delivery: DiscordDelivery::Removed
+                delivery: Box::new(DiscordDelivery::Removed)
             }))
         );
         assert_eq!(

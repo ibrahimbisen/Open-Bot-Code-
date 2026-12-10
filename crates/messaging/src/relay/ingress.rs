@@ -121,7 +121,9 @@ pub(super) struct Socket {
     out: mpsc::UnboundedSender<Outgoing>,
     /// `readyState === OPEN`: connected and not closing.
     open: AtomicBool,
-    pong: AtomicBool,
+    /// The pongs that came. A ping's check looks for one after it (the TypeScript flag, reset at each ping, can be
+    /// reset by the next ping before the check when the check is late).
+    pongs: AtomicU64,
     stop: CancellationToken,
 }
 
@@ -323,8 +325,27 @@ impl Inner {
     }
 
     fn spawn_open(self: &Arc<Self>) {
+        let Some(generation) = self.begin_open() else {
+            return;
+        };
         let me = Arc::clone(self);
-        self.spawn(async move { me.open().await });
+        self.spawn(async move { me.open(generation).await });
+    }
+
+    /// The part of `#open` before its first wait, done when the open is asked for (as the TypeScript does), not
+    /// when its task runs: a new generation, so an older open stops at its next check, and no pending retry. Taken
+    /// later, an open asked for first could finish before one asked for after a close took its generation, and leave
+    /// a socket that nothing closes.
+    fn begin_open(&self) -> Option<u64> {
+        let mut shared = self.lock();
+        if shared.disposing || shared.unheld() {
+            return None;
+        }
+        shared.generation += 1;
+        if let Some((_, retry)) = shared.retry.take() {
+            retry.abort();
+        }
+        Some(shared.generation)
     }
 
     fn set_state(&self, state: IngressState) {
@@ -403,7 +424,9 @@ impl Inner {
             if !me.take_retry(id) {
                 return;
             }
-            me.open().await;
+            if let Some(generation) = me.begin_open() {
+                me.open(generation).await;
+            }
         });
         shared.retry = Some((id, handle));
     }
@@ -498,20 +521,13 @@ impl Inner {
         protocol::proxy_url_from_rules(&self.account.resolve_proxy(&address).await)
     }
 
-    /// `#open`. Every step after a wait checks that no newer open or close came meanwhile.
-    async fn open(self: Arc<Self>) {
-        let generation = {
-            let mut shared = self.lock();
-            if shared.disposing || shared.unheld() {
-                return;
-            }
-            shared.generation += 1;
-            if let Some((_, retry)) = shared.retry.take() {
-                retry.abort();
-            }
-            shared.generation
-        };
+    /// `#open` after [`Self::begin_open`]. Every step after a wait checks that no newer open or close came
+    /// meanwhile.
+    async fn open(self: Arc<Self>, generation: u64) {
         let current = |me: &Self| me.lock().generation == generation;
+        if !current(&self) {
+            return;
+        }
         let host = self.account.host().await;
         if !current(&self) {
             return;
@@ -601,7 +617,7 @@ impl Inner {
         let socket = Arc::new(Socket {
             out,
             open: AtomicBool::new(false),
-            pong: AtomicBool::new(true),
+            pongs: AtomicU64::new(0),
             stop: CancellationToken::new(),
         });
         {
@@ -708,8 +724,17 @@ impl Inner {
                     }
                     message = incoming.next() => match message {
                         Some(Ok(Message::Text(text))) => self.receive(&socket, &host_id, text.as_str()),
-                        Some(Ok(Message::Pong(_))) => socket.pong.store(true, Ordering::Release),
-                        Some(Ok(Message::Close(_)) | Err(_)) | None => break,
+                        Some(Ok(Message::Pong(_))) => {
+                            socket.pongs.fetch_add(1, Ordering::AcqRel);
+                        }
+                        Some(Ok(Message::Close(_))) => {
+                            // As `ws`: the server's close frame is answered before the connection ends.
+                            if closing.is_none() {
+                                let _ = tokio::time::timeout(CLOSE_WAIT, sink.flush()).await;
+                            }
+                            break;
+                        }
+                        Some(Err(_)) | None => break,
                         Some(Ok(_)) => {}
                     },
                 }
@@ -906,7 +931,7 @@ impl Inner {
             ServerMessage::DiscordDelivery { guild_id, delivery } => {
                 let handler = self.handler()?;
                 Some(Box::pin(async move {
-                    handler(guild_id, IngressDelivery::Discord(delivery), queued).await;
+                    handler(guild_id, IngressDelivery::Discord(*delivery), queued).await;
                 }))
             }
             ServerMessage::TelegramCallResult { request_id, answer } => {
@@ -1027,12 +1052,12 @@ impl Inner {
                 if !me.lock().is_current(&socket) {
                     continue;
                 }
-                socket.pong.store(false, Ordering::Release);
+                let seen = socket.pongs.load(Ordering::Acquire);
                 let _ = socket.out.send(Outgoing::Ping);
                 let watched = Arc::clone(&socket);
                 me.spawn(async move {
                     tokio::time::sleep(pong_timeout).await;
-                    if !watched.pong.load(Ordering::Acquire) {
+                    if watched.pongs.load(Ordering::Acquire) == seen {
                         watched.terminate();
                     }
                 });

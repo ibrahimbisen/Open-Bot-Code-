@@ -10,9 +10,10 @@ use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout, timeout_at};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 
 pub const WAIT: Duration = Duration::from_secs(5);
 
@@ -128,8 +129,9 @@ pub struct Peer {
 impl Peer {
     /// The next text frame. Pings are answered while it reads.
     pub async fn frame(&mut self) -> Value {
+        let deadline = Instant::now() + WAIT;
         loop {
-            match timeout(WAIT, self.socket.next())
+            match timeout_at(deadline, self.socket.next())
                 .await
                 .expect("a frame in time")
             {
@@ -140,10 +142,11 @@ impl Peer {
         }
     }
 
-    /// No text frame comes within `wait`.
+    /// No text frame comes within `wait`, and the socket stays. Pings are answered meanwhile.
     pub async fn silent(&mut self, wait: Duration) -> bool {
+        let deadline = Instant::now() + wait;
         loop {
-            match timeout(wait, self.socket.next()).await {
+            match timeout_at(deadline, self.socket.next()).await {
                 Err(_) => return true,
                 Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => {}
                 Ok(_) => return false,
@@ -158,19 +161,33 @@ impl Peer {
             .unwrap();
     }
 
+    /// The service closes the socket with `code`.
+    pub async fn close(&mut self, code: u16) {
+        let frame = CloseFrame {
+            code: code.into(),
+            reason: "".into(),
+        };
+        self.socket.send(Message::Close(Some(frame))).await.unwrap();
+    }
+
     pub async fn ready(&mut self, capabilities: &[&str]) {
         self.send(json!({"type": "ready", "version": 1, "connectionId": null, "resumeToken": "r", "iceServers": [], "capabilities": capabilities}))
             .await;
     }
 
-    /// The end of the socket: the close code when a close frame came, `None` when the connection just ended.
+    /// The end of the socket: the close code when a close frame came, `None` when the connection just ended. A close
+    /// frame is answered at once, as a real server does.
     pub async fn end(&mut self) -> Option<u16> {
+        let deadline = Instant::now() + WAIT;
         loop {
-            match timeout(WAIT, self.socket.next())
+            match timeout_at(deadline, self.socket.next())
                 .await
                 .expect("the end in time")
             {
-                Some(Ok(Message::Close(frame))) => return frame.map(|frame| u16::from(frame.code)),
+                Some(Ok(Message::Close(frame))) => {
+                    let _ = timeout_at(deadline, self.socket.flush()).await;
+                    return frame.map(|frame| u16::from(frame.code));
+                }
                 Some(Ok(_)) => {}
                 Some(Err(_)) | None => return None,
             }

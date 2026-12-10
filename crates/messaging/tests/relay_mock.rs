@@ -950,6 +950,22 @@ async fn a_broken_frame_closes_the_socket_and_an_unknown_one_is_ignored() {
 }
 
 #[tokio::test]
+async fn a_close_from_the_service_is_answered_and_the_socket_opens_again() {
+    let mut signal = Signal::plain().await;
+    let ingress = RelayIngress::with_timings(Account::new(&signal.url), timings());
+    let _hold = ingress.acquire(Platform::Slack);
+    let mut first = signal.peer().await;
+    first.frame().await;
+    first.ready(&[]).await;
+    online(&ingress).await;
+    first.close(1012).await;
+    // As `ws`: the close frame is answered (with its code) before the connection ends.
+    assert_eq!(first.end().await, Some(1012));
+    let mut second = signal.peer().await;
+    assert_eq!(second.frame().await["token"], json!("ticket-2"));
+}
+
+#[tokio::test]
 async fn a_missing_telegram_ticket_is_asked_for_again() {
     let mut signal = Signal::plain().await;
     let account = Account::new(&signal.url);
@@ -1183,12 +1199,7 @@ async fn changes_and_snapshots_follow_the_socket() {
     let _slack = ingress.acquire(Platform::Slack);
     let _telegram = ingress.acquire(Platform::Telegram);
     let mut peer = signal.peer().await;
-    // The second hold may have opened the socket again before the first one was ready.
-    let mut hello = peer.frame().await;
-    if hello.get("telegramRoute").is_none() {
-        peer = signal.peer().await;
-        hello = peer.frame().await;
-    }
+    let hello = peer.frame().await;
     assert_eq!(hello["telegramRoute"], json!("telegram-ticket"));
     peer.ready(&["telegram"]).await;
     online(&ingress).await;
@@ -1208,6 +1219,25 @@ async fn changes_and_snapshots_follow_the_socket() {
         serde_json::to_value(&snapshot).unwrap(),
         json!({"state": "online", "telegram": true, "slackRoutes": ["T1", "T2"], "telegramRoutes": ["-100"], "discordRoutes": null})
     );
+}
+
+#[tokio::test]
+async fn holds_taken_together_open_one_socket() {
+    let mut signal = Signal::plain().await;
+    let ingress = RelayIngress::with_timings(Account::new(&signal.url), timings());
+    let _slack = ingress.acquire(Platform::Slack);
+    // A new platform before the first open ran: that open stops before it asks for a ticket, and the one socket has
+    // both route tickets. No socket stays open that the ingress does not know.
+    let _discord = ingress.acquire(Platform::Discord);
+    let mut peer = signal.peer().await;
+    let hello = peer.frame().await;
+    assert_eq!(hello["token"], json!("ticket-1"));
+    assert_eq!(hello["slackRoute"], json!("slack-ticket"));
+    assert_eq!(hello["discordRoute"], json!("discord-ticket"));
+    peer.ready(&[]).await;
+    online(&ingress).await;
+    assert!(signal.quiet(Duration::from_millis(300)).await);
+    assert!(peer.silent(Duration::from_millis(10)).await);
 }
 
 #[tokio::test]

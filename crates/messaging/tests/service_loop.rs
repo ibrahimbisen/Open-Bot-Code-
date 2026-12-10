@@ -26,8 +26,8 @@ use codebot_messaging::types::{
     AdapterError, AdapterResult, AnswerFile, ConnectionIdentity, ConnectionState, ContextEntry,
     Decision, DriverOptions, HistoryFilter, InboundFile, IngressAnswer, IngressDelivery,
     MessageBody, MessageTarget, MessagingAdapter, MessagingDriver, MessagingPlaces,
-    MessagingTransport, Platform, RecentMessages, SlackDeliveryKind, StatusReaction,
-    TransportSink, UploadResult,
+    MessagingTransport, Platform, RecentMessages, SlackDeliveryKind, StatusReaction, TransportSink,
+    UploadResult,
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -1777,9 +1777,8 @@ async fn a_queued_delivery_waits_its_minute_once_and_again_after_the_ingress_cam
         let answer = service.deliver("c1", delivery(), queued).await;
         (answer, started.elapsed())
     };
-    let minute = |waited: Duration| {
-        waited >= Duration::from_secs(60) && waited < Duration::from_secs(61)
-    };
+    let minute =
+        |waited: Duration| waited >= Duration::from_secs(60) && waited < Duration::from_secs(61);
     let unavailable = IngressAnswer::status(503);
     // A delivery that is not queued does not wait.
     assert_eq!(deliver(false).await, (unavailable.clone(), Duration::ZERO));
