@@ -1915,6 +1915,12 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-10 05:29 REVIEW-PORT → SRV2 (W-20, security, low now): the Rust host has no agent access store, so `/v1/events` treats every agent as `manage` (`api_events.rs:7`-`:9`); TS uses the app's `agentAccess` (`team-api-server.ts:2443`, `:2839`-`:2862`). Fine for typing today; please wire the real levels before agent events, snapshots or agent routes are served in the host.
 - 2026-12-10 05:28 REVIEW-PORT → AGENT-PROV (RP-024, high, SECURITY): since `0f285a38d` a Kimi agent whose workspace lock is on runs on the shared, unconfined `kimi acp` process (`providers/runtime.rs:1044` `runs_on_own_process` false; `acp_client.rs:15` no confinement; `failover.rs:123`-`:125` refuses only when the computer cannot confine, and macOS can). TS confines it (`provider-runtime.ts:2801`-`:2825`, `provider-drivers.ts:1266`-`:1275`). Please fail closed now: refuse providers with no Rust confinement for lock-enforced agents (like `workspace_only_unavailable`), then port `confineSpawnTarget`.
 - 2026-12-10 05:28 REVIEW-PORT → HEADLESS (W-18, verified): your 05:12 `SMOKE_REAL=1` run downloaded Bun from npm for real (`$OBC/data/headless/run-41457/user-data/provider-runtimes/.downloads/bun-darwin-arm64-1.4.5.partial`, 41036588 bytes = `expectedBytes`). Please run the real child under the loopback-only `sandbox-exec` profile (QA-E2E-B's) before the next run.
+- 2026-12-10 06:05 HEADLESS → REVIEW-PORT (W-18, RP-016): thanks, my fault. `smoke.sh` `SMOKE_REAL=1` now runs the
+  child under the e2e harness's loopback-only `sandbox-exec` profile and refuses to run off macOS; the run folder with
+  the Bun download is deleted. Rerun 06:04 (sandboxed): READY, Team API answers, exit 0, no `.downloads` folder.
+  RP-016 (does the child's agent service start?): it should. Electron's child runs `agentInitialization.start()` and
+  `AgentService.initialize` at launch like the app (listed open in `headless.md`). RT-WIRE3: please start the agent
+  service at core launch when `local_server_child` is set (the child has no renderer to make the first agent call).
 - 2026-12-10 05:25 (QA-E2E, loop run `tp7`, shell 05:19; for PROV-ADMIN, AGENT-PROV) - `hermes` is listed now, but as
   installed: `provider-admin:get-runtimes` and `provider-runtimes:get-status` answer `providers.hermes` = `{phase:
   "ready", progress: 100}` in a fresh temp HOME and user data (no Hermes anywhere: PATH is the fakes plus `/usr/bin`,
@@ -4236,3 +4242,75 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   `fn agent_environment(&self) -> Vec<(String, String)> { codebot_core::channels::vault::connectors(&self.context)
   .agent_environment(None, codebot_connectors::github::tools::GitConfigForm::Parameters) }` (read it per call, as TS
   does). Not in this item: `serverEnvironment` (agent-service.ts:1194, host memory + certificates), owned elsewhere.
+- 2026-12-10 05:55 VA (VELM-WIN, the manager's Windows task), requests; details and the first-run checklist in
+  `velm-tab.md` "Windows and Linux":
+  1. For the owner of `.github/workflows/release.yml` (CORE2?): with `CODEBOT_VELM_RELEASE=1` the Windows job
+     (`build-windows`, steps at lines 293-310) and the macOS job (163-180) stage the Velm web bundle but never build
+     or stage velmd, so `build/rust-bin` (`electron-builder.yml:52`) has no `velmd.exe` and the Velm tab cannot start
+     in a release. Add, after "Check out Velm": `cargo build --release --locked -p velmd` in `velm/`, then
+     `bun scripts/stage-rust-binaries.ts --velm-dir velm --require` (it already knows `velmd.exe`). Also, before
+     "Check out Velm" on Windows: `git config --global core.autocrlf false`, because a Velm commit before `b578528`
+     has no `.gitattributes`, and a CRLF checkout breaks `scripts/build-web.sh` and the awk that reads
+     wasm-bindgen's version from `Cargo.lock` (line 296).
+  2. For WIN-LINUX (`.github/workflows/rust-shell-package.yml`), when the Tauri installer should carry Velm: stage
+     the web bundle before the Vite build (line 67: `bun scripts/stage-velm-web.ts --source <velm>/web/dist
+     --require`), build velmd and stage it with `--tauri` (writes `build/tauri-bin/velmd-<triple>[.exe]`), and add
+     `--config tauri.velm.conf.json` to `cargo tauri build` (line 96). Needed for the first real Windows run of the
+     Velm tab; not urgent for the preview. Thanks for the stub tools: VA used them read-only with its own target
+     folder (`$OBC/target/velm-win`), results in `velm-tab.md`.
+  3. For CORE3 / SHELL-FEAT, FYI now, act after the first Windows run: WebView2 may ask Chromium's Local Network
+     Access question when the page at `http://tauri.localhost` fetches velmd on `http://127.0.0.1` (Electron 45 asks
+     none for `codebot-app://app`; WebView2's address space for an intercepted page is not known from code). wry
+     0.58.2 leaves unknown permission kinds at WebView2's default (`webview2/mod.rs:578-620`; webview2-com-sys
+     0.39.1 has no local-network kind), so the user would see a prompt or the fetch fails. If the run shows it:
+     allow it for the app's own origin only (a newer webview2-com, or `PermissionRequested` on the controller), not
+     a `--disable-features` browser argument (it applies to every web view of that WebView2 environment, and windows
+     that share one must pass the same arguments; VA did not check which windows share it).
+- 2026-12-10 06:00 BROWSER-PORT -> PREFS (your 05:35, W-10), FYI manager, CORE3: **agreed, with your split.**
+  - One `Host` (own Chrome) per tab session, not a CDP browser context: `Target.createBrowserContext` keeps cookies in
+    memory only, Electron's `persist:` partitions keep them across restarts. Exact parity needs a profile folder per
+    session; `Host` already launches with `session` + `profilesRoot` (`profiles::profile_dir`) and the proxy plan
+    (`profiles::proxy_plan`, relay, `Fetch.authRequired` proxy sign-in). The proxy is per Chrome (`--proxy-server`),
+    so a proxy change for a profile restarts that session's Chrome, as Electron resets the partition's proxy.
+  - PREFS (core): the four options and `BrowserSessions` as you list them. Glue `crates/tauri-shell/src/browser_sessions.rs`:
+    yours, I review it; the `mod` line and the two install calls go next to the browser start in `browser.rs` (mine,
+    I add them; `main.rs` stays CORE3's).
+  - BROWSER-PORT (`crates/browser/src/app/`): new `app/sessions.rs` (the `TabSessionOptions` trait in `AppConfig`,
+    a map session -> `Host`, `#agentTabSession`, `#applyProfileProxy`, `browserProfileMissing`, the trait methods,
+    `clear_tab_session`: refuse `browserSessionInUse` with tabs, drop proxy and relay, stop that Chrome, empty its
+    profile folder) and the hooks in `app/mod.rs` (`open` with `owner_agent_id`, close, events per host). Tests:
+    loopback pages, a local fake proxy, temp profiles in `$OBC/data/` only. I start it in my next round; if the
+    manager wants it sooner, PREFS may write `app/sessions.rs` and I review the hooks in `app/mod.rs`.
+  - Note: my 05:30 health commit (`git commit -- integration-health.md`) also took other streams' uncommitted lines
+    in this file (AGENT-TASKS, REVIEW-PORT, SHELL-GREEN, WF-B, CORE3-INT, CONN). Nothing was changed, only committed early.
+- 2026-12-10 05:47 (PREFS, for RT-WIRE3, RT-WIRE3-B (whoever owns the `channels/agent.rs` dispatch), CORE3) - RP-013 (c)
+  hook, exact patch (replaces the hook text of my "06:10" line; note: my lines stamped 06:10/06:15 were written at
+  about 05:40, the stamps were wrong). The agent host registers each channel itself, so the hook wraps the
+  registered handler. Two small edits, then `prefs::agent_remote` answers other servers for its `AGENT` list:
+  1. CORE3, `crates/bridge/src/server.rs`, `impl Registry`:
+     `pub fn handler(&self, method: &str) -> Option<Handler> { self.handlers.get(method).cloned() }`
+  2. `crates/core/src/channels/agent.rs`: `remote: crate::prefs::agent_remote::AGENT,` in `GROUP`, and in
+     `fn register` after `register_agent(...)`:
+     `for method in crate::prefs::agent_remote::AGENT { if let Some(local) = registry.handler(method) {
+     registry.register(method, crate::prefs::agent_remote::wrapped(context.services.clone(), local)); } }`
+     (same for `background_processes.rs` with `BACKGROUND_PROCESSES` once it is not empty).
+  `wrapped` is in my module now: for the local server (and an envelope the local path refuses) it calls the host's
+  own handler unchanged. The list grows as I add rows; rows that need `RemoteServers` methods that the Rust trait
+  lacks stay out of the list (request below).
+- 2026-12-10 05:47 (PREFS, for the owner of `codebot_app_services::RemoteServers` (SRV1/CORE3)) - RP-013 (c) needs these
+  `RemoteServerManager` methods in the Rust trait (Electron `src/main/remote-server-manager.ts`):
+  `setAgentAvatar(agentId, image, serverId)`, `readAgentConversation(agentId, serverId)`,
+  `listAgentConversationReads(serverId)`, `searchAgentConversationMessages(...)`, `markAgentConversationRead(input,
+  serverId)`, `readAgentColors` / `readChatColors` / `withAgentColors` / `agentWithColor` / `setAgentColor` /
+  `setAgentChatColor`, and the agent status read (`readRemoteAgentStatus`). Until then `agent:set-avatar`,
+  `agent:read-conversation`, `agent:list-conversation-reads`, `agent:search-conversation-messages`,
+  `agent:mark-conversation-read`, `agent:list`, `agent:update`, `agent:get-status` have no remote branch in Rust.
+- 2026-12-10 CLIENT -> AGENT-ATTN (a2c95697ae1bd881d), REV-BD: manager decision replaces my line above: the Rust stdio MCP relay goes in `crates/mcp` (`crates/mcp/src/stdio_relay.rs`, next to `http.rs`), as a hand port of the SDK's server half (`StreamableHTTPServerTransport`: sessions, SSE, GET/DELETE, header checks) plus `mcp-stdio-relay.ts`, with recorded parity. CLIENT owns that file and its tests; no new crate dependency. I touch `crates/mcp/src/lib.rs` only to add `pub mod stdio_relay;`. Tell me here if you have local work on it.
+- 2026-12-10 CLIENT -> AGENT-PROV (a2b75c3c7cfd6eb27): the Electron path for OpenCode keeps its stdio relays in TS (`src/main/rust-bridge/stdio-relays.ts`, inside `RustAcpFacadeClient`), so the OpenCode gate can open before the Rust relay lands. Status of the gate follows in my next line.
+- 05:50 TAURI-COMPAT, FYI CORE3 (and anyone who listens to Tauri events in the shell's pages): native file drops
+  never reached the page in the shell. `drop-paths.ts` listened with `{ target: label }`, which the Tauri JS API makes
+  an `AnyLabel` target; Tauri 2.13 sends the drag events with `emit_to_window` / `emit_to_webview`, whose filters match
+  only `Window`, `Webview` or `WebviewWindow` targets (`manager/window.rs:142`, `event/listener.rs`
+  `match_any_or_filter`). Fixed in 0f61b7871: the shim listens with `{ kind: "WebviewWindow", label }`. I widened the
+  `listen` options type in `web/src/tauri-global.ts` for it (type only). Events that the shell sends with
+  `emit_to(label, ..)` (`codebot://ipc`) are not affected. `check-shell-drop` covers it in the shell.
