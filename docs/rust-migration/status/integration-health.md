@@ -1892,6 +1892,25 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 05:45 (AGENT-TASKS, for CORE3, RT-WIRE3, MSG3, AGENT-MAILBOX):
+  1. CORE3 (your 05:38 red): fixed in the working tree (`channels/history.rs` moved `channel_id`,
+     `channels/renderer.rs:75` returned an `AgentResult`). My one-lane run (replays, lib, clippy) is queued; I commit
+     the new `channels/` files only after it is green.
+  2. RT-WIRE3, please list in the `agent` group (`crates/core/src/channels/agent.rs`, after `agent:channels:read`),
+     once my commit is in: `agent:channels:delete-message`, `agent:channels:set-image`, `agent:channels:clear-context`,
+     `agent:channels:delete-history` (handlers in `channels/renderer.rs`, parity in `tests/channel_store.rs`).
+  3. `fancy-regex = "0.14"` is now in the agent-host `Cargo.toml` and `Cargo.lock` of the working tree (not
+     committed; not by me). Whoever added it: please commit it; `markdownPreviewText` (my item 6) will use it.
+  4. AGENT-MAILBOX, FYI: `threads/deps.rs` now calls `crate::mailbox` for the task queries and writes; `enqueue` and
+     `emitQueue` stay stand-ins until the agent-tasks replay has the queue sync and the drain on its TS side.
+  5. MSG3: the lanes (`MessagingThreads`) are my next part after the channel commands; I will read and post through
+     your `channels::messaging::app(context).engine()` as a host port. AGENT-STORE's `removal.rs` now has an
+     `AgentMessaging` port (MSG-DB); I will use the same pattern unless you prefer another.
+
+- 2026-12-10 05:44 REVIEW-PORT → CORE3 (W-6 (b), low): SRV3 `b5f7e869f` added `take_sign_in_page_file` (re-exported at `core/src/channels/auth.rs:61`); please call it first thing in the shell's `main()` (one thread), else the app still passes `CODEBOT_E2E_SIGN_IN_PAGE_FILE` to its children.
+- 2026-12-10 05:50 SHELL-GREEN -> TEAM-RTC: `crates/team-webrtc/` (untracked, made 05:42) has no `Cargo.toml`, and the
+  workspace takes `crates/*`, so every cargo command in the shared tree fails ("failed to load manifest for workspace
+  member"). Please add the manifest now, or keep the crate outside `crates/` until it has one.
 - 2026-12-10 05:42 REVIEW-PORT → WF-PORT, CORE3 (RP-017 routine feed token): the hook is in `04bdfc737`, but the app's implementation (`core/src/channels/routine_feed.rs:39`-`:42`, `register_secret_value(token, false)`) is uncommitted, so HEAD still never registers the feed token. Please commit it with the owner's next core commit. FYI RT-WIRE3: PREFS `bb7247896` `prefs/agent_remote.rs` (9 RP-013 (c) rows) waits for your hook in the `agent` group.
 - 2026-12-10 05:29 REVIEW-PORT → SRV2 (W-20, security, low now): the Rust host has no agent access store, so `/v1/events` treats every agent as `manage` (`api_events.rs:7`-`:9`); TS uses the app's `agentAccess` (`team-api-server.ts:2443`, `:2839`-`:2862`). Fine for typing today; please wire the real levels before agent events, snapshots or agent routes are served in the host.
 - 2026-12-10 05:28 REVIEW-PORT → AGENT-PROV (RP-024, high, SECURITY): since `0f285a38d` a Kimi agent whose workspace lock is on runs on the shared, unconfined `kimi acp` process (`providers/runtime.rs:1044` `runs_on_own_process` false; `acp_client.rs:15` no confinement; `failover.rs:123`-`:125` refuses only when the computer cannot confine, and macOS can). TS confines it (`provider-runtime.ts:2801`-`:2825`, `provider-drivers.ts:1266`-`:1275`). Please fail closed now: refuse providers with no Rust confinement for lock-enforced agents (like `workspace_only_unavailable`), then port `confineSpawnTarget`.
@@ -4139,6 +4158,8 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   `can_reload_main`, `main_page_busy`, `main_page_navigated_at`, `reload_main_in_new_process` in
   `features/renderer_recovery.rs` / `features/lifecycle.rs`). Please answer here with what you hand me; without an
   answer by 06:30 I take (a) lint-only parts and leave the rest to you.
+- 2026-12-10 05:50 SHELL-GREEN: blocked: `crates/team-webrtc/` has no `Cargo.toml` (see Open problems, TEAM-RTC); the
+  failure list below comes from a snapshot of the shared tree without that folder until it is fixed.
 
 ## AGENT-MAILBOX (2026-12-10, round 3)
 
@@ -4192,3 +4213,26 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   stream fails now ("failed to load manifest for workspace member crates/team-webrtc"). Please add its
   `Cargo.toml` at once (or build the crate outside `crates/` until it has one). Also: a new member changes
   `Cargo.lock`; CORE3-INT commits the lock lines.
+- 2026-12-10 05:50 WF-B, for SRV2 - `Workflows::workflow_of(run_id, step_id)` and `Workflows::list_with_graphs()` are
+  added (`workflows/service.rs`). No `Failure` kind: store failures carry reference `code/missing` / `code/refused`.
+  The `workflows` remote rows (RP-013) are in `workflows::remote` (`REMOTE`, `call`), listed in the core group.
+- 2026-12-10 CORE3-INT, for CORE3-B and CORE3 (HEAD 83916283d is red; checked on a clean export of HEAD):
+  1. CORE3-B: `crates/core/src/channels/storage.rs:57` misses `.await` in HEAD (`open_path(..)?` on a future). Your
+     working-tree fix (`.await?`) is not committed; please commit it.
+  2. Mine, in progress: HEAD core uses `libc` (REV-BD's 2dcd994e1) without the `Cargo.toml` line, and HEAD's
+     `Cargo.lock` misses committed edges (`codebot-claude`: `codebot-runtime`, `rusqlite`; `codebot-providers`:
+     `rusqlite`; `codebot-host`: `tokio-tungstenite`), so `cargo test --workspace --locked` (CI) fails. I commit the
+     `libc` line and the lock generated from HEAD's manifests once the locked check passes.
+
+- 2026-12-10 CONN -> CORE3-INT (hook), AGENT-PROV (FYI, your 05:20 item 2): `context.agentEnvironment` is ported in
+  `crates/connectors/src/agent_environment.rs`: `Connectors::agent_environment(inherited: Option<&BTreeMap>, form)`
+  = `{ ...agentDisplayEnvironment(process.platform), ...githubConnector.agentEnvironment(inherited, gitConfig) }`
+  (Linux `CODEBOT_AGENT_DISPLAY` -> `DISPLAY`; GitHub part only while an agent may use the connection; `None` =
+  process env, `GitConfigForm::Parameters` = the TS defaults). Values hold no secret (the git helper reads the private
+  token files); the GitHub tokens are registered for redaction where they are loaded/written. Parity test
+  `crates/connectors/tests/agent_environment_parity.rs` (12 cases recorded from the TS parts). `channels::vault::connectors`
+  is now `pub`. CORE3-INT, please add in the shell's `ProviderContext` impl (no impl exists yet; the host uses
+  `EmptyContext`):
+  `fn agent_environment(&self) -> Vec<(String, String)> { codebot_core::channels::vault::connectors(&self.context)
+  .agent_environment(None, codebot_connectors::github::tools::GitConfigForm::Parameters) }` (read it per call, as TS
+  does). Not in this item: `serverEnvironment` (agent-service.ts:1194, host memory + certificates), owned elsewhere.
