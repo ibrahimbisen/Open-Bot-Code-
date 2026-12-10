@@ -281,6 +281,12 @@ pub trait HostService: Send + Sync {
     async fn rotate_workflow_secret(&self, workflow_id: &str, node_id: &str) -> Result<Value, ServiceError> {
         not_ready()
     }
+
+    /// `host.applyNetworkRoute()` (`app:set-remote-network-route`, CORE3-B): the host listens on the route the
+    /// preference names. Not ready: fails (the caller puts the previous route back).
+    async fn apply_network_route(&self) -> Result<(), ServiceError> {
+        not_ready()
+    }
 }
 
 /// The host before its owner installs it.

@@ -83,6 +83,51 @@ pub trait ShellEffects: Send + Sync {
     fn downloads_folder(&self) -> Option<PathBuf> {
         None
     }
+
+    // CORE3-B `app`, `maintenance` (`app-handlers.ts`, `maintenance-service.ts`).
+
+    /// `app.getPath("documents")`: the folder the export dialogs open in. Not ready: `None` (the dialog gets the bare
+    /// file name).
+    fn documents_folder(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// `downloadUrl()` of `src/main/download-url.ts`: the installer address of the update feed, `None` without a feed
+    /// (`app:open-external` of `download`). Not ready: `None`.
+    async fn installer_download_url(&self) -> Option<String> {
+        None
+    }
+
+    /// `openHtmlInBrowser(html)`: `htmlBrowserCopies.open(html)`, a private copy of the page opened in the browser.
+    async fn open_html_in_browser(&self, html: &str) -> Result<(), ServiceError> {
+        let _ = html;
+        Err(ServiceError::not_ready())
+    }
+
+    /// `updater.getStatus(): AppUpdateStatus` (the diagnostics export).
+    async fn update_status(&self) -> Result<Value, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
+
+    /// `updater.getDiagnostics()` (the update history of the diagnostics export).
+    async fn update_diagnostics(&self) -> Result<Value, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
+
+    /// `resources.diagnostics()` of `ResourceMonitor` (the diagnostics export).
+    async fn resource_diagnostics(&self) -> Result<Value, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
+
+    /// `browser.listTabs()` (only the count goes in the diagnostics export).
+    async fn list_browser_tabs(&self) -> Result<Vec<Value>, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
+
+    /// `browser.getControlState()`: `{ sessions, ... }` (only the session count goes in the diagnostics export).
+    async fn browser_control_state(&self) -> Result<Value, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
 }
 
 /// The effects of a core without a shell (and before the shell installs its own): not ready.

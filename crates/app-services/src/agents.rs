@@ -1173,6 +1173,43 @@ pub trait AgentService: Send + Sync {
     async fn person_account_pool_on(&self, member_id: &str, provider: &str) -> bool {
         false
     }
+
+    // CORE3-B `app`, `maintenance`, `storage` (`app-handlers.ts`, `maintenance-service.ts`, `storage-usage.ts`).
+
+    /// `readConversation(agentId): ConversationSnapshot` (the backup of `maintenance:export-data`).
+    async fn read_conversation(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `listQueue(agentId): AgentQueue` (`{ deliveries, ... }`; the backup and the diagnostics).
+    async fn list_queue(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// The mailbox's `listExportAttachments()`: `{ sourcePath, relativePath }[]` of the files the backup copies.
+    async fn list_export_attachments(&self) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `setPreferredProvider(provider, model | null)` (`app:save-setup`).
+    async fn set_preferred_provider(&self, provider: &str, model: Option<&str>) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `initializeAgent()`: `agentInitialization.start()` of `src/main/index.ts` (`app:save-setup`).
+    async fn initialize_agent(&self) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// The mailbox's `listStoredFiles(): MailboxStoredFile[]` (`storage:get-usage`).
+    async fn list_stored_files(&self) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// The mailbox's `deleteStoredFile(fileId)` (`storage:delete-file`).
+    async fn delete_stored_file(&self, file_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
 }
 
 /// `AvatarImageInput` (`packages/contracts`): the picture bytes and their type (`image/png`, `image/jpeg`,
