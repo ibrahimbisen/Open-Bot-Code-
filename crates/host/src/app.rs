@@ -46,6 +46,8 @@ pub struct HostApp {
     generation: AtomicU64,
     /// The host events of the app, once the `events` group made them (the local server child's hooks).
     events: Arc<OnceLock<Arc<EventsApp>>>,
+    /// The Team API server of the host (the app installs the route groups' services on it).
+    api: Arc<LoopbackTeamApi>,
 }
 
 /// `new TeamStore(join(userData, TEAM_STORE_FILE), join(userData, LEGACY_TEAM_STORE_FILE))` and `initialize()`.
@@ -140,7 +142,14 @@ impl HostApp {
             gate: tokio::sync::Mutex::new(()),
             generation: AtomicU64::new(0),
             events: Arc::new(OnceLock::new()),
+            api,
         })
+    }
+
+    /// The Team API server of the host: the app installs the services of the route groups with
+    /// [`LoopbackTeamApi::install_routes`].
+    pub fn team_api(&self) -> &Arc<LoopbackTeamApi> {
+        &self.api
     }
 
     /// The host events of the app, for the hooks of the shared host (`refresh_webhook_principal`, ...).

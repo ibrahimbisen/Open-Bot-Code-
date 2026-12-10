@@ -14,9 +14,11 @@
 //!    The account routes (`/v1/join/account`, `/v1/auth/account`) answer as a TS host without `redeemCentralTicket`
 //!    (401 `error.team.signInRequired`) until AUTH ports `redeemTeamAuthTicket`.
 //! 4. `routeDirect` (direct messages, with the chat store; then `direct-messages` is advertised).
-//! 5. Every other route: 404 `error.team.routeNotFound`. The other route groups after `#routeTeamFront` (agents,
-//!    channels, workflows, ...) are not served by the Rust host yet, so it advertises no capability for them
-//!    ([`served_capabilities`]): a client hides those features, as with an older host.
+//! 5. The route groups of [`crate::api_routes`] whose services the app installed ([`LoopbackTeamApi::install_routes`]:
+//!    vault, ...), with their capabilities.
+//! 6. Every other route: 404 `error.team.routeNotFound`. The route groups after `#routeTeamFront` that are not served
+//!    by the Rust host yet advertise no capability ([`served_capabilities`]): a client hides those features, as with
+//!    an older host.
 //!
 //! Answers go through the same codecs as `#json` (the side route codec, else `teamHttpCodec(protocol)`), with a
 //! trailing newline and the headers of `#handle`.
@@ -37,6 +39,7 @@ use codebot_team::v4_adapter::ResponseOptions;
 use codebot_team::webrtc_adapter::{HttpCodecOptions, team_http_codec};
 use serde_json::{Map, Value, json};
 
+use crate::api_routes::{RouteAnswer, RouteServices};
 use crate::error::HostError;
 
 #[path = "api_events.rs"]
@@ -70,9 +73,10 @@ pub const DIRECT_MESSAGES_CAPABILITY: &str = "direct-messages";
 
 /// The capabilities the Rust host serves (`#servedCapabilities` of a host built with the ports the Rust app has). The
 /// base protocol (team, members, invitations, sessions, presence) needs none. A capability is listed only when its
-/// routes answer here (support window rules of `AGENTS.md`): `direct-messages` with the chat store.
-pub fn served_capabilities(chat: bool) -> HashSet<String> {
-    let mut served = HashSet::new();
+/// routes answer here (support window rules of `AGENTS.md`): `direct-messages` with the chat store, and the
+/// capabilities of the installed route groups ([`RouteServices::served_capabilities`]).
+pub fn served_capabilities(chat: bool, routes: &RouteServices) -> HashSet<String> {
+    let mut served = routes.served_capabilities();
     if chat {
         served.insert(DIRECT_MESSAGES_CAPABILITY.to_string());
     }
@@ -80,10 +84,10 @@ pub fn served_capabilities(chat: bool) -> HashSet<String> {
 }
 
 /// The configuration of the front for the options the server has.
-fn front_config(app_version: Option<String>, chat: bool) -> FrontConfig {
+fn front_config(app_version: Option<String>, chat: bool, routes: &RouteServices) -> FrontConfig {
     FrontConfig {
         app_version,
-        served_capabilities: Some(served_capabilities(chat)),
+        served_capabilities: Some(served_capabilities(chat, routes)),
         external_create_invite: true,
         local_create_invite: false,
         external_update_member: true,
@@ -117,6 +121,8 @@ struct Inner {
     redeem: OnceLock<RedeemTicket>,
     /// `#eventClients`: the open `/v1/events` sockets.
     events: EventClients,
+    /// The services of the route groups (`options.vault`, ...).
+    routes: RouteServices,
 }
 
 #[derive(Default)]
@@ -134,7 +140,7 @@ impl LoopbackTeamApi {
         app_version: Option<String>,
         on_presence: Option<PresenceListener>,
     ) -> Self {
-        let front = TeamHost::new(store.clone(), front_config(app_version.clone(), false));
+        let front = TeamHost::new(store.clone(), front_config(app_version.clone(), false, &RouteServices::default()));
         Self {
             inner: Arc::new(Inner {
                 store,
@@ -149,6 +155,7 @@ impl LoopbackTeamApi {
                 on_direct: OnceLock::new(),
                 redeem: OnceLock::new(),
                 events: EventClients::default(),
+                routes: RouteServices::default(),
             }),
             server: tokio::sync::Mutex::new(None),
             port: Mutex::new(None),
@@ -172,11 +179,28 @@ impl LoopbackTeamApi {
         if let Some(listener) = on_direct {
             let _ = self.inner.on_direct.set(listener);
         }
-        self.inner.front.set_config(front_config(self.inner.app_version.clone(), true));
+        self.inner.refresh_front_config();
+    }
+
+    /// Installs the services of the route groups (`options.vault`, ...): their routes answer and their capabilities
+    /// are advertised.
+    pub fn install_routes(&self, install: impl FnOnce(&RouteServices)) {
+        install(&self.inner.routes);
+        self.inner.refresh_front_config();
+    }
+
+    /// `#servedCapabilities`: what the server advertises now (the chat store and the installed route groups).
+    pub fn served_capabilities(&self) -> HashSet<String> {
+        served_capabilities(self.inner.chat.get().is_some(), &self.inner.routes)
     }
 }
 
 impl Inner {
+    /// The front's configuration for the options installed so far (the chat store, the route groups).
+    fn refresh_front_config(&self) {
+        self.front.set_config(front_config(self.app_version.clone(), self.chat.get().is_some(), &self.routes));
+    }
+
     /// `#requireChat()`.
     fn chat(&self) -> HostResult<&Arc<TeamChatStore>> {
         self.chat.get().ok_or_else(direct_messages_unavailable)
@@ -471,6 +495,16 @@ enum Answer {
     Raw(HttpResponse),
 }
 
+impl From<RouteAnswer> for Answer {
+    fn from(answer: RouteAnswer) -> Self {
+        match answer {
+            RouteAnswer::Json(status, value) => Self::Json(status, value),
+            RouteAnswer::Empty(status) => Self::Empty(status),
+            RouteAnswer::Raw(response) => Self::Raw(response),
+        }
+    }
+}
+
 /// The headers `#handle` sets before any route.
 fn base_headers() -> Vec<(String, String)> {
     vec![("cache-control".into(), "no-store".into()), ("x-content-type-options".into(), "nosniff".into())]
@@ -678,6 +712,9 @@ impl Inner {
         }
         if let Some(answer) = self.direct_routes(request, &path, &query, protocol, &member.id)? {
             return Ok(answer);
+        }
+        if let Some(answer) = self.routes.route(&self.front, request, &path, &query, member).await? {
+            return Ok(answer.into());
         }
         Err(HttpError::new(404, text("error.team.routeNotFound")))
     }

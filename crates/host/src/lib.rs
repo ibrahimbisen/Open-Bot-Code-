@@ -15,3 +15,4 @@ pub mod rpc;
 pub mod chat;
 pub mod app;
 pub mod api_server;
+pub mod api_routes;

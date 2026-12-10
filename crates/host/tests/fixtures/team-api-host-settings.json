@@ -1,0 +1,610 @@
+{
+  "appVersion": "1.2.3",
+  "owner": {
+    "username": "owner",
+    "password": "correct horse battery"
+  },
+  "entries": [
+    {
+      "name": "sign in",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"username\":\"owner\",\"password\":\"correct horse battery\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "join",
+      "method": "POST",
+      "target": "/v1/join",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"<invite>\",\"username\":\"member.one\",\"password\":\"member password 1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<memberToken>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "time zone without the capability",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The server timezone is not supported by this connection.\"}\n"
+    },
+    {
+      "name": "time zone as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "time zone",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"timezone\":null,\"systemTimezone\":\"America/Chicago\"}\n"
+    },
+    {
+      "name": "set a time zone",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"timezone\":\"Europe/Paris\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"timezone\":\"Europe/Paris\",\"systemTimezone\":\"America/Chicago\"}\n"
+    },
+    {
+      "name": "set an unknown time zone",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"timezone\":\"Mars/Olympus\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This timezone is not known.\"}\n"
+    },
+    {
+      "name": "set a time zone without the field",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "set the time zone back to the system",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"timezone\":null}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"timezone\":null,\"systemTimezone\":\"America/Chicago\"}\n"
+    },
+    {
+      "name": "time zone after the changes",
+      "method": "POST",
+      "target": "/v1/admin/host/timezone",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"timezone\":null,\"systemTimezone\":\"America/Chicago\"}\n"
+    },
+    {
+      "name": "personality without the capability",
+      "method": "POST",
+      "target": "/v1/host/personality",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The server personality is not supported by this connection.\"}\n"
+    },
+    {
+      "name": "personality as a member",
+      "method": "POST",
+      "target": "/v1/host/personality",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"responseStyle\":\"classic\"}\n"
+    },
+    {
+      "name": "personality update as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/personality/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"responseStyle\":\"classic\"}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "personality update with bad JSON as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/personality/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{nope",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "set a response style",
+      "method": "POST",
+      "target": "/v1/admin/host/personality/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"responseStyle\":\"classic\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"responseStyle\":\"classic\"}\n"
+    },
+    {
+      "name": "set an unknown response style",
+      "method": "POST",
+      "target": "/v1/admin/host/personality/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"responseStyle\":\"loud\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "set an empty personality",
+      "method": "POST",
+      "target": "/v1/admin/host/personality/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "personality after the changes",
+      "method": "POST",
+      "target": "/v1/host/personality",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"responseStyle\":\"classic\"}\n"
+    },
+    {
+      "name": "turn limits as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "turn limits",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"turnLimit\":null,\"automaticTurnLimit\":null,\"agentTaskLimit\":null,\"defaultAgentTaskLimit\":4}\n"
+    },
+    {
+      "name": "set the turn limits",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"turnLimit\":40,\"agentTaskLimit\":8}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"turnLimit\":40,\"automaticTurnLimit\":null,\"agentTaskLimit\":8,\"defaultAgentTaskLimit\":4}\n"
+    },
+    {
+      "name": "set a bad turn limit",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"turnLimit\":-1,\"agentTaskLimit\":null}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "set turn limits without fields",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "turn limits after the changes",
+      "method": "POST",
+      "target": "/v1/admin/host/turn-limits",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"turnLimit\":40,\"automaticTurnLimit\":null,\"agentTaskLimit\":8,\"defaultAgentTaskLimit\":4}\n"
+    },
+    {
+      "name": "Signal home as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"preferred\":null,\"current\":null,\"homes\":[]}\n"
+    },
+    {
+      "name": "Signal home update as a member",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"home\":null}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "set an unknown Signal home",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"home\":\"nowhere\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This Signal server is not available.\"}\n"
+    },
+    {
+      "name": "set a bad Signal home",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"home\":5}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "set the automatic Signal home",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home/update",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{\"home\":null}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"preferred\":null,\"current\":null,\"homes\":[]}\n"
+    },
+    {
+      "name": "Signal home",
+      "method": "POST",
+      "target": "/v1/admin/host/signal-home",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"preferred\":null,\"current\":null,\"homes\":[]}\n"
+    },
+    {
+      "name": "voice model",
+      "method": "POST",
+      "target": "/v1/admin/host/voice-model",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1,host-voice-model-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The speech recognition model of the server is not supported by this connection.\"}\n"
+    },
+    {
+      "name": "GET of the time zone route",
+      "method": "GET",
+      "target": "/v1/admin/host/timezone",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "host-timezone-v1,host-personality-v1,host-turn-limits-v1,host-signal-home-v1"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    }
+  ]
+}

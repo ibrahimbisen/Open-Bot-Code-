@@ -13,7 +13,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-use codebot_host::api_server::{LoopbackTeamApi, served_capabilities};
+use codebot_host::api_server::LoopbackTeamApi;
 use codebot_host::chat::{MainChatDb, TeamChatStore};
 use codebot_host::ports::{IdleRemoteScreen, NoBrowser, TeamApi};
 use codebot_host::error::HostError;
@@ -476,7 +476,7 @@ async fn the_answers_match_the_typescript_recording() {
                 take_capabilities(&mut actual_value, &mut rust_capabilities);
                 // The support window: the Rust host advertises only capabilities the TS host has, and exactly the
                 // ones it serves.
-                let served = served_capabilities(true);
+                let served = api.served_capabilities();
                 for capability in &rust_capabilities {
                     if !ts_capabilities.contains(capability) || !served.contains(capability) {
                         differences.push(format!("{name}: advertises {capability}"));

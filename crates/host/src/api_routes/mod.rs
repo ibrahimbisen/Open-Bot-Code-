@@ -1,0 +1,174 @@
+//! The Team API route groups after `#routeTeamFront` that the Rust host serves (owner SRV3; the server is SRV2's
+//! `api_server.rs`). Each group is a function of `team-api-server.ts` `#handle` (`routeVault`, `routeVaultImport`,
+//! ...) over a service port the app installs ([`RouteServices`]); a group whose port is missing answers as the TS host
+//! without that option (`vaultUnsupported`, ...) and its capabilities are not advertised
+//! ([`RouteServices::served_capabilities`], the `#servedCapabilities` conditions).
+//!
+//! The ports take and give the JSON of the TS services (`VaultState`, ...): the app's adapters (core
+//! `channels/team_api_routes.rs`) call the Rust services; the route checks, the wire shapes and the errors are here.
+use std::collections::HashSet;
+use std::sync::{Arc, OnceLock};
+
+use codebot_team::error::HttpError;
+use codebot_team::host::{HostRequest, TeamHost, header_lookup};
+use codebot_team::server::HttpResponse;
+use codebot_team::store::MemberSummary;
+use codebot_team::support;
+use serde_json::{Map, Value};
+
+use crate::texts::{is_fixed_source_text, text};
+
+pub mod host_settings;
+pub mod vault;
+
+/// What a route answers: JSON through the codecs of `#json`, an empty answer, or raw bytes.
+pub enum RouteAnswer {
+    Json(u16, Value),
+    Empty(u16),
+    Raw(HttpResponse),
+}
+
+/// A failed service call: `Input` is a refused input (`parse(...)`: 400 with its text); `Failed` is an error of the
+/// service (400 when it is a fixed source text, as the catch of the route; else the catch of `#handle`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServiceFailure {
+    Input(String),
+    Failed(String),
+}
+
+impl ServiceFailure {
+    /// The catch of the route (`isFixedSourceText(error.message)` gives 400), then the catch of `#handle` (a fixed
+    /// source text is 500 with it, any other error 500 `error.team.requestFailed`).
+    pub fn into_http(self) -> HttpError {
+        match self {
+            Self::Input(message) => HttpError::new(400, message),
+            Self::Failed(message) if is_fixed_source_text(&message) => HttpError::new(400, message),
+            Self::Failed(message) => {
+                tracing::error!(error = %message, "Team API request failed:");
+                HttpError::new(500, text("error.team.requestFailed"))
+            }
+        }
+    }
+}
+
+impl ServiceFailure {
+    /// An error no route catch handles (the catch of `#handle` only): a refused input is 400 with its text, a fixed
+    /// source text is 500 with it, any other error 500 `error.team.requestFailed`.
+    pub fn into_http_unhandled(self) -> HttpError {
+        match self {
+            Self::Input(message) => HttpError::new(400, message),
+            Self::Failed(message) if is_fixed_source_text(&message) => HttpError::new(500, message),
+            Self::Failed(message) => {
+                tracing::error!(error = %message, "Team API request failed:");
+                HttpError::new(500, text("error.team.requestFailed"))
+            }
+        }
+    }
+}
+
+/// The request as the route functions read it (`TeamApiRequestContext`).
+pub struct RouteRequest<'a> {
+    front: &'a TeamHost,
+    request: &'a HostRequest,
+    pub method: &'a str,
+    pub path: &'a str,
+    pub query: &'a [(String, String)],
+    pub member: &'a MemberSummary,
+    pub protocol: i64,
+    capabilities: HashSet<String>,
+}
+
+impl<'a> RouteRequest<'a> {
+    pub fn new(
+        front: &'a TeamHost,
+        request: &'a HostRequest,
+        path: &'a str,
+        query: &'a [(String, String)],
+        member: &'a MemberSummary,
+    ) -> Self {
+        let lookup = header_lookup(&request.headers);
+        let protocol = support::request_protocol(&lookup);
+        let capabilities = support::request_capabilities(&lookup).into_iter().collect();
+        Self { front, request, method: request.method.as_str(), path, query, member, protocol, capabilities }
+    }
+
+    /// `capabilities.has(name)`: what the peer said it supports.
+    pub fn has(&self, capability: &str) -> bool {
+        self.capabilities.contains(capability)
+    }
+
+    /// `readJson(request)`.
+    pub fn body(&self) -> Result<Map<String, Value>, HttpError> {
+        self.front
+            .read_json(self.request, self.path, self.protocol)?
+            .ok_or_else(|| HttpError::new(500, text("error.team.requestFailed")))
+    }
+}
+
+/// The services of the route groups (the `TeamApiOptions` of `team-api-server.ts` this crate serves), installed once
+/// by the app.
+#[derive(Default)]
+pub struct RouteServices {
+    vault: OnceLock<Arc<dyn vault::TeamApiVault>>,
+    host_settings: OnceLock<Arc<dyn host_settings::TeamApiHostSettings>>,
+}
+
+impl RouteServices {
+    /// `options.vault`.
+    pub fn set_vault(&self, vault: Arc<dyn vault::TeamApiVault>) {
+        let _ = self.vault.set(vault);
+    }
+
+    /// `admin.timezone`, `admin.personality`, `admin.turnLimits`, `admin.voiceModel`, `admin.signalHome`.
+    pub fn set_host_settings(&self, settings: Arc<dyn host_settings::TeamApiHostSettings>) {
+        let _ = self.host_settings.set(settings);
+    }
+
+    /// The capabilities of `#servedCapabilities` whose option is installed and whose routes answer here.
+    pub fn served_capabilities(&self) -> HashSet<String> {
+        let mut served = HashSet::new();
+        if self.vault.get().is_some() {
+            served.extend(vault::CAPABILITIES.iter().map(|name| (*name).to_string()));
+        }
+        if let Some(settings) = self.host_settings.get() {
+            served.extend(host_settings::capabilities(settings.as_ref()).into_iter().map(str::to_string));
+        }
+        served
+    }
+
+    /// The groups in the order of `#handle`; `None` when no group has the route (`"unmatched"`).
+    pub async fn route(
+        &self,
+        front: &TeamHost,
+        request: &HostRequest,
+        path: &str,
+        query: &[(String, String)],
+        member: &MemberSummary,
+    ) -> Result<Option<RouteAnswer>, HttpError> {
+        let request = RouteRequest::new(front, request, path, query, member);
+        if let Some(answer) = vault::route_vault(&request, self.vault.get()).await? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = vault::route_vault_import(&request, self.vault.get()).await? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = host_settings::route_host_settings(&request, self.host_settings.get()).await? {
+            return Ok(Some(answer));
+        }
+        Ok(None)
+    }
+}
+
+/// `text.slice(0, limit)` in UTF-16 units (a surrogate pair cut in half is dropped, where JS keeps the lone half).
+pub fn js_slice(text: &str, limit: usize) -> String {
+    let mut units = 0;
+    let mut end = 0;
+    for (index, ch) in text.char_indices() {
+        units += ch.len_utf16();
+        if units > limit {
+            break;
+        }
+        end = index + ch.len_utf8();
+    }
+    text[..end].to_string()
+}

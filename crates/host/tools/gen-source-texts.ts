@@ -13,6 +13,7 @@ export const PREFIXES = [
   "error.remote.",
   "error.storage.",
   "error.team.",
+  "error.vault.",
   "error.workflow.",
   "status.host.",
   "status.remote.",

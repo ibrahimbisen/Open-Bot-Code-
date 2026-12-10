@@ -1,0 +1,763 @@
+{
+  "appVersion": "1.2.3",
+  "owner": {
+    "username": "owner",
+    "password": "correct horse battery"
+  },
+  "entries": [
+    {
+      "name": "sign in",
+      "method": "POST",
+      "target": "/v1/auth/login",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"username\":\"owner\",\"password\":\"correct horse battery\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "join",
+      "method": "POST",
+      "target": "/v1/join",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"<invite>\",\"username\":\"member.one\",\"password\":\"member password 1\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<memberToken>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "list without the capability",
+      "method": "POST",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This server cannot open its Vault from here. Update OpenBot Code on the host.\"}\n"
+    },
+    {
+      "name": "v2 list with only vault-v1",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This server cannot open its Vault from here. Update OpenBot Code on the host.\"}\n"
+    },
+    {
+      "name": "list as a member",
+      "method": "POST",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "list with bad JSON",
+      "method": "POST",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{not json",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "GET of the list route",
+      "method": "GET",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    },
+    {
+      "name": "empty list",
+      "method": "POST",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[]}\n"
+    },
+    {
+      "name": "v4 empty list",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[]}\n"
+    },
+    {
+      "name": "save a login",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"login\",\"id\":null,\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"password\":\"pw-1\",\"twoStepKey\":\"JBSW Y3DP EHPK 3PXP\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true}]}\n"
+    },
+    {
+      "name": "save a card",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"card\",\"id\":null,\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"number\":\"4111 1111 1111 1111\",\"securityCode\":\"123\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]}]}\n"
+    },
+    {
+      "name": "save an API key",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"apiKey\",\"id\":null,\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"key\":\"sk-1\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]},{\"id\":\"<apiKey>\",\"kind\":\"apiKey\",\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"hasKey\":true}]}\n"
+    },
+    {
+      "name": "save an API key over v1",
+      "method": "POST",
+      "target": "/v1/admin/vault/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"apiKey\",\"id\":null,\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"key\":\"sk-1\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "save without a kind",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":null,\"website\":\"a.test\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "save a login without a password",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"login\",\"id\":null,\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"password\":\"\",\"twoStepKey\":\"JBSW Y3DP EHPK 3PXP\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Enter a password.\"}\n"
+    },
+    {
+      "name": "save a login with agents",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/save",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"kind\":\"login\",\"id\":null,\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"password\":\"pw-1\",\"twoStepKey\":\"JBSW Y3DP EHPK 3PXP\",\"agents\":[\"agent-1\"]}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true,\"agents\":[\"agent-1\"]},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]},{\"id\":\"<apiKey>\",\"kind\":\"apiKey\",\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"hasKey\":true}]}\n"
+    },
+    {
+      "name": "v1 list",
+      "method": "POST",
+      "target": "/v1/admin/vault/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]}]}\n"
+    },
+    {
+      "name": "v2 list",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]},{\"id\":\"<apiKey>\",\"kind\":\"apiKey\",\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"hasKey\":true}]}\n"
+    },
+    {
+      "name": "v3 list",
+      "method": "POST",
+      "target": "/v1/admin/vault/v3/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]},{\"id\":\"<apiKey>\",\"kind\":\"apiKey\",\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"hasKey\":true}]}\n"
+    },
+    {
+      "name": "v4 list",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true,\"agents\":[\"agent-1\"]},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]},{\"id\":\"<apiKey>\",\"kind\":\"apiKey\",\"name\":\"OPENAI_API_KEY\",\"notes\":\"\",\"hasKey\":true}]}\n"
+    },
+    {
+      "name": "reveal the password",
+      "method": "POST",
+      "target": "/v1/admin/vault/reveal",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<login>\",\"field\":\"password\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"value\":\"pw-1\"}\n"
+    },
+    {
+      "name": "reveal the card number",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/reveal",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<card>\",\"field\":\"number\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"value\":\"4111111111111111\"}\n"
+    },
+    {
+      "name": "reveal the key over v2",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/reveal",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<apiKey>\",\"field\":\"key\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"value\":\"sk-1\"}\n"
+    },
+    {
+      "name": "reveal a bad field",
+      "method": "POST",
+      "target": "/v1/admin/vault/reveal",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<login>\",\"field\":\"pin\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "reveal a missing item",
+      "method": "POST",
+      "target": "/v1/admin/vault/reveal",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"missing\",\"field\":\"password\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This item is no longer in the Vault.\"}\n"
+    },
+    {
+      "name": "v3 codes",
+      "method": "POST",
+      "target": "/v1/admin/vault/v3/codes",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"codes\":[{\"id\":\"<login>\",\"code\":\"<code>\",\"period\":30,\"remainingMs\":\"<remainingMs>\"},{\"id\":\"<uuid>\",\"code\":\"<code>\",\"period\":30,\"remainingMs\":\"<remainingMs>\"}]}\n"
+    },
+    {
+      "name": "v4 codes",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/codes",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"codes\":[{\"id\":\"<login>\",\"code\":\"<code>\",\"period\":30,\"remainingMs\":\"<remainingMs>\"},{\"id\":\"<uuid>\",\"code\":\"<code>\",\"period\":30,\"remainingMs\":\"<remainingMs>\"}]}\n"
+    },
+    {
+      "name": "v1 codes",
+      "method": "POST",
+      "target": "/v1/admin/vault/codes",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Route not found.\"}\n"
+    },
+    {
+      "name": "reset a readable vault",
+      "method": "POST",
+      "target": "/v1/admin/vault/reset",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 409,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The Vault on this server can be read, so it was not reset.\"}\n"
+    },
+    {
+      "name": "v1 delete of an API key",
+      "method": "POST",
+      "target": "/v1/admin/vault/delete",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<apiKey>\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This item is no longer in the Vault.\"}\n"
+    },
+    {
+      "name": "delete without an id",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/delete",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "delete a missing item",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/delete",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"missing\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This item is no longer in the Vault.\"}\n"
+    },
+    {
+      "name": "delete an id over the limit",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/delete",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "v2 delete of the API key",
+      "method": "POST",
+      "target": "/v1/admin/vault/v2/delete",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"id\":\"<apiKey>\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]}]}\n"
+    },
+    {
+      "name": "import without the capability",
+      "method": "POST",
+      "target": "/v1/admin/vault/import",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1"
+      },
+      "body": "{\"csv\":\"\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This server cannot open its Vault from here. Update OpenBot Code on the host.\"}\n"
+    },
+    {
+      "name": "import as a member",
+      "method": "POST",
+      "target": "/v1/admin/vault/import",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <memberToken>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"csv\":\"\"}",
+      "status": 403,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Administrator access is required.\"}\n"
+    },
+    {
+      "name": "import without csv",
+      "method": "POST",
+      "target": "/v1/admin/vault/import",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "import a bad csv",
+      "method": "POST",
+      "target": "/v1/admin/vault/import",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"csv\":\"nothing,here\\n\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This file is not a password export in CSV format.\"}\n"
+    },
+    {
+      "name": "import logins",
+      "method": "POST",
+      "target": "/v1/admin/vault/import",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{\"csv\":\"name,url,username,password\\nA,https://a.test,ann,pw-1\\nB,https://c.test,bob,pw-2\\n,,,\\n\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"imported\":2,\"skipped\":0}\n"
+    },
+    {
+      "name": "v4 list after the import",
+      "method": "POST",
+      "target": "/v1/admin/vault/v4/list",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>",
+        "CodeBot-Capabilities": "vault-v1,vault-v2,vault-v3,vault-v4,vault-import-v1"
+      },
+      "body": "{}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"status\":\"ready\",\"items\":[{\"id\":\"<login>\",\"kind\":\"login\",\"website\":\"https://www.a.test/login\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"b.test\",\"username\":\"ann\",\"notes\":\"n\",\"hasPassword\":true,\"hasTwoStep\":true,\"agents\":[\"agent-1\"]},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"https://a.test\",\"username\":\"ann\",\"notes\":\"\",\"hasPassword\":true,\"hasTwoStep\":false},{\"id\":\"<uuid>\",\"kind\":\"login\",\"website\":\"https://c.test\",\"username\":\"bob\",\"notes\":\"\",\"hasPassword\":true,\"hasTwoStep\":false},{\"id\":\"<card>\",\"kind\":\"card\",\"label\":\"Visa\",\"nameOnCard\":\"Ann\",\"brand\":\"visa\",\"last4\":\"1111\",\"expMonth\":4,\"expYear\":2031,\"billingContactId\":null,\"fillSites\":[]}]}\n"
+    }
+  ]
+}
