@@ -35,6 +35,3 @@ path = "src/bin/workflows-probe.rs"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "sync", "time", "macros", "test-util"] }
-# Only for QA's `tests/qa_schedule.rs`, which checks the chrono-tz crate itself against V8.
-chrono = { version = "0.4", default-features = false, features = ["std"] }
-chrono-tz = { version = "0.10", features = ["case-insensitive"] }

@@ -2,7 +2,7 @@
 //! the line that tells a run its local time, written like `Intl.DateTimeFormat("en-US", { weekday: "long", year, month,
 //! day, hour, minute: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" })` does.
 //!
-//! The same code as `codebot_runtime::delivery::local_time` (this crate does not depend on the runtime). It replaced a
+//! `codebot_runtime::delivery::local_time` re-exports this one (the runtime depends on this crate). It replaced a
 //! `chrono-tz` version: `chrono-tz` 0.10.4 compiles its rules into the binary, and they went stale (Casablanca after
 //! 2026 came out +01:00, where V8, JavaScriptCore and the system tzdata 2026f give +00:00).
 //!
@@ -88,10 +88,12 @@ pub fn routine_local_time(scheduled_for: &str, time_zone: Option<&str>) -> Vec<S
     let Some((local, offset)) = local_parts(ms, zone) else {
         return Vec::new();
     };
+    // `year: "numeric"` prints the year of the era: 1 BC (year 0) is `1`, 2 BC (year -1) is `2`, and no era is named.
+    let year = if local.year < 1 { 1 - local.year } else { local.year };
     let text = format!(
         "{}, {}-{:02}-{:02} {:02}:{:02}",
         weekday_name(local.weekday),
-        local.year,
+        year,
         local.month,
         local.day,
         local.hour,
