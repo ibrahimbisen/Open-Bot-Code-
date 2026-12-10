@@ -32,6 +32,22 @@ use std::{
 use std::sync::Mutex as StdMutex;
 use tokio::sync::{Mutex, broadcast, mpsc};
 
+/// The future of one host method, on the heap.
+type ArmFuture<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = Res<Value>> + Send + 'a>>;
+
+/// One arm of [`Host::handle_inner`] as its own boxed future, made in this frame and not in the caller's. In a debug
+/// build every arm of a large `match` keeps its own stack slots, so the inline arms gave `handle_inner` a 420 KB stack
+/// frame and the Tauri shell overflowed its 2 MiB `tokio-rt-worker` stack at `browser:open` (QA-E2E `tauri-port-4`).
+/// Test: `tests/app_stack.rs`.
+#[inline(never)]
+fn arm<'a, F, Fut>(make: F) -> ArmFuture<'a>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Res<Value>> + Send + 'a,
+{
+    Box::pin(make())
+}
+
 /// One running screencast of a tab, shared by the pane (events) and the recorder (frames).
 struct Feed {
     tx: broadcast::Sender<Arc<Frame>>,
@@ -641,7 +657,7 @@ impl Host {
             )
         };
         match method {
-            "launch" => {
+            "launch" => arm(move || async move { {
                 let lazy = p["lazy"] == json!(true);
                 let program = {
                     // Checked and set under one lock: two launches at once start one browser.
@@ -674,10 +690,10 @@ impl Host {
                     self.forget_launch().await;
                 }
                 started
-            }
+            } }).await,
             // The person agreed to download Chrome Headless Shell (TS asks; never without asking): fetch it into
             // `chromeRoot` (default: the app folder), with `browser.download` progress events. The next start finds it.
-            "downloadBrowser" => {
+            "downloadBrowser" => arm(move || async move { {
                 // One download at a time, and no browser start meanwhile (a start waits and then finds it).
                 let _starting = self.starting.lock().await;
                 let root = self.chrome_root(&p).await;
@@ -694,14 +710,14 @@ impl Host {
                 })
                 .await??;
                 Ok(json!({"program": exe.display().to_string()}))
-            }
-            "tabs" => match self.browser.lock().await.clone() {
+            } }).await,
+            "tabs" => arm(move || async move { match self.browser.lock().await.clone() {
                 Some(b) => Ok(json!(b.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
                 // Launched, but not running now (lazy, idle close, crash): no tabs.
                 None if self.launch_params.lock().await.is_some() => Ok(json!([])),
                 None => err("The browser is not launched."),
-            },
-            "openTab" => {
+            } }).await,
+            "openTab" => arm(move || async move { {
                 // Counted while it runs, so the idle close never closes the browser under a tab being opened.
                 struct Opening<'a>(&'a std::sync::atomic::AtomicUsize);
                 impl Drop for Opening<'_> {
@@ -761,44 +777,44 @@ impl Host {
                     return Err(e);
                 }
                 Ok(json!({"tabId": id}))
-            }
-            "closeTab" => {
+            } }).await,
+            "closeTab" => arm(move || async move { {
                 let id = need(&p, "tabId")?.to_string();
                 self.close_by_id(&id).await?;
                 Ok(json!({"ok": true}))
-            }
+            } }).await,
             // Caller state the limits need: running control sessions `[{tabId|null, threadId}]` and running thread ids.
-            "tabsControl" => {
+            "tabsControl" => arm(move || async move { {
                 let mut c = self.control.lock().unwrap_or_else(|e| e.into_inner());
                 c.sessions = p["sessions"].as_array().map(|a| a.iter().filter_map(|v| Some(ControlSession { tab_id: opt(v, "tabId"), thread_id: opt(v, "threadId")? })).collect()).unwrap_or_default();
                 c.running = p["runningThreadIds"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 Ok(json!({"ok": true}))
-            }
+            } }).await,
             // `held`: shown to the user, busy, signing in, take-over sign-in or teach recording (never closed while true).
-            "tabsHold" => {
+            "tabsHold" => arm(move || async move { {
                 let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(t) = l.get_mut(need(&p, "tabId")?) {
                     t.held = p["held"] == json!(true);
                 }
                 Ok(json!({"ok": true}))
-            }
-            "tabsTouch" => {
+            } }).await,
+            "tabsTouch" => arm(move || async move { {
                 self.limits.lock().unwrap_or_else(|e| e.into_inner()).touch(need(&p, "tabId")?, p["nowMs"].as_u64().unwrap_or_else(now_ms));
                 Ok(json!({"ok": true}))
-            }
-            "tabsShare" => {
+            } }).await,
+            "tabsShare" => arm(move || async move { {
                 let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(t) = l.get_mut(need(&p, "tabId")?) {
                     t.shared_threads.insert(need(&p, "threadId")?.to_string());
                 }
                 Ok(json!({"ok": true}))
-            }
-            "tabsSweep" => {
+            } }).await,
+            "tabsSweep" => arm(move || async move { {
                 let idle = p["idleCloseMs"].as_u64().or(Some(tablimits::AGENT_TAB_IDLE_CLOSE_MS));
                 let closed = self.sweep_idle(idle, p["nowMs"].as_u64().unwrap_or_else(now_ms)).await;
                 Ok(json!({"closed": closed}))
-            }
-            "tabsApplyLimit" => {
+            } }).await,
+            "tabsApplyLimit" => arm(move || async move { {
                 let (sessions, running) = self.sessions();
                 let mut chosen = vec![];
                 let closed = self.limits.lock().unwrap_or_else(|e| e.into_inner()).apply_limit(
@@ -810,19 +826,19 @@ impl Host {
                 );
                 self.close_chosen(&chosen).await;
                 Ok(json!({"closed": closed}))
-            }
+            } }).await,
             // Why a tab is gone (`#requireToolTab`): `{message}` or `{message:null}`.
-            "tabsClosedNote" => {
+            "tabsClosedNote" => arm(move || async move { {
                 let id = need(&p, "tabId")?;
                 let l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
                 Ok(json!({"message": l.closed_note(id).map(|n| tablimits::closed_tab_error(n.reason, id)), "ownerThreadId": l.closed_note(id).and_then(|n| n.owner_thread.clone()), "ownerAgentId": l.closed_note(id).and_then(|n| n.owner_agent.clone())}))
-            }
-            "tabsList" => {
+            } }).await,
+            "tabsList" => arm(move || async move { {
                 let l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
                 Ok(json!({"agentTabs": l.agent_tab_count(), "tabs": l.len()}))
-            }
+            } }).await,
             // Challenge detection: the check on the page now, and (`wait:true`) the TS wait loop that polls non-interactive checks.
-            "challenge" => {
+            "challenge" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
                 // Frames in other processes (TS `[...#targetSessions.keys()]`): their frame id is the target id.
@@ -853,17 +869,17 @@ impl Host {
                 .await;
                 self.challenges.lock().await.insert(id, st);
                 Ok(json!({"detected": last.as_ref().map(detected_json), "challenge": out}))
-            }
+            } }).await,
             // The user took over a tab that shows a check: if it is still there afterwards, it is a block.
-            "challengeTakeover" => {
+            "challengeTakeover" => arm(move || async move { {
                 self.challenges.lock().await.entry(need(&p, "tabId")?.to_string()).or_default().note_takeover();
                 Ok(json!({"ok": true}))
-            }
-            "activateTab" => {
+            } }).await,
+            "activateTab" => arm(move || async move { {
                 self.tab(&p).await?.activate().await?;
                 Ok(json!({"ok": true}))
-            }
-            "navigate" => {
+            } }).await,
+            "navigate" => arm(move || async move { {
                 {
                     let (id, url) = (need(&p, "tabId")?.to_string(), need(&p, "url")?.to_string());
                     let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
@@ -873,26 +889,26 @@ impl Host {
                 }
                 let r = self.tab(&p).await?.navigate(need(&p, "url")?, wait(&p), timeout(&p)).await?;
                 Ok(json!({"url": r.url, "sameDocument": r.same_document, "aborted": r.aborted, "elapsedMs": r.elapsed_ms as u64}))
-            }
-            "reload" => {
+            } }).await,
+            "reload" => arm(move || async move { {
                 self.tab(&p).await?.reload(wait(&p), timeout(&p)).await?;
                 Ok(json!({"ok": true}))
-            }
-            "back" | "forward" => {
+            } }).await,
+            "back" | "forward" => arm(move || async move { {
                 let moved = self.tab(&p).await?.go_history(if method == "back" { -1 } else { 1 }, wait(&p), timeout(&p)).await?;
                 Ok(json!({"moved": moved}))
-            }
-            "url" => {
+            } }).await,
+            "url" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 Ok(json!({"url": t.url().await?, "title": t.title().await?}))
-            }
-            "eval" => Ok(json!({"value": self.tab(&p).await?.eval(need(&p, "expression")?).await?})),
+            } }).await,
+            "eval" => arm(move || async move { Ok(json!({"value": self.tab(&p).await?.eval(need(&p, "expression")?).await?})) }).await,
             // TS `evaluate`: options `awaitPromise`, `timeoutMs`, `undefinedAsNull`, `maxBytes`, `overflowNote`; TS failure texts.
-            "evaluate" => {
+            "evaluate" => arm(move || async move { {
                 let options = crate::evaluate::EvalOptions::from_params(&p);
                 Ok(json!({"value": self.tab(&p).await?.evaluate(need(&p, "expression")?, &options).await?}))
-            }
-            "snapshot" => {
+            } }).await,
+            "snapshot" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let include = p["includeText"] != json!(false);
                 let sn = if p["settle"] == json!(true) {
@@ -911,44 +927,44 @@ impl Host {
                 out["loading"] = json!(t.eval("document.readyState !== 'complete'").await.map(|v| v == json!(true)).unwrap_or(false));
                 out["focus"] = self.focus_of(&t).await.unwrap_or(Value::Null);
                 Ok(out)
-            }
-            "cardFilled" => {
+            } }).await,
+            "cardFilled" => arm(move || async move { {
                 self.tab(&p).await?.scrub().add(need(&p, "number")?, p["securityCode"].as_str().unwrap_or(""));
                 Ok(json!({"ok": true}))
-            }
-            "documentSecret" => {
+            } }).await,
+            "documentSecret" => arm(move || async move { {
                 self.tab(&p).await?.scrub().add_document_secret(need(&p, "secret")?, p["shown"] == json!(true));
                 Ok(json!({"ok": true}))
-            }
-            "endDocument" => {
+            } }).await,
+            "endDocument" => arm(move || async move { {
                 self.tab(&p).await?.scrub().end_document();
                 Ok(json!({"ok": true}))
-            }
-            "secretGuardStart" => {
+            } }).await,
+            "secretGuardStart" => arm(move || async move { {
                 let secrets: Vec<String> = p["secrets"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 self.tab(&p).await?.guard_start(secrets).await?;
                 Ok(json!({"ok": true}))
-            }
-            "secretGuardEnd" => Ok(json!({"leaked": self.tab(&p).await?.guard_end().await})),
-            "automationCall" => {
+            } }).await,
+            "secretGuardEnd" => arm(move || async move { Ok(json!({"leaked": self.tab(&p).await?.guard_end().await})) }).await,
+            "automationCall" => arm(move || async move { {
                 let args = p["args"].as_array().cloned().unwrap_or_default();
                 Ok(json!({"value": self.tab(&p).await?.automation_call(need(&p, "function")?, args).await?}))
-            }
-            "viewportGet" => {
+            } }).await,
+            "viewportGet" => arm(move || async move { {
                 Ok(match self.tab(&p).await?.viewport() {
                     Some((width, height, scale)) => json!({"width": width, "height": height, "scale": scale}),
                     None => json!({"width": null, "height": null, "scale": null}),
                 })
-            }
-            "viewportClear" => {
+            } }).await,
+            "viewportClear" => arm(move || async move { {
                 self.tab(&p).await?.clear_viewport().await?;
                 Ok(json!({"ok": true}))
-            }
-            "cursorWatch" => {
+            } }).await,
+            "cursorWatch" => arm(move || async move { {
                 self.tab(&p).await?.set_cursor_watch(p["enabled"] != json!(false));
                 Ok(json!({"ok": true}))
-            }
-            "httpSignInAnswer" => {
+            } }).await,
+            "httpSignInAnswer" => arm(move || async move { {
                 self.tab(&p).await?.answer_http_sign_in(crate::signin::SiteAnswer {
                     origin: need(&p, "origin")?.to_string(),
                     realm: p["realm"].as_str().unwrap_or("").to_string(),
@@ -956,41 +972,41 @@ impl Host {
                     password: p["password"].as_str().unwrap_or("").to_string(),
                 });
                 Ok(json!({"ok": true}))
-            }
-            "signInCookies" => {
+            } }).await,
+            "signInCookies" => arm(move || async move { {
                 let cookies = p["cookies"].as_array().ok_or("cookies must be a list.")?;
                 let set = self.tab(&p).await?.set_sign_in_cookies(cookies).await?;
                 Ok(json!({"set": set}))
-            }
-            "historyClear" => {
+            } }).await,
+            "historyClear" => arm(move || async move { {
                 self.tab(&p).await?.history_clear().await?;
                 Ok(json!({"ok": true}))
-            }
-            "cancelDownload" => {
+            } }).await,
+            "cancelDownload" => arm(move || async move { {
                 self.browser().await?.cancel_download(need(&p, "guid")?).await?;
                 Ok(json!({"ok": true}))
-            }
-            "scrubText" => Ok(json!({"text": self.tab(&p).await?.scrub().text(need(&p, "text")?)})),
-            "paneInput" => {
+            } }).await,
+            "scrubText" => arm(move || async move { Ok(json!({"text": self.tab(&p).await?.scrub().text(need(&p, "text")?)})) }).await,
+            "paneInput" => arm(move || async move { {
                 self.tab(&p).await?.pane_input(&crate::pane::PaneInput::parse(&p["input"])?).await?;
                 Ok(json!({"ok": true}))
-            }
-            "clickTargetAt" => {
+            } }).await,
+            "clickTargetAt" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let found = t.click_target_at(p["x"].as_f64().unwrap_or(0.0), p["y"].as_f64().unwrap_or(0.0), p["inPage"] != json!(false)).await;
                 Ok(json!({"target": found.map(|(role, name)| if name.is_empty() { json!({"role": role}) } else { json!({"role": role, "name": name}) })}))
-            }
-            "selectionText" => Ok(json!({"text": self.tab(&p).await?.selection_text(p["max"].as_u64().unwrap_or(10_000) as usize).await?})),
-            "drag" => {
+            } }).await,
+            "selectionText" => arm(move || async move { Ok(json!({"text": self.tab(&p).await?.selection_text(p["max"].as_u64().unwrap_or(10_000) as usize).await?})) }).await,
+            "drag" => arm(move || async move { {
                 let (from, to) = (Target::from_params(&p, "from")?.ok_or("missing from")?, Target::from_params(&p, "to")?.ok_or("missing to")?);
                 Ok(outcome(self.tab(&p).await?.drag_targets(&from, &to).await?))
-            }
-            "uploadFiles" => {
+            } }).await,
+            "uploadFiles" => arm(move || async move { {
                 let paths: Vec<String> = p["paths"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 self.tab(&p).await?.upload_target(&target(&p)?, &paths).await?;
                 Ok(json!({"ok": true}))
-            }
-            "nodeCall" => {
+            } }).await,
+            "nodeCall" => arm(move || async move { {
                 let args = p["args"].as_array().cloned().unwrap_or_default();
                 let value = self
                     .tab(&p)
@@ -1008,25 +1024,25 @@ impl Host {
                     )
                     .await?;
                 Ok(json!({"value": value}))
-            }
-            "describeTargets" => {
+            } }).await,
+            "describeTargets" => arm(move || async move { {
                 let refs: Vec<String> = p["refs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 let d = self.tab(&p).await?.describe_refs(&refs).await?;
                 Ok(json!(d.iter().map(|x| x.as_ref().map(|c| json!({"tag": c.tag, "text": c.text, "item": c.item}))).collect::<Vec<_>>()))
-            }
-            "focus" => {
+            } }).await,
+            "focus" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 Ok(json!({"focus": self.focus_of(&t).await?}))
-            }
-            "resolveTarget" => {
+            } }).await,
+            "resolveTarget" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let o = ResolveOpts { deadline: None, allow_non_actionable_role: p["allowNonActionableRole"] == json!(true), describe_ambiguity: p["describeAmbiguity"] != json!(false) };
                 let r = t.resolve_target(&target(&p)?, &o).await?;
                 let rev = t.last_revision();
                 let r#ref = r.node.map(|n| format!("{rev}:{}:{n}", r.target_id.as_deref().unwrap_or("main"))).filter(|k| t.has_ref(k));
                 Ok(json!({"backendNodeId": r.node, "targetId": r.target_id, "x": r.x, "y": r.y, "ref": r#ref}))
-            }
-            "waitFor" => {
+            } }).await,
+            "waitFor" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let c = WaitCondition {
                     target: Target::from_params(&p, "target")?,
@@ -1036,15 +1052,15 @@ impl Host {
                 };
                 t.wait_for(&c, Duration::from_millis(p["timeoutMs"].as_u64().unwrap_or(30_000))).await?;
                 Ok(json!({"ok": true}))
-            }
-            "click" => {
+            } }).await,
+            "click" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let (clicks, mods) = (p["clickCount"].as_u64().unwrap_or(1).clamp(1, 3) as u32, p["modifiers"].as_u64().unwrap_or(0) as u32);
                 Ok(outcome(t.click_target(&target(&p)?, button(&p), clicks, mods).await?))
-            }
-            "hover" => Ok(outcome(self.tab(&p).await?.hover_target(&target(&p)?).await?)),
-            "setChecked" => Ok(outcome(self.tab(&p).await?.set_checked_target(&target(&p)?, p["checked"] != json!(false)).await?)),
-            "type" => {
+            } }).await,
+            "hover" => arm(move || async move { Ok(outcome(self.tab(&p).await?.hover_target(&target(&p)?).await?)) }).await,
+            "setChecked" => arm(move || async move { Ok(outcome(self.tab(&p).await?.set_checked_target(&target(&p)?, p["checked"] != json!(false)).await?)) }).await,
+            "type" => arm(move || async move { {
                 // `mode` ("replace" is the TS default) wins over the older `clear` flag.
                 let replace = match p["mode"].as_str() {
                     Some(m) => m == "replace",
@@ -1052,9 +1068,9 @@ impl Host {
                 };
                 let target = Target::from_params(&p, "target")?;
                 Ok(outcome(self.tab(&p).await?.type_with(target.as_ref(), need(&p, "text")?, replace, p["submit"] == json!(true)).await?))
-            }
-            "press" => Ok(outcome(self.tab(&p).await?.press_target(need(&p, "key")?, Target::from_params(&p, "target")?.as_ref()).await?)),
-            "scroll" => {
+            } }).await,
+            "press" => arm(move || async move { Ok(outcome(self.tab(&p).await?.press_target(need(&p, "key")?, Target::from_params(&p, "target")?.as_ref()).await?)) }).await,
+            "scroll" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let (dx, dy) = (p["dx"].as_f64().unwrap_or(0.0), p["dy"].as_f64().unwrap_or(0.0));
                 let deltas = !p["dx"].is_null() || !p["dy"].is_null();
@@ -1064,26 +1080,26 @@ impl Host {
                     None => t.scroll_by(dx, dy, None).await?,
                 }
                 Ok(json!({"ok": true}))
-            }
-            "select" => {
+            } }).await,
+            "select" => arm(move || async move { {
                 let values: Vec<String> = p["values"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 Ok(json!({"selected": self.tab(&p).await?.select_target(&target(&p)?, &values).await?}))
-            }
-            "findText" => {
+            } }).await,
+            "findText" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let tg = Target::Text { text: need(&p, "text")?.to_string(), exact: p["exact"] == json!(true), nth: None };
                 let m = t.semantic_candidates(&tg, &ResolveOpts::default(), snapshot::MAX_TARGET_CANDIDATES).await?;
                 Ok(json!(m.iter().map(|x| json!({"backendNodeId": x.node, "targetId": x.target_id, "role": x.role, "name": x.name})).collect::<Vec<_>>()))
-            }
-            "pageContains" => {
+            } }).await,
+            "pageContains" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 Ok(json!({"matched": t.page_contains(need(&p, "text")?, std::time::Instant::now() + timeout(&p)).await?}))
-            }
-            "handleDialog" => {
+            } }).await,
+            "handleDialog" => arm(move || async move { {
                 self.tab(&p).await?.handle_dialog(p["accept"] != json!(false), p["promptText"].as_str()).await?;
                 Ok(json!({"ok": true}))
-            }
-            "screenshot" => {
+            } }).await,
+            "screenshot" => arm(move || async move { {
                 let fmt = if p["format"] == "png" { ImageFormat::Png } else { ImageFormat::Jpeg(p["quality"].as_u64().unwrap_or(70).clamp(1, 100) as u8) };
                 let t = self.tab(&p).await?;
                 let bytes = match Target::from_params(&p, "target")? {
@@ -1091,12 +1107,12 @@ impl Host {
                     None => t.screenshot(fmt, p["fullPage"] == json!(true)).await?,
                 };
                 Ok(json!({"data": base64::engine::general_purpose::STANDARD.encode(bytes)}))
-            }
-            "viewport" => {
+            } }).await,
+            "viewport" => arm(move || async move { {
                 self.tab(&p).await?.set_viewport(p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32, p["scale"].as_f64().unwrap_or(1.0), false).await?;
                 Ok(json!({"ok": true}))
-            }
-            "screencastStart" => {
+            } }).await,
+            "screencastStart" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
                 if self.feeds.lock().await.get(&id).is_some_and(|f| f.pane.load(Ordering::Relaxed)) {
@@ -1104,13 +1120,13 @@ impl Host {
                 }
                 self.ensure_feed(&t, &p, true).await?;
                 Ok(json!({"ok": true}))
-            }
-            "screencastStop" => {
+            } }).await,
+            "screencastStop" => arm(move || async move { {
                 let id = s(&p, "tabId");
                 self.release_feed(&id, false).await;
                 Ok(json!({"ok": true}))
-            }
-            "recordingStart" => {
+            } }).await,
+            "recordingStart" => arm(move || async move { {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
                 let rec = self.recorder().await?;
@@ -1126,35 +1142,35 @@ impl Host {
                 }
                 started?;
                 Ok(json!({"ok": true}))
-            }
-            "recordingStop" => {
+            } }).await,
+            "recordingStop" => arm(move || async move { {
                 let id = need(&p, "tabId")?.to_string();
                 let reason = p["reason"].as_str().and_then(StopReason::parse).unwrap_or(StopReason::Requested);
                 let r = self.recorder().await?.stop(&id, reason).await;
                 self.release_feed(&id, true).await;
                 Ok(r?.to_json())
-            }
-            "recordingActive" => Ok(json!({"recording": self.recorder().await?.is_recording(need(&p, "tabId")?)})),
-            "downloads" => match self.browser.lock().await.clone() {
+            } }).await,
+            "recordingActive" => arm(move || async move { Ok(json!({"recording": self.recorder().await?.is_recording(need(&p, "tabId")?)})) }).await,
+            "downloads" => arm(move || async move { match self.browser.lock().await.clone() {
                 Some(b) => Ok(json!(b.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
                 // Launched, but not running now (lazy, idle close, crash): no downloads.
                 None if self.launch_params.lock().await.is_some() => Ok(json!([])),
                 None => err("The browser is not launched."),
-            },
-            "relayFailure" => Ok(json!({"failure": self.relay.lock().await.as_ref().and_then(|r| r.exit_failure()).map(|f| match f {
+            } }).await,
+            "relayFailure" => arm(move || async move { Ok(json!({"failure": self.relay.lock().await.as_ref().and_then(|r| r.exit_failure()).map(|f| match f {
                 relay::RelayExitFailure::Unreachable => "unreachable",
                 relay::RelayExitFailure::SignIn => "signIn",
                 relay::RelayExitFailure::Address => "address",
-            })})),
-            "close" => {
+            })})) }).await,
+            "close" => arm(move || async move { {
                 self.forget_launch().await;
                 self.stop_browser(Some("closed")).await;
                 Ok(json!({"ok": true}))
-            }
-            other => match self.handle_ext(other, p).await {
+            } }).await,
+            other => arm(move || async move { match self.handle_ext(other, p).await {
                 Some(r) => r,
                 None => err(format!("unknown method: {other}")),
-            },
+            } }).await,
         }
     }
 

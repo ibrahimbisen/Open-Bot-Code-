@@ -1378,6 +1378,11 @@ impl BrowserApp {
 
     // ---------- the panel ----------
 
+    /// `get visible`: the panel shows the browser now.
+    pub fn visible(&self) -> bool {
+        lock(&self.state).visible
+    }
+
     /// `setVisible`.
     pub async fn set_visible(&self, input: VisibilityInput) {
         let active = {
