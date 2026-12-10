@@ -1,0 +1,1315 @@
+{
+  "steps": [
+    {
+      "op": "list",
+      "args": [],
+      "result": [],
+      "events": []
+    },
+    {
+      "op": "save",
+      "args": [
+        {
+          "id": "",
+          "name": "files",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "events": [
+        {
+          "refresh": "after-background-work"
+        }
+      ]
+    },
+    {
+      "op": "save",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "setEnabled",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000001",
+        false
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": false,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "setEnabled",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000001",
+        true
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "events": [
+        {
+          "refresh": "after-background-work"
+        }
+      ]
+    },
+    {
+      "op": "save",
+      "args": [
+        {
+          "id": "",
+          "name": "site",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "https://mcp.example.com/x",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        }
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000002",
+          "name": "site",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "https://mcp.example.com/x",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "refresh": "after-background-work"
+        }
+      ]
+    },
+    {
+      "op": "signIns",
+      "args": [],
+      "result": [
+        {
+          "mcpServerId": "mcp-00000000-0000-4000-8000-000000000002",
+          "signedIn": false,
+          "needsSignIn": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "op": "signInApp",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002"
+      ],
+      "result": {
+        "redirectUrl": null,
+        "app": null
+      },
+      "events": []
+    },
+    {
+      "op": "saveSignInApp",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000001",
+        "client"
+      ],
+      "error": {
+        "name": "Error",
+        "message": "Save this MCP server as a URL server before you add a sign-in app."
+      },
+      "events": []
+    },
+    {
+      "op": "saveSignInApp",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002",
+        ""
+      ],
+      "error": {
+        "name": "Error",
+        "message": "This computer cannot keep a sign-in app."
+      },
+      "events": []
+    },
+    {
+      "op": "removeSignInApp",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002"
+      ],
+      "error": {
+        "name": "Error",
+        "message": "This computer cannot keep a sign-in app."
+      },
+      "events": []
+    },
+    {
+      "op": "signOut",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002"
+      ],
+      "result": [
+        {
+          "mcpServerId": "mcp-00000000-0000-4000-8000-000000000002",
+          "signedIn": false,
+          "needsSignIn": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "op": "receiveSignInAddress",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002"
+      ],
+      "result": "ended",
+      "events": []
+    },
+    {
+      "op": "signInLink",
+      "args": [],
+      "result": null,
+      "events": []
+    },
+    {
+      "op": "signInFailure",
+      "args": [],
+      "result": null,
+      "events": []
+    },
+    {
+      "op": "signInOffer",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000002",
+          "name": "site",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "https://mcp.example.com/x",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        }
+      ],
+      "result": "none",
+      "events": []
+    },
+    {
+      "op": "enabled",
+      "args": [],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000002",
+          "name": "site",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "https://mcp.example.com/x",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        }
+      ],
+      "events": []
+    },
+    {
+      "op": "builtIn",
+      "args": [],
+      "result": [],
+      "events": []
+    },
+    {
+      "op": "handoffNames",
+      "args": [],
+      "result": [
+        "files2",
+        "site"
+      ],
+      "events": []
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null
+      },
+      "events": [
+        {
+          "refresh": "after-background-work"
+        }
+      ]
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null
+      },
+      "events": []
+    },
+    {
+      "op": "recordFailedStart",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": null,
+      "events": []
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null
+      },
+      "events": [
+        {
+          "refresh": "after-background-work"
+        }
+      ]
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null
+      },
+      "events": []
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "",
+          "name": "unsaved",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null
+      },
+      "events": []
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "",
+          "name": "  ",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "error": {
+        "name": "Error",
+        "message": "Enter a name for this MCP server."
+      },
+      "events": []
+    },
+    {
+      "op": "test",
+      "args": [
+        {
+          "id": "",
+          "name": "h",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "http://127.0.0.1:1/mcp",
+          "headers": [
+            {
+              "key": "bad key",
+              "value": "v"
+            }
+          ]
+        }
+      ],
+      "error": {
+        "name": "Error",
+        "message": "Header names cannot contain spaces or symbols such as : ( ) /. Use a name such as Authorization, and put the key or token in Value."
+      },
+      "events": []
+    },
+    {
+      "op": "inspect",
+      "args": [
+        {
+          "id": "",
+          "name": "h",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "http://127.0.0.1:1/mcp",
+          "headers": [
+            {
+              "key": "bad key",
+              "value": "v"
+            }
+          ]
+        },
+        false
+      ],
+      "result": {
+        "toolCount": 0,
+        "error": "Headers.append: \"bad key\" is an invalid header name.",
+        "tools": [],
+        "needs": null
+      },
+      "events": []
+    },
+    {
+      "op": "inspect",
+      "args": [
+        {
+          "id": "",
+          "name": "h",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "nope",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        },
+        false
+      ],
+      "error": {
+        "name": "Error",
+        "message": "Enter an http or https address."
+      },
+      "events": []
+    },
+    {
+      "op": "inspect",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        true
+      ],
+      "result": {
+        "toolCount": 4,
+        "error": null,
+        "tools": [
+          "alpha",
+          "beta",
+          "gamma",
+          "délta"
+        ],
+        "needs": null
+      },
+      "events": []
+    },
+    {
+      "op": "callTool",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        "alpha",
+        {
+          "x": 1
+        }
+      ],
+      "result": {
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "called alpha with {\"x\":1}"
+            }
+          ]
+        }
+      },
+      "events": []
+    },
+    {
+      "op": "callTool",
+      "args": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        "fail",
+        {}
+      ],
+      "result": {
+        "error": "MCP error -32602: bad arguments"
+      },
+      "events": []
+    },
+    {
+      "op": "reportDrops",
+      "args": [
+        "claude",
+        [
+          {
+            "name": "files2",
+            "reason": "command_not_found",
+            "detail": "Command not found: /opt/tools/bin/files"
+          },
+          {
+            "name": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          },
+          {
+            "name": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. secret-env-value"
+          },
+          {
+            "name": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          },
+          {
+            "name": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost.",
+            "signIn": true
+          }
+        ]
+      ],
+      "result": null,
+      "events": [
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "files2",
+            "reason": "command_not_found",
+            "detail": "Command not found: /opt/tools/bin/files"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "OpenBot Code could not start the MCP server files2, because its program is not installed on the computer that runs OpenBot Code. Install the app that gives files2 on that computer, or turn files2 off in Marketplace, Apps."
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Claude did not get the MCP server \"other\". Command not found: files"
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. •••"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Claude did not get the MCP server \"files2\". The server is off. secret-env-value"
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "The provider could not start it."
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Sign in to ghost."
+        }
+      ]
+    },
+    {
+      "op": "reportDrops",
+      "args": [
+        "claude",
+        [
+          {
+            "name": "files2",
+            "reason": "command_not_found",
+            "detail": "Command not found: /opt/tools/bin/files"
+          },
+          {
+            "name": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          },
+          {
+            "name": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. secret-env-value"
+          },
+          {
+            "name": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          },
+          {
+            "name": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost.",
+            "signIn": true
+          }
+        ]
+      ],
+      "result": null,
+      "events": []
+    },
+    {
+      "op": "reportDrops",
+      "args": [
+        "codex",
+        [
+          {
+            "name": "files2",
+            "reason": "command_not_found",
+            "detail": "Command not found: /opt/tools/bin/files"
+          },
+          {
+            "name": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          },
+          {
+            "name": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. secret-env-value"
+          },
+          {
+            "name": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          },
+          {
+            "name": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost.",
+            "signIn": true
+          }
+        ]
+      ],
+      "result": null,
+      "events": [
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "codex",
+            "server": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. •••"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "ChatGPT did not get the MCP server \"files2\". The server is off. secret-env-value"
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "codex",
+            "server": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "The provider could not start it."
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "codex",
+            "server": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Sign in to ghost."
+        }
+      ]
+    },
+    {
+      "op": "changed",
+      "args": [
+        "now",
+        [
+          "other"
+        ]
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        },
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000002",
+          "name": "site",
+          "transport": "http",
+          "enabled": true,
+          "command": "",
+          "args": [],
+          "env": [],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "https://mcp.example.com/x",
+          "headers": [
+            {
+              "key": "Authorization",
+              "value": "Bearer secret-header-value"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "reportDrops",
+      "args": [
+        "claude",
+        [
+          {
+            "name": "files2",
+            "reason": "command_not_found",
+            "detail": "Command not found: /opt/tools/bin/files"
+          },
+          {
+            "name": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          },
+          {
+            "name": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. secret-env-value"
+          },
+          {
+            "name": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          },
+          {
+            "name": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost.",
+            "signIn": true
+          }
+        ]
+      ],
+      "result": null,
+      "events": [
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "other",
+            "reason": "command_not_found",
+            "detail": "Command not found: files"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Claude did not get the MCP server \"other\". Command not found: files"
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "files2",
+            "reason": "unusable",
+            "detail": "The server is off. •••"
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Claude did not get the MCP server \"files2\". The server is off. secret-env-value"
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "files2",
+            "reason": "failed_in_provider",
+            "detail": "The provider could not start it."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "The provider could not start it."
+        },
+        {
+          "warn": "An MCP server was not given to a provider.",
+          "data": {
+            "provider": "claude",
+            "server": "ghost",
+            "reason": "unusable",
+            "detail": "Sign in to ghost."
+          }
+        },
+        {
+          "emitError": "mcp_server_not_started",
+          "text": "Sign in to ghost."
+        }
+      ]
+    },
+    {
+      "op": "redact",
+      "args": [
+        "env secret-env-value and header secret-header-value and sk-ant-api03-abcdefghijklmnopqrstuvwxyz"
+      ],
+      "result": "env ••• and header secret-header-value and [redacted]",
+      "events": []
+    },
+    {
+      "op": "redactForAgent",
+      "args": [
+        "env secret-env-value and header secret-header-value and sk-ant-api03-abcdefghijklmnopqrstuvwxyz"
+      ],
+      "result": "env ••• and header secret-header-value and [redacted]",
+      "events": []
+    },
+    {
+      "op": "remove",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000002"
+      ],
+      "result": [
+        {
+          "id": "mcp-00000000-0000-4000-8000-000000000001",
+          "name": "files2",
+          "transport": "stdio",
+          "enabled": true,
+          "command": "node",
+          "args": [
+            "MOCK",
+            "stdio",
+            "ok"
+          ],
+          "env": [
+            {
+              "key": "API_TOKEN",
+              "value": "secret-env-value"
+            }
+          ],
+          "envPassthrough": [],
+          "workingDirectory": "",
+          "url": "",
+          "headers": []
+        }
+      ],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "remove",
+      "args": [
+        "mcp-00000000-0000-4000-8000-000000000001"
+      ],
+      "result": [],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "remove",
+      "args": [
+        "missing"
+      ],
+      "result": [],
+      "events": [
+        {
+          "refresh": "now"
+        }
+      ]
+    },
+    {
+      "op": "list",
+      "args": [],
+      "result": [],
+      "events": []
+    }
+  ]
+}
