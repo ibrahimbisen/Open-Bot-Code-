@@ -22,7 +22,7 @@ use crate::local_server::{RestartTracker, RunningServer, SpawnSpec, find_free_po
 use crate::paths::{Root, resolve_roots};
 use crate::watch::{Notification, Watchers};
 use codebot_bridge::protocol::RpcError;
-use codebot_bridge::server::{Call, EventSink, Registry};
+use codebot_bridge::server::{Call, CallResult, EventSink, Registry};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -38,6 +38,33 @@ const WATCH_SUBSCRIBER: &str = "main";
 const MAX_SUBSCRIBER: usize = 128;
 
 pub type FolderSource = Arc<dyn Fn(&str) -> Option<Vec<String>> + Send + Sync>;
+
+/// The answer of a scoped explorer call for another server (the `remote` branches of `explorer-handlers.ts`), given the
+/// method and the renderer's params. The app without a TypeScript main process installs it
+/// (`codebot_workspace_app::explorer_remote`, [`Workspace::set_remote_explorer`]); in the Electron app the TypeScript
+/// handlers route other servers before the core, so it stays unset there and every call is local.
+pub type RemoteExplorer = Arc<
+    dyn Fn(String, Value) -> std::pin::Pin<Box<dyn std::future::Future<Output = CallResult> + Send>> + Send + Sync,
+>;
+
+/// The scoped explorer channels, each with a branch for another server.
+pub const SCOPED_EXPLORER: [&str; 15] = [
+    "explorer:roots",
+    "explorer:list",
+    "explorer:stat",
+    "explorer:read",
+    "explorer:write",
+    "explorer:create",
+    "explorer:rename",
+    "explorer:trash",
+    "explorer:reveal",
+    "explorer:watch",
+    "explorer:unwatch",
+    "explorer:git-status",
+    "explorer:git-log",
+    "explorer:git-commit-files",
+    "explorer:git-diff",
+];
 
 pub struct WorkspaceConfig {
     pub git_command: String,
@@ -75,6 +102,7 @@ pub struct Workspace {
     servers: tokio::sync::Mutex<HashMap<String, RunningServer>>,
     restarts: Mutex<RestartTracker>,
     children: Children,
+    remote: Mutex<Option<RemoteExplorer>>,
 }
 
 #[derive(Deserialize)]
@@ -149,7 +177,25 @@ impl Workspace {
             servers: tokio::sync::Mutex::new(HashMap::new()),
             restarts: Mutex::new(RestartTracker::default()),
             children: Children::default(),
+            remote: Mutex::new(None),
         })
+    }
+
+    /// Installs the branch of the scoped explorer calls for another server ([`RemoteExplorer`]).
+    pub fn set_remote_explorer(&self, remote: RemoteExplorer) {
+        *self.remote.lock().unwrap() = Some(remote);
+    }
+
+    /// The branch for another server, when one is installed and the call is a scoped explorer call whose `serverId` is
+    /// not `local`. The branch also answers a request without a valid `serverId`, with the errors of
+    /// `parseAgentRequest`.
+    fn remote_branch(&self, call: &Call) -> Option<RemoteExplorer> {
+        if !SCOPED_EXPLORER.contains(&call.method.as_str())
+            || call.params.get("serverId").and_then(Value::as_str) == Some(LOCAL_SERVER_ID)
+        {
+            return None;
+        }
+        self.remote.lock().unwrap().clone()
     }
 
     /// Stops watchers, background refreshes and local server children. Call before the process exits.
@@ -432,7 +478,12 @@ pub fn register(registry: &mut Registry, workspace: Arc<Workspace>) {
         let workspace = workspace.clone();
         registry.register(method, move |call| {
             let workspace = workspace.clone();
-            async move { workspace.call(call).await.map_err(RpcError::from) }
+            async move {
+                if let Some(remote) = workspace.remote_branch(&call) {
+                    return remote(call.method, call.params).await;
+                }
+                workspace.call(call).await.map_err(RpcError::from)
+            }
         });
     }
 }

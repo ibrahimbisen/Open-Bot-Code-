@@ -1,10 +1,12 @@
 //! codebot-workspace-app: the app channels of agent folders, channel folders, local servers, macOS Automation and the
-//! core side of Computer Use, for the app without a TypeScript main process (the Tauri shell). The groups of
-//! `crates/core/src/channels/` (owner WS) register them.
+//! core side of Computer Use, and the window-free part of the hidden reload, for the app without a TypeScript main
+//! process (the Tauri shell). The groups of `crates/core/src/channels/` (owner WS) register them.
 pub mod agent_folders;
 pub mod channel_folders;
 pub mod collate;
+pub mod explorer_remote;
 pub mod folders;
+pub mod hidden_reload;
 pub mod inputs;
 pub mod mac_automation;
 pub mod node_path;
