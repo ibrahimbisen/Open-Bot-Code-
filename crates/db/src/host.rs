@@ -480,7 +480,9 @@ fn repair_permissions(path: &Path, owner_bits: u32) {
     }
 }
 
+// Not Unix: `set_readonly(false)` only clears the read-only attribute (the lint's world-writable case is Unix).
 #[cfg(not(unix))]
+#[allow(clippy::permissions_set_readonly_false)]
 fn repair_permissions(path: &Path, _owner_bits: u32) {
     if let Ok(metadata) = std::fs::metadata(path) {
         let mut permissions = metadata.permissions();
