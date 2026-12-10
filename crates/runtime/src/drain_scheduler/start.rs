@@ -466,7 +466,7 @@ impl Ctx<'_> {
             }
         };
         // the client: its id, or `{id, provider}` (the provider is the agent's when the answer is the id only)
-        let client_id = if client.is_string() { client.clone() } else { client.get("id").cloned().unwrap_or(Value::Null) };
+        let client_id = drain_client(&client);
         let client_provider = gs(&client, "provider").unwrap_or(&provider).to_string();
         self.call("hooks.deliveriesStarting", &[batch_ids, json!({ "pickedAt": picked_at, "providerStartMs": if provider_running { Value::Null } else { json!(self.state.now - picked_at) } })])?;
         let task_thread = match &start.task_id {
@@ -602,7 +602,7 @@ impl Ctx<'_> {
                     return Err(error);
                 }
                 let unavailable = thread_id.clone();
-                if self.call("conversation.loadedClientFor", &[json!(unavailable)])? == client_id {
+                if same_client_answer(&self.call("conversation.loadedClientFor", &[json!(unavailable)])?, &client_id) {
                     self.call("conversation.unloadThread", &[json!(unavailable)])?;
                 }
                 thread_id = self.call("threads.ensureThread", &[agent.clone(), client_id.clone(), execution_thread.clone()])?.as_str().unwrap_or("").to_string();
@@ -1369,6 +1369,23 @@ struct TurnParams {
     prompt: Prompt,
 }
 
+/// The client that the drain passes on from the answer of `providers.ensureAgentClient`: an id (text), a client of the
+/// host's port table (`{$client, provider, ...}`, passed whole: the ports and the thread lifecycle decode it), or
+/// `{id, provider}` (its id).
+fn drain_client(answer: &Value) -> Value {
+    if answer.is_string() || answer.get("$client").is_some() {
+        return answer.clone();
+    }
+    answer.get("id").cloned().unwrap_or(Value::Null)
+}
+
+/// `loadedClientFor(threadId) === client`: the same client id (TS compares the objects; here an id, a `$client` or an
+/// `{id}` record name the client). No client is never the same.
+fn same_client_answer(answer: &Value, client: &Value) -> bool {
+    use crate::thread_lifecycle::ctx::client_id_of;
+    client_id_of(client).is_some() && client_id_of(answer) == client_id_of(client)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Ctx, DrainState};
@@ -1391,6 +1408,22 @@ mod tests {
         for refusals in [50, 51, 52, 63, 64, 65] {
             assert_eq!(busy_retry_delay_ms(refusals), 120_000, "{refusals} refusals");
         }
+    }
+
+    /// RT-WIRE3 item 9: the host answers `providers.ensureAgentClient` with an encoded client; the drain passes it on
+    /// whole (its id was read as `id` and was null: "threads.ensureThread: invalid parameter client").
+    #[test]
+    fn an_encoded_client_goes_on_whole() {
+        let encoded = json!({ "$client": "c1", "provider": "codex", "readsHistory": true });
+        assert_eq!(drain_client(&encoded), encoded);
+        assert_eq!(drain_client(&json!("c2")), json!("c2"));
+        assert_eq!(drain_client(&json!({ "id": "c3", "provider": "claude" })), json!("c3"));
+        assert_eq!(drain_client(&json!({})), Value::Null);
+        assert!(same_client_answer(&json!({ "$client": "c1" }), &encoded));
+        assert!(same_client_answer(&json!("c2"), &json!("c2")));
+        assert!(!same_client_answer(&json!({ "$client": "c9" }), &encoded));
+        assert!(!same_client_answer(&Value::Null, &Value::Null));
+        assert!(!same_client_answer(&Value::Null, &encoded));
     }
 
     struct NoPorts;
