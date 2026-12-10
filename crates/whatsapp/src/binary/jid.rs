@@ -28,23 +28,94 @@ impl FullJid {
     }
 }
 
-/// JavaScript `+text` for the device part: decimal (and the other forms `Number` takes are not used by WhatsApp).
+/// JavaScript `+text` for the device part (`StringToNumber`: white space, sign, decimals with an exponent,
+/// `0x`/`0o`/`0b`, `Infinity`). A device is a `u32` here: a value it cannot hold (negative, fractional, too large,
+/// `NaN`) is `None`, which the encoder writes as 0.
 fn js_number(text: &str) -> Option<u32> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return Some(0);
-    }
-    trimmed.parse::<u32>().ok()
+    let value = js_string_to_number(text);
+    (value.is_finite() && value >= 0.0 && value.fract() == 0.0 && value <= u32::MAX as f64).then_some(value as u32)
 }
 
-/// JavaScript `parseInt(text)` for small non-negative numbers: leading digits, `None` for `NaN`.
+/// JavaScript `StringToNumber` (`Number(text)`); `NaN` for text that is not a number.
+fn js_string_to_number(text: &str) -> f64 {
+    let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    if trimmed.is_empty() {
+        return 0.0;
+    }
+    let radix = |prefix: &str, base: u32| -> Option<f64> {
+        let digits = trimmed.strip_prefix(prefix).or_else(|| trimmed.strip_prefix(&prefix.to_uppercase()))?;
+        if digits.is_empty() {
+            return Some(f64::NAN);
+        }
+        digits.chars().try_fold(0.0f64, |acc, c| c.to_digit(base).map(|d| acc * base as f64 + d as f64)).or(Some(f64::NAN))
+    };
+    if let Some(value) = radix("0x", 16).or_else(|| radix("0o", 8)).or_else(|| radix("0b", 2)) {
+        return value;
+    }
+    let (sign, unsigned) = match trimmed.as_bytes()[0] {
+        b'-' => (-1.0, &trimmed[1..]),
+        b'+' => (1.0, &trimmed[1..]),
+        _ => (1.0, trimmed),
+    };
+    if unsigned == "Infinity" {
+        return sign * f64::INFINITY;
+    }
+    // StrUnsignedDecimalLiteral: digits [. digits] [e [sign] digits], with a digit before or after the dot.
+    let bytes = unsigned.as_bytes();
+    let mut at = 0;
+    let run = |at: &mut usize| {
+        let start = *at;
+        while *at < bytes.len() && bytes[*at].is_ascii_digit() {
+            *at += 1;
+        }
+        *at - start
+    };
+    let mut mantissa = run(&mut at);
+    if at < bytes.len() && bytes[at] == b'.' {
+        at += 1;
+        mantissa += run(&mut at);
+    }
+    if mantissa == 0 {
+        return f64::NAN;
+    }
+    if at < bytes.len() && (bytes[at] == b'e' || bytes[at] == b'E') {
+        at += 1;
+        if at < bytes.len() && (bytes[at] == b'+' || bytes[at] == b'-') {
+            at += 1;
+        }
+        if run(&mut at) == 0 {
+            return f64::NAN;
+        }
+    }
+    if at != bytes.len() {
+        return f64::NAN;
+    }
+    unsigned.parse::<f64>().map_or(f64::NAN, |value| sign * value)
+}
+
+/// JavaScript `parseInt(text)`: white space, a sign, an optional `0x`, then the leading digits; `None` for `NaN`.
+/// A domain type is a `u32` here, so a negative result is `None` and a larger one is held at `u32::MAX`.
 fn js_parse_int(text: &str) -> Option<u32> {
-    let trimmed = text.trim_start();
-    let digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let trimmed = text.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let (negative, unsigned) = match trimmed.as_bytes().first() {
+        Some(b'-') => (true, &trimmed[1..]),
+        Some(b'+') => (false, &trimmed[1..]),
+        _ => (false, trimmed),
+    };
+    let (radix, body) = match unsigned.get(..2) {
+        Some("0x") | Some("0X") => (16, &unsigned[2..]),
+        _ => (10, unsigned),
+    };
+    let digits: Vec<u32> = body.chars().map_while(|c| c.to_digit(radix)).collect();
     if digits.is_empty() {
         return None;
     }
-    digits.parse::<u64>().ok().map(|value| value.min(u32::MAX as u64) as u32)
+    let value = digits.iter().fold(0u64, |acc, d| acc.saturating_mul(radix as u64).saturating_add(*d as u64));
+    match (negative, value) {
+        (true, 0) => Some(0),
+        (true, _) => None,
+        (false, value) => Some(value.min(u32::MAX as u64) as u32),
+    }
 }
 
 /// `jidDecode`.
@@ -182,5 +253,36 @@ mod tests {
         assert_eq!(jid_encode("1", "lid", Some(0), Some(0)), "1@lid");
         assert_eq!(jid_encode("1", "lid", Some(3), Some(1)), "1_1:3@lid");
         assert_eq!(transfer_device("1:5@s.whatsapp.net", "9@lid"), "9:5@lid");
+    }
+
+    #[test]
+    fn reads_the_device_like_javascript_number() {
+        for (text, want) in [
+            ("7", Some(7)),
+            (" 7\t", Some(7)),
+            ("+7", Some(7)),
+            ("7.0", Some(7)),
+            ("1e2", Some(100)),
+            ("0x10", Some(16)),
+            ("0B11", Some(3)),
+            ("0o17", Some(15)),
+            (".5e1", Some(5)),
+            ("", Some(0)),
+            ("-0", Some(0)),
+            ("x", None),
+            ("1.5", None),
+            ("-1", None),
+            ("4294967297", None),
+            ("Infinity", None),
+            ("inf", None),
+            ("1e", None),
+            ("0x", None),
+            ("1_0", None),
+        ] {
+            assert_eq!(js_number(text), want, "{text:?}");
+        }
+        for (text, want) in [("5", Some(5)), ("+5", Some(5)), (" 7x", Some(7)), ("0x1f", Some(31)), ("-0", Some(0)), ("-3", None), ("x", None), ("0x", None)] {
+            assert_eq!(js_parse_int(text), want, "{text:?}");
+        }
     }
 }
