@@ -98,6 +98,11 @@ The tree is green: `cargo check -p codebot-core --offline --tests` passed with t
 - Parity from TS output: excerpts and preview pages only. The service, cache and input tests are hand-written from
   the TS code.
 
+- 05:40: shell folder in scratch: clippy -D warnings clean; tests 4 of 5 passed, the fifth only failed on a file path
+  (fixed with `include_str!`); its rerun is blocked by a compile error in `codebot-host`
+  (`api_routes/agent_view.rs:132`, not AUTH-B). `tests/live_parity.rs`: 5 passed. Core clippy on
+  `channels/{cloud_sync,live_pages,live_page_shares}.rs`: clean (one fix in `live_page_shares.rs`).
+
 ### How to run the tests
 
 - `$OBC/tools/heavy.sh cargo test -p codebot-cloud-sync --offline --lib`
