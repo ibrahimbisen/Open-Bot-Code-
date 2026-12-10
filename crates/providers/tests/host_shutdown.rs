@@ -2,7 +2,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use codebot_providers::acp::{AcpClient, AcpConfig};
-use codebot_providers::acp_facade::{AcpFacade, FacadeOptions};
+use codebot_providers::acp_facade::{AcpFacade, FacadeEvent, FacadeOptions};
 use codebot_providers::acp_flavor::custom_agent_flavor;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
@@ -161,8 +161,7 @@ async fn a_closed_facade_client_ends_and_the_host_then_ends_at_once() {
     assert!(took < QUIT_LIMIT, "the host took {took:?} to end");
 }
 
-#[tokio::test]
-async fn closing_a_facade_ends_its_event_stream() {
+fn started_facade() -> (AcpFacade, tokio::sync::mpsc::UnboundedReceiver<FacadeEvent>) {
     let (client, events) = AcpClient::new(AcpConfig {
         executable: FAKE_ACP.into(),
         args: Vec::new(),
@@ -173,7 +172,33 @@ async fn closing_a_facade_ends_its_event_stream() {
     });
     client.start().unwrap();
     let options = FacadeOptions { label: "fake".into(), discovery_cwd: std::env::temp_dir().display().to_string(), ..FacadeOptions::default() };
-    let (facade, mut out) = AcpFacade::with_options(client, events, custom_agent_flavor("fake"), options);
+    AcpFacade::with_options(client, events, custom_agent_flavor("fake"), options)
+}
+
+#[tokio::test]
+async fn a_facade_stopped_during_a_turn_forgets_the_turn_before_the_agent_ends() {
+    let (facade, mut out) = started_facade();
+    facade.request("initialize", &json!({})).await.unwrap();
+    let thread = facade.request("thread/start", &json!({"cwd": std::env::temp_dir()})).await.unwrap();
+    let input = json!([{"type": "text", "text": "hang", "text_elements": []}]);
+    facade.request("turn/start", &json!({"threadId": thread["thread"]["id"], "input": input})).await.unwrap();
+    let started = Instant::now();
+    facade.stop().await;
+    assert!(started.elapsed() < QUIT_LIMIT, "stop took {:?}", started.elapsed());
+    let mut ends = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(300), out.recv()).await {
+        if let FacadeEvent::Notification(note) = event
+            && note.method == "turn/completed"
+        {
+            ends.push(note.params);
+        }
+    }
+    assert_eq!(ends, Vec::<Value>::new(), "the stopped turn was ended after the stop");
+}
+
+#[tokio::test]
+async fn closing_a_facade_ends_its_event_stream() {
+    let (facade, mut out) = started_facade();
     facade.request("initialize", &json!({})).await.unwrap();
     facade.close().await;
     let ended = tokio::time::timeout(QUIT_LIMIT, async {

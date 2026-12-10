@@ -79,7 +79,7 @@ impl AcpFacade {
         self.flag("unsentTaskTurns") == json!(true)
     }
 
-    fn is_current(&self, session: &str, held: &Arc<Mutex<Thread>>) -> bool {
+    pub(super) fn is_current(&self, session: &str, held: &Arc<Mutex<Thread>>) -> bool {
         self.thread(session).is_some_and(|thread| Arc::ptr_eq(&thread, held))
     }
 
@@ -344,7 +344,7 @@ impl AcpFacade {
         });
         let start = mapper.start();
         guard.started_at = self.next_started_at();
-        guard.mapper = Some(mapper);
+        Self::begin_turn(guard, mapper);
         Self::hold_for_turn(guard);
         guard.last_activity = Instant::now();
         guard.steer_replies.clear();
@@ -363,7 +363,9 @@ impl AcpFacade {
         };
         mapper.mark_stopped();
         if !mapper.is_unprompted() {
+            let serial = guard.turn_serial;
             drop(guard);
+            self.abandon_after_grace(thread_id, &thread, serial);
             self.inner.client.cancel(thread_id)?;
             return Ok(json!({}));
         }

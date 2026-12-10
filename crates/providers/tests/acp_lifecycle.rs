@@ -211,3 +211,40 @@ async fn a_turn_lost_again_after_the_resend_fails() {
     let (setup, _log) = hermes("lost-turn-twice", "0");
     one_turn(setup).await;
 }
+
+#[tokio::test]
+async fn a_session_the_agent_closes_only_when_forced_is_closed_before_it_is_loaded() {
+    let (mut run, gate) = scenario(setup("resume-forced-close"));
+    run.call("initialize", serde_json::from_str(support::INIT).unwrap()).await;
+    let resumed = run.call("thread/resume", json!({"threadId": "old-1", "cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
+    let thread = resumed["result"]["thread"]["id"].as_str().unwrap().to_string();
+    run.prompt(&thread, "next").await;
+    run.turns_completed(1).await;
+    finish("resume-forced-close", run, gate, &[]).await;
+}
+
+#[tokio::test]
+async fn two_resumes_of_one_session_at_once_open_it_once() {
+    let (mut run, gate) = scenario(setup("resume-twice-at-once"));
+    run.call("initialize", serde_json::from_str(support::INIT).unwrap()).await;
+    let open = json!({"threadId": "old-1", "cwd": "/w", "runtimeWorkspaceRoots": ["/w"]});
+    let (first, second) = tokio::join!(run.facade.request("thread/resume", &open), run.facade.request("thread/resume", &open));
+    for answer in [first, second] {
+        run.results.push(json!({"method": "thread/resume", "ok": true, "result": answer.unwrap()}));
+    }
+    finish("resume-twice-at-once", run, gate, &[]).await;
+}
+
+#[test]
+fn the_discard_command_gets_the_session_id_quoted_for_its_launcher() {
+    let args = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+    let direct = RunCommand { executable: "/opt/hermes".into(), args: args(&["sessions", "discard", "{sessionId}", "--yes"]), windows_verbatim: false };
+    assert_eq!(direct.for_session("s 1").args, args(&["sessions", "discard", "s 1", "--yes"]));
+    let launcher = RunCommand {
+        executable: "cmd.exe".into(),
+        args: args(&["/d", "/s", "/c", "\"\"C:\\h\\hermes.cmd\" sessions discard \"{sessionId}\" --yes\""]),
+        windows_verbatim: true,
+    };
+    assert_eq!(launcher.for_session("s-2").args[3], "\"\"C:\\h\\hermes.cmd\" sessions discard s-2 --yes\"");
+    assert_eq!(launcher.for_session("a %b%").args[3], "\"\"C:\\h\\hermes.cmd\" sessions discard \"a %%cd:~,%b%%cd:~,%\" --yes\"");
+}

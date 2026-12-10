@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use codebot_providers::acp::{AcpClient, AcpConfig, AcpEvent};
-use codebot_providers::acp_facade::{AcpFacade, FacadeEvent, FacadeOptions};
+use codebot_providers::acp_facade::{AcpFacade, FacadeEvent, FacadeOptions, RunCommand};
 use codebot_providers::acp_flavor::flavor_from_key;
 use codebot_providers::codex::{ClientError, CodexClient, CodexConfig, Event, is_turn_context_block};
 use codebot_providers::pipe::{PipeClient, PipeEvent};
@@ -72,6 +72,14 @@ fn error_json(error: &ClientError) -> Value {
 
 fn text<'a>(params: &'a Value, key: &str) -> &'a str {
     params.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn run_command_of(value: &Value) -> Option<RunCommand> {
+    Some(RunCommand {
+        executable: value.get("executable")?.as_str()?.to_owned(),
+        args: value.get("args")?.as_array()?.iter().map(|argument| argument.as_str().map(str::to_owned)).collect::<Option<Vec<_>>>()?,
+        windows_verbatim: value.get("windowsVerbatim").and_then(Value::as_bool).unwrap_or(false),
+    })
 }
 
 fn name_key_of(params: &Value) -> String {
@@ -196,6 +204,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 record_history: params.get("recordHistory").and_then(Value::as_bool).unwrap_or(false),
                 request_timeout: timeout,
                 idle_release: params.get("idleReleaseMs").and_then(Value::as_u64).map(Duration::from_millis).unwrap_or(FacadeOptions::default().idle_release),
+                lost_turns_command: params.get("lostTurnsCommand").and_then(run_command_of),
                 label,
                 ..FacadeOptions::default()
             };

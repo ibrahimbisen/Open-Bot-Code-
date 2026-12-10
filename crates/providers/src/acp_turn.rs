@@ -185,6 +185,10 @@ impl TurnMapper {
         std::mem::take(&mut self.tool_loop)
     }
 
+    pub fn mark_answered(&mut self) {
+        self.answered = true;
+    }
+
     /// True when the agent cancelled before it showed anything: the caller sends the prompt again.
     pub fn cancelled_unstarted(&self, response: &Value) -> bool {
         response.get("stopReason").and_then(Value::as_str) == Some("cancelled")
@@ -655,7 +659,6 @@ impl TurnMapper {
         self.tool_items.len()
     }
 
-    /// The agent sent nothing for too long: end the turn as failed with cause `stalled`.
     pub fn finish_abandoned(&mut self, status: &str, error: Option<String>, cause: Option<&'static str>) -> Vec<Notification> {
         let mut out = Vec::new();
         if self.completing {

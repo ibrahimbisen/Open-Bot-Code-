@@ -53,6 +53,73 @@ pub fn cli_spawn_target(executable: &str, argv: &[String], platform: Platform, c
     }
 }
 
+pub const RUN_OUTPUT_LIMIT: usize = 64 * 1024;
+
+pub async fn run_command(target: &SpawnTarget, env: &[(String, String)], timeout: Duration) -> Result<(), String> {
+    let mut command = Command::new(&target.command);
+    #[cfg(windows)]
+    {
+        if target.windows_verbatim {
+            for argument in &target.args {
+                command.raw_arg(argument);
+            }
+        } else {
+            command.args(&target.args);
+        }
+        command.creation_flags(0x0800_0000);
+    }
+    #[cfg(not(windows))]
+    {
+        command.args(&target.args);
+    }
+    command
+        .env_clear()
+        .envs(env.iter().map(|(key, value)| (key, value)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+    let ran = tokio::time::timeout(timeout, async {
+        let (out, err) = tokio::join!(read_limited(stdout), read_limited(stderr));
+        out?;
+        let err = err?;
+        let status = child.wait().await.map_err(|error| error.to_string())?;
+        Ok::<_, String>((status, err))
+    })
+    .await;
+    match ran {
+        Ok(Ok((status, _))) if status.success() => Ok(()),
+        Ok(Ok((status, err))) => Err(format!("{} failed ({status}): {}", target.command, String::from_utf8_lossy(&err).trim())),
+        Ok(Err(reason)) => {
+            let _ = child.kill().await;
+            Err(reason)
+        }
+        Err(_) => {
+            let _ = child.kill().await;
+            Err(format!("{} timed out after {} ms", target.command, timeout.as_millis()))
+        }
+    }
+}
+
+async fn read_limited<R: tokio::io::AsyncRead + Unpin>(stream: Option<R>) -> Result<Vec<u8>, String> {
+    use tokio::io::AsyncReadExt;
+    let Some(mut stream) = stream else { return Ok(Vec::new()) };
+    let mut kept = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        let read = stream.read(&mut chunk).await.map_err(|error| error.to_string())?;
+        if read == 0 {
+            return Ok(kept);
+        }
+        if kept.len() + read > RUN_OUTPUT_LIMIT {
+            return Err("maxBuffer length exceeded".into());
+        }
+        kept.extend_from_slice(&chunk[..read]);
+    }
+}
+
 pub fn batch_argument(argument: &str) -> String {
     static SAFE: OnceLock<Regex> = OnceLock::new();
     let safe = SAFE.get_or_init(|| Regex::new(r"^[\w\-.,/:=@+\\]+$").unwrap());
@@ -375,6 +442,34 @@ async fn kill_tree(child: &mut Child, pid: Option<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    fn shell(script: &str) -> SpawnTarget {
+        SpawnTarget { command: "/bin/sh".into(), args: vec!["-c".into(), script.into()], windows_verbatim: false }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_run_ends_ok_only_when_the_command_exits_with_zero() {
+        let env = codex_environment(std::env::vars(), &[("RUN_CODE".into(), "3".into())]);
+        assert_eq!(run_command(&shell("exit 0"), &env, Duration::from_secs(5)).await, Ok(()));
+        let failed = run_command(&shell("echo refused >&2; exit $RUN_CODE"), &env, Duration::from_secs(5)).await.unwrap_err();
+        assert!(failed.contains("refused"), "{failed}");
+        assert!(run_command(&SpawnTarget { command: "/no/such/cli".into(), args: Vec::new(), windows_verbatim: false }, &env, Duration::from_secs(5)).await.is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_run_that_takes_too_long_or_writes_too_much_is_ended() {
+        let env = codex_environment(std::env::vars(), &[]);
+        let started = std::time::Instant::now();
+        let slow = run_command(&shell("exec sleep 30"), &env, Duration::from_millis(300)).await.unwrap_err();
+        assert!(slow.contains("timed out"), "{slow}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let loud = run_command(&shell("head -c 70000 /dev/zero"), &env, Duration::from_secs(5)).await.unwrap_err();
+        assert!(loud.contains("maxBuffer"), "{loud}");
+        assert_eq!(run_command(&shell("head -c 60000 /dev/zero"), &env, Duration::from_secs(5)).await, Ok(()));
+    }
 
     #[test]
     fn posix_target_is_direct() {

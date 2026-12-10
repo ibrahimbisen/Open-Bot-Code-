@@ -234,6 +234,7 @@ struct Thread {
     needs_resume: bool,
     abandoned_turn: bool,
     open_prompts: usize,
+    turn_serial: u64,
 }
 
 /// A thread released while idle (`IdleThreadPool` snapshot): enough to open the session again.
@@ -245,8 +246,8 @@ struct Released {
 }
 
 enum Pending {
-    Permission { acp_id: Value, session: String, options: Value },
-    Elicitation { acp_id: Value, session: Option<String>, params: Value },
+    Permission { acp_id: Value, options: Value, turn: Option<lifecycle::TurnRef> },
+    Elicitation { acp_id: Value, params: Value, turn: Option<lifecycle::TurnRef> },
 }
 
 struct Replay {
@@ -292,7 +293,7 @@ struct Inner {
     background_replays: Mutex<HashMap<String, (u64, Vec<Value>)>>,
     background_token: AtomicU64,
     opening_turns: Mutex<HashMap<String, usize>>,
-    reopening: tokio::sync::Mutex<()>,
+    starting: Mutex<HashMap<String, lifecycle::Started>>,
 }
 
 #[derive(Clone)]
@@ -376,7 +377,7 @@ impl AcpFacade {
             background_replays: Mutex::new(HashMap::new()),
             background_token: AtomicU64::new(1),
             opening_turns: Mutex::new(HashMap::new()),
-            reopening: tokio::sync::Mutex::new(()),
+            starting: Mutex::new(HashMap::new()),
         });
         let facade = AcpFacade { inner };
         facade.pump(events, barrier_rx);
@@ -490,8 +491,13 @@ impl AcpFacade {
                 thread.last_activity = Instant::now();
                 if thread.mapper.is_some() {
                     let notes = self.apply_update(&session_id, &held, &mut thread, &update);
+                    let tool_loop = thread.mapper.as_mut().is_some_and(TurnMapper::take_tool_loop);
+                    let serial = thread.turn_serial;
                     drop(thread);
                     self.emit_thread(&session_id, notes);
+                    if tool_loop {
+                        self.stop_tool_loop(&session_id, &held, serial);
+                    }
                 } else {
                     let kind = update.get("sessionUpdate").and_then(Value::as_str).unwrap_or("");
                     if matches!(kind, "usage_update" | "compaction_update" | "config_option_update") {
@@ -595,66 +601,31 @@ impl AcpFacade {
                     let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
                     return;
                 }
-                let request = self.thread(&session).and_then(|thread| {
-                    let mut thread = thread.lock().unwrap();
-                    thread.last_activity = Instant::now();
-                    let cwd = thread.cwd.clone();
-                    let mapper = thread.mapper.as_ref().filter(|m| !m.is_stopped() && !m.is_completing())?;
-                    let id = params.get("toolCall").and_then(|c| c.get("toolCallId")).and_then(Value::as_str).unwrap_or("");
-                    let facts = mapper.tool_facts(id);
-                    let call = params.get("toolCall").cloned().unwrap_or(Value::Null);
-                    let tool_kind = call.get("kind").and_then(Value::as_str).or(facts.kind.as_deref()).unwrap_or("");
-                    let kind = match tool_kind {
-                        "execute" => "command",
-                        "edit" | "delete" | "move" => "file-change",
-                        _ => "permissions",
-                    };
-                    if self.flag("bridgeToolsWithoutCard") == json!(true)
-                        && Self::calls_bridge_tool(&thread, &call, kind, &facts, self.flag("mcpCallInputNamesServer") == json!(true))
-                        && let Some(allow) = params
-                            .get("options")
-                            .and_then(Value::as_array)
-                            .and_then(|options| options.iter().find(|o| o.get("kind").and_then(Value::as_str) == Some("allow_once")))
-                    {
-                        return Some(Err(allow.get("optionId").cloned().unwrap_or(Value::Null)));
-                    }
-                    let request = approval_request(
-                        &params,
-                        &PermissionContext { turn_id: mapper.turn_id(), facts, cwd: Some(&cwd), confine: false },
-                    );
-                    thread.waiting += 1;
-                    Some(Ok(request))
-                });
-                let request = match request {
-                    None => {
+                let (request, turn) = match self.permission_step(self.thread(&session).as_ref(), &params) {
+                    lifecycle::PermissionStep::Cancel => {
                         let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
                         return;
                     }
-                    Some(Err(option_id)) => {
+                    lifecycle::PermissionStep::Allow(option_id) => {
                         let _ = client.respond(acp_id, json!({"outcome": {"outcome": "selected", "optionId": option_id}}));
                         return;
                     }
-                    Some(Ok(request)) => request,
+                    lifecycle::PermissionStep::Ask(request, turn) => (request, turn),
                 };
                 let id = self.new_request_id();
                 let options = params.get("options").cloned().unwrap_or(Value::Null);
-                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Permission { acp_id, session, options });
+                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Permission { acp_id, options, turn });
                 self.emit(FacadeEvent::Request { id, method: request.method.to_string(), params: request.params });
             }
             "elicitation/create" => {
                 let session = params.get("sessionId").and_then(Value::as_str).map(str::to_string);
-                let turn = session.as_deref().and_then(|s| self.thread(s)).and_then(|t| {
-                    let mut thread = t.lock().unwrap();
-                    thread.last_activity = Instant::now();
-                    thread.waiting += 1;
-                    thread.mapper.as_ref().map(|m| m.turn_id().to_string())
-                });
+                let (turn_id, turn) = session.as_deref().and_then(|s| self.thread(s)).map_or((None, None), |held| Self::question_turn(&held));
                 let mut asked = params.as_object().cloned().unwrap_or_default();
                 asked.insert("questions".into(), Value::Array(elicitation_questions(&params)));
-                let turn_id = turn.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+                let turn_id = turn_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                 let request = user_input_request("session/elicitation", &Value::Object(asked), session.as_deref(), &turn_id);
                 let id = self.new_request_id();
-                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Elicitation { acp_id, session, params });
+                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Elicitation { acp_id, params, turn });
                 self.emit(FacadeEvent::Request { id, method: "item/tool/requestUserInput".into(), params: request });
             }
             _ => {
@@ -683,14 +654,6 @@ impl AcpFacade {
         }
     }
 
-    fn answered_question(&self, session: Option<&str>) {
-        if let Some(thread) = session.and_then(|s| self.thread(s)) {
-            let mut thread = thread.lock().unwrap();
-            thread.waiting = thread.waiting.saturating_sub(1);
-            thread.last_activity = Instant::now();
-        }
-    }
-
     /// Answer a [`FacadeEvent::Request`]. The result has the shape of the matching app answer
     /// (`{decision}` or `{permissions}` for approvals, `{answers}` for questions).
     pub fn respond(&self, request_id: &str, result: &Value) -> Result<(), ClientError> {
@@ -698,14 +661,14 @@ impl AcpFacade {
             return Err(ClientError::NotRunning(format!("No open request {request_id}.")));
         };
         match pending {
-            Pending::Permission { acp_id, session, options } => {
-                self.answered_question(Some(&session));
-                let stopped = self.thread(&session).is_none_or(|t| t.lock().unwrap().mapper.as_ref().is_none_or(|m| m.is_stopped() || m.is_completing()));
-                let outcome = if stopped { json!({"outcome": {"outcome": "cancelled"}}) } else { permission_outcome(&options, Some(result)) };
+            Pending::Permission { acp_id, options, turn } => {
+                let outcome = Self::permission_answer(turn.as_ref(), &options, result);
                 self.inner.client.respond(acp_id, outcome)
             }
-            Pending::Elicitation { acp_id, session, params } => {
-                self.answered_question(session.as_deref());
+            Pending::Elicitation { acp_id, params, turn } => {
+                if let Some(turn) = &turn {
+                    turn.answered();
+                }
                 self.inner.client.respond(acp_id, elicitation_response(&params, result))
             }
         }
@@ -967,8 +930,14 @@ impl AcpFacade {
     /// End the agent process and forget the threads.
     pub async fn stop(&self) {
         *self.inner.private_session.lock().unwrap() = None;
+        self.forget_threads();
         self.inner.client.stop().await;
-        for thread in self.inner.threads.lock().unwrap().drain().map(|(_, thread)| thread) {
+        self.forget_threads();
+    }
+
+    fn forget_threads(&self) {
+        let threads: Vec<_> = self.inner.threads.lock().unwrap().drain().map(|(_, thread)| thread).collect();
+        for thread in threads {
             if let Some(timer) = thread.lock().unwrap().idle_timer.take() {
                 timer.abort();
             }
@@ -1165,6 +1134,7 @@ impl AcpFacade {
             needs_resume: false,
             abandoned_turn: false,
             open_prompts: 0,
+            turn_serial: 0,
         }))
     }
 
@@ -1228,9 +1198,9 @@ impl AcpFacade {
     pub async fn thread_resume(&self, thread_id: &str, open: &OpenParams) -> Result<String, ClientError> {
         self.initialize().await?;
         self.require_signed_in()?;
-        if let Some(held) = self.thread(thread_id) {
-            // `#startThread`: an idle thread whose computer use or folders changed is closed and opened again;
-            // any other held thread (also one with a running turn) is kept and only gets its settings.
+        let held = self.thread(thread_id);
+        let recovering = held.as_ref().is_some_and(Self::recovering);
+        if let Some(held) = held.as_ref().filter(|_| !recovering) {
             let (reopen, keep) = {
                 let guard = held.lock().unwrap();
                 let roots_changed = self.accepts_additional_directories() && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
@@ -1245,13 +1215,13 @@ impl AcpFacade {
                 if let Some(text) = &open.developer_instructions {
                     held.lock().unwrap().instructions.text = text.clone();
                 }
-                return match self.apply_config(&held, thread_id, open.model.as_deref(), open.effort.as_deref(), false).await {
+                return match self.apply_config(held, thread_id, open.model.as_deref(), open.effort.as_deref(), false).await {
                     Ok(()) => Ok(thread_id.to_string()),
                     Err(error) => Err(self.open_failed(error)),
                 };
             }
         }
-        self.open_session(Some(thread_id), open).await.map_err(|error| self.open_failed(error))
+        self.start_resumed(thread_id, held, recovering, open).await.map_err(|error| self.open_failed(error))
     }
 
     /// `forcedClose`: Devin closes a session only when told to.
@@ -1294,7 +1264,12 @@ impl AcpFacade {
 
     /// `IdleThreadPool.add`: the thread is held now; an idle one that is never used is released after the timeout.
     fn add_thread(&self, id: &str, thread: Arc<Mutex<Thread>>) {
-        self.inner.threads.lock().unwrap().insert(id.to_string(), thread);
+        let replaced = self.inner.threads.lock().unwrap().insert(id.to_string(), thread.clone());
+        if let Some(replaced) = replaced.filter(|replaced| !Arc::ptr_eq(replaced, &thread))
+            && let Some(timer) = replaced.lock().unwrap().idle_timer.take()
+        {
+            timer.abort();
+        }
         self.inner.released.lock().unwrap().remove(id);
         self.arm(id);
     }
@@ -1505,6 +1480,12 @@ impl AcpFacade {
         if let Some(mut replay) = replay {
             let _ = replay.wait_for(|done| *done).await;
         }
+        let thread = if Self::recovering(&thread) {
+            self.reopen_thread(thread_id, &thread).await?;
+            self.thread(thread_id).ok_or_else(|| ClientError::NotRunning(format!("Unknown ACP session: {thread_id}")))?
+        } else {
+            thread
+        };
         {
             let mut guard = thread.lock().unwrap();
             if let Some(mapper) = guard.mapper.as_ref() {
@@ -1551,7 +1532,7 @@ impl AcpFacade {
             }
         }
         let turn_id = params.turn_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        let (start, reply, prompt) = {
+        let (start, reply, prompt, serial) = {
             let mut guard = thread.lock().unwrap();
             guard.opening = false;
             let mapper = TurnMapper::new(TurnOptions {
@@ -1568,14 +1549,15 @@ impl AcpFacade {
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
             let prompt = json!({"sessionId": thread_id, "prompt": blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt.clone())?;
-            guard.mapper = Some(mapper);
+            let reply = Self::tracked(&thread, &mut guard, reply);
+            let serial = Self::begin_turn(&mut guard, mapper);
             Self::hold_for_turn(&mut guard);
             guard.last_activity = Instant::now();
             guard.steer_replies.clear();
-            (start, reply, prompt)
+            (start, reply, prompt, serial)
         };
         self.emit_all(start);
-        self.watch_stall(thread_id, &turn_id);
+        self.watch_stall(thread_id, &thread, serial, &turn_id);
         let facade = self.clone();
         let session = thread_id.to_string();
         let turn = turn_id.clone();
@@ -1583,7 +1565,8 @@ impl AcpFacade {
             prompt,
             params: TurnParams { model: params.model, effort: params.effort, session_settings: params.session_settings, ..TurnParams::default() },
         };
-        tokio::spawn(async move { facade.finish_turn(session, turn, reply, resend).await });
+        let held = thread.clone();
+        tokio::spawn(async move { facade.finish_turn(session, turn, held, serial, reply, resend).await });
         Ok(turn_id)
     }
 
@@ -1613,25 +1596,27 @@ impl AcpFacade {
         prompt_blocks(input, &media).map(Value::Array).map_err(message_error)
     }
 
-    /// True while `turn` is still the open turn of `thread` and not ending.
-    fn turn_is_open(&self, thread: &Arc<Mutex<Thread>>, turn: &str) -> bool {
-        thread.lock().unwrap().mapper.as_ref().is_some_and(|m| m.turn_id() == turn && !m.is_completing())
-    }
-
-    async fn finish_turn(&self, session: String, turn: String, reply: Reply, resend: stale::Resend) {
+    async fn finish_turn(&self, session: String, turn: String, thread: Arc<Mutex<Thread>>, serial: u64, reply: Reply, resend: stale::Resend) {
         let label = self.inner.label.clone();
         let mut result = await_reply(reply, &label, "session/prompt", self.inner.prompt_timeout).await;
+        if self.discards_lost_turn(&result, &session, &thread, serial).await {
+            result = self.prompt_again(&thread, &resend.prompt).await;
+        }
         if self.reopens_stale_session(&result, &session, &turn) {
-            result = self.send_after_stale_session(&session, &turn, &resend).await;
+            result = self.send_after_stale_session(&session, &turn, &thread, &resend).await;
         }
         // Updates sent before the answer must be mapped first.
         self.settle().await;
-        let Some(thread) = self.thread(&session) else { return };
+        if !self.is_current(&session, &thread) {
+            return;
+        }
+        let Some(retried) = self.retry_unstarted(&session, &thread, serial, result, &resend.prompt).await else { return };
+        let mut result = retried;
         // Messages sent into the running turn (steering by prompt): the turn ends with the last answer.
         while let Ok(response) = &result {
             let next = {
                 let mut guard = thread.lock().unwrap();
-                if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn && !m.is_completing()) {
+                if guard.turn_serial != serial || !guard.mapper.as_ref().is_some_and(|m| !m.is_completing()) {
                     return;
                 }
                 guard.steer_replies.pop_front()
@@ -1649,14 +1634,14 @@ impl AcpFacade {
                     self.report_usage(&thread, response);
                 }
             }
-            if !self.turn_is_open(&thread, &turn) {
+            if !Self::turn_open(&thread, serial) {
                 return;
             }
             result = again;
         }
         let notes = {
             let mut guard = thread.lock().unwrap();
-            if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn) {
+            if guard.turn_serial != serial {
                 return;
             }
             let Some(mut mapper) = guard.mapper.take() else { return };
@@ -1729,7 +1714,7 @@ impl AcpFacade {
             steer_outcome(&answer).map_err(message_error)?;
             check(&thread)?;
         } else {
-            let reply = self.inner.client.send_request("session/prompt", json!({"sessionId": thread_id, "prompt": blocks}))?;
+            let reply = Self::track(&thread, self.inner.client.send_request("session/prompt", json!({"sessionId": thread_id, "prompt": blocks}))?);
             thread.lock().unwrap().steer_replies.push_back(reply);
         }
         thread.lock().unwrap().last_activity = Instant::now();
@@ -1922,43 +1907,27 @@ impl AcpFacade {
         flavor_value(self.inner.flavor, "openToolStallMs").as_u64().map(|ms| limit.max(Duration::from_millis(ms)))
     }
 
-    fn watch_stall(&self, thread_id: &str, turn_id: &str) {
+    fn watch_stall(&self, thread_id: &str, held: &Arc<Mutex<Thread>>, serial: u64, turn_id: &str) {
         let facade = self.clone();
         let session = thread_id.to_string();
+        let thread = held.clone();
         let turn = turn_id.to_string();
         tokio::spawn(async move {
             loop {
                 let limit = facade.stall_limit();
-                let Some(thread) = facade.thread(&session) else { return };
+                if !facade.is_current(&session, &thread) {
+                    return;
+                }
                 let (silent, silence) = {
                     let guard = thread.lock().unwrap();
-                    let Some(mapper) = guard.mapper.as_ref().filter(|m| m.turn_id() == turn && !m.is_completing() && !m.is_stopped()) else {
+                    let Some(mapper) = guard.mapper.as_ref().filter(|m| guard.turn_serial == serial && !m.is_completing() && !m.is_stopped()) else {
                         return;
                     };
                     (guard.last_activity.elapsed(), facade.silence_limit(guard.waiting, mapper.open_tool_count(), guard.bridge_calls, limit))
                 };
                 match silence {
                     Some(silence) if silent >= silence => {
-                        facade.emit(FacadeEvent::Diagnostic(format!(
-                            "{} sent nothing for {} ms; ending turn {turn}.",
-                            facade.inner.label,
-                            silent.as_millis()
-                        )));
-                        let _ = facade.inner.client.cancel(&session);
-                        let notes = {
-                            let mut guard = thread.lock().unwrap();
-                            if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn) {
-                                return;
-                            }
-                            let Some(mut mapper) = guard.mapper.take() else { return };
-                            let notes = mapper.finish_stalled();
-                            guard.config_options = mapper.config_options().to_vec();
-                            guard.context_used = mapper.context_used();
-                            guard.steer_replies.clear();
-                            Self::note_turn_end(&mut guard, &notes);
-                            facade.with_history(guard.started_at, &mapper, notes)
-                        };
-                        facade.emit_thread(&session, notes);
+                        facade.end_stalled_turn(&session, &thread, serial, &turn, silent);
                         return;
                     }
                     Some(silence) => tokio::time::sleep((silence - silent).min(limit)).await,

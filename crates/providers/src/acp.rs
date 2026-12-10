@@ -13,7 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::codex::ClientError;
-use crate::process::{ProviderProcess, SpawnSpec, codex_environment, forward_then_exit, spawn_provider};
+use crate::process::{ProviderProcess, SpawnSpec, SpawnTarget, codex_environment, forward_then_exit, run_command, spawn_provider};
 use crate::rpc::{Incoming, RpcError, RpcPeer};
 
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -359,6 +359,11 @@ impl AcpClient {
             )
             .await?;
         Ok(result.get("stopReason").and_then(Value::as_str).unwrap_or("end_turn").to_owned())
+    }
+
+    pub async fn run(&self, target: &SpawnTarget, timeout: Duration) -> Result<(), String> {
+        let env = codex_environment(std::env::vars(), &self.inner.config.extra_env);
+        run_command(target, &env, timeout).await
     }
 
     pub fn cancel(&self, session_id: &str) -> Result<(), ClientError> {

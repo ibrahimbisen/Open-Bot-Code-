@@ -175,8 +175,10 @@ fn script(name: &str) -> (Vec<(Dir, Value)>, Option<Value>) {
     (steps, list_params)
 }
 
+type HoldTest = Box<dyn Fn(&Value, &HashMap<String, Value>) -> bool + Send + Sync>;
+
 pub struct Hold {
-    test: Box<dyn Fn(&Value, &HashMap<String, Value>) -> bool + Send>,
+    test: HoldTest,
     delay: Duration,
 }
 
@@ -250,8 +252,9 @@ async fn play(setup_name: &'static str, holds: Vec<Hold>, run_log: Option<PathBu
                 wait_for_run(log, runs, &message["argv"]).await;
                 continue;
             }
-            if let Some(hold) = holds.iter().find(|hold| (hold.test)(&message, &asked)) {
-                tokio::time::sleep(hold.delay).await;
+            let delay = holds.iter().find(|hold| (hold.test)(&message, &asked)).map(|hold| hold.delay);
+            if let Some(delay) = delay {
+                tokio::time::sleep(delay).await;
             }
             if message.get("method").is_none() {
                 message["id"] = ids.get(&message["id"].to_string()).cloned().unwrap_or_else(|| message["id"].clone());

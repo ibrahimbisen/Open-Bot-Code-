@@ -17,6 +17,14 @@ fn update(session: &Value, body: Value) {
 }
 
 fn main() {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.first().map(String::as_str) == Some("sessions") {
+        if let Ok(path) = std::env::var("FAKE_RUN_LOG") {
+            let mut log = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+            writeln!(log, "{}", json!(argv)).unwrap();
+        }
+        std::process::exit(std::env::var("FAKE_RUN_EXIT").ok().and_then(|code| code.parse().ok()).unwrap_or(0));
+    }
     let crash_on = std::env::var("FAKE_CRASH_ON").ok();
     let mut lines = std::io::stdin().lock().lines();
     let mut hanging: Option<Value> = None;

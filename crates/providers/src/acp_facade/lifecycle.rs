@@ -51,7 +51,7 @@ impl TurnRef {
 pub(super) enum PermissionStep {
     Cancel,
     Allow(Value),
-    Ask(crate::acp_callbacks::ServerRequest, Option<TurnRef>),
+    Ask(crate::acp_callbacks::ApprovalRequest, Option<TurnRef>),
 }
 
 pub(super) type Started = tokio::sync::watch::Receiver<Option<Result<String, ClientError>>>;
@@ -107,6 +107,9 @@ impl AcpFacade {
     }
 
     pub(super) fn abandon_turn(&self, session: &str, held: &Arc<Mutex<Thread>>, serial: u64, status: &str, error: Option<String>, cause: Option<&'static str>) {
+        if !self.is_current(session, held) {
+            return;
+        }
         let reopens = self.supports_session_resume() || self.loads_sessions();
         let notes = {
             let mut guard = held.lock().unwrap();
@@ -210,7 +213,7 @@ impl AcpFacade {
                 drop(guard);
                 return Some(again);
             }
-            let Some(mut mapper) = guard.mapper.take() else { return None };
+            let mut mapper = guard.mapper.take()?;
             let mut notes = again.as_ref().map(|response| mapper.prompt_usage_notes(response)).unwrap_or_default();
             notes.extend(mapper.finish_failed(text::with_provider(text::PROMPT_CANCELLED, &self.inner.label), "cancelled"));
             guard.config_options = mapper.config_options().to_vec();

@@ -22,7 +22,7 @@ impl AcpFacade {
             .is_some_and(|thread| thread.lock().unwrap().mapper.as_ref().is_some_and(|mapper| mapper.turn_id() == turn && !mapper.is_stopped()))
     }
 
-    pub(super) async fn send_after_stale_session(&self, session: &str, turn: &str, resend: &Resend) -> Result<Value, ClientError> {
+    pub(super) async fn send_after_stale_session(&self, session: &str, turn: &str, held: &Arc<Mutex<Thread>>, resend: &Resend) -> Result<Value, ClientError> {
         let timeout = self.inner.options.request_timeout;
         let _ = self.inner.client.request_with_timeout("session/close", json!({"sessionId": session}), timeout).await;
         let reopened = tokio::time::timeout(timeout, self.resume_with_turn_settings(session, &resend.params)).await;
@@ -30,11 +30,7 @@ impl AcpFacade {
             return Ok(json!({"stopReason": "cancelled"}));
         }
         if matches!(reopened, Ok(Ok(()))) {
-            let label = self.inner.label.clone();
-            let sent = match self.inner.client.send_request("session/prompt", resend.prompt.clone()) {
-                Ok(reply) => await_reply(reply, &label, "session/prompt", self.inner.prompt_timeout).await,
-                Err(error) => Err(error),
-            };
+            let sent = self.prompt_again(held, &resend.prompt).await;
             if !self.stale_prompt(&sent) {
                 return sent;
             }

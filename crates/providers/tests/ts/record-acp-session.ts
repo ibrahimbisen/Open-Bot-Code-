@@ -1129,4 +1129,26 @@ await run({
   agent: { agentInfo: hermesInfo, capabilities: lifeCapabilities, prompts: { hi: [lost("unknown_execution: the gateway restarted (nothing was submitted)")] } },
   run: staleRun,
 });
+const forcedClose = { loadSession: true, sessionCapabilities: { close: { _meta: { "cognition.ai/force": true } } } };
+await run({
+  name: "resume-forced-close",
+  script: backgroundAgent,
+  agent: { capabilities: forcedClose, prompts: { next: back } },
+  run: async (c) => {
+    await init(c);
+    const thread = ((await c.request("thread/resume", { threadId: "old-1", cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace] })) as { thread: { id: string } }).thread.id;
+    await turn(c, thread, {}, "next");
+    await done(c, 1);
+  },
+});
+await run({
+  name: "resume-twice-at-once",
+  script: backgroundAgent,
+  agent: { capabilities: lifeCapabilities },
+  run: async (c) => {
+    await init(c);
+    const open = { threadId: "old-1", cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace] };
+    await Promise.all([c.request("thread/resume", open), c.request("thread/resume", open)]);
+  },
+});
 process.exit(0);
