@@ -70,8 +70,8 @@ pub trait PaneHooks: Send + Sync + 'static {
     fn frame(&self, owner: &str, tab_id: &str, sequence: u64, frame: Arc<Frame>);
     /// The person used the pane (a click or a key).
     fn user_input(&self, tab_id: &str);
-    /// A pointer press in the page at these CSS pixels (teach recording).
-    fn pressed(&self, tab_id: &str, x: f64, y: f64);
+    /// A pointer press in the page at these CSS pixels (teach recording), before the page gets it.
+    fn pressed(&self, tab_id: &str, x: f64, y: f64) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
     /// A page dialog's text before it is shown (card numbers and secrets hidden, at most 2000 characters).
     fn dialog_text(&self, tab_id: &str, text: &str) -> std::pin::Pin<Box<dyn std::future::Future<Output = String> + Send>>;
     /// The app's file picker for a file input; `None`: cancelled.
@@ -504,7 +504,7 @@ impl Pane {
                     }
                 }
                 if action == "down" {
-                    self.hooks.pressed(&tab_id, *x, *y);
+                    self.hooks.pressed(&tab_id, *x, *y).await;
                 }
             }
             if let Err(e) = self.call("paneInput", json!({"tabId": host_tab_id, "input": next.value()})).await {

@@ -636,7 +636,7 @@ pub fn parse_window_action(value: &Value) -> AppResult<Value> {
             Some(a) => Ok(json!({"type": "new-tab", "afterId": require_string(a, "afterId", IDENTIFIER_LIMIT)?})),
         },
         Some("move") => {
-            let index_ok = r.get("index").and_then(number).is_some_and(|i| is_integer(i) && i <= 9_007_199_254_740_991.0 && i >= 0.0);
+            let index_ok = r.get("index").and_then(number).is_some_and(|i| is_integer(i) && (0.0..=9_007_199_254_740_991.0).contains(&i));
             if !index_ok {
                 return fail("Invalid browser tab index.");
             }

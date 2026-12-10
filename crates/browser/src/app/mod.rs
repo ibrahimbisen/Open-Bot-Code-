@@ -108,12 +108,31 @@ pub fn system_browsers_allowed(config: &AppConfig) -> bool {
 pub fn browser_idle_close_ms(config: &AppConfig) -> Option<u64> {
     let minutes = match config.var("CODEBOT_BROWSER_IDLE_MINUTES") {
         None => DEFAULT_BROWSER_IDLE_MINUTES,
-        Some(raw) => raw.parse::<f64>().unwrap_or(f64::NAN),
+        Some(raw) => js_number(raw),
     };
     if !minutes.is_finite() || minutes < 0.0 {
         return Some((DEFAULT_BROWSER_IDLE_MINUTES * 60_000.0) as u64);
     }
     (minutes != 0.0).then(|| (minutes * 60_000.0).round() as u64)
+}
+
+/// `Number(text)` of JavaScript for a trimmed, non-empty text: decimal, `0x`, `0o` and `0b` forms, `Infinity`.
+fn js_number(text: &str) -> f64 {
+    let radix = |digits: &str, radix: u32| u64::from_str_radix(digits, radix).map(|v| v as f64).unwrap_or(f64::NAN);
+    match text.get(..2).map(str::to_ascii_lowercase).as_deref() {
+        Some("0x") => return radix(&text[2..], 16),
+        Some("0o") => return radix(&text[2..], 8),
+        Some("0b") => return radix(&text[2..], 2),
+        _ => {}
+    }
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if unsigned == "Infinity" {
+        return if text.starts_with('-') { f64::NEG_INFINITY } else { f64::INFINITY };
+    }
+    if unsigned.is_empty() || !unsigned.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-')) {
+        return f64::NAN;
+    }
+    text.parse::<f64>().unwrap_or(f64::NAN)
 }
 
 fn profile_dir(config: &AppConfig) -> PathBuf {
@@ -301,7 +320,8 @@ pub struct BrowserApp {
     state: Mutex<State>,
     persist_lock: tokio::sync::Mutex<()>,
     offer_lock: tokio::sync::Mutex<()>,
-    downloaded: std::sync::atomic::AtomicBool,
+    /// The offers that ended and the answer of the last one: a caller that waited for a running offer takes its answer.
+    offers: Mutex<(u64, bool)>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
@@ -325,10 +345,13 @@ impl PaneHooks for Hooks {
         }
     }
 
-    fn pressed(&self, tab_id: &str, x: f64, y: f64) {
-        if let Some(app) = self.app.upgrade() {
-            app.record_click(tab_id, x, y);
-        }
+    fn pressed(&self, tab_id: &str, x: f64, y: f64) -> BoxFuture<()> {
+        let (app, tab_id) = (self.app.clone(), tab_id.to_string());
+        Box::pin(async move {
+            if let Some(app) = app.upgrade() {
+                app.record_click(&tab_id, x, y).await;
+            }
+        })
     }
 
     fn dialog_text(&self, tab_id: &str, text: &str) -> BoxFuture<String> {
@@ -384,7 +407,7 @@ impl BrowserApp {
                 }),
                 persist_lock: tokio::sync::Mutex::new(()),
                 offer_lock: tokio::sync::Mutex::new(()),
-                downloaded: Default::default(),
+                offers: Mutex::new((0, false)),
                 tasks: Mutex::default(),
             }
         });
@@ -436,10 +459,18 @@ impl BrowserApp {
 
     /// `browserDownloadOffer`: asks once whether to download Chrome Headless Shell; a "Not now" is kept 30 days.
     async fn offer_download(&self) -> bool {
+        let ended = lock(&self.offers).0;
         let _one = self.offer_lock.lock().await;
-        if self.downloaded.load(std::sync::atomic::Ordering::Relaxed) {
-            return true;
+        let (now_ended, answer) = *lock(&self.offers);
+        if now_ended != ended {
+            return answer;
         }
+        let answer = self.run_offer().await;
+        *lock(&self.offers) = (now_ended + 1, answer);
+        answer
+    }
+
+    async fn run_offer(&self) -> bool {
         if off(self.config.var("CODEBOT_CHROME_DOWNLOAD")) {
             return false;
         }
@@ -460,10 +491,7 @@ impl BrowserApp {
             return false;
         }
         match self.host.handle("downloadBrowser", json!({"chromeRoot": chrome_root(&self.config)})).await {
-            Ok(_) => {
-                self.downloaded.store(true, std::sync::atomic::Ordering::Relaxed);
-                true
-            }
+            Ok(_) => true,
             Err(e) => {
                 self.shell.log("downloadBrowser", &e.to_string());
                 false
@@ -487,7 +515,7 @@ impl BrowserApp {
     }
 
     fn host_params(&self, tab: &AppTab) -> Value {
-        let mut p = json!({"userOpened": tab.user_opened, "privateSession": false, "agentTabLimit": BROWSER_TABS_LIMIT, "tabLimit": BROWSER_TABS_LIMIT});
+        let mut p = json!({"userOpened": tab.user_opened, "privateSession": false, "agentTabLimit": self.agent_tab_limit(), "tabLimit": BROWSER_TABS_LIMIT});
         if let Some(t) = &tab.owner_thread_id {
             p["ownerThreadId"] = json!(t);
         }
@@ -505,6 +533,18 @@ impl BrowserApp {
             Some(v) if v["version"] == json!(1) => v["enabled"].as_bool().unwrap_or(true),
             _ => true,
         }
+    }
+
+    /// The agents' tab limit of the host settings (`codebot-browser-tab-limit-v1.json`: version 1, a whole number from 1
+    /// to 20; else 3).
+    fn agent_tab_limit(&self) -> u64 {
+        let path = self.config.user_data.join("codebot-browser-tab-limit-v1.json");
+        let parsed: Option<Value> = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok());
+        parsed
+            .filter(|v| v["version"] == json!(1))
+            .and_then(|v| v["limit"].as_f64())
+            .filter(|limit| limit.fract() == 0.0 && (1.0..=20.0).contains(limit))
+            .map_or(3, |limit| limit as u64)
     }
 
     fn require_enabled(&self) -> AppResult<()> {
@@ -599,9 +639,11 @@ impl BrowserApp {
 
     /// `#applyAttachedView`: the tab in the panel and its size for the live pane.
     fn apply_view(&self) {
+        let target = lock(&self.state).target;
+        let window = self.shell.view_window(target);
         let (shown, wake) = {
             let mut s = lock(&self.state);
-            let window = self.shell.view_window(s.target);
+            let window = if s.target == target { window } else { self.shell.view_window(s.target) };
             let active = s.active.clone().and_then(|id| s.tab(&id).map(|t| (t.id.clone(), t.host_id.is_none())));
             match (s.visible, s.bounds, active, window) {
                 (true, Some(b), Some((id, sleeping)), Some(w)) => {
@@ -627,6 +669,19 @@ impl BrowserApp {
 
     /// The shell: a window of the panel came or went, or its zoom or display changed.
     pub fn view_changed(&self) {
+        self.apply_view();
+    }
+
+    /// `setPictureInPictureWindow`: the window of the Picture in Picture target came (`true`) or went; without it the
+    /// panel is hidden and goes back to the main window.
+    pub fn picture_in_picture_window(&self, present: bool) {
+        if !present {
+            let mut s = lock(&self.state);
+            if s.target == ViewTarget::PictureInPicture {
+                s.visible = false;
+                s.target = ViewTarget::Main;
+            }
+        }
         self.apply_view();
     }
 
@@ -1246,8 +1301,8 @@ impl BrowserApp {
         });
     }
 
-    /// `#recordClick`: the element under a press of a recording tab.
-    fn record_click(&self, tab_id: &str, x: f64, y: f64) {
+    /// `#recordClick`: the element under a press of a recording tab, read before the page gets the press.
+    async fn record_click(&self, tab_id: &str, x: f64, y: f64) {
         let (url, host_id) = {
             let s = lock(&self.state);
             if !s.teach.contains_key(tab_id) {
@@ -1257,21 +1312,16 @@ impl BrowserApp {
             (tab.current_url(), tab.host_id.clone())
         };
         let Some(host_id) = host_id else { return };
-        let me = self.me.clone();
-        let tab_id = tab_id.to_string();
-        tokio::spawn(async move {
-            let Some(app) = me.upgrade() else { return };
-            let url = app.scrub(Some(&host_id), &url).await;
-            let Some((host, path)) = step_place(&url) else { return };
-            let Ok(found) = app.host.handle("clickTargetAt", json!({"tabId": host_id, "x": x, "y": y, "inPage": true})).await else { return };
-            let target = &found["target"];
-            let Some(role) = target["role"].as_str() else { return };
-            let mut step = json!({"kind": "click", "host": host, "path": path, "role": role});
-            if let Some(name) = target["name"].as_str() {
-                step["name"] = json!(app.scrub(Some(&host_id), name).await);
-            }
-            app.push_step(&tab_id, step);
-        });
+        let url = self.scrub(Some(&host_id), &url).await;
+        let Some((host, path)) = step_place(&url) else { return };
+        let Ok(found) = self.host.handle("clickTargetAt", json!({"tabId": host_id, "x": x, "y": y, "inPage": true})).await else { return };
+        let target = &found["target"];
+        let Some(role) = target["role"].as_str() else { return };
+        let mut step = json!({"kind": "click", "host": host, "path": path, "role": role});
+        if let Some(name) = target["name"].as_str() {
+            step["name"] = json!(self.scrub(Some(&host_id), name).await);
+        }
+        self.push_step(tab_id, step);
     }
 
     // ---------- questions of the page ----------
@@ -1705,6 +1755,10 @@ mod tests {
         assert!(test.get("importElectronCookies").is_none());
         assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "x")])), Some(300_000));
         assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "0.5")])), Some(30_000));
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "0x2")])), Some(120_000));
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "inf")])), Some(300_000));
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", ".5e1")])), Some(300_000));
+        assert_eq!(browser_idle_close_ms(&config(&[("CODEBOT_BROWSER_IDLE_MINUTES", "-1")])), Some(300_000));
         assert!(system_browsers_allowed(&config(&[("CODEBOT_CHROME_ROOT", "/r"), ("CODEBOT_BROWSER_SYSTEM", "on")])));
     }
 

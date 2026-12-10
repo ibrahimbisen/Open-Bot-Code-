@@ -1,0 +1,316 @@
+//! The browser of the Tauri app (`codebot_browser::app`, the renderer side of the TS `BrowserHost`) against the pinned
+//! test Chrome: tabs, pages and their history, saved tabs, the preview, the live pane (frames, input, dialogs, popups) and
+//! teach steps. Local pages only; never the person's browser or profile (`CODEBOT_BROWSER_SYSTEM=0`,
+//! `CODEBOT_CHROME_ROOT`, no cookie import, no download).
+mod common;
+use base64::Engine;
+use codebot_browser::app::inputs;
+use codebot_browser::app::text::source_text;
+use codebot_browser::app::{AppConfig, AppShell, BoxFuture, BrowserApp, WindowMetrics};
+use codebot_browser::screencast::Frame;
+use common::*;
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+#[derive(Default)]
+struct Recorded {
+    states: Vec<Value>,
+    events: Vec<(String, Value)>,
+    frames: Vec<(String, String, u64, u32, u32)>,
+}
+
+#[derive(Default)]
+struct TestShell {
+    recorded: Mutex<Recorded>,
+}
+
+impl TestShell {
+    fn with<T>(&self, read: impl FnOnce(&Recorded) -> T) -> T {
+        read(&self.recorded.lock().unwrap())
+    }
+}
+
+impl AppShell for TestShell {
+    fn display_state(&self, state: Value) {
+        self.recorded.lock().unwrap().states.push(state);
+    }
+
+    fn live_view(&self, owner: &str, event: Value) {
+        self.recorded.lock().unwrap().events.push((owner.to_string(), event));
+    }
+
+    fn live_frame(&self, owner: &str, tab_id: &str, sequence: u64, frame: Arc<Frame>) {
+        self.recorded.lock().unwrap().frames.push((owner.to_string(), tab_id.to_string(), sequence, frame.width, frame.height));
+    }
+
+    fn pick_files(&self, _owner: &str, _multiple: bool) -> BoxFuture<Option<Vec<String>>> {
+        Box::pin(async { None })
+    }
+
+    fn ask_browser_download(&self) -> BoxFuture<bool> {
+        Box::pin(async { false })
+    }
+
+    fn view_window(&self, _target: inputs::ViewTarget) -> Option<WindowMetrics> {
+        Some(WindowMetrics { zoom: 1.0, scale: 1.0 })
+    }
+
+    fn redact(&self, text: &str) -> String {
+        text.to_string()
+    }
+
+    fn log(&self, what: &str, error: &str) {
+        eprintln!("app log: {what}: {error}");
+    }
+}
+
+fn config(root: &Path) -> AppConfig {
+    let mut config = AppConfig::new(root.join("user-data"));
+    config.env = [
+        ("CODEBOT_BROWSER_SYSTEM", "0".to_string()),
+        ("CODEBOT_CHROME_ROOT", chrome_root().display().to_string()),
+        ("CODEBOT_BROWSER_COOKIE_IMPORT", "0".to_string()),
+        ("CODEBOT_CHROME_DOWNLOAD", "0".to_string()),
+    ]
+    .into_iter()
+    .map(|(key, value)| (key.to_string(), value))
+    .collect();
+    config.downloads_root = Some(root.join("downloads"));
+    config
+}
+
+async fn until(ms: u64, mut check: impl FnMut() -> bool) -> bool {
+    let end = tokio::time::Instant::now() + Duration::from_millis(ms);
+    while tokio::time::Instant::now() < end {
+        if check() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    check()
+}
+
+async fn until_tab(app: &BrowserApp, ms: u64, id: &str, check: impl Fn(&Value) -> bool) -> Value {
+    let end = tokio::time::Instant::now() + Duration::from_millis(ms);
+    loop {
+        let found = app.list_tabs().as_array().unwrap().iter().find(|t| t["id"] == id).cloned().unwrap_or(Value::Null);
+        if check(&found) || tokio::time::Instant::now() >= end {
+            return found;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+fn jpeg_size(bytes: &[u8]) -> Option<(u16, u16)> {
+    let mut at = 2;
+    while at + 9 < bytes.len() {
+        if bytes[at] != 0xff {
+            return None;
+        }
+        let marker = bytes[at + 1];
+        let length = u16::from_be_bytes([bytes[at + 2], bytes[at + 3]]) as usize;
+        if (0xc0..=0xc3).contains(&marker) {
+            let height = u16::from_be_bytes([bytes[at + 5], bytes[at + 6]]);
+            let width = u16::from_be_bytes([bytes[at + 7], bytes[at + 8]]);
+            return Some((width, height));
+        }
+        at += 2 + length;
+    }
+    None
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn tabs_pages_history_preview_and_saved_tabs() {
+    if chrome().is_none() {
+        eprintln!("SKIP: no Chrome install found");
+        return;
+    }
+    let (port, _server) = serve().await;
+    let root = temp_dir("app-tabs");
+    let shell = Arc::new(TestShell::default());
+    let app = BrowserApp::start(config(&root), shell.clone()).await;
+    let first = format!("http://127.0.0.1:{port}/01-form.html");
+
+    // An address without a scheme gets https; this server speaks http, so the load fails and the tab stays.
+    let failed = app
+        .open(inputs::parse_open(&json!({"url": format!("127.0.0.1:{port}/01-form.html"), "ownerThreadId": "thread-1"})).unwrap())
+        .await
+        .unwrap_err();
+    let https = format!("https://127.0.0.1:{port}/01-form.html");
+    assert!(failed.message.starts_with(&format!("Unable to open {https}: Error: ")), "{}", failed.message);
+    let kept = app.list_tabs();
+    assert_eq!(kept.as_array().unwrap().len(), 1, "{kept}");
+    app.close(kept[0]["id"].as_str().unwrap()).await.unwrap();
+
+    let tab = app.open(inputs::parse_open(&json!({"url": first, "ownerThreadId": "thread-1", "focus": true})).unwrap()).await.unwrap();
+    assert_eq!(tab["title"], "01-form");
+    assert_eq!(tab["url"], first.as_str());
+    assert_eq!(tab["loading"], false);
+    assert_eq!(tab["ownerThreadId"], "thread-1");
+    assert!(tab.get("hosted").is_none(), "open answers the tab without the list's fields: {tab}");
+    let id = tab["id"].as_str().unwrap().to_string();
+    let state = app.display_state();
+    assert_eq!(state["activeTabId"], id.as_str());
+    let listed = state["tabs"].as_array().unwrap().iter().find(|t| t["id"] == id.as_str()).cloned().unwrap();
+    assert_eq!((listed["hosted"].clone(), listed["userOpened"].clone()), (json!(true), json!(true)));
+    assert!(shell.with(|r| r.states.iter().any(|s| s["activeTabId"] == id.as_str())), "display state events reach the windows");
+
+    let second = format!("http://127.0.0.1:{port}/02-links.html");
+    app.navigate(inputs::parse_navigate(&json!({"tabId": id, "url": second})).unwrap()).await.unwrap();
+    let moved = until_tab(&app, 5_000, &id, |t| t["url"] == second.as_str() && t["canGoBack"] == true).await;
+    assert_eq!((moved["title"].clone(), moved["canGoBack"].clone(), moved["canGoForward"].clone()), (json!("02-links"), json!(true), json!(false)), "{moved}");
+    app.navigate(inputs::parse_navigate(&json!({"tabId": id, "direction": "back"})).unwrap()).await.unwrap();
+    let back = until_tab(&app, 5_000, &id, |t| t["url"] == first.as_str() && t["canGoForward"] == true).await;
+    assert_eq!((back["canGoBack"].clone(), back["canGoForward"].clone()), (json!(false), json!(true)), "{back}");
+    app.reload(&id).await.unwrap();
+    app.stop(&id).await.unwrap();
+
+    let preview = app.capture_preview(&id).await.unwrap();
+    assert_eq!((preview["width"].clone(), preview["height"].clone()), (json!(960), json!(600)));
+    let data = preview["dataUrl"].as_str().unwrap();
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.strip_prefix("data:image/jpeg;base64,").unwrap()).unwrap();
+    assert_eq!(jpeg_size(&bytes), Some((960, 600)));
+
+    let empty = app.open(inputs::parse_open(&json!({"url": " ", "ownerThreadId": "thread-1"})).unwrap()).await.unwrap_err();
+    assert_eq!(empty.message, source_text("error.backend.browserUrlRequired", &[]));
+    let script = app.open(inputs::parse_open(&json!({"url": "javascript:alert(1)", "ownerThreadId": "thread-1"})).unwrap()).await.unwrap_err();
+    assert_eq!(script.message, source_text("error.backend.browserUrlProtocol", &[]));
+    assert_eq!(app.activate("nope").await.unwrap_err().message, "Unknown browser tab: nope");
+    assert_eq!(app.capture_preview("nope").await.unwrap_err().message, "Unknown browser tab: nope");
+
+    let other = app.open(inputs::parse_open(&json!({"url": second, "ownerThreadId": "thread-1"})).unwrap()).await.unwrap();
+    let other_id = other["id"].as_str().unwrap().to_string();
+    assert_eq!(app.display_state()["activeTabId"], other_id.as_str());
+    app.close(&other_id).await.unwrap();
+    assert_eq!(app.display_state()["activeTabId"], id.as_str(), "the tab before becomes active");
+    app.close("nope").await.unwrap();
+    assert_eq!(app.list_tabs().as_array().unwrap().len(), 1);
+    let typeless = app.open(inputs::parse_open(&json!({"url": "http://exa mple.com", "ownerThreadId": "thread-1"})).unwrap()).await.unwrap_err();
+    assert_eq!((typeless.message.as_str(), typeless.reference.as_deref()), ("TypeError: Invalid URL", None));
+    app.shutdown().await;
+
+    let saved = std::fs::read_to_string(root.join("user-data").join("codebot-browser-state-v1.json")).unwrap();
+    assert!(saved.contains(&first), "{saved}");
+    let shell = Arc::new(TestShell::default());
+    let again = BrowserApp::start(config(&root), shell.clone()).await;
+    let restored = again.list_tabs();
+    let restored = restored.as_array().unwrap();
+    assert_eq!(restored.len(), 1, "{restored:?}");
+    assert_eq!((restored[0]["id"].clone(), restored[0]["sleeping"].clone(), restored[0]["title"].clone()), (json!(id), json!(true), json!("127.0.0.1")));
+    again.activate(&id).await.unwrap();
+    let awake = until_tab(&again, 10_000, &id, |t| t["title"] == "01-form" && t.get("sleeping").is_none()).await;
+    assert_eq!((awake["url"].clone(), awake["canGoBack"].clone()), (json!(first), json!(false)), "{awake}");
+    again.shutdown().await;
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The newest frame's sequence, after acknowledging every frame so far.
+async fn frame(app: &BrowserApp, shell: &TestShell, tab: &str) -> u64 {
+    assert!(until(10_000, || shell.with(|r| r.frames.iter().any(|f| f.1 == tab))).await, "a frame of the tab");
+    let (sequence, width, height) = shell.with(|r| r.frames.iter().rev().find(|f| f.1 == tab).map(|f| (f.2, f.3, f.4)).unwrap());
+    assert_eq!((width, height), (800, 600));
+    app.send_live_view_input(inputs::decode_view_input(&json!({"type": "ack", "sequence": sequence})).unwrap());
+    sequence
+}
+
+async fn click(app: &BrowserApp, shell: &TestShell, tab: &str, x: f64, y: f64) {
+    let sequence = frame(app, shell, tab).await;
+    for action in ["down", "up"] {
+        let input = json!({"type": "pointer", "action": action, "x": x / 800.0, "y": y / 600.0, "button": "left", "clickCount": 1, "sequence": sequence});
+        app.send_live_view_input(inputs::decode_view_input(&input).unwrap());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn live_pane_input_dialogs_popups_and_teach_steps() {
+    if chrome().is_none() {
+        eprintln!("SKIP: no Chrome install found");
+        return;
+    }
+    let (port, _server) = serve().await;
+    let root = temp_dir("app-pane");
+    let shell = Arc::new(TestShell::default());
+    let app = BrowserApp::start(config(&root), shell.clone()).await;
+    let page = format!("http://127.0.0.1:{port}/app-page.html");
+    let tab = app.open(inputs::parse_open(&json!({"url": page, "ownerThreadId": "thread-1", "ownerAgentId": "agent-1"})).unwrap()).await.unwrap();
+    let id = tab["id"].as_str().unwrap().to_string();
+    app.set_visible(inputs::parse_visibility(&json!({"visible": true, "bounds": {"x": 10, "y": 20, "width": 800, "height": 600}, "target": "main"})).unwrap()).await;
+    app.start_live_view(&id, "main").await.unwrap();
+    assert!(until(5_000, || app.list_tabs()[0]["shown"] == true).await, "the panel shows the tab");
+    assert!(shell.with(|r| r.frames.iter().all(|f| f.0 == "main")));
+
+    app.start_teach(&id).await.unwrap();
+    assert_eq!(app.list_tabs()[0]["userControl"], true);
+    click(&app, &shell, &id, 100.0, 450.0).await;
+    let next = format!("http://127.0.0.1:{port}/02-links.html");
+    let moved = until_tab(&app, 10_000, &id, |t| t["url"] == next.as_str() && t["title"] == "02-links").await;
+    assert_eq!(moved["url"], next.as_str(), "the click on the link loads the next page: {moved}");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let steps = app.stop_teach(&id, true).await;
+    let steps = steps.as_array().unwrap();
+    assert_eq!(steps.first(), Some(&json!({"kind": "page", "host": "127.0.0.1", "path": "/app-page.html", "title": "App page"})), "{steps:?}");
+    assert!(steps.contains(&json!({"kind": "click", "host": "127.0.0.1", "path": "/app-page.html", "role": "link", "name": "Next page"})), "{steps:?}");
+    assert!(steps.iter().any(|s| s["kind"] == "page" && s["path"] == "/02-links.html"), "{steps:?}");
+    assert!(app.list_tabs()[0].get("userControl").is_none(), "the end of teaching ends the person's control");
+    assert_eq!(app.stop_teach(&id, true).await, json!([]));
+
+    app.navigate(inputs::parse_navigate(&json!({"tabId": id, "url": page})).unwrap()).await.unwrap();
+    click(&app, &shell, &id, 100.0, 250.0).await;
+    let opened = until(10_000, || shell.with(|r| r.events.iter().any(|(_, e)| e["type"] == "dialog" && !e["dialog"].is_null()))).await;
+    assert!(opened, "the page's alert reaches the pane");
+    let dialog = shell.with(|r| r.events.iter().find(|(_, e)| e["type"] == "dialog" && !e["dialog"].is_null()).unwrap().1.clone());
+    assert_eq!((dialog["tabId"].clone(), dialog["dialog"]["type"].clone(), dialog["dialog"]["message"].clone()), (json!(id), json!("alert"), json!("Hello from the page")));
+    let answer = json!({"type": "dialog", "id": dialog["dialog"]["id"], "accept": true});
+    app.send_live_view_input(inputs::decode_view_input(&answer).unwrap());
+    assert!(until(5_000, || shell.with(|r| r.events.iter().any(|(_, e)| e["type"] == "dialog" && e["dialog"].is_null()))).await, "the answered dialog closes");
+
+    click(&app, &shell, &id, 100.0, 50.0).await;
+    assert!(until(10_000, || app.list_tabs().as_array().unwrap().len() == 2).await, "the page's popup becomes a tab");
+    let state = app.display_state();
+    let popup = state["tabs"].as_array().unwrap().iter().find(|t| t["id"] != id.as_str()).cloned().unwrap();
+    assert_eq!((popup["openerTabId"].clone(), popup["ownerAgentId"].clone(), state["activeTabId"].clone()), (json!(id), json!("agent-1"), popup["id"].clone()));
+    let popup_id = popup["id"].as_str().unwrap().to_string();
+    let loaded = until_tab(&app, 10_000, &popup_id, |t| t["title"] == "01-form").await;
+    assert_eq!(loaded["url"], format!("http://127.0.0.1:{port}/01-form.html").as_str());
+    app.close(&id).await.unwrap();
+    assert!(app.list_tabs().as_array().unwrap().is_empty(), "closing the opener closes its popup");
+    assert!(until(5_000, || shell.with(|r| r.events.iter().any(|(_, e)| e["type"] == "stopped"))).await, "the pane of the closed tab stops");
+
+    app.stop_live_view("main").await;
+    app.shutdown().await;
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn control_questions_and_refusals() {
+    if chrome().is_none() {
+        eprintln!("SKIP: no Chrome install found");
+        return;
+    }
+    let (port, _server) = serve().await;
+    let root = temp_dir("app-control");
+    let shell = Arc::new(TestShell::default());
+    let app = BrowserApp::start(config(&root), shell.clone()).await;
+    let tab = app.open(inputs::parse_open(&json!({"url": format!("http://127.0.0.1:{port}/01-form.html"), "ownerThreadId": "t"})).unwrap()).await.unwrap();
+    let id = tab["id"].as_str().unwrap().to_string();
+
+    let teach = app.start_teach(&id).await.unwrap_err();
+    assert_eq!(teach.message, source_text("error.backend.browserTeachUnavailable", &[]));
+    assert_eq!(app.start_teach("nope").await.unwrap_err().message, source_text("error.backend.browserTabNotFound", &[]));
+    assert_eq!(app.take_control("nope").await.unwrap_err().message, source_text("error.backend.browserTabNotFound", &[]));
+    app.take_control(&id).await.unwrap();
+    app.take_control(&id).await.unwrap();
+    assert_eq!(app.list_tabs()[0]["userControl"], true);
+    app.release_control(&id).await;
+    assert!(app.list_tabs()[0].get("userControl").is_none());
+
+    let cancel = app.answer_http_sign_in(inputs::parse_http_sign_in_answer(&json!({"tabId": id, "cancel": true})).unwrap()).await.unwrap_err();
+    assert_eq!(cancel.message, source_text("error.backend.browserHttpSignInInactive", &[]));
+    let unsupported = app.start_live_view("nope", "main").await.unwrap_err();
+    assert_eq!(unsupported.message, source_text("error.backend.browserViewUnsupported", &[]));
+    assert_eq!(app.control_state(), json!({"sessions": []}));
+    app.shutdown().await;
+    let _ = std::fs::remove_dir_all(&root);
+}
