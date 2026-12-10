@@ -372,3 +372,7 @@
   color: var(--codebot-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+.velm-rail-icon-accent {
+  stroke: var(--codebot-file-blue);
+}

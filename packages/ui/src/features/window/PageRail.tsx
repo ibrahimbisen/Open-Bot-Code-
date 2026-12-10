@@ -22,7 +22,6 @@ import {
   PinOff,
   Plug,
   Settings,
-  Shapes,
   Sparkles,
   Store,
   toast,
@@ -33,6 +32,7 @@ import { type AccountUsageProviderRow, accountUsageRowKey } from "@codebot/ui/fe
 import { useText } from "@codebot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { VelmRailIcon } from "./VelmRailIcon";
 
 export interface RailMenuItem {
   label: string;
@@ -768,7 +768,7 @@ export function PageRail(props: PageRailProps) {
         id: "velm",
         label: t("app.rail.velm"),
         hint: t("app.rail.hint.velm"),
-        icon: Shapes,
+        icon: VelmRailIcon,
         open: onVelm,
         preload: props.onPreloadVelm,
       });
