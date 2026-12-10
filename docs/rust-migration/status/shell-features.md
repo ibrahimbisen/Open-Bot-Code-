@@ -11,6 +11,41 @@ Status words:
 - **Waits**: the code is ready, but it needs a service that the Tauri shell does not have yet.
 - **N/A**: the Electron app does not have this feature.
 
+## Handoff (2026-12-10, paused by the manager)
+
+Done in this step (code compiles; 35 new and changed unit tests pass: `cargo test -p codebot-tauri-shell -p codebot-os
+--offline -- run_marker start_attempts start_recovery linux_desktop crash_note text:: single_instance navigation
+notify`):
+- Single instance per data folder (`features/single_instance.rs`; plugin swap in `main.rs`; `migration.rs` `holds`).
+  Test-mode run: two folders side by side, a third start exits 0 and forwards; socket removed at exit.
+- Navigation guard, main frame only (`features/navigation.rs`). Test-mode run: iframes load, top navigation refused.
+- Run marker, start attempts, start recovery window and dialog, crash note (`features/run_marker.rs`,
+  `start_attempts.rs`, `start_recovery.rs`, `crash_note.rs`), wired in `features/mod.rs` (`setup`, `on_page_load`),
+  `lifecycle.rs` (`record_exit`, 30 s quit deadline, `clean` in `on_exit`, recovery in `on_second_instance`),
+  `power.rs` (sleep, wake, OS shut down), `logs.rs` (panic hook), `quit.rs` (`signal`), `update.rs` (`update`),
+  `renderer_recovery.rs` (`gone`), `main.rs` (`tracked_start`, `start_recovery::gate`). Texts in `text.rs`.
+- Linux AppImage launcher entry (`features/linux_desktop.rs`; `main.rs`: `set_program_name`, `start` before
+  `register_all`).
+- Windows toasts: `codebot_os::notify::set_windows_app_id`, set by `features::notifications::setup`.
+- Dead code: none left in SHELL-FEAT's files in the last cross clippy; the new files are not cross-checked yet.
+
+Not finished, next steps in order:
+1. Build the binary and run `/private/tmp/claude-501/s/091829126090/scratchpad/run4/check.sh` (or its steps again:
+   test mode, temporary `HOME` and data folder): a SIGKILLed run gives the unclean-run warning; SIGTERM ends with the
+   marker `clean`; a crafted start loop (2 failures + failed attempt) opens the hidden recovery window,
+   `CODEBOT_SHELL_TEST_RECOVERY_ACTIONS=retry` goes on with the start and resets the count, `=quit` exits 0; a second
+   start during the recovery exits 0. It was blocked: other crates (`connectors`, `servers`, `app-catalog`) did not
+   compile at the time.
+2. Cross clippy for Windows and Linux with `scratchpad/cross.sh` (new code: `crash_note.rs` Windows filter,
+   `start_recovery.rs` `os_release` and dialogs, `run_marker.rs` `system_uptime`, `linux_desktop.rs`,
+   `power.rs` logind `PrepareForShutdown`, `notify.rs` `app_id`). Fix what it finds.
+3. macOS clippy `--no-deps` with and without `--features updater`; the full crate tests.
+4. Later (Windows packaging phase, CORE3's request): on Windows, when launch at login is on, rewrite the Run value
+   `app.codebot.desktop` that the Electron install left to the current executable.
+5. Open: a Windows session-end hook (`query-session-end`, `session-end`, reason `session_end`).
+
+Open requests to other agents: none waiting on them. FYI posts are in `integration-health.md` (2026-12-10 02:40).
+
 ## Checks
 
 - `cargo clippy -p codebot-tauri-shell --all-targets --offline -- -D warnings` (macOS, also with `--features updater`):

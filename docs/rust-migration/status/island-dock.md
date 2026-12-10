@@ -262,3 +262,25 @@ the wait is over (120 s in the app).
 - A reclaimed window costs one page load the next time it shows (a few hundred ms in a debug build).
 - Screen captures need an unlocked screen; the run uses WebKit snapshots of each page instead (window frames come from
   the native report).
+
+## Handoff (2026-12-10, work paused)
+
+Done (all compiles; nothing half-finished): overlays on by default; agent actions to the core (`overlays/agents.rs`,
+`Overlays::agent_call`, `island_critical`, `dock_send` in `overlays/mod.rs`); `browserDock` group
+(`overlays/browser_dock.rs`, wired in `overlays/mod.rs` `call`, `Controllers`, `Timer::BrowserDockShrink`); full
+input checks (`overlays/checks.rs`, used by `contract::island_presentation` and `parse_dock_presentation`; dock action
+null fix and `js_trim` in `contract.rs`); recorder `tools/record-overlay-checks.ts` and
+`src/overlays/fixtures/overlay-checks.json`; `web/src/overlays/groups.ts` takes the real `browserDock` group.
+
+In progress: nothing.
+
+Next steps, in order:
+1. When the shared tree compiles again, run `cargo test -p codebot-tauri-shell overlays` and
+   `cargo clippy -p codebot-tauri-shell --all-targets` there (the final code was checked in a scratch crate only:
+   97 overlay tests, 96 pass there, the catalog test needs the repository path).
+2. When RT-WIRE3 lists the `agent:*` channels in `crates/core/src/channels/agent.rs`, run the island and dock actions
+   live (send, stop, answer a prompt, respond to an approval, start a thread, send to a channel).
+3. Re-run the scripted screenshot run without `CODEBOT_TAURI_OVERLAYS=1` (now the default).
+
+Open requests: RT-WIRE3 / REV-THREADS register the six `agent:*` methods above (CORE3: `Core::has_method` follows
+the group lists, no wiring line needed). CORE3's coverage and comment requests are served.

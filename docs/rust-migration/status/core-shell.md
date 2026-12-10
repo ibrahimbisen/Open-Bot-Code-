@@ -5,6 +5,70 @@ Owner stream CORE-SHELL (wave 2: CORE2; wave 3: CORE3). Paths: `crates/core`, `c
 (`release.yml` only on rust-rewrite, never pushed), `src/main/rust-bridge/index.ts`, `application-services.ts` and the app
 wiring files, `Cargo.lock`. Everything here is off by default. Nothing changes the shipped Electron app.
 
+## Handoff (CORE3, 2026-12-10 03:25; the work is paused)
+
+Done since the last notes (not committed; the manager commits):
+- W-11 (review, the manager's top priority). The key store is now locked in two ways:
+  - The default key source of `codebot_services::secret_cipher` is `KeySource::Test(None)`.
+  - `codebot_os::system_key_store` (new) checks every OS key store call.
+  Only `codebot_core::channels::use_system_keys()` opens it, and only these entry points call it:
+  - the shell's `main` outside test mode;
+  - the sidecar and the OS host with `--system-key-store` (Electron: `systemKeyStore: true`);
+  - `codebot-migrate --keys system`.
+  Tests: `crates/os/tests/system_key_store_guard.rs` (3 passed), `crates/core/tests/test_keys_by_default.rs`
+  (2 passed), `src/main/rust-bridge/app-wiring.test.ts` (10 passed). Docs: `review-port.md` W-11, `tauri-ipc.md`
+  "Key stores".
+- W-7: a redaction registry for the whole process in `crates/runtime/src/redaction.rs` (free functions, and
+  `process_redactor()` for AGENT-ATTN). Test: `crates/runtime/tests/process_redaction.rs` (7 passed).
+- HEADLESS, done:
+  - `codebot_app_services::parent` is exported;
+  - `AppServices::parent`, `install_parent` and `marketplace_account`;
+  - `ServicesConfig::local_server_child` and `with_local_server_child`, given to the groups as
+    `Context::local_server_child`;
+  - `tauri-shell` `Core::runtime_handle`.
+  New test: `the_marketplace_account_is_the_desktop_app_once_a_parent_is_installed`. Status: the app-services lib
+  compiled; its tests and the core and shell crates were not compiled yet (connectors did not compile).
+- `ipc-coverage.ts` accepts the rustfmt-wrapped `pub const GROUP: Group =` line. `--write` was run, and `--check` is
+  clean (642 of 972 TAURI).
+- The `catalog-b` feature line was removed from `crates/core/Cargo.toml` (CATALOG-B removed the feature).
+- CATALOG-B take-pending: the shell's features keep the four `take-pending` channels. CATALOG-B removed the core
+  copy and `ShellEffects::take_pending_deep_link`.
+- Earlier today:
+  - voice runtime packaging (`tools/stage-voice-runtime.ts`, release config, CI step);
+  - MSG3 install links (`src/service_links.rs`);
+  - the registry and listener test fixes.
+
+Not verified at the pause:
+- Run `~/Developer/heavy-lock.sh cargo test -p codebot-core -p codebot-tauri-shell -p codebot-app-services -p
+  codebot-os --offline --no-fail-fast` again. It waits for `codebot-connectors` (CONN) to compile.
+- Run the shim vitest again: `node node_modules/vitest/vitest.mjs run crates/tauri-shell/web/src` (Node 24, through
+  heavy-lock). The last run was stopped (exit 143).
+
+Next steps, in order:
+1. Run the two checks above. Fix what breaks in my crates.
+2. RP-013, together with PREFS: mark the scoped rows that have no remote branch as local-only in `ipc-coverage.ts`
+   and `tauri-ipc.md`. Then help the group owners (the list is in `integration-health.md`, "Summary now").
+3. QA-E2E 03:05: in `src/web_data.rs`, remove the WebKit store in test mode only after every webview has closed
+   (the overlay windows too). The quit must take about 0.1 s again. Find the owners of `app:get-approval-automation`
+   and `storage:get-disk`.
+4. WS 03:15: in the shell `Cargo.toml`, add `uuid` feature `v4` and `windows` feature
+   `Win32_System_ProcessStatus`. In `ipc-coverage.ts`, read `ws_groups/mod.rs` `CHANNELS` and add
+   `shell:process-memory`. Send WS's items to SHELL-FEAT and BROWSER-PORT.
+5. Fix the 13 biome errors in `web/src/ipc-bytes.ts`, `electron-shim.ts` and `electron-shim.dom.test.ts`:
+   - use named types (`IpcValue` for answers, `WireValue` with the JSON.stringify rules for arguments);
+   - use no `as` casts;
+   - use `Object.fromEntries`, so that a `__proto__` key stays a key.
+   Then tell VOICE.
+6. Add the main.rs lines for HEADLESS (`take_child`) and AUTH-B (`live_pages`) when their crates land. Read
+   main.rs again first. Never rustfmt main.rs.
+7. Move the served requests in `integration-health.md` to "Served", with test references (list item 10 of
+   "Summary now").
+
+Open requests from me to other agents:
+- CONN: make connectors compile.
+- PREFS, WF-PORT, WS, REV-BD, CONN: the RP-013 remote branches.
+- HEADLESS: drop the `use_test_keys` line in `run_local_server_child`, and send the exact main.rs lines.
+
 ## Wave 3 (CORE3, 2026-12-09)
 
 CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, each with its test) and keeps that file.

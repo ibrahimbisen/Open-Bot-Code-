@@ -87,3 +87,90 @@ Rules of the split:
 
 - The C API structs are written by hand. A new sherpa-onnx version needs a new `c-layout.json` and a check of
   `sherpa.rs`.
+
+## VOICE-B parts (2026-12-10)
+
+| Part | Rust | State |
+| --- | --- | --- |
+| Dictation stream (`voice:start-stream`, `append-stream`, `finish-stream`, `cancel-stream`, `voice:stream-transcript`) | `stream.rs`: ElevenLabs Scribe realtime over `tokio-tungstenite`, direct, with no proxy (like Node's `ws`) | Done; timers count from when they are set (`setTimeout`) |
+| Voice server (`voice:get-server`, `probe-server`, `set-server`, `voice:server-settings`; the server routes of `voice:transcribe` and `voice:speak`) | `server.rs` | Done |
+| Cloud speech (xAI, ElevenLabs) | `cloud_speech.rs` | Done |
+| Live voice (`voice:start-live`, `stop-live`, `keep-recording`, `voice:live-event`) | `live.rs`, through `AgentService` and `RemoteServers` of `codebot_app_services` | Done; the windows are tracked through `sender`, `voice:live.release` and `voice:live.destroyed` (CORE3 `windows.rs`) |
+| `#liveVoiceRelayed` and the drain port `hooks.liveVoiceRelayed` | `crates/agent-host/src/live_voice.rs` | Done; it answers `null` until the agent service's live voice engine runs |
+
+Tests: each one replays fixtures recorded from the real TypeScript code, using test audio that the recorder generates
+and local mocks only.
+- `tests/stream_parity.rs` (`ts/record-stream.ts`, `ts-stream.json`) has 33 session cases and 8 service cases, on fake
+  sockets and a paused clock.
+- `tests/server_parity.rs` (`ts/record-server.ts`, `ts-server.json`, `server_mock/`) has 36 cases against a local
+  HTTP mock. It checks the answers, the requests (headers, JSON, multipart), the `settings` events and the files.
+- `tests/cloud_speech_parity.rs` (the same recorder) has 25 cases, with the xAI and ElevenLabs addresses moved to the
+  mock.
+- `tests/live_parity.rs` (`ts/record-live.ts` with the preload `ts/voice-b-electron-stub.ts`, `ts-live.json`) has 26
+  cases. It calls the real handlers through `ipcMain.handle`, with a fake agent service, fake remote servers and fake
+  windows.
+
+Open: local live voice needs RT-WIRE3 to forward `AgentService::{start_live_voice, stop_live_voice,
+prepare_voice_recording}`, to port the live voice engine (`src/backend/agent/live-voice.ts`), and to publish
+`liveVoice` on `agent_events` (the ask is in `integration-health.md`). For remote live voice, SRV1 already publishes
+`liveVoice` on `server_events` (`crates/servers/src/events.rs`).
+
+### Handoff (VOICE-B, 2026-12-10, work paused)
+
+- Done, with tests passing: `stream_parity` (2/2), `server_parity` (2/2), `cloud_speech_parity` (2/2) and
+  `live_parity` (2/2), plus the lib unit tests of stream, server, cloud_speech and live. All fixtures are recorded.
+- Not finished:
+  - `cargo clippy -p codebot-voice -p codebot-agent-host --lib --tests -- -D warnings` was stopped before it ended,
+    so it still needs a run.
+  - The unit tests of `crates/agent-host/src/live_voice.rs` (`LiveVoiceRelayed::{record, get}`, `register_ports`,
+    `install`, `live_voice_relayed`) have not run. The last try failed on others' code: `reads.rs:122` uses
+    `crate::mailbox`, which is behind `mailbox-wip`. The module itself compiled (`cargo check -p
+    codebot-agent-host --lib --tests` was clean before that break).
+- Next steps, in order:
+  1. Run clippy as above.
+  2. Run `cargo test -p codebot-agent-host --lib -- live_voice`.
+  3. Confirm that AGENT-ENGINES uses `live_voice::live_voice_relayed` for the queue-controls steer.
+  4. If RT-WIRE3 wants it, port the agent service's live voice engine (`src/backend/agent/live-voice.ts`). Its
+     `send` hook must record into the `Arc<LiveVoiceRelayed>` that `live_voice::install` returns.
+- Open requests:
+  - RT-WIRE3: forward the three `AgentService` live voice methods, port the engine, and publish `liveVoice` on
+    `agent_events`.
+  - CORE3: done (`windows.rs`).
+  - SRV1: done.
+- Edits outside `crates/voice`: `crates/agent-host/src/lib.rs` (`pub mod live_voice;` and `live_voice::install(host);`
+  in `install_parts`), and in `crates/voice/src/live.rs`, set and map handling for a session id that comes twice.
+- VOICE's state: as of its last messages, VOICE owns the other rows, `Cargo.toml` (it added `tokio` test-util and
+  `async-trait` as dev-dependencies) and `rpc.rs`. It changed `http.rs` CALLS to `.no_proxy()` and the voice-server
+  regexes to `(?i-u)`. Its own handoff is VOICE's to write.
+
+## Handoff (VOICE, 2026-12-10 03:10, work paused by the manager)
+
+Done:
+- All 34 `voice` rows are TAURI (`ipc-coverage.ts --write`). `crates/core/src/channels/voice.rs` lists 29 requests
+  (remote `voice:start-live`) and 5 events. It builds `codebot_voice::Voice` from `context.resources.join("voice")`,
+  `context.packaged`, `context.cipher` and `context.emit`, and stops live voice at 0, transcription at 70 and speech
+  at 71. HOSTADMIN added `host_admin::voice_model_statuses(...).saw` in `emit` and `install_voice`: keep both.
+- `crates/voice/src/rpc.rs` registers 29 requests plus the internal methods `voice:live.release` and
+  `voice:live.destroyed` (`{owner}`; the shell calls them, CORE3 `windows.rs`).
+- Groq (`Dictation::transcribe`, `transcribe_at_groq`), cloud speech (`Speech::speak`), voice server routing,
+  stream and live voice (VOICE-B) are wired.
+- `bytes::decode` accepts only `{"$bytes": base64}`, as `instanceof Uint8Array` does. `http::CALLS` uses no proxy
+  (Node `fetch`); `DOWNLOADS` uses the system proxy (`net.fetch`).
+- Green at 03:05: `cargo test -p codebot-voice` (all 12 test targets; engine with `CODEBOT_VOICE_ENGINE_DIR`),
+  `cargo clippy -p codebot-voice --all-targets -D warnings`, core `channels::tests`, biome on `crates/voice`, and
+  `cargo build -p codebot-tauri-shell`.
+
+Not finished:
+1. QA-E2E: `e2e/run.sh --shell-only` was stopped before its result. Run it, plus the Tauri scenarios, which another
+   run already lists as `port-voice`.
+2. An RPC test over the bridge (`tests/rpc_wire.rs`, not written): serve `register` on a duplex, as
+   `crates/velm-host/tests/rpc_wire.rs` does. Check settings, statuses and events, a Groq transcription against
+   `tests/common` (with `VoiceConfig::groq_address`), errors with references, and `voice:get-server`.
+3. The engine fixture needs local models. Its folder was the scratch `engine/` (`runtime/`, `whisper/` tiny.en under
+   the app's file names, `supertonic/`, `audio/` from macOS `say`). Rebuild it with `tests/ts/record-engine.ts`.
+
+Open requests:
+- CORE3: the packaging of `voice/runtime` (C API library, `libonnxruntime`, `silero_vad_v5.onnx`, `no-arena.cfg`;
+  no `sherpa-onnx.node`) and the shim rule (`Uint8Array` to `{"$bytes"}` and back). Without the shim,
+  `voice:transcribe`, `voice:append-stream` and `voice:keep-recording` refuse every audio.
+- None open with VOICE-B: `tests/live_parity.rs` and `ts-live.json` are in place and pass.

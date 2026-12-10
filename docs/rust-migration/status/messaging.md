@@ -151,6 +151,57 @@ The five bugs of `qa-messaging.md`; each QA test runs again (no `#[ignore]`), pl
 - Decided by the user: direct mode is a product feature (done in wave 2, see above).
 
 ## Messaging IPC in Rust (Tauri, M4: the 65 `messaging:*` channels)
+
+### Handoff (MSG3, 2026-12-10, work paused by the manager)
+State: `codebot-messaging-app` compiles (`cargo check -p codebot-messaging-app --offline --tests --features ipc-replay`:
+no errors, 5 dead-code warnings in `app.rs` and `flows.rs`). MSG-B's 32 WhatsApp channels pass their replay. Nothing
+is wired into the core yet: the Tauri app does not serve the group until step 3 below.
+
+Done (MSG3's 33 channels, all in `crates/messaging-app/src`):
+- `ipc.rs`: `METHODS` (33), `REMOTE` (9 scoped), `COMPLETE_INSTALL` (main-only `messaging:app.completeInstall`
+  `{platform, nonce, grant}` -> `{accepted}`), `dispatch(app, method, params)` (every channel; the `host-*` ones in
+  `host()`), `register()` (each call in its own task), the direct-mode views (`direct_probe_view`, `direct_failure`).
+- `remote.rs` (the `host-*` remote halves, decoders, relayed-install pages), `direct.rs` (`DirectPort`, the test seam
+  for direct mode), `app.rs` test seams `set_direct` / `set_ingress`, `bindings.rs` test doubles (`opens`, `notes`,
+  `deletes` added).
+- Recorder `tools/record-messaging-ipc.ts` (run: `bun --preload ./crates/messaging-app/tools/record-whatsapp-stub.ts
+  crates/messaging-app/tools/record-messaging-ipc.ts`) wrote `tests/fixtures/messaging-ipc.json` (27 scenarios,
+  re-recorded 2026-12-10 08:56 with the SQL role order and the `unreadable` token-file scenario).
+
+In progress:
+- `src/ipc_tests.rs`: the Rust replay of `messaging-ipc.json` (doubles for the store, history, agents, account, host,
+  remote servers, ingress, direct port, drivers, a local Slack `auth.revoke` server). It compiles but has NOT been run.
+  It is gated: `#[cfg(all(test, feature = "ipc-replay"))] mod ipc_tests;` in `lib.rs`, feature `ipc-replay` in
+  `Cargo.toml`. Remove the gate and the feature once it passes.
+
+Next steps, in order:
+1. `cargo test -p codebot-messaging-app --offline --features ipc-replay --lib ipc_tests` (heavy-lock). Fix each
+   difference it lists (answer, calls, state per step) in the Rust flows, not in the fixture; then drop the gate.
+2. Clippy `-p codebot-messaging-app --all-targets -- -D warnings`: the dead code above (left from the old `ipc.rs`
+   `handle`/`scoped`), needless borrows in `grant.rs` (lines 131, 149). Rustfmt only my files.
+3. Wire the core: copy `/private/tmp/claude-501/s/091829126090/scratchpad/core_messaging.rs` (if the scratchpad was
+   cleared: `GROUP` with the 65 names of `renderer_methods()` and the 25 of `remote_methods()`, a shared
+   `MessagingApp::new(MessagingAppConfig { user_data, services, db, host: core.messaging, whatsapp:
+   Some(core.whatsapp), cipher: context.cipher(SECRET_STORAGE_UNAVAILABLE) })`, `register` + spawned `start()`,
+   `on_shutdown(TEARDOWN_ORDER = 85, stop)` and `on_shutdown(RELAY_TEARDOWN_ORDER = 86, dispose_relay)`, a test that
+   `GROUP` equals the crate lists) over `crates/core/src/channels/messaging.rs`, and add
+   `codebot-messaging-app = { path = "../messaging-app" }` to `crates/core/Cargo.toml`. Then `cargo check -p
+   codebot-core --offline --tests` and `cargo test -p codebot-core --offline --lib channels::`.
+4. `bun crates/tauri-shell/tools/ipc-coverage.ts --write` to flip the 65 rows to TAURI.
+5. `cargo test -p codebot-messaging --features db,keyring --offline`, the messaging vitest, then post the entry below
+   in `integration-health.md` and `git add` the new files (`src/{remote,ipc,direct,ipc_tests}.rs`, the recorder, the
+   fixture).
+
+Open requests to other agents (post in `integration-health.md`; draft in the scratchpad `health-entry.md`):
+- AgentService owners (RT-WIRE3, REV-THREADS) and the sidebar store: the registry has no `ensureDeletable`,
+  `sidebarChatIds`, `respondToApproval`, `approvalExecutionThreadId`, agent events or sidebar store. Without them,
+  removing an orchestrator answers `error.app.notReady` and approvals from chats are not answered. My edit of
+  `crates/app-services` was refused by the permission system; do not retry it from this stream.
+- REV-THREADS: the agent's messaging threads read and post through `MessagingApp::engine()`.
+- AUTH: `unlinkSlackWorkspace`, `unlinkDiscordGuild`, `unlinkTelegramChat`, `createTelegramLink` (code
+  `telegram_not_configured`) and the relay routes are not in the registry; until then the relay acts signed out.
+- CORE3: the deep links `slack-workspace` / `discord-guild` should call `messaging:app.completeInstall`.
+- Webhook and GitHub owners: the app's one relay socket is `MessagingApp::relay_ingress()`.
 Crate `crates/messaging-app` (`codebot-messaging-app`). Two workers; split agreed 2026-12-10 between MSG3 and MSG-B.
 - MSG3 (33 channels): Slack, Discord, Telegram and direct mode (the 24 local channels), the 9 `messaging:host-*`
   channels that are not WhatsApp, the service core (`app.rs` `MessagingApp`), credentials, grants, installs, relayed
@@ -167,3 +218,20 @@ Crate `crates/messaging-app` (`codebot-messaging-app`). Two workers; split agree
   `WhatsAppConnect` with the app's prepare and finish, the `WhatsAppDriver` and its hooks), `whatsapp::METHODS` and
   `whatsapp::register(registry, &Arc<MessagingApp>)`, which MSG3 calls from `lib.rs`. MSG-B calls the core's
   `pub(crate)` methods of `MessagingApp` directly (no trait).
+
+### MSG-B handoff (WhatsApp, 2026-12-10, paused)
+- Done: all 32 WhatsApp channels in `crates/messaging-app/src/whatsapp/` (`mod.rs`: `WhatsAppPart`, `METHODS`,
+  `register`; `channels.rs`: the handlers and the scope routing; `service.rs`: the local service, including
+  `disconnect` and `ConnectPorts`, which holds prepare and finish; `remote.rs`: the remote halves, with `all` as
+  `Promise.all`; `contracts.rs`: the routes, decoders and merges; `inputs.rs`: the decoders). The TS fixture
+  `tests/fixtures/whatsapp-ipc.json` comes from `tools/record-whatsapp-ipc.ts` (recorded from the real Electron
+  handlers and service). `cargo test -p codebot-messaging-app --lib whatsapp` passes all 13 tests (186 local steps,
+  65 remote cases). `cargo check --tests` is green.
+- Not finished: `cargo clippy -p codebot-messaging-app --lib --tests -- -D warnings` was stopped before it ended.
+  Earlier lib-only clippy runs showed no lint in `whatsapp/`; the lints they showed are MSG3's (dead code in
+  app.rs/flows.rs, needless borrows in grant.rs).
+- Next, in order: (1) run clippy with tests and fix any `whatsapp/` lint; (2) MSG3 adds the 32 names to the core
+  group (`GROUP.remote` for the 16 host-* channels) and runs `bun crates/tauri-shell/tools/ipc-coverage.ts --write`;
+  (3) run QA-E2E; (4) `git add` the new MSG-B files (no commit).
+- Open with MSG3: none. They agreed the stop order (`cancel_link` after `end_telegram_lease`, `stop` after
+  `engine.stop`), and `texts::CONNECTORS_UNSUPPORTED` is in.

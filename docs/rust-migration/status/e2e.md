@@ -21,9 +21,10 @@ e2e/run.sh --no-shell                        # skip the Tauri shell check that e
 e2e/run.sh --tauri-only --tauri-mode app    # the scenarios on the Tauri shell with the real renderer, compared with
                                              # an Electron run of the same scenarios (flags off); the loop command
 e2e/run.sh --tauri-only [--run-id R]         # the same in the shell's `explorer` page mode
-e2e/run.sh --tauri-scenarios port-prefs,port-projects --tauri-baseline off
+e2e/run.sh --tauri-only --tauri-scenarios port-prefs,port-projects --tauri-baseline all
                                              # which scenarios run on Tauri; the Electron flag set to compare with
-                                             # (`none`: no Electron run, compare with R's `off` run if there is one)
+                                             # (default `off`; another set builds the Rust sidecars first; `none`:
+                                             # no Electron run, compare with R's `off` run if there is one)
 e2e/run.sh --no-tauri                        # skip the scenarios on the Tauri shell
 ```
 
@@ -385,11 +386,67 @@ with exit code 0 in 106 to 114 ms (with the store removal), nothing left over.
   `browser:picture-in-picture-close`). `explorer` is skipped there (no agent: `agent:list` and `agent:create` are
   not in Rust yet).
 
+Tauri port scenarios (2026-12-10 03:00, run `tauri-port-3`, `e2e/run.sh --tauri-only --tauri-mode app`; shell built
+02:53, page bundle 02:49; baseline: the same scenarios in the Electron app with flags off, started 02:55). In the
+run `tauri-port-2` (shell of 01:35) only `port-prefs` was answered (`tauri-port-1` stopped on a harness error: tsx
+adds `__name` to named functions, which the page does not have; the page step has none now). The shell of 02:53 answered
+74 of the 117 channels the page called; 26 are not implemented; 20 had a failed call, 12 of them fail the same way
+in Electron (bad input on purpose, signed out, no remote server).
+
+| scenario | vs Electron | calls answered | differences or not ready (owner) |
+|---|---|---|---|
+| `port-prefs` | not-ready | 30/31 | `app:get-approval-automation` (CORE3); the other 30 answers and the 3 preference events match |
+| `port-projects` | differs (18) | 11/11 | `projects:create` answers `OpenBot Code is not ready.`: the not-ready `AgentService::create_project_agent` default (WF-PORT, 03:15: waits for RT-WIRE3 to install the agent service), so the later calls have no project id |
+| `port-auth` | same | 6/6 | |
+| `port-servers` | differs (4) | 8/8 | `servers:get-presence` never answers (15 s step timeout; a double lock in `crates/host/src/ports.rs:185`); `servers:list-direct-threads` answers `OpenBot Code is not ready.` (SRV2, traced by SRV1) |
+| `port-messaging` | not-ready | 0/7 | all 7 `messaging:*` (MSG3) |
+| `port-provider-admin` | differs (12) | 8/9 | PROV-ADMIN, 03:12: `bun` start-up download fixed in the tree, not yet in a shell build; `opencode` (the renderer asks for it from the setup picker) and `hermes` (from the agent status) wait for `agent:get-status` and `agent:list-models` (RT-WIRE3, AGENT-PROV); `provider-detection:get-settings` not ready (CLIENT) |
+| `port-voice` | same | 8/8 | |
+| `port-connectors` | not-ready | 4/6 | `github-connector:status`, `host-status` (CONN) |
+| `port-catalog` | not-ready | 4/8 | `skills:list`, `skills:local-list` (CATALOG); `acp-registry:installed`, `status` (CLIENT) |
+
+The shell run itself failed: the WebKit store was not removed at the quit (`failed to remove data store`, 3.2 s after
+SIGTERM; quit 3346 ms; the 00:42 shell removed it in about 110 ms), probably because the overlay windows (on by
+default since then) still use it (CORE3). The harness removed the store itself. The page shows "Connecting…
+Reconnecting to Local" at `agent:list-models` (RT-WIRE3); `projects:list` is answered now. No page error (the two
+unhandled rejections of 00:44 are gone). The front app changed during the run, but the shell was never the front
+app (someone used the computer). Filed in `integration-health.md`, "Open problems", 03:05.
+Harness notes from these runs: (1) Electron drops events that `sendToRenderer` sends while the main frame is still
+loading (`isLoadingMainFrame()`); in the harness the page takes about 10 s to finish loading (readyState
+`interactive` until then), so without `boot` before them the preference events were lost in Electron and not in
+the shell. The port scenarios now wait for `document.readyState === "complete"` (the wait is in the evidence,
+`loadWaitMs`). (2) Tauri is compared with the flags-off app, not `all`: `--tauri-only` then needs no Rust build (the
+`all` baseline waited more than 10 minutes for the Rust lock). Answers that depend on a switch the baseline does not
+set are listed apart ("Not compared"): today `port-messaging` `directMode` and `probe` (`CODEBOT_RUST_MESSAGING`).
+(3) When the build folder has no shell (slot 1's `debug` was emptied at 02:16), the runner uses the last copy it kept
+(`.codebot-build/e2e/shell-bin/`, `shell (kept copy)` in the summary); `CODEBOT_E2E_SHELL_BIN` names another binary.
+(4) The shell's `[shell-effect]` lines (CORE3, test mode: links open nothing, the clipboard stays in the app) are
+counted in the summary. (5) `browser` is in the Tauri list since 03:05 (BROWSER-PORT's request; the shell gets the
+test browser like Electron: `CODEBOT_CHROME_ROOT`, `CODEBOT_CHROME_DOWNLOAD=0`, `CODEBOT_BROWSER_SYSTEM=0`).
+
+Last run before the pause (2026-12-10 03:04, `tauri-port-4`, same shell of 02:53, stopped by QA-E2E at the wrap-up):
+the Electron baseline passed all 11 scenarios (`browser` included, 1.8 s). On the shell, `browser` crashed it:
+`thread 'tokio-rt-worker' has overflowed its stack` / `fatal runtime error: stack overflow, aborting` in
+`tauri/shell.log` after `browser.open` of the mock page (owner BROWSER-PORT, browser in the shell; FYI CORE3). The
+session then waited on the dead shell until it was stopped; its WebKit store and temp folder were removed by hand, and
+no shell or Chrome process was left. Not yet filed in `integration-health.md` or sent to BROWSER-PORT: the next
+session should do that first, then rerun `browser` alone.
+
+To resume the loop: `e2e/run.sh --tauri-only --tauri-mode app` (about 2 min when the e2e lane is free; one scenario:
+`--tauri-scenarios port-servers`). It needs a shell in slot 1's `debug/` (else the kept copy) and builds no Rust.
+Open diffs and owners: CORE3 (store not removed at the quit, quit 3.3 s, `app:get-approval-automation`,
+`storage:get-disk`); SRV2 (`servers:get-presence` deadlock at `crates/host/src/ports.rs:185`,
+`servers:list-direct-threads`); RT-WIRE3 (agent service: `projects:create`, `hermes`, `opencode`, the `agent:*` start
+calls); PROV-ADMIN (`bun` fix waiting for a shell build); BROWSER-PORT (the stack overflow above); not ready yet:
+MSG3, CONN (GitHub), CATALOG (skills), CLIENT (ACP registry, provider detection). Each owner got a direct message
+(03:05 to 03:10) except BROWSER-PORT.
+
 ## Not covered
 
 - Most Electron scenarios on the Tauri shell. The runner (`tauri-session.ts`) runs the same scenario code on the
-  shell, but only `explorer` has all its channels in Rust today; `agent:*`, the providers, the browser and the other
-  groups are not ported (`tauri-coverage.md` of each run lists what each scenario still needs). The `restart` and
+  shell; today it runs `explorer`, `browser` and the nine `port-*` scenarios. The scenarios that need an agent
+  (`agent`, `turn`, `tools`, the providers, routines) wait for `agent:*` (RT-WIRE3); `tauri-coverage.md` of each run
+  lists what each scenario still needs. The `restart` and
   `crash` phases need relaunches, which the Tauri runner does not do yet. The Rust core that the shell embeds is
   exercised through the Electron app (`codebot-core` sidecar) in every flag set that sets `CORE`.
 - Claude and ACP agents are covered with fakes (scenarios `claude`, `acp`, `kimi`, `providers-restart`): text turns,
@@ -480,3 +537,9 @@ with exit code 0 in 106 to 114 ms (with the store removal), nothing left over.
   Done (QA-E2E, 21:10): `runtime-tools` added; `runtime-data` and `all` use `1,turns,channels,data,tools`. The
   `rust-live` scenario now also checks that the first launch logged "The Rust tool router answers CodeBot tools."
   (and "The Rust turn engine runs new turns." with `turns`). Result in the answer above.
+- BROWSER-PORT (2026-12-10, `integration-health.md`): give the Tauri run the test browser (`CODEBOT_CHROME_ROOT`,
+  `CODEBOT_CHROME_DOWNLOAD=0`, `CODEBOT_BROWSER_SYSTEM=0`, added by BROWSER-PORT in `tauri-session.ts`) and add
+  `browser` to `TAURI_SCENARIOS`. Done (QA-E2E, 03:05): `browser` is in the list; the next loop run shows it.
+- CORE3 (2026-12-10, FYI): the shell's effects in test mode (`[shell-effect]` lines; links open nothing; the
+  clipboard stays in the app; dialogs answer from `CODEBOT_SHELL_TEST_OPEN_PATHS` and `CODEBOT_SHELL_TEST_SAVE_DIR`,
+  else canceled; test keys for the secret cipher). Done (QA-E2E, 03:05): the summary counts the effects per kind.

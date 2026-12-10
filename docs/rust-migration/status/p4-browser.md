@@ -18,11 +18,37 @@ Picture rows stay the overlays' (ISLAND-DOCK).
 - Host changes: `Host::pane_frames()` (pane frames as bytes for an in-process caller; no base64 event), the first frame
   after `screencastStart` is kept (p4-core round 11, request 2), `httpSignInAnswer` takes an empty user name.
 - Requests of p4-core round 11: (1) the app sends one `paneInput` at a time per pane; (2) done; (5) `ime` is sent.
+- Found with the test Chrome (fixed in the app, not in the TS pane): the pane sets the viewport before
+  `screencastStart`, so the first frame has the panel's size; the frame watch restarts the cast also when the newest
+  frame has the wrong size; sizes go to the host as whole numbers (the host reads `width`, `height`, `maxWidth`,
+  `maxHeight` as integers: a JSON `800.0` fell back to 1280x800). A new tab's first page has no history entry before
+  it (`historyClear` after the first load, as Electron's fresh `loadURL`), so `canGoBack` is false there.
 - Not in the Tauri app yet (each needs a part that is not ported): memory checks (`browserLowMemory`), per-agent browser
   profiles and proxies, the user-browsing log, download notes and tab diagnostics, the recorder discard at
   `takeControl`, protected pages (`browserViewProtected`: secret fill and card fill of the agent runtime), agent control
   sessions (`getControlState` answers `{sessions: []}`), remote servers (Tauri has the local server only), the
   palette colour of the detached window's background. `BrowserApp::close_all` is ready for the browser switch owner.
+- Handoff (2026-12-10 03:10, work paused). Done and checked: `cargo check -p codebot-browser --tests` and
+  `cargo check -p codebot-tauri-shell --tests` clean; `cargo clippy -p codebot-browser --tests -- -D warnings` clean;
+  `cargo test -p codebot-browser --lib app::` 20 pass, `--test app_chrome` 3 pass (test Chrome);
+  `cargo test -p codebot-tauri-shell browser` pass; vitest `crates/tauri-shell/web/src` 55 pass; tsc of the shell web
+  files: no error in my files; biome clean on `browser-live-view.ts` and its test. The `browser` and `browserInput`
+  rows are TAURI (39 of 39). The page bundle `crates/tauri-shell/web/dist` was built at 02:48.
+  Next, in this order:
+  1. `cargo clippy -p codebot-tauri-shell --no-deps --tests -- -D warnings` (stopped at the pause; without
+     `--no-deps` clippy also lints other agents' crates, which failed in cloud-sync and workflow-app).
+  2. `cargo build -p codebot-tauri-shell` (debug, slot 1: the e2e harness reads
+     `~/Developer/.cargo-target-obc/debug/codebot-tauri-shell`; there was none at 02:45), then
+     `e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios browser` (it runs the Electron baseline too).
+     `e2e/harness/tauri-session.ts` now gives the shell `CODEBOT_CHROME_ROOT`, `CODEBOT_CHROME_DOWNLOAD=0`,
+     `CODEBOT_BROWSER_SYSTEM=0` (posted in integration-health.md). QA-E2E: add `browser` to `TAURI_SCENARIOS`.
+  3. Fill the gaps listed above, as their parts are ported (user-browsing log: install with
+     `host_admin(context).set_user_browsing(...)`, `UserBrowsing::clear` is sync, HOSTADMIN RP-011).
+  Open requests: ISLAND-DOCK calls `crate::browser::set_picture_in_picture_window(app, Some(label) | None)` when its
+  PiP window opens or closes. Nothing is open for CORE3 (`unstable` stays on for AUTH-B; browser.rs uses stable calls).
+  New files to keep (staged): `crates/browser/src/app/{mod,inputs,pane,state,text}.rs`,
+  `crates/browser/tests/app_chrome.rs`, `crates/browser/fixtures/app-page.html`, `crates/tauri-shell/src/browser.rs`,
+  `crates/tauri-shell/web/src/browser-live-view.ts`, `crates/tauri-shell/web/src/browser-live-view.dom.test.ts`.
 - Tests: `cargo test -p codebot-browser --lib app::` (decoders, texts against the catalog, state file, pane rules),
   `--test app_chrome` (test Chrome: tabs, history, preview, saved tabs, live pane input, dialogs, popups, teach),
   `cargo test -p codebot-tauri-shell browser::`, vitest `crates/tauri-shell/web/src/browser-live-view.dom.test.ts`.

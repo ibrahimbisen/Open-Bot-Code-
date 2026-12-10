@@ -321,6 +321,16 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   `docs/embed/coordination.md` (REV-VOBC -> VA, 2026-12-09 23:10, OPEN): on `{visible:false}`, after a short grace, drop
   the MSAA target and shrink the canvas surface (the swap-chain IOSurfaces perf-ram.md counts), and rebuild both on
   `{visible:true}` before the first frame. OBC's driver measures it again as soon as that lands.
+- VA, 2026-12-10 03:12: **landed** (Velm `crates/vellum-web/src/rest.rs`; Velm `docs/embed/va.md` item 16;
+  `coordination.md` VA 03:12). 2 s after `{visible:false}` the board drops its surface to 1x1, its MSAA target and
+  glyph pages; at 60 s its picture textures. On `{visible:true}` it is drawn at once.
+  - Electron (`e2e/velm/run.sh`), GPU process visible / hidden / shown again, MiB: before 176 / 173 / 170, after
+    171 / 128 / 156. First frame after show 7 ms before, 17 ms after.
+  - Tauri (`run.sh --tauri`), WebContent: before 392 / 376 / 394, after 395-400 / 364-367 / 400-401. First frame
+    23 ms before, 26-34 ms after. 0 frames while hidden in every run.
+  - **Open:** in both Tauri runs after the change, the check "⌘Q quits in order" failed (no quit within 30 s). It
+    passed before, but the shell changed too; the A/B to settle it could not build (`codebot-connectors`). Steps in
+    Velm `docs/embed/va.md`, Open problems.
 
 
 ## The Velm tab in the Tauri shell (REV-VOBC, 2026-12-10, the manager's task)

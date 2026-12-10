@@ -48,7 +48,7 @@ tokens, tickets and keys are left out of every log line.
 
 `cargo test -p codebot-account`:
 - Unit tests: inputs, records, remote records, ticket verification with signed P-256 tokens, settings, JSON errors.
-- `tests/central_auth.rs` uses a mock account service:
+- `tests/central_auth.rs` (19 tests) uses a mock account service:
   - unconfigured
   - health check
   - unavailable cases, each with its reference: 503 with `Retry-After`, refused, network, timeout, a filter page,
@@ -85,3 +85,33 @@ tokens, tickets and keys are left out of every log line.
 - Served by CORE3 (02:34): the profile refresh while the main window has the focus (`profile_refresh.rs`: every
   15 minutes, a tick during a read asks for one more, teardown step 10 "account profile refresh"). It listens to
   `services.shell_events()` `MAIN_WINDOW_FOCUS` `[focused]`, which the shell publishes from `windows.rs`.
+
+## Handoff (2026-12-10, wrap-up)
+
+Done:
+- All 31 `auth` rows are TAURI. The coverage generator ran: `bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
+  The core module is `crates/core/src/channels/auth.rs`.
+- `cargo test -p codebot-account` passes: 35 unit tests, 19 in `tests/central_auth.rs` and 4 in `tests/rpc.rs`.
+  `cargo clippy -p codebot-account --all-targets -- -D warnings` is clean.
+- `cargo test -p codebot-core --lib -- channels`: every `channels::tests` passes. The one failure was PREFS's
+  `prefs::tests::the_channels_do_what_the_typescript_handlers_do` (host settings fixture), which is not auth.
+- Additions since the first post:
+  - `verify_remote_session_ticket` (`remote_ticket.rs`, `central_auth/remote.rs`)
+  - the profile refresh on main window focus (`profile_refresh.rs`)
+  - `use_host_credential` on the shared trait (HEADLESS)
+  - `RemoteServers::request_directory_refresh` (SRV1)
+
+In progress: nothing is half-written. The e2e run of `port-auth` was stopped before it ended, and the debug shell
+with these changes is already built.
+
+Next steps, in order:
+1. `~/Developer/heavy-lock.sh ./e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios port-auth
+   --tauri-baseline off`. The outcome should be `same` as Electron.
+2. When AUTH-B, SRV1, SRV2 or MSG ask, add the inherent `codebot_account::CentralAuth` methods they need to the
+   shared trait (`crates/app-services/src/account.rs`) and override them in `crates/account/src/service.rs`.
+
+Open requests to others:
+- SRV1: implement `request_directory_refresh`, and do not also call `Account::owner_transfers_changed` (I
+  subscribe to `directoryInvalidated`).
+- SRV1 and SRV2: the `forwardCentralAuth` effects go on `account_events()` `changed`.
+- CORE3: the `Uint8Array` (`$bytes`) shim, which is not blocking.

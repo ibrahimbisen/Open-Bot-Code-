@@ -524,3 +524,17 @@ them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in t
   not change. A new port that waits for the sidecar in a turn handler must use `gate.around` too.
 - Served: the CI test step runs `-p codebot-velm-tools` (`integration-health.md`, VE and CORE2).
 - Fixed: the `turn_lifecycle` test target compiles and passes again (`integration-health.md`, 15:38 entry).
+
+## Handoff (RT-WIRE3, 2026-12-10, work paused by the manager)
+- The full state, the ownership map of AgentService, the next steps and the open requests are in `agent-host.md`,
+  section "Handoff (RT-WIRE3 ...)".
+- Not yet compiled and behind the off-by-default feature `rt-wire-wip` of `codebot-agent-host`: `client_ports.rs`,
+  `deltas.rs`, `images.rs`, `usage_collect.rs`. The default build does not include them.
+- Changed on disk since the last good compile: `compaction.rs` (E0716 fix: the capabilities are cloned or read under a
+  bound guard), `conversation.rs` (`live_target` is `pub(crate)`), `host.rs` (the `memories` field for REV-BD; the
+  gated `deltas` and `images` fields), `lib.rs` (`memories::register_ports`), `Cargo.toml` (`unicode-normalization`,
+  `url`, feature `rt-wire-wip`).
+- First command of the next session: `~/Developer/heavy-lock.sh cargo clippy -p codebot-agent-host --all-targets
+  --offline -- -D warnings`, then the same with `--features rt-wire-wip`.
+- New files to `git add` (mine): `crates/agent-host/src/{client_ports,deltas,images,usage_collect,compaction,
+  usage_limits,instructions,file_history,service_hooks}.rs`, `crates/agent-host/src/conversation/ports.rs`.

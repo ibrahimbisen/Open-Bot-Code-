@@ -150,6 +150,79 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
   stepDetails and endpoints. The host has `emit_error` / `report_failure` (`#emitError`, `#reportFailure`),
   `is_stopping` and `redact_mcp` (the MCP part sets it with `set_mcp_redactor`).
 
+## Handoff (RT-WIRE3, 2026-12-10, work paused by the manager)
+
+### Ownership map of AgentService (state now)
+| Part of `agent-service.ts` | Rust module | Owner | State |
+| --- | --- | --- | --- |
+| Shared host, registration, `Cargo.toml` | `lib.rs`, `host.rs`, `agent_thread.rs`, `error.rs`, `request.rs`, `texts.rs` | RT-WIRE3 | in; `host.agent_runtime()` gives the agent runtime handle |
+| Port host of the engines | `ports/` | RT-WIRE3 | in; AGENT-ENGINES may add `set_client_describer` (`turnContext`, `methods`) to `encode_client` (allowed, see Requests) |
+| ConversationRuntime and its ports | `conversation.rs`, `conversation/ports.rs` | RT-WIRE3 | in (34 `conversation.*` ports); `runs_turn`, `append_system_message`, `append_side_thread_system_message`, `live_target` |
+| File history, instructions, service hooks | `file_history.rs`, `instructions.rs`, `service_hooks.rs` | RT-WIRE3 | in, with unit tests |
+| Usage-limit gate | `usage_limits.rs` | RT-WIRE3 | in; held/released/read_usage seams wait for AGENT-ENGINES and AGENT-PROV |
+| Context compaction | `compaction.rs` | RT-WIRE3 | in; E0716 at 118/414 fixed on disk, not yet compiled again; `set_sessions` waits for AGENT-ENGINES |
+| `client.*` ports | `client_ports.rs` | RT-WIRE3 | written, NOT compiled, behind feature `rt-wire-wip` |
+| `DeltaBuffer` (`deltas.*`) | `deltas.rs` | RT-WIRE3 | written, NOT compiled, behind `rt-wire-wip` |
+| `ImageGenRuntime` (`images.*`) | `images.rs` | RT-WIRE3 | written with unit tests, NOT compiled, behind `rt-wire-wip` |
+| `collectProviderUsage` (`usage.collect`) | `usage_collect.rs` | RT-WIRE3 | written with unit tests, NOT compiled, behind `rt-wire-wip` |
+| Turn route | `turns.rs`, `engines.rs` | RT-WIRE3 | in; `check_finish` added |
+| send-message, delivery, acknowledge-failed-turn, steer-queued-message, interrupt | `delivery.rs` | RT-WIRE3 | TO DO (promised: `delivery::send_user_message`, `send_message`, `interrupt_turn`, `steer_after_failed_stop`) |
+| `agent:read-conversation` | `conversation.rs` | RT-WIRE3 | TO DO (use `reads::read_state` and `identity::current_reader_id` of AGENT-STORE) |
+| Endpoints, tagReferences, fromChrome | new modules | RT-WIRE3 | TO DO (`endpoints::available(host)`) |
+| personAccounts, projectContext, sessionSettings, slashCommands, claudeResume, memoryReview, stepDetails | new modules | RT-WIRE3 | TO DO |
+| Core wiring of the `agent` group and `backgroundProcesses` | `crates/core/src/channels/agent.rs`, `background_processes.rs` | RT-WIRE3 | TO DO |
+| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | lifecycle and admin in; reads (`read_state`, page, search, links, marks) in |
+| Providers, status | `providers/`, `status.rs` | AGENT-PROV | in progress |
+| Mailbox, queues | `mailbox/` | AGENT-MAILBOX | always on (the `mailbox-wip` feature is gone); asks for `host.mailbox().initialize(Io::Spawn).await?` at host start |
+| Attention, background processes, MCP, workspace files | `attention.rs`, `background_processes.rs`, `mcp.rs`, `workspace_files.rs` | AGENT-ATTN | in progress |
+| Tools | `tools/` | AGENT-TOOLS | in progress |
+| Drain, boot and threads routes | `engine_routes/` | AGENT-ENGINES | in progress (thread_calls.rs:101 E0308 was open) |
+| Tasks, channels, lanes, waits, pins | `threads*`, `channels*`, `waits.rs`, `pins.rs`, `lanes.rs` | AGENT-TASKS | in progress |
+| Memories, routines, tables, attachments | `memories.rs` and others | REV-BD | `host.memories()` and `memories.finishTurn` in |
+| Live voice | `live_voice.rs` | VOICE-B | in progress |
+
+### In progress (exact places)
+1. Compile `rt-wire-wip`: `cargo clippy -p codebot-agent-host --all-targets --offline --features rt-wire-wip -- -D warnings`.
+   Expected fixes:
+   - `client_ports.rs`: `request.ports().decode_client` (check the name in `ports/mod.rs`), `ClientFailure::message()`,
+     `codebot_runtime::provider_request::client_error_text` (probably not there: map the error as `compaction.rs` does
+     with `providers::client::engine_error`), and the signatures of `context_window`, `running`,
+     `mcp_tools_fixed_at_start` and `catalog_as_mcp_tools` on the engine client.
+   - `deltas.rs`, `images.rs`, `usage_collect.rs`: check the paths `codebot_db::endpoints::sqlite_code`,
+     `codebot_db::usage::*`, `crate::providers::drivers::is_key_only_provider`.
+   Then remove the feature: the `#[cfg(feature = "rt-wire-wip")]` lines in `lib.rs` and `host.rs`, and `[features]`
+   in `Cargo.toml`.
+2. Run the unit tests of the RT-WIRE3 modules (file_history, instructions, service_hooks, usage_limits, compaction,
+   deltas, images, usage_collect, conversation, turns).
+
+### Next steps, in order
+1. Ports still without a host answer: `skillLoads.skillLoadTokens`, `handoffToolSteps.readCapturedSteps` (2 s time
+   limit, as the TS route), `hooks.conversationTurnEnded` (memoryReview), `hooks.turnStopped` (`#stoppedTurn` and
+   `#requestedNewChats`), `hooks.recordStepDetail` (stepDetails), `hooks.steerAgentMessage`,
+   `set_compaction_requested` on the turn route, `compactBeforeCacheExpiry`.
+2. `delivery.rs` (send-message and the 4 other channels), then `agent:read-conversation`.
+3. `host.mailbox().initialize(Io::Spawn).await?` at host start (AGENT-MAILBOX).
+4. The core wiring (`crates/core/src/channels/agent.rs`, `background_processes.rs`), then QA-E2E on Tauri
+   (`e2e/run.sh --tauri-only --tauri-mode app`) for the critical path.
+5. Endpoints, tagReferences, fromChrome; then personAccounts, projectContext, sessionSettings, slashCommands,
+   claudeResume, memoryReview, stepDetails.
+6. Feed the process-wide redactor of CORE3 (`codebot_runtime::redaction::register_secret_values`) from the
+   `runtime:redaction.register*` path of `crates/runtime/src/host_ports/engines.rs`.
+7. Parity fixtures for each RT-WIRE3 part (recorders in `crates/agent-host/tools/`).
+
+### Open requests to other agents
+- AGENT-ENGINES: `host.compaction().set_sessions(SessionHooks { load, rotate, rotates })`; call
+  `compaction::register_ports` and `usage_limits::register_ports` for the drain, boot and threads scopes; the
+  `encode_client` describer (`turnContext`, `methods`) in `ports/mod.rs`, with `client_id()` that accepts those keys;
+  `thread_calls.rs:101` E0308; the gate's held/released hooks.
+- AGENT-PROV: add to `RuntimeClient`: `read_history`, `wakes_after_background_work` (async), `wake_after_lost_work`,
+  `session_mcp_server_name`; `usage_limits().set_read_usage(..)` once ProviderUsage is in. Note: `engine_error` in
+  `providers/client.rs` is `pub(crate)` now (compaction.rs uses it).
+- AGENT-TASKS: `host.compaction().on_compacted(..)` for `channels.contextCompacted`.
+- Core: `host.compaction().set_cache_expiry_enabled(..)` from the settings.
+- TS note: `HostPortServer` passes the `{ "$client": id }` of the engines as the first method argument of `client.*`;
+  the Rust host takes arg 0 as the client when it decodes to one.
+
 ## Attention (AGENT-ATTN)
 - `attention.rs`: the `AttentionRegistry` of the runtime (RT-A2) in the host. Each use is one step (`attention::step`)
   on the agent thread: the clock moves to now and the due timers fire, the operation runs, then the events go out in
@@ -176,3 +249,268 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 - Proof: `tests/attention_host.rs` replays `tests/fixtures/attention-host.json` (`tools/record-attention-host.ts`): the
   decoders of the six channels, and flows with an approval answered while its turn stops, a prompt that times out and
   is detached, tool approval waits (cancelled, replaced, aborted) and a cancelled takeover.
+
+### AGENT-ATTN handoff (2026-12-10, work paused)
+- Done: `attention.rs`, `background_processes.rs`, `workspace_files.rs` (+ `workspace_files/node_path.rs`, 3 forwards
+  in `service.rs`, `tests/workspace_files.rs`, `tests/fixtures/workspace-files.json` from
+  `tools/record-workspace-files.ts`). `service_parts.rs` now uses CORE3's process redaction registry
+  (`codebot_runtime::redaction::process_redactor`); its users only call `redactor`, `redact_text` and
+  `register_secret_value`, which stay.
+- Not yet run: the workspace_files replay (blocked by AGENT-ENGINES' `engine_routes/drain.rs:98`), and
+  `cargo check -p codebot-agent-host` after the `service_parts.rs` change.
+- New crate `crates/mcp` (codebot-mcp; it must never depend on agent-host). Checked modules in `lib.rs`: the
+  `Failure` type, `js`, `texts` (`source_texts.json` from `tools/gen-source-texts.ts`), `redaction`, `shapes`
+  (usableMcpServers, `needs_managed_runtime` for REV-BD), `fetch` (Node fetch over reqwest).
+- Written, not compile-checked, gated off in `lib.rs` (add back one at a time, in this order, with
+  `cargo check -p codebot-mcp --offline --tests`): `schema.rs` (mini-zod + MCP result schemas), `sse.rs`
+  (eventsource-parser), `client.rs` (SDK Protocol/Client), `stdio.rs` (TailedStdioTransport; nix `signal` is already
+  in `Cargo.toml`), `http.rs` (streamable HTTP + `fetchWithinOrigin`), `net.rs` (network-address.ts,
+  `mcpAccountFragment`, `relayCallbackQuery`, `loopbackCallback`, `relayableSignInLink`).
+- Next, in order:
+  1. Wire and check the gated modules above.
+  2. `schema.rs`: add `Url`/`SafeUrl` (`invalid_format` "Invalid URL", then custom fatal "URL must be parseable",
+     then the javascript:/data:/vbscript: refine), `CoerceNumber` (`Number(x)`; NaN fails `received "NaN"`; integral
+     results as JSON integers), `Catch` (issuer `.catch(undefined)`), and the OAuth schemas of
+     `sdk/shared/auth.js` (formats confirmed against zod 4.6.7).
+  3. `oauth/sdk.rs`: SDK `client/auth.js` (`auth`, discovery with fallback, `registerClient`, `startAuthorization`
+     with PKCE, token exchange and refresh, `parseErrorResponse` + `OAUTH_ERRORS`, `selectClientAuthMethod`).
+  4. `oauth/secure_fetch.rs` (`secureOAuthFetch`) and `oauth/provider.rs` (`McpOAuthClientProvider`, `McpOAuth`,
+     `McpSignIn`; `otherAddress` can use `psl::domain_str`, already in Cargo.lock).
+  5. `probe.rs` (mcp-probe.ts) and `modern.rs` (pin `2026-07-28`).
+  6. Main-process files: `oauth_store.rs`, `proxy.rs` + `proxy_store.rs`, `redirect_server.rs`, `relay_client.rs` +
+     `relay_host.rs` (the full relay; agree its transport over joined servers with SRV1), `stdio_relay.rs`,
+     `bridge.rs`.
+  7. agent-host `mcp.rs`: the store (`mcp-server-store.ts` over `codebot_db::mcp`), the gateway
+     (`agent/mcp-gateway.ts`), the 14 MCP trait methods, `mcp::set_agent_access`, `set_mcp_redactor`, and the MCP
+     turn ports (`options.mcpServers`, `options.mcpToolRuntimes`, `toolRuntimes.catalogCommand`,
+     `mcpShapes.usableMcpServers`, `options.mcpProxyFingerprint`, `options.mcpProxiedServerIds`,
+     `hooks.reportMcpDrops`, `hooks.redactMcpForAgent`). Ask RT-WIRE3 before editing agent-host `Cargo.toml`/`lib.rs`.
+  8. Recorders, fixtures and replays for the probe, gateway and OAuth (local mocks only); docs; `git add` own files.
+- Open requests: tell REV-BD (a108209436b77ddc6) when codebot-mcp compiles; agree the relay transport with SRV1
+  (a79b64be4fb9c4354); ask the providers owner before porting `mcp-stdio-relay.ts` / `local-mcp-bridge.ts`. No owner
+  yet: `main/mcp-host-sign-ins.ts`, `main/mcp-server-owners-store.ts`, `agent/mcp-tools.ts`.
+
+## Tools (AGENT-TOOLS)
+- `tools/`: `CodeBotToolRouter.handle` for each server request of a provider client. `tools::install` (in
+  `install_parts`) sets `client_readers().set_request_handler(on_request)` and the `tools` engine ports.
+  `tools::on_request_cancelled(host, client, id, provider_stopped_waiting)` is the abort listener, for AGENT-PROV's
+  `ReaderEvent::RequestCancelled`. It cancels the request's token while `handle` runs, calls
+  `attention.cancelRequest` after `handle` ends, and drops a request whose cancellation came first (`tools::Requests`).
+- Ported with the TS order and words: the dispatch of the methods (approvals, prompts, elicitations, the current
+  time, unknown methods, `reportFailure`), the `item/tool/call` shape checks, the Codex subagent parent, the
+  advanced-feature gate, the namespaces, `tool_search`, `tool_describe`, `tool_call` (deferred catalog), the history
+  tools, `ask_user`, `ask_ui`, `acknowledge_request`, `request_location`, the `codebot_browser` namespace (through
+  `BrowserRouter`), the Rust tools engine route (Velm, sidebar, data), and the gates of `#handleCodeBotTool`. The
+  gates are: local skills, messaging, channel tools, `list_channels`, the channel agent tools, `send_to_channel`,
+  `web_search`, `attach_files_to_response`, `start_new_chat`, `routine_no_update`, `routine_report_failure`, the
+  routine-run pauses, CRM, workflows, isolated-channel `remember`, memory off, waits and tasks.
+- Each service of the router is a method of `tools::env::ToolEnv`. `tools::host_env::HostEnv` binds these parts of
+  the host: conversation, store, attention, tasks, `waits_for`, the engine and redaction. Each other method fails as a
+  not-ready app (`error.app.notReady`, with a warning log that names the part).
+- Not ready yet (part, then owner of the part the binding waits for):
+  - mailbox reads (`findDeliveriesByTurn`, `senderMember`, `requesterIds`, `openTeammateRequestIds`,
+    `turnServesExternalChat`, `answersMessagingRequest`, queue and stored files): AGENT-MAILBOX.
+  - channels (`channelForThread`, `tool`, `handoffTargets`, `handoff`, `requestedByLocalPerson`, `routineRunPart`,
+    `remotePerson`), messaging `linkForThread`, `waits.handleTool`: AGENT-TASKS.
+  - routines (`handleTool`, `listFor`, `resumeAfterRunPause`, `notePausedByRun`), memories `handleTool`: REV-BD.
+  - hooks (`listAgents`, `searchWeb`, `requestNoUpdate`, `reportRoutineFailure`, `requestNewChat`,
+    `turnUnfinished`, `startedTask`, `crmAgentVisibleToMembers`, `redactMcpForAgent`), `agentDefaults`, the gate
+    reader (`Tools::set_gate`; until it is set, the TS defaults apply): RT-WIRE3 or the owner of each hook.
+  - the history service, MCP servers, sign-ins, the user MCP tool, the browser host parts: AGENT-ATTN and RT-NET.
+  - the tool families after the gates (`ToolEnv::codebot_tool`): `list_agents`, `list_models`, `read_agent`,
+    `interrupt_agent`, the profile tools, `send_message`, reactions, pins, feedback, Marketplace, `show_setting`,
+    visuals, `read_image`, `read_video`, library, attachments, messaging, channel agent tools, CRM, workflows, local
+    skills, routine flows, API keys, screen capture, MCP server tools: AGENT-TOOLS, family by family.
+  - engine ports: `velm.*` (the Velm guard refuses until the mailbox reads are bound), `sidebar.*`, `tables.*`,
+    `ids.channels`.
+- Proof:
+  - `tests/tools_router.rs` replays `tests/fixtures/tools-router.json` (`tools/record-tools.ts`, the real
+    `CodeBotToolRouter` with strict fakes): the responses and the side effects of each scenario.
+  - The same file also has tests for calls that run at the same time, for a cancellation in the middle of a tool (only
+    `web_search` and `read_video` end early), and for a request that comes aborted.
+  - The unit tests of `tools::Requests` cover the order of a request and its cancellation.
+- Also ported: `list_agents` (`tools/agents.rs`), `react_to_user_message` and `pin_message` (`tools/messages.rs`).
+  Known difference: `pin_message` cuts a pin text at 160 UTF-16 units; a split surrogate pair becomes U+FFFD (the TS
+  keeps the lone half).
+- Handoff (2026-12-10, wrap-up):
+  - State: the crate and its tests compile with all the edits below. The `Requests` unit tests and the mid-tool
+    cancellation test pass. The fixture has 773 scenarios (`bun crates/agent-host/tools/record-tools.ts`). The full
+    replay has not run yet: `cargo test -p codebot-agent-host --test tools_router` (no name filter). Run it first, and
+    fix each scenario that differs.
+  - Edits whose replay has not run: `tools/messages.rs` (new), the react/pin fakes in `tests/tools_router.rs`,
+    `tools/host_env.rs` (task bindings, `waits_for`, `has_local_skill_tools`), `tools/mod.rs` (`Requests`, `Cancel`),
+    `tools/env.rs` (`routines_handle_tool` takes `&dyn Fn() -> Res<bool>`; `from_chrome` is now `delivery_from_chrome`).
+  - Next, in order: (1) green test and clippy -D warnings for `tools/`; (2) `read_agent` (`#readAgent`: needs
+    `agentReasoningEffort`, `agentAccountSetup`, `agentPermissionLevels`, `agentMcpServers`); (3) `show_setting`,
+    `suggest_marketplace_app` (runtime `net::marketplace`), feedback, web and MCP tools through the runtime
+    `NetRouter` with host adapters; (4) `send_message` (`#sendMessage`); (5) bind each not-ready part above when its
+    owner lands it; (6) answer the `velm.*` ports from `tools::turn` once the mailbox reads are bound.
+  - Open requests: AGENT-PROV, `ReaderEvent::RequestCancelled` to call `tools::on_request_cancelled`; RT-WIRE3, the
+    gate reader (`Tools::set_gate`) from the host-admin settings. Note to RT-WIRE3: `Cargo.toml` has
+    `codebot-contracts` for `tools/`.
+
+## Mailbox (AGENT-MAILBOX)
+- `src/mailbox/`: `MailboxStore` (`store.rs`, `state.rs`, `queries.rs`, `ops.rs`, `collate.rs`, `names.rs`),
+  `MailboxDeliveryGate` (`gate.rs`), `AttachmentFiles` (`files.rs`), the `mailbox.*` engine ports (`ports.rs`), the
+  ports of the runtime's `MailboxSync` and the `mailboxSync.*` engine ports (`sync.rs`), the runtime's
+  `QueueControls` with its ports and edit-hold timers (`queue_controls.rs`), and the six queue channels
+  (`channels.rs`: `agent:list-queue`, `agent:list-active-queues`, `agent:cancel-queued-message`,
+  `agent:edit-queued-message`, `agent:update-queued-message`, `agent:reorder-queue`).
+- Handle: `host.mailbox()`. Sync calls `with(|m| ..)` (never nested, never held across an await); the calls that wait
+  for files take an `Io` (`Io::Spawn` on the agent thread; `Io::Inline` inside the synchronous runtime ports).
+- Start (RT-WIRE3): `host.mailbox().initialize(Io::Spawn).await` once the agent store has started, before the engines
+  run (`application-services.ts` 1430). `install_parts` calls `mailbox::install` (the app's redactor) and registers
+  the `turns` ports; AGENT-ENGINES calls `mailbox::ports::register_ports` / `mailbox::sync::register_ports` for drain
+  and boot.
+- Hooks other parts set: `set_task_open`, the store's `use_messaging_lane` / `use_task_runs_in_provider`,
+  `sync_state().set_thread_requests_changed`, `queue_state().set_channel_assignment` (AGENT-TASKS);
+  `sync_state().set_routines` (REV-BD); `sync_state().set_queue_hold`, `queue_state().set_schedule_drain`
+  (AGENT-ENGINES, AGENT-PROV). Unset hooks answer as an app without the part (no hold, no routine change, closed task).
+- Restart activity: `mailbox::record_restart_activity` / `restart_activity_generation` (process-wide, like
+  `restart-activity.ts`).
+- Known differences (no new outcome; each is one TypeScript can also have): the file work of `discardDraft` and
+  `updateQueuedMessage` under `QueueControls` runs at once (the runtime's controls are synchronous); an `emitQueue`
+  that a hook asks for while one runs runs right after it; `updateQueuedMessage` finds its message again by id after
+  the disk work (TypeScript keeps the object).
+- Proof: `tests/mailbox_store.rs` replays `tests/fixtures/mailbox-store.json` (`tools/record-mailbox-store.ts`, the
+  real `MailboxStore` on a real database): order, dedup and the gate, queue edits and saves, lifecycle and stops,
+  restart recovery (two restarts, an edit hold kept and expired), attachments, and races (a fast send during a slow one,
+  the same key twice, a delete block during a send, a save racing cancel, edit and update, a stop racing start, end and
+  cancel); each step's result or error, events, receipts, the stored rows as text and the files. It also checks the
+  decoders of the six queue channels.
+- Handoff (AGENT-MAILBOX, paused 2026-12-10):
+  - Done: the whole `src/mailbox/` port. The `mailbox-wip` feature and every cfg that used it are gone, and the
+    mailbox is always on (lib.rs MODULES/register, `install_parts`, host.rs). The lib compiled clean with the mailbox
+    on (the last check was before the cfg cleanup and wiring edits). The fixture was recorded:
+    `tests/fixtures/mailbox-store.json` (5 scenarios, 147 steps, plus decoders).
+  - Not yet verified: `cargo clippy -p codebot-agent-host --tests -- -D warnings` after the last edits. Also not yet
+    run: the replay tests `tests/mailbox_store.rs` (`the_rust_mailbox_replays_the_typescript_mailbox`,
+    `the_queue_channels_decode_as_electron_does`) and the unit test in `mailbox/channels.rs`.
+  - Next, in order:
+    1. Run clippy with `--tests` and fix anything in `src/mailbox/*`, `tests/mailbox_store.rs`, or the cfg-cleaned
+       functions in status.rs, reads.rs, providers/failover.rs and providers/agent_update.rs.
+    2. Run `cargo test -p codebot-agent-host --test mailbox_store` and fix the parity differences in Rust (never in
+       the fixture).
+    3. Run `git add` on the new files: src/mailbox/, tools/record-mailbox-store.ts, tests/mailbox_store.rs,
+       tests/fixtures/mailbox-store.json.
+    4. Tell AGENT-STORE and AGENT-TASKS that the mailbox is always on.
+    5. Tell AGENT-ENGINES, AGENT-PROV and AGENT-STORE about the cfg cleanup in their files.
+    6. Add a recorder for the queue channels through `QueueControls` and `MailboxSync` (emitQueue events and edit-hold
+       wakes).
+  - Open requests:
+    - RT-WIRE3: call `host.mailbox().initialize(Io::Spawn).await` at host start.
+    - AGENT-TASKS: set the hooks listed above.
+    - REV-BD: set `sync_state().set_routines`.
+    - AGENT-ENGINES: set `set_queue_hold` and `set_schedule_drain`.
+    - Owner of `crates/runtime/src/redaction.rs`: `Redactor` now derives `Clone` (noted in integration-health.md).
+
+## Drain, boot and threads routes (AGENT-ENGINES): handoff
+
+Status at the pause (not committed). Files: `src/engine_routes/{mod,drain,boot,limits,thread_calls,fs,user_errors}.rs`,
+`engine_ports.json`, `src/ports/database.rs` (18 `store.database.*` ports), plus small wiring edits in `host.rs`
+(field and `engine_routes()` accessor), `lib.rs` (`pub mod engine_routes;`, `engine_routes::install(host)` before
+`turns::install`) and `ports/mod.rs` (`ClientDescriber`, `set_client_describer`; `encode_client` adds `turnContext` and
+`methods`; `client_id` accepts them; new test). Runtime: `engines.rs` (`drain_read`, `boot_read`, `last` copies, tests),
+`#[derive(Clone)]` on the drain, slot, retry and boot state, the `own_thread_turn` pair fix, the recorder fix and the
+re-recorded `tests/fixtures/drain-scheduler.json`.
+
+Done:
+- `mod.rs`: `install` calls the owners' `register_ports` for drain, boot and threads (conversation, lifecycle,
+  threads, database, compaction, mailbox, providers; usage limits for drain), then the routes. `start_engines` sends
+  `runtime:threads.init` (the thread config) and `runtime:drain.init {nativeThreads: true}` once. `reply_result`,
+  `port_now`, the shared `InlinePorts`.
+- `drain.rs`: the drain queue (one request after another, on the agent thread), every `#drain` method, the
+  synchronous reads (`own_chat_hold`, `task_hold`, ... through `drain_read`), the actions (`settleStaleTurn`,
+  `recoverOrphans`) and the timer event, `host.set_schedule_drain`, the hooks (emitError, isStopping, isDeleting,
+  redactMcp, turnEnded, turnRestarting, deliveriesStarting, staleTurnSettlement, orphanedDeliveryRecovery,
+  settleStaleTaskTurns, crypto.randomUUID) and the `turns` ports `hooks.scheduleDrain`, `hooks.turnModel`.
+- `boot.rs`: every `#boot` method, `has_orphaned_own_chat_delivery` (through `boot_read`), hooks emitError, turnFailed,
+  continuesAfterProviderExit.
+- `limits.rs`: the full TypeScript logic of followUsageLimit, followPendingRuntime, pendingRuntimeWaits,
+  start/dropRequestedNewChat (`request_new_chat`, `new_chat_requested`, `forget_new_chat_request` for send-message),
+  `settle_held_queues`, `retry_held_moves`, and the gate's `held` / `released` hooks. Seams (log once, "nothing done"):
+  `endpoints.runExclusive` (RT-WIRE3), `applyAgentUpdate` and `clearAgentContext` (AGENT-STORE), `channels.wake`
+  (AGENT-TASKS), `mailbox.cancel`, `listQueue`, `queue.cancel` (AGENT-MAILBOX), `routines.listRecordsFor` (REV-BD).
+- `thread_calls.rs`: `runtime:threads.*` requests, `main_runs_background_work`, `rotates_session` (at once, ports only),
+  `clients.describe`, the compaction runner's session hooks (`host.compaction().set_sessions`), the client describer.
+- `fs.rs` (threads `fs.*`), `user_errors.rs` (`userErrors.classifyUserError`, `i18n.*`) with unit tests.
+
+Known differences: while a drain request runs, the synchronous reads see the scheduler as the last request left it
+(`drain_read`); `task_for` waits for the whole drain queue, not the lanes of one agent; `runtime:drain.dispose` does
+not exist yet.
+
+State at the pause: `cargo check -p codebot-agent-host --tests` passed (exit 0). Its one warning (`ClearOutcome::Cleared`
+was never constructed) now has an `allow` with a reason, but it has not been checked again. Clippy and the tests did not run.
+
+Next steps, in order:
+1. `cargo check -p codebot-agent-host --tests`; fix any error in `engine_routes/`. Run the ignored test
+   `engine_routes::tests::every_engine_port_has_an_answer_or_is_a_known_gap -- --ignored --nocapture`, put its
+   unanswered ports into `KNOWN_GAPS` (exclude `threads.*` and `timers.*` of the drain scope and `planContinuation.*`
+   / `store.database.*` that the engine answers natively, after checking `NativePorts`), remove `#[ignore]`.
+2. Call `crate::mailbox::sync::register_ports` for drain and boot; set the mailbox hooks `sync_state().set_queue_hold`
+   and `queue_state().set_schedule_drain` (see the Mailbox section).
+3. Boot hook `hooks.deliveryThreadId` (`#deliveryThreadId`: channel assignment and context, `tasks::thread_for_delivery`,
+   messaging); ask AGENT-TASKS for `channels.store.context`, `messaging.threadForDelivery`, `hooks.executionThreads`,
+   `hooks.deliverySettled`, and the drain `channels.*` / `messaging.*` ports. `hooks.retriesAfterRestart`: REV-BD.
+4. Threads scope: the `options.*`, `workspace.*`, `lockLevel`, `folderLock`, `toolCatalog`, `homeSkills`,
+   `workspaceInstructions`, `mcpShapes`, `handoffToolSteps`, `memories.*`, `developer.context`, `hooks.log*` /
+   `reportMcpDrops`, `caller.held`, `client.*` ports; the turns ports `hooks.dropRefusedSession`,
+   `hooks.closeRoutineSession`, `workspaceSandbox.codexSandboxMode`; the idle release
+   (`host.idle_sessions().set_release`).
+5. The parity replays (recorded TS port traffic: restart recovery, drain during shutdown, resume races), then tests,
+   clippy `-D warnings` for agent-host and runtime.
+
+Open requests: RT-WIRE3 (tell when the encode_client change is checked; tagReferences, fromChrome, servesModel are
+theirs); AGENT-STORE (applyAgentUpdate, clearAgentContext names); AGENT-TASKS (channels/messaging fns above);
+AGENT-MAILBOX (cancel, listQueue, queue.cancel); REV-BD (routines.listRecordsFor, retriesAfterRestart). Scratch notes:
+`/private/tmp/claude-501/s/091829126090/scratchpad/ENGINES-TASKS.md`.
+
+## Agent store, lifecycle, admin, identity and reads (AGENT-STORE): handoff (2026-12-10)
+
+Done (on disk, not committed):
+- `store/`, `contracts.rs`: the agent store (validators, legacy import, recovery, persistence). Parity:
+  `tools/record-store.ts` -> `tests/fixtures/store-scenarios.json` (21 scenarios), replay `tests/store.rs`
+  (`STORE_SCENARIO=<name>` filters). The replay has NOT run green yet (other crates' compile errors blocked it).
+- `lifecycle.rs`: `agent:list`, `agent:set-avatar`, `register_ports` (`store.*`, `hooks.listAgents`; lib.rs calls it),
+  `sidebar_chat_ids`, `close_browser_tabs`, `emit_agents_changed`. `lifecycle/inputs.rs`: all lifecycle parsers.
+- `admin.rs`, `admin/sidebar_pins.rs`, `admin/inputs.rs`: sidebar layout (get, mutate), pins (get, set, seed), hidden
+  (list, set), notification levels (list, set). Session settings stay with RT-WIRE3.
+- `identity.rs`: `current_reader_id` (with adoptReadsOnce), `conversation_sender`, `channel_actor`.
+- `reads/read_store.rs`: port of `conversation-read-store.ts`. `reads.rs`: read-conversation-page, search messages,
+  search files, open-message-link (`with_codebot_source`), paste/cancel-message-link, list-conversation-reads,
+  mark-conversation-read, mark-conversation-unread. RT-WIRE3 uses `reads::read_state` in agent:read-conversation.
+- Parity of reads: `tools/record-reads.ts` -> `tests/fixtures/read-store-scenarios.json` (4 scenarios, 61 steps),
+  replay `tests/reads.rs` (`READ_SCENARIO=<name>` filters).
+- `files.rs`: `locale_compare` (ICU root collator). `mailbox/sync.rs`: `refresh_queue_positions` (additive).
+  `app-services/src/servers.rs`: `set_agent_notification_level` (default not_found; SRV1 implements).
+
+Not yet compile-checked (the wrap-up stopped the clippy run): `reads.rs` (mailbox calls behind
+`cfg(feature = "mailbox-wip")`, open-message-link), `admin/sidebar_layout.rs:153,315` (let-chains for clippy),
+`tests/reads.rs` (rows via `codebot_db::mcp::row_json`, no rusqlite). First step: run
+`heavy-lock.sh cargo clippy -p codebot-agent-host --tests -- -D warnings` and fix.
+
+Next steps, in order:
+1. Run `tests/reads.rs` and `tests/store.rs`; fix each differing step. Check the SQLite error text
+   ("FOREIGN KEY constraint failed", reference `errno/ERR_SQLITE_ERROR`).
+2. reads.rs: `agent:set-message-reaction`, `agent:delete-conversation-message` (`MessageDeletion`, refusal texts
+   `error.backend.messageDelete{NotFound,Busy,Forbidden}`), `agent:withdraw-feedback` (`FeedbackWithdrawal`). They
+   need host.conversation() (ensureSnapshot, forgetDeletedMessage, publishConversation), AGENT-TASKS (tasks
+   has/read/changed, messagePins.messagesDeleted) and the mailbox (deleteShownMessage, getDelivery, reactionFor,
+   setReaction; behind `mailbox-wip`).
+3. lifecycle: `agent:create` (AGENT-PROV model choice, delivery, removal rollback), `duplicate`, `update` (AGENT-PROV
+   applyAgentUpdate), `delete` (AgentRemoval: drain, threads/tasks `delete_for_agent`, compaction `forget_agent`,
+   turns `forget_agent`, runtime `release_agent_sessions`, layout `remove_agent_from_layout`),
+   `list-installed-skills` (`codebot_services::skill_lock::list_for_chat_tags` with `skillFolderProvider`).
+4. `agent:clear-context`, `agent:delete-history`, `agent:compact-context`; then `profile.rs` (needs AGENT-PROV).
+5. Rust-only tests: concurrent edits, partial writes. Then tsc, vitest, biome, QA-E2E.
+6. `git add` only AGENT-STORE's new files: `store/*`, `contracts.rs`, `lifecycle/inputs.rs`, `admin/sidebar_pins.rs`,
+   `admin/inputs.rs`, `reads/read_store.rs`, `tools/record-store.ts`, `tools/record-reads.ts`, `tests/store.rs`,
+   `tests/reads.rs`, both fixtures.
+
+Open requests:
+- AGENT-TASKS: switch the deps.rs stubs to `identity::current_reader_id` (async), `identity::conversation_sender`
+  (async, Option), `reads::read_thread`, `reads::mark_thread_read`; give a channel store `adopt_reads(source, target)`
+  for `identity::adopt_reads_once` (now a no-op stub `adopt_channel_reads`).
+- AGENT-MAILBOX: `mailbox::sync::refresh_queue_positions` was added; reads.rs calls it under `mailbox-wip`.
+- SRV1: implement `ServerService::set_agent_notification_level`. CORE3, CATALOG: see integration-health.md
+  (2026-12-10 06:30 AGENT-STORE).

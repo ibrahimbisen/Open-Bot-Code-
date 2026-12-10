@@ -79,12 +79,28 @@ Velm), `emit`, `emit_to_main_window`, `on_shutdown`, `cipher` and `shared`.
 The app's secret cipher: `context.cipher(channels::SECRET_STORAGE_UNAVAILABLE)` (or
 `MAC_SECURE_STORAGE_UNAVAILABLE` for the account) is Electron's `safeStorageCipher(...)`: the system key store entry
 "OpenBot Code Safe Storage" and `<data>/secret-storage.key`, one key store for the whole process. Do not build your
-own `StorageParams`. In the shell's test mode (`CODEBOT_SHELL_TEST=1`) the shell calls `channels::use_test_keys` before
-the core starts (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD`, else `codebot-shell-test`), so no test run opens the Keychain;
-the core's own unit tests do the same (`Context::new` under `cfg!(test)`). An integration test (`crates/*/tests/`) or
-a test of another crate that seals or opens a secret must call `codebot_core::channels::use_test_keys(None)` (or
-`codebot_services::secret_cipher::set_key_source(KeySource::Test(..))`) first: without it the process uses the system
-key store and the test can open the user's real Keychain item.
+own `StorageParams`.
+
+Key stores (review W-11): no test, tool or recorder reaches the user's key store. The rules:
+
+- Only an entry point of the app opens the system key store, with `codebot_core::channels::use_system_keys()`. The
+  entry points are: the Tauri shell's `main` outside its test mode (first, right after the voice host hook); the
+  `codebot-core` sidecar when the Electron app starts it with `--system-key-store` (`startRustBridge({ systemKeyStore:
+  true })` in `src/main/index.ts` and `application-services.ts`); the OS host `codebot-os-host` with the same argument;
+  and `codebot-migrate run --keys system`. The test `crates/core/tests/test_keys_by_default.rs` lists them and fails
+  on a new one.
+- `use_system_keys()` chooses `KeySource::System` for the app's secret cipher and turns on
+  `codebot_os::system_key_store`. Every key store call of `codebot_os` checks that permission first: the Keychain
+  (`SystemKeychain`, `KeyringStore`, the Electron and Claude items), Credential Manager, and the Secret Service,
+  KWallet and kernel keyring. Without the permission the call fails with "This process may not use the system key
+  store." before the store opens, as a denied prompt fails. The guard test is `crates/os/tests/system_key_store_guard.rs`.
+- A core made without `ServicesConfig::with_system_key_store(true)` chooses the test keys itself (`Context::new`;
+  `TEST_KEYS_PASSWORD`, or `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` in the shell's test mode). A process that chooses no
+  key source has no key at all: `KeySource::Test(None)`, the default of `codebot_services::secret_cipher` with no
+  `cfg!(test)`. A test that needs working keys without a core calls `codebot_core::channels::use_test_keys(None)` or
+  `set_key_source(KeySource::Test(Some(..)))`.
+- Tests that must use a real store (`CODEBOT_OS_KEYRING_TESTS=1`, throwaway item names only) call
+  `codebot_os::system_key_store::allow_system_key_store()` after that check.
 
 `ServicesConfig` also gives `context.packaged` (`app.isPackaged`: the shell's `!tauri::is_dev()`) and
 `context.resources` (packaged: the bundle's resources, Electron's `process.resourcesPath`; a development run:
@@ -262,12 +278,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 578 |
+| TAURI | 642 |
 | TAURI-FLAG | 0 |
-| PORT | 394 |
+| PORT | 330 |
 | SHELL-FEAT | 31 |
 
-Coverage: 578 of 972 channels in scope (59.5%) are TAURI. With TAURI-FLAG: 578 (59.5%).
+Coverage: 642 of 972 channels in scope (66.0%) are TAURI. With TAURI-FLAG: 642 (66.0%).
 
 ### By group
 
@@ -276,7 +292,7 @@ Coverage: 578 of 972 channels in scope (59.5%) are TAURI. With TAURI-FLAG: 578 (
 | `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 31 | 0 | 9 | 5 | done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
 | `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 0 | 0 | 2 | 0 | zip of the data folder and the logs |
 | `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 0 | 0 | 27 | 0 | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
-| `providerRuntimes` | CLIENT | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 0 | 0 | 7 | 0 | `provider-runtime-manager.ts` (provider CLI downloads) |
+| `providerRuntimes` | CLIENT | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 7 | 0 | 0 | 0 | `provider-runtime-manager.ts` (provider CLI downloads) |
 | `voice` | VOICE | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 34 | 0 | 0 | 0 | speech models, transcription, live voice |
 | `dynamicIsland` | ISLAND-DOCK | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 15 | 0 | 0 | 0 | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
 | `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 | inline dock in the page; no overlay view (the Rust browser is a pane) |
@@ -288,12 +304,12 @@ Coverage: 578 of 972 channels in scope (59.5%) are TAURI. With TAURI-FLAG: 578 (
 | `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 5 | 0 | 0 | 0 | `leftover-limits/leftover-service.ts` |
 | `slashCommands` | CLIENT | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 0 | 0 | 4 | 0 | the claude host lists Claude's commands and sessions |
 | `skills` | CATALOG | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 0 | 0 | 15 | 0 | the marketplace calls (`skill-marketplace-service.ts`) are TS |
-| `customProviders` | CLIENT | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 0 | 0 | 4 | 0 | `custom-provider-store.ts` |
+| `customProviders` | CLIENT | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 4 | 0 | 0 | 0 | `custom-provider-store.ts` |
 | `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 5 | 0 | scan and model lists are Rust; the settings store is TS |
 | `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
 | `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 0 | 0 | 6 | 0 | `acp-registry.ts` (search, install) |
 | `customAgents` | CATALOG | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 5 | 0 | 0 | 0 |  |
-| `providerAdmin` | CLIENT | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 0 | 0 | 45 | 0 | code login, credentials and provider instances are TS |
+| `providerAdmin` | CLIENT | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 45 | 0 | 0 | 0 | code login, credentials and provider instances are TS |
 | `messaging` | MSG3 | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 0 | 0 | 65 | 0 | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
 | `hostAdmin` | HOSTADMIN | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 56 | 0 | 0 | 0 | about 20 host preference stores are TS |
 | `cloudSync` | AUTH | 4 | 1 | 0 | `main/ipc/cloud-sync-handlers.ts` | core | none | 5 | 0 | 0 | 0 | `cloud-sync-service.ts` |
@@ -307,7 +323,7 @@ Coverage: 578 of 972 channels in scope (59.5%) are TAURI. With TAURI-FLAG: 578 (
 | `routineFeed` | WF-PORT | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 3 | 0 | 0 | 0 | `routine-feed-server.ts` |
 | `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
 | `marketplaceAgents` | CATALOG | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 7 | 0 | 0 | 0 | `agent-marketplace-service.ts` (HTTP) is TS |
-| `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 6 | 0 | 0 | 1 | `agent-template-service.ts` publishes |
+| `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 5 | 0 | 1 | 1 | `agent-template-service.ts` publishes |
 | `auth` | AUTH | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | all | 31 | 0 | 0 | 0 | account sign-in, central auth, mobile connect |
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 12 | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 | SHELL-FEAT: updater |
@@ -333,7 +349,7 @@ Coverage: 578 of 972 channels in scope (59.5%) are TAURI. With TAURI-FLAG: 578 (
 | `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 0 | 0 | 19 | 0 | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
 | `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 2 | 0 | 10 | 0 | `storage-usage.ts` and the machine alerts are TS |
-| `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 0 | 0 | 9 | 0 | `agent-import-service.ts`, Hermes import |
+| `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
 | `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
@@ -436,13 +452,13 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:get-opencode-server` | request | `providers.getOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
 | `app:set-opencode-server` | request | `providers.setOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
 | `app:check-opencode-server` | request | `providers.checkOpenCodeServer` |  | `main/ipc/provider-handlers.ts` | - (target: providers, claude, services (`secretStorage`)) | PORT |
-| `provider-runtimes:get-status` | request | `providerRuntimes.getStatus` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:download` | request | `providerRuntimes.download` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:cancel` | request | `providerRuntimes.cancel` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:measure-download` | request | `providerRuntimes.measureDownload` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:remove-download` | request | `providerRuntimes.removeDownload` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:check-for-updates` | request | `providerRuntimes.checkForUpdates` |  | `main/ipc/provider-handlers.ts` | - (target: providers) | PORT |
-| `provider-runtimes:event` | event | `providerRuntimes.event` |  | `main/renderer-forwarders.ts` | - (target: providers) | PORT |
+| `provider-runtimes:get-status` | request | `providerRuntimes.getStatus` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:download` | request | `providerRuntimes.download` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:cancel` | request | `providerRuntimes.cancel` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:measure-download` | request | `providerRuntimes.measureDownload` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:remove-download` | request | `providerRuntimes.removeDownload` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:check-for-updates` | request | `providerRuntimes.checkForUpdates` |  | `main/ipc/provider-handlers.ts` | core `channels/provider_runtimes.rs` | TAURI |
+| `provider-runtimes:event` | event | `providerRuntimes.event` |  | `main/renderer-forwarders.ts` | core event | TAURI |
 | `voice:get-model-status` | request | `voice.getModelStatus` |  | `main/ipc/voice-handlers.ts` | core `channels/voice.rs` | TAURI |
 | `voice:get-model-statuses` | request | `voice.getModelStatuses` |  | `main/ipc/voice-handlers.ts` | core `channels/voice.rs` | TAURI |
 | `voice:prepare-model` | request | `voice.prepareModel` |  | `main/ipc/voice-handlers.ts` | core `channels/voice.rs` | TAURI |
@@ -548,10 +564,10 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `skills:install` | request | `skills.install` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
 | `skills:uninstall` | request | `skills.uninstall` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
 | `skills:set-enabled` | request | `skills.setEnabled` |  | `main/ipc/skill-handlers.ts` | - (target: services (`skills.*`) + catalog (`skills.*`)) | PORT |
-| `custom-providers:list` | request | `customProviders.list` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
-| `custom-providers:save` | request | `customProviders.save` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
-| `custom-providers:delete` | request | `customProviders.delete` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
-| `custom-providers:update` | request | `customProviders.update` |  | `main/ipc/custom-provider-handlers.ts` | - (target: providers) | PORT |
+| `custom-providers:list` | request | `customProviders.list` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
+| `custom-providers:save` | request | `customProviders.save` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
+| `custom-providers:delete` | request | `customProviders.delete` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
+| `custom-providers:update` | request | `customProviders.update` |  | `main/ipc/custom-provider-handlers.ts` | core `channels/custom_providers.rs` | TAURI |
 | `provider-detection:scan-model-servers` | request | `providerDetection.scanModelServers` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
 | `provider-detection:discover-models` | request | `providerDetection.discoverModels` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
 | `provider-detection:get-settings` | request | `providerDetection.getSettings` | yes | `main/ipc/provider-detection-handlers.ts` | - (target: services (`models.*`)) | PORT |
@@ -575,51 +591,51 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `custom-agents:delete` | request | `customAgents.delete` | yes | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
 | `custom-agents:check` | request | `customAgents.check` |  | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
 | `custom-agents:usage` | request | `customAgents.usage` |  | `main/ipc/custom-agent-handlers.ts` | core `channels/custom_agents.rs` | TAURI |
-| `provider-admin:start-code-login` | request | `providerAdmin.startCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:submit-code-login` | request | `providerAdmin.submitCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-code-login` | request | `providerAdmin.cancelCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-host-sign-in` | request | `providerAdmin.startHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:host-sign-in-status` | request | `providerAdmin.hostSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-host-sign-in` | request | `providerAdmin.cancelHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:accounts` | request | `providerAdmin.accounts` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:account-usage` | request | `providerAdmin.accountUsage` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-account-sign-in` | request | `providerAdmin.startAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:account-sign-in-status` | request | `providerAdmin.accountSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-account-sign-in` | request | `providerAdmin.cancelAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:connect-account-key` | request | `providerAdmin.connectAccountKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-account-code-login` | request | `providerAdmin.startAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:submit-account-code-login` | request | `providerAdmin.submitAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:account-code-login-status` | request | `providerAdmin.accountCodeLoginStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-account-code-login` | request | `providerAdmin.cancelAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:host-default-provider` | request | `providerAdmin.hostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:set-host-default-provider` | request | `providerAdmin.setHostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:rename-account` | request | `providerAdmin.renameAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:remove-account` | request | `providerAdmin.removeAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:set-account-pool` | request | `providerAdmin.setAccountPool` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:set-live-voice-account` | request | `providerAdmin.setLiveVoiceAccount` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:usage-resets` | request | `providerAdmin.usageResets` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:reset-usage` | request | `providerAdmin.resetUsage` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:sign-out` | request | `providerAdmin.signOut` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-relay-sign-in` | request | `providerAdmin.startRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-own-account-relay-sign-in` | request | `providerAdmin.startOwnAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:start-account-relay-sign-in` | request | `providerAdmin.startAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:relay-sign-in-status` | request | `providerAdmin.relaySignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:open-relay-sign-in` | request | `providerAdmin.openRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:paste-relay-sign-in` | request | `providerAdmin.pasteRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-relay-sign-in` | request | `providerAdmin.cancelRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:get-api-key-state` | request | `providerAdmin.getApiKeyState` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:set-api-key` | request | `providerAdmin.setApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:clear-api-key` | request | `providerAdmin.clearApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:get-runtimes` | request | `providerAdmin.getRuntimes` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:download-runtime` | request | `providerAdmin.downloadRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:cancel-runtime` | request | `providerAdmin.cancelRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:check-runtime-updates` | request | `providerAdmin.checkRuntimeUpdates` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:list-custom-providers` | request | `providerAdmin.listCustomProviders` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:save-custom-provider` | request | `providerAdmin.saveCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:update-custom-provider` | request | `providerAdmin.updateCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:delete-custom-provider` | request | `providerAdmin.deleteCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:provider-use` | request | `providerAdmin.providerUse` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
-| `provider-admin:set-provider-use` | request | `providerAdmin.setProviderUse` | yes | `main/ipc/provider-admin-handlers.ts` | - (target: providers, claude, services) | PORT |
+| `provider-admin:start-code-login` | request | `providerAdmin.startCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:submit-code-login` | request | `providerAdmin.submitCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-code-login` | request | `providerAdmin.cancelCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-host-sign-in` | request | `providerAdmin.startHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:host-sign-in-status` | request | `providerAdmin.hostSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-host-sign-in` | request | `providerAdmin.cancelHostSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:accounts` | request | `providerAdmin.accounts` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:account-usage` | request | `providerAdmin.accountUsage` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-account-sign-in` | request | `providerAdmin.startAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:account-sign-in-status` | request | `providerAdmin.accountSignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-account-sign-in` | request | `providerAdmin.cancelAccountSignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:connect-account-key` | request | `providerAdmin.connectAccountKey` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-account-code-login` | request | `providerAdmin.startAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:submit-account-code-login` | request | `providerAdmin.submitAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:account-code-login-status` | request | `providerAdmin.accountCodeLoginStatus` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-account-code-login` | request | `providerAdmin.cancelAccountCodeLogin` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:host-default-provider` | request | `providerAdmin.hostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:set-host-default-provider` | request | `providerAdmin.setHostDefaultProvider` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:rename-account` | request | `providerAdmin.renameAccount` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:remove-account` | request | `providerAdmin.removeAccount` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:set-account-pool` | request | `providerAdmin.setAccountPool` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:set-live-voice-account` | request | `providerAdmin.setLiveVoiceAccount` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:usage-resets` | request | `providerAdmin.usageResets` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:reset-usage` | request | `providerAdmin.resetUsage` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:sign-out` | request | `providerAdmin.signOut` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-relay-sign-in` | request | `providerAdmin.startRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-own-account-relay-sign-in` | request | `providerAdmin.startOwnAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:start-account-relay-sign-in` | request | `providerAdmin.startAccountRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:relay-sign-in-status` | request | `providerAdmin.relaySignInStatus` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:open-relay-sign-in` | request | `providerAdmin.openRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:paste-relay-sign-in` | request | `providerAdmin.pasteRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-relay-sign-in` | request | `providerAdmin.cancelRelaySignIn` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:get-api-key-state` | request | `providerAdmin.getApiKeyState` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:set-api-key` | request | `providerAdmin.setApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:clear-api-key` | request | `providerAdmin.clearApiKey` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:get-runtimes` | request | `providerAdmin.getRuntimes` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:download-runtime` | request | `providerAdmin.downloadRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:cancel-runtime` | request | `providerAdmin.cancelRuntime` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:check-runtime-updates` | request | `providerAdmin.checkRuntimeUpdates` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:list-custom-providers` | request | `providerAdmin.listCustomProviders` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:save-custom-provider` | request | `providerAdmin.saveCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:update-custom-provider` | request | `providerAdmin.updateCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:delete-custom-provider` | request | `providerAdmin.deleteCustomProvider` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:provider-use` | request | `providerAdmin.providerUse` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
+| `provider-admin:set-provider-use` | request | `providerAdmin.setProviderUse` | yes | `main/ipc/provider-admin-handlers.ts` | core `channels/provider_admin.rs` | TAURI |
 | `messaging:get-slack-overview` | request | `messaging.getSlackOverview` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
 | `messaging:connect-slack-workspace` | request | `messaging.connectSlackWorkspace` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
 | `messaging:disconnect-slack-workspace` | request | `messaging.disconnectSlackWorkspace` |  | `main/ipc/messaging-handlers.ts` | - (target: messaging, whatsapp) | PORT |
@@ -838,7 +854,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent-templates:unpublish` | request | `agentTemplates.unpublish` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
 | `agent-templates:get` | request | `agentTemplates.get` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
 | `agent-templates:install` | request | `agentTemplates.install` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
-| `agent-templates:take-pending-link` | request | `agentTemplates.takePendingLink` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
+| `agent-templates:take-pending-link` | request | `agentTemplates.takePendingLink` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
 | `agent-templates:open-link` | event | `agentTemplates.openLink` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
 | `auth:get-state` | request | `auth.getState` |  | `main/ipc/account-handlers.ts` | core `channels/auth.rs` | TAURI |
 | `auth:retry` | request | `auth.retry` |  | `main/ipc/account-handlers.ts` | core `channels/auth.rs` | TAURI |
@@ -1264,15 +1280,15 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `storage:change-library-folders` | request | `storage.changeLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
 | `storage:get-removable-runtimes` | request | `storage.getRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
 | `storage:remove-removable-runtimes` | request | `storage.removeRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `agent-import:choose` | request | `agentImport.choose` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:apply` | request | `agentImport.apply` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:discard` | request | `agentImport.discard` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:read-skill` | request | `agentImport.readSkill` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:save-skill` | request | `agentImport.saveSkill` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:read-hermes` | request | `agentImport.readHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:choose-hermes` | request | `agentImport.chooseHermes` |  | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:apply-hermes` | request | `agentImport.applyHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
-| `agent-import:discard-hermes` | request | `agentImport.discardHermes` | yes | `main/ipc/agent-import-handlers.ts` | - (target: core) | PORT |
+| `agent-import:choose` | request | `agentImport.choose` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:apply` | request | `agentImport.apply` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:discard` | request | `agentImport.discard` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:read-skill` | request | `agentImport.readSkill` |  | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:save-skill` | request | `agentImport.saveSkill` |  | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:read-hermes` | request | `agentImport.readHermes` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:choose-hermes` | request | `agentImport.chooseHermes` |  | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:apply-hermes` | request | `agentImport.applyHermes` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
+| `agent-import:discard-hermes` | request | `agentImport.discardHermes` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
 | `instance-transfer:summary` | request | `instanceTransfer.summary` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
 | `instance-transfer:export` | request | `instanceTransfer.export` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
 | `instance-transfer:show-export` | request | `instanceTransfer.showExport` |  | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |

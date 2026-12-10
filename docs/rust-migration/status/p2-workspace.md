@@ -103,6 +103,48 @@ data folder); Electron is unchanged.
   (CORE3's effects), Electron's `getDialogParent` takes the focused chat window when there is one.
 - Waiting for others (until then the channels answer as a not-ready Electron app): RT-WIRE3/REV-THREADS implement
   `get_channel` and `set_channel_folders` on their agent service; WF-PORT sets the `ProjectContexts` source.
+- Verified 2026-12-10 03:00: `cargo test -p codebot-workspace-app` (29 lib, 3 folder groups, 1 macOS Automation),
+  `cargo clippy -p codebot-workspace-app --all-targets -- -D warnings` clean, `cargo test -p codebot-core --lib --
+  channels` 17 passed; my Rust files formatted with `max_width=120,use_small_heuristics=Max` (the repo's style).
+
+### Handoff (2026-12-10 03:20, work paused by the manager)
+In progress: `hiddenReload`. Nothing of it is compiled yet; every crate is green.
+- Done: `crates/workspace-app/tools/record-hidden-reload.test.ts` records the Electron code (real
+  `readHiddenReloadPolicy`, `followHiddenReload` on a fake window with fake timers whose firings are logged in order,
+  the `hidden-reload:answer` handler through `ipcMain`) into
+  `crates/tauri-shell/src/ws_groups/fixtures/hidden-reload.json` (127 policy cases with tricky `Number()` texts,
+  26 answer cases, 8 scenarios).
+- Design (not written yet), shell folder `crates/tauri-shell/src/ws_groups/` (CORE3 allowed it and three `main.rs`
+  lines at 02:20: `mod ws_groups;`, `if ws_groups::handles(&channel) { return ws_groups::call(&app, webview.label(),
+  &core, &channel, &args).await; }` before `native::handles`, `ws_groups::start(handle)` in `start`; add them after a
+  fresh read, never rustfmt `main.rs`):
+  - `mod.rs`: `CHANNELS = ["hidden-reload:answer", "shell:process-memory"]`, `handles`, `call`, `start`.
+  - `hidden_reload.rs`: `Policy`, `read_policy(env, packaged)` with a JS `Number()` port (trim JS white space, empty
+    is 0, `Infinity` with sign, `0x`/`0o`/`0b` without sign, else the decimal grammar; Rust `parse` after the
+    grammar check); `Watch` = the state machine of `followHiddenReload` (`check`, `answer`, `answer_timeout`,
+    `shown`, `navigated`, `closed`, `reload_settled`) over a `Facts` trait, effects as the fixture's JSON (numbers as
+    JS prints them); the answer handler (`label == "main"` else "Rejected hidden reload IPC request outside the main
+    window.", then `isHiddenReloadAnswer`: id 1..=128 UTF-16 units, at most 15 known blockers, finite `memoryMb >= 0`,
+    else "Hidden reload answer is invalid."; no watch: ignored, `null`). Replay test: feed each recorded timer firing
+    (`check` at its time, `answer-timeout` k for `request-k`), compare every effect; check that the checks come every
+    `checkMs` and each time limit at ask + `answerMs`.
+  - `process_memory.rs`: `shell:process-memory` = `{ private }` in KB of the calling page's content process (macOS
+    `_webProcessIdentifier` via `with_webview` + `libc::proc_pid_rusage(RUSAGE_INFO_V2).ri_phys_footprint`;
+    Windows WebView2 `ICoreWebView2_20::FrameId` + `ICoreWebView2Environment13::GetProcessExtendedInfos` (renderer
+    whose `AssociatedFrameInfos` hold that frame) + `PrivateUsage`; Linux: error, WebKitGTK names no process).
+  - Shim: `define: { "process.getProcessMemoryInfo": "globalThis.__codebotProcessMemoryInfo" }` in
+    `crates/tauri-shell/web/vite.config.ts`, and `electron-shim.ts` sets that global to invoke
+    `shell:process-memory`; test in `electron-shim.dom.test.ts` (CORE3 allowed both at 02:20).
+  - The watch's driver starts only when the state of others is in (below); until then no request is sent.
+- Open requests (integration-health.md, entry 03:15 WS): SHELL-FEAT `can_reload_main`, `main_page_busy`,
+  `main_page_navigated_at`, `reload_main_in_new_process`; BROWSER-PORT `browser::visible(app)`; CORE3 the shell's
+  `uuid` `v4` and `windows` `Win32_System_ProcessStatus` features, `ipc-coverage.ts` reading `ws_groups/mod.rs`
+  `CHANNELS` and `shell:process-memory` in `EXTRA_CHANNELS` (sent to CORE3 directly too); entry 02:42 WS items 1 to 4.
+- Next, in order: write `ws_groups` as above and its replay test; the shim; run the coverage tool; then
+  `computerUse` (6 requests and `computer-use:highlight-placement`: `src/main/ipc/computer-use-handlers.ts`, the
+  permission help window, app drag, reveal, panes; state from `crates/remote/src/cua.rs`), then `localServers`
+  (`crates/workspace/src/children.rs`, the child is HEADLESS's headless mode, `on_shutdown` with
+  `TEARDOWN_ORDER.localServers`).
 
 ## Not this stream (checked, not duplicated)
 - Password CLIs: `op` and `pass-cli` are in `crates/catalog/src/password.rs`, `bw` in `crates/services/src/bitwarden.rs`.

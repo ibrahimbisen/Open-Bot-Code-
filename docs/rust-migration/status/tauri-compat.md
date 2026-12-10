@@ -72,6 +72,100 @@ The functional checks are:
 
 Known, explained differences are listed in `e2e/webkit/expected.json`, each with its reason.
 
+## Inside the real shell
+
+Since CORE3's M3, the walk also runs inside the real Tauri shell (`codebot-tauri-shell`, debug build), on the page
+that the shell embeds (`crates/tauri-shell/web/dist`), in the rendering test mode (`e2e/webkit/shell-host.ts`):
+
+- The windows render at alpha 0, ignore the mouse and stay behind every other window. A watcher fails the run if a
+  shell window is ever visible or in front.
+- Input goes through `shell_test_input` (AppKit events to the web view) and screenshots through `shell_test_snapshot`.
+- Each run gets a temp home, data folder and profile. WebKit's store is removed when the shell quits, and the run
+  checks that it is gone.
+- Network goes only to 127.0.0.1, through the harness's egress proxy.
+- The shell's effects are held back by its test mode and counted:
+  - links open nothing;
+  - the clipboard stays inside the app;
+  - the open dialog answers a temp folder (`CODEBOT_SHELL_TEST_OPEN_PATHS`);
+  - the save dialog answers a temp folder (`CODEBOT_SHELL_TEST_SAVE_DIR`).
+- At the end the run stops the shell and kills anything left over.
+
+```sh
+e2e/webkit/run.sh --checks shell                     # the full walk in the shell (mock mode) and its Chromium twin
+e2e/webkit/run.sh --checks shell --shell-mode app    # the real preload over electron-shim.ts (no twin)
+e2e/webkit/run.sh --checks shell --shell-velm --walk velm,settings-velm   # with CODEBOT_VELM=1 and a copy of velmd
+e2e/webkit/run.sh --checks walk --variant projects --walk projects          # harness-only bundles, see below
+e2e/webkit/run.sh --checks walk --variant people --walk people
+```
+
+The shell embeds the page it was built with, so rebuild both first: `vite build` of `crates/tauri-shell/web`, then
+`cargo build -p codebot-tauri-shell`. The summary warns when `web/dist` is newer than the shell. The shell runs only
+once per user, so the check reports "blocked" while another shell is running.
+
+The Chromium twin runs the same walk on the same `web/dist`, with the stand-in Tauri global. The shell is judged by the
+same rules as the WebKit host (the `walk` row above). In `app` mode there is no twin: a step must not fail, and a page
+error fails the run unless it comes from a channel that the Rust shell does not implement yet. Those channels are
+listed in a note.
+
+### Runs
+
+| Run | What | Steps | Compared with Chromium | Result |
+| --- | --- | --- | --- | --- |
+| `shell-2` | full walk, mock mode, shell built 01:15 with the page of 01:15 | 90 | 78 screens, 0.05 to 1.16 % | pass; 8 steps skipped (two drags, the colour, three dark screens, the eyedropper button), waiting for the test hooks |
+| `shell-velm-3` | `--shell-velm --walk velm,settings` | 15 | the settings screens | pass |
+| `shell-app-2` | `--shell-mode app` | 17 | no twin, 16 shots | pass: no renderer error |
+| `variant-projects-1` | WebKit host and Chromium, project shell on | 4 | 3 screens, 0.15 to 0.32 % | pass |
+| `variant-people-1` | WebKit host and Chromium, People on | 16 | People screens 0.26 to 0.65 %, all screens at most 0.69 % | pass |
+| `rowdrag-5` | `check-sidebar-row-drag` | 1 | 1 screen, 0.42 % | pass in both hosts |
+
+Not run yet: `shell-3`, the full walk with the test hooks in `test_compat.rs`. The hooks compile and pass clippy, but
+the shell has not been rebuilt with them (see the handoff).
+
+### The three hand checks
+
+| Hand check | Now scripted as | Hosts |
+| --- | --- | --- |
+| Drag a sidebar row | `check-sidebar-row-drag` drags the first chat row onto the last one with page drag events (`dragstart`, `dragover`, `drop`, `dragend`). It checks that the row's drag carries `codebot-chat:<id>`, that the row is marked as dragging, and that the sidebar accepts the drag. After the drop it expects exactly one `move-agent` layout call, the "Moved … in …" announcement, and no drag marks left. `check-shell-page-drag` then sends a text drag through the shell's native drag destination: wry hands it to WebKit, and the page must get `dragenter`, `dragover` and `drop` with `text/plain`. | Chromium, WebKit host, shell |
+| Drop a folder | `check-shell-drop`: a test drag with a folder and a file over the chat, through wry, `tauri://drag-*`, the shim and `shell_drop_path_kinds`. The drop overlay must show and then go, and the drop must carry the names with folders `true,false`. | shell |
+| Pick a colour | `check-eye-dropper` and `check-eye-dropper-button`: the shell answers `#336699` (`CODEBOT_SHELL_TEST_PICK_COLOR`), and the button in Settings > Appearance > Chat color must put it into the hex field. | shell (the WebKit host uses the stand-in) |
+
+One thing is still not covered: WebKit starting its own drag session from a real mouse drag in the page. That is
+WebKit's code, the same as in Safari, and a test would need the shell to intercept the drag session (request 4 below,
+optional).
+
+### Screens added
+
+| Screen | How | Result |
+| --- | --- | --- |
+| `projects-home`, `projects-create-dialog`, `projects-dock` | `--variant projects`: the project shell, which holds the dockview layout, is turned on in a harness-only bundle (`vite.variant.config.ts` changes `const projectShell = false` in `WorkspaceShell.tsx`). The walk creates a project from a folder and opens its dock view. | ok, 0.15 to 0.32 % |
+| `people-sidebar`, `people-direct-unread`, `people-direct-online` | `--variant people`: `<App peopleEnabled />`. Electron's entry never turns People on either. The walk opens a direct chat with unread messages and one with an online person. | ok, 0.26 to 0.65 % |
+| `velm-page`, `settings-velm` | in the shell with `--shell-velm`: the Velm rail button, the Velm iframe once loaded, and Velm's settings tab once velmd answers. There is no Chromium twin (the mock has no Velm group). | ok |
+| `sidebar-row-drag` | the sidebar during the drag of `check-sidebar-row-drag`: the "Drag here to pin" zone and the drag card | ok, 0.42 % |
+| `app-*` (16) | the real preload in the shell (`--shell-mode app`) | ok (see below) |
+
+The project shell and People both replace the workspace sidebar, so each needs its own variant. The variant bundles
+are built only by the harness (`.codebot-build/e2e/webkit/web-<variant>`); the app and the shell are unchanged.
+
+### App mode (the real preload)
+
+`shell-app-2`: every step passed and the renderer threw nothing of its own. Its page errors (`browser:set-visible`,
+`app:list-external-link-browsers`, `replies:get-rule`) all come from channels the Rust shell does not implement yet,
+which are M4 work. The other channels it called and did not have: `agent:get-runtime-snapshot`, `agent:list`,
+`agent:list-models`, `app:get-approval-automation`, `app:get-remote-network-route`, `app:list-installed-fonts`,
+`auth:get-mobile-connect-link`, `auth:get-service-settings`, `auth:get-state`, `auth:list-account-sessions`,
+`auth:list-mobile-connected-devices`, `auth:list-owner-transfers`, `bitwarden-connector:status`, `cloud-sync:status`,
+`custom-agents:list`, `custom-providers:list`, `github-connector:status`, `host:get-analytics`, `host:get-status`,
+`onepassword-connector:status`, `password-managers:list`, `projects:get`, `projects:list`, `projects:list-activity`,
+`provider-runtimes:get-status`, `remote-desktop:list`, `servers:list`, `voice:get-model-statuses`,
+`voice:get-server`, `voice:get-settings`, `voice:get-speech-model-status`, `voice:get-speech-settings`.
+
+The app copes: the sidebar says "Connecting…", every Settings tab draws, and a toast says " needs your attention"
+with an empty server name, because `servers:list` is missing.
+
+Side-by-side screenshots of the shell runs are in `docs/rust-migration/status/shots/tauri-compat/shell/` (the full
+walk: Electron left, the shell right) and `shell-app/` (app mode, shell only). The projects, People, Velm and
+sidebar drag screens are in the main folder.
+
 ## Audit: Chromium-only APIs and behaviours
 
 | Area | Where | WebKit | Status |
@@ -99,7 +193,7 @@ Known, explained differences are listed in `e2e/webkit/expected.json`, each with
 | Monaco text input | explorer editor | WebKit has no EditContext, so Monaco uses its classic `textarea.inputarea` | ok: typing with real key events works (`explorer-monaco-typing`) |
 | Kobalte listbox options | `@`-mention and `/` command pickers | Kobalte leaves out `aria-label` on macOS WebKit on purpose (a VoiceOver workaround for WebKit bug 209279); VoiceOver reads the text | accepted; the walk reports these as "named differently" |
 | Scrollbars, fonts, `-webkit-font-smoothing`, focus rings | all screens | same look | screenshots compared |
-| HTML5 drag and drop in the page | sidebar reorder (`createSidebarDragEngine.ts`), `QueuePanel.tsx`, `ServerRail.tsx`, explorer, library | Tauri's native drag handler took every drag | **served** by CORE3 (patched tauri-runtime-wry: drags without file paths go to WebKit). Works in the WebKit host; not yet dragged by hand in the shell. |
+| HTML5 drag and drop in the page | sidebar reorder (`createSidebarDragEngine.ts`), `QueuePanel.tsx`, `ServerRail.tsx`, explorer, library | Tauri's native drag handler took every drag | **served** by CORE3 (patched tauri-runtime-wry: drags without file paths go to WebKit). `check-sidebar-row-drag` covers the sidebar's drag code in every host, and `check-shell-page-drag` covers a drag through the shell's native drag destination. |
 | Dropping files and folders | conversation drop overlay, composer, agent folders (`AgentFolders.tsx:66-76`), side thread (`ConversationSideThread.tsx:356-364`) | Tauri sends native drag events; the shim used to replay only the drop, at half the position on Retina screens. Its items had no folder entry: WebKit called every item a file (the side thread took a folder as an attachment, and agent folders refused it), Chromium gave none. | **fixed** in the shim (below), with CORE3's `shell_drop_path_kinds` for folders. `check-file-drag` guards it. |
 | `ResizeObserver loop` warnings, `scrollIntoView`, `content-visibility` | lists and chat | same in both, apart from the side panel bug above | the walk sees no WebKit-only page errors |
 
@@ -207,15 +301,15 @@ Side-by-side screenshots (Electron on the left, WebKit on the right, half size) 
 | `dark-page-usage` | ok | 0.24 % |  |
 | `check-eye-dropper-button` | ok | check | run `compat-6c` |
 
-Not walked:
+Walked later (see "Inside the real shell"):
 
-- dockview layouts: the project shell is off in the app itself, in Electron too (`WorkspaceShell.tsx:66`,
-  `const projectShell = false`)
-- the Velm tab: it needs `CODEBOT_VELM` and the velmd host, and the preview mock has no Velm group. Its WKWebView
-  run belongs to VD and QA-VELM (`velm-tab.md`).
-- pricing (no path in the UI)
-- People and direct messages: the Electron entry never turns on `peopleEnabled` either (`src/renderer/src/index.tsx:37`).
-  The scroll floor still covers `.direct-message-list` for when it is turned on.
+- dockview layouts, in a harness-only bundle with the project shell on. It is off in the app itself, in Electron too
+  (`WorkspaceShell.tsx:66`, `const projectShell = false`).
+- the Velm tab, in the shell with `CODEBOT_VELM` and velmd. The preview mock in the WebKit host has no Velm group.
+- People and direct messages, in a harness-only bundle with `peopleEnabled`. The Electron entry never turns it on
+  either (`src/renderer/src/index.tsx:37`).
+
+Not walked: pricing (no path in the UI).
 
 The island, the dock and Picture in Picture belong to ISLAND-DOCK. The `advanced-*` screens first turn on every switch in
 Settings > Advanced features, so that the schedule, marketplace, new channel, chat app connections and routines screens
@@ -282,27 +376,76 @@ Harness (`e2e/webkit/`):
 
 ## Shell requests (CORE3, in `integration-health.md`)
 
-All four are served:
+The four requests of 2026-12-09 are served by CORE3:
 
-1. **A test mode that renders, plus `shell_test_snapshot`** (`test_render.rs`). Not used by this harness yet (see
-   Follow-ups).
-2. **In-page drag and drop**: tauri-runtime-wry is patched so that a drag without file paths goes to WebKit. Still
-   to do: one drag of a sidebar agent row by hand in a dev build (neither CORE3 nor this harness can drag with the
-   real pointer).
+1. **A test mode that renders, plus `shell_test_snapshot`** (`test_render.rs`). The shell check uses it.
+2. **In-page drag and drop**: tauri-runtime-wry is patched so that a drag without file paths goes to WebKit.
+   `check-shell-page-drag` checks it through the shell's drag destination.
 3. **Folder drops**: `shell_drop_path_kinds`, used by `drop-paths.ts`. The shell answers only for the paths of the
-   last native drop; when it refuses, the shim leaves `webkitGetAsEntry()` to WebKit, as before.
-4. **Eyedropper**: `shell_pick_color`, used by `eye-dropper.ts`. The shell refuses it in its test mode (the sampler
-   takes the pointer), so the harness checks the shim against the stand-in only. Still to do: one pick by hand in a
-   dev build (Settings > Appearance > Chat color, the eyedropper button).
+   last native drop; when it refuses, the shim leaves `webkitGetAsEntry()` to WebKit, as before. `check-shell-drop`
+   checks it.
+4. **Eyedropper**: `shell_pick_color`, used by `eye-dropper.ts`.
 
-Nothing new is open for the shell.
+The request of 2026-12-10 01:20 asked for test hooks for the walk inside the shell. CORE3 agreed and had TAURI-COMPAT
+write them in its own file, `crates/tauri-shell/src/test_compat.rs`. They work only in the rendering test mode, with one
+handler line each in `main.rs`:
+
+1. `shell_test_drag {phase, x, y, paths?, text?}`: a drag from outside the app is given to the calling web view's
+   drag destination methods (`draggingEntered:`, `draggingUpdated:`, `draggingExited:`, `prepareForDragOperation:`,
+   `performDragOperation:`, `concludeDragOperation:`). It uses a test `NSDraggingInfo` (`CodebotTestDraggingInfo`,
+   every method of the protocol) on a private pasteboard (`pasteboardWithUniqueName`, never the clipboard) and
+   releases the pasteboard 5 s after the drop. No drag session starts, and the pointer is not used.
+2. `shell_pick_color` in the test mode answers `CODEBOT_SHELL_TEST_PICK_COLOR` (`#rrggbb`, or `cancel` for null).
+   This is one line in `color_pick.rs`, approved by the manager for SHELL-FEAT. When the variable is unset, it gives
+   the same refusal as before.
+3. `shell_test_appearance {dark}`: sets `NSApp.appearance` (dark aqua, aqua, or the system's for null) and answers the
+   effective appearance of the app and of the calling window.
+4. Optional, not done: an in-page drag source. The shell would intercept the drag session that WebKit starts on a
+   mouse drag, so that a real in-page drag could be tested. See the open request.
+
+Unit tests: `cargo test -p codebot-tauri-shell test_compat` (the drag data and points, the test colour, the phases,
+the private pasteboard and the appearance names).
 
 ## Follow-ups
 
-- Run the walk inside the real shell too: test mode, a driver through `SPIKE_EVAL_FILE`, and `shell_test_snapshot`
-  in place of the host's snapshot. Do it once the shell embeds the current bundle: the debug shell of 22:39 embeds
-  `web/dist` of 21:44, from before the scroll floor, the folder entries and the eyedropper. The shell is
-  single-instance, so such a run must not overlap other workers' shell runs. It was not run here: the shell was held
-  by another run the whole time.
-- By hand, in a dev build: drag a sidebar agent row (in-page drag and drop), drop a folder on an agent's folders, and
-  pick a colour with the eyedropper (Settings > Appearance > Chat color).
+- Rerun `e2e/webkit/run.sh --checks shell --shell-mode app` as IPC groups land. The note lists the channels that the
+  shell does not implement yet, and any other page error fails the run.
+- Optional: the in-page drag source in the shell (request 4 above). Until then, WebKit starting its own drag from a
+  real mouse drag is the only part of the three hand checks that is not scripted.
+
+## Handoff (2026-12-10, work paused by the manager)
+
+Done:
+
+- The walk inside the real shell runs: `e2e/webkit/shell-host.ts`, `shell-runner.js`, the `shell` check in `run.ts`
+  (with `--shell-mode app` and `--shell-velm`), and `walk-app.js`.
+- Harness-only variants: `vite.variant.config.ts`.
+- New walk sections: projects, People and Velm. `check-sidebar-row-drag` in every host, `check-shell-drop`,
+  `check-shell-page-drag`, and the colour and dark steps in the shell.
+- A walk that dies before its first step is recorded as a failed step.
+- The page errors keep their messages.
+
+In progress:
+
+- `crates/tauri-shell/src/test_compat.rs` (new, staged): `shell_test_drag`, `shell_test_appearance` and
+  `pick_answer`, wired with `mod test_compat;` and two handler lines in `main.rs`, plus one line in
+  `color_pick.rs::shell_pick_color`. It compiles and clippy is clean.
+- After the last fix (`named_appearance` compares the appearance's own name), its unit tests were not rerun.
+- `shell-host.ts` now also sets `CODEBOT_SHELL_TEST_SAVE_DIR`, sets `CODEBOT_SHELL_TEST_OPEN_PATHS` and counts the
+  `[shell-effect]` lines.
+- The walk waits for `prefers-color-scheme: dark` before the dark screens.
+
+Next, in order:
+
+1. `cargo test -p codebot-tauri-shell --offline test_compat`.
+2. Rebuild `crates/tauri-shell/web/dist` and the shell. The steps are in the script
+   `/private/tmp/claude-501/s/091829126090/scratchpad/pipeline.sh`, which may be gone after a reboot.
+3. `e2e/webkit/run.sh --checks shell --run-id shell-3`. The 8 skipped steps must now run and pass. If they fail,
+   debug `check-shell-drop`, `check-shell-page-drag`, the dark screens, and the two eyedropper checks.
+4. `--shell-mode app` and `--shell-velm --walk velm,settings-velm`. `settings-velm` now waits until Velm's settings
+   load.
+5. Save the side-by-side shots of `shell-3` to `shots/tauri-compat/shell/`, fill in the runs table, and move request
+   1 to 3 in `integration-health.md` to Served.
+
+Open requests: request 4 of 2026-12-10 01:20 in `integration-health.md`, the in-page drag source, which is optional.
+

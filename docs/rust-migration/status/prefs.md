@@ -40,3 +40,33 @@ server id gets "Remote server not found." (the shell's refusal; remote servers: 
 - `concurrent_writes_leave_one_whole_file` (16 threads), unit tests per module (proxy addresses, hues, names,
   decoders, migrations).
 - REVIEW-PORT: `crates/core/tests/qa_review_prefs.rs` (RP-007, RP-006).
+
+## Handoff (2026-12-10 03:00, paused by the manager)
+State: all 49 rows TAURI (generator run). `codebot-core` lib compiles; tsc clean; biome clean (before the last two
+small TS edits). Last `cargo test --lib prefs` (before the fixes below): 29/31 pass.
+
+In progress:
+1. `crates/core/src/prefs/tests.rs` `replay` now collects every difference (no stop at the first). Not yet run: the
+   test build was blocked by another agent's `agent_groups/mcp_servers.rs` (`start_paused` needs tokio `test-util`).
+2. Fixture re-recorded after two recorder fixes in `prefs-parity.test.ts`: `structuredClone` of the case agents (the
+   shared `PLAIN` agent was mutated across cases, which caused the "host settings" mismatch) and
+   `agents.calls.length = 0` (the skills fake shares the list).
+3. `browser_profiles.rs` unit test `proxy_addresses_parse_as_in_the_contracts`: wrong expectation fixed
+   (`Example.com` without scheme is refused in TS). Not re-run.
+
+Next steps, in order:
+1. `~/Developer/heavy-lock.sh cargo test -p codebot-core --offline --lib prefs`; fix each listed difference (Rust
+   side unless the recorder is wrong).
+2. Biome + tsc on `src/main/rust-bridge/prefs-parity.test.ts`; vitest of it without `RECORD_PREFS` (must match).
+3. `cargo clippy -p codebot-core --all-targets --offline -- -D warnings` (my files).
+4. `e2e/run.sh` (QA-E2E scenarios; none calls these channels today).
+5. `git add` my new files only: `crates/core/src/prefs/*`, `crates/core/tests/fixtures/prefs.json`,
+   `src/main/rust-bridge/prefs-parity.test.ts`, this doc.
+
+Open requests (integration-health, PREFS items 4 and 5):
+- RT-WIRE3: override `AgentService::notify_agents_changed`, `notify_browser_profiles_changed` on `AgentHost`.
+- CATALOG: override the new `SkillService::install`, `uninstall_input`, `set_enabled`, `read_github`.
+- CATALOG-B: keep `marketplace::install`, `templates::{install, preview, publish, unpublish}` and the contract
+  parsers' signatures (core now enables `catalog-b`).
+- REV-BD: install `BrowserSessions` when the Tauri browser has profile sessions.
+- REVIEW-PORT: RP-006 fixed (`real_path`/dunce); the Windows test can lose `#[ignore]`.

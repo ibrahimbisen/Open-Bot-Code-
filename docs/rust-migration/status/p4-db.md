@@ -167,3 +167,46 @@ Source: `grep -l "\.connection\b"` over `src` (not tests, not `src/backend/datab
 - `codebot_db::routines::INPUT_ERROR` (`"\u{1}input\u{1}"`, same value as `crates/runtime` `INPUT_ERROR`) prefixes bad-input errors: unknown owner kind, `Invalid time value`, a new schedule that does not parse, `This routine no longer exists.`. The TS bridge strips it (`db-sync.ts`, sets `data.reason = "input"`). Stored-data errors stay unmarked (storage failures).
 - Schedule hook: `routines.rs` calls `codebot_workflows::{schedule, routines, events, receipts}` only; it has no schedule maths of its own.
 - Concurrent delete: found and fixed a race (existence checked outside the write transaction): the check is repeated inside the dispatch transaction. Test `crates/db/tests/routine_errors.rs` (two connections, 5 rounds, one winner, no partial rows, no deadlock). The test seeds a webhook route and receipts and checks that the route and receipts are gone and exactly one revocation row exists.
+
+## Handoff: REV-BD IPC port (paused 2026-12-10 03:06)
+Scope: memories, channel memories, shared tables, routines, attachments, mcpServers (+ `mcp-access-store`), end to end (core channels, db stores, agent-host parts). Browser groups moved to BROWSER-PORT.
+
+Done (compiles):
+- db: `MainDb` transaction lease (`begin_lease`/`end_lease`/`leased`, endpoints.rs, tests). `merge_image_generation` is pub. New stores `channel_memory.rs` and `agent_tables.rs`.
+- core `agent_groups/`: memories, channel memories, tables, routine inputs and channels (`routines.rs`, `routine_inputs.rs`), and reference rules. The groups `agent_routines` and `channel_routines` are registered. `texts.rs` has the MCP texts.
+- agent-host `memories.rs`: the `Memories` part (`host.memories()`), `install` (unloads threads on `memories-changed`), and the `memories.finishTurn` port. Both are wired in `lib.rs` by RT-WIRE3.
+- App-services: `automation_run_command`.
+
+In progress (written, NOT compiled; gated off in `agent_groups/mod.rs`):
+- `core/src/agent_groups/mcp_access.rs`: `McpAccessStore`, the snapshot, the parse, and `decode_snapshot`, with tests.
+- `mcp_inputs.rs`: the mcp-inputs.ts parsers, with tests.
+- `mcp_servers.rs`: all 19 handlers, local and remote, the relay, and `McpToolRuntimes`, with tests.
+- To enable:
+  1. Add `pub mod` lines.
+  2. Add `url = "2"` and `tokio-util = "0.7"` to core `[dependencies]`.
+  3. Fill `channels/mcp_servers.rs`: GROUP requests and remote (19), `mcp_access_store(context)` via `context.shared`, and register `McpServers::new(services, store, ProviderToolRuntimes(provider_admin(context)), relay_client)`. `prepare_for_test` calls `codebot_mcp::shapes::needs_managed_runtime` (AGENT-ATTN, crate still being written), then waits up to 60 s on `ensure_tool_runtimes_ready`.
+
+Next, in order:
+1. M1 proof. The fixtures are recorded (`crates/core/tests/agent_groups/fixtures.json`, 331 steps). Run `cargo test -p codebot-core --test agent_groups_parity` and fix the divergences. This was blocked because the connectors and cloud-sync crates of other owners did not compile. Then: clippy, `bun crates/tauri-shell/tools/ipc-coverage.ts --write`, and `git add` the new files.
+2. mcpServers wiring (above), then its tests.
+3. Attachments (M4):
+   - agent-host `attachments.rs`: forward `prepare_attachments`, `prepare_imported_attachments` and `discard_draft_attachment` to `host.mailbox()` through `host.run`. Decode bytes with `lifecycle::inputs::byte_array`.
+   - Port the `AttachmentGateway` (`openSources`, `attachAnswerFiles`, `withoutTurnCopies`) and the `hooks.attachAnswerFiles` port.
+   - Core channels `agentAttachments` (14) and `attachmentImports` (1). They need:
+     - dialogs (ShellEffects);
+     - open, reveal and the downloads folder (no Rust effect yet);
+     - a zip archive;
+     - the remote cache;
+     - forwarding of the `attachmentDownload` hub event to `agent:attachment-download`;
+     - a resolve-attachment method on AgentService.
+   - The preview pages need the `codebot-visual://preview` protocol. Tauri serves none of Electron's protocols yet; the owner was asked of the manager.
+4. Routines host (M3): `HostRoutinePorts` (about 80 methods of `runtime::routine_scheduler::RoutinePorts`) over the host parts (mailbox, waits, threads, drain). Then the AgentService routine methods, `hooks.quietRoutineDelivery` and `hooks.routineAnswered`. The latter needs `threads.addRoutineDigest`, `tasks.threadOfRoutine` and `mailbox.taskIdForDelivery`. Track the turn runs (`test`, `runWithPayload`) as `error.app.notReady` in integration-health until S6.
+5. Optional: route the core memory IPC through `host.memories()` so that `clearMemories` bumps the epoch.
+
+Open requests:
+- AGENT-ATTN:
+  - `codebot_mcp::shapes::needs_managed_runtime`. AGENT-ATTN will say when it compiles.
+  - `mcp::set_agent_access(&host, ...)`: whoever builds the host (CORE3) calls it with `store.allows_agent`.
+  - The `remove_mcp_server` handler calls `mcpAccess.remove`. The tool path (`mcpServerOwners.removed`) must also call it.
+- CORE3 (host builder): `host.memories().set_limit(...)` from the `agentMemoryLimit` preference.
+- Manager: the owner of the Tauri custom protocols.

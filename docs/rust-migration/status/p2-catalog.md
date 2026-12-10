@@ -177,3 +177,48 @@ node node_modules/@biomejs/biome/bin/biome format --write crates/catalog/tests/d
 
 ## Coordination note from p4-db (memory area)
 - DONE by p4-db (user decision: the catalog uses the db crate directly): the `AgentMemoryReader` copy is deleted from `crates/catalog/src/memory.rs`; `crates/catalog/Cargo.toml` gains `codebot-db = { path = "../db" }`; `tests/behavior.rs` `memory_reads_and_search` now runs `codebot_db::memory::AgentMemoryStore` on a migrated temp database. `cargo test -p codebot-catalog`: behavior 13, conformance 2, all pass. `memory.rs` keeps only the text, site, prompt line and `plan_save` helpers. Cargo.lock: the `codebot-catalog` entry needs a `codebot-db` line; cargo adds it locally, I did NOT commit it. p4-core must commit the lock after this commit.
+
+## CATALOG-B handoff (2026-12-10 03:15, work paused by the manager)
+
+Scope: `marketplaceAgents` (7), `agentTemplates` (5; the shell answers `take-pending-link`), `agentImport` (9, zip and
+Hermes import), `leftover` (5) in `crates/app-catalog` and the core group modules
+`crates/core/src/channels/{marketplace_agents,agent_templates,agent_import,leftover}.rs`. No commits made.
+
+Done:
+- Modules `src/{marketplace,templates,import,leftover}/`, `agent_text.rs` (+ `data/agent-text.json` from
+  `tools/gen-agent-text.ts`), `bytes.rs`, `node_file.rs`; no feature gates (the `catalog-b` features are deleted;
+  core depends on app-catalog with no features).
+- Parity tests that replay TS recordings, all passing at the last full run: `tests/leftover_parity.rs`,
+  `import_parity.rs`, `hermes_parity.rs`, `marketplace_parity.rs` (recorders `tools/record-*.ts`; run with
+  `heavy-lock.sh bun crates/app-catalog/tools/record-<x>.ts`, then `biome check --write` the fixture).
+- RP-014 and RP-015 (`import/archive.rs` `resolve`, `extname`) fixed, `#[ignore]` removed in
+  `tests/qa_review_import.rs`, rows in review-port.md updated. Leftover part of RP-009: `LeftoverHost::set_emitter`
+  (core passes `Context::emit`) sends `agent:event` when `emit_event` gives false.
+
+In progress (edited, NOT yet compiled or tested):
+1. Clippy fixes: `import/archive.rs` (`SkillFiles` type), `import/hermes_reader.rs`, `leftover/model.rs`,
+   `marketplace/contract.rs`.
+2. Account routing as application-services.ts: `marketplace::authorized` and `with_absolute_avatar` and the install
+   download now use `services.marketplace_account()` (child relay or account); new `marketplace::account_authorized`
+   (always the account) for `templates::owned/publish/unpublish`; `templates::get` keeps `authorized` (catalog) and
+   the install download uses `marketplace_account()`.
+3. `tests/marketplace_parity.rs`: a `child` pass with a `ParentApp` relay fake (`Relay`), against the re-recorded
+   `tests/fixtures/marketplace.json` (66 steps).
+4. `leftover/host.rs` tests (`event_for_local`, the window fallback).
+
+Next steps, in order:
+1. `heavy-lock.sh cargo clippy -p codebot-app-catalog --offline --all-targets -- -D warnings`, fix.
+2. `heavy-lock.sh cargo test -p codebot-app-catalog --offline`, fix.
+3. When the core builds again (it failed in other owners' files: `agent_groups/mcp_servers.rs`,
+   `LocalServerChild` in `channels/mod.rs`), `cargo check -p codebot-core --tests` and
+   `cargo test -p codebot-core --lib -- channels` (lib only: see W-11).
+4. `bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
+5. `git add` my untracked files: `tests/{hermes,leftover,marketplace}_parity.rs`,
+   `tests/fixtures/{hermes-import,leftover,marketplace}.json`, `tools/record-{hermes,marketplace}.ts`.
+
+Known gaps: the skill rename keeps the frontmatter lines (the `yaml` library re-renders flow collections, folded
+scalars and indentation); dialog titles in English; host-side upload functions of the remote import not ported;
+`resources/agent-import` must be in the Tauri bundle.
+
+Open requests: CORE3: the `agent-templates:take-pending-link` row of ipc-coverage shows PORT, but the shell answers
+it (`features/deep_links.rs`). RT-WIRE3: with an agent host, `emit_event` should apply `leftoverEventForLocal`.
