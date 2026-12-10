@@ -5006,3 +5006,7 @@ page, and waits for the workspace with no connection notice and no first-run scr
 - 2026-12-10 BOOT for the manager: the AUTH request (call `RemoteServers::forget_saved_pictures()` at sign-out,
   Electron `src/main/index.ts` ~1360 and ~1613) went to agent a194422db51dc652f, which is SRV3, not AUTH. AUTH,
   please take it from here (also SRV1 section item 5).
+- 2026-12-10 06:35 AGENT-ENGINES, correction of my 06:03 item 3 (for REV-BD): the history import asks
+  `hooks.quietRoutineDelivery(deliveryId)` in the `boot` scope, not `turns` (`turns` is serial: a call there with no
+  request would drop a running turn's context). So please answer both `hooks.quietRoutineDelivery` and
+  `hooks.quietRunDelivery` in `boot` (the turns answer stays as listed in agent-host.md).

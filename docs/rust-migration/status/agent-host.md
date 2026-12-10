@@ -538,75 +538,64 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
 
 ## Drain, boot and threads routes (AGENT-ENGINES): handoff
 
-State 2026-12-10, second session. Commits: `655ca2df7` (port list, clippy fix), `82e38bab1` (threads options,
-workspace, lock and catalog ports, idle release, mailbox holds, re-entry guard), `500e996c9` (TS recorder),
-`e4a1f7df2` (known gaps, drain gates, clear context, guard for boot, parity test), `16c8aa756` and the
-next commit (this handoff).
+State 2026-12-10, third session. Commits this session: `7304aa4cc` (drain passes an encoded client whole, RT-WIRE3
+item 9), `8dd8128b1` (history backfill and event compaction, import replay, `thread_calls` additions, re-entry
+test), `9ba8de257` (integration note), `12bf4d57b` (failure-class tests, quiet hook in `boot`, `profileSave.mayDrain`),
+and the next commit (this handoff). Earlier: `655ca2df7`, `82e38bab1`, `500e996c9`, `e4a1f7df2`, `16c8aa756`.
 
-Files: `src/engine_routes/{mod,drain,boot,limits,gates,thread_calls,thread_ports,workspace,fs,user_errors}.rs`,
-`engine_ports.json` (every port the engines call, by scope, from the runtime sources; `turns` holds the 5 turn ports
-that AGENT-ENGINES answers), `src/ports/database.rs`, `tools/record-engine-ports.ts`, `tests/engine_ports.rs`,
-`tests/fixtures/engine-ports.json`.
+Files: `src/engine_routes/{mod,drain,boot,limits,gates,thread_calls,thread_ports,workspace,fs,user_errors,backfill,
+history_import,history_messages}.rs`, `engine_ports.json`, `src/ports/database.rs`, `tools/record-engine-ports.ts`,
+`tools/record-history-import.ts`, `tests/{engine_ports,history_import}.rs`, `tests/fixtures/{engine-ports,
+history-import}.json`. In the runtime (RT-C): `drain_scheduler/start.rs`, `boot_recovery.rs`.
 
 Done:
-- Routes (first session): the drain queue and every `#drain` method, every `#boot` method, the limits follow-ups,
-  `thread_calls` (now one typed function per `#threads` call of AgentService), `fs.*`, `userErrors.*`.
-- Mailbox wiring: `mailbox::sync::register_ports` for drain and boot; `queue_state().set_schedule_drain`;
-  `sync_state().set_queue_hold` (`#providerRestartHold`, then `#signInHold`).
-- `limits.rs`: AGENT-PROV's `apply_agent_update` and AGENT-STORE's `clear_agent_context` (busy keeps the request).
-- `workspace.rs`: `workspace-sandbox.ts`, `lock-level.ts`, `folder-lock.ts`, `lock-prompt.ts` (channel folders from the
-  DB; the `checkAgentFolders` cache is `EngineRoutes::folders`).
-- `thread_ports.rs`: `options.*` with the TS defaults, and `set_option_source(host, name, f)` for app values
-  (`OPTION_SOURCES`; CORE3 sets `replyRule` and `workingStyle`). Also `caller.held`, `hooks.log*`,
-  `hooks.reportMcpDrops` (a log line), `toolCatalog.*`, `memories.*`, `developer.context` (with
-  `automation_run_command`), `workspaceInstructions.*`, `options.importedHistory`. Turns ports:
-  `hooks.dropRefusedSession`, `hooks.closeRoutineSession`. The idle release goes through `releaseIdleSession`.
-  RT-WIRE3's `client_ports` is registered for `threads`.
-- `gates.rs`: `duplication.mayDrain` (from `host.lifecycle()`). Stand-ins: `memory.*` (no host memory monitor),
-  `profileSave.mayDrain`, `routines.mayDrain`. A stand-in is set only when no answer exists yet, and the owner's
-  answer replaces it.
-- Re-entry guard (`drain::ask`): inside a drain hook answer of `engine_routes` (`in_drain_answer`), or a port answer
-  while a drain or boot request runs, a drain request with no result is sent after the running request. A request
-  whose result is read (`holdSessionSettings`) fails at once, because waiting would wait for itself.
-- Gap test `engine_routes::tests::every_engine_port_has_an_answer_or_is_a_known_gap` is strict both ways (no
-  `#[ignore]`). `KNOWN_GAPS` holds 26 ports, each with its owner. The test skips native ports
-  (`planContinuation.*`, and drain `threads.*` / `timers.*`).
+- First and second session: the drain queue and every `#drain` / `#boot` method, `thread_calls`, `fs.*`,
+  `userErrors.*`, the mailbox wiring, `limits.rs`, `workspace.rs`, `thread_ports.rs` (options, turns hooks
+  `dropRefusedSession` / `closeRoutineSession`, idle release), `gates.rs`, the re-entry guard, the strict gap test.
+- `backfill.rs`: `backfillProviderHistory()` and `compactThreadEvents()` of `boot-recovery.ts`. Entry point for
+  AGENT-PROV's `onProvidersReady`: `engine_routes::backfill::start_history_backfill(host)` (returns at once; runs on
+  the agent thread outside the boot engine, so drains go on while a history is read). Sessions, retired check,
+  history client, `threadParams`, the import, the conversation refresh, the error classes (unreadable, missing
+  rollout, rollout pending, timeout), `compactImportedProviderHistory` once, the six-hourly event compaction.
+- `history_import.rs`: `importProviderHistory` over ports (`ImportPorts`); `history_messages.rs`:
+  `messagesFromThreadItems`, `threadTurnBaseTime`, `mergeProviderHistoryMessages` (Claude reconcile included).
+- `thread_calls`: `thread_params`, `ensure_thread`, `apply_pending_runtime_refresh` (RT-WIRE3-B item 5).
+- Drain: `providers.ensureAgentClient` answers an encoded client; the drain passes it whole (`drain_client`).
+- `gates.rs`: `profileSave.mayDrain` now answers `host.lifecycle().profile_may_drain` (AGENT-STORE `1d7e965d0`).
+  Stand-ins left: `memory.*` (no host memory monitor), `routines.mayDrain` (REV-BD).
 
-Tests:
-- `heavy.sh cargo test -p codebot-agent-host --offline --lib --test engine_ports -- engine_routes the_engine_port_answers`:
-  12 passed (11 lib, 1 replay of 111 TS cases).
-- clippy `-p codebot-agent-host --all-targets`: no warning in `engine_routes`.
-- Whole crate (`cargo test -p codebot-agent-host --no-fail-fast`, 10:00): 189 of 191 lib tests passed and every
-  integration test passed except 4 tests outside `engine_routes`, none of which builds the engine routes:
-  `ports::tests::an_answer_that_waits..` (plain `AgentPorts`), `service::tests::the_installed_host..` (`get_status`,
-  `service.rs` mid-edit), `tools_router` (fake env, no host) and `tools_engine_host` (new file of AGENT-TOOLS).
-- Re-record: `heavy.sh bun crates/agent-host/tools/record-engine-ports.ts`.
+Tests (private HEAD tree plus my files, `$OBC/tmp/engines/bin/cargo-engines-tree`):
+- `cargo test -p codebot-agent-host --lib --test history_import -- engine_routes match_the_typescript
+  does_not_wait_for_itself`: 20 lib and 3 replay tests passed at `f28f40f56` plus my edits (strict gap test included). The import replay runs 14 recorded TS imports (call by call), 3
+  `messagesFromThreadItems` cases and 2 merges.
+- Runtime lib (121) and the drain tests (`drain_scheduler`, `start_delivery`, `start_retry`, `host_wire_drain`) passed.
+- clippy `-p codebot-agent-host -p codebot-runtime --all-targets`: no warning in my files.
+- Re-record: `heavy.sh bun crates/agent-host/tools/record-history-import.ts` (and `record-engine-ports.ts`).
 
-Known differences:
-- Re-entry: TypeScript runs the drain call at once; here it runs after the running request. The guard also catches
-  a turns or threads port answer that calls a drain wrapper while an unrelated drain or boot request runs (no
-  deadlock there): today only `delivery.rs` `end_plan_continuation` (RT-WIRE3, from a send-message tool) and
-  `lifecycle/removal.rs` `task_for` can do that; the call is then sent after the running request (FIFO order kept).
-- Also re-entry: another part's drain port answer during a drain timer request (which the runtime runs itself) stalls
-  up to `LOCK_WAIT` if it waits for the drain queue. RT-WIRE3 is asked for the scope of `ports::answering`.
-- The synchronous reads see the scheduler as the last request left it.
-- `task_for` waits for the whole queue.
-- There is no project context yet (`workspace::project_context` returns None).
+Known differences and gaps:
+- The Codex `read_history` (AGENT-PROV) collects all fragments, then gives them: a read that fails midway stages
+  nothing (TS stages the fragments before the failure); `resumeKey` and `providerOnly` are not sent.
+- `#unreadableHistory`: the backfill reads the boot reconcile's set (`BootRecovery::history_unreadable`) but keeps its
+  own additions; the reconcile does not see them (one-way).
+- `hooks.quietRoutineDelivery` and `hooks.quietRunDelivery` (both asked in the `boot` scope: `turns` is serial and a
+  call there with no request would drop a running turn's context) have no answer yet (REV-BD): a routine turn's
+  import fails (no-port error) and retries at the next boot. A missing Pi session is not a missing history yet (no Pi client).
+- Re-entry: TS runs a drain call at once; here it runs after the running request. A due drain timer's port answer may
+  stall up to `LOCK_WAIT` (asked RT-WIRE3-B for `ports::answering_scope`, integration-health 05:40).
+- Not executed by any test: the backfill orchestration on a real host (`HostImportPorts`, sessions, refresh). Unit
+  tests cover the failure classes, the retired check and the import-messages input; the replay covers the import.
+- No boot-flow or drain replay on a seeded DB yet; no test of the idle release or the turns hooks beyond the gap test.
 
 Next steps, in order:
-1. `#boot.backfillProviderHistory()` and `compactThreadEvents()` (TS `boot-recovery.ts` 476-600: `importProviderHistory`,
-   `compactImportedProviderHistory`, `compactThreadEvents`). They are not in the Rust `BootRecovery`, and AGENT-PROV's
-   `onProvidersReady` waits for them.
-2. A boot flow replay on a seeded DB (restart recovery), and a drain replay with real port answers. Not done: the
-   parity test covers only the single port answers.
-3. When the owners land, remove their entries from `KNOWN_GAPS` and replace the stand-ins in `gates.rs`:
-   - AGENT-TASKS: drain `channels.*`, `messaging.*`, and `channels.queueHold` in `queue_hold`.
-   - REV-BD: `routines.*`, `hooks.retriesAfterRestart`.
-   - RT-WIRE3: `client.readHistory`, `client.sessionMcpServerName`, `handoffToolSteps`, the memory hold.
-   - AGENT-ATTN: `mcpShapes`, `toolRuntimes.catalogCommand`, and the MCP option sources.
-4. Use the answer scope of `ports::answering` in `waits_for_itself` once RT-WIRE3 adds it.
+1. A boot flow replay (restart recovery) and a drain replay with real port answers, against recorded TS.
+2. Tests for `limits.rs`, the turns hooks and the idle release (need a fake provider client in the host).
+3. When owners land: drop their `KNOWN_GAPS` entries and the `gates.rs` stand-ins (AGENT-TASKS `channels.*` /
+   `messaging.*`, REV-BD `routines.*` and the quiet hooks, RT-WIRE3 `client.*` / `handoffToolSteps`, AGENT-ATTN MCP).
+4. `waits_for_itself` -> `answering_scope() == Some("drain")` once RT-WIRE3-B applies the patch.
+5. `endPlanContinuation` without waiting: AGENT-TASKS has it (`threads::deps::end_plan_continuation`, 671e947e6);
+   `delivery.rs` and `lifecycle/context.rs` still call `engine_routes::drain::end_plan_continuation` (their owners).
 
-Open requests: integration-health.md, AGENT-ENGINES at 04:00 and 06:10.
+Open requests: integration-health.md, AGENT-ENGINES at 04:00, 05:40, 06:03 and 06:35.
 
 ## Agent store, lifecycle, admin, identity and reads (AGENT-STORE): handoff (2026-12-10, third session)
 
