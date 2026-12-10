@@ -33,6 +33,15 @@ fn save_input(id: &str, env: Value) -> Value {
     json!({ "id": id, "name": "Agent", "command": "agent-cli", "args": ["--acp"], "env": env, "usagePrompt": null })
 }
 
+/// The store state of a result (what the TypeScript store holds after the call), for the next change.
+fn state_of(result: &Value) -> Value {
+    json!({ "readOnly": result["readOnly"], "entries": result["entries"] })
+}
+
+fn empty_state() -> Value {
+    json!({ "readOnly": false, "entries": [] })
+}
+
 #[test]
 fn custom_agents_round_trip_with_safe_storage() {
     let folder = setup();
@@ -40,7 +49,7 @@ fn custom_agents_round_trip_with_safe_storage() {
     let storage = storage(folder.path(), "darwin", Value::Null);
     let saved = call(
         "services:agents.save",
-        json!({ "path": path, "storage": storage, "input": save_input("custom-a", json!([{ "name": "API_KEY", "value": "sk-test" }, { "name": "B", "value": "2" }])) }),
+        json!({ "path": path, "storage": storage, "state": empty_state(), "input": save_input("custom-a", json!([{ "name": "API_KEY", "value": "sk-test" }, { "name": "B", "value": "2" }])) }),
     )
     .unwrap();
     assert_eq!(saved["readOnly"], false);
@@ -55,16 +64,33 @@ fn custom_agents_round_trip_with_safe_storage() {
     assert_eq!(plain, br#"{"values":{"API_KEY":"sk-test","B":"2"}}"#);
     let loaded = call("services:agents.load", json!({ "path": path, "storage": storage })).unwrap();
     assert_eq!(loaded["entries"], saved["entries"]);
+    assert_eq!(loaded["missing"], false);
     // Keeping the values (all null, same names) keeps the sealed text as it is.
-    call(
+    let kept = call(
         "services:agents.save",
-        json!({ "path": path, "storage": storage, "input": save_input("custom-a", json!([{ "name": "API_KEY", "value": null }, { "name": "B", "value": null }])) }),
+        json!({ "path": path, "storage": storage, "state": state_of(&loaded), "input": save_input("custom-a", json!([{ "name": "API_KEY", "value": null }, { "name": "B", "value": null }])) }),
     )
     .unwrap();
     let again: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(again["agents"][0]["secret"], file["agents"][0]["secret"]);
-    let removed = call("services:agents.remove", json!({ "path": path, "storage": storage, "id": "custom-a" })).unwrap();
-    assert_eq!(removed["entries"], json!([]));
+    // A change works on the state it is given, not on the file (like the TypeScript store): the entry that the file
+    // lost meanwhile is written again.
+    std::fs::write(&path, r#"{"version":1,"agents":[]}"#).unwrap();
+    let other = call(
+        "services:agents.save",
+        json!({ "path": path, "storage": storage, "state": state_of(&kept), "input": save_input("custom-z", json!([])) }),
+    )
+    .unwrap();
+    assert_eq!(other["entries"].as_array().unwrap().len(), 2);
+    let removed = call("services:agents.remove", json!({ "path": path, "storage": storage, "state": state_of(&other), "id": "custom-a" })).unwrap();
+    assert_eq!(removed["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(removed["entries"][0]["stored"]["id"], "custom-z");
+    let missing = call("services:agents.load", json!({ "path": folder.path().join("none.json"), "storage": storage })).unwrap();
+    assert_eq!(missing["missing"], true);
+    // A state that is not a store state is refused before anything is written.
+    let bad = call("services:agents.save", json!({ "path": path, "storage": storage, "state": { "readOnly": false, "entries": [{ "stored": { "id": 1 } }] }, "input": save_input("custom-y", json!([])) }));
+    assert_eq!(bad.unwrap_err().0, -32602);
+    assert_eq!(call("services:agents.remove", json!({ "path": path, "storage": storage, "id": "custom-z" })).unwrap_err().0, -32602);
 }
 
 #[test]
@@ -72,7 +98,7 @@ fn custom_agents_use_the_key_file_when_electron_has_no_key() {
     let folder = setup();
     let path = folder.path().join("custom-agents.json");
     let off = storage(folder.path(), "darwin", json!(false));
-    let saved = call("services:agents.save", json!({ "path": path, "storage": off, "input": save_input("custom-b", json!([{ "name": "K", "value": "v" }])) })).unwrap();
+    let saved = call("services:agents.save", json!({ "path": path, "storage": off, "state": empty_state(), "input": save_input("custom-b", json!([{ "name": "K", "value": "v" }])) })).unwrap();
     assert_eq!(saved["keyFileMade"], "unavailable");
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(&b64(file["agents"][0]["secret"].as_str().unwrap())[..4], crypto::OBK1);
@@ -92,13 +118,13 @@ fn custom_agents_no_secure_storage_and_read_only_files() {
         "platform": "win32", "appName": "x", "userData": folder.path(), "keyPath": folder.path().join("k"),
         "ready": true, "available": false, "linuxBackend": null, "unavailableMessage": "u",
     });
-    let error = call("services:agents.save", json!({ "path": path, "storage": not_ready, "input": save_input("custom-c", json!([{ "name": "K", "value": "v" }])) })).unwrap_err();
+    let error = call("services:agents.save", json!({ "path": path, "storage": not_ready, "state": empty_state(), "input": save_input("custom-c", json!([{ "name": "K", "value": "v" }])) })).unwrap_err();
     assert_eq!(error.1, "This computer has no secure storage, so environment values cannot be saved. Remove them and try again.");
     assert!(!path.exists());
     std::fs::write(&path, r#"{"version":2,"agents":[]}"#).unwrap();
     let loaded = call("services:agents.load", json!({ "path": path, "storage": not_ready })).unwrap();
     assert_eq!(loaded["readOnly"], true);
-    let error = call("services:agents.remove", json!({ "path": path, "storage": not_ready, "id": "custom-c" })).unwrap_err();
+    let error = call("services:agents.remove", json!({ "path": path, "storage": not_ready, "state": state_of(&loaded), "id": "custom-c" })).unwrap_err();
     assert_eq!(error.1, "The saved custom agents were written by a newer version of OpenBot Code, or the file cannot be read. Update OpenBot Code to change them.");
     // `1.0` is the version 1 for JSON.parse.
     std::fs::write(&path, r#"{"version":1.0,"agents":[]}"#).unwrap();
@@ -168,13 +194,17 @@ fn the_secret_cipher_methods() {
     assert_eq!(&b64(blob)[..3], b"v11");
     assert_eq!(call("services:secretStorage.decrypt", json!({ "storage": linux, "value": blob })).unwrap()["value"], "hello");
     assert_eq!(call("services:secretStorage.canPersist", json!({ "storage": linux })).unwrap()["value"], true);
-    // Linux: a value safeStorage cannot decrypt makes the key file, then the error is Electron's.
-    let error = call("services:secretStorage.decrypt", json!({ "storage": linux, "value": "djExAAAAAAAAAAAAAAAAAAAAAAA=" })).unwrap_err();
-    assert_eq!(error.1, "Error while decrypting the ciphertext provided to safeStorage.decryptString.");
+    // Linux: a value safeStorage cannot decrypt makes the key file; the failure is a value that says so.
+    let failed = call("services:secretStorage.decrypt", json!({ "storage": linux, "value": "djExAAAAAAAAAAAAAAAAAAAAAAA=" })).unwrap();
+    assert_eq!(failed, json!({ "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString.", "keyFileMade": "decrypt" }));
     let next = call("services:secretStorage.encrypt", json!({ "storage": linux, "value": "after" })).unwrap();
-    assert_eq!(next["keyFileMade"], "decrypt", "reported with the next call");
+    assert_eq!(next["keyFileMade"], Value::Null, "reported once");
     assert_eq!(&b64(next["value"].as_str().unwrap())[..4], crypto::OBK1);
     let windows = storage(folder.path(), "win32", json!(false));
-    let error = call("services:secretStorage.encrypt", json!({ "storage": windows, "value": "x" })).unwrap_err();
-    assert_eq!(error, (codebot_services::FAILED, "Secure storage is not available.".to_owned()));
+    let failed = call("services:secretStorage.encrypt", json!({ "storage": windows, "value": "x" })).unwrap();
+    assert_eq!(failed, json!({ "error": "Secure storage is not available.", "keyFileMade": null }));
+    assert_eq!(call("services:secretStorage.canPersist", json!({ "storage": windows })).unwrap()["value"], false);
+    assert_eq!(call("services:secretStorage.prepare", json!({ "storage": windows })).unwrap(), json!({ "value": true, "reason": null }));
+    // Bad params stay errors.
+    assert_eq!(call("services:secretStorage.decrypt", json!({ "storage": linux, "value": "!!" })).unwrap_err().0, codebot_services::INVALID_PARAMS);
 }

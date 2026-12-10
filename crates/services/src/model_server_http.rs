@@ -58,7 +58,7 @@ impl ServerReader for HttpServerReader {
 }
 
 /// `Number(response.headers.get("content-length"))` when it is a finite number (a missing header counts as 0).
-fn declared_length(header: Option<&str>) -> Option<f64> {
+pub(crate) fn declared_length(header: Option<&str>) -> Option<f64> {
     let text = js_trim(header.unwrap_or_default());
     if text.is_empty() {
         return Some(0.0);

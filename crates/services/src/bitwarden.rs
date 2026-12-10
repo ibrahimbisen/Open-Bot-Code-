@@ -279,7 +279,7 @@ pub fn item_matches(item: &Item, folder_id: &str, origin: &str) -> bool {
     })
 }
 
-static ITEM_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[a-f0-9-]{36}$").expect("regex"));
+pub(crate) static ITEM_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[a-f0-9-]{36}$").expect("regex"));
 
 /// The argument lists the service sends to `bw`.
 pub mod args {
@@ -332,10 +332,10 @@ pub enum BwError {
 }
 
 impl BwError {
-    fn failed() -> Self {
+    pub(crate) fn failed() -> Self {
         Self::Message(text::FAILED.to_owned())
     }
-    fn message(&self) -> Option<&str> {
+    pub(crate) fn message(&self) -> Option<&str> {
         match self {
             Self::Message(m) => Some(m),
             Self::KeyIdBackfill => None,

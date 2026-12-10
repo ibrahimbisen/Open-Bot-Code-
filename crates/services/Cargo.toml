@@ -31,6 +31,15 @@ uuid = { version = "1", features = ["v4"] }
 # Local model servers over HTTP (`model_server_http.rs`); already in Cargo.lock through other crates.
 ureq = "3.6"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# The managed Bitwarden CLI archive (`bw_cli.rs`) is read like `extractZipFiles` does it; both are already in
+# Cargo.lock through `zip`.
+flate2 = "1"
+crc32fast = "1"
+
+# `bw_cli.rs`: signals for the CLI and the login shell, `access(X_OK)` and `setsid` (Node's `detached`), as in
+# `codebot-os`.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["signal", "process", "fs"] }
 
 [dev-dependencies]
 tempfile = "3"

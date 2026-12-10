@@ -234,11 +234,9 @@ impl<R: ConnectorRecord> ConnectorStore<R> {
         if !current() {
             return Ok(false);
         }
-        let plain = serde_json::to_string(&record).map_err(|e| ServiceError::failed(e.to_string()))?;
-        let sealed = base64::engine::general_purpose::STANDARD.encode(self.cipher.encrypt(&plain)?);
-        write_atomically(&self.path, &format!("{{\"version\":1,\"record\":\"{sealed}\"}}\n"), true)?;
+        self.write_file(&record)?;
         if !current() {
-            let _ = std::fs::remove_file(&self.path);
+            self.remove_file()?;
             self.record = None;
             return Ok(false);
         }
@@ -246,12 +244,33 @@ impl<R: ConnectorRecord> ConnectorStore<R> {
         Ok(true)
     }
 
+    /// The sealed file of `record` (`JSON.stringify(record)`), without changing the record in memory.
+    pub fn write_file(&self, record: &R) -> Result<(), ServiceError> {
+        let value = crate::js::js_numbers(serde_json::to_value(record).map_err(|e| ServiceError::failed(e.to_string()))?);
+        let sealed = base64::engine::general_purpose::STANDARD.encode(self.cipher.encrypt(&crate::js::stringify(&value))?);
+        write_atomically(&self.path, &format!("{{\"version\":1,\"record\":\"{sealed}\"}}\n"), true)?;
+        Ok(())
+    }
+
+    /// `rm(path, { force: true })`.
+    pub fn remove_file(&self) -> Result<(), ServiceError> {
+        match std::fs::remove_file(&self.path) {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn set_record(&mut self, record: Option<R>) {
+        self.record = record;
+    }
+
+    /// The cipher for the next reads and writes (the app's storage state can change between calls).
+    pub fn set_cipher(&mut self, cipher: Box<dyn Cipher>) {
+        self.cipher = cipher;
+    }
+
     pub fn clear(&mut self) -> Result<(), ServiceError> {
         self.record = None;
-        match std::fs::remove_file(&self.path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
-        }
+        self.remove_file()
     }
 }

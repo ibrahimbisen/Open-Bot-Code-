@@ -216,8 +216,13 @@ mod tests {
         };
         // Electron has the key, Rust does not: the app must read the file itself (values would be lost otherwise).
         assert_eq!(call("services:agents.load", json!({ "path": agents })).unwrap_err().code, NOT_RUN);
-        let input = json!({ "id": "custom-b", "name": "B", "command": "b", "args": [], "env": [], "usagePrompt": null });
-        assert_eq!(call("services:agents.save", json!({ "path": agents, "input": input })).unwrap_err().code, NOT_RUN);
+        // The state the TypeScript store read itself; a new value needs the cipher.
+        let state = json!({ "readOnly": false, "entries": [{
+            "stored": { "id": "custom-a", "name": "A", "command": "a", "args": [], "envNames": ["K"], "usagePrompt": null, "secret": "djEwAAAAAAAAAAAAAAAAAAAAAAA=" },
+            "values": { "K": "v" },
+        }] });
+        let input = json!({ "id": "custom-b", "name": "B", "command": "b", "args": [], "env": [{ "name": "K2", "value": "x" }], "usagePrompt": null });
+        assert_eq!(call("services:agents.save", json!({ "path": agents, "state": state, "input": input })).unwrap_err().code, NOT_RUN);
         assert_eq!(std::fs::read_to_string(&agents).unwrap(), agents_file, "nothing written");
         let github = folder.path().join("github.json");
         std::fs::write(&github, r#"{"version":1,"record":"djEwAAAAAAAAAAAAAAAAAAAAAAA="}"#).unwrap();

@@ -673,20 +673,28 @@ fn with_key_file(mut value: Value, cipher: &AppCipher) -> Value {
 
 fn secret_storage(method: &str, params: &Value) -> Result<Value, ServiceError> {
     let cipher = AppCipher::from_value(params.get("storage"))?;
-    let value = match method {
+    let outcome = match method {
         // The first call of the app: the Keychain prompt (if any) shows now; `false` keeps the app on TypeScript.
-        "services:secretStorage.prepare" => match cipher.prepare() {
-            Ok(()) => json!({ "value": true, "reason": null }),
-            Err(reason) => json!({ "value": false, "reason": reason }),
-        },
-        "services:secretStorage.canPersist" => json!({ "value": cipher.can_persist() }),
-        "services:secretStorage.encrypt" => json!({ "value": base64::engine::general_purpose::STANDARD.encode(cipher.encrypt(str_field(params, "value")?)?) }),
+        "services:secretStorage.prepare" => {
+            return Ok(match cipher.prepare() {
+                Ok(()) => json!({ "value": true, "reason": null }),
+                Err(reason) => json!({ "value": false, "reason": reason }),
+            });
+        }
+        "services:secretStorage.canPersist" => Ok(json!(cipher.can_persist())),
+        "services:secretStorage.encrypt" => cipher.encrypt(str_field(params, "value")?).map(|sealed| json!(base64::engine::general_purpose::STANDARD.encode(sealed))),
         _ => {
             let blob = base64::engine::general_purpose::STANDARD.decode(str_field(params, "value")?).map_err(|_| invalid("Parameter value must be base64."))?;
-            json!({ "value": cipher.decrypt(&blob)? })
+            cipher.decrypt(&blob).map(Value::String)
         }
     };
-    Ok(with_key_file(value, &cipher))
+    // A cipher failure is a value, so that it can carry `keyFileMade` (Linux makes the key file when a value does not
+    // open). `NOT_RUN` stays an error: nothing changed.
+    match outcome {
+        Ok(value) => Ok(with_key_file(json!({ "value": value }), &cipher)),
+        Err(error) if error.code == crate::NOT_RUN => Err(error),
+        Err(error) => Ok(with_key_file(json!({ "error": error.message }), &cipher)),
+    }
 }
 
 /// `CustomAgentStore` on the real file: each call reads the file (the source of truth), runs the change and returns
