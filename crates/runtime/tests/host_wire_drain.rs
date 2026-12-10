@@ -220,7 +220,7 @@ async fn start(app: FakeApp) -> Wire {
     }
     // The recording's plan chains were answered by a fake, so the plan ports go to the app here.
     let init = client.request("runtime:drain.init", json!({ "nativePlan": false })).await;
-    assert_eq!(init["result"], json!({ "nativePlan": false }), "{init}");
+    assert_eq!(init["result"], json!({ "nativePlan": false, "nativeThreads": false }), "{init}");
     Wire { client, app, changed, stop }
 }
 

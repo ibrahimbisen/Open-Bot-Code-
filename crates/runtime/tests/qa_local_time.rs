@@ -55,10 +55,10 @@ fn qa_havana_follows_the_system_database() {
     assert!(differ.iter().all(|at| at.starts_with("2026-11-01") || at.starts_with("2027-03-1")), "{differ:?}");
 }
 
-/// QA bug #10: edges of the range. V8 gives a line for every `Date` up to `+275760-09-13` (8.64e15 ms); jiff stops at
-/// year 9999, so the Rust gives none. Intl rejects the tz file names `posixrules` and `Factory` (no line); jiff reads them.
+/// QA bug #10 (fixed by REV-RT): edges of the range. V8 gives a line for every `Date` up to `+275760-09-13` (8.64e15
+/// ms); jiff stops at year 9999, so the Rust gave none. Intl rejects the tz file names `posixrules` and `Factory` (no
+/// line); jiff read them. The runtime now uses `codebot_workflows::local_time` (V8 zone list, 400-year cycles).
 #[test]
-#[ignore = "QA bug #10"]
 fn qa_bug_10_range_and_zone_name_edges() {
     let all = fixture();
     let mut failures = Vec::new();
@@ -89,10 +89,9 @@ fn qa_local_times_match_v8() {
     assert!(failures.is_empty(), "{} of {checked} differ from V8:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// QA bug #3: Intl (V8 and ECMA-402) reads U+2212 MINUS SIGN as the sign of an offset time zone (`−05:00`), so the TS
-/// gives a line; `offset_zone` only knows `+` and `-`, so the Rust gives none.
+/// QA bug #3 (fixed by REV-RT): Intl (V8 and ECMA-402) reads U+2212 MINUS SIGN as the sign of an offset time zone
+/// (`−05:00`), so the TS gives a line; the old `offset_zone` only knew `+` and `-`.
 #[test]
-#[ignore = "QA bug #3"]
 fn qa_bug_3_unicode_minus_offset_zone() {
     let all = fixture();
     let mut seen = 0;
@@ -103,11 +102,10 @@ fn qa_bug_3_unicode_minus_offset_zone() {
     assert!(seen > 0);
 }
 
-/// QA bug #4: `new Date(text)` in V8 also reads non-ISO spellings (`Wed, 09 Dec 2026 10:00:00 GMT`, `+0100` offsets)
-/// and prints years before 1 as era years; the Rust parser answers none for the first and a different year for the
-/// second. The app writes `toISOString()`, so this only matters for values that come from elsewhere.
+/// QA bug #4 (fixed by REV-RT): `new Date(text)` in V8 also reads non-ISO spellings (`Wed, 09 Dec 2026 10:00:00 GMT`,
+/// `+0100` offsets) and Intl prints years before 1 as era years; the old Rust parser answered none for the first and a
+/// different year for the second. The app writes `toISOString()`, so this only matters for values from elsewhere.
 #[test]
-#[ignore = "QA bug #4"]
 fn qa_bug_4_date_spellings_v8_reads() {
     let all = fixture();
     let mut failures = Vec::new();
@@ -164,23 +162,29 @@ fn narrow_parse_mismatches() -> Vec<String> {
     failures
 }
 
-/// QA bug #9: `turn_lifecycle::util::parse_iso` reads more than three fraction digits as milliseconds
+/// QA bug #9 (fixed by REV-RT): `turn_lifecycle::util::parse_iso` read more than three fraction digits as milliseconds
 /// (`.123456Z` -> +123456 ms instead of +123 ms), where V8 keeps the first three.
 #[test]
-#[ignore = "QA bug #9"]
 fn qa_bug_9_narrow_date_parsers_never_give_a_wrong_value() {
     let failures = narrow_parse_mismatches();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// QA bug #9 (as it is today): two kinds of difference, both in `turn_lifecycle::util`. `parse_iso` scales a fraction of
-/// more than three digits wrongly; `parse_iso` and `parse_any_iso` give a time for dates that V8 refuses (NaN):
-/// `24:00:00.001`, `23:59:60`, month 13, offset `+24:00`. `routine_timer::parse_iso` gives no wrong value.
+/// QA bug #9 (fixed by REV-RT): the turn loop's readers are V8's whole `Date.parse` now, so they also give V8's NaN
+/// (`24:00:00.001`, `23:59:60`, month 13, offset `+24:00`) and read every spelling V8 reads.
 #[test]
-fn qa_bug_9_today_fractions_and_invalid_dates_differ() {
-    let failures = narrow_parse_mismatches();
-    let fraction = |f: &str| f.starts_with("turn_lifecycle::util::parse_iso(\"2026-12-09T10:00:00.");
-    let refused_by_v8 = |f: &str| f.starts_with("turn_lifecycle::util::") && f.ends_with("V8 Date.parse = None");
-    assert!(failures.iter().all(|f| fraction(f) || refused_by_v8(f)), "{}", failures.join("\n"));
-    assert_eq!(failures.iter().filter(|f| fraction(f)).count(), 3, "{}", failures.join("\n"));
+fn qa_bug_9_turn_loop_parsers_equal_v8_for_every_spelling() {
+    use codebot_runtime::turn_lifecycle::util::{parse_any_iso, parse_iso};
+    let all = fixture();
+    let mut failures = Vec::new();
+    for case in all["dateParses"].as_array().unwrap() {
+        let text = case["text"].as_str().unwrap();
+        let want = case["ms"].as_i64();
+        for (port, got) in [("parse_iso", parse_iso(text)), ("parse_any_iso", parse_any_iso(text)), ("parse_date", parse_date(text))] {
+            if got != want {
+                failures.push(format!("{port}({text:?}) = {got:?}, V8 Date.parse = {want:?}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

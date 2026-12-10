@@ -79,7 +79,7 @@ pub fn register_with_data(registry: &mut Registry, service: Arc<RuntimeService>,
                 if let Some(name @ ("registerSecretValues" | "registerPublicValues")) =
                     call.method.strip_prefix("runtime:redaction.")
                 {
-                    engines.register_redaction(name, &call.params).await;
+                    engines.register_redaction(name, &call.params);
                 }
                 Ok(reply)
             }

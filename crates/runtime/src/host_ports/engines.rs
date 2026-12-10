@@ -4,14 +4,20 @@
 //! | --- | --- | --- |
 //! | `runtime:turns.*` | [`TurnLifecycle`] (notification side and completion of a turn) | `turns` |
 //! | `runtime:boot.*` | [`BootRecovery`] | `boot` |
-//! | `runtime:threads.*` | [`ThreadLifecycle`] (rotation, handoff, pending handoffs) | `threads` |
+//! | `runtime:threads.*` | [`ThreadLifecycle`] (the whole `threads.*` contract of RT-C3: start, resume, refresh, release, rotation, handoff) | `threads` |
 //! | `runtime:drain.*` | [`DrainScheduler`] (holds, scheduling, delivery starts and their timers) | `drain` |
 //! | `runtime:data.*` | [`DataPorts`] (the reads the sidecar's app database answers) | n/a |
 //!
-//! Each object has its own async lock: an engine request holds it while its ported code runs on a blocking thread and
-//! calls its ports (host calls answered by TypeScript). Separate locks matter: a port the TypeScript side answers may
-//! itself call another engine (a drain started by `hooks.scheduleDrain`), which must not wait for the first one. A
-//! request that cannot get its lock in [`LOCK_WAIT`] fails instead of waiting forever.
+//! An engine request holds a lock while its ported code runs on a blocking thread and calls its ports (host calls
+//! answered by TypeScript). The turn engine has its own lock: a port the TypeScript side answers may itself call another
+//! engine (a drain started by `hooks.scheduleDrain`), which must not wait for the turn request. Boot recovery, the thread
+//! lifecycle and the drain scheduler share one lock (the agent engine): in TypeScript they are one thread of objects that
+//! call each other, and with `drain.init {nativeThreads: true}` the drain scheduler's `threads.*` ports run on the thread
+//! lifecycle of the same engine (scope `threads` for its own port calls). One lock gives them one order, so they cannot
+//! wait for each other. A request that cannot get its lock in [`LOCK_WAIT`] fails instead of waiting forever.
+//!
+//! Redaction values (`runtime:redaction.register*`) are kept in a list; each turn and agent request first takes the
+//! values that came after its last request, so a registration never waits for an engine lock.
 //!
 //! Every reply is `{status, ...}`:
 //! - `{"status": "ok", "result": ...}`
@@ -46,9 +52,11 @@ use crate::boot_recovery::BootRecovery;
 use crate::drain_scheduler::{Action, DrainScheduler, SettingsHold};
 use crate::redaction::Redactor;
 use crate::service::RuntimeService;
-use crate::thread_lifecycle::ThreadLifecycle;
+use crate::thread_lifecycle::ctx::{error_of, error_text, is_defect};
+use crate::thread_lifecycle::{Config as ThreadConfig, ThreadLifecycle, port_params};
 use crate::turn_lifecycle::{
-    DeliveryStart, HeldError, RunningTurn, SourceInfo, TimerKind, TurnError, TurnLifecycle, TurnPorts,
+    DeliveryStart, HeldError, PortError, PortResult, RunningTurn, SourceInfo, TimerKind, TurnError, TurnLifecycle,
+    TurnPorts,
 };
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -130,14 +138,46 @@ pub const ENGINE_METHODS: &[&str] = &[
     "runtime:boot.orphanDeliveriesOfAgent",
     "runtime:boot.hasOrphanedOwnChatDelivery",
     "runtime:boot.reconcileUnresolvedDeliveries",
+    "runtime:threads.init",
+    "runtime:threads.addRoutineDigest",
+    "runtime:threads.applyPendingRuntimeRefresh",
+    "runtime:threads.approvalPolicy",
+    "runtime:threads.buildProviderHandoff",
+    "runtime:threads.capturedWorkSteps",
+    "runtime:threads.closeRoutineThread",
     "runtime:threads.consumePendingHandoff",
-    "runtime:threads.setPendingHandoff",
     "runtime:threads.deletePendingHandoff",
-    "runtime:threads.rotatesSession",
+    "runtime:threads.deleteProviderSessionFiles",
+    "runtime:threads.dispose",
+    "runtime:threads.dropRefusedProviderSession",
+    "runtime:threads.endThreadContext",
+    "runtime:threads.ensureThread",
+    "runtime:threads.holdRuntimeRefresh",
+    "runtime:threads.loadSessionForCompaction",
+    "runtime:threads.logRecovery",
+    "runtime:threads.mainContextBusy",
+    "runtime:threads.mainRunsBackgroundWork",
+    "runtime:threads.providerContextBusy",
+    "runtime:threads.readWorkSteps",
+    "runtime:threads.reconcileProviderSessionFiles",
+    "runtime:threads.refreshAgentRuntime",
+    "runtime:threads.refreshAllAgentRuntimes",
+    "runtime:threads.releaseAgentSessions",
+    "runtime:threads.releaseDeletedSession",
+    "runtime:threads.releaseIdleSession",
+    "runtime:threads.releaseRuntimeRefresh",
+    "runtime:threads.requestWithArchivedThreadRecovery",
+    "runtime:threads.resumeThread",
     "runtime:threads.retireProviderSession",
     "runtime:threads.rotateProviderSession",
-    "runtime:threads.dropRefusedProviderSession",
-    "runtime:threads.buildProviderHandoff",
+    "runtime:threads.rotatesSession",
+    "runtime:threads.runtimeRefreshPending",
+    "runtime:threads.saveWorkSteps",
+    "runtime:threads.setPendingHandoff",
+    "runtime:threads.startProviderThread",
+    "runtime:threads.startRoutineThread",
+    "runtime:threads.threadParams",
+    "runtime:threads.stats",
     "runtime:drain.init",
     "runtime:drain.mayDrain",
     "runtime:drain.ownChatHold",
@@ -189,6 +229,20 @@ struct TurnEngine {
     /// Number of the last probe made (see the module docs).
     probe_seq: u64,
     stats: TurnStats,
+    /// How many entries of the redaction list the lifecycle has (see the module docs).
+    redaction_applied: usize,
+}
+
+/// The `runtime:redaction.register*` calls in order: `(method, params)`.
+type RedactionLog = Arc<std::sync::Mutex<Vec<(String, Value)>>>;
+
+/// Gives `redactor` the registrations after the first `applied` ones.
+fn apply_redaction(log: &RedactionLog, applied: &mut usize, redactor: &mut Redactor) {
+    let log = log.lock().unwrap_or_else(|e| e.into_inner());
+    for (method, params) in log.iter().skip(*applied) {
+        let _ = crate::redaction::call(redactor, method, params);
+    }
+    *applied = log.len();
 }
 
 /// The abort-poll and deadline tasks of the finish checks that wait, by turn (with the number of the watch, so that a
@@ -224,11 +278,6 @@ impl CheckWatches {
 
 type BoxFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'static>>;
 
-struct ThreadEngine {
-    lifecycle: ThreadLifecycle,
-    redactor: Redactor,
-}
-
 #[derive(Default)]
 struct DrainEngine {
     scheduler: DrainScheduler,
@@ -236,12 +285,37 @@ struct DrainEngine {
     next_hold: u64,
     requests: u64,
     timers_fired: u64,
+    /// `init {nativeThreads: true}`: the scheduler's `threads.*` ports run on the thread lifecycle of the agent engine.
+    native_threads: bool,
+    /// `threads.*` ports of the scheduler that the thread lifecycle answered.
+    native_thread_calls: u64,
+}
+
+#[derive(Default)]
+struct ThreadStats {
+    requests: u64,
+    failed: u64,
+    defects: u64,
+    host_calls: u64,
+}
+
+/// Boot recovery, the thread lifecycle and the drain scheduler: one lock (see the module docs).
+#[derive(Default)]
+struct AgentEngine {
+    boot: BootRecovery,
+    threads: ThreadLifecycle,
+    /// The redactor of the thread lifecycle (instruction texts, handoffs).
+    redactor: Redactor,
+    redaction_applied: usize,
+    thread_stats: ThreadStats,
+    drain: DrainEngine,
 }
 
 /// The parts a drain request needs; shared by the request handlers and the drain timer pump.
 #[derive(Clone)]
 struct DrainParts {
-    engine: Arc<Mutex<DrainEngine>>,
+    engine: Arc<Mutex<AgentEngine>>,
+    redaction: RedactionLog,
     link: Arc<HostLink>,
     service: Arc<RuntimeService>,
     data: Arc<DataPorts>,
@@ -255,8 +329,8 @@ struct DrainParts {
 #[derive(Clone)]
 struct TurnParts {
     engine: Arc<Mutex<TurnEngine>>,
-    /// Every `runtime:redaction.register*` call, replayed into a new turn lifecycle at `init`.
-    redaction: Arc<std::sync::Mutex<Vec<(String, Value)>>>,
+    /// Every `runtime:redaction.register*` call (see the module docs).
+    redaction: RedactionLog,
     link: Arc<HostLink>,
     service: Arc<RuntimeService>,
     timers: Arc<TurnTimers>,
@@ -277,8 +351,8 @@ pub struct Engines {
     service: Arc<RuntimeService>,
     data: Arc<DataPorts>,
     turn: TurnParts,
-    boot: Arc<Mutex<BootRecovery>>,
-    threads: Arc<Mutex<ThreadEngine>>,
+    /// Boot recovery, the thread lifecycle and the drain scheduler (one lock; the drain timer pump shares it).
+    agent: Arc<Mutex<AgentEngine>>,
     drain: DrainParts,
     pump: tokio::task::JoinHandle<()>,
     drain_pump: tokio::task::JoinHandle<()>,
@@ -302,6 +376,7 @@ impl Engines {
 
     /// The engines with the data ports of the app database (see [`DataPorts`]).
     pub fn with_data(service: Arc<RuntimeService>, link: Arc<HostLink>, data: Arc<DataPorts>) -> Self {
+        let redaction: RedactionLog = Arc::default();
         let (timers, mut due) = TurnTimers::new();
         let turn = TurnParts {
             engine: Arc::new(Mutex::new(TurnEngine {
@@ -309,8 +384,9 @@ impl Engines {
                 sent: Map::new(),
                 probe_seq: 0,
                 stats: TurnStats::default(),
+                redaction_applied: 0,
             })),
-            redaction: Arc::default(),
+            redaction: Arc::clone(&redaction),
             link: Arc::clone(&link),
             service: Arc::clone(&service),
             timers,
@@ -341,11 +417,13 @@ impl Engines {
                 }
             }
         });
-        // A due drain timer runs `fire_timer` (and the lanes it schedules) under the drain lock; the reply goes to the app
+        // A due drain timer runs `fire_timer` (and the lanes it schedules) under the agent lock; the reply goes to the app
         // as an event, with its actions.
         let (drain_timers, mut drain_due) = TurnTimers::new();
+        let agent = Arc::new(Mutex::new(AgentEngine::default()));
         let drain = DrainParts {
-            engine: Arc::new(Mutex::new(DrainEngine::default())),
+            engine: Arc::clone(&agent),
+            redaction,
             link: Arc::clone(&link),
             service: Arc::clone(&service),
             data: Arc::clone(&data),
@@ -368,11 +446,7 @@ impl Engines {
             service,
             data,
             turn,
-            boot: Arc::new(Mutex::new(BootRecovery::new())),
-            threads: Arc::new(Mutex::new(ThreadEngine {
-                lifecycle: ThreadLifecycle::new(),
-                redactor: Redactor::new(),
-            })),
+            agent,
             drain,
             pump,
             drain_pump,
@@ -387,16 +461,11 @@ impl Engines {
         &self.link
     }
 
-    /// Copy redaction values that the TypeScript side registered on the service redactor (`runtime:redaction.register*`)
-    /// into the engine redactors, so engine texts are redacted the same way.
-    pub async fn register_redaction(&self, name: &str, params: &Value) {
+    /// Keep redaction values that the TypeScript side registered on the service redactor (`runtime:redaction.register*`)
+    /// for the engine redactors, so engine texts are redacted the same way. Each engine takes them at its next request
+    /// (see the module docs), so this never waits for an engine lock.
+    pub fn register_redaction(&self, name: &str, params: &Value) {
         self.turn.redaction.lock().unwrap_or_else(|e| e.into_inner()).push((name.to_string(), params.clone()));
-        let mut turns = self.turn.engine.lock().await;
-        if let Some(lc) = turns.lifecycle.as_mut() {
-            let _ = crate::redaction::call(lc.redactor_mut(), name, params);
-        }
-        drop(turns);
-        let _ = crate::redaction::call(&mut self.threads.lock().await.redactor, name, params);
     }
 
     /// One engine request. `method` has the `runtime:` prefix.
@@ -458,10 +527,10 @@ impl Engines {
     }
 
     async fn boot_call(&self, name: String, p: Value) -> Result<Value, EngineError> {
-        let mut boot = locked(&self.boot, "boot recovery").await?;
+        let mut agent = locked(&self.agent, "agent").await?;
         let parts = self.ports("boot", ctx_of(&p));
         blocking(move || {
-            let boot = &mut *boot;
+            let boot = &mut agent.boot;
             let mut ports = parts.make();
             let outcome: Outcome = match name.as_str() {
                 "setProviderName" => {
@@ -506,61 +575,91 @@ impl Engines {
         .await?
     }
 
+    /// `runtime:threads.<method>`: the `threads.*` contract of RT-C3 ([`ThreadLifecycle::call`] with the TS parameter
+    /// names), plus `init` (the construction values, [`ThreadConfig`]; a new lifecycle, the redactor stays) and `stats`.
+    /// A failed call answers `{status: "failed", message, error, defect}`: `error` is the error JSON (`{kind, message,
+    /// ...}`, the `cause` of the TS `ThreadOperationFailed`), and `defect` is true for an error that the TS code throws
+    /// (an Effect defect) instead of failing with it.
     async fn threads_call(&self, name: String, p: Value) -> Result<Value, EngineError> {
-        let mut threads = locked(&self.threads, "thread").await?;
+        let mut agent = locked(&self.agent, "agent").await?;
         let parts = self.ports("threads", ctx_of(&p));
+        let redaction = Arc::clone(&self.turn.redaction);
         blocking(move || {
-            let ThreadEngine { lifecycle: tl, redactor } = &mut *threads;
+            let AgentEngine { threads, redactor, redaction_applied, thread_stats, .. } = &mut *agent;
+            apply_redaction(&redaction, redaction_applied, redactor);
             let mut ports = parts.make();
-            let outcome: Outcome = match name.as_str() {
-                "consumePendingHandoff" => Outcome::Ok(
-                    tl.consume_pending_handoff(s(&p, "externalThreadId")?).map_or(Value::Null, |h| json!(h)),
-                ),
-                "setPendingHandoff" => {
-                    tl.set_pending_handoff(s(&p, "externalThreadId")?, s(&p, "handoff")?);
+            let outcome = match name.as_str() {
+                "init" => {
+                    *threads = ThreadLifecycle::with_config(ThreadConfig::from_json(&p));
                     Outcome::Ok(Value::Null)
                 }
-                "deletePendingHandoff" => tl
-                    .delete_pending_handoff(&mut ports, s(&p, "threadId")?, opt_s(&p, "sent"))
-                    .map(|()| Value::Null)
-                    .into(),
-                "rotatesSession" => tl
-                    .rotates_session(&mut ports, s(&p, "agentId")?, s(&p, "externalThreadId")?)
-                    .map(Value::Bool)
-                    .into(),
-                "retireProviderSession" => {
-                    let agent = p.get("agent").cloned().ok_or_else(|| EngineError::invalid("Missing agent."))?;
-                    tl.retire_provider_session(&mut ports, &agent, s(&p, "externalThreadId")?)
-                        .map(|()| Value::Null)
-                        .into()
-                }
-                "rotateProviderSession" => tl
-                    .rotate_provider_session(
-                        &mut ports,
-                        s(&p, "agentId")?,
-                        s(&p, "clientProvider")?,
-                        s(&p, "externalThreadId")?,
-                    )
-                    .map(|id| id.map_or(Value::Null, Value::String))
-                    .into(),
-                "dropRefusedProviderSession" => tl
-                    .drop_refused_provider_session(&mut ports, s(&p, "agentId")?, s(&p, "externalThreadId")?)
-                    .map(|()| Value::Null)
-                    .into(),
-                "buildProviderHandoff" => tl
-                    .build_provider_handoff(&mut ports, redactor, s(&p, "agentId")?, s(&p, "threadId")?)
-                    .map(|h| h.map_or(Value::Null, Value::String))
-                    .into(),
-                other => {
-                    return Err(EngineError {
-                        code: METHOD_NOT_FOUND,
-                        message: format!("No such method: runtime:threads.{other}"),
-                    });
+                "stats" => Outcome::Ok(json!({
+                    "requests": thread_stats.requests,
+                    "failed": thread_stats.failed,
+                    "defects": thread_stats.defects,
+                    "hostCalls": thread_stats.host_calls,
+                })),
+                method => {
+                    thread_stats.requests += 1;
+                    let outcome = thread_outcome(threads.call(&mut ports, redactor, method, &p));
+                    if let Outcome::Error { defect, .. } = &outcome {
+                        thread_stats.failed += 1;
+                        thread_stats.defects += u64::from(*defect);
+                    }
+                    outcome
                 }
             };
+            thread_stats.host_calls += ports.host_calls;
             Ok(Value::Object(reply_of(outcome, std::mem::take(&mut ports.quiet_failures))))
         })
         .await?
+    }
+}
+
+/// The outcome of a `threads.*` call (see `threads_call`).
+fn thread_outcome(result: Result<Value, TurnError>) -> Outcome {
+    match result {
+        Ok(value) => Outcome::Ok(value),
+        Err(error) => Outcome::Error { error: error_of(&error), defect: is_defect(&error) },
+    }
+}
+
+/// The ports of a drain request. With `nativeThreads`, a `threads.<method>` call of the scheduler runs on the thread
+/// lifecycle of the agent engine: its positional arguments get their names ([`port_params`]), its own port calls go to
+/// the app with scope `threads`, and its error crosses as the error JSON text, as the app would send it.
+struct DrainPorts<'a> {
+    host: &'a mut HostTurnPorts,
+    threads: Option<NativeThreads<'a>>,
+}
+
+struct NativeThreads<'a> {
+    lifecycle: &'a mut ThreadLifecycle,
+    redactor: &'a Redactor,
+    ports: &'a mut HostTurnPorts,
+    calls: &'a mut u64,
+}
+
+impl TurnPorts for DrainPorts<'_> {
+    fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
+        if let Some(native) = self.threads.as_mut()
+            && let Some(method) = name.strip_prefix("threads.")
+            && let Some(params) = port_params(method, args)
+        {
+            *native.calls += 1;
+            return native
+                .lifecycle
+                .call(&mut *native.ports, native.redactor, method, &params)
+                .map_err(|error| PortError(error_text(&error)));
+        }
+        self.host.call(name, args)
+    }
+
+    fn put_snapshot(&mut self, agent_id: &str, thread_id: &str, snapshot: &Value) {
+        self.host.put_snapshot(agent_id, thread_id, snapshot);
+    }
+
+    fn current_snapshot(&mut self, agent_id: &str, thread_id: &str) -> Option<Value> {
+        self.host.current_snapshot(agent_id, thread_id)
     }
 }
 
@@ -572,20 +671,36 @@ impl Engines {
 /// `nativePlan: false` the plan ports of all later requests and timers go to the app (recordings whose plan chains a
 /// fake answered).
 async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Value, EngineError> {
-    let mut drain = locked(&parts.engine, "drain").await?;
+    let mut agent = locked(&parts.engine, "agent").await?;
     let rt = tokio::runtime::Handle::current();
     blocking(move || {
         use std::sync::atomic::Ordering::Relaxed;
-        let engine = &mut *drain;
+        let AgentEngine { drain: engine, threads, redactor, redaction_applied, .. } = &mut *agent;
+        apply_redaction(&parts.redaction, redaction_applied, redactor);
         engine.requests += 1;
         if name == "init" {
             parts.native_plan.store(p.get("nativePlan") != Some(&json!(false)), Relaxed);
+            engine.native_threads = p.get("nativeThreads") == Some(&json!(true));
         }
         let native = NativePorts::new(Arc::clone(&parts.service))
             .with_plan(parts.native_plan.load(Relaxed))
             .with_data(Arc::clone(&parts.data));
-        let mut ports = HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "drain", ctx_of(&p), native)
+        let mut host = HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "drain", ctx_of(&p), native)
             .with_timers(Arc::clone(&parts.timers));
+        let mut thread_host = engine.native_threads.then(|| {
+            let native = NativePorts::new(Arc::clone(&parts.service)).with_data(Arc::clone(&parts.data));
+            HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "threads", ctx_of(&p), native)
+        });
+        let mut native_thread_calls = 0;
+        let mut ports = DrainPorts {
+            host: &mut host,
+            threads: thread_host.as_mut().map(|ports| NativeThreads {
+                lifecycle: &mut *threads,
+                redactor: &*redactor,
+                ports,
+                calls: &mut native_thread_calls,
+            }),
+        };
         engine.scheduler.set_now(i(&p, "now").unwrap_or_else(|_| now_ms()));
         let d = &mut engine.scheduler;
         let hold = |h: Option<&'static str>| h.map_or(Value::Null, |h| json!(h));
@@ -594,7 +709,10 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
                 parts.timers.clear_all();
                 engine.scheduler = DrainScheduler::new();
                 engine.holds.clear();
-                Outcome::Ok(json!({ "nativePlan": parts.native_plan.load(Relaxed) }))
+                Outcome::Ok(json!({
+                    "nativePlan": parts.native_plan.load(Relaxed),
+                    "nativeThreads": engine.native_threads,
+                }))
             }
             "mayDrain" => d.may_drain(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
             "ownChatHold" => d.own_chat_hold(&mut ports, s(&p, "agentId")?).map(hold).into(),
@@ -676,6 +794,8 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
                 "timersFired": engine.timers_fired,
                 "timers": parts.timers.len(),
                 "holds": engine.holds.len(),
+                "nativeThreads": engine.native_threads,
+                "nativeThreadCalls": engine.native_thread_calls,
             })),
             other => {
                 return Err(EngineError {
@@ -703,7 +823,13 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
                 Action::RecoverOrphans { agent_id } => json!({ "kind": "recoverOrphans", "agentId": agent_id }),
             })
             .collect();
-        let mut reply = reply_of(outcome, std::mem::take(&mut ports.quiet_failures));
+        drop(ports);
+        engine.native_thread_calls += native_thread_calls;
+        let mut quiet = std::mem::take(&mut host.quiet_failures);
+        if let Some(thread_host) = thread_host.as_mut() {
+            quiet.append(&mut thread_host.quiet_failures);
+        }
+        let mut reply = reply_of(outcome, quiet);
         reply.insert("actions".into(), Value::Array(actions));
         Ok(Value::Object(reply))
     })
@@ -715,6 +841,8 @@ enum Outcome {
     Ok(Value),
     Unsupported(&'static str),
     Failed(String),
+    /// A failure with its error JSON (the thread lifecycle, see `threads_call`).
+    Error { error: Value, defect: bool },
 }
 
 impl From<Result<Value, TurnError>> for Outcome {
@@ -741,6 +869,12 @@ fn reply_of(outcome: Outcome, quiet: Vec<String>) -> Map<String, Value> {
         Outcome::Failed(message) => {
             reply.insert("status".into(), json!("failed"));
             reply.insert("message".into(), json!(message));
+        }
+        Outcome::Error { error, defect } => {
+            reply.insert("status".into(), json!("failed"));
+            reply.insert("message".into(), error.get("message").cloned().unwrap_or_else(|| json!("")));
+            reply.insert("error".into(), error);
+            reply.insert("defect".into(), json!(defect));
         }
     }
     if !quiet.is_empty() {
@@ -1195,6 +1329,9 @@ fn turn_operation(
     p: &Value,
 ) -> Result<(Value, Vec<String>), EngineError> {
     engine.stats.requests += 1;
+    if let Some(lc) = engine.lifecycle.as_mut() {
+        apply_redaction(&parts.redaction, &mut engine.redaction_applied, lc.redactor_mut());
+    }
     if name == "init" {
         use std::sync::atomic::Ordering::Relaxed;
         parts.native_plan.store(p.get("nativePlan") != Some(&json!(false)), Relaxed);
@@ -1226,9 +1363,8 @@ fn turn_operation(
                 p.get("hasStepDetail") == Some(&json!(true)),
             );
             // What the TypeScript side registered for redaction before the engine started.
-            for (method, params) in parts.redaction.lock().unwrap_or_else(|e| e.into_inner()).iter() {
-                let _ = crate::redaction::call(lc.redactor_mut(), method, params);
-            }
+            engine.redaction_applied = 0;
+            apply_redaction(&parts.redaction, &mut engine.redaction_applied, lc.redactor_mut());
             engine.lifecycle = Some(lc);
             engine.sent.clear();
             Outcome::Ok(Value::Null)
@@ -1436,7 +1572,7 @@ fn turn_operation(
     engine.stats.host_calls += ports.host_calls;
     match &outcome {
         Outcome::Unsupported(why) => *engine.stats.handed_over.entry((*why).to_string()).or_default() += 1,
-        Outcome::Failed(_) => engine.stats.failed += 1,
+        Outcome::Failed(_) | Outcome::Error { .. } => engine.stats.failed += 1,
         Outcome::Ok(_) => {}
     }
     let mut reply = reply_of(outcome, std::mem::take(&mut ports.quiet_failures));
@@ -1447,4 +1583,133 @@ fn turn_operation(
         reply.insert("checks".into(), Value::Array(checks));
     }
     Ok((Value::Object(reply), started))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_thread_contract_method_has_an_endpoint() {
+        let mut endpoints: Vec<&str> =
+            ENGINE_METHODS.iter().filter_map(|m| m.strip_prefix("runtime:threads.")).collect();
+        endpoints.retain(|m| *m != "init" && *m != "stats");
+        let mut contract: Vec<&str> = crate::thread_lifecycle::ports::port_methods().collect();
+        endpoints.sort_unstable();
+        contract.sort_unstable();
+        assert_eq!(endpoints, contract);
+        let mut all = ENGINE_METHODS.to_vec();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), ENGINE_METHODS.len(), "an engine method is listed twice");
+    }
+
+    #[test]
+    fn a_thread_failure_keeps_its_error_and_defect_mark() {
+        let failure = TurnError::Port(json!({ "kind": "ProviderSessionBusyError", "message": "busy" }).to_string());
+        let reply = reply_of(thread_outcome(Err(failure)), Vec::new());
+        assert_eq!(reply["status"], json!("failed"));
+        assert_eq!(reply["message"], json!("busy"));
+        assert_eq!(reply["error"], json!({ "kind": "ProviderSessionBusyError", "message": "busy" }));
+        assert_eq!(reply["defect"], json!(false));
+        let defect = crate::thread_lifecycle::ctx::throw("store.list failed");
+        let reply = reply_of(thread_outcome(Err(defect)), Vec::new());
+        assert_eq!(reply["error"], json!({ "kind": "Error", "message": "store.list failed" }));
+        assert_eq!(reply["defect"], json!(true));
+    }
+
+    /// A host that answers every call at once and keeps `scope name` of each.
+    struct Answering(tokio::sync::mpsc::UnboundedSender<Value>);
+
+    impl super::super::HostSink for Answering {
+        fn emit(&self, _event: &'static str, payload: Value) -> crate::provider_request::BoxFuture<'static, bool> {
+            let ok = self.0.send(payload).is_ok();
+            Box::pin(async move { ok })
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn native_thread_ports_of_the_drain_run_on_the_thread_lifecycle() {
+        let link = Arc::new(HostLink::default());
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+        link.attach(Arc::new(Answering(tx)));
+        let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let answerer = {
+            let (link, seen) = (Arc::clone(&link), Arc::clone(&seen));
+            tokio::spawn(async move {
+                while let Some(call) = rx.recv().await {
+                    let name = call["name"].as_str().unwrap_or("").to_string();
+                    seen.lock().unwrap().push(format!("{} {name}", call["scope"].as_str().unwrap_or("")));
+                    let id = call["id"].as_u64().unwrap();
+                    let answer = match name.as_str() {
+                        "options.asksFirst" => Ok(json!(true)),
+                        "workspace.codexApprovalPolicy" => Err("no policy".to_string()),
+                        _ => Ok(json!({ "answered": name })),
+                    };
+                    link.reply(id, answer);
+                }
+            })
+        };
+        let service = Arc::new(RuntimeService::new());
+        let handle = tokio::runtime::Handle::current();
+        let results = tokio::task::spawn_blocking(move || {
+            let mut lifecycle = ThreadLifecycle::new();
+            let redactor = Redactor::new();
+            let native = || NativePorts::new(Arc::clone(&service));
+            let mut host = HostTurnPorts::new(Arc::clone(&link), handle.clone(), "drain", Some("d1".into()), native());
+            let mut thread_host = HostTurnPorts::new(link, handle, "threads", Some("d1".into()), native());
+            let mut calls = 0;
+            let mut ports = DrainPorts {
+                host: &mut host,
+                threads: Some(NativeThreads {
+                    lifecycle: &mut lifecycle,
+                    redactor: &redactor,
+                    ports: &mut thread_host,
+                    calls: &mut calls,
+                }),
+            };
+            let hold = ports.call("threads.holdRuntimeRefresh", &[json!("a1"), json!(false)]);
+            let released = ports.call("threads.releaseRuntimeRefresh", &[hold.clone().unwrap()]);
+            let handoff = ports.call("threads.consumePendingHandoff", &[json!("ext-1")]);
+            let policy = ports.call("threads.approvalPolicy", &[json!({ "id": "a1", "access": "full" })]);
+            let other = ports.call("mailbox.nextQueued", &[json!("a1")]);
+            let unknown = ports.call("threads.notAContractMethod", &[]);
+            drop(ports);
+            (vec![hold, released, handoff, policy, other, unknown], calls)
+        })
+        .await
+        .unwrap();
+        answerer.abort();
+        let (results, calls) = results;
+        assert_eq!(results[0], Ok(json!({ "$hold": 1 })));
+        assert_eq!(results[1], Ok(Value::Null));
+        assert_eq!(results[2], Ok(Value::Null));
+        let policy_error = crate::thread_lifecycle::ctx::error_json(&results[3].clone().unwrap_err().0);
+        assert_eq!(policy_error, json!({ "kind": "Error", "message": "no policy", "defect": true }));
+        assert_eq!(results[4], Ok(json!({ "answered": "mailbox.nextQueued" })));
+        assert_eq!(results[5], Ok(json!({ "answered": "threads.notAContractMethod" })));
+        assert_eq!(calls, 4);
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "threads options.asksFirst",
+                "threads workspace.codexApprovalPolicy",
+                "drain mailbox.nextQueued",
+                "drain threads.notAContractMethod",
+            ]
+        );
+    }
+
+    #[test]
+    fn redaction_registrations_are_taken_once_in_order() {
+        let log: RedactionLog = Arc::default();
+        let mut applied = 0;
+        let mut redactor = Redactor::new();
+        log.lock().unwrap().push(("registerSecretValues".into(), json!({ "values": ["sk-secret-value-123456"] })));
+        apply_redaction(&log, &mut applied, &mut redactor);
+        assert_eq!(applied, 1);
+        assert!(!redactor.redact_text("key sk-secret-value-123456").contains("sk-secret-value-123456"));
+        apply_redaction(&log, &mut applied, &mut redactor);
+        assert_eq!(applied, 1);
+    }
 }

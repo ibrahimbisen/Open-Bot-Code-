@@ -3,9 +3,10 @@
 //!
 //! JS strings are UTF-16 and may hold a lone surrogate: `"🎉".slice(0, 1)`, which is what any `.slice(0, n)` cut of an
 //! emoji leaves (the TS turn loop clamps plan texts, ids and previews with `.slice`). `JSON.stringify` writes it as the
-//! escape `\ud83c` (ES2019 well-formed JSON.stringify). serde_json refuses that escape, so the whole frame is a parse
-//! error with `id: null`; `RustBridgeClient.handleLine` drops an answer without a numeric id, so the TS request waits
-//! for its 30 s timeout, and a `runtime:host.reply` frame never reaches the waiting host call (120 s limit).
+//! escape `\ud83c` (ES2019 well-formed JSON.stringify). serde_json refuses that escape, so the whole frame was a parse
+//! error with `id: null`; `RustBridgeClient.handleLine` drops an answer without a numeric id, so the TS request waited
+//! for its 30 s timeout, and a `runtime:host.reply` frame never reached the waiting host call (120 s limit). QA bug #6,
+//! fixed: the bridge reads the escape as U+FFFD (`codebot-line-json`).
 #![cfg(feature = "rpc")]
 
 use codebot_bridge::server::{Registry, ServerConfig, serve};
@@ -59,20 +60,10 @@ async fn qa_frames_with_escaped_surrogate_pairs_are_read() {
     assert_eq!(answer["id"], 6, "{answer}");
 }
 
-/// QA bug #6 (as it is today): the frame is refused and the error carries no id, so the TS side cannot settle it.
+/// QA bug #6 (fixed by REV-RT: `codebot_bridge::protocol::parse_incoming` reads the lone surrogate as U+FFFD): a frame
+/// the TS side wrote must get an answer with its id (accepted, with U+FFFD for the lone surrogate as
+/// `String::from_utf16_lossy` and the Rust `utf16_head` do, or refused as a bad request of that id).
 #[tokio::test]
-async fn qa_bug_6_today_a_lone_surrogate_makes_an_answer_without_id() {
-    let mut wire = Raw::start().await;
-    let answer = wire.send(REPLY_WITH_LONE_SURROGATE).await;
-    assert!(answer["id"].is_null(), "{answer}");
-    assert_eq!(answer["error"]["code"], -32700, "{answer}");
-    assert!(answer["error"]["message"].as_str().unwrap().contains("hex escape"), "{answer}");
-}
-
-/// QA bug #6: a frame the TS side wrote must get an answer with its id (accepted, with U+FFFD for the lone surrogate
-/// as `String::from_utf16_lossy` and the Rust `utf16_head` do, or refused as a bad request of that id).
-#[tokio::test]
-#[ignore = "QA bug #6"]
 async fn qa_bug_6_a_frame_with_a_lone_surrogate_is_answered_with_its_id() {
     let mut wire = Raw::start().await;
     let answer = wire.send(REPLY_WITH_LONE_SURROGATE).await;

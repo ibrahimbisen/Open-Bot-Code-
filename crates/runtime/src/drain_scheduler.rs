@@ -729,7 +729,8 @@ impl Ctx<'_> {
 
     fn channel_turn_limit(&mut self, agent_id: &str) -> Res<i64> {
         let limit = self.call("tasks.limit", &[json!(agent_id)])?.as_i64().unwrap_or(0);
-        Ok((limit - self.running_tasks(agent_id, None)?).max(1))
+        // The TS limit is 1 to 64; a port answer never makes the subtraction leave i64.
+        Ok(limit.saturating_sub(self.running_tasks(agent_id, None)?).max(1))
     }
 
     fn channel_turn_full(&mut self, agent_id: &str, channel_id: &str) -> Res<bool> {

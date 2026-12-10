@@ -22,16 +22,6 @@ pub fn some_text(s: Option<&str>) -> Option<&str> {
     s.filter(|t| !t.is_empty())
 }
 
-/// Days from civil date (proleptic Gregorian), Howard Hinnant's algorithm.
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -45,69 +35,35 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// `new Date(ms).toISOString()`.
+/// `new Date(ms).toISOString()`: years 0 to 9999 as `YYYY`, others as `+YYYYYY` / `-YYYYYY` (the expanded years of
+/// ECMA-262). JS throws a `RangeError` past ±8.64e15 ms; such a time never reaches here (every time is a clock reading or
+/// a `Date.parse` result, which is in range), and the same format is written for it.
 pub fn iso(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let rest = ms.rem_euclid(86_400_000);
     let (y, m, d) = civil_from_days(days);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z", rest / 3_600_000, rest / 60_000 % 60, rest / 1000 % 60, rest % 1000)
+    let year = if (0..=9999).contains(&y) { format!("{y:04}") } else { format!("{}{:06}", if y < 0 { '-' } else { '+' }, y.unsigned_abs()) };
+    format!("{year}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z", rest / 3_600_000, rest / 60_000 % 60, rest / 1000 % 60, rest % 1000)
 }
 
-/// `Date.parse(text)` for the ISO form that `toISOString` writes (`YYYY-MM-DDTHH:MM:SS[.mmm]Z`); `None` otherwise (NaN).
+/// `Date.parse(text)` as V8 runs it (`codebot_workflows::jsdate`): the ISO form first (any number of fraction digits, of
+/// which the first three count; `24:00` only as the end of a day; no leap second, month 13 or offset `+24:00`), then V8's
+/// legacy parser (`Wed, 09 Dec 2026 10:00:00 GMT`, `2026-12-09 10:00:00+0100`, ...). A date-time that names no zone is
+/// local time of this computer, as in the app's main process (`TZ`, else the system setting); a date alone is UTC.
+/// `None` is NaN, also past ±8.64e15 ms. The TS reads every timestamp of the turn loop with `Date.parse`
+/// (`createdAt` of a delivery, `startedAt` of a trace or a subagent, a Google `quotaResetTimeStamp`).
+pub fn date_parse(text: &str) -> Option<i64> {
+    codebot_workflows::jsdate::parse_local(text)
+}
+
+/// `Date.parse(text)`; the same as [`date_parse`] (the name of the narrow reader it replaced, kept for its callers).
 pub fn parse_iso(text: &str) -> Option<i64> {
-    let b = text.as_bytes();
-    if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || !text.ends_with('Z') {
-        return None;
-    }
-    let num = |from: usize, to: usize| text.get(from..to)?.parse::<i64>().ok();
-    let (y, mo, d, h, mi, s) = (num(0, 4)?, num(5, 7)?, num(8, 10)?, num(11, 13)?, num(14, 16)?, num(17, 19)?);
-    let ms = if b.len() > 20 && b[19] == b'.' { text.get(20..text.len() - 1)?.parse::<i64>().ok().map(|f| f * 10_i64.pow(3u32.saturating_sub((text.len() - 21) as u32))).unwrap_or(0) } else { 0 };
-    Some(days_from_civil(y, mo, d) * 86_400_000 + h * 3_600_000 + mi * 60_000 + s * 1000 + ms)
+    date_parse(text)
 }
 
-/// `Date.parse(text)` for an ISO date-time with any number of fraction digits and a `Z` or `+HH:MM` offset. A date-time
-/// without an offset is local time in JS; the loop has no time zone, so it reads it as UTC.
+/// `Date.parse(text)`; the same as [`date_parse`] (the name of the narrow reader it replaced, kept for its callers).
 pub fn parse_any_iso(text: &str) -> Option<i64> {
-    let b = text.as_bytes();
-    if b.len() < 16 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' {
-        return None;
-    }
-    let num = |from: usize, to: usize| text.get(from..to).filter(|t| t.bytes().all(|c| c.is_ascii_digit())).and_then(|t| t.parse::<i64>().ok());
-    let (y, mo, d, h, mi) = (num(0, 4)?, num(5, 7)?, num(8, 10)?, num(11, 13)?, num(14, 16)?);
-    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 24 || mi > 59 {
-        return None;
-    }
-    let mut at = 16;
-    let mut seconds = 0;
-    let mut ms = 0;
-    if b.get(at) == Some(&b':') {
-        seconds = num(at + 1, at + 3)?;
-        at += 3;
-        if b.get(at) == Some(&b'.') {
-            let start = at + 1;
-            let mut end = start;
-            while end < b.len() && b[end].is_ascii_digit() {
-                end += 1;
-            }
-            if end == start {
-                return None;
-            }
-            let digits = &text[start..end.min(start + 3)];
-            ms = digits.parse::<i64>().ok()? * 10_i64.pow(3 - digits.len() as u32);
-            at = end;
-        }
-    }
-    let offset = match &text[at..] {
-        "" | "Z" | "z" => 0,
-        rest if rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) && rest.as_bytes()[3] == b':' => {
-            let sign = if rest.starts_with('-') { -1 } else { 1 };
-            let oh: i64 = rest[1..3].parse().ok()?;
-            let om: i64 = rest[4..6].parse().ok()?;
-            sign * (oh * 3_600_000 + om * 60_000)
-        }
-        _ => return None,
-    };
-    Some(days_from_civil(y, mo, d) * 86_400_000 + h * 3_600_000 + mi * 60_000 + seconds * 1000 + ms - offset)
+    date_parse(text)
 }
 
 /// `newAssistantMessage(id, turnId)`.
@@ -168,10 +124,37 @@ mod tests {
 
     #[test]
     fn iso_round_trip() {
-        for ms in [0_i64, 1_767_225_600_010, 1_800_000_000_123, 951_782_400_000] {
-            assert_eq!(parse_iso(&iso(ms)), Some(ms));
+        for ms in [0_i64, 1_767_225_600_010, 1_800_000_000_123, 951_782_400_000, -1, -62_167_219_200_000, -62_167_219_200_001, 253_402_300_799_999, 253_402_300_800_000, 8_640_000_000_000_000, -8_640_000_000_000_000] {
+            assert_eq!(parse_iso(&iso(ms)), Some(ms), "{}", iso(ms));
         }
         assert_eq!(iso(1_767_225_600_010), "2026-01-01T00:00:00.010Z");
         assert_eq!(parse_iso("nope"), None);
+    }
+
+    /// `new Date(ms).toISOString()` in Node 24 for the edges of the four-digit years and of the `Date` range.
+    #[test]
+    fn iso_writes_expanded_years_like_v8() {
+        for (ms, want) in [
+            (-1, "1969-12-31T23:59:59.999Z"),
+            (-62_167_219_200_000, "0000-01-01T00:00:00.000Z"),
+            (-62_167_219_200_001, "-000001-12-31T23:59:59.999Z"),
+            (253_402_300_799_999, "9999-12-31T23:59:59.999Z"),
+            (253_402_300_800_000, "+010000-01-01T00:00:00.000Z"),
+            (8_640_000_000_000_000, "+275760-09-13T00:00:00.000Z"),
+            (-8_640_000_000_000_000, "-271821-04-20T00:00:00.000Z"),
+        ] {
+            assert_eq!(iso(ms), want, "{ms}");
+        }
+    }
+
+    /// A text that names no zone is local time: it follows the zone of this computer, never UTC by default.
+    #[test]
+    fn a_date_time_without_a_zone_is_local_time() {
+        let zone = codebot_workflows::zone::Zone::system();
+        let wall = 1_796_810_400_000; // 2026-12-09T10:00:00 on the wall clock
+        assert_eq!(date_parse("2026-12-09T10:00:00"), Some(zone.utc_from_local(wall)));
+        assert_eq!(date_parse("2026-12-09T10:00:00Z"), Some(wall));
+        // A date alone is UTC (ES5 date-only form).
+        assert_eq!(date_parse("2026-12-09"), Some(1_796_774_400_000));
     }
 }
