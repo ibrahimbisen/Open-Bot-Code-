@@ -229,6 +229,8 @@ pub struct ApiKeyStore {
     cipher: SharedCipher,
     key: Mutex<Option<String>>,
     writes: tokio::sync::Mutex<()>,
+    /// The app's log redaction (`registerSecretValue`): the loaded key and every saved key.
+    secrets: Option<crate::server::SecretSink>,
 }
 
 /// Why a key could not be saved: a `PreferenceFileFailure` (`error.app.secretStorageUnavailable`, or the file
@@ -241,7 +243,20 @@ pub enum KeySaveFailure {
 
 impl ApiKeyStore {
     pub fn new(path: PathBuf, cipher: SharedCipher) -> Self {
-        Self { path, cipher, key: Mutex::new(None), writes: tokio::sync::Mutex::new(()) }
+        Self { path, cipher, key: Mutex::new(None), writes: tokio::sync::Mutex::new(()), secrets: None }
+    }
+
+    /// Registers the loaded key and each saved key with the app's log redaction, as `VoiceApiKeyStore` calls
+    /// `registerSecretValue`.
+    pub fn with_secret_sink(mut self, secrets: crate::server::SecretSink) -> Self {
+        self.secrets = Some(secrets);
+        self
+    }
+
+    fn register_secret(&self, key: &str) {
+        if let Some(secrets) = &self.secrets {
+            secrets(key);
+        }
     }
 
     pub fn load(&self) -> VoiceResult<()> {
@@ -251,7 +266,11 @@ impl ApiKeyStore {
         });
         let Some(sealed) = sealed else { return Ok(()) };
         let decrypted = self.cipher.decrypt(&bytes::node_base64(&sealed));
-        *self.key.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = decrypted.ok().filter(|key| !key.is_empty());
+        let key = decrypted.ok().filter(|key| !key.is_empty());
+        if let Some(key) = &key {
+            self.register_secret(key);
+        }
+        *self.key.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = key;
         Ok(())
     }
 
@@ -272,6 +291,7 @@ impl ApiKeyStore {
                 if !self.cipher.can_persist() {
                     return Err(KeySaveFailure::File(VoiceError::text("error.app.secretStorageUnavailable")));
                 }
+                self.register_secret(key);
                 let sealed = self.cipher.encrypt(key).map_err(|error| KeySaveFailure::Cipher(VoiceError::new(error.message)))?;
                 let file = json!({ "version": 1, "key": STANDARD.encode(sealed) });
                 blocking(move || write_json(&path, &file)).await.map_err(KeySaveFailure::File)?;
@@ -325,4 +345,33 @@ pub fn system_locale() -> String {
         .map(|value| value.split(['.', '@']).next().unwrap_or_default().replace('_', "-"))
         .find(|value| !value.is_empty() && value != "C" && value != "POSIX")
         .unwrap_or_else(|| "en-US".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// RP-017: `VoiceApiKeyStore` calls `registerSecretValue` for the loaded key and for each saved key (not for a
+    /// removal, and not when the key cannot be stored).
+    #[tokio::test]
+    async fn api_keys_reach_the_log_redaction() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("voice-api-key.json");
+        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+        let store = |persist: bool| {
+            let sink = Arc::clone(&seen);
+            ApiKeyStore::new(path.clone(), Arc::new(codebot_services::FakeCipher { persist }))
+                .with_secret_sink(Arc::new(move |key: &str| sink.lock().unwrap().push(key.to_owned())))
+        };
+        let first = store(true);
+        first.load().unwrap();
+        assert!(seen.lock().unwrap().is_empty(), "no file, nothing to register");
+        first.set(Some("sk-saved-1".into())).await.unwrap();
+        assert!(store(false).set(Some("sk-refused".into())).await.is_err());
+        let second = store(true);
+        second.load().unwrap();
+        assert_eq!(second.get().as_deref(), Some("sk-saved-1"));
+        second.set(None).await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["sk-saved-1", "sk-saved-1"]);
+    }
 }

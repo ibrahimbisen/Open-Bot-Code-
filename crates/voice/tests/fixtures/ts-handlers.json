@@ -1,0 +1,2734 @@
+{
+  "locale": "en-US",
+  "cases": [
+    {
+      "name": "a new profile without the speech runtime",
+      "runtime": false,
+      "routes": {},
+      "steps": [
+        {
+          "channel": "voice:get-settings",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "language": "automatic",
+              "saved": false
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local voice transcription is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-statuses",
+          "wire": null,
+          "answer": {
+            "result": [
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "parakeet-unified-en-0.6b",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "bark-3.0-plus",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "cohere-transcribe-03-2026",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "elevenlabs-scribe-v2-realtime",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your ElevenLabs API key in Settings → Voice."
+              },
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your Groq API key in Settings → Voice."
+              },
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your Groq API key in Settings → Voice."
+              }
+            ]
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-unified-en-0.6b",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "bark-3.0-plus",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "cohere-transcribe-03-2026",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:prepare-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local voice transcription is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-model",
+          "wire": {
+            "modelId": "whisper-turbo"
+          },
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "error",
+              "progress": null,
+              "message": "Local voice transcription is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-model",
+          "wire": {
+            "modelId": "elevenlabs-scribe-v2-realtime"
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-scribe-v2-realtime",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your ElevenLabs API key in Settings → Voice."
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-model",
+          "wire": {
+            "modelId": "groq-whisper-large-v3"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your Groq API key in Settings → Voice."
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:cancel-model-download",
+          "wire": {
+            "modelId": "parakeet-tdt-0.6b-v3"
+          },
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local voice transcription is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:cancel-model-download",
+          "wire": {
+            "modelId": "groq-whisper-large-v3-turbo"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3-turbo",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your Groq API key in Settings → Voice."
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-model",
+          "wire": {
+            "modelId": "elevenlabs-scribe-v2-realtime"
+          },
+          "answer": {
+            "error": "A cloud model has no files to remove.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-model",
+          "wire": {
+            "modelId": "bark-3.0-plus"
+          },
+          "answer": {
+            "result": {
+              "modelId": "bark-3.0-plus",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "bark-3.0-plus",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "error": "Local voice transcription is not available on this platform.",
+            "reference": null
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-speech-settings",
+          "wire": null,
+          "answer": {
+            "result": {
+              "readReplies": false,
+              "modelId": "supertonic-3",
+              "voice": "F1",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-speech-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local speech is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-speech-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local speech is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:cancel-speech-model-download",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "error",
+              "progress": null,
+              "message": "Local speech is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-speech-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hello.",
+            "language": "en"
+          },
+          "answer": {
+            "error": "Local speech is not available on this platform.",
+            "reference": null
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hello.",
+            "language": null
+          },
+          "answer": {
+            "error": "OpenBot Code could not read the reply aloud.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:warm-speech",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-server",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "requests": []
+        }
+      ],
+      "files": {}
+    },
+    {
+      "name": "inputs are checked first",
+      "runtime": false,
+      "routes": {},
+      "steps": [
+        {
+          "channel": "voice:transcribe",
+          "wire": null,
+          "answer": {
+            "error": "Voice audio is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": "UklGRg=="
+          },
+          "answer": {
+            "error": "Voice audio is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": [82, 73, 70, 70]
+          },
+          "answer": {
+            "error": "Voice audio is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "AQID"
+            }
+          },
+          "answer": {
+            "error": "Voice audio has an invalid length.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "UklGRuwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YcgAAAAAAK4VyygWN90+Nj8VOFMqjxcDAjnsxtj3yYvBgsD6xjHUleb7+9sRniXuNP09tz/oOUEtQBsGBhbwB9w5zIvCIcBExVnR8uL79/YNSyKSMt489z+BOwEw1R4DCgL0bN+wzsnDAcDJw7DObN8C9AMK1R4BMIE79z/ePJIySyL2Dfv38uJZ0UTFIcCLwjnMB9wW8AYGQBtBLeg5tz/9Pe40niXbEfv7leYx1PrGgsCLwffJxtg57AMCjxdTKhU4Nj/dPhY3yyiuFQ=="
+            }
+          },
+          "answer": {
+            "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "UklGRrQBAABXQVZFZm10IBAAAAABAAIAgD4AAAD6AAAEABAAZGF0YZABAAAAAAAAAQuuFa4Vyyi1HxY3yyjdPqowNj8WNxU43jtTKt0+jxf9PwMCNj857Iw8xtgVOPfJ8jGLwVMqgsBwIfrGjxcx1PoMleYDAvv7/PbbETnsniUO4u40xtj9ParQtz/3yeg54MRBLYvBQBsTwAYGgsAW8NXCB9z6xjnM0syLwjHUIcDd3ETFleZZ0Q/x8uL7+/v3Bgf2DdsRSyIoHJIyniXePPUt9z/uNIE7VDoBMP091R7NPwMKtz8C9Ls9bN/oObDOXDTJw0EtAcDNJMnDQBuwzuMQbN8GBgL0+/oDChbw1R6q5QEwB9yBO3fT9z85zN48h8aSMovCSyJjwPYNIcD798XB8uJExVnRg8pExVnRIcCT2YvC8uI5zC/tB9z79xbwBAMGBvYNQBt+GEEtSyLoORIrtz+SMv09jzjuNN48niVcP9sR9z/7+6s+leaBOzHUkTb6xgEwgsAEKIvB1R73ybsUxtgDCjns//4DAgL0jxdh6VMqbN8VOHDWNj+wzt0+acgWN8nDyyj0wK4V"
+            }
+          },
+          "answer": {
+            "error": "Voice audio must be a 16 kHz mono PCM WAV file.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-model",
+          "wire": {
+            "modelId": "nope"
+          },
+          "answer": {
+            "error": "A known voice model is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-model",
+          "wire": null,
+          "answer": {
+            "error": "A known voice model is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-model",
+          "wire": {},
+          "answer": {
+            "error": "A known voice model is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "whisper-turbo"
+          },
+          "answer": {
+            "error": "Voice settings need a known model and language.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "whisper-turbo",
+            "language": "xx"
+          },
+          "answer": {
+            "error": "Voice settings need a known model and language.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "openai",
+            "key": "k"
+          },
+          "answer": {
+            "error": "A dictation provider is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "  "
+          },
+          "answer": {
+            "error": "A provider key is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "a b"
+          },
+          "answer": {
+            "error": "The provider key contains a space or a character that a key cannot contain.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "answer": {
+            "error": "The provider key is too long.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "k"
+          },
+          "answer": {
+            "error": "A speech provider is required.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": false,
+            "modelId": "supertonic-3",
+            "voice": "F1",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "eve",
+            "speed": 9,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500
+          },
+          "answer": {
+            "error": "Speech settings need a known model, voice, speed and pause.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "  ",
+            "language": "en"
+          },
+          "answer": {
+            "error": "Speech needs text and a known language.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hi",
+            "language": "xx"
+          },
+          "answer": {
+            "error": "Speech needs text and a known language.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "language": "en"
+          },
+          "answer": {
+            "error": "The speech text is too long.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        }
+      ],
+      "files": {}
+    },
+    {
+      "name": "settings are saved",
+      "runtime": false,
+      "routes": {},
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "whisper-turbo",
+            "language": "de",
+            "extra": true
+          },
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "language": "de",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-settings",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "language": "de",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "error",
+              "progress": null,
+              "message": "Local voice transcription is not available on this platform."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": true,
+            "modelId": "supertonic-3",
+            "voice": "M2",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "eve",
+            "speed": 1.25,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500,
+            "extra": 1
+          },
+          "answer": {
+            "result": {
+              "readReplies": true,
+              "modelId": "supertonic-3",
+              "voice": "M2",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1.25,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-speech-settings",
+          "wire": null,
+          "answer": {
+            "result": {
+              "readReplies": true,
+              "modelId": "supertonic-3",
+              "voice": "M2",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1.25,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": false,
+            "modelId": "xai-tts",
+            "voice": "F1",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "sal",
+            "speed": 1,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500
+          },
+          "answer": {
+            "result": {
+              "readReplies": false,
+              "modelId": "xai-tts",
+              "voice": "F1",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "sal",
+              "speed": 1,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "xai-tts",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your xAI API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-speech-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "xai-tts",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your xAI API key in Settings → Voice."
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": false,
+            "modelId": "elevenlabs-v3",
+            "voice": "F1",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "eve",
+            "speed": 1,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500
+          },
+          "answer": {
+            "result": {
+              "readReplies": false,
+              "modelId": "elevenlabs-v3",
+              "voice": "F1",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your ElevenLabs API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        }
+      ],
+      "files": {
+        "speech-preference.json": "{\"version\":1,\"readReplies\":false,\"modelId\":\"elevenlabs-v3\",\"voice\":\"F1\",\"elevenLabsVoice\":\"alice\",\"xaiVoice\":\"eve\",\"speed\":1,\"codexLive\":false,\"codexLiveVoice\":null,\"turnPauseMs\":1500}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"de\"}\n"
+      }
+    },
+    {
+      "name": "keys are saved, announced and removed",
+      "runtime": false,
+      "routes": {},
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "language": "en",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "  gsk-test-1  "
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "elevenlabs",
+            "key": "xi-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-scribe-v2-realtime",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "elevenlabs-scribe-v2-realtime",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ],
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": false,
+            "modelId": "elevenlabs-v3",
+            "voice": "F1",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "eve",
+            "speed": 1,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500
+          },
+          "answer": {
+            "result": {
+              "readReplies": false,
+              "modelId": "elevenlabs-v3",
+              "voice": "F1",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "ready",
+                "progress": 100,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-api-key",
+          "wire": {
+            "provider": "elevenlabs",
+            "key": "xi-test-2"
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "elevenlabs-scribe-v2-realtime",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "ready",
+                "progress": 100,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-api-key",
+          "wire": {
+            "provider": "xai",
+            "key": "xai-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "ready",
+                "progress": 100,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-statuses",
+          "wire": null,
+          "answer": {
+            "result": [
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "parakeet-unified-en-0.6b",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "bark-3.0-plus",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "cohere-transcribe-03-2026",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              },
+              {
+                "modelId": "elevenlabs-scribe-v2-realtime",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              },
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              },
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-unified-en-0.6b",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "bark-3.0-plus",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "cohere-transcribe-03-2026",
+                "phase": "error",
+                "progress": null,
+                "message": "Local voice transcription is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "elevenlabs",
+            "key": null
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-scribe-v2-realtime",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your ElevenLabs API key in Settings → Voice."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "elevenlabs-scribe-v2-realtime",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your ElevenLabs API key in Settings → Voice."
+              }
+            ],
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your ElevenLabs API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-api-key",
+          "wire": {
+            "provider": "xai",
+            "key": null
+          },
+          "answer": {
+            "result": {
+              "modelId": "elevenlabs-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your ElevenLabs API key in Settings → Voice."
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "elevenlabs-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your ElevenLabs API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": null
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your Groq API key in Settings → Voice."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your Groq API key in Settings → Voice."
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your Groq API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": "Add your Groq API key in Settings → Voice."
+            }
+          },
+          "events": [],
+          "requests": []
+        }
+      ],
+      "files": {
+        "speech-preference.json": "{\"version\":1,\"readReplies\":false,\"modelId\":\"elevenlabs-v3\",\"voice\":\"F1\",\"elevenLabsVoice\":\"alice\",\"xaiVoice\":\"eve\",\"speed\":1,\"codexLive\":false,\"codexLiveVoice\":null,\"turnPauseMs\":1500}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"groq-whisper-large-v3\",\"language\":\"en\"}\n"
+      }
+    },
+    {
+      "name": "Groq transcribes a recording",
+      "runtime": false,
+      "routes": {
+        "POST /openai/v1/audio/transcriptions": {
+          "headers": [["Content-Type", "application/json"]],
+          "body": "{\"text\":\"  hello there \\n\"}"
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3-turbo",
+            "language": "de"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3-turbo",
+              "language": "de",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "error": "Add your Groq API key in Settings → Voice.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "gsk-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3-turbo",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "result": {
+              "text": "hello there"
+            }
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/openai/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer gsk-test-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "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"
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "whisper-large-v3-turbo"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  },
+                  {
+                    "name": "language",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "de"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3",
+            "language": "automatic"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "language": "automatic",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+            }
+          },
+          "answer": {
+            "result": {
+              "text": "hello there"
+            }
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/openai/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer gsk-test-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "whisper-large-v3"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "groq-api-key.json": "{\"version\":1,\"key\":\"ZW5jOjEtdHNldC1rc2c=\"}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"groq-whisper-large-v3\",\"language\":\"automatic\"}\n"
+      }
+    },
+    {
+      "name": "Groq answers 401",
+      "runtime": false,
+      "routes": {
+        "POST /openai/v1/audio/transcriptions": {
+          "status": 401,
+          "body": "{\"error\":{\"message\":\"refused\"}}"
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "language": "en",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "gsk-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "error": "Groq did not accept the API key. Check the key in Settings → Voice.",
+            "reference": null
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/openai/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer gsk-test-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "UklGRmQGAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YUAGAAAAAAELrhW1H8soqjAWN9473T79PzY/jDwVOPIxUypwIY8X+gwDAvz2OewO4sbYqtD3yeDEi8ETwILA1cL6xtLMMdTd3JXmD/H7+wYH2xEoHJ4l9S3uNFQ6/T3NP7c/uz3oOVw0QS3NJEAb4xAGBvv6FvCq5Qfcd9M5zIfGi8JjwCHAxcFExYPKWdGT2fLiL+379wQD9g1+GEsiEiuSMo843jxcP/c/qz6BO5E2ATAEKNUeuxQDCv/+AvRh6WzfcNawzmnIycP0wAHA9MDJw2nIsM5w1mzfYekC9P/+Awq7FNUeBCgBMJE2gTurPvc/XD/ePI84kjISK0sifhj2DQQD+/cv7fLik9lZ0YPKRMXFwSHAY8CLwofGOcx30wfcquUW8Pv6BgbjEEAbzSRBLVw06Dm7Pbc/zT/9PVQ67jT1LZ4lKBzbEQYH+/sP8ZXm3dwx1NLM+sbVwoLAE8CLweDE98mq0MbYDuI57Pz2AwL6DI8XcCFTKvIxFTiMPDY//T/dPt47FjeqMMsotR+uFQELAAD/9FLqS+A111bP6sgixCPBA8DKwHTD68cOzq3VkN5x6Abz/f0ECccT8h06J1YvCTYgO3U+7T9+Pys9BjkuM88rIyNrGfEOBQT6+CXu2ONi2gvSEsusxQPCM8BJwEXCGMaky7/SM9vA5B3v+vkFBeoPVhr5I4ksxzN5OXU9nT/fPzs+vDp9NacubSYOHdESBQj8/Arygue13e7Ubs1xxyLDpMAJwFXBf8Rvyf/P/Ncr4UXr/fUBAf4LnxaUIJApUDGXNzc8DD8AQAw/NzyXN1AxkCmUIJ8W/gsBAf31Resr4fzX/89vyX/EVcEJwKTAIsNxx27N7tS13YLnCvL8/AUI0RIOHW0mpy59Nbw6Oz7fP50/dT15OccziSz5I1Ya6g8FBfr5He/A5DPbv9KkyxjGRcJJwDPAA8KsxRLLC9Ji2tjjJe76+AUE8Q5rGSMjzysuMwY5Kz1+P+0/dT4gOwk2Vi86J/IdxxMECf39BvNx6JDerdUOzuvHdMPKwAPAI8EixOrIVs8110vgUur/9AAAAQuuFbUfyyiqMBY33jvdPv0/Nj+MPBU48jFTKnAhjxf6DAMC/PY57A7ixtiq0PfJ4MSLwRPAgsDVwvrG0swx1N3cleYP8fv7BgfbESgcniX1Le40VDr9Pc0/tz+7Peg5XDRBLc0kQBvjEAYG+/oW8KrlB9x30znMh8aLwmPAIcDFwUTFg8pZ0ZPZ8uIv7fv3BAP2DX4YSyISK5IyjzjePFw/9z+rPoE7kTYBMAQo1R67FAMK//4C9GHpbN9w1rDOacjJw/TAAcD0wMnDaciwznDWbN9h6QL0//4DCrsU1R4EKAEwkTaBO6s+9z9cP948jziSMhIrSyJ+GPYNBAP79y/t8uKT2VnRg8pExcXBIcBjwIvCh8Y5zHfTB9yq5Rbw+/oGBuMQQBvNJEEtXDToObs9tz/NP/09VDruNPUtniUoHNsRBgf7+w/xlebd3DHU0sz6xtXCgsATwIvB4MT3yarQxtgO4jns/PYDAvoMjxdwIVMq8jEVOIw8Nj/9P90+3jsWN6owyyi1H64VAQsAAP/0UupL4DXXVs/qyCLEI8EDwMrAdMPrxw7OrdWQ3nHoBvP9/QQJxxPyHTonVi8JNiA7dT7tP34/Kz0GOS4zzysjI2sZ8Q4FBPr4Je7Y42LaC9ISy6zFA8IzwEnARcIYxqTLv9Iz28DkHe/6+QUF6g9WGvkjiSzHM3k5dT2dP98/Oz68On01py5tJg4d0RIFCPz8CvKC57Xd7tRuzXHHIsOkwAnAVcF/xG/J/8/81yvhRev99QEB/gufFpQgkClQMZc3NzwMPwBADD83PJc3UDGQKZQgnxb+CwEB/fVF6yvh/Nf/z2/Jf8RVwQnApMAiw3HHbs3u1LXdgucK8vz8BQjREg4dbSanLn01vDo7Pt8/nT91PXk5xzOJLPkjVhrqDwUF+vkd78DkM9u/0qTLGMZFwknAM8ADwqzFEssL0mLa2OMl7vr4BQTxDmsZIyPPKy4zBjkrPX4/7T91PiA7CTZWLzon8h3HEwQJ/f0G83HokN6t1Q7O68d0w8rAA8AjwSLE6shWzzXXS+BS6v/0"
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "whisper-large-v3"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  },
+                  {
+                    "name": "language",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "en"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "groq-api-key.json": "{\"version\":1,\"key\":\"ZW5jOjEtdHNldC1rc2c=\"}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"groq-whisper-large-v3\",\"language\":\"en\"}\n"
+      }
+    },
+    {
+      "name": "Groq answers 429",
+      "runtime": false,
+      "routes": {
+        "POST /openai/v1/audio/transcriptions": {
+          "status": 429,
+          "body": "{\"error\":{\"message\":\"refused\"}}"
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "language": "en",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "gsk-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "error": "Groq is busy. Try again in a moment.",
+            "reference": null
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/openai/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer gsk-test-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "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"
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "whisper-large-v3"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  },
+                  {
+                    "name": "language",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "en"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "groq-api-key.json": "{\"version\":1,\"key\":\"ZW5jOjEtdHNldC1rc2c=\"}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"groq-whisper-large-v3\",\"language\":\"en\"}\n"
+      }
+    },
+    {
+      "name": "Groq answers 500",
+      "runtime": false,
+      "routes": {
+        "POST /openai/v1/audio/transcriptions": {
+          "status": 500,
+          "body": "{\"error\":{\"message\":\"refused\"}}"
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "groq-whisper-large-v3",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "language": "en",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-api-key",
+          "wire": {
+            "provider": "groq",
+            "key": "gsk-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "groq-whisper-large-v3",
+              "phase": "ready",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3-turbo",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "groq-whisper-large-v3",
+                "phase": "ready",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "error": "api.groq.com answered with HTTP 500.",
+            "reference": null
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/openai/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer gsk-test-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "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"
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "whisper-large-v3"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  },
+                  {
+                    "name": "language",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "en"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "groq-api-key.json": "{\"version\":1,\"key\":\"ZW5jOjEtdHNldC1rc2c=\"}\n",
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"groq-whisper-large-v3\",\"language\":\"en\"}\n"
+      }
+    },
+    {
+      "name": "a download fails at the model server",
+      "runtime": true,
+      "routes": {},
+      "steps": [
+        {
+          "channel": "voice:get-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "parakeet-tdt-0.6b-v3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-settings",
+          "wire": {
+            "modelId": "whisper-turbo",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "language": "en",
+              "saved": true
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:prepare-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "downloading",
+                "progress": 0,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Could not download the voice model. Try again."
+              }
+            ]
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-encoder.int8.onnx",
+              "headers": {
+                "accept": "*/*"
+              },
+              "body": null
+            }
+          ]
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "UklGRqQMAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YYAMAAAAAAELrhW1H8soqjAWN9473T79PzY/jDwVOPIxUypwIY8X+gwDAvz2OewO4sbYqtD3yeDEi8ETwILA1cL6xtLMMdTd3JXmD/H7+wYH2xEoHJ4l9S3uNFQ6/T3NP7c/uz3oOVw0QS3NJEAb4xAGBvv6FvCq5Qfcd9M5zIfGi8JjwCHAxcFExYPKWdGT2fLiL+379wQD9g1+GEsiEiuSMo843jxcP/c/qz6BO5E2ATAEKNUeuxQDCv/+AvRh6WzfcNawzmnIycP0wAHA9MDJw2nIsM5w1mzfYekC9P/+Awq7FNUeBCgBMJE2gTurPvc/XD/ePI84kjISK0sifhj2DQQD+/cv7fLik9lZ0YPKRMXFwSHAY8CLwofGOcx30wfcquUW8Pv6BgbjEEAbzSRBLVw06Dm7Pbc/zT/9PVQ67jT1LZ4lKBzbEQYH+/sP8ZXm3dwx1NLM+sbVwoLAE8CLweDE98mq0MbYDuI57Pz2AwL6DI8XcCFTKvIxFTiMPDY//T/dPt47FjeqMMsotR+uFQELAAD/9FLqS+A111bP6sgixCPBA8DKwHTD68cOzq3VkN5x6Abz/f0ECccT8h06J1YvCTYgO3U+7T9+Pys9BjkuM88rIyNrGfEOBQT6+CXu2ONi2gvSEsusxQPCM8BJwEXCGMaky7/SM9vA5B3v+vkFBeoPVhr5I4ksxzN5OXU9nT/fPzs+vDp9NacubSYOHdESBQj8/Arygue13e7Ubs1xxyLDpMAJwFXBf8Rvyf/P/Ncr4UXr/fUBAf4LnxaUIJApUDGXNzc8DD8AQAw/NzyXN1AxkCmUIJ8W/gsBAf31Resr4fzX/89vyX/EVcEJwKTAIsNxx27N7tS13YLnCvL8/AUI0RIOHW0mpy59Nbw6Oz7fP50/dT15OccziSz5I1Ya6g8FBfr5He/A5DPbv9KkyxjGRcJJwDPAA8KsxRLLC9Ji2tjjJe76+AUE8Q5rGSMjzysuMwY5Kz1+P+0/dT4gOwk2Vi86J/IdxxMECf39BvNx6JDerdUOzuvHdMPKwAPAI8EixOrIVs8110vgUur/9AAAAQuuFbUfyyiqMBY33jvdPv0/Nj+MPBU48jFTKnAhjxf6DAMC/PY57A7ixtiq0PfJ4MSLwRPAgsDVwvrG0swx1N3cleYP8fv7BgfbESgcniX1Le40VDr9Pc0/tz+7Peg5XDRBLc0kQBvjEAYG+/oW8KrlB9x30znMh8aLwmPAIcDFwUTFg8pZ0ZPZ8uIv7fv3BAP2DX4YSyISK5IyjzjePFw/9z+rPoE7kTYBMAQo1R67FAMK//4C9GHpbN9w1rDOacjJw/TAAcD0wMnDaciwznDWbN9h6QL0//4DCrsU1R4EKAEwkTaBO6s+9z9cP948jziSMhIrSyJ+GPYNBAP79y/t8uKT2VnRg8pExcXBIcBjwIvCh8Y5zHfTB9yq5Rbw+/oGBuMQQBvNJEEtXDToObs9tz/NP/09VDruNPUtniUoHNsRBgf7+w/xlebd3DHU0sz6xtXCgsATwIvB4MT3yarQxtgO4jns/PYDAvoMjxdwIVMq8jEVOIw8Nj/9P90+3jsWN6owyyi1H64VAQsAAP/0UupL4DXXVs/qyCLEI8EDwMrAdMPrxw7OrdWQ3nHoBvP9/QQJxxPyHTonVi8JNiA7dT7tP34/Kz0GOS4zzysjI2sZ8Q4FBPr4Je7Y42LaC9ISy6zFA8IzwEnARcIYxqTLv9Iz28DkHe/6+QUF6g9WGvkjiSzHM3k5dT2dP98/Oz68On01py5tJg4d0RIFCPz8CvKC57Xd7tRuzXHHIsOkwAnAVcF/xG/J/8/81yvhRev99QEB/gufFpQgkClQMZc3NzwMPwBADD83PJc3UDGQKZQgnxb+CwEB/fVF6yvh/Nf/z2/Jf8RVwQnApMAiw3HHbs3u1LXdgucK8vz8BQjREg4dbSanLn01vDo7Pt8/nT91PXk5xzOJLPkjVhrqDwUF+vkd78DkM9u/0qTLGMZFwknAM8ADwqzFEssL0mLa2OMl7vr4BQTxDmsZIyPPKy4zBjkrPX4/7T91PiA7CTZWLzon8h3HEwQJ/f0G83HokN6t1Q7O68d0w8rAA8AjwSLE6shWzzXXS+BS6v/0AAABC64VtR/LKKowFjfeO90+/T82P4w8FTjyMVMqcCGPF/oMAwL89jnsDuLG2KrQ98ngxIvBE8CCwNXC+sbSzDHU3dyV5g/x+/sGB9sRKByeJfUt7jRUOv09zT+3P7s96DlcNEEtzSRAG+MQBgb7+hbwquUH3HfTOcyHxovCY8AhwMXBRMWDylnRk9ny4i/t+/cEA/YNfhhLIhIrkjKPON48XD/3P6s+gTuRNgEwBCjVHrsUAwr//gL0Yels33DWsM5pyMnD9MABwPTAycNpyLDOcNZs32HpAvT//gMKuxTVHgQoATCRNoE7qz73P1w/3jyPOJIyEitLIn4Y9g0EA/v3L+3y4pPZWdGDykTFxcEhwGPAi8KHxjnMd9MH3KrlFvD7+gYG4xBAG80kQS1cNOg5uz23P80//T1UOu409S2eJSgc2xEGB/v7D/GV5t3cMdTSzPrG1cKCwBPAi8HgxPfJqtDG2A7iOez89gMC+gyPF3AhUyryMRU4jDw2P/0/3T7eOxY3qjDLKLUfrhUBCwAA//RS6kvgNddWz+rIIsQjwQPAysB0w+vHDs6t1ZDecegG8/39BAnHE/IdOidWLwk2IDt1Pu0/fj8rPQY5LjPPKyMjaxnxDgUE+vgl7tjjYtoL0hLLrMUDwjPAScBFwhjGpMu/0jPbwOQd7/r5BQXqD1Ya+SOJLMczeTl1PZ0/3z87Prw6fTWnLm0mDh3REgUI/PwK8oLntd3u1G7Nccciw6TACcBVwX/Eb8n/z/zXK+FF6/31AQH+C58WlCCQKVAxlzc3PAw/AEAMPzc8lzdQMZAplCCfFv4LAQH99UXrK+H81//Pb8l/xFXBCcCkwCLDccduze7Utd2C5wry/PwFCNESDh1tJqcufTW8Ojs+3z+dP3U9eTnHM4ks+SNWGuoPBQX6+R3vwOQz27/SpMsYxkXCScAzwAPCrMUSywvSYtrY4yXu+vgFBPEOaxkjI88rLjMGOSs9fj/tP3U+IDsJNlYvOifyHccTBAn9/QbzceiQ3q3VDs7rx3TDysADwCPBIsTqyFbPNddL4FLq//QAAAELrhW1H8soqjAWN9473T79PzY/jDwVOPIxUypwIY8X+gwDAvz2OewO4sbYqtD3yeDEi8ETwILA1cL6xtLMMdTd3JXmD/H7+wYH2xEoHJ4l9S3uNFQ6/T3NP7c/uz3oOVw0QS3NJEAb4xAGBvv6FvCq5Qfcd9M5zIfGi8JjwCHAxcFExYPKWdGT2fLiL+379wQD9g1+GEsiEiuSMo843jxcP/c/qz6BO5E2ATAEKNUeuxQDCv/+AvRh6WzfcNawzmnIycP0wAHA9MDJw2nIsM5w1mzfYekC9P/+Awq7FNUeBCgBMJE2gTurPvc/XD/ePI84kjISK0sifhj2DQQD+/cv7fLik9lZ0YPKRMXFwSHAY8CLwofGOcx30wfcquUW8Pv6BgbjEEAbzSRBLVw06Dm7Pbc/zT/9PVQ67jT1LZ4lKBzbEQYH+/sP8ZXm3dwx1NLM+sbVwoLAE8CLweDE98mq0MbYDuI57Pz2AwL6DI8XcCFTKvIxFTiMPDY//T/dPt47FjeqMMsotR+uFQELAAD/9FLqS+A111bP6sgixCPBA8DKwHTD68cOzq3VkN5x6Abz/f0ECccT8h06J1YvCTYgO3U+7T9+Pys9BjkuM88rIyNrGfEOBQT6+CXu2ONi2gvSEsusxQPCM8BJwEXCGMaky7/SM9vA5B3v+vkFBeoPVhr5I4ksxzN5OXU9nT/fPzs+vDp9NacubSYOHdESBQj8/Arygue13e7Ubs1xxyLDpMAJwFXBf8Rvyf/P/Ncr4UXr/fUBAf4LnxaUIJApUDGXNzc8DD8AQAw/NzyXN1AxkCmUIJ8W/gsBAf31Resr4fzX/89vyX/EVcEJwKTAIsNxx27N7tS13YLnCvL8/AUI0RIOHW0mpy59Nbw6Oz7fP50/dT15OccziSz5I1Ya6g8FBfr5He/A5DPbv9KkyxjGRcJJwDPAA8KsxRLLC9Ji2tjjJe76+AUE8Q5rGSMjzysuMwY5Kz1+P+0/dT4gOwk2Vi86J/IdxxMECf39BvNx6JDerdUOzuvHdMPKwAPAI8EixOrIVs8110vgUur/9A=="
+            }
+          },
+          "answer": {
+            "error": "Could not download the voice model. Try again.",
+            "reference": null
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "downloading",
+                "progress": 0,
+                "message": null
+              }
+            ],
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "error",
+                "progress": null,
+                "message": "Could not download the voice model. Try again."
+              }
+            ]
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-encoder.int8.onnx",
+              "headers": {
+                "accept": "*/*"
+              },
+              "body": null
+            }
+          ]
+        },
+        {
+          "channel": "voice:cancel-model-download",
+          "wire": {
+            "modelId": "whisper-turbo"
+          },
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-model",
+          "wire": {
+            "modelId": "whisper-turbo"
+          },
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:model-status",
+              {
+                "modelId": "whisper-turbo",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-speech-model-status",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:download-speech-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "downloading",
+                "progress": 0,
+                "message": null
+              }
+            ],
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Could not download the voice model. Try again."
+              }
+            ]
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/duration_predictor.int8.onnx",
+              "headers": {
+                "accept": "*/*"
+              },
+              "body": null
+            }
+          ]
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hello.",
+            "language": "en"
+          },
+          "answer": {
+            "error": "Download the speech model in Settings → Voice.",
+            "reference": null
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:warm-speech",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:remove-speech-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "supertonic-3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "missing",
+                "progress": null,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        }
+      ],
+      "files": {
+        "voice-preference.json": "{\"version\":1,\"modelId\":\"whisper-turbo\",\"language\":\"en\"}\n"
+      }
+    },
+    {
+      "name": "a voice server dictates and speaks",
+      "runtime": false,
+      "routes": {
+        "POST /v1/audio/transcriptions": {
+          "headers": [["Content-Type", "application/json"]],
+          "body": "{\"text\":\" from the server \"}"
+        },
+        "POST /v1/audio/speech": {
+          "headers": [["Content-Type", "audio/wav"]],
+          "base64": "UklGRuQDAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YcADAAAAAFsHnQ6uFXUc2yLLKDEu+jIWN3c6Ej3dPtQ/8T82P6Q9QTsVOCs0jy9TKoYkPh6PF5AQWQkDAqX6WvM57Fzl2d7G2DnTRM73yWLGkMOLwVrAAcCCwNnBBMT6xrLKHs8x1NjZAOCV5oHtq/T7+1kDrArbEc0Yax+eJVIrcjDuNLc4vzv9PWg//D+3P5k+qDzoOWQ2KDJBLcEnuSFAG2oUTg0GBqn+UfcW8BHpWuIH3C/W5NA5zD7IAcWLwubAF8AhwAPBvMJExZPIn8xZ0bHWltzy4rHpvPD791T/sQb2DQwV2xtLIkYoui2SMr42MDrePLw+xj/3P1A/0T2BO2c4jTQBMNMqEyXVHi4YNhEDCq4CUPsC9N3s+OVs30/ZtNOwzlTKrcbJw7HBbcABwG3AscHJw63GVMqwzrTTT9ls3/jl3ewC9FD7rgIDCjYRLhjVHhMl0yoBMI00ZziBO9E9UD/3P8Y/vD7ePDA6vjaSMrotRihLItsbDBX2DbEGVP/797zwseny4pbcsdZZ0Z/Mk8hExbzCA8EhwBfA5sCLwgHFPsg5zOTQL9YH3FriEekW8FH3qf4GBk4NahRAG7khwSdBLSgyZDboOag8mT63P/w/aD/9Pb87tzjuNHIwUiueJWsfzRjbEawKWQP7+6v0ge2V5gDg2Nkx1B7Pssr6xgTE2cGCwAHAWsCLwZDDYsb3yUTOOdPG2NneXOU57FrzpfoDAlkJkBCPFz4ehiRTKo8vKzQVOEE7pD02P/E/1D/dPhI9dzoWN/oyMS7LKNsidRyuFZ0OWwcAAKX4Y/FS6ovjJd0118/RBs3qyInF7sIjwSzAD8DKwFzCv8Trx9XLcdCt1XrbwuFx6HDvp/b9/VsFpgzHE6QaJyE6J8csvDEJNp45cDx1PqY//z9+Pyc+/DsGOU414jDPKygmACBrGX8SVQsFBKf8VPUl7jPnleBi2q7Ujs8Sy0nHQcQDwpjABMBJwGfBWMMYxpzJ2M2/0j/YR97A5JbrsvL6+VcBrwjqD+8Wph35I9EpHC/HM8I3/zp1PRo/6T/fP/0+RD28Om03YTOnLk8paiMOHU8WRA8FCKwAT/kK8vTqJeS13brXRtJuzULJ0MUiw0TBOsAJwLDAL8J/xJnHc8v/zy3V7dor4dLnyu799VL9sAT+CyMTCBqUILEmTCxQMaw1Uzk3PE8+kz8AQJM/Tz43PFM5rDVQMUwssSaUIAgaIxP+C7AEUv399cru0ucr4e3aLdX/z3PLmcd/xC/CsMAJwDrARME="
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-server",
+          "wire": {
+            "server": {
+              "address": "http://{host}/v1",
+              "apiKey": "sk-server-1",
+              "routes": {
+                "dictation": true,
+                "speech": true,
+                "transcriptionModel": "org/whisper-1",
+                "speechModel": "kokoro",
+                "voice": "af_bella"
+              }
+            }
+          },
+          "answer": {
+            "result": {
+              "address": "http://{host}/v1",
+              "hasApiKey": true,
+              "routes": {
+                "dictation": true,
+                "speech": true,
+                "transcriptionModel": "org/whisper-1",
+                "speechModel": "kokoro",
+                "voice": "af_bella"
+              }
+            }
+          },
+          "events": [
+            [
+              "voice:server-settings",
+              {
+                "address": "http://{host}/v1",
+                "hasApiKey": true,
+                "routes": {
+                  "dictation": true,
+                  "speech": true,
+                  "transcriptionModel": "org/whisper-1",
+                  "speechModel": "kokoro",
+                  "voice": "af_bella"
+                }
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-server",
+          "wire": null,
+          "answer": {
+            "result": {
+              "address": "http://{host}/v1",
+              "hasApiKey": true,
+              "routes": {
+                "dictation": true,
+                "speech": true,
+                "transcriptionModel": "org/whisper-1",
+                "speechModel": "kokoro",
+                "voice": "af_bella"
+              }
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:prepare-model",
+          "wire": null,
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:transcribe",
+          "wire": {
+            "audio": {
+              "$bytes": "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"
+            }
+          },
+          "answer": {
+            "result": {
+              "text": "from the server"
+            }
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/audio/transcriptions",
+              "headers": {
+                "authorization": "Bearer sk-server-1",
+                "accept": "*/*",
+                "content-type": "multipart/form-data; boundary=<boundary>"
+              },
+              "body": {
+                "$form": [
+                  {
+                    "name": "file",
+                    "filename": "audio.wav",
+                    "contentType": "audio/wav",
+                    "data": {
+                      "$base64": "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"
+                    }
+                  },
+                  {
+                    "name": "model",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "org/whisper-1"
+                  },
+                  {
+                    "name": "response_format",
+                    "filename": null,
+                    "contentType": null,
+                    "data": "json"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Read this.",
+            "language": "en"
+          },
+          "answer": {
+            "result": {
+              "pcm": {
+                "$bytes": "AABbB50OrhV1HNsiyygxLvoyFjd3OhI93T7UP/E/Nj+kPUE7FTgrNI8vUyqGJD4ejxeQEFkJAwKl+lrzOexc5dnextg500TO98lixpDDi8FawAHAgsDZwQTE+sayyh7PMdTY2QDgleaB7av0+/tZA6wK2xHNGGsfniVSK3Iw7jS3OL87/T1oP/w/tz+ZPqg86DlkNigyQS3BJ7khQBtqFE4NBgap/lH3FvAR6VriB9wv1uTQOcw+yAHFi8LmwBfAIcADwbzCRMWTyJ/MWdGx1pbc8uKx6bzw+/dU/7EG9g0MFdsbSyJGKLotkjK+NjA63jy8PsY/9z9QP9E9gTtnOI00ATDTKhMl1R4uGDYRAwquAlD7AvTd7PjlbN9P2bTTsM5Uyq3GycOxwW3AAcBtwLHBycOtxlTKsM6000/ZbN/45d3sAvRQ+64CAwo2ES4Y1R4TJdMqATCNNGc4gTvRPVA/9z/GP7w+3jwwOr42kjK6LUYoSyLbGwwV9g2xBlT/+/e88LHp8uKW3LHWWdGfzJPIRMW8wgPBIcAXwObAi8IBxT7IOczk0C/WB9xa4hHpFvBR96n+BgZODWoUQBu5IcEnQS0oMmQ26DmoPJk+tz/8P2g//T2/O7c47jRyMFIrniVrH80Y2xGsClkD+/ur9IHtleYA4NjZMdQez7LK+sYExNnBgsABwFrAi8GQw2LG98lEzjnTxtjZ3lzlOexa86X6AwJZCZAQjxc+HoYkUyqPLys0FThBO6Q9Nj/xP9Q/3T4SPXc6Fjf6MjEuyyjbInUcrhWdDlsHAACl+GPxUuqL4yXdNdfP0QbN6siJxe7CI8EswA/AysBcwr/E68fVy3HQrdV628Lhcehw76f2/f1bBaYMxxOkGichOifHLLwxCTaeOXA8dT6mP/8/fj8nPvw7BjlONeIwzysoJgAgaxl/ElULBQSn/FT1Je4z55XgYtqu1I7PEstJx0HEA8KYwATAScBnwVjDGMacydjNv9I/2EfewOSW67Ly+vlXAa8I6g/vFqYd+SPRKRwvxzPCN/86dT0aP+k/3z/9PkQ9vDptN2Ezpy5PKWojDh1PFkQPBQisAE/5CvL06iXktd2610bSbs1CydDFIsNEwTrACcCwwC/Cf8SZx3PL/88t1e3aK+HS58ru/fVS/bAE/gsjEwgalCCxJkwsUDGsNVM5NzxPPpM/AECTP08+NzxTOaw1UDFMLLEmlCAIGiMT/guwBFL9/fXK7tLnK+Ht2i3V/89zy5nHf8QvwrDACcA6wETB"
+              },
+              "sampleRate": 24000
+            }
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/audio/speech",
+              "headers": {
+                "authorization": "Bearer sk-server-1",
+                "accept": "*/*",
+                "content-type": "application/json"
+              },
+              "body": {
+                "$json": {
+                  "model": "kokoro",
+                  "input": "Read this.",
+                  "voice": "af_bella",
+                  "response_format": "wav"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "channel": "voice:warm-speech",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-server",
+          "wire": {
+            "server": {
+              "address": "http://{host}/v1",
+              "routes": {
+                "dictation": true,
+                "speech": false,
+                "transcriptionModel": "org/whisper-1",
+                "speechModel": "kokoro",
+                "voice": "af_bella"
+              }
+            }
+          },
+          "answer": {
+            "result": {
+              "address": "http://{host}/v1",
+              "hasApiKey": true,
+              "routes": {
+                "dictation": true,
+                "speech": false,
+                "transcriptionModel": "org/whisper-1",
+                "speechModel": "kokoro",
+                "voice": "af_bella"
+              }
+            }
+          },
+          "events": [
+            [
+              "voice:server-settings",
+              {
+                "address": "http://{host}/v1",
+                "hasApiKey": true,
+                "routes": {
+                  "dictation": true,
+                  "speech": false,
+                  "transcriptionModel": "org/whisper-1",
+                  "speechModel": "kokoro",
+                  "voice": "af_bella"
+                }
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:warm-speech",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "supertonic-3",
+                "phase": "error",
+                "progress": null,
+                "message": "Local speech is not available on this platform."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-server",
+          "wire": {
+            "server": null
+          },
+          "answer": {
+            "result": null
+          },
+          "events": [["voice:server-settings", null]],
+          "requests": []
+        },
+        {
+          "channel": "voice:get-server",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "requests": []
+        }
+      ],
+      "files": {
+        "voice-server.json": "{\"version\":1,\"server\":null}\n"
+      }
+    },
+    {
+      "name": "cloud speech answers audio",
+      "runtime": false,
+      "routes": {
+        "POST /tts": {
+          "headers": [["Content-Type", "audio/wav"]],
+          "base64": "UklGRgQCAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YeABAAAAAFsHnQ6uFXUc2yLLKDEu+jIWN3c6Ej3dPtQ/8T82P6Q9QTsVOCs0jy9TKoYkPh6PF5AQWQkDAqX6WvM57Fzl2d7G2DnTRM73yWLGkMOLwVrAAcCCwNnBBMT6xrLKHs8x1NjZAOCV5oHtq/T7+1kDrArbEc0Yax+eJVIrcjDuNLc4vzv9PWg//D+3P5k+qDzoOWQ2KDJBLcEnuSFAG2oUTg0GBqn+UfcW8BHpWuIH3C/W5NA5zD7IAcWLwubAF8AhwAPBvMJExZPIn8xZ0bHWltzy4rHpvPD791T/sQb2DQwV2xtLIkYoui2SMr42MDrePLw+xj/3P1A/0T2BO2c4jTQBMNMqEyXVHi4YNhEDCq4CUPsC9N3s+OVs30/ZtNOwzlTKrcbJw7HBbcABwG3AscHJw63GVMqwzrTTT9ls3/jl3ewC9FD7rgIDCjYRLhjVHhMl0yoBMI00ZziBO9E9UD/3P8Y/vD7ePDA6vjaSMrotRihLItsbDBX2DbEGVP/797zwseny4pbcsdZZ0Z/Mk8hExbzCA8EhwBfA5sCLwgHFPsg5zOTQL9YH3FriEekW8FH3qf4GBk4NahRAG7khwSdBLSgyZDboOag8mT63P/w/aD/9Pb87tzjuNHIwUis="
+        }
+      },
+      "steps": [
+        {
+          "channel": "voice:set-speech-settings",
+          "wire": {
+            "readReplies": false,
+            "modelId": "xai-tts",
+            "voice": "F1",
+            "elevenLabsVoice": "alice",
+            "xaiVoice": "eve",
+            "speed": 1,
+            "codexLive": false,
+            "codexLiveVoice": null,
+            "turnPauseMs": 1500
+          },
+          "answer": {
+            "result": {
+              "readReplies": false,
+              "modelId": "xai-tts",
+              "voice": "F1",
+              "elevenLabsVoice": "alice",
+              "xaiVoice": "eve",
+              "speed": 1,
+              "codexLive": false,
+              "codexLiveVoice": null,
+              "turnPauseMs": 1500
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "xai-tts",
+                "phase": "missing",
+                "progress": null,
+                "message": "Add your xAI API key in Settings → Voice."
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hello.",
+            "language": "en"
+          },
+          "answer": {
+            "error": "Add your xAI API key in Settings → Voice.",
+            "reference": null
+          },
+          "events": [],
+          "requests": []
+        },
+        {
+          "channel": "voice:set-speech-api-key",
+          "wire": {
+            "provider": "xai",
+            "key": "xai-test-1"
+          },
+          "answer": {
+            "result": {
+              "modelId": "xai-tts",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            [
+              "voice:speech-model-status",
+              {
+                "modelId": "xai-tts",
+                "phase": "ready",
+                "progress": 100,
+                "message": null
+              }
+            ]
+          ],
+          "requests": []
+        },
+        {
+          "channel": "voice:speak",
+          "wire": {
+            "text": "Hello.",
+            "language": null
+          },
+          "answer": {
+            "result": {
+              "pcm": {
+                "$bytes": "UklGRgQCAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YeABAAAAAFsHnQ6uFXUc2yLLKDEu+jIWN3c6Ej3dPtQ/8T82P6Q9QTsVOCs0jy9TKoYkPh6PF5AQWQkDAqX6WvM57Fzl2d7G2DnTRM73yWLGkMOLwVrAAcCCwNnBBMT6xrLKHs8x1NjZAOCV5oHtq/T7+1kDrArbEc0Yax+eJVIrcjDuNLc4vzv9PWg//D+3P5k+qDzoOWQ2KDJBLcEnuSFAG2oUTg0GBqn+UfcW8BHpWuIH3C/W5NA5zD7IAcWLwubAF8AhwAPBvMJExZPIn8xZ0bHWltzy4rHpvPD791T/sQb2DQwV2xtLIkYoui2SMr42MDrePLw+xj/3P1A/0T2BO2c4jTQBMNMqEyXVHi4YNhEDCq4CUPsC9N3s+OVs30/ZtNOwzlTKrcbJw7HBbcABwG3AscHJw63GVMqwzrTTT9ls3/jl3ewC9FD7rgIDCjYRLhjVHhMl0yoBMI00ZziBO9E9UD/3P8Y/vD7ePDA6vjaSMrotRihLItsbDBX2DbEGVP/797zwseny4pbcsdZZ0Z/Mk8hExbzCA8EhwBfA5sCLwgHFPsg5zOTQL9YH3FriEekW8FH3qf4GBk4NahRAG7khwSdBLSgyZDboOag8mT63P/w/aD/9Pb87tzjuNHIwUis="
+              },
+              "sampleRate": 24000
+            }
+          },
+          "events": [],
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/tts",
+              "headers": {
+                "authorization": "Bearer xai-test-1",
+                "accept": "*/*",
+                "content-type": "application/json"
+              },
+              "body": {
+                "$json": {
+                  "text": "Hello.",
+                  "voice_id": "eve",
+                  "language": "auto",
+                  "output_format": {
+                    "codec": "pcm",
+                    "sample_rate": 24000
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "channel": "voice:warm-speech",
+          "wire": null,
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "requests": []
+        }
+      ],
+      "files": {
+        "speech-preference.json": "{\"version\":1,\"readReplies\":false,\"modelId\":\"xai-tts\",\"voice\":\"F1\",\"elevenLabsVoice\":\"alice\",\"xaiVoice\":\"eve\",\"speed\":1,\"codexLive\":false,\"codexLiveVoice\":null,\"turnPauseMs\":1500}\n",
+        "xai-api-key.json": "{\"version\":1,\"key\":\"ZW5jOjEtdHNldC1pYXg=\"}\n"
+      }
+    }
+  ]
+}

@@ -100,7 +100,8 @@ pub struct VoiceConfig {
     pub scribe: Option<stream::Endpoints>,
     /// The cloud speech addresses (tests point them at a local server).
     pub cloud_speech: Option<cloud_speech::Endpoints>,
-    /// The app's log redaction (`registerSecretValue`) for a voice server key that the user types.
+    /// The app's log redaction (`registerSecretValue`): the saved API keys (`VoiceApiKeyStore`) and a voice server
+    /// key that the user types.
     pub secrets: Option<server::SecretSink>,
 }
 
@@ -130,7 +131,11 @@ impl Voice {
         voice_preferences.load()?;
         let events = config.emit.clone().map_or_else(Events::new, Events::to);
         let key_store = |name: &str| -> VoiceResult<Arc<ApiKeyStore>> {
-            let store = Arc::new(ApiKeyStore::new(user_data.join(name), Arc::clone(&config.cipher)));
+            let mut store = ApiKeyStore::new(user_data.join(name), Arc::clone(&config.cipher));
+            if let Some(secrets) = config.secrets.clone() {
+                store = store.with_secret_sink(secrets);
+            }
+            let store = Arc::new(store);
             store.load()?;
             Ok(store)
         };

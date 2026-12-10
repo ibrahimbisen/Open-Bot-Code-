@@ -1,0 +1,2252 @@
+{
+  "cases": [
+    {
+      "name": "a missing model downloads with progress and becomes ready",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "status"
+        },
+        {
+          "call": "prepare"
+        },
+        {
+          "call": "prepare"
+        },
+        {
+          "call": "status"
+        },
+        {
+          "call": "cancel"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a verified file is not downloaded again",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "before": {
+        "a.onnx": {
+          "size": 3000,
+          "fill": 7
+        }
+      },
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "status"
+        },
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a wrong file is downloaded again",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "before": {
+        "a.onnx": {
+          "size": 3000,
+          "fill": 8
+        },
+        "b.txt": {
+          "size": 999,
+          "fill": 9
+        },
+        "a.onnx.part": {
+          "size": 10,
+          "fill": 1
+        }
+      },
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "status"
+        },
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "a.onnx.part": 10,
+            "b.txt": 999
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a 404",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "status": 404,
+          "size": 9,
+          "fill": 32
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        },
+        {
+          "call": "status"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a wrong hash",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 6,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a short body",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 2999,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 74,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a body that is too large",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 4000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "the second file fails, then a new try downloads only it",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "status": 500
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        },
+        {
+          "route": "/b.txt",
+          "answer": {
+            "size": 1000,
+            "fill": 9,
+            "chunk": 1000,
+            "pauseMs": 25
+          }
+        },
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Could not download the voice model. Try again."
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": null,
+          "events": [],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a redirect is followed",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 2000,
+          "fill": 5
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "status": 302,
+          "headers": [["Location", "/moved/a.onnx"]]
+        },
+        "/moved/a.onnx": {
+          "size": 2000,
+          "fill": 5,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "0da9d374d8e32ce5b860c0be26cf759f43cd4ee606446efd36718a7ec7bbfdee"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/moved/a.onnx"],
+          "files": {
+            "a.onnx": 2000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "two prepares share one download",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "await": 0
+        },
+        {
+          "await": 1
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        null,
+        null,
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "cancel stops a running download",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25,
+          "hangAfter": 2000
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "waitFor": 50
+        },
+        {
+          "call": "cancel"
+        },
+        {
+          "await": 0
+        },
+        {
+          "call": "status"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        null,
+        {
+          "answer": null,
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {
+            "a.onnx.part": 2000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "cancel with nothing running reads the status",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "cancel"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a prepare after a cancel downloads again",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25,
+          "hangAfter": 1000
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "waitFor": 25
+        },
+        {
+          "call": "cancel"
+        },
+        {
+          "await": 0
+        },
+        {
+          "route": "/a.onnx",
+          "answer": {
+            "size": 3000,
+            "fill": 7,
+            "chunk": 1000,
+            "pauseMs": 25
+          }
+        },
+        {
+          "call": "prepare"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        null,
+        {
+          "answer": null,
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {
+            "a.onnx.part": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": null,
+          "events": [],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "shutdown stops a running download and later prepares",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25,
+          "hangAfter": 1000
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "waitFor": 25
+        },
+        {
+          "call": "shutdown"
+        },
+        {
+          "await": 0
+        },
+        {
+          "call": "status"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        null,
+        {
+          "answer": null,
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {
+            "a.onnx.part": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": null
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Voice model download was stopped."
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "error",
+              "progress": null,
+              "message": "Voice model download was stopped."
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {},
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "remove deletes the folder after the host ends",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        },
+        {
+          "call": "remove"
+        },
+        {
+          "call": "status"
+        },
+        {
+          "call": "remove"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 1
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 1
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 2
+        }
+      ]
+    },
+    {
+      "name": "remove during a download cancels it",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25,
+          "hangAfter": 2000
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare",
+          "background": true
+        },
+        {
+          "waitFor": 50
+        },
+        {
+          "call": "remove"
+        },
+        {
+          "await": 0
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        null,
+        {
+          "answer": null,
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx"],
+          "files": {
+            "a.onnx.part": 2000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": null,
+          "hostEnded": 1
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [],
+          "paths": [],
+          "files": null,
+          "hostEnded": 1
+        }
+      ]
+    },
+    {
+      "name": "retired files go once the model is complete",
+      "modelId": "whisper-turbo",
+      "files": [
+        {
+          "name": "turbo-encoder.int8.onnx",
+          "size": 1500,
+          "fill": 3
+        }
+      ],
+      "before": {
+        "turbo-decoder.int8.onnx": {
+          "size": 5,
+          "fill": 1
+        }
+      },
+      "routes": {
+        "/turbo-encoder.int8.onnx": {
+          "size": 1500,
+          "fill": 3,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "removeRetired"
+        },
+        {
+          "call": "prepare"
+        },
+        {
+          "write": "turbo-decoder.int8.onnx",
+          "size": 5,
+          "fill": 1
+        },
+        {
+          "call": "removeRetired"
+        }
+      ],
+      "sha256": {
+        "turbo-encoder.int8.onnx": "479a5b966ed3b8e58537cadb82d2e3824ea5f5b26e4c74975bdbdca3e16ae2cc"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "paths": [],
+          "files": {
+            "turbo-decoder.int8.onnx": 5
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "whisper-turbo",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "whisper-turbo",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "whisper-turbo",
+              "phase": "downloading",
+              "progress": 66,
+              "message": null
+            },
+            {
+              "modelId": "whisper-turbo",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "whisper-turbo",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/turbo-encoder.int8.onnx"],
+          "files": {
+            "turbo-encoder.int8.onnx": 1500
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": null,
+          "events": [],
+          "paths": [],
+          "files": {
+            "turbo-decoder.int8.onnx": 5,
+            "turbo-encoder.int8.onnx": 1500
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": null
+          },
+          "events": [],
+          "paths": [],
+          "files": {
+            "turbo-encoder.int8.onnx": 1500
+          },
+          "hostEnded": 0
+        }
+      ]
+    },
+    {
+      "name": "a changed file is checked again",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "files": [
+        {
+          "name": "a.onnx",
+          "size": 3000,
+          "fill": 7
+        },
+        {
+          "name": "b.txt",
+          "size": 1000,
+          "fill": 9
+        }
+      ],
+      "routes": {
+        "/a.onnx": {
+          "size": 3000,
+          "fill": 7,
+          "chunk": 1000,
+          "pauseMs": 25
+        },
+        "/b.txt": {
+          "size": 1000,
+          "fill": 9,
+          "chunk": 1000,
+          "pauseMs": 25
+        }
+      },
+      "steps": [
+        {
+          "call": "prepare"
+        },
+        {
+          "write": "b.txt",
+          "size": 1000,
+          "fill": 8
+        },
+        {
+          "call": "status"
+        },
+        {
+          "call": "prepare"
+        },
+        {
+          "call": "status"
+        }
+      ],
+      "sha256": {
+        "a.onnx": "48c187767dddb44e5b7af78dabdec2b14f0f983e86e1fe695c65bc6a2a3cb42f",
+        "b.txt": "6d4e00f20563d9c06310b5d44777796b5d4a6ca60fbc86f6349a6ef1d6718995"
+      },
+      "after": [
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 25,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 50,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 75,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/a.onnx", "/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": null,
+          "events": [],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "missing",
+              "progress": null,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 0,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "downloading",
+              "progress": 100,
+              "message": null
+            },
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": ["/b.txt"],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        },
+        {
+          "answer": {
+            "result": {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          },
+          "events": [
+            {
+              "modelId": "parakeet-tdt-0.6b-v3",
+              "phase": "ready",
+              "progress": 100,
+              "message": null
+            }
+          ],
+          "paths": [],
+          "files": {
+            "a.onnx": 3000,
+            "b.txt": 1000
+          },
+          "hostEnded": 0
+        }
+      ]
+    }
+  ]
+}
