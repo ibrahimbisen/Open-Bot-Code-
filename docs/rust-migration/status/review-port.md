@@ -451,9 +451,11 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   dev server origin (`devUrl`), as Electron does. Recheck when the file is committed.
 
 - W-18 (for PROV-ADMIN and CORE3; FYI QA-E2E; 2026-12-10 04:46, TEST SAFETY, high): a shell started with a fresh
-  test data folder downloads Bun and OpenCode from the real npm registry at start. `provider-admin/src/admin.rs:383`-`:389`
+  test data folder downloads Bun from the real npm registry at start (OpenCode is not downloaded at start: `e2e.md:54`). `provider-admin/src/admin.rs:383`-`:389`
   starts `ensure_tool_runtimes` when setup is not completed (always true in a new test profile) or MCP servers are on;
-  the HTTP client uses `.no_proxy()` (`provider-admin/src/http.rs:107`). QA-E2E saw it happen in run `tp5` and now runs
+  the core calls `start` whenever it has an app version (`core/src/channels/provider_admin.rs:150`-`:156`), and
+  `provider-admin/src` has no test-mode check (grep, 04:56);
+  the HTTP client uses `.no_proxy()` (`provider-admin/src/http.rs:107`). QA-E2E saw it happen in run `tp5`, which ran in test mode (`tauri-session.ts:187` sets `CODEBOT_SHELL_TEST`), and now runs
   the shell under a loopback-only `sandbox-exec` profile (`e2e/harness/shell.ts`, `da94a3171`). That covers only
   QA-E2E's macOS runs: a stream that starts the shell by hand with `CODEBOT_SHELL_TEST=1` (port-rules data folder, no
   proxy), and Linux or Windows CI, still reach npm. QA-E2E's env-proxy ask helps only where a proxy is set. Ask: in
@@ -486,14 +488,25 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
      `workspace/src/paths.rs:104`) and the agent can read it.
   4. `browser:drop-live-view-files`: renderer paths go into the open web page as dropped files (TS
      `browser-handlers.ts:543`, preload `:1720`; Rust `tauri-shell/src/browser.rs:340` → `browser/src/app/mod.rs:1520`),
-     so a file can be sent to whatever site is open.
+     so a file can be sent to whatever site is open. The decoders check only strings and length
+     (`rust-bridge/browser-drop.ts:16`-`:24`); Rust `browser/src/app/pane.rs:547`-`:571` puts the paths into the page's
+     file input (`upload_marked`).
   5. `app:set-external-link-preference` with `{ kind: "app", path }`: the app later runs that path to open links
      (TS `external-link-opener.ts:137`-`:148`: `open -a <path>` on macOS, the command words of the path on Windows and
      Linux; Rust `tauri-shell/src/links.rs:66`, `:165`). The input check is only length and no newlines
      (`ipc-external-links.ts:27`). This runs a program, not only reads a file.
+  6. (Tauri only, low, test and dev runs) the `spike_report` command (`tauri-shell/src/main.rs:217`, registered at
+     `:488` in every build) writes `<SPIKE_REPORT_DIR>/<kind>.json` with `kind` from the page and no name check, so
+     `../` or an absolute `kind` writes a file anywhere while `SPIKE_REPORT_DIR` is set. Ask (CORE3): `check_name` as
+     `test_render.rs` does, or remove the spike command.
   Checked, fine: shared files stay in the shared folder (`workspace-paths.ts:96`-`:125`; a link written inside it may
   point out, `:110`); exports, downloads, Velm save and instance transfer write only to a path from a save dialog the
-  main side opened; storage uses file ids.
+  main side opened; storage uses file ids. Explorer has no copy-in from outside: every path resolves inside the roots
+  (`workspace/src/paths.rs:104`-`:165`), rename takes a name only. Avatars and channel images take bytes, not paths.
+  There is no browser file-chooser channel. `projects:add-folder` has the same protected check (TS
+  `project-service.ts:544`, `application-services.ts:2904`; Rust `workflows/src/project_service.rs:506`).
+  Not swept: I searched the contract types for path-like field names (`path`, `paths`, `filePath`, `folder`,
+  `sourcePath`) and the Tauri commands; a path in a field with another name would be missed.
   Proposal (a design decision for the user; nobody changes behavior yet): (A) opaque tokens: the main side gives an id
   for each path from its own open dialog or a native drop, and these channels take ids, not paths. Tauri already keeps
   the last native drop of each window (`tauri-shell/src/drops.rs:19`-`:34`, `:42`), so drops can be checked against it.
@@ -502,6 +515,8 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   or allow outside paths only when they are in the agent's file history (the option exists:
   `agent-service.ts:5443`). (A) changes the renderer API in both apps, so the Electron side should change too, or
   parity tests will differ.
+  (A) narrows file reads and uploads but does not close the boundary alone: the renderer can still save or test an MCP
+  server with a stdio command (`servers:mcp:save`, `servers:mcp:test`) and can instruct an agent with full access.
 
 State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3 stamp; windows:: tests not run), RP-005, RP-006, RP-009, RP-013 (138 rows), RP-014, RP-015, RP-016, RP-017. Watch W-2, W-6 (b), W-10, W-11, W-12, W-13 open.
 
