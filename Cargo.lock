@@ -1327,6 +1327,7 @@ dependencies = [
  "base64 0.22.1",
  "codebot-bridge",
  "codebot-contracts",
+ "codebot-os",
  "dunce",
  "nix 0.30.1",
  "notify",
