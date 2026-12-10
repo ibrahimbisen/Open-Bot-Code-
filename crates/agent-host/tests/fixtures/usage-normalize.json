@@ -1,0 +1,366 @@
+[
+  {
+    "name": "empty",
+    "input": {},
+    "model": null,
+    "output": {
+      "limits": []
+    }
+  },
+  {
+    "name": "null",
+    "input": null,
+    "model": null,
+    "output": {
+      "limits": []
+    }
+  },
+  {
+    "name": "codex single",
+    "input": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 42.5,
+          "windowDurationMins": 300,
+          "resetsAt": 2000000000
+        },
+        "secondary": {
+          "usedPercent": 10,
+          "windowDurationMins": 10080,
+          "resetsAt": null
+        }
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 42.5,
+            "windowDurationMins": 300,
+            "resetsAt": 2000000000
+          },
+          "secondary": {
+            "usedPercent": 10,
+            "windowDurationMins": 10080,
+            "resetsAt": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "clamped and bad windows",
+    "input": {
+      "rateLimits": {
+        "primary": {
+          "usedPercent": 120,
+          "windowDurationMins": 300,
+          "resetsAt": 1
+        },
+        "secondary": {
+          "usedPercent": -5,
+          "windowDurationMins": "x",
+          "resetsAt": 2
+        }
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 100,
+            "windowDurationMins": 300,
+            "resetsAt": 1
+          },
+          "secondary": {
+            "usedPercent": 0,
+            "windowDurationMins": null,
+            "resetsAt": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "credits",
+    "input": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 1,
+          "windowDurationMins": 1,
+          "resetsAt": 1
+        },
+        "credits": {
+          "available": true
+        }
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 1,
+            "resetsAt": 1
+          },
+          "secondary": null,
+          "creditsAvailable": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "credits null",
+    "input": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 1,
+          "windowDurationMins": 1,
+          "resetsAt": 1
+        },
+        "credits": null
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 1,
+            "resetsAt": 1
+          },
+          "secondary": null,
+          "creditsAvailable": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "by id without model",
+    "input": {
+      "rateLimitsByLimitId": {
+        "codex": {
+          "limitId": "codex",
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          }
+        },
+        "other": {
+          "limitId": "other",
+          "limitName": "GPT-X",
+          "primary": {
+            "usedPercent": 6,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          }
+        },
+        "gone": null
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          },
+          "secondary": null
+        },
+        {
+          "id": "other",
+          "primary": {
+            "usedPercent": 6,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          },
+          "secondary": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "by id with model",
+    "input": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 5,
+          "windowDurationMins": 300,
+          "resetsAt": 9
+        }
+      },
+      "rateLimitsByLimitId": {
+        "codex": {
+          "limitId": "codex",
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          }
+        },
+        "other": {
+          "limitId": "other",
+          "limitName": "GPT-X",
+          "primary": {
+            "usedPercent": 6,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          }
+        }
+      }
+    },
+    "model": " gpt-x ",
+    "output": {
+      "limits": [
+        {
+          "id": "other",
+          "primary": {
+            "usedPercent": 6,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          },
+          "secondary": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "by id model no match no fallback",
+    "input": {
+      "rateLimitsByLimitId": {
+        "codex": {
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          }
+        },
+        "a": {
+          "limitId": "a",
+          "primary": {
+            "usedPercent": 1,
+            "windowDurationMins": 2,
+            "resetsAt": 3
+          }
+        }
+      }
+    },
+    "model": "nothing",
+    "output": {
+      "limits": [
+        {
+          "id": "codex",
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          },
+          "secondary": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "groups shared tertiary",
+    "input": {
+      "rateLimits": {
+        "limitId": "grok",
+        "primary": {
+          "usedPercent": 5,
+          "windowDurationMins": 300,
+          "resetsAt": 9
+        }
+      },
+      "groups": [
+        {
+          "name": "Pro",
+          "models": ["m1", "m2"],
+          "primary": {
+            "usedPercent": 7,
+            "windowDurationMins": 60,
+            "resetsAt": 10
+          },
+          "secondary": null
+        },
+        {
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "models": [
+            "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+          ],
+          "primary": null,
+          "secondary": {
+            "usedPercent": 1,
+            "windowDurationMins": 2,
+            "resetsAt": 3
+          }
+        }
+      ],
+      "sharedQuotaWith": "team",
+      "tertiary": {
+        "usedPercent": 3,
+        "windowDurationMins": 4,
+        "resetsAt": 5
+      }
+    },
+    "model": null,
+    "output": {
+      "limits": [
+        {
+          "id": "grok",
+          "primary": {
+            "usedPercent": 5,
+            "windowDurationMins": 300,
+            "resetsAt": 9
+          },
+          "secondary": null,
+          "groups": [
+            {
+              "name": "Pro",
+              "models": ["m1", "m2"],
+              "primary": {
+                "usedPercent": 7,
+                "windowDurationMins": 60,
+                "resetsAt": 10
+              },
+              "secondary": null
+            },
+            {
+              "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "models": [
+                "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+              ],
+              "primary": null,
+              "secondary": {
+                "usedPercent": 1,
+                "windowDurationMins": 2,
+                "resetsAt": 3
+              }
+            }
+          ],
+          "sharedQuotaWith": "team",
+          "tertiary": {
+            "usedPercent": 3,
+            "windowDurationMins": 4,
+            "resetsAt": 5
+          }
+        }
+      ]
+    }
+  }
+]

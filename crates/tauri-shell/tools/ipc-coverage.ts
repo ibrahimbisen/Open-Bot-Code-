@@ -573,6 +573,7 @@ const wsRequestEvents = new Set<string>();
 if (shellSources.some((source) => source.path === WS_GROUPS)) {
   const list = read(WS_GROUPS).match(/const CHANNELS:[^=]*=\s*&\[([^\]]*)\]/)?.[1] ?? "";
   for (const item of list
+    .replace(/\/\/.*$/gm, "")
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean)) {

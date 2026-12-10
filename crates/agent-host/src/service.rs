@@ -134,18 +134,24 @@ impl AgentService for AgentHost {
     }
 
     /// `getUsage(agentId?)` (`agent:get-usage`): an unknown agent fails with `error.team.agentNotFound`, as TS's
-    /// `find usage agent` step does. The provider reads (`ProviderRuntime.usage`: the clients' rate-limit reads, the
-    /// account pools) have no Rust part yet (`read_pool_usage` is a stub), so the limits are the ones of a runtime
-    /// that has no reading: `{ limits: [] }`, which TS answers when no provider is available or the agent's provider
-    /// has no client.
+    /// `find usage agent` step does. The read is `ProviderRuntime.usage` ([`crate::providers::runtime`]): the limits
+    /// of every provider, or of the agent's provider, model and account.
     async fn get_usage(&self, agent_id: Option<&str>) -> Result<Value, ServiceError> {
+        let mut scope = None;
         if let Some(agent_id) = agent_id.filter(|id| !id.is_empty()) {
             let store = self.store().map_err(AgentError::from)?;
-            if store.get(agent_id).is_none() {
-                return Err(AgentError::text("error.team.agentNotFound").into());
-            }
+            let Some(agent) = store.get(agent_id) else { return Err(AgentError::text("error.team.agentNotFound").into()) };
+            let text = |key: &str| agent.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(str::to_string);
+            scope = Some(crate::providers::runtime::UsageScope {
+                provider: text("provider").unwrap_or_default(),
+                model: text("model").unwrap_or_default(),
+                account_id: text("providerAccountId"),
+            });
         }
-        Ok(serde_json::json!({ "limits": [] }))
+        Ok(on_agent_thread(self, move |host| async move {
+            host.providers().usage(scope, None).await.map_err(AgentError::from)
+        })
+        .await?)
     }
 
     /// `createProjectAgent(input)` ([`crate::lifecycle::create::create_project_agent`], BOOT): an object input.

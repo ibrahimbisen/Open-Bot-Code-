@@ -111,3 +111,13 @@ GAPS2, round 2 (manager: take over the old owners' rows):
 - Still open (each is an AgentService port, no Rust handler yet): `agent:channels:list|command|delete|compact-context|
   compact-availability`, `agent:generate-profile`, `agent:ask-side-question` (both call a model), `agent:save-skill-suggestion`,
   `agent:create`, `agent:steer-queued-message`.
+
+USAGE-ACCESS:
+- `agent:get-usage` and `read_pool_usage` now read real limits (`agent-host/src/providers/runtime/usage.rs`: `usage(scope, only)`,
+  `#refreshUsage`, kept readings, `UsageReadGate`, `normalizeAccountUsage` checked against `fixtures/usage-normalize.json`).
+  Not ported, each answers "no reading": `ProviderAccounts` limits (`#accountLimits`, `usageFor`), the released-CLI read
+  (`#readReleasedUsage`), the Codex route read and reset credits, and Cursor's own read (no Rust `cursor-usage`). The
+  unscoped limits come back in picker order (TS: the order the reads finish).
+- MCP access: `agent_wiring::connect` now sets `set_agent_access` from the shared access store's `allows_agent`; test
+  `an_agent_gets_exactly_the_mcp_servers_granted_to_it`.
+- `ipc-coverage.ts` ignores `//` comments in the ws_groups `CHANNELS` list (a comment with a bracket crashed it).

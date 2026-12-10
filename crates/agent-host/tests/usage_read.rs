@@ -1,0 +1,277 @@
+//! `ProviderRuntime.usage` (`providers/runtime/usage.rs`): `normalizeAccountUsage` against
+//! `tests/fixtures/usage-normalize.json` (recorded from the TS by `tools/record-usage-normalize.ts`), then the unscoped
+//! and scoped reads on fake CLIs and fake direct reads (no network, no real provider), the read pacing and the
+//! `agent:get-usage` answer of the service.
+use async_trait::async_trait;
+use codebot_agent_host::providers::cli::{CliError, CliInfo, CliSource, InstalledFirstChoice};
+use codebot_agent_host::providers::client::{ClientFailure, RuntimeClient, RuntimeEvent};
+use codebot_agent_host::providers::runtime::{
+    CliLookup, OwnUsageReads, OwnUsageRequest, UsageScope, normalize_account_usage,
+};
+use codebot_agent_host::providers::{BoxFuture, ClientFactory, ProviderContext};
+use codebot_agent_host::{AgentHost, AgentHostConfig};
+use codebot_app_services::AppServices;
+use codebot_db::endpoints::MainDb;
+use codebot_runtime::agent_client::Capabilities;
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[test]
+fn normalize_account_usage_matches_the_recorded_typescript() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/usage-normalize.json");
+    let cases: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("fixture")).expect("json");
+    for case in cases.as_array().expect("cases") {
+        let model = case["model"].as_str();
+        assert_eq!(normalize_account_usage(&case["input"], model), case["output"], "{}", case["name"]);
+    }
+}
+
+struct FakeLookup;
+
+impl CliLookup for FakeLookup {
+    fn choose(
+        &self,
+        cli_provider: &str,
+        _bundled: Option<String>,
+        _prefer_installed: bool,
+        _installed_chosen: bool,
+    ) -> BoxFuture<Result<InstalledFirstChoice, CliError>> {
+        let cli = CliInfo {
+            executable: format!("/fake/bin/{cli_provider}"),
+            version: "9.9.9".into(),
+            source: CliSource::System,
+            launch_path: None,
+            incomplete: false,
+        };
+        Box::pin(async move { Ok(InstalledFirstChoice { cli, passed_over: None }) })
+    }
+}
+
+/// A fake CLI whose `account/rateLimits/read` answers what the test sets, and counts the reads.
+struct FakeClient {
+    provider: String,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<RuntimeEvent>>>,
+    running: AtomicBool,
+    reads: Arc<AtomicUsize>,
+    answer: Arc<Mutex<Result<Value, ClientFailure>>>,
+}
+
+#[async_trait]
+impl RuntimeClient for FakeClient {
+    fn provider(&self) -> &str {
+        &self.provider
+    }
+    fn capabilities(&self) -> Capabilities {
+        Capabilities { provider: self.provider.clone(), ..Capabilities::default() }
+    }
+    fn running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+    fn start(&self) -> Result<(), String> {
+        self.running.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+    async fn request(&self, method: &str, _params: Value, _timeout: Option<Duration>) -> Result<Value, ClientFailure> {
+        match method {
+            "account/read" => Ok(json!({ "account": { "type": "chatgpt", "email": "tester@example.test" } })),
+            "model/list" => Err(ClientFailure::Other("The fake CLI lists no models.".into())),
+            "account/rateLimits/read" => {
+                self.reads.fetch_add(1, Ordering::SeqCst);
+                lock(&self.answer).clone()
+            }
+            _ => Ok(json!({})),
+        }
+    }
+    fn notify(&self, _method: &str, _params: Option<Value>) {}
+    fn respond(&self, _id: &Value, _result: Value) {}
+    fn respond_error(&self, _id: &Value, _code: i64, _message: &str, _data: Option<Value>) {}
+    async fn stop(&self) {
+        self.running.store(false, Ordering::SeqCst);
+    }
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
+        lock(&self.receiver).take()
+    }
+}
+
+#[derive(Clone)]
+struct Fakes {
+    reads: Arc<AtomicUsize>,
+    answer: Arc<Mutex<Result<Value, ClientFailure>>>,
+}
+
+impl ClientFactory for Fakes {
+    fn create(
+        &self,
+        provider: &str,
+        _cli: &CliInfo,
+        _request_timeout: Duration,
+        _context: &dyn ProviderContext,
+    ) -> Result<Arc<dyn RuntimeClient>, String> {
+        let (_sender, receiver) = mpsc::unbounded_channel();
+        Ok(Arc::new(FakeClient {
+            provider: provider.to_string(),
+            receiver: Mutex::new(Some(receiver)),
+            running: AtomicBool::new(false),
+            reads: Arc::clone(&self.reads),
+            answer: Arc::clone(&self.answer),
+        }))
+    }
+}
+
+/// The direct reads: OpenCode answers a fixed `account/rateLimits/read`; Kimi fails; the others have no reader.
+struct FakeOwn {
+    requests: Mutex<Vec<String>>,
+}
+
+impl OwnUsageReads for FakeOwn {
+    fn read(&self, request: OwnUsageRequest) -> Option<BoxFuture<Result<Value, String>>> {
+        lock(&self.requests).push(format!("{}:{}", request.provider, request.home));
+        match request.provider.as_str() {
+            "opencode" => Some(Box::pin(async {
+                Ok(json!({ "rateLimits": { "limitId": "opencode-go",
+                    "primary": { "usedPercent": 33, "windowDurationMins": 300, "resetsAt": 4102444800.0 } } }))
+            })),
+            "kimi" => Some(Box::pin(async { Err("Kimi usage returned HTTP 500.".to_string()) })),
+            _ => None,
+        }
+    }
+}
+
+fn rate_limits(used: u32) -> Value {
+    json!({ "rateLimits": { "limitId": "x",
+        "primary": { "usedPercent": used, "windowDurationMins": 300, "resetsAt": 4102444800.0 } } })
+}
+
+struct World {
+    host: Arc<AgentHost>,
+    fakes: Fakes,
+    own: Arc<FakeOwn>,
+    folder: std::path::PathBuf,
+}
+
+fn open() -> World {
+    let folder = tempfile::tempdir().expect("folder").keep();
+    let services = AppServices::not_ready();
+    let host = AgentHost::new(AgentHostConfig {
+        user_data: folder.join("userData"),
+        home: folder.join("home"),
+        app_version: "0.0.0".into(),
+        db: Arc::new(MainDb::new(None)),
+        services: services.clone(),
+    });
+    let fakes = Fakes { reads: Arc::default(), answer: Arc::new(Mutex::new(Ok(rate_limits(10)))) };
+    let own = Arc::new(FakeOwn { requests: Mutex::new(Vec::new()) });
+    host.providers().set_cli_lookup(Arc::new(FakeLookup));
+    host.providers().set_client_factory(Arc::new(fakes.clone()));
+    host.providers().set_own_usage_reads(own.clone());
+    services.install_agents(host.clone());
+    World { host, fakes, own, folder }
+}
+
+async fn usage(host: &Arc<AgentHost>, scope: Option<UsageScope>, only: Option<&'static str>) -> Value {
+    host.run(move |host| async move { host.providers().usage(scope, only).await.expect("usage") })
+        .await
+        .expect("the agent thread runs")
+}
+
+async fn start(host: &Arc<AgentHost>, provider: &'static str) {
+    host.run(move |host| async move { host.providers().ensure_provider(provider).await })
+        .await
+        .expect("the agent thread runs")
+        .expect("the fake provider starts");
+}
+
+fn ids(usage: &Value) -> Vec<String> {
+    usage["limits"].as_array().expect("limits").iter().map(|l| l["id"].as_str().expect("id").to_string()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_started_provider_and_the_direct_reads_give_their_limits() {
+    let world = open();
+    // Nothing started: the providers are not available, so no limit (what the stub answered).
+    assert_eq!(usage(&world.host, None, None).await, json!({ "limits": [] }));
+    start(&world.host, "claude").await;
+    start(&world.host, "opencode").await;
+    start(&world.host, "kimi").await;
+    let all = usage(&world.host, None, None).await;
+    // Picker order (claude, opencode, kimi); the failed Kimi read leaves the "read failed" marker.
+    assert_eq!(ids(&all), ["claude", "opencode", "kimi"]);
+    assert_eq!(all["limits"][2]["readFailed"], true);
+    assert_eq!(all["limits"][0]["primary"]["usedPercent"], 10);
+    assert_eq!(all["limits"][0]["id"], "claude");
+    assert_eq!(all["limits"][1]["primary"]["usedPercent"], 33);
+    assert_eq!(world.fakes.reads.load(Ordering::SeqCst), 1);
+    // The direct reads use the host's home, not the real one.
+    let requests = lock(&world.own.requests).clone();
+    let home = world.folder.join("home").display().to_string();
+    assert!(requests.iter().all(|request| request.ends_with(&format!(":{home}"))), "{requests:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reads_are_paced_by_the_gate() {
+    let world = open();
+    start(&world.host, "claude").await;
+    usage(&world.host, None, None).await;
+    *lock(&world.fakes.answer) = Ok(rate_limits(55));
+    // Inside the 4 minutes the kept reading answers: no new request.
+    let again = usage(&world.host, None, Some("claude")).await;
+    assert_eq!(again["limits"][0]["primary"]["usedPercent"], 10);
+    assert_eq!(world.fakes.reads.load(Ordering::SeqCst), 1);
+    // `read_pool_usage` is `usage(undefined, provider)` with the failure ignored.
+    world.host.run(|host| async move { host.providers().read_pool_usage("claude").await }).await.expect("run");
+    assert_eq!(world.fakes.reads.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_read_keeps_the_marker_and_a_refused_read_does_not() {
+    let world = open();
+    start(&world.host, "claude").await;
+    *lock(&world.fakes.answer) = Err(ClientFailure::Other("The usage server is down.".into()));
+    let failed = usage(&world.host, None, None).await;
+    assert_eq!(failed["limits"][0]["readFailed"], true);
+    assert_eq!(failed["limits"][0]["id"], "claude");
+
+    let refused = open();
+    start(&refused.host, "claude").await;
+    *lock(&refused.fakes.answer) =
+        Err(ClientFailure::Rpc { code: -32000, message: "Not signed in.".into(), data: None });
+    assert_eq!(usage(&refused.host, None, None).await, json!({ "limits": [] }));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_scoped_read_asks_the_agents_provider_and_covers_only_its_models() {
+    let world = open();
+    let scope = |provider: &str, model: &str| UsageScope {
+        provider: provider.into(),
+        model: model.into(),
+        account_id: None,
+    };
+    // No client: nothing to read.
+    assert_eq!(usage(&world.host, Some(scope("claude", "claude-haiku-5-5")), None).await, json!({ "limits": [] }));
+    start(&world.host, "claude").await;
+    let scoped = usage(&world.host, Some(scope("claude", "claude-haiku-5-5")), None).await;
+    assert_eq!(scoped["limits"][0]["primary"]["usedPercent"], 10);
+    // OpenCode accounts only cover the `opencode-go/` models.
+    assert_eq!(usage(&world.host, Some(scope("opencode", "other/model")), None).await, json!({ "limits": [] }));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn get_usage_answers_the_providers_limits_and_refuses_an_unknown_agent() {
+    use codebot_app_services::AppServices;
+    let world = open();
+    start(&world.host, "claude").await;
+    let services: AppServices = world.host.services().clone();
+    let agents = services.agents();
+    let answer = agents.get_usage(None).await.expect("usage");
+    assert_eq!(ids(&answer), ["claude"]);
+    let error = agents.get_usage(Some("nobody")).await.unwrap_err();
+    assert_eq!(error.message, "Agent not found.");
+}

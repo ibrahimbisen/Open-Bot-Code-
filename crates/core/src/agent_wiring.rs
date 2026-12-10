@@ -12,6 +12,7 @@ use std::sync::Arc;
 use codebot_agent_host::AgentHost;
 use codebot_agent_host::engine_routes::thread_ports::set_option_source;
 use codebot_agent_host::providers::ProviderContext;
+use codebot_agent_host::service_parts::mcp::set_agent_access;
 use codebot_connectors::github::tools::GitConfigForm;
 use serde_json::Value;
 
@@ -31,6 +32,9 @@ pub fn connect(host: &AgentHost, context: &Context) {
         Err(error) => tracing::warn!(%error, "The agent store has no agent defaults source."),
     }
     host.providers().set_context(Arc::new(AppProviderContext(context.clone())));
+    // `mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId)`.
+    let access = crate::channels::mcp_servers::mcp_access_store(context);
+    set_agent_access(host, Arc::new(move |server, agent| access.allows_agent(server, Some(agent))));
 }
 
 /// The app's side of the provider runtime (`ProviderContext`): what Electron's agent service gets from
@@ -132,6 +136,68 @@ mod tests {
         expected["allowNewChat"] = serde_json::json!(true);
         expected["automationRunsPerHour"] = serde_json::json!(12);
         assert_eq!(store.agent_defaults(), expected);
+        tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
+    }
+
+    /// `mcpAgentAccess` of the host is the access store's `allowsAgent` once connected: an agent sees exactly the saved
+    /// servers granted to it, and no other saved one (a change in the store shows at once).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_agent_gets_exactly_the_mcp_servers_granted_to_it() {
+        use crate::agent_groups::mcp_access::{Access, SetAccess};
+        use codebot_agent_host::service_parts::mcp::{enabled_mcp_servers, save_mcp_server};
+        let folder = tempfile::tempdir().unwrap();
+        let data = folder.path().to_path_buf();
+        let services =
+            Services::register_with(ServicesConfig::with_shared_folders(Vec::new()).with_user_data(data.clone()));
+        let context = Context::new(
+            App { user_data: data.clone(), ..App::default() },
+            Arc::new(MainDb::new(Some(data))),
+            services.background.app.clone().expect("the app's preference files"),
+            services.background.clone(),
+            Renderer::default(),
+        );
+        let host = crate::channels::agent::host(&context);
+        for id in ["s1", "s2", "s3"] {
+            let config = serde_json::json!({
+                "id": id, "name": id, "transport": "stdio", "enabled": true, "command": "c", "args": [], "env": [],
+                "envPassthrough": [], "workingDirectory": "", "url": "", "headers": [],
+            });
+            save_mcp_server(&host, &serde_json::json!({ "config": config })).await.expect("save");
+        }
+        let ids = |agent: &str| -> Vec<String> {
+            let mut ids: Vec<String> = enabled_mcp_servers(&host, Some(agent))
+                .expect("servers")
+                .iter()
+                .map(|server| server["id"].as_str().unwrap().to_owned())
+                .collect();
+            ids.sort();
+            ids
+        };
+        // Not connected: no access source, so an agent has only the built-in servers (none saved here).
+        assert!(ids("agent-a").is_empty());
+
+        connect(&host, &context);
+        let store = crate::channels::mcp_servers::mcp_access_store(&context);
+        let existing: Vec<String> = ["s1", "s2", "s3"].map(str::to_owned).to_vec();
+        let grant = |store: &crate::agent_groups::mcp_access::McpAccessStore, id: &str, agents: Option<Vec<&str>>| {
+            let access = Access {
+                agents: agents.map(|agents| agents.into_iter().map(str::to_owned).collect()),
+                ..Access::default_access()
+            };
+            let change = SetAccess { revision: store.revision(), mcp_server_id: id.to_owned(), access };
+            store.set(&change, &existing).expect("set access");
+        };
+        grant(&store, "s1", Some(vec!["agent-a"]));
+        grant(&store, "s2", Some(vec!["agent-a", "agent-b"]));
+        grant(&store, "s3", Some(vec![]));
+        assert_eq!(ids("agent-a"), ["s1", "s2"]);
+        assert_eq!(ids("agent-b"), ["s2"]);
+        assert!(ids("agent-c").is_empty());
+        // Every agent gets every server when no agent is asked for.
+        assert_eq!(enabled_mcp_servers(&host, None).expect("all").len(), 3);
+        // A server open to everyone (`agents: null`) is for every agent.
+        grant(&store, "s3", None);
+        assert_eq!(ids("agent-c"), ["s3"]);
         tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
     }
 }

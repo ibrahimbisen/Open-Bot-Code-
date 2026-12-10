@@ -287,14 +287,14 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 970 |
+| TAURI | 990 |
 | TAURI-FLAG | 0 |
-| PORT | 31 |
-| SHELL-FEAT | 2 |
+| PORT | 13 |
+| SHELL-FEAT | 0 |
 
-Coverage: 970 of 1001 channels in scope (96.9%) are TAURI. With TAURI-FLAG: 970 (96.9%).
+Coverage: 990 of 1003 channels in scope (98.7%) are TAURI. With TAURI-FLAG: 990 (98.7%).
 
-Local server only: 82 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 88 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
@@ -309,7 +309,7 @@ Local server only: 82 of the TAURI rows are scoped requests of the core that no 
 | `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 |  | inline dock in the page; no overlay view (the Rust browser is a pane) |
 | `agentDock` | ISLAND-DOCK | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 13 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
 | `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 2 | 0 | 0 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
-| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 1 | 0 | 6 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
+| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 7 | 0 | 0 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
 | `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | all | 1 | 0 | 0 | 0 |  | Apple Events permission request |
 | `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 2 | 0 | 0 | 0 | 2 | `background-processes.ts` |
 | `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 5 | 0 | 0 | 0 |  | `leftover-limits/leftover-service.ts` |
@@ -338,8 +338,8 @@ Local server only: 82 of the TAURI rows are scoped requests of the core that no 
 | `auth` | AUTH | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | all | 31 | 0 | 0 | 0 |  | account sign-in, central auth, mobile connect |
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
-| `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 4 | 0 | 0 | 2 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 81 | 0 | 11 | 0 | 80 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 6 | 0 | 0 | 0 |  | SHELL-FEAT: notifications |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 87 | 0 | 5 | 0 | 86 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
 | `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
@@ -359,7 +359,7 @@ Local server only: 82 of the TAURI rows are scoped requests of the core that no 
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 36 | 0 | 0 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
 | `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 |  |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | all 19 channels are TAURI; the access store is Rust (REV-BD) |
-| `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
+| `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 12 | 0 | 0 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
@@ -543,12 +543,12 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | shell event | TAURI |
 | `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | shell `ws_groups/` | TAURI |
 | `computer-use:get-state` | request | `computerUse.getState` |  | `main/ipc/computer-use-handlers.ts` | core `channels/computer_use.rs` | TAURI |
-| `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:start-permission-app-drag` | request | `computerUse.startPermissionAppDrag` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
-| `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | - (target: remote + os) | PORT |
+| `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:get-permission-app` | request | `computerUse.getPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:start-permission-app-drag` | request | `computerUse.startPermissionAppDrag` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:reveal-permission-app` | request | `computerUse.revealPermissionApp` |  | `main/ipc/computer-use-handlers.ts` | shell `ws_groups/` | TAURI |
+| `computer-use:highlight-placement` | event | `computerUse.highlightPlacement` |  | `main/main-window.ts` | core event | TAURI |
 | `mac-automation:request` | request | `macAutomation.request` |  | `main/ipc/mac-automation-handlers.ts` | core `channels/mac_automation.rs` | TAURI |
 | `background-processes:list` | request | `backgroundProcesses.list` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
 | `background-processes:stop` | request | `backgroundProcesses.stop` | yes | `main/ipc/background-process-handlers.ts` | core `channels/background_processes.rs` (local server only) | TAURI |
@@ -917,12 +917,12 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `notifications:set-preference` | request | `notifications.setPreference` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
 | `notifications:test` | request | `notifications.test` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
 | `notifications:open-settings` | request | `notifications.openSettings` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
-| `notifications:opened-event` | event | `notifications.opened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
-| `notifications:workflow-opened-event` | event | `notifications.workflowOpened` |  | `main/renderer-forwarders.ts` | - (target: shell `routes.rs` + os) | SHELL-FEAT (notifications) |
+| `notifications:opened-event` | event | `notifications.opened` |  | `main/renderer-forwarders.ts` | shell event | TAURI (notifications) |
+| `notifications:workflow-opened-event` | event | `notifications.workflowOpened` |  | `main/renderer-forwarders.ts` | shell event | TAURI (notifications) |
 | `agent:get-status` | request | `agent.getStatus` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-runtime-snapshot` | request | `agent.getRuntimeSnapshot` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-analytics` | request | `agent.getAnalytics` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `host:get-analytics` | request | `agent.getHostAnalytics` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `host:get-analytics` | request | `agent.getHostAnalytics` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-usage` | request | `agent.getUsage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list-models` | request | `agent.listModels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:list` | request | `agent.listAgents` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -933,13 +933,13 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:channels:list` | request | `agent.listChannels` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:channels:read` | request | `agent.readChannel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:command` | request | `agent.channelCommand` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:delete` | request | `agent.deleteChannel` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:delete` | request | `agent.deleteChannel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:delete-message` | request | `agent.deleteChannelMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:set-image` | request | `agent.setChannelImage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:clear-context` | request | `agent.clearChannelContext` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:delete-history` | request | `agent.deleteChannelHistory` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:channels:compact-context` | request | `agent.compactChannelContext` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:channels:compact-availability` | request | `agent.channelCompactAvailability` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:compact-context` | request | `agent.compactChannelContext` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:channels:compact-availability` | request | `agent.channelCompactAvailability` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:get-sidebar-layout` | request | `agent.getSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:mutate-sidebar-layout` | request | `agent.mutateSidebarLayout` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:sidebar-pins:get` | request | `agent.getSidebarPins` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -952,8 +952,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:generate-profile` | request | `agent.generateProfile` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:save-profile` | request | `agent.saveProfile` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:ask-side-question` | request | `agent.askSideQuestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:save-skill-suggestion` | request | `agent.saveSkillSuggestion` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:create` | request | `agent.createAgent` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:save-skill-suggestion` | request | `agent.saveSkillSuggestion` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
+| `agent:create` | request | `agent.createAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:duplicate` | request | `agent.duplicateAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:update` | request | `agent.updateAgent` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:set-avatar` | request | `agent.setAvatar` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -1280,16 +1280,16 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `servers:mcp:remove-sign-in-app` | request | `mcpServers.removeMcpSignInApp` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `servers:mcp:get-access` | request | `mcpServers.getMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
 | `servers:mcp:set-access` | request | `mcpServers.setMcpAccess` | yes | `main/ipc/mcp-server-handlers.ts` | core `channels/mcp_servers.rs` | TAURI |
-| `storage:get-usage` | request | `storage.getUsage` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-usage` | request | `storage.getUsage` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:get-disk` | request | `storage.getDisk` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:get-machine-metrics` | request | `storage.getMachineMetrics` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
 | `storage:get-machine-load` | request | `storage.getMachineLoad` | yes | `main/ipc/storage-handlers.ts` | shell `routes.rs` | TAURI |
-| `storage:delete-file` | request | `storage.deleteFile` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:clear` | request | `storage.clear` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:open-file` | request | `storage.openFile` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:delete-file` | request | `storage.deleteFile` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
+| `storage:clear` | request | `storage.clear` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
+| `storage:open-file` | request | `storage.openFile` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:open-location` | request | `storage.openLocation` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
-| `storage:get-library-folders` | request | `storage.getLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:change-library-folders` | request | `storage.changeLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-library-folders` | request | `storage.getLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
+| `storage:change-library-folders` | request | `storage.changeLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:get-removable-runtimes` | request | `storage.getRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:remove-removable-runtimes` | request | `storage.removeRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `agent-import:choose` | request | `agentImport.choose` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |

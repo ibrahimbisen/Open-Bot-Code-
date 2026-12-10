@@ -1,0 +1,679 @@
+//! The usage reads of the provider runtime: `ProviderRuntime.usage(scope, only)`, `#refreshUsage` and the kept
+//! readings (`#lastUsage`, `#usageUnreported`, `#usageReadFailed`, `#usageForgets`, the `UsageReadGate`s), with
+//! `normalizeAccountUsage` (`src/backend/agent/account-usage.ts`) and `UsageReadGate`
+//! (`src/backend/agent/usage-read-gate.ts`).
+//!
+//! Not here (each answers as a runtime without the part): the person accounts (`#accountLimits`, `usageFor`: the host
+//! has no `ProviderAccounts`), the temporary client that reads a released CLI's usage (`#readReleasedUsage`), the Codex
+//! route read (`readCodexRoutesToOpenai`: the usage is read as for a ChatGPT route), the reset credits
+//! (`rateLimitResetCredits`), and the Cursor read (`readCursorUsage`: no Rust port, so Cursor has no own reading).
+//! The limits of the unscoped read come back in picker order (TS: the order the reads finish).
+use super::{ProviderError, ProviderRuntime, lock};
+use crate::providers::client::ClientFailure;
+use crate::providers::{BoxFuture, drivers};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const ACCOUNT_USAGE_READ_TIMEOUT: Duration = Duration::from_millis(30_000);
+const USAGE_READ_INTERVAL_MS: f64 = 4.0 * 60_000.0;
+const USAGE_RETRY_MS: f64 = 5.0 * 60_000.0;
+const USAGE_RETRY_MAX_MS: f64 = 60.0 * 60_000.0;
+const MAX_USAGE_GROUPS: usize = 16;
+const IDENTIFIER_LIMIT: usize = 128;
+const CODEX_MODEL_PROVIDER_ACCOUNT_TYPE: &str = "codex-model-provider";
+
+fn now_ms() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_millis() as f64)
+}
+
+// ---------------------------------------------------------------- normalizeAccountUsage
+
+/// `finiteNumberOrNull(value)`: the JSON number as it is, else `null`.
+fn number_or_null(value: Option<&Value>) -> Value {
+    match value {
+        Some(number @ Value::Number(_)) => number.clone(),
+        _ => Value::Null,
+    }
+}
+
+/// `normalizeUsageWindow(window)`.
+fn normalize_window(window: Option<&Value>) -> Value {
+    let Some(window) = window.and_then(Value::as_object) else { return Value::Null };
+    let Some(used) = window.get("usedPercent").and_then(Value::as_f64) else { return Value::Null };
+    let used_percent = if (0.0..=100.0).contains(&used) {
+        window["usedPercent"].clone()
+    } else if used < 0.0 {
+        json!(0)
+    } else {
+        json!(100)
+    };
+    json!({
+        "usedPercent": used_percent,
+        "windowDurationMins": number_or_null(window.get("windowDurationMins")),
+        "resetsAt": number_or_null(window.get("resetsAt")),
+    })
+}
+
+fn head(text: &str) -> String {
+    codebot_runtime::js_text::utf16_head(text, IDENTIFIER_LIMIT).to_string()
+}
+
+/// `normalizeUsageGroup(group)`.
+fn normalize_group(group: &Value) -> Value {
+    let models: Vec<Value> = group
+        .get("models")
+        .and_then(Value::as_array)
+        .map(|models| models.iter().take(MAX_USAGE_GROUPS).map(|m| json!(head(m.as_str().unwrap_or_default()))).collect())
+        .unwrap_or_default();
+    json!({
+        "name": head(group.get("name").and_then(Value::as_str).unwrap_or_default()),
+        "models": models,
+        "primary": normalize_window(group.get("primary")),
+        "secondary": normalize_window(group.get("secondary")),
+    })
+}
+
+/// `normalizeAccountLimit(id, limit)`.
+fn normalize_limit(id: &str, limit: &Value) -> Map<String, Value> {
+    let mut out = Map::new();
+    out.insert("id".into(), limit.get("limitId").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| json!(id)));
+    out.insert("primary".into(), normalize_window(limit.get("primary")));
+    out.insert("secondary".into(), normalize_window(limit.get("secondary")));
+    if let Some(credits) = limit.get("credits") {
+        let available = credits.get("available").filter(|v| !v.is_null()).cloned().unwrap_or(json!(false));
+        out.insert("creditsAvailable".into(), available);
+    }
+    out
+}
+
+fn truthy_object(value: &Value) -> bool {
+    value.is_object()
+}
+
+/// `selectModelRateLimits(entries, model, fallback)`.
+fn select_model_limits(entries: &[(String, Value)], model: &str, fallback: Option<(String, Value)>) -> Vec<(String, Value)> {
+    let wanted = codebot_runtime::js_text::js_trim(model).to_lowercase();
+    let matches = |candidate: Option<&Value>| {
+        candidate.and_then(Value::as_str).is_some_and(|text| codebot_runtime::js_text::js_trim(text).to_lowercase() == wanted)
+    };
+    let specific: Vec<(String, Value)> = entries
+        .iter()
+        .filter(|(_, limit)| matches(limit.get("limitName")) || matches(limit.get("normalModelSlug")))
+        .cloned()
+        .collect();
+    if !specific.is_empty() {
+        return specific;
+    }
+    if let Some(fallback) = fallback {
+        return vec![fallback];
+    }
+    entries
+        .iter()
+        .filter(|(id, limit)| id == "codex" || limit.get("limitId").and_then(Value::as_str) == Some("codex"))
+        .cloned()
+        .collect()
+}
+
+/// `normalizeAccountUsage(rateLimits, model?)`.
+pub fn normalize_account_usage(rate_limits: &Value, model: Option<&str>) -> Value {
+    let entries: Vec<(String, Value)> = rate_limits
+        .get("rateLimitsByLimitId")
+        .and_then(Value::as_object)
+        .map(|map| map.iter().filter(|(_, limit)| truthy_object(limit)).map(|(k, v)| (k.clone(), v.clone())).collect())
+        .unwrap_or_default();
+    let fallback = rate_limits.get("rateLimits").filter(|limits| truthy_object(limits)).map(|limits| {
+        (limits.get("limitId").and_then(Value::as_str).unwrap_or("codex").to_string(), limits.clone())
+    });
+    let selected = match model.filter(|model| !model.is_empty()) {
+        Some(model) => select_model_limits(&entries, model, fallback),
+        None => match fallback {
+            Some(fallback) => vec![fallback],
+            None => entries,
+        },
+    };
+    let mut limits: Vec<Map<String, Value>> = selected.iter().map(|(id, limit)| normalize_limit(id, limit)).collect();
+    if limits.len() == 1 {
+        let groups: Vec<Value> = rate_limits
+            .get("groups")
+            .and_then(Value::as_array)
+            .map(|groups| groups.iter().take(MAX_USAGE_GROUPS).map(normalize_group).collect())
+            .unwrap_or_default();
+        if !groups.is_empty() {
+            limits[0].insert("groups".into(), Value::Array(groups));
+        }
+        if let Some(shared) = rate_limits.get("sharedQuotaWith").filter(|v| js_truthy(v)) {
+            limits[0].insert("sharedQuotaWith".into(), shared.clone());
+        }
+        let tertiary = normalize_window(rate_limits.get("tertiary"));
+        if !tertiary.is_null() {
+            limits[0].insert("tertiary".into(), tertiary);
+        }
+    }
+    json!({ "limits": limits.into_iter().map(Value::Object).collect::<Vec<_>>() })
+}
+
+fn js_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::String(text) => !text.is_empty(),
+        Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
+        _ => true,
+    }
+}
+
+/// The windows of a limit and of its groups with a `resetsAt`.
+fn reset_times(limit: &Value) -> Vec<f64> {
+    let groups = limit.get("groups").and_then(Value::as_array).cloned().unwrap_or_default();
+    std::iter::once(limit.clone())
+        .chain(groups)
+        .flat_map(|group| {
+            ["primary", "secondary", "tertiary"]
+                .into_iter()
+                .filter_map(|key| group.get(key).and_then(|w| w.get("resetsAt")).and_then(Value::as_f64))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// `usageWindowHasReset(limit)`.
+pub fn usage_window_has_reset(limit: &Value) -> bool {
+    let now = now_ms() / 1_000.0;
+    reset_times(limit).into_iter().any(|resets_at| resets_at <= now)
+}
+
+/// `usageWindowResetSince(limit, sinceMs)`.
+pub fn usage_window_reset_since(limit: &Value, since_ms: f64) -> bool {
+    let now = now_ms() / 1_000.0;
+    let since = since_ms / 1_000.0;
+    reset_times(limit).into_iter().any(|resets_at| resets_at > since && resets_at <= now)
+}
+
+// ---------------------------------------------------------------- UsageReadGate
+
+#[derive(Default)]
+struct GateState {
+    next_read_at: f64,
+    read_at: f64,
+    failures: u32,
+    generation: u64,
+}
+
+/// `UsageReadGate`: paces the reads of one provider (one every 4 minutes, a back-off after failures).
+#[derive(Default)]
+pub struct UsageReadGate {
+    lock: tokio::sync::Mutex<()>,
+    state: Mutex<GateState>,
+}
+
+impl UsageReadGate {
+    /// `run({ read, kept, stale })`.
+    pub async fn run<F>(
+        &self,
+        read: F,
+        kept: impl FnOnce() -> Option<Value>,
+        stale: impl FnOnce(f64) -> bool,
+    ) -> Result<Option<Value>, ProviderError>
+    where
+        F: std::future::Future<Output = Result<Option<Value>, ProviderError>>,
+    {
+        let _permit = self.lock.lock().await;
+        let (generation, started_at) = {
+            let state = lock(&self.state);
+            let due = now_ms() >= state.next_read_at || (state.failures == 0 && stale(state.read_at));
+            if !due {
+                drop(state);
+                return Ok(kept());
+            }
+            (state.generation, now_ms())
+        };
+        match read.await {
+            Ok(value) => {
+                if lock(&self.state).generation == generation {
+                    self.succeeded_at(started_at);
+                }
+                Ok(value)
+            }
+            Err(error) => {
+                self.failed(generation);
+                Err(error)
+            }
+        }
+    }
+
+    /// `unlessWaiting({ read, waiting })`.
+    pub async fn unless_waiting<F>(&self, read: F, waiting: impl FnOnce() -> Value) -> Result<Value, ProviderError>
+    where
+        F: std::future::Future<Output = Result<Value, ProviderError>>,
+    {
+        let generation = {
+            let state = lock(&self.state);
+            if state.failures > 0 && now_ms() < state.next_read_at {
+                drop(state);
+                return Ok(waiting());
+            }
+            state.generation
+        };
+        match read.await {
+            Ok(value) => {
+                let mut state = lock(&self.state);
+                if state.generation == generation {
+                    state.failures = 0;
+                }
+                Ok(value)
+            }
+            Err(error) => {
+                self.failed(generation);
+                Err(error)
+            }
+        }
+    }
+
+    fn failed(&self, generation: u64) {
+        let mut state = lock(&self.state);
+        if state.generation != generation {
+            return;
+        }
+        state.failures += 1;
+        let wait = (USAGE_RETRY_MS * 2f64.powi(state.failures as i32 - 1)).min(USAGE_RETRY_MAX_MS);
+        state.next_read_at = now_ms() + wait;
+    }
+
+    fn succeeded_at(&self, started_at: f64) {
+        let mut state = lock(&self.state);
+        state.failures = 0;
+        state.read_at = started_at;
+        state.next_read_at = now_ms() + USAGE_READ_INTERVAL_MS;
+    }
+
+    /// `succeeded()`.
+    pub fn succeeded(&self) {
+        self.succeeded_at(now_ms());
+    }
+
+    /// `reset()`.
+    pub fn reset(&self) {
+        let mut state = lock(&self.state);
+        state.generation += 1;
+        state.failures = 0;
+        state.read_at = 0.0;
+        state.next_read_at = 0.0;
+    }
+}
+
+// ---------------------------------------------------------------- own reads
+
+/// The direct usage reads of the providers that have no client for it (OpenCode Go, Kimi: `readOpenCodeGoUsage`,
+/// `readKimiUsage`). `None` means no reader for the provider. The app reads the network; tests give fakes.
+pub trait OwnUsageReads: Send + Sync {
+    /// The raw `account/rateLimits/read` answer.
+    fn read(&self, request: OwnUsageRequest) -> Option<BoxFuture<Result<Value, String>>>;
+}
+
+/// What an own read needs.
+pub struct OwnUsageRequest {
+    pub provider: String,
+    pub api_key: Option<String>,
+    /// `isPythonKimiCli(cli)`.
+    pub kimi_python: bool,
+    pub env: HashMap<String, String>,
+    pub home: String,
+}
+
+/// The reads over the network.
+pub struct NetworkUsageReads;
+
+impl OwnUsageReads for NetworkUsageReads {
+    fn read(&self, request: OwnUsageRequest) -> Option<BoxFuture<Result<Value, String>>> {
+        let blocking: Box<dyn FnOnce() -> Result<Value, String> + Send> = match request.provider.as_str() {
+            "opencode" => Box::new(move || {
+                codebot_providers::opencode_usage::read_opencode_go_usage(
+                    request.api_key.as_deref(),
+                    &request.env,
+                    &request.home,
+                    &codebot_providers::opencode_usage::FetchGoUsage,
+                )
+            }),
+            "kimi" => Box::new(move || {
+                codebot_providers::kimi::read_kimi_usage(
+                    request.kimi_python,
+                    &request.env,
+                    &request.home,
+                    &codebot_providers::kimi::FetchHttp,
+                )
+            }),
+            _ => return None,
+        };
+        Some(Box::pin(async move {
+            tokio::task::spawn_blocking(blocking).await.map_err(|error| error.to_string())?
+        }))
+    }
+}
+
+// ---------------------------------------------------------------- the runtime's usage state
+
+/// `#lastUsage`, `#usageUnreported`, `#usageReadFailed`, `#usageForgets`, `#usageGates`.
+#[derive(Default)]
+pub struct UsageState {
+    last: HashMap<String, Value>,
+    unreported: HashSet<String>,
+    read_failed: HashSet<String>,
+    forgets: HashMap<String, u64>,
+    gates: HashMap<String, Arc<UsageReadGate>>,
+}
+
+/// The scope of a read: the provider, model and account of an agent.
+#[derive(Debug, Clone)]
+pub struct UsageScope {
+    pub provider: String,
+    pub model: String,
+    pub account_id: Option<String>,
+}
+
+/// `defaultUsageModel(provider)`.
+pub fn default_usage_model(provider: &str) -> Option<String> {
+    if provider == "codex" {
+        return None;
+    }
+    Some(crate::contracts::default_provider_model(provider)).filter(|model| !model.is_empty()).map(str::to_string)
+}
+
+/// `accountUsageCoversModel(provider, model)`.
+fn covers_model(provider: &str, model: &str) -> bool {
+    match provider {
+        "opencode" => model.to_lowercase().starts_with("opencode-go/"),
+        "antigravity" => {
+            let lower = model.to_lowercase();
+            !(lower.starts_with("claude") || lower.starts_with("gpt"))
+        }
+        _ => true,
+    }
+}
+
+/// `readFailedLimit(provider)`.
+fn read_failed_limit(provider: &str) -> Value {
+    json!({ "id": provider, "primary": null, "secondary": null, "readFailed": true })
+}
+
+/// `usageReadRefused(error)`.
+fn usage_read_refused(error: &ProviderError) -> bool {
+    if matches!(error, ProviderError::Client(ClientFailure::Rpc { code: -32000, .. })) {
+        return true;
+    }
+    let kind = crate::engine_routes::user_errors::classify_user_error(&Value::String(error.message()));
+    matches!(kind, "auth" | "permission")
+}
+
+fn has_reading(limit: &Value) -> bool {
+    limit.get("primary").is_some_and(|w| !w.is_null()) || limit.get("secondary").is_some_and(|w| !w.is_null())
+}
+
+fn timed_out() -> ProviderError {
+    ProviderError::Other("Usage read timed out.".into())
+}
+
+impl ProviderRuntime {
+    fn usage_gate(&self, provider: &str) -> Arc<UsageReadGate> {
+        Arc::clone(lock(&self.usage).gates.entry(provider.to_string()).or_default())
+    }
+
+    /// Sets the direct reads (OpenCode Go, Kimi); the default reads the network.
+    pub fn set_own_usage_reads(&self, reads: Arc<dyn OwnUsageReads>) {
+        *self.own_reads.write().unwrap_or_else(std::sync::PoisonError::into_inner) = reads;
+    }
+
+    /// `#keepUsage(provider, usage)`.
+    fn keep_usage(&self, provider: &str, usage: &Value) {
+        let Some(limit) = usage["limits"].get(0).filter(|limit| has_reading(limit)) else { return };
+        let mut state = lock(&self.usage);
+        state.unreported.remove(provider);
+        state.read_failed.remove(provider);
+        let mut kept = limit.clone();
+        kept["id"] = json!(provider);
+        state.last.insert(provider.to_string(), kept);
+    }
+
+    /// `#forgetUsage(provider)`.
+    pub(super) fn forget_usage(&self, provider: &str) {
+        self.usage_gate(provider).reset();
+        let mut state = lock(&self.usage);
+        state.last.remove(provider);
+        state.read_failed.remove(provider);
+        *state.forgets.entry(provider.to_string()).or_default() += 1;
+    }
+
+    /// `#noteUsageReadFailure(provider, error, forgets)`.
+    fn note_usage_read_failure(&self, provider: &str, error: &ProviderError, forgets: u64) {
+        let mut state = lock(&self.usage);
+        if state.forgets.get(provider).copied().unwrap_or(0) != forgets {
+            return;
+        }
+        if usage_read_refused(error) {
+            state.read_failed.remove(provider);
+        } else {
+            state.read_failed.insert(provider.to_string());
+        }
+    }
+
+    /// `keptReading(provider)`.
+    fn kept_reading(&self, provider: &str) -> Option<Value> {
+        let state = lock(&self.usage);
+        if state.unreported.contains(provider) {
+            return None;
+        }
+        state.last.get(provider).cloned().or_else(|| state.read_failed.contains(provider).then(|| read_failed_limit(provider)))
+    }
+
+    /// `#logUsageFailure(provider)`.
+    fn log_usage_failure(&self, provider: &str, error: &ProviderError) {
+        tracing::warn!(provider, message = %self.redact_mcp(&error.message()), "Could not read provider usage.");
+    }
+
+    /// `#refreshUsage(client, model, emit)`.
+    async fn refresh_usage(
+        &self,
+        provider: &str,
+        model: Option<&str>,
+        emit: bool,
+    ) -> Result<Value, ProviderError> {
+        let handle = self.state().client(provider).ok_or_else(|| ProviderError::Other("The provider has no client.".into()))?;
+        let params = if provider == "codex" { Value::Null } else { json!({ "model": model }) };
+        let params = if params.get("model").is_some_and(Value::is_null) { json!({}) } else { params };
+        let rate_limits = match tokio::time::timeout(
+            ACCOUNT_USAGE_READ_TIMEOUT,
+            handle.client.request("account/rateLimits/read", params, None),
+        )
+        .await
+        {
+            Ok(result) => result.map_err(ProviderError::Client)?,
+            Err(_) => return Err(timed_out()),
+        };
+        let usage = normalize_account_usage(&rate_limits, if provider == "codex" { model } else { None });
+        let current = self.state().client(provider).is_some_and(|now| now.id == handle.id);
+        if current && model.map(str::to_string) == default_usage_model(provider) {
+            self.keep_usage(provider, &usage);
+            self.usage_gate(provider).succeeded();
+        }
+        if emit {
+            self.sink.emit(json!({ "type": "usage-changed", "usage": usage.clone() }));
+        }
+        Ok(usage)
+    }
+
+    /// The own read of a provider that the runtime reads without a client of the gate (`readOwn`).
+    async fn read_own_usage(&self, provider: &str) -> Result<Option<Value>, ProviderError> {
+        let usage = match provider {
+            "opencode" | "kimi" | "cursor" => {
+                let kimi_python = if provider == "kimi" {
+                    let Some(version) = self.state().cli.get("kimi").map(|cli| cli.version.clone()) else { return Ok(None) };
+                    codebot_providers::kimi::is_python_kimi_cli(&version)
+                } else {
+                    false
+                };
+                let context = self.context();
+                let mut env: HashMap<String, String> = std::env::vars().collect();
+                env.extend(context.agent_environment());
+                let home = self
+                    .host
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .upgrade()
+                    .map(|host| host.home().display().to_string())
+                    .unwrap_or_else(codebot_providers::kimi::home_directory);
+                let reads = Arc::clone(&self.own_reads.read().unwrap_or_else(std::sync::PoisonError::into_inner));
+                let request = OwnUsageRequest { provider: provider.to_string(), api_key: context.api_key(provider), kimi_python, env, home };
+                let Some(read) = reads.read(request) else { return Ok(None) };
+                let raw = match tokio::time::timeout(ACCOUNT_USAGE_READ_TIMEOUT, read).await {
+                    Ok(result) => result.map_err(ProviderError::Other)?,
+                    Err(_) => return Err(timed_out()),
+                };
+                normalize_account_usage(&raw, None)
+            }
+            _ => {
+                if !drivers::reports_usage(provider) {
+                    return Ok(None);
+                }
+                let account_type = (provider == "codex")
+                    .then(|| self.state().accounts.get("codex").and_then(|a| a.get("type")).and_then(Value::as_str).map(str::to_string))
+                    .flatten();
+                if matches!(account_type.as_deref(), Some("apiKey" | CODEX_MODEL_PROVIDER_ACCOUNT_TYPE)) {
+                    return Ok(None);
+                }
+                let (released, has_client, paused) = {
+                    let state = self.state();
+                    (state.released.contains(provider), state.has_client(provider), state.start_paused(provider))
+                };
+                let released = released && !has_client;
+                let last = lock(&self.usage).last.get(provider).cloned();
+                if released {
+                    if let Some(kept) = last.as_ref().filter(|kept| !usage_window_has_reset(kept)) {
+                        return Ok(Some(kept.clone()));
+                    }
+                    if lock(&self.usage).unreported.contains(provider) {
+                        return Ok(None);
+                    }
+                }
+                if paused {
+                    return Ok(self.kept_reading(provider));
+                }
+                if !has_client {
+                    self.ensure_provider(provider).await?;
+                }
+                if !self.state().has_client(provider) {
+                    return Ok(None);
+                }
+                let usage = self.refresh_usage(provider, default_usage_model(provider).as_deref(), false).await?;
+                let first = usage["limits"].get(0).cloned();
+                let first_has_reading = first.as_ref().is_some_and(has_reading);
+                let last = lock(&self.usage).last.get(provider).cloned();
+                if let Some(last) = last.filter(|last| !first_has_reading && !usage_window_has_reset(last)) {
+                    return Ok(Some(last));
+                }
+                usage
+            }
+        };
+        let limit = usage["limits"].get(0).cloned();
+        let Some(mut limit) = limit.filter(has_reading) else {
+            let mut state = lock(&self.usage);
+            state.unreported.insert(provider.to_string());
+            state.read_failed.remove(provider);
+            return Ok(None);
+        };
+        self.keep_usage(provider, &usage);
+        limit["id"] = json!(provider);
+        Ok(Some(limit))
+    }
+
+    /// `usage(scope?, only?)`: the limits of the providers (no scope) or of one agent's provider and model.
+    pub async fn usage(&self, scope: Option<UsageScope>, only: Option<&str>) -> Result<Value, ProviderError> {
+        match scope {
+            None => Ok(self.read_all_usage(only).await),
+            Some(scope) => self.read_scoped_usage(&scope).await,
+        }
+    }
+
+    async fn read_scoped_usage(&self, scope: &UsageScope) -> Result<Value, ProviderError> {
+        if !covers_model(&scope.provider, &scope.model) {
+            return Ok(json!({ "limits": [] }));
+        }
+        // The added accounts (`ProviderAccounts.usageFor`) and the released CLI are not in the host.
+        if !self.state().has_client(&scope.provider) {
+            return Ok(json!({ "limits": [] }));
+        }
+        let gate = self.usage_gate(&scope.provider);
+        gate.unless_waiting(self.refresh_usage(&scope.provider, Some(&scope.model), false), || json!({ "limits": [] })).await
+    }
+
+    async fn read_all_usage(&self, only: Option<&str>) -> Value {
+        let rows = self.status()["providers"].as_array().cloned().unwrap_or_default();
+        let field = |row: &Value, key: &str| row.get(key).and_then(Value::as_str).map(str::to_string);
+        let mut statuses: Vec<(String, Value)> = rows
+            .into_iter()
+            .filter_map(|row| field(&row, "id").map(|id| (id, row)))
+            .filter(|(id, row)| {
+                drivers::is_agent_provider(id)
+                    && !row.get("off").and_then(Value::as_bool).unwrap_or(false)
+                    && !(field(row, "connectionState").as_deref() == Some("connecting")
+                        && row.get("signInPending").and_then(Value::as_bool).unwrap_or(false))
+            })
+            .collect();
+        statuses.retain(|(id, row)| {
+            only.is_none_or(|only| only == id) && field(row, "state").as_deref() == Some("available")
+        });
+        let order = |id: &str| {
+            crate::providers::model_choice::PICKER_PROVIDERS.iter().position(|picker| *picker == id).unwrap_or(usize::MAX)
+        };
+        statuses.sort_by_key(|(id, _)| order(id));
+        let collected: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
+        let reads = statuses.iter().map(|(provider, row)| {
+            let collected = &collected;
+            async move {
+                if field(row, "connectionState").as_deref() == Some("connecting") {
+                    let kept = self.kept_reading(provider);
+                    if let Some(kept) = kept.filter(|kept| !usage_window_has_reset(kept)) {
+                        lock(collected).push((provider.clone(), kept));
+                    }
+                    return;
+                }
+                let forgets = lock(&self.usage).forgets.get(provider).copied().unwrap_or(0);
+                let gate = self.usage_gate(provider);
+                let read = gate
+                    .run(
+                        self.read_own_usage(provider),
+                        || self.kept_reading(provider),
+                        |read_at| {
+                            lock(&self.usage).last.get(provider).is_some_and(|kept| usage_window_reset_since(kept, read_at))
+                        },
+                    )
+                    .await;
+                let limit = match read {
+                    Ok(limit) => limit,
+                    Err(error) => {
+                        self.log_usage_failure(provider, &error);
+                        self.note_usage_read_failure(provider, &error, forgets);
+                        self.kept_reading(provider)
+                    }
+                };
+                let Some(limit) = limit else { return };
+                let snapshot = {
+                    let mut collected = lock(collected);
+                    collected.push((provider.clone(), limit));
+                    collected.iter().map(|(_, limit)| limit.clone()).collect::<Vec<_>>()
+                };
+                if only.is_none() {
+                    self.sink.emit(json!({ "type": "usage-changed", "usage": { "limits": snapshot } }));
+                }
+            }
+        });
+        futures_util::future::join_all(reads).await;
+        let mut collected = collected.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+        collected.sort_by_key(|(provider, _)| order(provider));
+        json!({ "limits": collected.into_iter().map(|(_, limit)| limit).collect::<Vec<_>>() })
+    }
+
+    /// `readPoolUsage(provider)`: `usage(undefined, provider)` with its failure ignored.
+    pub async fn read_pool_usage(&self, provider: &str) {
+        let _ = self.usage(None, Some(provider)).await;
+    }
+}

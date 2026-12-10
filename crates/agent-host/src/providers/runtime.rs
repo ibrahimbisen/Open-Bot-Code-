@@ -8,6 +8,8 @@
 //! `accounts` rows), the sign-in flows (`CodexLoginFlow`, `CliLoginFlow`), the usage reads (`usage`, `#refreshUsage`),
 //! the Workspace only processes of locked agents (`#confined`), the restarts and CLI updates that wait for idle, and the
 //! model source of Codex (`modelSource`).
+mod usage;
+pub use usage::{OwnUsageReads, OwnUsageRequest, UsageScope, default_usage_model, normalize_account_usage};
 use super::catalog::{self, ModelCatalog};
 use super::cli::{self, CliError, CliInfo, CliSource, PassedOver};
 use super::client::{ClientFailure, ClientHandle, ClientWait, ReaderEvent, RuntimeClient, RuntimeEvent};
@@ -495,6 +497,8 @@ pub trait CliLookup: Send + Sync {
     ) -> BoxFuture<Result<cli::InstalledFirstChoice, CliError>>;
 }
 
+mod side_client;
+
 /// The CLI lookup of the app: the login shell's `PATH`, the copy in the app, the usual install folders.
 pub struct SystemCli;
 
@@ -534,10 +538,15 @@ pub struct ProviderRuntime {
     development_defaults: bool,
     /// The service state of the failover (`#poolReads`, `#poolReading`, `#haikuSkipped` of `AgentService`).
     failover: Mutex<super::failover::FailoverState>,
+    /// `#profileClients`: the one-shot generation clients that run now.
+    profile_clients: crate::profile::clients::ProfileClients,
     /// `#poolInUse`: the account of each pool that the agents use now.
     pool_in_use: Mutex<HashMap<String, Option<String>>>,
     /// Every client handle this runtime made, apart from its state lock ([`ProviderRuntime::describe_client`]).
     described: Mutex<Vec<Weak<ClientHandle>>>,
+    /// The kept usage readings (`usage.rs`) and the direct reads of OpenCode and Kimi.
+    usage: Mutex<usage::UsageState>,
+    own_reads: RwLock<Arc<dyn usage::OwnUsageReads>>,
 }
 
 impl ProviderRuntime {
@@ -614,8 +623,11 @@ impl ProviderRuntime {
             sign_in_waits: super::sign_in_waits::SignInWaits::default(),
             development_defaults: options.development_defaults,
             failover: Mutex::new(super::failover::FailoverState::default()),
+            profile_clients: crate::profile::clients::ProfileClients::default(),
             pool_in_use: Mutex::new(HashMap::new()),
             described: Mutex::new(Vec::new()),
+            usage: Mutex::new(usage::UsageState::default()),
+            own_reads: RwLock::new(Arc::new(usage::NetworkUsageReads)),
         })
     }
 
@@ -938,10 +950,6 @@ impl ProviderRuntime {
     pub fn pool_in_use(&self, provider: &str) -> Option<String> {
         lock(&self.pool_in_use).get(provider).cloned().flatten()
     }
-
-    /// `readPoolUsage(provider)`: `usage(undefined, provider)` with its failure ignored. The usage reads of the
-    /// accounts are not in the Rust runtime yet, so this reads nothing.
-    pub async fn read_pool_usage(&self, _provider: &str) {}
 
     /// `hasProviderKey(provider)`: an API key of the provider is saved.
     pub fn has_provider_key(&self, provider: &str) -> bool {
@@ -3836,6 +3844,7 @@ impl ProviderRuntime {
             state.cli.remove(provider);
             state.accounts.remove(provider);
         }
+        self.forget_usage(provider);
         self.update_row(provider, &st::row([("state", json!("not-started")), ("version", Value::Null), ("message", Value::Null)]));
         let patch = {
             let state = self.state();
