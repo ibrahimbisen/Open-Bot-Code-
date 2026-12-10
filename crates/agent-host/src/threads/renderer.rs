@@ -122,10 +122,10 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
         Box::pin(async move { done(service::delete_task(&host, &input.agent_id, &input.task_id).await) })
     });
     channel(registry, host, READS, agent_id, |host, agent_id| {
-        Box::pin(async move { service::list_agent_task_reads(&host, &agent_id) })
+        Box::pin(async move { service::list_agent_task_reads(&host, &agent_id).await })
     });
     channel(registry, host, MARK_READ, inputs::mark_read, |host, (input, through)| {
-        Box::pin(async move { service::mark_agent_task_read(&host, &input.agent_id, &input.task_id, &through) })
+        Box::pin(async move { service::mark_agent_task_read(&host, &input.agent_id, &input.task_id, &through).await })
     });
     channel(registry, host, COMPACT_CONTEXT, inputs::agent_task, |host, input| {
         Box::pin(async move { done(service::compact_task_context(&host, &input.agent_id, &input.task_id).await) })

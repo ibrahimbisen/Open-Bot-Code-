@@ -464,8 +464,8 @@ pub fn mark_thread_read(
 }
 
 /// `HostService.#currentAgentReaderId()`.
-pub fn current_reader_id(_host: &Arc<AgentHost>) -> AgentResult<String> {
-    Err(not_ready())
+pub async fn current_reader_id(host: &Arc<AgentHost>) -> AgentResult<String> {
+    crate::identity::current_reader_id(host).await
 }
 
 /// `HostService.conversationSender()`: the sender of a message from this app.

@@ -429,20 +429,20 @@ pub fn mark_task_read(
 }
 
 /// `HostService.listAgentTaskReads(agentId)`.
-pub fn list_agent_task_reads(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
-    let reader = deps::current_reader_id(host)?;
+pub async fn list_agent_task_reads(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
+    let reader = deps::current_reader_id(host).await?;
     list_task_reads(host, agent_id, &reader, &json!({}))
 }
 
 /// `HostService.markAgentTaskRead(input)`.
-pub fn mark_agent_task_read(host: &Arc<AgentHost>, agent_id: &str, task_id: &str, through_message_id: &str) -> AgentResult<Value> {
-    let reader = deps::current_reader_id(host)?;
+pub async fn mark_agent_task_read(host: &Arc<AgentHost>, agent_id: &str, task_id: &str, through_message_id: &str) -> AgentResult<Value> {
+    let reader = deps::current_reader_id(host).await?;
     mark_task_read(host, agent_id, task_id, through_message_id, &reader, &json!({}))
 }
 
 /// `HostService.branchAgentTask(input)`.
 pub async fn branch_agent_task(host: &Arc<AgentHost>, input: &BranchInput) -> AgentResult<Value> {
-    let reader = deps::current_reader_id(host)?;
+    let reader = deps::current_reader_id(host).await?;
     branch_task(host, input, &reader).await
 }
 

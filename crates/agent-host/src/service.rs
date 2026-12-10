@@ -477,6 +477,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn task_reads_answer_for_the_signed_out_reader() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let input = json!({ "projectId": "project-1", "name": "Ada", "role": "Reviewer", "avatarSeed": "seed-1" });
+        let agent = services.agents().create_project_agent(input).await.expect("agent");
+        let id = agent["id"].as_str().unwrap().to_string();
+        // `agent:tasks:reads` answered "OpenBot Code is not ready." while the reader id was a stub.
+        let reads = host
+            .run(move |host| async move { crate::threads::service::list_agent_task_reads(&host, &id).await })
+            .await
+            .expect("agent thread")
+            .expect("reads");
+        assert!(reads.is_array(), "{reads}");
+    }
+
+    #[tokio::test]
     async fn save_setup_sets_the_preferred_provider_and_starts_the_service() {
         let services = AppServices::not_ready();
         let host = host(services.clone());
