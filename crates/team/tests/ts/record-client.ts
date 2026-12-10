@@ -6,6 +6,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { join } from "node:path";
 import { Cause, Effect, Exit } from "effect";
 import { type HostKeyHandover, hostKeyHandoverStatement } from "../../../../packages/contracts/src/host-key-handover";
+import type { ExportInstanceInput } from "../../../../packages/contracts/src/ipc-instance-transfer";
 import { type SourceMessages, sourceText } from "../../../../packages/i18n/src/index";
 import { source } from "../../../../packages/i18n/src/messages/en/source";
 import {
@@ -30,6 +31,10 @@ import {
   routeTemplate,
   startRemoteRequest,
 } from "../../../../packages/team-client/src/sync-profile";
+import {
+  decodeInstanceTransferExportState,
+  fullCopyExportBody,
+} from "../../../../packages/team-client/src/team-api-requests";
 import { verifyHostKeySignature } from "../../../../src/main/remote-server-host-directory";
 
 // --- the text table of remote-recovery (`isSafeConnectionError`) ---
@@ -326,7 +331,10 @@ const h01 = handover("host-1", 100, 0, 1);
 const h12 = handover("host-1", 200, 1, 2);
 const h23 = handover("host-1", 300, 2, 3);
 const other = handover("host-2", 150, 1, 2);
-const flipped = { ...h12, signature: `${h12.signature.slice(0, 85)}${h12.signature.endsWith("A") ? "B" : "A"}` };
+const flipped = {
+  ...h12,
+  signature: `${h12.signature.slice(0, 40)}${h12.signature[40] === "A" ? "B" : "A"}${h12.signature.slice(41)}`,
+};
 const badPrevious = { ...h12, previousSignature: h01.previousSignature };
 const trailing = (() => {
   const last = h12.signature.slice(-1);
@@ -423,6 +431,74 @@ const statements = [h01, unicodeHost, { ...h01, issuedAt: 1.5e21 }, { ...h01, is
 }));
 void statement;
 
+// --- instance transfer (team-api-requests) ---
+const sha = (digit: string) => digit.repeat(64);
+const goodExport = {
+  exportId: "e1",
+  size: 250,
+  sha256: sha("a"),
+  chunkBytes: 100,
+  chunks: [sha("b"), sha("c"), sha("d")],
+  warnings: ["w"],
+};
+const exportStates: unknown[] = [
+  goodExport,
+  { ...goodExport, extra: 1 },
+  { ...goodExport, size: 300 },
+  { ...goodExport, size: 301 },
+  { ...goodExport, size: 0 },
+  { ...goodExport, size: 2 * 1024 ** 3, chunkBytes: 100 * 1024 * 1024, chunks: Array(21).fill(sha("e")) },
+  { ...goodExport, size: 2 * 1024 ** 3 - 1, chunkBytes: 100 * 1024 * 1024, chunks: Array(21).fill(sha("e")) },
+  { ...goodExport, chunkBytes: 100 * 1024 * 1024 + 1, chunks: [sha("b")] },
+  { ...goodExport, chunkBytes: 250.5, chunks: [sha("b")] },
+  { ...goodExport, size: 250.0 },
+  { ...goodExport, sha256: sha("A") },
+  { ...goodExport, sha256: `${sha("a")}\n` },
+  { ...goodExport, chunks: [sha("b"), sha("c"), 5] },
+  { ...goodExport, warnings: [1] },
+  { ...goodExport, warnings: [] },
+  { ...goodExport, exportId: 1 },
+  { ...goodExport, exportId: "" },
+  { ...goodExport, warnings: undefined },
+  null,
+  [],
+  "x",
+];
+const exportDecodes = exportStates.map((value) => {
+  try {
+    return { value: value ?? null, ok: decodeInstanceTransferExportState(value) };
+  } catch (error) {
+    return { value: value ?? null, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+// Some inputs break the type on purpose (`"yes"`, `null`); JSON.parse gives them the input type without a cast.
+const exportInputs: ExportInstanceInput[] = JSON.parse(
+  JSON.stringify([
+    { agentIds: ["a"], includeFiles: true, includeSettings: false },
+    { agentIds: [], includeFiles: false, includeSettings: true, includeHistory: true },
+    {
+      agentIds: ["a", "b"],
+      includeFiles: true,
+      includeSettings: true,
+      includeHistory: true,
+      includeChannelMessages: false,
+    },
+    { agentIds: ["a"], includeFiles: true, includeSettings: true, includeHistory: false, includeChannelMessages: true },
+    {
+      agentIds: ["a"],
+      includeFiles: true,
+      includeSettings: true,
+      includeChannelMessages: null,
+      includeServerPreferences: true,
+    },
+    { agentIds: ["a"], includeFiles: true, includeSettings: true, includeHistory: "yes", includeServerPreferences: 1 },
+  ]),
+);
+const exportBodies = exportInputs.map((input) => ({
+  input,
+  body: JSON.parse(JSON.stringify(fullCopyExportBody(input))),
+}));
+
 const fixture = {
   retry: retryScenarios,
   ice,
@@ -433,6 +509,8 @@ const fixture = {
   safe,
   readTimeouts,
   deadlines: deadlineScenarios,
+  exportDecodes,
+  exportBodies,
   handover: {
     fingerprints: keys.map((key) => ({ pem: key.pem, fingerprint: remoteHostFingerprint(key.pem) })),
     follow,

@@ -26,14 +26,13 @@ pub struct HostKeyHandover {
 /// `hostKeyHandoverStatement(handover)`: the signed text,
 /// `JSON.stringify(["codebot-host-key-handover-v1", hostId, issuedAt, previousPublicKey, publicKey])`.
 pub fn host_key_handover_statement(handover: &HostKeyHandover) -> String {
-    let issued_at = serde_json::Number::from_f64(handover.issued_at).map_or(Value::Null, Value::Number);
-    stringify(&json!([
-        "codebot-host-key-handover-v1",
-        handover.host_id,
-        issued_at,
-        handover.previous_public_key,
-        handover.public_key
-    ]))
+    statement(&handover.host_id, handover.issued_at, &handover.previous_public_key, &handover.public_key)
+}
+
+/// The statement from its parts (the host signs with it: `store::account::host_key_handover_statement`).
+pub fn statement(host_id: &str, issued_at: f64, previous_public_key: &str, public_key: &str) -> String {
+    let issued_at = serde_json::Number::from_f64(issued_at).map_or(Value::Null, Value::Number);
+    stringify(&json!(["codebot-host-key-handover-v1", host_id, issued_at, previous_public_key, public_key]))
 }
 
 /// `remoteHostFingerprint(publicKey)`: the SHA-256 of the PEM text, base64url.

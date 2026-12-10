@@ -842,15 +842,9 @@ impl TeamStore {
 
 /// `hostKeyHandoverStatement(handover)`: `JSON.stringify(["codebot-host-key-handover-v1", hostId, issuedAt,
 /// previousPublicKey, publicKey])`.
+/// One copy: `crate::client::host_key_handover::statement`.
 pub fn host_key_handover_statement(host_id: &str, issued_at: i64, previous_public_key: &str, public_key: &str) -> String {
-    Value::Array(vec![
-        Value::from("codebot-host-key-handover-v1"),
-        Value::from(host_id),
-        Value::from(issued_at),
-        Value::from(previous_public_key),
-        Value::from(public_key),
-    ])
-    .to_string()
+    crate::client::host_key_handover::statement(host_id, issued_at as f64, previous_public_key, public_key)
 }
 
 /// `#consumeInvite(invite)`: a permanent invitation counts one more use, another one is used up.

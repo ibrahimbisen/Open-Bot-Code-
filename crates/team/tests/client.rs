@@ -265,3 +265,29 @@ fn host_key_handovers_match_typescript() {
     }
     report.done(count);
 }
+
+#[test]
+fn instance_transfer_helpers_match_typescript() {
+    use codebot_team::client::instance_transfer::{decode_instance_transfer_export_state, full_copy_export_body};
+    let fixture = fixture();
+    let mut report = Report(Vec::new());
+    let mut count = 0;
+    for case in fixture["exportDecodes"].as_array().expect("export decodes") {
+        count += 1;
+        let actual = match decode_instance_transfer_export_state(&case["value"]) {
+            Ok(state) => json!({ "ok": state }),
+            Err(message) => json!({ "error": message }),
+        };
+        let expected = match case.get("ok") {
+            Some(state) => json!({ "ok": state }),
+            None => json!({ "error": case["error"] }),
+        };
+        report.check("decodeInstanceTransferExportState", &case["value"], &expected, &actual);
+    }
+    for case in fixture["exportBodies"].as_array().expect("export bodies") {
+        count += 1;
+        let body = full_copy_export_body(case["input"].as_object().expect("input"));
+        report.check("fullCopyExportBody", &case["input"], &case["body"], &body);
+    }
+    report.done(count);
+}

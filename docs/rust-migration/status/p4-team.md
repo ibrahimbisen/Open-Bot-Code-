@@ -283,17 +283,17 @@ The codec (v1..v10) was already complete (rounds 5-7). The API list for SRV2, SR
 
 | TS module (`packages/team-client/src`) | Rust (`crates/team/src/client/`) | Main-process user (Rust owner) |
 | --- | --- | --- |
-| `retry-operation-id.ts` | `retry_operation_id.rs` (`RetryOperationIds`) | remote workflow writes (SRV1) |
+| `retry-operation-id.ts` | `retry_operation_id.rs` (`RetryOperationIds`) | `remote-server-manager.ts` (SRV1), `ipc/agent-handlers.ts` (agent group) |
 | `ice-diagnostics.ts` | `ice_diagnostics.rs` | WebRTC transport (TEAM-RTC) |
 | `sync-profile.ts` | `sync_profile.rs` (`route_template`, `SyncProfiler`, global sink) | WebRTC transport, dev profile file |
 | `remote-recovery.ts` (main parts) | `remote_recovery.rs` (`is_safe_connection_error`, `remote_workspace_read_timeout`, `RequestDeadline`) | connection status (SRV1), WebRTC transport |
-| `host-key-handover.ts` + `verifyHostKeySignature` | `host_key_handover.rs` (follow, changed-at, statement, Ed25519 verify) | host directory (SRV1, gap 1) |
+| `team-api-requests.ts`: `fullCopyExportBody`, `decodeInstanceTransferExportState` | `instance_transfer.rs` | `remote-instance-transfer-chunks.ts` |
+| `host-key-handover.ts` + `verifyHostKeySignature` | `host_key_handover.rs` (follow, changed-at, statement, Ed25519 verify) | host directory (SRV1, gap 1); the host's own statement (`store::account`) now calls it |
 
 Not ported, because a Rust copy exists: `focus-use` (`codebot_servers::manager`), `optionalHostKeyHandovers`
 (`codebot_account::remote_records`), routine-schedule/routines-once/routine-calendar (catalog, core), workflow and CRM
-decoding (workflow-app, app-catalog). Still TS only, waiting for their Rust user: `remote-directory`,
-`instance-transfer-copy`, `team-api-requests`, the notification and live-activity helpers (`agent-notifications`,
-`channel-notifications`, `push-notification-seal`, `live-activity-*`, `dynamic-island-coordinator`).
+decoding (workflow-app, app-catalog). `remote-directory` is partly in Rust (account `remote_records`, host, team
+store); not checked module by module yet.
 
 Tests: `tests/ts/record-client.ts` (bun; writes `tests/fixtures/client.json` and the English text table
 `data/client-texts.json` from the i18n catalog; test keys are made on each run) and `tests/client.rs` (5 replays:
@@ -305,3 +305,18 @@ only an Ed25519 SPKI PEM (Node also takes a private key PEM; hosts never send on
 
 Run: `$OBC/tools/heavy.sh cargo test -p codebot-team --offline --test client`; record again:
 `$OBC/tools/heavy.sh bun crates/team/tests/ts/record-client.ts`.
+
+Next (TEAM-PROTO), in order:
+1. `team-api-requests.ts`: the parts main imports are covered now (transfer helpers here; routine helpers and
+   memory requests already in `codebot_core::agent_groups::remote_routines` / `remote`, RP-013). The request
+   functions the renderer uses stay TS.
+2. `REMOTE_ACCOUNT_CHECK_INTERVAL_MS` (root export; `application-services.ts`, host directory).
+3. `remote-directory.ts`: compare with the Rust pieces, port what is missing, keep one copy.
+4. `instance-transfer-copy`, then the notification and live-activity helpers (`agent-notifications`,
+   `channel-notifications`, `push-notification-seal`, `live-activity-*`, `dynamic-island-coordinator`) when their
+   Rust user exists.
+
+Open problems:
+- `data/client-texts.json` is written by the recorder; nothing checks it against the i18n catalog between
+  recordings, and `is_safe_connection_error` matches exactly. Record again after a `error.remote.*` text changes.
+- SRV1 has not answered the one-copy request (`codebot_servers::client::verify_ed25519`).

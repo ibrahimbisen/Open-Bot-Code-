@@ -1685,309 +1685,887 @@
    ]
   }
  ],
+ "exportDecodes": [
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ],
+    "extra": 1
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 300,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 300,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 301,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 0,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 2147483648,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 104857600,
+    "chunks": [
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 2147483647,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 104857600,
+    "chunks": [
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 2147483647,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 104857600,
+    "chunks": [
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 104857601,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 250.5,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     5
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     1
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": []
+   },
+   "ok": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "value": {
+    "exportId": 1,
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": {
+    "exportId": "",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   },
+   "ok": {
+    "exportId": "",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    "warnings": [
+     "w"
+    ]
+   }
+  },
+  {
+   "value": {
+    "exportId": "e1",
+    "size": 250,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chunkBytes": 100,
+    "chunks": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ]
+   },
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": null,
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": [],
+   "error": "The host returned an invalid transfer export."
+  },
+  {
+   "value": "x",
+   "error": "The host returned an invalid transfer export."
+  }
+ ],
+ "exportBodies": [
+  {
+   "input": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": false
+   },
+   "body": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": false,
+    "includeHistory": false,
+    "includeChannelMessages": false,
+    "includeServerPreferences": false
+   }
+  },
+  {
+   "input": {
+    "agentIds": [],
+    "includeFiles": false,
+    "includeSettings": true,
+    "includeHistory": true
+   },
+   "body": {
+    "agentIds": [],
+    "includeFiles": false,
+    "includeSettings": true,
+    "includeHistory": true,
+    "includeChannelMessages": true,
+    "includeServerPreferences": false
+   }
+  },
+  {
+   "input": {
+    "agentIds": [
+     "a",
+     "b"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": true,
+    "includeChannelMessages": false
+   },
+   "body": {
+    "agentIds": [
+     "a",
+     "b"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": true,
+    "includeChannelMessages": false,
+    "includeServerPreferences": false
+   }
+  },
+  {
+   "input": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": false,
+    "includeChannelMessages": true
+   },
+   "body": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": false,
+    "includeChannelMessages": true,
+    "includeServerPreferences": false
+   }
+  },
+  {
+   "input": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeChannelMessages": null,
+    "includeServerPreferences": true
+   },
+   "body": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": false,
+    "includeChannelMessages": false,
+    "includeServerPreferences": true
+   }
+  },
+  {
+   "input": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": "yes",
+    "includeServerPreferences": 1
+   },
+   "body": {
+    "agentIds": [
+     "a"
+    ],
+    "includeFiles": true,
+    "includeSettings": true,
+    "includeHistory": false,
+    "includeChannelMessages": false,
+    "includeServerPreferences": false
+   }
+  }
+ ],
  "handover": {
   "fingerprints": [
    {
-    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-    "fingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA"
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY"
    },
    {
-    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-    "fingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE"
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "c2a7h0SGm9gCL3KmF-oXB7ZsUj4c2C7yzfkBDTCXHz8"
    },
    {
-    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-    "fingerprint": "j0jh8sLOQY11o4Cg7fqgxQnGTdgiw0P-2GSZTVQ-tbU"
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "sgl_QU_SUqASyVF2mjW8KLbl87hs4MPtaHjaMNU1f1c"
    },
    {
-    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
-    "fingerprint": "2EbzljKKkp5drk_kkSsibtaEPMIAW2YknvFLHgm-qEI"
+    "pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
+    "fingerprint": "fuaqGlrvgFhweArj_bvQf8Uy-DUDuVh6wQNVeWvLuU0"
    }
   ],
   "follow": [
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      },
      {
       "hostId": "host-1",
       "issuedAt": 300,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
-      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Mmt5U9BG2ormAbSPR8ZnQ6YLoEqc6IWXGTg-q6KflSSI0i0CO-919ze2aROSIDQ-wuwXioFkHJxj-tVverhyDA",
+      "signature": "yYWaYx3PK3vDkGdngw4QXxc5IJFXJvyoAlmECPAjQn4cbrhrPyvM1k5il0qQPbQ2EvF5tFBDitUV_RafUY1mAQ"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 300,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
-      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Mmt5U9BG2ormAbSPR8ZnQ6YLoEqc6IWXGTg-q6KflSSI0i0CO-919ze2aROSIDQ-wuwXioFkHJxj-tVverhyDA",
+      "signature": "yYWaYx3PK3vDkGdngw4QXxc5IJFXJvyoAlmECPAjQn4cbrhrPyvM1k5il0qQPbQ2EvF5tFBDitUV_RafUY1mAQ"
      },
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "followed": false
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      },
      {
       "hostId": "host-1",
       "issuedAt": 300,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
-      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Mmt5U9BG2ormAbSPR8ZnQ6YLoEqc6IWXGTg-q6KflSSI0i0CO-919ze2aROSIDQ-wuwXioFkHJxj-tVverhyDA",
+      "signature": "yYWaYx3PK3vDkGdngw4QXxc5IJFXJvyoAlmECPAjQn4cbrhrPyvM1k5il0qQPbQ2EvF5tFBDitUV_RafUY1mAQ"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "c2a7h0SGm9gCL3KmF-oXB7ZsUj4c2C7yzfkBDTCXHz8",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDA"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUAvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "followed": false
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "followed": false
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDR"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCB"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-2",
       "issuedAt": 150,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "mGhz-RFJZn1T5-gZe53uK0OXgajZzzMWnBiiTT9ZoAK36Wc9h1AFAvPfMkRbh5ueuLsGvei6qQHYpOWk7gGyAw",
-      "signature": "XrP44N3IWvVP2qjcAFojy6OjEbucth2h2wjnBZUooF5mUT_2i3RVy7iN1BcJjEroOhhtPPiNBz0YOJ-Y0GB2CA"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "ZLdsPVnuSL3wyKHDB7073MtdLrCuxXb5KbSz6Mc4HfrMdHpHBOSPb6gYfWnXyBxR193RjEbgsk-dVBzb6r7mCQ",
+      "signature": "DyWfs8mbGkBOK--bTtTJ9nsfqLQj_6Hfa9x5MoYe6Z8dVv6q4-nhRinoBV6zfOekFxfOAN4bX--zmQ4axvU5Dw"
      }
     ],
     "followed": false
    },
    {
     "hostId": "host-2",
-    "trustedFingerprint": "YMZvBiJpNhcYluuk0jvR5R_5DThtUg1PgZcfLxvS2EE",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "c2a7h0SGm9gCL3KmF-oXB7ZsUj4c2C7yzfkBDTCXHz8",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-2",
       "issuedAt": 150,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "mGhz-RFJZn1T5-gZe53uK0OXgajZzzMWnBiiTT9ZoAK36Wc9h1AFAvPfMkRbh5ueuLsGvei6qQHYpOWk7gGyAw",
-      "signature": "XrP44N3IWvVP2qjcAFojy6OjEbucth2h2wjnBZUooF5mUT_2i3RVy7iN1BcJjEroOhhtPPiNBz0YOJ-Y0GB2CA"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "ZLdsPVnuSL3wyKHDB7073MtdLrCuxXb5KbSz6Mc4HfrMdHpHBOSPb6gYfWnXyBxR193RjEbgsk-dVBzb6r7mCQ",
+      "signature": "DyWfs8mbGkBOK--bTtTJ9nsfqLQj_6Hfa9x5MoYe6Z8dVv6q4-nhRinoBV6zfOekFxfOAN4bX--zmQ4axvU5Dw"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [],
     "followed": false
    },
    {
     "hostId": "hôst- \"q\"",
-    "trustedFingerprint": "APyFirtDXf44gNR6Cm-IJrke4SJoqGiG8kjnatQBDyA",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "5lg-pDGI8Fwdt91wpF93hCrQISUkgZPu4x9Ymod4yjY",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "hôst- \"q\"",
       "issuedAt": 400,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "pL2OpNmOLaxIwgHttAlOeY5ftggjOLA_remb4QkfKz0qeNt3tb2Y0NzmUtOArdDHC3zKPE2OjBOzMLSH2tuXBw",
-      "signature": "jjL94VXXDb2lRKwHj_tR8HUWQC958oy6As9u977ao4Hk89ZRORgfq617IkPNuLoEbHsMDEwyyb3LfS1IXn_aCw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "9C67iaNe4Hp0r0Q0khHgfUvaHP-XTWnq30n50FY_hDjzhajHZKqwCGCEs3K8GtkhZE9f6wNmoC6wq2LVin-SAQ",
+      "signature": "4VCRxmfZSCmRsimqamTiUkXLbyJX2vrLF4eXphUDPQCcGpX0Fwe2RVZuG6K8aq_R_zmy5KM77joz7SJ_WPjECg"
      }
     ],
     "followed": true
    },
    {
     "hostId": "host-1",
-    "trustedFingerprint": "j0jh8sLOQY11o4Cg7fqgxQnGTdgiw0P-2GSZTVQ-tbU",
-    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "trustedFingerprint": "sgl_QU_SUqASyVF2mjW8KLbl87hs4MPtaHjaMNU1f1c",
+    "advertisedPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "followed": false
@@ -1996,224 +2574,224 @@
   "changed": [
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      }
     ],
     "changedAt": 100
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      },
      {
       "hostId": "host-1",
       "issuedAt": 300,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnxSWlL8dQRSRATM2fwDd0WaCl+rUowW2WNHm4e/0Zz0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "F7kw2R8M90qtRcJTt9G2FvM3XIkDd0pS2nN_ih6ds0nTdlZIc-jea4glkTucFR9Sjqm7_-khZynZK65pEGhSBQ",
-      "signature": "CPJOBpC-WC3m4X94Ai9VwNgU_q1EHutqRx4NLlmZihyz1RM7_2E9B-gd-c8IHLOIW5o4q0Rror3O_ECZ-5WOCw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHohIMmKAErz0u75UwkPkMEoBM7Al0q+OCiQqwX7MRac=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Mmt5U9BG2ormAbSPR8ZnQ6YLoEqc6IWXGTg-q6KflSSI0i0CO-919ze2aROSIDQ-wuwXioFkHJxj-tVverhyDA",
+      "signature": "yYWaYx3PK3vDkGdngw4QXxc5IJFXJvyoAlmECPAjQn4cbrhrPyvM1k5il0qQPbQ2EvF5tFBDitUV_RafUY1mAQ"
      }
     ],
     "changedAt": 200
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      },
      {
       "hostId": "host-1",
       "issuedAt": 999,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      }
     ],
     "changedAt": null
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      },
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "changedAt": null
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDA"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUAvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "changedAt": null
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDR"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCB"
      }
     ],
     "changedAt": 200
    },
    {
     "hostId": "host-2",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 200,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA19LphVn/u/CC+foXzJ9qBJ7XdlI4ph+wsNT+lQ/HiLs=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "jqr3MTEc-rQVmJ16ELdqA2b-D0WVROeb5t7IdTeNiTheLIuJQojhFS_3XrgbUGzsMoC-x2cFEMEOZdCu_p9zCA",
-      "signature": "hfbNC16XwtTnNFYrKNnXqoU2qmBwgHoUeZi056PDDsDRYbfurQXDZCNhhY99IQD6iALu1PMGl_abOM4X2xuMDQ"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAM1Kcuxm0bxTMjza49+Z+wtmgj6BQRq435OWqMKr94Co=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "Sl0IsIPVBLLjNYrN6OHWWjGFkFjvIJS8jarBxdpYJ0FczJVv1FAZRZn2MTCLSkMuItFzZD4wkdWVUcCM31OzAw",
+      "signature": "A0alTbCkcAiFIb9Bz8cwlgyUakZNFqz6ioeSrVcUJvDhFjOqvsdGHje42DOBBQ1FxD6INYvmAJicx8Cb_eSeCA"
      }
     ],
     "changedAt": null
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
     "handovers": [
      {
       "hostId": "host-1",
       "issuedAt": 100,
-      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-      "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-      "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+      "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+      "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+      "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
      }
     ],
     "changedAt": null
    },
    {
     "hostId": "host-1",
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "handovers": [],
     "changedAt": null
    }
   ],
   "verify": [
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "valid": true
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
     "valid": false
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"] ",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"] ",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "valid": false
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArANDaFN9voHdCaUfwo4L\ny390ECTTq9L1/9lSVfO2aKjsOf99EiJp6uj0NyPke0F3HCKCf12znZd5p31Zy+n/\nrZQv55MjG8OTqCzW6MiOh183YOQKSO9inF/0tc7XMMrjbPtexe6aqL4GR0ExY39/\nfchISk/C/xUnrptPTENXXZx2t5ecR+Y6dp4MqTegbxLHr3EnPAgIZTIlxmhyEH3q\nND9GdiNsxZN4y9LliY0CI3w5QOqMi7Le0+i0ViB3cezioZ/CXqpY1i6SkuG1coNx\nzqH6QHu/YJbv4cioDzNsMaKxSfyu8KMTPnulfctPpcCvfT/G22EMDtWvj/j7IFcx\nvwIDAQAB\n-----END PUBLIC KEY-----\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2gtrFzLKOPOkf3g/tQOL\nG7tGd48jK9y8L5DQGLOcTzmGLSMHqbQb6xztTnSzcNBiXCCmR7EhqQcyxiXEtWYF\ngW4hs3XVg3tXWFIHWsTXVy9vN5NmnxIFzr72N8hyd3GiXV2bU+EXWUOzVUa4L4Hl\nQldDdfcrofsjQiK/El3AcMqov1BkbAoAQLrWpuIte3ouR+QAAQYnFK8oRLRe4CJy\nKpEoRTRnMsotzVY0VCX/Tl0Rl7sztmhhAgQW74vaRcsaswdL1uEAt27ile/f1ZpF\nDAtzlPZtKyz3rlkko2T+yjr0RTjCfHVRhztk0vN6b30QpgFSmfDqF/jcGsPcdq7Y\n/wIDAQAB\n-----END PUBLIC KEY-----\n",
     "valid": false
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
     "key": "not a key",
     "valid": false
    },
    {
     "signature": "",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "valid": false
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw==",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw==",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "valid": true
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0+3udnTuJVcWDc0ZGKRioJioXxvWJb+H8YG4y12Qfv2a/sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
+    "signature": "QK+aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO/Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
     "valid": true
    },
    {
-    "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw",
-    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]",
-    "key": "-----BEGIN PUBLIC KEY-----\r\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\r\n-----END PUBLIC KEY-----\r\n",
+    "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw",
+    "message": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]",
+    "key": "-----BEGIN PUBLIC KEY-----\r\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\r\n-----END PUBLIC KEY-----\r\n",
     "valid": true
    }
   ],
@@ -2222,45 +2800,45 @@
     "handover": {
      "hostId": "host-1",
      "issuedAt": 100,
-     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+     "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
     },
-    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",100,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]"
    },
    {
     "handover": {
      "hostId": "hôst- \"q\"",
      "issuedAt": 400,
-     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-     "previousSignature": "pL2OpNmOLaxIwgHttAlOeY5ftggjOLA_remb4QkfKz0qeNt3tb2Y0NzmUtOArdDHC3zKPE2OjBOzMLSH2tuXBw",
-     "signature": "jjL94VXXDb2lRKwHj_tR8HUWQC958oy6As9u977ao4Hk89ZRORgfq617IkPNuLoEbHsMDEwyyb3LfS1IXn_aCw"
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "9C67iaNe4Hp0r0Q0khHgfUvaHP-XTWnq30n50FY_hDjzhajHZKqwCGCEs3K8GtkhZE9f6wNmoC6wq2LVin-SAQ",
+     "signature": "4VCRxmfZSCmRsimqamTiUkXLbyJX2vrLF4eXphUDPQCcGpX0Fwe2RVZuG6K8aq_R_zmy5KM77joz7SJ_WPjECg"
     },
-    "statement": "[\"codebot-host-key-handover-v1\",\"hôst- \\\"q\\\"\",400,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+    "statement": "[\"codebot-host-key-handover-v1\",\"hôst- \\\"q\\\"\",400,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]"
    },
    {
     "handover": {
      "hostId": "host-1",
      "issuedAt": 1.5e+21,
-     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+     "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
     },
-    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",1.5e+21,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",1.5e+21,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]"
    },
    {
     "handover": {
      "hostId": "host-1",
      "issuedAt": 0,
-     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\n-----END PUBLIC KEY-----\n",
-     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\n-----END PUBLIC KEY-----\n",
-     "previousSignature": "XPKlQD44euMSAodqY3ElumSDu2iePEprlAiXAEha24bLNWexd5AHw62e6zZyuhbkOnOfIfsCW-PVq6TF0Sh9CQ",
-     "signature": "yMfZVg4s9nqskqEJHjJ0-3udnTuJVcWDc0ZGKRioJioXxvWJb-H8YG4y12Qfv2a_sWm7mqdbzia0GomaZ7l9Cw"
+     "previousPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\n-----END PUBLIC KEY-----\n",
+     "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\n-----END PUBLIC KEY-----\n",
+     "previousSignature": "_hrNtg2OBJPfXlfmqUjaJCy81WMTIM0c5_wE9yGnlvd595QNKKf9LAgDprS0cp8ZFmK1io0QvRB_PxS1JeB3Ag",
+     "signature": "QK-aDbcf3xNP1rYC2oXKx5glilU0HWUqpyOWsivR92tDHYY3cPwZOPYQ4xoPkJ4wQgAjTsO_Ysm3w55jHJybAw"
     },
-    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",0,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAnzTOfPWrc/b7XQLyzJgJ91VfNLWjLDvpmnuD4tvkkuo=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEADXJpNo2Q1AHUQyc8PAriggwON4xiolzxy86q0gewDy0=\\n-----END PUBLIC KEY-----\\n\"]"
+    "statement": "[\"codebot-host-key-handover-v1\",\"host-1\",0,\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAyErT7CEHjBC4pv18iCf3AIecNpfGZqyZbtWKfCJtDQY=\\n-----END PUBLIC KEY-----\\n\",\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAFY6I/nNIp+YpVvoBd97l6WChi+6gCUovNTRtWcxzfCM=\\n-----END PUBLIC KEY-----\\n\"]"
    }
   ]
  }
