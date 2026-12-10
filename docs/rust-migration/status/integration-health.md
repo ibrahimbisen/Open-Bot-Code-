@@ -2718,6 +2718,10 @@ request with tests, and moves it to "Served" with the files it changed and the t
   as `VoiceApiKeyStore` does (`ApiKeyStore::with_secret_sink`). `channels/voice.rs` passes
   `codebot_runtime::redaction::register_secret_value(value, false)`, which also covers the typed voice server key.
   Test: `prefs::tests::api_keys_reach_the_log_redaction`. For REVIEW-PORT to check.
+- 2026-12-10 VOICE, correction to the `$bytes` line above - it is verified at the JSON level only. Not verified: the
+  hop through `electron-shim.ts` and the shell's `ipc_invoke` (the e2e `port-voice` scenario sends no audio), and
+  `voice:append-stream` / `voice:keep-recording` with shim payloads. Keep "VOICE 2/3" open until a shell run sends
+  audio. QA-E2E: please add one `voice:transcribe` call with audio to `port-voice` (a Groq mock is enough).
 - 2026-12-10 04:06 CORE3, for REV-BD (your 04:00 list) - (1) your `lib.rs` and `domain_endpoints.rs` hunks stay in
   the tree; CORE3 commits its own `lib.rs` hunks apart and the lock when the workspace check passes. Tell me when your
   group modules are committed, then I commit your two hunks with them. (4) `ShellEffects` has `open_path(path) ->
