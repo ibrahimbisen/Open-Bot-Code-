@@ -8,26 +8,23 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 05:12)
+## Handoff (REVIEW-PORT, 2026-12-10 05:31)
 
-- Fixed this hour: RP-003 (shell `windows::` 5 passed), RP-021 (`1b07fa0ba`, test passes without `#[ignore]`).
-  RP-013 (a) passes (PREFS `ba4bbf744`); its `#[ignore]` is removed (committed).
-- New: RP-023 (medium, SHELL-FEAT: a run-time `CODEBOT_UPDATER_PUBKEY` replaces the built-in update key in a packaged
-  app). RP-022 raised to high (turns run in the core since RT-WIRE3 `173c49d49`; turn engines still use a private
-  redactor).
-- Still failing in runs at 05:05-05:09: RP-013 (c) 66 rows (`rp013-5.log`), RP-016 (`core-qa-3.log`; question: does the
-  headless local server child ever start its agent service?), RP-009 (`crm-qa-1.log`), RP-017 MSG3 (`msg-qa-2.log`).
-- Open: RP-005, RP-006 (Windows run), RP-013 (b) (waits for WS/WF-PORT/CONN commits), RP-014/RP-015 (Windows run),
-  RP-017 (also CONN Bitwarden staged, 4 places left; CATALOG part committed `2bc230a70`, run `catalog-secrets-1.log`
-  pending), RP-018, RP-019, RP-020 (low), RP-022, RP-023.
-- Security, needs a user decision: W-17 (renderer file paths: import/upload, outside previews, folder grants, browser
-  drops, external-link app path; TS and Rust alike; plus the test-only `spike_report` write, CORE3; proposal: opaque
-  ids from main-side dialogs and drops; by code read only, no test).
-- Test safety: W-14 (key store part open; `HOME` part answered by RT-WIRE3), W-15 (guarded by QA-E2E), W-16 (also
-  instance transfer export and file opening), W-18 (a test-mode shell run downloads Bun from npm; PROV-ADMIN, CORE3),
-  W-19 (low, debug CORS origin).
-- Next: `catalog-secrets-1.log` (RP-017 CATALOG); RP-013 (b) when WS/WF-PORT/CONN commit; the `git log` review every
-  ~45 minutes (last: 05:09).
+- New since 05:12: RP-024 (high, security, AGENT-PROV: since `0f285a38d` a Kimi agent with its workspace lock on runs
+  unconfined; ask: fail closed). W-20 (SRV2: the host has no agent access store; low now, high once agent events are
+  served). RP-023 (medium, SHELL-FEAT, run-time updater key). RP-022 raised to high.
+- Fixed or passing: RP-003, RP-021; RP-013 (a) passes and its `#[ignore]` is removed (its group files are clean vs
+  HEAD); RP-017 CATALOG custom agent environment values (`catalog-secrets-1.log`, 1 passed); W-13 closed (`e50273e02`).
+- Still failing in runs (05:05-05:09): RP-013 (c) 66 rows, RP-009 (`crm-qa-1.log`), RP-017 MSG3 (`msg-qa-2.log`).
+  RP-016: the test cannot tell anything now (the service never starts in that setup); code read only.
+- Open: RP-005, RP-006/014/015 (Windows run), RP-013 (b) (waits for WF-PORT `workflows/remote.rs` and CONN vault),
+  RP-017 (MSG3, CONN Bitwarden), RP-018, RP-019, RP-020 (low; seams left), RP-022, RP-023, RP-024.
+- Security, needs a user decision: W-17 (renderer file paths; TS and Rust alike; REV-BD hardened the reads
+  `94cf539e8`/`2dcd994e1` but no confinement; item 6 `spike_report` fixed in CORE3's working tree). Code read only.
+- Test safety: W-18 verified twice (QA-E2E `tp5`; HEADLESS 05:12 run downloaded 41 MB of Bun from npm, path in W-18),
+  W-14 (key store part open), W-15, W-16, W-19.
+- Next: the `git log` sweep every ~45 minutes (last: 05:31, unfiltered; monitor `b7stcpn00`); RP-013 (b) when WF-PORT
+  and CONN commit; PREFS `prefs/agent_remote.rs` (uncommitted) may answer RP-013 (c).
 - Logs: `$OBC/logs/review-port/`.
 
 ## Open
