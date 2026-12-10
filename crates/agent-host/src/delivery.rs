@@ -119,7 +119,7 @@ impl Delivery {
     }
 
     /// `#stoppedTurn(agentId, taskId)`.
-    fn stopped_turn(&self, host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> Option<String> {
+    pub(crate) fn stopped_turn(&self, host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> Option<String> {
         match task_id {
             None => self.state().stopped_turns.get(agent_id).cloned(),
             Some(task_id) => tasks::stopped_turn(host, task_id),

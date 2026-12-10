@@ -730,6 +730,13 @@ fn no_port(name: &str) -> String {
 
 /// Logs an engine port that the app does not answer (a gap of the port to Rust).
 pub fn log_missing_port(call: &HostCall, answer: &PortResult) {
+    // A trace of every engine port call for tests and QA runs (`CODEBOT_PORT_TRACE=1`).
+    if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+        match answer {
+            Ok(_) => eprintln!("port {} {}: ok", call.scope, call.name),
+            Err(message) => eprintln!("port {} {}: error {message}", call.scope, call.name),
+        }
+    }
     if let Err(message) = answer
         && message.starts_with("The app has no port ")
     {
@@ -746,6 +753,9 @@ impl NativeHost for AgentPorts {
 
     fn notify(&self, event: &'static str, payload: &Value) -> bool {
         let handler = self.events.read().unwrap_or_else(PoisonError::into_inner).get(event).cloned();
+        if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+            eprintln!("engine event {event}: {}", if handler.is_some() { "taken" } else { "not taken" });
+        }
         match handler {
             Some(handler) => handler(payload),
             None => tracing::warn!(event, "No part of the agent host takes this engine event."),

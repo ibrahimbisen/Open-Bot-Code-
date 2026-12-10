@@ -167,6 +167,22 @@ impl ClientFactory for FakeFactory {
     }
 }
 
+/// An event for a failure text: an error in full, a conversation as its messages (author, status, text), else its type.
+fn event_summary(event: &Value) -> Value {
+    match event["type"].as_str() {
+        Some("error") => event.clone(),
+        Some("conversation") => {
+            let messages = event["snapshot"]["messages"].as_array().cloned().unwrap_or_default();
+            let parts: Vec<String> = messages
+                .iter()
+                .map(|message| format!("{}/{}/{}", message["author"], message["status"], message["text"]))
+                .collect();
+            json!(format!("conversation r{} turn {} [{}]", event["snapshot"]["revision"], event["snapshot"]["activeTurnId"], parts.join(", ")))
+        }
+        _ => event["type"].clone(),
+    }
+}
+
 fn open(folder: &Path) -> (Arc<AgentHost>, Arc<FakeFactory>) {
     // As the app with a temp HOME (`crates/core/src/channels/agent.rs`): the service starts at the first call.
     let config = AgentHostConfig {
@@ -321,7 +337,7 @@ async fn a_message_runs_a_turn_on_the_fake_codex_and_the_answer_is_in_the_conver
             panic!(
                 "no answer in time.\nconversation: {conversation}\nprovider requests: {:?}\nevents: {:?}\ndrain: {drain:?}\ndeliveries: {:?}",
                 lock(&factory.requests),
-                client.events.iter().map(|event| if event["type"] == "error" { event.clone() } else { event["type"].clone() }).collect::<Vec<_>>(),
+                client.events.iter().map(event_summary).collect::<Vec<_>>(),
                 deliveries_of(&host, &conversation),
             );
         }

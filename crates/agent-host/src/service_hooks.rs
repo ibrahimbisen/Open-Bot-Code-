@@ -1,7 +1,7 @@
 //! The `hooks.*` ports of the turn engine that are the agent service itself (`TurnLifecycleOptions.hooks` of
-//! agent-service.ts: 2069): `emit`, `emitFailure`, `emitError`, `emitToolUsage` and `checkFinish`. The hooks of the
-//! other parts are answered by their owners (docs/rust-migration/status/agent-host.md, "Engine ports of the `turns`
-//! scope").
+//! agent-service.ts: 2069): `emit`, `emitFailure`, `emitError`, `emitToolUsage`, `turnStopped`, `steerAgentMessage`,
+//! `conversationTurnEnded` and `checkFinish`. The hooks of the other parts are answered by their owners
+//! (docs/rust-migration/status/agent-host.md, "Engine ports of the `turns` scope").
 //!
 //! Owner: RT-WIRE3.
 use crate::host::{AgentHost, FAILURE_EVENT, ReportedError};
@@ -59,6 +59,18 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
     // `conversationTurnEnded: (..) => this.#memoryReview.turnEnded(..)`. GAP (RT-WIRE3): `memory-review.ts` is not ported,
     // so no memory review runs after turns; the turn ends as in TypeScript.
     answer("hooks.conversationTurnEnded", |_, _| Ok(Value::Null));
+    // `turnStopped: (agentId, taskId, turnId) => this.#stoppedTurn(agentId, taskId) === turnId || (taskId === null &&
+    // this.#requestedNewChats.has(agentId))`.
+    answer("hooks.turnStopped", |host, request| {
+        let agent_id = request.str_arg(0)?;
+        let task_id = request.arg(1).as_str();
+        let turn_id = request.str_arg(2)?;
+        let stopped = host.delivery().stopped_turn(host, agent_id, task_id).as_deref() == Some(turn_id);
+        Ok(json!(stopped || (task_id.is_none() && crate::engine_routes::limits::new_chat_requested(host, agent_id))))
+    });
+    // `steerAgentMessage: (recipientAgentId, deliveryId) => this.#steerAgentMessage(..., false)`. GAP (RT-WIRE3): no
+    // steer into a running turn yet (`delivery::steer_when_busy`), so the message waits in the queue for the turn end.
+    answer("hooks.steerAgentMessage", |_, _| Ok(Value::Null));
     // `emit: (event) => this.#emit(event)`.
     answer("hooks.emit", |host, request| {
         host.emit(request.arg(0).clone());

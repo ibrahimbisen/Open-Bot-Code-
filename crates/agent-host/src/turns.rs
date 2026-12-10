@@ -403,6 +403,9 @@ impl TurnRoute {
         let reply = match reply {
             Ok(reply) => reply,
             Err(message) => {
+                if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+                    eprintln!("turn engine {}: failed {message}", notification.method);
+                }
                 tracing::error!(method = %notification.method, message, "The Rust turn engine failed an event.");
                 return;
             }
@@ -433,6 +436,9 @@ impl TurnRoute {
     /// sections the TypeScript route drops.
     fn unsupported(&self, reply: &Value, what: &str, dropped: &[&str]) {
         let reason = reply.get("reason").and_then(Value::as_str).unwrap_or("").to_string();
+        if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+            eprintln!("turn engine {what}: unsupported {reason}");
+        }
         tracing::error!(what, reason, "The Rust turn engine has no branch for this work, and the app has no other turn loop.");
         let mut state = self.state();
         let count = state.handed_over.get(&reason).and_then(Value::as_u64).unwrap_or(0) + 1;
@@ -471,6 +477,12 @@ impl TurnRoute {
 
     /// `#take(reply, what)`: the probe, the finish checks to start, and the logs.
     fn take(&self, host: &Arc<AgentHost>, reply: &Value, what: &str) {
+        if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+            let status = reply.get("status").cloned().unwrap_or(Value::Null);
+            let message = reply.get("message").cloned().unwrap_or(Value::Null);
+            let failures = reply.get("quietFailures").cloned().unwrap_or(Value::Null);
+            eprintln!("turn engine {what}: status {status} message {message} quiet failures {failures}");
+        }
         self.take_probe(reply);
         if let Some(checks) = reply.get("checks").and_then(Value::as_array) {
             for check in checks {

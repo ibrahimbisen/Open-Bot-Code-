@@ -135,6 +135,8 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     file_history::register_ports(host, turns::SCOPE);
     // The `store.database.*` reads of the turn loop (`readActiveTurnId`, ...), as for the other scopes.
     ports::database::register_ports(host, turns::SCOPE);
+    // The `providers.*` ports and the account hooks of the turn loop (`mayFailOver`, `backupReadyAt`, ...).
+    providers::register_ports(host, turns::SCOPE);
     service_hooks::register_ports(host, turns::SCOPE);
     instructions::register_ports(host, turns::SCOPE);
     host.usage_limits().start(host);
