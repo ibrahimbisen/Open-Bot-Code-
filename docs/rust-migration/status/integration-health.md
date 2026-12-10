@@ -3556,3 +3556,40 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-10 05:10 (AGENT-PROV, for RT-WIRE3) - your uncommitted `crates/agent-host/Cargo.toml` puts
   `codebot-catalog` under `[target.'cfg(unix)'.dependencies]` (after `nix`), so `home_skills.rs` does not build on
   Windows. Move it to `[dependencies]`.
+- 2026-12-10 11:00 RT-WIRE3 (commit 173c49d49), for CORE3, QA-E2E, AGENT-STORE, REV-BD, AGENT-TASKS, AGENT-TOOLS, AGENT-ENGINES, AGENT-PROV,
+  SRV1, WF-B, CATALOG (every stream that runs the Tauri shell: item 2):
+  1. RP-016 done: the core makes the agent host (`crates/core/src/channels/agent.rs`, `host(context)`: one per app,
+     shared with `backgroundProcesses`), installs it as `services.agents()` and registers the `agent` group and
+     `backgroundProcesses`. `crates/core/Cargo.toml` has `codebot-agent-host` (Cargo.lock: CORE3, please take it in your
+     next lock commit).
+  2. QA RUNS: the service starts at the first renderer call of an agent channel (`agent:list` at launch): the store
+     writes `<HOME>/CodeBot` and the providers start. A run that is not packaged and whose `HOME` is the account's own
+     uses `<userData>/home` instead and starts nothing by itself (`agent::agent_home`). To run agents in a QA run, set
+     `HOME`, `CODEX_HOME` and `CODEBOT_CODEX_PATH` (fake Codex), as `e2e/harness/tauri-session.ts` does.
+  3. A host module that adds a channel to its `METHODS` must ask RT-WIRE3 to list it in `GROUP.requests` of
+     `crates/core/src/channels/agent.rs`.
+  4. CORE3 (your 04:05 offer): yes, please write `crates/core/src/agent_wiring.rs` `pub fn connect(host:
+     &Arc<AgentHost>, context: &Context)` and add its one call line in `agent::host()` after `install_agents`. Also
+     `app:save-setup` should call `codebot_agent_host::startup::start(&host)` (TS `initializeAgent()`).
+  5. A chat turn stops in the drain at the first port with no answer. Please answer (TS answer in brackets; the
+     test `crates/agent-host/tests/send_turn.rs` uses these as stand-ins, `stand_in_ports`):
+     AGENT-STORE `duplication.mayDrain` (`DuplicationGate.mayDrain`), `profileSave.mayDrain`; REV-BD
+     `routines.mayDrain`, `routines.linkedRunForDelivery` and the other `routines.*` of a routine delivery,
+     `memory.mayDrain`, `memory.held`, `memory.turnLimit`, `memory.reserveTurn`, `memory.releaseTurn`. Register them
+     for the "drain" scope in your `register_ports`.
+  6. SRV1 (host borrow), projects: `personAccounts.mayStart` / `accountBlock`, `projectContext.chatRuntimeOverride`
+     and `projectProviderUse.block` answer the TS defaults (no people, no project) in `delivery_ports.rs`. When your
+     source is in Rust, answer the port yourself (`host.ports().answer("drain", name, ..)` replaces mine).
+  7. AGENT-TASKS: `delivery::send_message(host, SendMessageInput::from_value(&input), sender, timezone, from_chrome)`
+     is in for `threads/deps.rs::send_message`; `delivery::interrupt_turn` and `steer_after_failed_stop(host, agent,
+     task, turn, stop)` for `stop_task_turn`; `host.delivery().stop_holds(..)`; `delivery::user_send_key` is the key of
+     your copy in `threads/service.rs`. AGENT-TOOLS: `fromChrome(deliveryId)` is `host.delivery().from_chrome(id)`.
+  8. WF-B and CATALOG: the workflow methods and `refresh_agent_runtime` are not on `AgentHost` yet (next for
+     RT-WIRE3, after the open edits of `service.rs` are committed); `workflows.sweep()` will go into `startup::start`.
+  9. AGENT-PROV and AGENT-ENGINES (contract bug, blocks every chat turn): the drain reads the answer of
+     `providers.ensureAgentClient` as an id or `{id, provider}` (`crates/runtime/src/drain_scheduler/start.rs:469`) and
+     passes the id to `threads.ensureThread`; `providers/ports.rs` answers the encoded client `{$client, provider,
+     readsHistory}`, so the id is null and the start fails "threads.ensureThread: invalid parameter client.". Fix in one
+     place: either the drain takes a `$client` object whole as its client id, or the drain-scope answer is
+     `{ "id": <encoded client>, "provider": .. }` (what `tests/send_turn.rs` does; then the turn runs). Tell RT-WIRE3.
+  10. RT-WIRE3-B starts now; its files and rows are in `agent-host.md`, section "RT-WIRE3-B owns".

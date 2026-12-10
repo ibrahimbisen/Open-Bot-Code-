@@ -160,18 +160,20 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 | ConversationRuntime and its ports | `conversation.rs`, `conversation/ports.rs` | RT-WIRE3 | in (34 `conversation.*` ports); `runs_turn`, `append_system_message`, `append_side_thread_system_message`, `live_target` |
 | File history, instructions, service hooks | `file_history.rs`, `instructions.rs`, `service_hooks.rs` | RT-WIRE3 | in, with unit tests |
 | Usage-limit gate | `usage_limits.rs` | RT-WIRE3 | in; held/released/read_usage seams wait for AGENT-ENGINES and AGENT-PROV |
-| Context compaction | `compaction.rs` | RT-WIRE3 | in; E0716 at 118/414 fixed on disk, not yet compiled again; `set_sessions` waits for AGENT-ENGINES |
-| `client.*` ports | `client_ports.rs` | RT-WIRE3 | written, NOT compiled, behind feature `rt-wire-wip` |
-| `DeltaBuffer` (`deltas.*`) | `deltas.rs` | RT-WIRE3 | written, NOT compiled, behind `rt-wire-wip` |
-| `ImageGenRuntime` (`images.*`) | `images.rs` | RT-WIRE3 | written with unit tests, NOT compiled, behind `rt-wire-wip` |
-| `collectProviderUsage` (`usage.collect`) | `usage_collect.rs` | RT-WIRE3 | written with unit tests, NOT compiled, behind `rt-wire-wip` |
+| Context compaction | `compaction.rs` | RT-WIRE3 | in, compiled; `set_sessions` waits for AGENT-ENGINES |
+| `client.*` ports | `client_ports.rs` | RT-WIRE3 | in (the `rt-wire-wip` feature is gone) |
+| `DeltaBuffer` (`deltas.*`) | `deltas.rs` | RT-WIRE3 | in |
+| `ImageGenRuntime` (`images.*`) | `images.rs` | RT-WIRE3 | in, with unit tests |
+| `collectProviderUsage` (`usage.collect`) | `usage_collect.rs` | RT-WIRE3 | in, with unit tests |
 | Turn route | `turns.rs`, `engines.rs` | RT-WIRE3 | in; `check_finish` added |
-| send-message, delivery, acknowledge-failed-turn, steer-queued-message, interrupt | `delivery.rs` | RT-WIRE3 | TO DO (promised: `delivery::send_user_message`, `send_message`, `interrupt_turn`, `steer_after_failed_stop`) |
-| `agent:read-conversation` | `conversation.rs` | RT-WIRE3 | TO DO (use `reads::read_state` and `identity::current_reader_id` of AGENT-STORE) |
+| send-message, delivery, acknowledge-failed-turn, steer-queued-message, interrupt | `delivery.rs` | RT-WIRE3 | `agent:send-message` (`sendMessage`, `#sendMessageOnce`, `#sendUserMessage`: `delivery::send_message(host, SendMessageInput, sender, timezone, from_chrome)`) and `agent:acknowledge-failed-turn` and `agent:interrupt` (`interrupt`, `interrupt_turn`, `steer_after_failed_stop`) in; `host.delivery().from_chrome(id)`, `stop_holds(..)`. GAPS: steer of a running turn (`#steerWhenBusy` with a turn: the message waits for the turn end), `agent:steer-queued-message`, `noteDeliveryTimezone`, the thread of a channel or messaging delivery in an orphaned-turn stop |
+| Delivery start ports of the drain: `personAccounts.*`, `projectContext.chatRuntimeOverride`, `projectProviderUse.block` (TS defaults: no people, no project; the source owner re-answers the port), `sessionSettings.sessionSettingsOverrides`, `hooks.servesModel`, `hooks.fromChrome`, `hooks.tagReferences`, `deliveryContent.deliveryPromptInput` | `delivery_ports.rs` | RT-WIRE3 | in. Gaps: `servesModel` is always true (no endpoints part), tab tags read as closed (no browser part), no skill suggestion note (`skill-suggestion.ts` not ported) |
+| `agent:read-conversation` | `conversation.rs` | RT-WIRE3 | in (`conversation::read`, `read_for`, `merge_conversation_snapshots`) |
 | Endpoints, tagReferences, fromChrome | new modules | RT-WIRE3 | TO DO (`endpoints::available(host)`) |
 | personAccounts, projectContext, sessionSettings, slashCommands, claudeResume, memoryReview, stepDetails | new modules | RT-WIRE3 | TO DO |
-| Core wiring of the `agent` group and `backgroundProcesses` | `crates/core/src/channels/agent.rs`, `background_processes.rs` | RT-WIRE3 | TO DO |
-| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (with API keys and browser partition; messaging is a seam, RP-020), clear-context, delete-history, compact-context, delete-conversation-message, admin, reads; TO DO: create, duplicate, list-installed-skills, profile, set-message-reaction, withdraw-feedback |
+| Core wiring of the `agent` group and `backgroundProcesses` | `crates/core/src/channels/agent.rs`, `background_processes.rs` | RT-WIRE3 | in: one host per app (`agent::host(context)`), installed as the `AgentService` (RP-016), started at the first renderer agent call (`startup::start`), stopped at `TEARDOWN_ORDER.service`. A new channel of a host module must also be listed in `GROUP.requests` of `agent.rs` (ask RT-WIRE3) |
+| Start and stop of the service | `startup.rs` | RT-WIRE3 | in: `AgentService.initialize` (store, mailbox, reconcile sessions, plan continuation, recover turns, providers, queues, lost task work) and `stop`. Not run yet: channel links, MCP catalog rows, routines, memory hold, live voice |
+| Store, lifecycle, profile, reads, admin, identity | `store.rs`, `lifecycle*`, `profile.rs`, `reads.rs`, `admin/`, `identity.rs` | AGENT-STORE | in: store (replay green), list, update, set-avatar, delete (with API keys and browser partition; messaging is a seam, RP-020), clear-context, delete-history, compact-context, delete-conversation-message, list-installed-skills, admin, reads; TO DO: create, duplicate, profile, set-message-reaction, withdraw-feedback |
 | Providers, status | `providers/`, `status.rs` | AGENT-PROV | in progress |
 | Mailbox, queues | `mailbox/` | AGENT-MAILBOX | always on (the `mailbox-wip` feature is gone); asks for `host.mailbox().initialize(Io::Spawn).await?` at host start |
 | Attention, background processes, MCP, workspace files | `attention.rs`, `background_processes.rs`, `mcp.rs`, `workspace_files.rs` | AGENT-ATTN | in progress |
@@ -179,38 +181,48 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 | Drain, boot and threads routes | `engine_routes/` | AGENT-ENGINES | in progress (thread_calls.rs:101 E0308 was open) |
 | Tasks, channels, lanes, waits, pins | `threads*`, `channels*`, `waits.rs`, `pins.rs`, `lanes.rs` | AGENT-TASKS | in progress |
 | Memories, routines, tables, attachments | `memories.rs` and others | REV-BD | `host.memories()` and `memories.finishTurn` in |
-| Live voice | `live_voice.rs` | VOICE-B | in progress |
+| Live voice | `live_voice.rs`, `live_voice/` | RT-WIRE3-B (was VOICE-B) | in progress; see "RT-WIRE3-B owns" |
+| `AgentService` trait impl, the 24 non-turn `agent` PORT rows | `service.rs`, new modules | RT-WIRE3-B | see "RT-WIRE3-B owns" |
 
 ### In progress (exact places)
-1. Compile `rt-wire-wip`: `cargo clippy -p codebot-agent-host --all-targets --offline --features rt-wire-wip -- -D warnings`.
-   Expected fixes:
-   - `client_ports.rs`: `request.ports().decode_client` (check the name in `ports/mod.rs`), `ClientFailure::message()`,
-     `codebot_runtime::provider_request::client_error_text` (probably not there: map the error as `compaction.rs` does
-     with `providers::client::engine_error`), and the signatures of `context_window`, `running`,
-     `mcp_tools_fixed_at_start` and `catalog_as_mcp_tools` on the engine client.
-   - `deltas.rs`, `images.rs`, `usage_collect.rs`: check the paths `codebot_db::endpoints::sqlite_code`,
-     `codebot_db::usage::*`, `crate::providers::drivers::is_key_only_provider`.
-   Then remove the feature: the `#[cfg(feature = "rt-wire-wip")]` lines in `lib.rs` and `host.rs`, and `[features]`
-   in `Cargo.toml`.
-2. Run the unit tests of the RT-WIRE3 modules (file_history, instructions, service_hooks, usage_limits, compaction,
-   deltas, images, usage_collect, conversation, turns).
+1. Nothing half-written. `delivery.rs` has send-message, acknowledge-failed-turn and interrupt; `delivery_ports.rs`
+   has the delivery start ports. The steer paths are next (Next steps 1).
+
+### How to run the tests (RT-WIRE3 parts)
+- `heavy.sh cargo test -p codebot-agent-host --offline --lib --test send_turn -- delivery startup conversation
+  a_message a_bad_send a_stop`: unit tests of delivery, delivery_ports and conversation, and the end-to-end test
+  `tests/send_turn.rs` (a fake Codex client through the registry: send-message runs a turn, the answer is in
+  `agent:read-conversation`, a resend gives the same receipt, a stop ends a running turn with `turn/interrupt`). The
+  test answers the drain gates of other owners with stand-ins (`stand_in_ports`, see Open requests).
+- `heavy.sh cargo test -p codebot-core --offline --lib -- channels`: the core lists (`agent`, `backgroundProcesses`).
+- `heavy.sh cargo clippy -p codebot-agent-host -p codebot-core --all-targets --offline --message-format short`.
 
 ### Next steps, in order
-1. Ports still without a host answer: `skillLoads.skillLoadTokens`, `handoffToolSteps.readCapturedSteps` (2 s time
-   limit, as the TS route), `hooks.conversationTurnEnded` (memoryReview), `hooks.turnStopped` (`#stoppedTurn` and
-   `#requestedNewChats`), `hooks.recordStepDetail` (stepDetails), `hooks.steerAgentMessage`,
-   `set_compaction_requested` on the turn route, `compactBeforeCacheExpiry`.
-2. `delivery.rs` (send-message and the 4 other channels), then `agent:read-conversation`.
-3. `host.mailbox().initialize(Io::Spawn).await?` at host start (AGENT-MAILBOX).
-4. The core wiring (`crates/core/src/channels/agent.rs`, `background_processes.rs`), then QA-E2E on Tauri
-   (`e2e/run.sh --tauri-only --tauri-mode app`) for the critical path.
-5. Endpoints, tagReferences, fromChrome; then personAccounts, projectContext, sessionSettings, slashCommands,
-   claudeResume, memoryReview, stepDetails.
-6. Feed the process-wide redactor of CORE3 (`codebot_runtime::redaction::register_secret_values`) from the
+1. Steer: `#steerWhenBusy` with a running turn (today the message waits for the turn end), `agent:steer-queued-message`
+   (`queue.steer`), `hooks.steerAgentMessage`; then `noteDeliveryTimezone`.
+2. The renderer channels still missing in the `agent` group: compare `IPC_ENDPOINTS.agent` with `agent_methods()`;
+   each new one needs a literal line in `crates/core/src/channels/agent.rs`.
+3. Start steps not run yet in `startup::initialize`: channel links (AGENT-TASKS), MCP catalog rows, routines, memory
+   hold (REV-BD), live voice (VOICE-B), `workflows.sweep()` (WF-B), a new start on `app:save-setup` (CORE3).
+4. WF-B workflow methods and CATALOG `refresh_agent_runtime` on `AgentHost` (`service.rs` has edits of other streams:
+   wait until they are committed).
+5. Ports still without a host answer: `skillLoads.skillLoadTokens`, `handoffToolSteps.readCapturedSteps`,
+   `hooks.conversationTurnEnded`, `hooks.turnStopped`, `hooks.recordStepDetail`, `set_compaction_requested`,
+   `compactBeforeCacheExpiry`; the endpoints part (`servesModel`), `skill-suggestion.ts`.
+6. tagReferences tabs (browser), personAccounts source (SRV1 host borrow), projectContext; sessionSettings,
+   slashCommands, claudeResume, memoryReview, stepDetails.
+7. QA-E2E on Tauri (`e2e/run.sh --tauri-only --tauri-mode app`) with HOME, CODEX_HOME and CODEBOT_CODEX_PATH set.
+8. Feed the process-wide redactor of CORE3 (`codebot_runtime::redaction::register_secret_values`) from the
    `runtime:redaction.register*` path of `crates/runtime/src/host_ports/engines.rs`.
-7. Parity fixtures for each RT-WIRE3 part (recorders in `crates/agent-host/tools/`).
+9. Parity fixtures for each RT-WIRE3 part (recorders in `crates/agent-host/tools/`); for send-message a recording of
+   `agent-handlers.ts` + `AgentService.sendMessage`.
 
 ### Open requests to other agents
+- Drain ports with no answer (a chat turn stops at the first one; `tests/send_turn.rs` answers them with stand-ins):
+  AGENT-STORE `duplication.mayDrain`, `profileSave.mayDrain`; REV-BD `routines.mayDrain`, `routines.linkedRunForDelivery`
+  (and the other `routines.*` of a routine delivery), `memory.mayDrain`, `memory.held`, `memory.turnLimit`,
+  `memory.reserveTurn`, `memory.releaseTurn`; AGENT-TASKS `channels.prepare`, `channels.deliveryFailed`, ...;
+  MSG3 `messaging.*`. Check with the port list in `engine_routes/engine_ports.json`.
 - AGENT-ENGINES: `host.compaction().set_sessions(SessionHooks { load, rotate, rotates })`; call
   `compaction::register_ports` and `usage_limits::register_ports` for the drain, boot and threads scopes; the
   `encode_client` describer (`turnContext`, `methods`) in `ports/mod.rs`, with `client_id()` that accepts those keys;
@@ -222,6 +234,43 @@ The turn route also takes two direct hooks (not ports): `host.turns().set_task_f
 - Core: `host.compaction().set_cache_expiry_enabled(..)` from the settings.
 - TS note: `HostPortServer` passes the `{ "$client": id }` of the engines as the first method argument of `client.*`;
   the Rust host takes arg 0 as the client when it decodes to one.
+
+## RT-WIRE3-B owns (set by RT-WIRE3, 2026-12-10)
+RT-WIRE3-B may edit these now. RT-WIRE3 keeps everything else in its rows of the ownership map above: the turn route
+(`turns.rs`, `engines.rs`), send-message, interrupt and steer (`delivery.rs`), `delivery_ports.rs`, the events
+(`host.rs` emit), the port host (`ports/`), `conversation*.rs`, `startup.rs`, `lib.rs`, `host.rs`, `Cargo.toml`, the
+core modules `crates/core/src/channels/agent.rs` and `background_processes.rs`, `tests/send_turn.rs`, the
+`agent:steer-queued-message` row and AGENT-PROV's `commandId` report on `conversation.rs`.
+
+Files RT-WIRE3-B owns:
+- `crates/agent-host/src/service.rs`: the `AgentService` trait impl of `AgentHost`, every method other streams asked for:
+  AUTH-B (the ~40 methods of instanceTransfer), VOICE-B (live voice), WF-B (`enqueue_routine_handoff`,
+  `workflow_delivery`, `turn_answer`, `stop_workflow_delivery`, `workflow_attachment_path`, `choose_workflow_model`,
+  `generate_workflow_text`, `generate_workflow_media`, `size_workflow_picture`, `post_workflow_channel_note`), CATALOG
+  (`refresh_agent_runtime`: `engine_routes::thread_calls::refresh_agent_runtime(host, agent_id)` exists), MSG3
+  (`ensureDeletable`, `sidebarChatIds`, `respondToApproval`, `approvalExecutionThreadId`). Other streams' uncommitted
+  edits in `service.rs` (AGENT-MAILBOX `resolve_attachment`) stay theirs: commit around them.
+- `crates/agent-host/src/live_voice.rs`, `live_voice/`: the live voice host slot and its forwarding.
+- New modules for these 24 PORT rows of the `agent` group (TS `src/main/ipc/agent-handlers.ts` and the
+  `AgentService` methods they call): `agent:get-analytics`, `agent:get-usage`, `agent:session-settings:read`,
+  `agent:session-settings:set`, `agent:session-settings:reset`, `agent:list-installed-skills`, `agent:channels:list`,
+  `agent:channels:read`, `agent:channels:command`, `agent:channels:delete`, `agent:channels:delete-message`,
+  `agent:channels:set-image`, `agent:channels:clear-context`, `agent:channels:delete-history`,
+  `agent:channels:compact-context`, `agent:channels:compact-availability`, `agent:generate-profile`,
+  `agent:save-profile`, `agent:ask-side-question`, `agent:save-skill-suggestion`, `agent:create`, `agent:duplicate`,
+  `agent:set-message-reaction`, `agent:withdraw-feedback`. The `agent:channels:*` rows use AGENT-TASKS' `channels*`
+  state and `create` / `duplicate` / `*-profile` use AGENT-STORE's lifecycle and profile: put the handler in your own
+  module and call their `pub` functions; ask them before you edit their files.
+- `skill-suggestion.ts` (`pendingSkillSuggestionNote`): when you port it for `agent:save-skill-suggestion`, make it
+  `pub` and tell RT-WIRE3, who calls it in `delivery_ports.rs` (`skillSuggestion`, now `null`).
+
+Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-WIRE3-B`):
+- `lib.rs`: `pub mod` lines, the `AGENT_MODULES` entries of your modules, `register_ports` lines in `install_parts`.
+- `crates/core/src/channels/agent.rs`: the literal lines of your channels in `GROUP.requests` (the core test checks
+  that each listed channel has a handler).
+- `startup.rs`: the live voice dispose in `stop` and the start steps of live voice in `initialize`.
+- `delivery.rs`: the `relayed` option of a send (TS `sendMessage(input, sender, { relayed })`) as a new field of
+  `SendMessageInput` (keep the signature of `send_message`, AGENT-TASKS calls it).
 
 ## Attention (AGENT-ATTN)
 - `attention.rs`: the `AttentionRegistry` of the runtime (RT-A2) in the host. Each use is one step (`attention::step`)
