@@ -242,12 +242,33 @@ impl ChannelFolders {
 }
 
 /// Registers the channels of the group. Each call runs to its end even when its caller goes away.
+impl ChannelFolders {
+    /// W-17: the check of a renderer call (the registered channel), before `call`: a folder is added only when the
+    /// shell approved it from a file id of a drop (the folder dialog adds by itself).
+    pub fn gate(&self, method: &str, params: &Value) -> Result<(), ServiceError> {
+        if method != ADD {
+            return Ok(());
+        }
+        let Ok((server_id, payload)) = inputs::agent_request(params) else { return Ok(()) };
+        let Ok(input) = inputs::channel_folder(payload) else { return Ok(()) };
+        if server_id == LOCAL_SERVER_ID
+            && !codebot_app_services::path_grants::take_approval(std::path::Path::new(&input.path))
+        {
+            return Err(ServiceError::new(texts::NOT_GRANTED));
+        }
+        Ok(())
+    }
+}
+
 pub fn register(registry: &mut Registry, folders: &Arc<ChannelFolders>) {
     for method in METHODS {
         let folders = Arc::clone(folders);
         registry.register(method, move |call| {
             let folders = Arc::clone(&folders);
-            spawned(async move { folders.call(&call.method, &call.params).await })
+            spawned(async move {
+                folders.gate(&call.method, &call.params)?;
+                folders.call(&call.method, &call.params).await
+            })
         });
     }
 }

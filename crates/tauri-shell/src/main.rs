@@ -102,8 +102,12 @@ async fn dispatch(
     native: State<'_, Arc<native::Native>>,
     routes: State<'_, Arc<routes::Routes>>,
     channel: String,
-    args: Vec<Value>,
+    mut args: Vec<Value>,
 ) -> Result<Value, String> {
+    // W-17: file ids of this window become paths; a raw path where only an id is taken is refused.
+    if let (Some(first), Some(drops)) = (args.first_mut(), tauri::Manager::try_state::<drops::LastDrops>(&app)) {
+        drops.vet(webview.label(), &channel, first)?;
+    }
     let first = args.first().cloned().unwrap_or(Value::Null);
     match channel.as_str() {
         "spike:ping" => return Ok(json!({ "pong": first })),
@@ -527,6 +531,7 @@ fn main() {
             test_compat::shell_test_drag,
             test_compat::shell_test_appearance,
             drops::shell_drop_path_kinds,
+            drops::shell_drop_mint,
             color_pick::shell_pick_color,
             migration::migration_renderer_backdrop,
             migration::migration_renderer_seeded,

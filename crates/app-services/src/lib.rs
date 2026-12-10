@@ -30,6 +30,7 @@ pub mod error;
 pub mod events;
 pub mod host;
 pub mod parent;
+pub mod path_grants;
 pub mod servers;
 pub mod shell;
 pub mod skills;

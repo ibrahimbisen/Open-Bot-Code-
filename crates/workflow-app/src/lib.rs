@@ -258,6 +258,9 @@ impl WorkflowApp {
             Ok(parsed) => parsed,
             Err(failure) => return (Err(failure), Vec::new()),
         };
+        if let Err(failure) = require_granted_folder(channel, &parsed) {
+            return (Err(failure), Vec::new());
+        }
         let _turn = self.turn.lock().await;
         self.answer_in_turn(channel, parsed).await
     }
@@ -334,6 +337,9 @@ impl WorkflowApp {
             let servers = self.services.servers();
             return projects::remote::call(&*servers, &server_id, channel, &parsed).await.map_err(RpcError::from);
         }
+        if let Err(failure) = require_granted_folder(channel, &parsed) {
+            return Err(RpcError::from(failure));
+        }
         let _turn = self.turn.lock().await;
         let (result, emitted) = self.answer_in_turn(channel, parsed).await;
         for (name, payload) in emitted {
@@ -357,7 +363,7 @@ impl WorkflowApp {
         if let Some(pick) = picker {
             let picked = pick(dialog).await.map_err(|error| RpcError::from(Failure::from(error)))?;
             let Some(path) = picked else { return Ok(serde_json::json!({ "outcome": "cancelled" })) };
-            return self.project_call(projects::CHECK_FOLDER, &serde_json::json!({ "path": path }), &call.events).await;
+            return self.checked_folder(&path, &call.events).await;
         }
         if self.picking.swap(true, Ordering::SeqCst) {
             return Ok(serde_json::json!({ "outcome": "cancelled" }));
@@ -369,6 +375,50 @@ impl WorkflowApp {
         let answer = answer.map_err(|error| RpcError::from(Failure::from(error)))?;
         let picked = if answer["canceled"] == true { None } else { answer["filePaths"].get(0).and_then(Value::as_str) };
         let Some(path) = picked else { return Ok(serde_json::json!({ "outcome": "cancelled" })) };
-        self.project_call(projects::CHECK_FOLDER, &serde_json::json!({ "path": path }), &call.events).await
+        self.checked_folder(path, &call.events).await
+    }
+
+    /// `checkFolder` of a folder that the dialog returned; the renderer may then add it (W-17).
+    async fn checked_folder(self: &Arc<Self>, path: &str, events: &EventSink) -> CallResult {
+        let result = self.project_call(projects::CHECK_FOLDER, &serde_json::json!({ "path": path }), events).await?;
+        codebot_app_services::path_grants::note_chosen_folder(path);
+        if let Some(checked) = result["path"].as_str() {
+            codebot_app_services::path_grants::note_chosen_folder(checked);
+        }
+        Ok(result)
+    }
+}
+
+/// W-17: a folder that the renderer adds to a project must come from the project folder dialog or from a drop that the
+/// main side handed out.
+fn require_granted_folder(channel: &str, parsed: &projects::Parsed) -> Outcome<()> {
+    if channel == "projects:add-folder"
+        && let projects::Parsed::Input(input) = parsed
+        && !input["path"].as_str().is_some_and(codebot_app_services::path_grants::is_granted_folder)
+    {
+        return Err(Failure::text(NOT_GRANTED));
+    }
+    Ok(())
+}
+
+/// The refusal of a folder or file that the main side did not hand out (W-17).
+pub const NOT_GRANTED: &str = "File not granted. Drop or choose the file again.";
+
+#[cfg(test)]
+mod w17_tests {
+    use super::*;
+    use codebot_app_services::path_grants::{approve, note_chosen_folder};
+
+    #[test]
+    fn a_raw_project_folder_is_refused_and_a_dialog_or_drop_folder_passes() {
+        let parsed = |path: &str| projects::Parsed::Input(serde_json::json!({ "projectId": "p", "path": path }));
+        let refusal = require_granted_folder("projects:add-folder", &parsed("/Users/me/.ssh")).unwrap_err();
+        assert_eq!(refusal.message, NOT_GRANTED);
+        note_chosen_folder("/tmp/w17-chosen");
+        assert!(require_granted_folder("projects:add-folder", &parsed("/tmp/w17-chosen")).is_ok());
+        approve(std::path::Path::new("/tmp/w17-dropped"));
+        assert!(require_granted_folder("projects:add-folder", &parsed("/tmp/w17-dropped")).is_ok());
+        assert!(require_granted_folder("projects:add-folder", &parsed("/tmp/w17-dropped")).is_err());
+        assert!(require_granted_folder("projects:list", &parsed("/anything")).is_ok());
     }
 }

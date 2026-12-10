@@ -4,7 +4,7 @@
 // position), build one empty `File` per path, remember file -> path, and replay the drag as synthetic HTML5
 // `dragenter` / `dragover` / `dragleave` / `drop` events at that point, so drop overlays show while the files hover
 // and the drop lands where they show. The preload then calls `webUtils.getPathForFile(file)` (electron-shim.ts) and
-// gets the path from this table. The File body stays empty: the preload only reads bytes when the path is empty.
+// gets the file id of the drop from this table (W-17: an opaque `obc-file:` id from the shell, not the path). The File body stays empty: the preload only reads bytes when the path is empty.
 // Tauri sends a drag to the window it happens in; the listeners have this webview's label as their target, so a drag
 // over another window never lands here (tauri-global.ts). WKWebView and WebKitGTK give the position in CSS pixels,
 // WebView2 in device pixels. Before the drop, the shell tells folders from files (`shell_drop_path_kinds`), and
@@ -66,9 +66,7 @@ function baseName(path: string): string {
 
 export function filesForPaths(paths: readonly string[]): File[] {
   return paths.map((path) => {
-    const file = new File([], baseName(path));
-    droppedPaths.set(file, path);
-    return file;
+    return new File([], baseName(path));
   });
 }
 
@@ -76,6 +74,13 @@ function transferFor(files: readonly File[]): DataTransfer {
   const transfer = new DataTransfer();
   for (const file of files) transfer.items.add(file);
   return transfer;
+}
+
+/** W-17: `shell_drop_mint`'s answer (one file id per path), or `null` when it is not that. */
+export function fileIds(value: unknown, count: number): string[] | null {
+  if (!Array.isArray(value) || value.length !== count) return null;
+  const ids = value.filter((id): id is string => typeof id === "string" && id.startsWith("obc-file:"));
+  return ids.length === count ? ids : null;
 }
 
 export function pathKinds(value: unknown, count: number): boolean[] | null {
@@ -155,7 +160,17 @@ export function installDropPaths(): void {
     if (session) dispatchDrag("dragleave", session.target, session.transfer, { x: 0, y: 0 }, null);
     session = null;
   };
+  // W-17: after the drop the shell gives a file id for each dropped path (only for the paths of the last drop on this
+  // window); the preload's `getPathForFile` answers with that id, never with the path, and the main side takes only ids.
+  const grant = async (paths: string[], files: readonly File[]): Promise<void> => {
+    const answer = await tauri.core.invoke("shell_drop_mint", { paths }).catch(() => null);
+    fileIds(answer, files.length)?.forEach((id, index) => {
+      const file = files[index];
+      if (file) droppedPaths.set(file, id);
+    });
+  };
   const markFolders = async (paths: string[], files: readonly File[]): Promise<void> => {
+    await grant(paths, files);
     const answer = await tauri.core.invoke("shell_drop_path_kinds", { paths }).catch(() => null);
     const kinds = pathKinds(answer, files.length);
     kinds?.forEach((folder, index) => {

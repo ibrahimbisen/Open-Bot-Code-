@@ -292,7 +292,13 @@ impl Links {
             return none;
         }
         match list_mac_browsers() {
-            Ok(list) => list,
+            Ok(list) => {
+                let apps = list["browsers"].as_array().into_iter().flatten().chain([&list["defaultBrowser"]]);
+                for path in apps.filter_map(|app| app["path"].as_str()) {
+                    codebot_app_services::path_grants::note_chosen_app(path);
+                }
+                list
+            }
             Err(error) => {
                 tracing::warn!(%error, "The list of browsers did not load.");
                 none
@@ -309,6 +315,10 @@ impl Links {
                 vec![dialogs::Filter { name: APPLICATIONS_FILTER.to_owned(), extensions: vec!["app".to_owned()] }];
         }
         let paths = dialogs::open(&self.app, &request).await?;
+        // W-17: the link preference takes an app path only from the dialog or the list of browsers.
+        if let Some(path) = paths.first() {
+            codebot_app_services::path_grants::note_chosen_app(path);
+        }
         Ok(paths.first().map_or(Value::Null, |path| json!({ "name": app_name(path), "path": path })))
     }
 }

@@ -337,3 +337,32 @@ fn the_remote_answers_are_checked_as_electron() {
         assert_eq!(decode(value), wanted, "{} {value}", sample["decoder"]);
     }
 }
+
+/// W-17: what the registered channels check before the service sees a renderer call (the replays above call the
+/// services themselves).
+#[tokio::test]
+async fn a_renderer_path_is_refused_unless_the_main_side_handed_it_out() {
+    use codebot_app_services::path_grants::approve;
+    let w = world();
+    let agent = w.fixture["agents"][0].clone();
+    let (id, workspace) = (agent["id"].as_str().unwrap(), agent["workspacePath"].as_str().unwrap());
+    let elsewhere = tempfile::tempdir().unwrap();
+    let raw = |path: &str| json!({ "serverId": "local", "payload": { "agentId": id, "path": path } });
+    let refused = |result: Result<(), ServiceError>| result.unwrap_err().message;
+    // Agent folders: a raw path outside what the agent reaches is refused; one inside its workspace passes.
+    let outside = elsewhere.path().to_str().unwrap();
+    assert_eq!(refused(w.agents.gate(agent_folders::ADD, &raw(outside)).await), "File not granted. Drop or choose the file again.");
+    assert!(w.agents.gate(agent_folders::ADD, &raw(&format!("{workspace}/sub"))).await.is_ok());
+    // A dropped folder (approved by the shell once) passes, once.
+    approve(elsewhere.path());
+    assert!(w.agents.gate(agent_folders::ADD, &raw(outside)).await.is_ok());
+    assert!(w.agents.gate(agent_folders::ADD, &raw(outside)).await.is_err());
+    // Another server's path is that host's own.
+    assert!(w.agents.gate(agent_folders::ADD, &json!({ "serverId": "s1", "payload": { "agentId": id, "path": outside } })).await.is_ok());
+    // Channel folders: a raw path is refused, an approved one passes once.
+    let channel = json!({ "serverId": "local", "payload": { "channelId": "c1", "path": outside } });
+    assert!(w.channels.gate(channel_folders::ADD, &channel).is_err());
+    approve(elsewhere.path());
+    assert!(w.channels.gate(channel_folders::ADD, &channel).is_ok());
+    assert!(w.channels.gate(channel_folders::ADD, &channel).is_err());
+}

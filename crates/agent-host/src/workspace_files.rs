@@ -685,7 +685,6 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> AgentResult<T> + Sen
 /// The agent of a local workspace call (`#agentForFile(agentId)`) and what `localWorkspaceAccess(agent)` needs.
 struct LocalAgent {
     agent: WorkspaceAgent,
-    lock_enforced: bool,
     additional_folders: Vec<String>,
     db: Arc<MainDb>,
     home: String,
@@ -708,8 +707,6 @@ impl LocalAgent {
         Ok(Self {
             // `agentWorkingDirectory(agent)` without a project: the workspace.
             agent: WorkspaceAgent { id: string("id"), working_directory: workspace_path.clone(), workspace_path },
-            // `lockEnforced(agent)` without a project: `workspaceAccessEnforced(agent)`.
-            lock_enforced: agent.get("access").and_then(Value::as_str) == Some("workspace"),
             additional_folders,
             db: Arc::clone(host.main_db()),
             home: host.home().to_string_lossy().into_owned(),
@@ -726,8 +723,15 @@ impl LocalAgent {
                 folders.push(folder);
             }
         }
-        PathOptions { allow_outside: !self.lock_enforced, allowed_roots: folders, ..PathOptions::default() }
+        renderer_options(folders)
     }
+}
+
+/// W-17: what the renderer's preview, open and list calls may reach: the workspace and the agent's folders, never a
+/// path outside them, also for an agent without a folder lock (TS `localWorkspaceAccess` has `allowOutside:
+/// !lockEnforced`; the agent's own file tools keep that). An agent's file that lies elsewhere is not shown by path.
+fn renderer_options(allowed_roots: Vec<String>) -> PathOptions {
+    PathOptions { allow_outside: false, allowed_roots, ..PathOptions::default() }
 }
 
 /// `ChannelStore.memberFolders(agentId)`, read from the app database (the agent store opened it at its start). A
@@ -814,6 +818,32 @@ mod tests {
         assert_eq!(home_relative("/u/a", "/u"), "~/a");
         assert_eq!(home_relative("/ua", "/u"), "/ua");
         assert_eq!(home_relative("/u", "/u"), "~");
+    }
+
+    #[test]
+    fn the_renderer_cannot_reach_a_file_outside_the_agent_folders() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let granted = tempfile::tempdir().unwrap();
+        for dir in [&workspace, &outside, &granted] {
+            std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        }
+        let text = |dir: &tempfile::TempDir| dir.path().canonicalize().unwrap().to_string_lossy().into_owned();
+        let agent = WorkspaceAgent {
+            id: "agent-1b4e28ba-2fa1-41d2-883f-0e9e6d8c8f11".into(),
+            workspace_path: text(&workspace),
+            working_directory: text(&workspace),
+        };
+        let options = renderer_options(vec![text(&granted)]);
+        let resolve = |dir: &tempfile::TempDir| {
+            resolve_workspace_file(&agent, &format!("{}/a.txt", text(dir)), &options, "/nowhere")
+        };
+        assert!(resolve(&workspace).is_ok());
+        assert!(resolve(&granted).is_ok());
+        assert!(resolve(&outside).is_err(), "a path outside the folders is refused");
+        let unlocked = PathOptions { allow_outside: true, ..PathOptions::default() };
+        let old = resolve_workspace_file(&agent, &format!("{}/a.txt", text(&outside)), &unlocked, "/nowhere");
+        assert!(old.is_ok(), "the agent's own tools keep the unlocked behavior");
     }
 
     #[test]

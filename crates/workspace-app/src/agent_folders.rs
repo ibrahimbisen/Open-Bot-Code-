@@ -295,7 +295,7 @@ impl AgentFolders {
         if roots.contains(&path) {
             return Ok(refused(&path, "root", current));
         }
-        if !roots.iter().any(|root| folder_inside(root, &path)) {
+        if !roots.iter().filter(|root| !root.is_empty()).any(|root| folder_inside(root, &path)) {
             return Ok(refused(&path, "outside", current));
         }
         let excluded = strings_of(&current, "excluded");
@@ -309,6 +309,39 @@ impl AgentFolders {
         let replaced: Vec<String> = excluded.iter().filter(|folder| !kept.contains(folder)).cloned().collect();
         let list = self.save(agent_id, "excludedFolders", kept.into_iter().chain([path.clone()]).collect()).await?;
         Ok(json!({ "outcome": "excluded", "path": path, "replaced": replaced, "list": list }))
+    }
+
+    /// W-17: the check of a renderer call (the registered channel), before [`Self::call`]; the parity replays of the
+    /// Electron services call [`Self::call`] itself.
+    pub async fn gate(&self, method: &str, params: &Value) -> Result<(), ServiceError> {
+        if method != ADD {
+            return Ok(());
+        }
+        let Ok((server_id, payload)) = inputs::agent_request(params) else { return Ok(()) };
+        let Ok(input) = inputs::add_agent_folder(payload) else { return Ok(()) };
+        if server_id != LOCAL_SERVER_ID {
+            return Ok(());
+        }
+        self.require_granted(&input.agent_id, &input.path).await
+    }
+
+    /// W-17: a folder that the renderer adds must be one that the main side handed out (a file id of a drop, approved
+    /// by the shell) or one inside what the agent already reaches: its workspace, its folders, the folders of its
+    /// project and of its channels.
+    async fn require_granted(&self, agent_id: &str, path: &str) -> Result<(), ServiceError> {
+        if codebot_app_services::path_grants::take_approval(std::path::Path::new(path)) {
+            return Ok(());
+        }
+        let agent = self.require_agent(agent_id).await?;
+        let mut roots = self.effective_folders(&agent).await?;
+        roots.push(text_of(&agent, "workspacePath"));
+        let path = path.to_owned();
+        let inside = blocking(move || {
+            let real = real_folder(&path);
+            roots.iter().filter(|root| !root.is_empty()).any(|root| folder_inside(&real_folder(root), &real))
+        })
+        .await;
+        if inside { Ok(()) } else { Err(ServiceError::new(texts::NOT_GRANTED)) }
     }
 
     /// `add(agentId, picked, replace?)`, one change of an agent at a time.
@@ -531,7 +564,10 @@ pub fn register(registry: &mut Registry, folders: &Arc<AgentFolders>) {
         let folders = Arc::clone(folders);
         registry.register(method, move |call| {
             let folders = Arc::clone(&folders);
-            spawned(async move { folders.call(&call.method, &call.params).await })
+            spawned(async move {
+                folders.gate(&call.method, &call.params).await?;
+                folders.call(&call.method, &call.params).await
+            })
         });
     }
 }

@@ -4,6 +4,8 @@
 /// `error.app.notReady`.
 pub const NOT_READY: &str = "OpenBot Code is not ready.";
 /// `error.team.folderUnavailable`: a browse of this computer's folders from this computer.
+/// W-17: a path that the main side did not hand out.
+pub const NOT_GRANTED: &str = "File not granted. Drop or choose the file again.";
 pub const FOLDER_UNAVAILABLE: &str = "This folder is not available on the host computer.";
 /// `error.team.agentFoldersUnsupported`.
 pub const AGENT_FOLDERS_UNSUPPORTED: &str = "The agent folders are not supported by this connection.";

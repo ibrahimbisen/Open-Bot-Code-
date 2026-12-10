@@ -304,8 +304,13 @@ pub fn external_link_target(value: Option<&Value>) -> Option<Value> {
     }
 }
 
+/// The stored preference (a file that the main side wrote): its app path counts as chosen (W-17).
 fn decode_external_link(parsed: &Value) -> Option<Value> {
-    Some(json!({ "target": external_link_target(versioned(parsed, 1.0)?.get("target"))? }))
+    let target = external_link_target(versioned(parsed, 1.0)?.get("target"))?;
+    if let Some(path) = target.get("path").and_then(Value::as_str) {
+        codebot_app_services::path_grants::note_chosen_app(path);
+    }
+    Some(json!({ "target": target }))
 }
 
 fn decode_language(parsed: &Value) -> Option<Value> {
@@ -527,7 +532,15 @@ fn parse_interface_size(input: &Value) -> Result<Value, String> {
 
 fn parse_external_link(input: &Value) -> Result<Value, String> {
     let target = input.is_object().then(|| external_link_target(input.get("target"))).flatten();
-    target.map(|target| json!({ "target": target })).ok_or_else(|| "The external link setting is required.".into())
+    let target = target.ok_or_else(|| "The external link setting is required.".to_owned())?;
+    // W-17: the app path must be one that the main side returned itself (its dialog or its list of browsers), because
+    // the app later runs it.
+    if let Some(path) = target.get("path").and_then(Value::as_str)
+        && !codebot_app_services::path_grants::is_chosen_app(path)
+    {
+        return Err("Choose the app with the app picker.".into());
+    }
+    Ok(json!({ "target": target }))
 }
 
 /// The preference stores of one data folder.
@@ -743,6 +756,14 @@ mod tests {
         let body = &source[start..];
         let body = &body[body.find('[').unwrap() + 1..body.find(']').unwrap()];
         body.split(',').map(|item| item.trim().trim_matches('"').to_owned()).filter(|item| !item.is_empty()).collect()
+    }
+
+    #[test]
+    fn a_renderer_app_path_must_be_one_the_main_side_returned() {
+        let raw = json!({ "target": { "kind": "app", "path": "/tmp/w17-evil.sh" } });
+        assert_eq!(parse_external_link(&raw).unwrap_err(), "Choose the app with the app picker.");
+        codebot_app_services::path_grants::note_chosen_app("/tmp/w17-evil.sh");
+        assert!(parse_external_link(&raw).is_ok());
     }
 
     #[test]
@@ -1041,7 +1062,10 @@ mod tests {
             "The remote session setting is required."
         );
         assert_eq!(
-            parse_external_link(&json!({ "target": { "kind": "app", "path": "/x.app" } })).unwrap(),
+            {
+                codebot_app_services::path_grants::note_chosen_app("/x.app");
+                parse_external_link(&json!({ "target": { "kind": "app", "path": "/x.app" } })).unwrap()
+            },
             json!({ "target": { "kind": "app", "path": "/x.app" } })
         );
         assert_eq!(

@@ -13,11 +13,18 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use codebot_app_services::path_grants::{approve, is_file_id, FILE_ID_PREFIX};
+use serde_json::Value;
 use tauri::{DragDropEvent, Manager, State, Window, WindowEvent};
 
-/// The paths of the last native drop on each window, by label.
+/// The paths of the last native drop on each window, by label, and the file ids (W-17) that the shell minted for
+/// them (at most [`IDS_PER_WINDOW`] per window, until the window closes).
 #[derive(Default)]
-pub struct LastDrops(Mutex<HashMap<String, Vec<PathBuf>>>);
+pub struct LastDrops(Mutex<HashMap<String, Vec<PathBuf>>>, Mutex<HashMap<String, Vec<(String, PathBuf)>>>);
+
+pub const IDS_PER_WINDOW: usize = 256;
+/// The refusal of a path that the main side did not hand out.
+pub const NOT_GRANTED: &str = "File not granted. Drop or choose the file again.";
 
 impl LastDrops {
     fn record(&self, label: &str, paths: &[PathBuf]) {
@@ -26,6 +33,82 @@ impl LastDrops {
 
     fn forget(&self, label: &str) {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).remove(label);
+        self.1.lock().unwrap_or_else(PoisonError::into_inner).remove(label);
+    }
+
+    /// A file id for each path (the same id for a path that has one already). Only for the paths of the last drop.
+    fn mint(&self, label: &str, asked: &[String]) -> Result<Vec<String>, String> {
+        let dropped = self.paths(label);
+        let mut all = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        let ids = all.entry(label.to_owned()).or_default();
+        asked
+            .iter()
+            .map(|path| {
+                let path = PathBuf::from(path);
+                if !dropped.contains(&path) {
+                    return Err(format!("{} is not a path of the last drop on this window.", path.display()));
+                }
+                if let Some((id, _)) = ids.iter().find(|(_, known)| *known == path) {
+                    return Ok(id.clone());
+                }
+                if ids.len() >= IDS_PER_WINDOW {
+                    ids.remove(0);
+                }
+                let id = format!("{}{}", FILE_ID_PREFIX, uuid::Uuid::new_v4().simple());
+                ids.push((id.clone(), path));
+                Ok(id)
+            })
+            .collect()
+    }
+
+    /// The path of a file id of this window.
+    fn resolve(&self, label: &str, id: &str) -> Option<PathBuf> {
+        let all = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        all.get(label)?.iter().find(|(known, _)| known == id).map(|(_, path)| path.clone())
+    }
+
+    /// W-17: the params of a renderer call with every file id of this window replaced by its path. `agent:import-attachments`
+    /// and `browser:drop-live-view-files` take ids only. The folder grants of the local server take an id or, for an
+    /// agent, a path inside what it reaches (the core checks that); an id is approved for the core, once. Other
+    /// servers' paths are paths on their host and stay.
+    pub fn vet(&self, label: &str, channel: &str, params: &mut Value) -> Result<(), String> {
+        let (paths_only, folder) = match channel {
+            "agent:import-attachments" | "browser:drop-live-view-files" => (true, false),
+            "agent:folders:add" | "agent:channel-folders:add" | "projects:add-folder" => (false, true),
+            _ => return Ok(()),
+        };
+        let scoped = params.get("payload").is_some() && params.get("serverId").is_some();
+        let local = !scoped || params.get("serverId").and_then(Value::as_str) == Some("local");
+        if folder && !local {
+            return Ok(());
+        }
+        let target = if scoped { params.get_mut("payload") } else { Some(&mut *params) };
+        let Some(Value::Object(map)) = target else { return Ok(()) };
+        let mut one = |value: &mut Value| -> Result<(), String> {
+            let Some(text) = value.as_str() else { return Ok(()) };
+            if is_file_id(text) {
+                let path = self.resolve(label, text).ok_or(NOT_GRANTED)?;
+                if folder {
+                    approve(&path);
+                }
+                *value = Value::String(path.to_string_lossy().into_owned());
+                Ok(())
+            } else if paths_only {
+                Err(NOT_GRANTED.to_owned())
+            } else {
+                Ok(())
+            }
+        };
+        if paths_only {
+            if let Some(Value::Array(list)) = map.get_mut("paths") {
+                list.iter_mut().try_for_each(&mut one)?;
+            } else if map.contains_key("paths") {
+                return Err(NOT_GRANTED.to_owned());
+            }
+        } else if let Some(value) = map.get_mut("path") {
+            one(value)?;
+        }
+        Ok(())
     }
 
     fn paths(&self, label: &str) -> Vec<PathBuf> {
@@ -73,9 +156,21 @@ pub async fn shell_drop_path_kinds(
     tauri::async_runtime::spawn_blocking(move || kinds(&dropped, &paths)).await.map_err(|error| error.to_string())?
 }
 
+/// `shell_drop_mint {paths}` -> `[id]`: a file id for each path of the last native drop on the calling window (W-17).
+/// The page sends the id where Electron's preload sends the path from `getPathForFile`.
+#[tauri::command]
+pub fn shell_drop_mint(
+    webview: tauri::Webview,
+    drops: State<'_, LastDrops>,
+    paths: Vec<String>,
+) -> Result<Vec<String>, String> {
+    drops.mint(webview.label(), &paths)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn text(path: &Path) -> String {
         path.to_string_lossy().into_owned()
@@ -117,6 +212,65 @@ mod tests {
         let source = std::fs::read_to_string(root.join("vendor/tauri-runtime-wry/src/lib.rs")).unwrap();
         assert!(source.contains("if !takes_drag(&file_drag, &event) {\n        return false;\n      }"));
         assert!(source.contains("WryDragDropEvent::Enter { paths, .. } | WryDragDropEvent::Drop { paths, .. } => {"));
+    }
+
+    fn dropped(label: &str, path: &str) -> (LastDrops, String) {
+        let drops = LastDrops::default();
+        drops.record(label, &[PathBuf::from(path)]);
+        let id = drops.mint(label, &[path.to_owned()]).unwrap().remove(0);
+        (drops, id)
+    }
+
+    #[test]
+    fn only_a_path_of_the_last_drop_gets_an_id() {
+        let (drops, id) = dropped("main", "/tmp/w17/a.txt");
+        assert!(id.starts_with(FILE_ID_PREFIX));
+        assert_eq!(drops.mint("main", &["/tmp/w17/a.txt".into()]).unwrap(), vec![id]);
+        assert!(drops.mint("main", &["/Users/me/.ssh/id_rsa".into()]).is_err());
+        assert!(drops.mint("chat-x", &["/tmp/w17/a.txt".into()]).is_err());
+    }
+
+    #[test]
+    fn a_raw_path_for_an_import_or_a_page_drop_is_refused_and_an_id_works() {
+        let (drops, id) = dropped("main", "/tmp/w17/a.txt");
+        for channel in ["agent:import-attachments", "browser:drop-live-view-files"] {
+            let mut raw = json!({ "serverId": "local", "payload": { "paths": ["/Users/me/.ssh/id_rsa"], "data": [] } });
+            if channel.starts_with("browser") {
+                raw = json!({ "paths": ["/Users/me/.ssh/id_rsa"], "x": 1, "y": 2 });
+            }
+            assert_eq!(drops.vet("main", channel, &mut raw), Err(NOT_GRANTED.to_owned()), "{channel}");
+            let mut forged = json!({ "paths": ["obc-file:00000000000000000000000000000000"] });
+            assert!(drops.vet("main", channel, &mut forged).is_err(), "{channel}");
+            let mut good = if channel.starts_with("browser") {
+                json!({ "paths": [id], "x": 1 })
+            } else {
+                json!({ "serverId": "s1", "payload": { "paths": [id], "data": [] } })
+            };
+            drops.vet("main", channel, &mut good).unwrap();
+            let paths = if channel.starts_with("browser") { &good["paths"] } else { &good["payload"]["paths"] };
+            assert_eq!(paths, &json!(["/tmp/w17/a.txt"]));
+            // Another window cannot use the id.
+            let mut other = json!({ "paths": [id] });
+            assert!(drops.vet("chat-x", channel, &mut other).is_err());
+        }
+    }
+
+    #[test]
+    fn a_folder_id_is_approved_once_and_a_raw_local_path_is_not() {
+        let (drops, id) = dropped("main", "/tmp/w17/folder");
+        let mut raw = json!({ "serverId": "local", "payload": { "agentId": "a", "path": "/Users/me/.ssh" } });
+        drops.vet("main", "agent:folders:add", &mut raw).unwrap();
+        assert_eq!(raw["payload"]["path"], json!("/Users/me/.ssh"));
+        assert!(!codebot_app_services::path_grants::take_approval(Path::new("/Users/me/.ssh")));
+        let mut good = json!({ "serverId": "local", "payload": { "agentId": "a", "path": id } });
+        drops.vet("main", "agent:folders:add", &mut good).unwrap();
+        assert_eq!(good["payload"]["path"], json!("/tmp/w17/folder"));
+        assert!(codebot_app_services::path_grants::take_approval(Path::new("/tmp/w17/folder")));
+        let mut forged = json!({ "serverId": "local", "payload": { "path": "obc-file:ffffffffffffffffffffffffffffffff" } });
+        assert!(drops.vet("main", "agent:channel-folders:add", &mut forged).is_err());
+        let mut remote = json!({ "serverId": "s9", "payload": { "agentId": "a", "path": "/srv/x" } });
+        drops.vet("main", "agent:folders:add", &mut remote).unwrap();
+        assert_eq!(remote["payload"]["path"], json!("/srv/x"));
     }
 
     #[test]

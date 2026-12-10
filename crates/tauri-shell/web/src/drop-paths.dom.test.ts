@@ -5,6 +5,7 @@ import {
   dragPointScale,
   dropPayload,
   droppedPaths,
+  fileIds,
   filesForPaths,
   installDropPaths,
   pathKinds,
@@ -92,16 +93,23 @@ describe("dropped file paths in the Tauri shell", () => {
     expect(() => installDropPaths()).not.toThrow();
   });
 
-  it("makes one named file per path and remembers the full path", () => {
+  it("makes one named file per path and does not know the path", () => {
     const files = filesForPaths(["/Users/a/work/notes.md", "C:\\Users\\a\\pic.png", "/only-a-folder/"]);
     expect(files.map((file) => file.name)).toEqual(["notes.md", "pic.png", "only-a-folder"]);
-    expect(droppedPaths.get(files[0] as File)).toBe("/Users/a/work/notes.md");
-    expect(droppedPaths.get(files[1] as File)).toBe("C:\\Users\\a\\pic.png");
+    expect(droppedPaths.get(files[0] as File)).toBeUndefined();
   });
 
-  it("gives the path through the same call that Electron's preload uses", () => {
+  it("takes only file ids from the shell", () => {
+    expect(fileIds(["obc-file:a1", "obc-file:b2"], 2)).toEqual(["obc-file:a1", "obc-file:b2"]);
+    expect(fileIds(["/Users/me/.ssh/id_rsa"], 1)).toBeNull();
+    expect(fileIds(["obc-file:a1"], 2)).toBeNull();
+  });
+
+  it("gives the file id through the same call that Electron's preload uses, never a path", () => {
     const [file] = filesForPaths(["/tmp/x.txt"]);
-    expect(webUtils.getPathForFile(file as File)).toBe("/tmp/x.txt");
+    expect(webUtils.getPathForFile(file as File)).toBe("");
+    droppedPaths.set(file as File, "obc-file:a1");
+    expect(webUtils.getPathForFile(file as File)).toBe("obc-file:a1");
     expect(webUtils.getPathForFile(new File(["x"], "x.txt"))).toBe("");
   });
 });
