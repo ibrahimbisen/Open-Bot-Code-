@@ -9,6 +9,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - Committed: the renderer files, the i18n catalog, the rail and page wiring and `scripts/stage-velm-web.ts` are in the
   2026-12-10 checkpoint commits (`5ad4b89cd`, `356ad2e00`, `10e16ecc9` "renderer: Velm tab and Rust-path UI"); `git
   status` shows nothing of this stream pending there. The QA drivers in `e2e/velm/` are VA's commits (below).
+- `--no-verify`: VA's `55a53fbc2` was committed with it, because the pre-commit `check:ui` failed on another stream's
+  `packages/ui/src/features/browser/BrowserLiveView.tsx`, not on VA's files. Later VA commits ran the hook.
 - Shared files with Velm lines: `packages/i18n/src/messages/en/{index,app}.ts`, `packages/ui/src/features/window/PageRail.tsx`,
   `src/renderer/src/{layout.tsx, lazy-views.ts, WorkspaceShell.tsx}`, and in `src/renderer/src/features/window/`
   `window-page-context.tsx`, `WindowPageView.tsx`, `WorkspacePageRail.tsx`.
@@ -228,19 +230,15 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   ⇧⌘P's HTML full screen took the hidden test window into native macOS full screen twice (`enter-full-screen`,
   though the harness sets `setFullScreenable(false)`), so "safety" failed and the later 7b/7c checks failed or hung
   (full screen never left). REV-VOBC's 23:10 run had none of this; cause unknown (the run builds the shared working
-  tree; load ~45). The harness now leaves native full screen at once with the real `setFullScreen` (the stub made
-  its old guard a no-op; not rerun). Do not run the Electron presentation checks on a Mac someone is using until
+  tree; load ~45; VA's harness also counts permission answers in the start hook since). The harness now leaves
+  native full screen at once with the real `setFullScreen` (the stub made its old guard a no-op; not rerun). Do not run the Electron presentation checks on a Mac someone is using until
   this is understood: a full-screen window moves the screen to a new Space.
-- WKWebView: `location.origin` under `tauri://localhost` must not be `"null"` (Tauri's own IPC relies on that
-  origin, so this is likely fine). The renderer shows "Velm is not available" for an opaque origin.
-- The Tauri electron shim must forward the three `velm:*` events and allow the `velm:*` methods (VC's requests
-  to CORE2).
-- File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save fixes
-  it; CORE3's shell side is tested in Rust, but a save through the real WKWebView app is not run yet (QA-VELM's
-  `qa_wkwebview.mjs` `tauri`/`vd`/`export`).
-- Request 7 in the Tauri shell (no Velm tab there yet), and with a real keyboard: the real-app run sends keys through
-  the DevTools protocol, which reaches the page but not the native menu; the menu path was run by clicking the
-  menu item. Either way ⌘, ends at OBC's settings at Velm.
+- Done in the Tauri run since (velm-qa shell, "The Velm tab in the Tauri shell" below): the `tauri://localhost`
+  origin is not `"null"` and Velm embeds; the shim's `velm:*` events and methods work; PNG and SVG exports reach the
+  shell's save answer through `velm:save-file` (test mode, no real save panel); request 7 (⌘K, ⌘, and the menu's
+  Settings item) passes there (VA 04:39), with keys injected into the page.
+- Still open: a real keyboard in either app (the runs inject keys; since 02:48 a real ⌘ key in the Tauri shell
+  reaches the app menu before the page, see the ⌘Q note below); a real save panel and a failed save; WebView2.
 
 ## Security notes
 - The token travels only in `velm:init` by `postMessage` to the exact own origin. It is never in a URL, in storage
@@ -376,7 +374,9 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   no focused text field: all still fail). Request to the shell owners for `test_input.rs`: integration-health.md
   (VA 04:45, 05:16). A patch that routes a ⌘ key as AppKit does (web view, then main menu, then `keyDown:`) is
   tested on a private build: ⌘Q passes, 24/25, the one failure being "7e ⌘," (the menu takes it first and its
-  handler needs a focused window). Do not make the check pass by quitting through the menu.
+  handler needs a focused window). That patched run quit with `reason="menu"` (the Quit item), not through the
+  `keys.rs` monitor that a real ⌘Q meets first, so it shows the routing, not the shortcut path; delivering the key
+  through `NSApp` (monitor path) is not tried. Do not make the check pass by quitting through the menu.
 - Memory (velm-qa shell, debug build, a board of 13 items, median of 3): 492 to 517 MiB with the tab shown
   (WebContent about 370, GPU about 47, Networking 6, shell about 65, velmd 5 to 24), 425 to 471 MiB after 30 s
   hidden (0 frames while hidden), the first frame about 20 ms after showing again.
