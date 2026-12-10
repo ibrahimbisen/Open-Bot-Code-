@@ -613,3 +613,30 @@ MSG3, CONN (GitHub), CATALOG (skills), CLIENT (ACP registry, provider detection)
 - CORE3 (2026-12-10, FYI): the shell's effects in test mode (`[shell-effect]` lines; links open nothing; the
   clipboard stays in the app; dialogs answer from `CODEBOT_SHELL_TEST_OPEN_PATHS` and `CODEBOT_SHELL_TEST_SAVE_DIR`,
   else canceled; test keys for the secret cipher). Done (QA-E2E, 03:05): the summary counts the effects per kind.
+- REVIEW-PORT (2026-12-10 03:48, W-15, test safety): run no Rust-flag Electron flag set on this Mac until CORE3 passes
+  `systemKeyStore` only for a real key store. Done (QA-E2E, 03:55): `e2e/run.sh` refuses every Electron flag set but
+  `off` while `$OBC` is set (`CODEBOT_E2E_RUST_PROFILES_OK=1` lifts it once the fix is checked).
+
+## Handoff (QA-E2E, OBC-Finish Mac)
+
+Done (2026-12-10): the harness runs on this Mac (`e2e/run.sh` with `$OBC/tools/env.sh`, `heavy.sh`, per-run data
+folder `$OBC/data/qa-e2e/<run>/`, local Electron, W-15 guard); `e2e/build-shell.sh` (debug shell through `heavy.sh`,
+kept copy, retries while another stream's crate is mid-edit); `e2e/loop.sh <id>` (build + port set + browser); the
+shell runs under a loopback-only `sandbox-exec` profile, except a run with `browser` (Chrome cannot nest a sandbox),
+where the runtime downloads are stopped by a file at `<user data>/provider-runtimes/.downloads`. Filed: the
+`tauri-port-4` stack overflow (BROWSER-PORT, not seen again in `tp6c`), the egress leak of the `.no_proxy()` clients.
+
+Next, in order:
+1. Every 60 to 90 minutes: `e2e/loop.sh tpN` (about 2 min of runs after the shell build; the build waits 10 to 40
+   minutes for a cargo lane). Add a row to "Tauri pass count over time", update "Open diffs", and file each new diff
+   with the evidence lines (`tauri/result.json`, `tauri/shell.log`, `tauri/electron-base/`).
+2. When PROV-ADMIN/CONN/VOICE/AGENT-ATTN honor `NODE_USE_ENV_PROXY`: check with `CODEBOT_E2E_NO_SANDBOX=1` that the
+   egress proxy refuses the bun download (`egressBlocked` lists `registry.npmjs.org`), then drop the sandbox and the
+   `.downloads` file.
+3. When `agent:*` answer on Tauri (RT-WIRE3): `explorer`, `agent`, `turn`, `tools` and the provider scenarios can move
+   to the Tauri list (`TAURI_SCENARIOS`; read `tauri-coverage.md` of the last run).
+4. When CORE3 fixes W-15: lift the guard and run the full flag-set matrix (`e2e/run.sh`) again.
+5. The Electron flags-off `shutdown` hang of full sessions on this Mac (see "Electron-side observation").
+
+How to run: see "OBC-Finish Mac loop" at the top. Every run's output is in `.codebot-build/e2e/runs/<id>/`, logs in
+`$OBC/logs/qa-e2e/`.
