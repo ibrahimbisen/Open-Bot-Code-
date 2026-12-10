@@ -1,7 +1,16 @@
 pub mod archive;
+pub mod credentials;
+pub mod descriptors;
 pub mod failure;
+pub mod files;
+pub mod hermes;
 pub mod http;
 pub mod lock;
+pub mod manager;
 pub mod providers;
+pub mod releases;
+pub mod secrets;
+pub mod status;
 pub mod texts;
+pub mod verify;
 pub mod versions;

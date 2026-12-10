@@ -76,6 +76,7 @@ pub struct Response {
     cancel: Option<CancellationToken>,
 }
 
+#[allow(deprecated)]
 static TLS: LazyLock<rustls::ClientConfig> = LazyLock::new(|| {
     use rustls_platform_verifier::BuilderVerifierExt;
     let provider = Arc::new(rustls::crypto::ring::default_provider());

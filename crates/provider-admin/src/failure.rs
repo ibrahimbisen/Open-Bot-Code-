@@ -172,7 +172,7 @@ fn errno_name(_errno: i32) -> Option<&'static str> {
     None
 }
 
-fn node_description(code: &str, error: &std::io::Error) -> String {
+pub fn node_description(code: &str, error: &std::io::Error) -> String {
     let known = match code {
         "ENOENT" => "no such file or directory",
         "EACCES" => "permission denied",
