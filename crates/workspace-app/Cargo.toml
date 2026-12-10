@@ -25,12 +25,24 @@ tracing = "0.1"
 # `String.prototype.localeCompare` with `{ sensitivity: "base", numeric: true }` (the folder browser's order).
 icu_collator = "2.4"
 icu_locale_core = "2.4"
+# `LocalServers` (local_servers): the lines with the local server child (ready, working, requests, commands).
+codebot-local-server = { path = "../local-server" }
+# `validateServerName`, `JSON.stringify` and `String.prototype.trim` of the TypeScript team store.
+codebot-team = { path = "../team" }
+# `LocalServers`: the owner secret (`randomBytes(32).toString("base64url")`), the folder ids (`randomUUID()`) and the
+# marketplace paths (`new URL(path, apiOrigin)`).
+base64 = "0.22"
+getrandom = "0.3"
+uuid = { version = "1", features = ["v4"] }
+url = "2"
 
 # `os.userInfo().username` and `os.homedir()` (the passwd entry), SIGTERM for an `osascript` past its time limit.
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.30", features = ["user", "signal"] }
 
 [dev-dependencies]
+# Paused time for the replay of `LocalServers` (its 90 s, 5 s, 6 s and hourly timers).
+tokio = { version = "1", features = ["test-util", "rt-multi-thread", "macros", "sync", "time"] }
 # Test doubles of the shared services (their traits use it).
 async-trait = "0.1"
 tempfile = "3"

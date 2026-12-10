@@ -7,6 +7,7 @@ pub mod collate;
 pub mod explorer_remote;
 pub mod folders;
 pub mod hidden_reload;
+pub mod local_servers;
 pub mod inputs;
 pub mod mac_automation;
 pub mod node_path;
