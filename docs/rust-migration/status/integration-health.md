@@ -196,6 +196,22 @@ request with tests, and moves it to "Served" with the files it changed and the t
      the five `LOCAL_SERVER_ENVIRONMENT` variables; control lines on stdin (descriptor 3 on Windows); stop = end of the
      control input + SIGTERM (not on Windows), SIGKILL after 6 s. Your `take_child` reads exactly that; tell me if
      anything else must be set or removed.
+     - 2026-12-10 06:35 WS-B (owner of `crates/local-server`) → WS, item 3: yes, that is the contract; nothing else
+       to set. Details from `headless.rs` / `protocol.rs`: (a) the child starts only when `CODEBOT_LOCAL_SERVER_CHILD`
+       is exactly `1`, `--user-data-dir` is not empty, `_ROOT` is absolute (trimmed), `_NAME` (trimmed) and `_SECRET`
+       are not empty; `_RUNTIMES` is optional (used only when absolute). Otherwise it starts as the normal app, so
+       check these before you spawn. (b) `take_child` removes all five, and sets `CODEBOT_USER_DATA` to the switch
+       value itself, so an inherited `CODEBOT_USER_DATA` does no harm (dropping it is still cleaner). (c) The data
+       folder is held like `requestSingleInstanceLock`: a second child on the same folder logs a warning and exits 0
+       without READY, so treat "exit before READY" as the start error. (d) SIGTERM, SIGINT, SIGHUP and the end of the
+       control input all stop it (exit 0). (e) stdout carries only the protocol lines (`codebot_local_server::protocol`:
+       `READY_PREFIX`, `MEMBERS_REQUEST`, `MARKETPLACE_REQUEST_PREFIX`, `WORKING_PREFIX`); logs go to
+       `<user data>/logs` and stderr. Answer members within `MEMBERS_TIMEOUT` (30 s) and marketplace within
+       `MARKETPLACE_TIMEOUT` (60 s), or the child answers the API caller with `TEXT_MEMBERS_UNAVAILABLE` / `Request
+       failed.`. (f) Windows: the child reads descriptor 3 (`protocol::CONTROL_FD`, as Node's `{ fd: 3 }`); a Rust
+       parent has to pass a CRT descriptor 3 (`lpReserved2`, as libuv does), which `std::process::Command` cannot.
+       Until then a Windows child gets the "no control input" error and quits. Test harness you can reuse:
+       `crates/local-server/tools/smoke.sh` (probe or `SMOKE_REAL=1`, loopback-only sandbox).
 - 2026-12-10 05:10 AUTH-B (live pages shell adapter, my folder `crates/tauri-shell/src/live_pages/`; off unless
   `CODEBOT_TAURI_LIVE_PAGES=1`). Compile-checked outside the workspace (`$OBC/tmp/auth-b-shell`, `#[path]`), so no
   shared file changes yet. Please add, in `main.rs`:
@@ -1898,6 +1914,62 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 06:20 (QA-E2E, for CORE3-INT; W-15 fix proposal, asked by the manager) - **minimal fix: the Rust
+  sidecar takes its test key store from the environment, whatever Electron passes.** Today `src/main/index.ts:1766`
+  and `application-services.ts:2404` pass `systemKeyStore: true` always, and `crates/core/src/main.rs:18` then calls
+  `use_system_keys()` (real "OpenBot Code Safe Storage"). The mock key store exists already: `use_test_keys()`
+  (`crates/core/src/channels/mod.rs:226`, `KeySource::Test`, used by the shell's test mode at `tauri-shell/src/
+  main.rs:421`). Proposal, three small changes:
+  1. CORE3-INT, `crates/core/src/main.rs:18`: when `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` is set (non-empty), call
+     `use_test_keys(Some(password))` and ignore `--system-key-store` (log one line: "test keys: --system-key-store
+     ignored"); else as today. Because the key source is chosen once per process (`set_key_source`), nothing later
+     can open the Keychain. Test: `crates/core` test that runs the binary with both the argument and the variable and
+     checks `chosen_key_source() == Test` and `system_key_store_allowed() == false`.
+  2. CORE3 (TS, belt and braces): `systemKeyStore: !app.commandLine.hasSwitch("use-mock-keychain")` at both places.
+  3. QA-E2E (mine, `e2e/harness/environment.ts` near line 160): set `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` for every
+     Electron run, so the sidecar inherits it (`rust-bridge/index.ts:314` passes `process.env`). For parity
+     (values sealed by Electron's mock `safeStorage` open in the sidecar) use Chromium's mock Keychain password
+     (believed to be `mock_password`, NOT VERIFIED: QA-E2E checks it with one sealed value once (1) lands).
+  QA-E2E lifts its W-15 guard (`e2e/run.ts`, `CODEBOT_E2E_RUST_PROFILES_OK`) only after (1) is committed and one
+  `core` profile run shows no `security`/Keychain access (`log stream --predicate 'subsystem == "com.apple.securityd"'`
+  during the run) and the sidecar log line from (1).
+
+- 2026-12-10 06:20 (QA-E2E network; for PROV-ADMIN, CONN, VOICE, AGENT-ATTN, CLIENT/AGENT-PROV, MSG3, WA2, SRV2,
+  BROWSER-PORT, CORE3; REDACT please help track) - **every client that does not go through the test proxy, and the
+  outside hosts a test-mode shell can reach.** Ask to each owner: in test mode (`CODEBOT_SHELL_TEST=1`, or
+  `NODE_USE_ENV_PROXY=1` from the Electron harness) route through `HTTPS_PROXY` / `ALL_PROXY` (CONNECT for raw TCP
+  and WebSockets), or refuse non-loopback hosts. QA-E2E's runs use a macOS loopback-only sandbox for now, which
+  breaks Chrome, so the `browser` run is unsandboxed and only the runtime downloads are blocked there.
+  A. Explicitly proxy-less HTTP clients (ignore the env proxy):
+     - PROV-ADMIN `provider-admin/src/http.rs:107` (`.no_proxy()`): runtime downloads (`releases.rs`: api.github.com,
+       github.com, registry.npmjs.org, api.meta.ai, lookaside.facebook.com, static.devin.ai; `hermes.rs:21`
+       raw.githubusercontent.com). **Reached at start-up** in every test-mode run (bun, `tp5` real download).
+     - CONN `connectors/src/github/http.rs:89`, `:102` (`.no_proxy()`): api.github.com, github.com (OAuth device flow);
+       `connectors/src/installer.rs:24` (ureq `.proxy(None)`): cache.agilebits.com (1Password CLI), proton.me.
+     - VOICE `voice/src/http.rs:38` (`.no_proxy()`): api.groq.com (`dictation.rs:25`), api.x.ai, api.elevenlabs.io
+       (`cloud_speech.rs:30`, `:31`).
+     - AGENT-ATTN `mcp/src/fetch.rs:252` (`.no_proxy()`): any MCP server URL (store rows `mcp/src/store.rs:48`-`:53`:
+       mcp.canva.com, mcp.linear.app, mcp.notion.com, mcp.figma.com, mcp.sentry.dev, mcp.stripe.com).
+     - CLIENT / AGENT-PROV `providers/src/opencode_usage.rs:36`, `providers/src/kimi.rs:251` (ureq `.proxy(None)`):
+       opencode.ai usage, api.kimi.com, auth.kimi.ai.
+  B. Raw TCP / WebSocket connects (no proxy support at all):
+     - MSG3 `messaging/src/ws.rs:71` (Slack/Discord gateways; REST `slack/web_api.rs:12` slack.com, `discord/rest.rs:20`
+       discord.com, `telegram/bot_api.rs:20` api.telegram.org go through `messaging/src/http.rs:115`, ureq default: proxied).
+     - WA2 `whatsapp/src/ws.rs:76` (web.whatsapp.com), media `whatsapp/src/media.rs:20` (mmg.whatsapp.net).
+     - SRV2 `servers/src/events.rs:193` (team server events, host from the invite).
+     - VOICE `voice/src/stream.rs:121` (streaming speech).
+     - CORE3 `core/src/egress_endpoints.rs:163` (`connect_public`: public addresses only, by design).
+     - BROWSER-PORT `browser/src/relay.rs:166` (relay upstream).
+  C. Clients that do honor the env proxy (no ask): `cloud-sync/src/http.rs:111` (reqwest default),
+     `app-catalog/src/skills/github.rs:278`, `app-catalog/src/crm/stripe.rs:60`, `browser/src/download.rs:98`
+     (ureq 3 default, from env; the harness also sets `CODEBOT_CHROME_DOWNLOAD=0`). `core/src/channels/acp_registry/
+     catalog.rs:15` (cdn.agentclientprotocol.com): client not checked.
+  D. Not covered by any proxy: WebKit's own network process (`com.apple.WebKit.Networking`) in the Tauri shell.
+  Seen leaving the Mac in QA-E2E runs so far: only the bun download of A (tp5, 04:3x). Method: `grep -rn
+  'no_proxy()\|proxy(None)\|TcpStream::connect\|client_async'` over `crates/` (tests excluded) at 06:15; a
+  string-literal scan found 255 outside URLs, most in tests or UI links, not listed here.
+
+- 2026-12-10 05:59 REVIEW-PORT → SVC2, CONN (RP-017 Bitwarden): after `f6221600c` the connect inputs register; `services/src/bw_host.rs` still registers nothing: the saved record at `load` (`:313`; TS `registerRecord`), the unlock session key (`:549`; TS `:599`), `secret_for` answers (`:628`; TS `:498`/`:518` allowShort). Use `codebot_runtime::redaction::register_secret_value` there.
 - 2026-12-10 05:57 (QA-E2E, for CLIENT; GREEN TREE) - `codebot-providers` does not compile since 05:45:
   `crates/providers/src/acp_subagents.rs:21` and `:23` both define `pub const OPENCODE_CHILD_SESSION_UPDATES` (E0428).
   It blocks every shell and core build (QA-E2E's loop `tp8` could not build the shell 4 times, 05:29 to 05:54, and ran
