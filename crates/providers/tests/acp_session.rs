@@ -892,15 +892,18 @@ const KIMI_API: &str = "https://api.kimi.com/coding/v1";
 const KIMI_LATER: i64 = 4_102_444_800;
 const KIMI_PAST: i64 = 1_000_000_000;
 
+/// One scripted answer: the status and the JSON body (none: not JSON).
+type KimiReply = (u16, Option<Value>);
+
 /// The scripted `fetch` of the recorder: replies per URL in order (the last one stays), "fetch failed" for others.
 #[derive(Default)]
 struct KimiStub {
-    replies: std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<(u16, Option<Value>)>>>,
+    replies: std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<KimiReply>>>,
     fetches: std::sync::Mutex<Vec<Value>>,
 }
 
 impl KimiStub {
-    fn new(replies: &[(&str, &[(u16, Option<Value>)])]) -> std::sync::Arc<KimiStub> {
+    fn new(replies: &[(&str, &[KimiReply])]) -> std::sync::Arc<KimiStub> {
         let stub = KimiStub::default();
         for (path, list) in replies {
             stub.replies.lock().unwrap().insert(format!("{KIMI_API}{path}"), list.iter().cloned().collect());

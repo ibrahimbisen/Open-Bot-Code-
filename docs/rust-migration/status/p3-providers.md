@@ -306,14 +306,21 @@ Done:
   `crates/providers/tests/ts/record-client-channels.ts`).
 
 Not done / next:
-1. `provider-detection:scan-model-servers|scan-agents|discover-models` (model server probe, `scanAcpAgents`),
-   `acp-registry:search|install|cancel|remove` (catalog download and install), `localModelServers` (7 channels,
-   monitor), the Claude transcript scan (`claudeHistoryReader`).
+1. The Claude transcript scan (`claudeHistoryReader`). Moved to CLIENT-B (manager, 2026-12-10): `providerDetection`,
+   `acpRegistry`, `localModelServers` (my partial work there is in 46fd5f770; state in integration-health.md).
 2. OpenCode on the facade from TS: `provider-drivers.ts` gate and the `codebotOpenCode` turn option; the OpenCode
    usage readers, `childSessionUpdates`, the stdio MCP relay.
-3. `providers.test.ts` vitest (2 tests failed at 02:49) not run again: it needs the `provider-host` debug binary.
+3. `providers.test.ts` vitest: 17 passed, 5 skipped (commit 99b131007: built-in Kimi now runs on the facade, so the
+   old `toBeNull` was stale; the slow shutdown test passes). Run with `CODEBOT_PROVIDER_HOST_BIN` set to a debug
+   `provider-host` of a slot target and Node 24.
 4. The coverage table: `ipc-coverage.ts --write` stops at `channels/workflows.rs` (not mine), so it is not updated.
-5. `host_shutdown` "running ACP facade turn" took 521 ms once (limit 500 ms) while all 4 cargo lanes were busy.
+5. `host_shutdown` "running ACP facade turn" took 521 ms once (limit 500 ms) while all 4 cargo lanes were busy; it
+   passed on the next run.
+
+Tests of this run: `cargo test -p codebot-providers -p codebot-claude --offline --no-fail-fast` 212 passed, 2 failed
+(the timing one above, and an `opencode_server` test bug, fixed; both pass again: `--test opencode_server --test
+acp_opencode --test host_shutdown` 15 passed); `codebot-core` lib tests of my channels 9 passed. Commits: 46fd5f770,
+dce4d386e (recorders), 99b131007.
 
 Shared files: `crates/core/Cargo.toml` (one line `codebot-providers`) and the `AgentService` methods in
 `crates/app-services/src/agents.rs` are not in my commits where other streams have uncommitted lines in the same file;
