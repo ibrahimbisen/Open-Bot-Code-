@@ -298,6 +298,7 @@ impl Inner {
 }
 
 struct Inner {
+    pid: Option<u32>,
     cdp: Cdp,
     child: tokio::sync::Mutex<Option<Launched>>,
     token: CancellationToken,
@@ -404,8 +405,10 @@ impl Browser {
             }
         };
         let ws_url = l.ws_url.clone();
+        let pid = l.child.id();
         let (events, _) = broadcast::channel(1024);
         let inner = Arc::new(Inner {
+            pid,
             cdp: cdp.clone(),
             child: tokio::sync::Mutex::new(Some(l)),
             token: CancellationToken::new(),
@@ -462,6 +465,21 @@ impl Browser {
     /// Browser-level DevTools WebSocket URL (a second client, e.g. the TS reference tool, may connect to it).
     pub fn cdp_ws_url(&self) -> String {
         self.inner.ws_url.clone()
+    }
+
+    /// The process id of the browser (the leader of its process group on Unix).
+    pub fn pid(&self) -> Option<u32> {
+        self.inner.pid
+    }
+
+    /// Resolves when the DevTools connection is gone: the browser ended (closed, crashed or killed).
+    pub async fn gone(&self) {
+        self.inner.cdp.wait_closed().await;
+    }
+
+    /// True once the DevTools connection is gone.
+    pub fn is_gone(&self) -> bool {
+        self.inner.cdp.is_closed()
     }
 
     pub fn events(&self) -> broadcast::Receiver<BrowserEvent> {

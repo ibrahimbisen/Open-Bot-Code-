@@ -16,9 +16,12 @@ use tokio::{
 };
 
 pub fn chrome_root() -> PathBuf {
-    let base: PathBuf = std::env::var("CB_BROWSER_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/Users/ibrahimbisen/CodeBot/browser-spike"));
+    // `CB_BROWSER_ROOT`, else `~/Developer/browser-test-root` (a pinned Chrome for Testing for the tests, never the
+    // person's own browser or profile).
+    let base: PathBuf = std::env::var_os("CB_BROWSER_ROOT").map(PathBuf::from).unwrap_or_else(|| {
+        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default();
+        PathBuf::from(home).join("Developer").join("browser-test-root")
+    });
     base.join("chrome")
 }
 

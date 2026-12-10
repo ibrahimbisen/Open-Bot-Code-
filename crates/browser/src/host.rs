@@ -54,6 +54,18 @@ pub struct Host {
     challenges: Mutex<HashMap<String, TabChallenge>>,
     pub(crate) sweeper: Mutex<Option<tokio::task::JoinHandle<()>>>,
     pub(crate) ext: crate::host_ext::Ext,
+    /// The parameters of `launch`: the browser starts with them on demand (lazy launch, after an idle close or a crash).
+    launch_params: Mutex<Option<Value>>,
+    /// Held while the browser starts or stops, so two callers never start two browsers.
+    starting: Mutex<()>,
+    /// Watches the running browser's DevTools connection: a browser that ends on its own is cleaned up and reported.
+    gone_watch: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Closes the browser after `browserIdleCloseMs` without tabs (`launch`); it starts again with the next tab.
+    idle_watch: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Since when the browser has had no tab, downloads or tab openings (idle close).
+    idle_since: StdMutex<Option<tokio::time::Instant>>,
+    /// `openTab` calls running now (the idle close waits for them).
+    opening: std::sync::atomic::AtomicUsize,
 }
 
 #[derive(Default)]
@@ -160,6 +172,12 @@ impl Host {
             challenges: Mutex::default(),
             sweeper: Mutex::new(None),
             ext: crate::host_ext::Ext::new(),
+            launch_params: Mutex::new(None),
+            starting: Mutex::new(()),
+            gone_watch: Mutex::new(None),
+            idle_watch: Mutex::new(None),
+            idle_since: StdMutex::new(None),
+            opening: std::sync::atomic::AtomicUsize::new(0),
         })
     }
 
@@ -284,6 +302,266 @@ impl Host {
         }
     }
 
+    /// The folder of the downloaded browsers: `chromeRoot` of the call, else of `launch`, else the app data folder.
+    async fn chrome_root(&self, p: &Value) -> PathBuf {
+        let launch = self.launch_params.lock().await.clone().unwrap_or(Value::Null);
+        match p["chromeRoot"].as_str().filter(|v| !v.is_empty()).or_else(|| launch["chromeRoot"].as_str().filter(|v| !v.is_empty())) {
+            Some(r) => r.into(),
+            None => download::default_root(std::env::consts::OS, &|name| std::env::var(name).ok()),
+        }
+    }
+
+    /// The program to start for the `launch` parameters `p` (see `download::choose_browser`) and its kind (`brave`,
+    /// `chrome`, `edge`, `chromium`, `downloaded`, `explicit`). A download (`download:true`, only after the person agreed)
+    /// is not done here; its error says so.
+    fn browser_program(&self, p: &Value) -> Res<(PathBuf, &'static str)> {
+        let root: PathBuf = match p["chromeRoot"].as_str().filter(|v| !v.is_empty()) {
+            Some(r) => r.into(),
+            None => download::default_root(std::env::consts::OS, &|name| std::env::var(name).ok()),
+        };
+        let explicit = p["chromePath"].as_str().filter(|v| !v.is_empty()).map(PathBuf::from);
+        // `systemChrome:true`: installed browsers, in the order of `browserOrder` (default Brave, Chrome, Edge, Chromium).
+        let order = download::parse_order(p["browserOrder"].as_str().unwrap_or(""));
+        let installed = if p["systemChrome"] == json!(true) { download::find_installed(&order) } else { None };
+        let kind = installed.as_ref().map(|(k, _)| k.name());
+        let can_download = download::shell_pin_for(std::env::consts::OS, std::env::consts::ARCH).is_ok();
+        match download::choose_browser(explicit.as_deref(), installed.map(|(_, exe)| exe), download::find_downloaded(&root), p["download"] == json!(true), can_download) {
+            // An installed browser comes before the downloaded one, so `kind` is set exactly when one was chosen.
+            download::Choice::Use(exe) => Ok((exe, if explicit.is_some() { "explicit" } else { kind.unwrap_or("downloaded") })),
+            download::Choice::Download => Ok((PathBuf::new(), "download")),
+            download::Choice::ExplicitMissing(path) => err(format!("The browser program was not found: {}", path.display())),
+            download::Choice::Missing => err(format!(
+                "{}: install Brave, Google Chrome, Microsoft Edge or Chromium, or let the app download Chrome Headless Shell{}.",
+                download::NO_BROWSER,
+                if can_download { "" } else { " (no build for this computer)" }
+            )),
+        }
+    }
+
+    /// The profile folder of the `launch` parameters: an explicit folder, or a tab session (`{"kind":"agent","key"}` /
+    /// `{"kind":"profile","profileId"}`) under `profilesRoot`. Never a profile of the person's own browsers.
+    fn profile_of(&self, p: &Value) -> Res<PathBuf> {
+        let profile = match p["session"]["kind"].as_str() {
+            Some(kind) => {
+                let sess = if kind == "profile" { TabSession::Profile { profile_id: s(&p["session"], "profileId") } } else { TabSession::Agent { key: s(&p["session"], "key") } };
+                profiles::profile_dir(&PathBuf::from(need(p, "profilesRoot")?), &sess).ok_or("The browser session id is not valid.")?
+            }
+            None => PathBuf::from(need(p, "profile")?),
+        };
+        if download::is_personal_profile(std::env::consts::OS, &profile, &|name| std::env::var(name).ok()) {
+            return err("The agents' browser never uses a profile of your own browser: choose another profile folder.");
+        }
+        Ok(profile)
+    }
+
+    /// The browser, started now with the `launch` parameters when it is not running (after a lazy launch, an idle close
+    /// or a crash). Two callers at once start one browser.
+    pub(crate) async fn ensure_browser(self: &Arc<Self>) -> Res<Browser> {
+        if let Some(b) = self.browser.lock().await.clone()
+            && !b.is_gone()
+        {
+            return Ok(b);
+        }
+        let _starting = self.starting.lock().await;
+        let current = self.browser.lock().await.clone();
+        match current {
+            Some(b) if !b.is_gone() => return Ok(b),
+            // Ended a moment ago and not cleaned up yet (`browser_lost` waits for this lock).
+            Some(_) => self.stop_browser_parts(Some("crashed")).await,
+            None => {}
+        }
+        let Some(p) = self.launch_params.lock().await.clone() else {
+            return err("The browser is not launched.");
+        };
+        self.start_browser(&p).await?;
+        self.browser().await
+    }
+
+    /// Start the browser with the `launch` parameters `p` (the caller holds `starting`). A start that fails half way
+    /// leaves nothing running (relay, browser, watchers).
+    async fn start_browser(self: &Arc<Self>, p: &Value) -> Res<Value> {
+        let started = self.start_browser_inner(p).await;
+        if started.is_err() {
+            self.stop_browser_parts(None).await;
+        }
+        started
+    }
+
+    /// Program, profile, proxy, events, sweeps, identity, location (see `start_browser`).
+    async fn start_browser_inner(self: &Arc<Self>, p: &Value) -> Res<Value> {
+        let p = p.clone();
+        let exe = match self.browser_program(&p)? {
+            (_, "download") => {
+                let root = self.chrome_root(&p).await;
+                tokio::task::spawn_blocking(move || download::ensure_headless_shell(&root, &|_, _| {})).await??
+            }
+            (exe, _) => exe,
+        };
+        let profile = self.profile_of(&p)?;
+        // Proxy: a ready `--proxy-server` value, or a stored address text (`proxyAddress`).
+        let (mut proxy, mut proxy_sign_in) = (p["proxy"].as_str().map(String::from), None);
+        if let Some(text) = p["proxyAddress"].as_str() {
+            let address = profiles::parse_proxy_address(text).ok_or("The proxy address is not valid.")?;
+            match profiles::proxy_plan(&ProxyConnection::Address { proxy_id: String::new(), address: address.clone() }) {
+                ProxyPlan::Direct { rules, sign_in } => (proxy, proxy_sign_in) = (Some(rules), sign_in),
+                ProxyPlan::NeedsRelay => {
+                    let exit = relay::socks_exit(&address.host, address.port, address.username.as_deref().unwrap_or(""), address.password.as_deref().unwrap_or(""))?;
+                    let r = Relay::open(Arc::new(exit)).await?;
+                    (proxy, proxy_sign_in) = (Some(r.rules()), Some((r.username.to_string(), r.password.clone())));
+                    *self.relay.lock().await = Some(r);
+                }
+            }
+        }
+        // Team computer exit: `proxyComputerMemberId` (see `computer.rs`; the team side answers `egress.open`).
+        if let Some(member) = p["proxyComputerMemberId"].as_str().filter(|m| !m.is_empty()) {
+            let (rules, sign_in) = self.open_computer_relay(member).await?;
+            (proxy, proxy_sign_in) = (Some(rules), Some(sign_in));
+        }
+        let launch = LaunchOpts {
+            proxy,
+            proxy_loopback: p["proxyLoopback"] == json!(true),
+            headless: p["headless"] != json!(false),
+            window: (p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32),
+            // Tests only (needs CODEBOT_BROWSER_TESTS in the environment): local pages over https with a self-signed certificate.
+            extra: if p["testIgnoreCertificateErrors"] == json!(true) && std::env::var_os("CODEBOT_BROWSER_TESTS").is_some() {
+                vec!["--ignore-certificate-errors".to_string()]
+            } else {
+                vec![]
+            },
+        };
+        let policy = match p["dialogPolicy"].as_str() {
+            Some("accept") => DialogPolicy::Accept,
+            Some("dismiss") => DialogPolicy::Dismiss,
+            _ => DialogPolicy::Manual,
+        };
+        let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy, proxy_sign_in }).await?;
+        // The sign-in of sites (HTTP Basic, Digest) is answered by the app: `tab.httpSignIn` event, `httpSignInAnswer`.
+        if p["siteSignIn"] == json!(true) {
+            b.enable_site_sign_in();
+        }
+        let (mut rx, out, limits, host) = (b.events(), self.out.clone(), self.limits.clone(), Arc::downgrade(self));
+        let fwd = tokio::spawn(async move {
+            while let Ok(e) = rx.recv().await {
+                // Tab bookkeeping: a popup joins the family (and the owner) of the tab that opened it;
+                // a tab that closes on its own (`window.close()`) is remembered with its reason.
+                match &e {
+                    BrowserEvent::TabCreated(t) => {
+                        if let Some(opener) = t.opener_id.as_deref() {
+                            let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
+                            let known = l.get_mut(&t.target_id).is_some();
+                            let parent = l.get_mut(opener).map(|m| m.clone());
+                            if let (false, Some(parent)) = (known, parent) {
+                                l.insert(TabMeta {
+                                    id: t.target_id.clone(),
+                                    popup_parent: Some(opener.to_string()),
+                                    opener: Some(opener.to_string()),
+                                    last_used_at: now_ms(),
+                                    held: false,
+                                    closing: false,
+                                    sleeping: false,
+                                    frozen: false,
+                                    uploads: false,
+                                    shared_context: false,
+                                    requested_url: None,
+                                    ..parent
+                                });
+                            }
+                        }
+                    }
+                    BrowserEvent::TabClosed { target_id } | BrowserEvent::TabCrashed { target_id } => {
+                        let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
+                        if matches!(e, BrowserEvent::TabClosed { .. }) {
+                            l.note_page_closed(target_id);
+                        }
+                        l.remove(target_id);
+                    }
+                    _ => {}
+                }
+                // A tab that closed on its own leaves the host's list too (else the idle close would wait for it forever).
+                if let BrowserEvent::TabClosed { target_id } = &e
+                    && let Some(h) = host.upgrade()
+                {
+                    h.tabs.lock().await.remove(target_id);
+                }
+                let ev = match e {
+                    BrowserEvent::TabCreated(t) => ("tab.created", json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})),
+                    BrowserEvent::TabUpdated(t) => ("tab.updated", json!({"tabId": t.target_id, "url": t.url, "title": t.title})),
+                    BrowserEvent::TabClosed { target_id } => ("tab.closed", json!({"tabId": target_id})),
+                    BrowserEvent::TabCrashed { target_id } => ("tab.crashed", json!({"tabId": target_id})),
+                    BrowserEvent::TabNavigated { target_id } => ("tab.navigated", json!({"tabId": target_id})),
+                    BrowserEvent::DialogOpened { target_id, dialog } => ("dialog.opened", json!({"tabId": target_id, "type": dialog.kind, "message": dialog.message, "defaultPrompt": dialog.default_prompt})),
+                    BrowserEvent::DialogClosed { target_id, accepted } => ("dialog.closed", json!({"tabId": target_id, "accepted": accepted})),
+                    BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
+                    BrowserEvent::Cursor { target_id, cursor } => ("cursor", json!({"tabId": target_id, "cursor": cursor})),
+                    BrowserEvent::SecretBlocked { target_id } => ("secret.blocked", json!({"tabId": target_id})),
+                    BrowserEvent::HttpSignIn { target_id, challenge } => (
+                        "tab.httpSignIn",
+                        json!({"tabId": target_id, "url": challenge.url, "origin": challenge.origin, "scheme": challenge.scheme, "realm": challenge.realm, "refused": challenge.refused}),
+                    ),
+                    // The host reports the end of the browser itself (`stop_browser_parts`, with the reason).
+                    BrowserEvent::Exited => continue,
+                };
+                if out.send(event(ev.0, ev.1)).await.is_err() {
+                    break;
+                }
+            }
+        });
+        *self.forwarder.lock().await = Some(fwd);
+        // Idle close of agent tabs (TS: a 60 s sweep, tabs unused for `idleCloseMs`) and idle sleep/freeze
+        // (`sleep: {idleMs, awakeGraceMs, freezeMs}`); both off unless asked for.
+        let sleep_on = p["sleep"].is_object();
+        if sleep_on {
+            self.handle_ext("tabsSleepConfig", p["sleep"].clone()).await;
+        }
+        let idle_close = p["idleCloseMs"].as_u64();
+        if idle_close.is_some() || sleep_on {
+            let host = Arc::downgrade(self);
+            let every = Duration::from_millis(p["sweepMs"].as_u64().unwrap_or(60_000).max(10));
+            *self.sweeper.lock().await = Some(tokio::spawn(sweep_loop(every, now_ms(), move |now| {
+                let host = host.clone();
+                async move {
+                    let Some(h) = host.upgrade() else { return false };
+                    if idle_close.is_some() {
+                        h.sweep_idle(idle_close, now).await;
+                    }
+                    if sleep_on {
+                        h.sleep_sweep(now).await;
+                    }
+                    true
+                }
+            })));
+        }
+        let v = b.version().await.unwrap_or_default();
+        let recordings = p["recordingsDir"].as_str().map(PathBuf::from).or_else(|| p["downloadDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("codebot-recordings"));
+        let out2 = self.out.clone();
+        *self.recorder.lock().await = Some(Recorder::new(recordings, recorder::Limits::default(), move |tab, on| {
+            let _ = out2.try_send(event("recording.state", json!({"tabId": tab, "recording": on})));
+        }));
+        let b_pid = b.pid();
+        *self.browser.lock().await = Some(b.clone());
+        // A browser that ends on its own (crash, killed) is cleaned up and reported; the next tab starts a new one.
+        let (host, watched) = (Arc::downgrade(self), b);
+        *self.gone_watch.lock().await = Some(tokio::spawn(async move {
+            watched.gone().await;
+            if let Some(h) = host.upgrade() {
+                // Its own task: `stop_browser` ends this watcher.
+                tokio::spawn(async move { h.browser_lost(&watched).await });
+            }
+        }));
+        // Identity (user agent, hints, languages), location shim and the event watcher (cookie banners, location).
+        if p["identity"] != json!(false)
+            && let Err(e) = self.setup_identity(&p).await
+        {
+            eprintln!("browser: identity not applied: {e}");
+        }
+        self.ext.consent.store(p["cookieBanners"] != json!(false), Ordering::Relaxed);
+        self.setup_location().await?;
+        self.start_watcher().await?;
+        let product = v["product"].as_str().unwrap_or("").to_string();
+        let _ = self.out.send(event("browser.started", json!({"pid": b_pid, "product": product}))).await;
+        Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
+    }
+
     /// Every host call. Actions that take a target run with the TS operation deadline (`timeoutMs`, 10 s like
     /// `runTabAction`): refs are re-checked against the page and pre-dispatch checks time out with the TS texts.
     pub async fn handle(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
@@ -309,193 +587,75 @@ impl Host {
         };
         match method {
             "launch" => {
-                if self.browser.lock().await.is_some() {
-                    return err("The browser is already launched.");
-                }
-                // `chromeRoot`: the folder of the pinned Chrome for Testing (default: the app data folder, see `download::default_root`).
-                let root: PathBuf = match p["chromeRoot"].as_str().filter(|v| !v.is_empty()) {
-                    Some(r) => r.into(),
-                    None => download::default_root(std::env::consts::OS, &|name| std::env::var(name).ok()),
-                };
-                // The browser: `chromePath` (a program), else the pinned install under `chromeRoot`, else (`systemChrome:true`) an
-                // installed Chrome, Chromium or Edge, else `download:true` fetches the pinned one.
-                let explicit = p["chromePath"].as_str().filter(|v| !v.is_empty()).map(PathBuf::from);
-                let choice = download::choose_browser(
-                    explicit.as_deref(),
-                    download::find_chrome(&root),
-                    p["download"] == json!(true),
-                    download::pin_for_host().is_ok(),
-                    (p["systemChrome"] == json!(true)).then(download::find_system_chrome).flatten(),
-                );
-                let exe = match choice {
-                    download::Choice::Use(exe) => exe,
-                    download::Choice::Download => {
-                        let r = root.clone();
-                        tokio::task::spawn_blocking(move || download::ensure_chrome(&r, false)).await??
+                let lazy = p["lazy"] == json!(true);
+                let program = {
+                    // Checked and set under one lock: two launches at once start one browser.
+                    let mut params = self.launch_params.lock().await;
+                    if params.is_some() || self.browser.lock().await.is_some() {
+                        return err("The browser is already launched.");
                     }
-                    download::Choice::ExplicitMissing(path) => return err(format!("The browser program was not found: {}", path.display())),
-                    download::Choice::Missing => {
-                        return err(if p["systemChrome"] == json!(true) {
-                            "Chrome is not installed (pass download:true to fetch it), and no Chrome, Chromium or Edge was found on this computer."
-                        } else {
-                            "Chrome is not installed (pass download:true to fetch it)."
-                        })
+                    // Checked now, so a missing program or a forbidden profile fails here and not at the first tab.
+                    self.profile_of(&p)?;
+                    let program = self.browser_program(&p);
+                    if let Err(e) = &program
+                        && !(lazy && e.to_string().starts_with(download::NO_BROWSER))
+                    {
+                        return Err(e.to_string().into());
                     }
+                    *params = Some(p.clone());
+                    program
                 };
-                // Profile: an explicit folder, or a tab session (`{"kind":"agent","key"}` / `{"kind":"profile","profileId"}`) under `profilesRoot`.
-                let profile = match p["session"]["kind"].as_str() {
-                    Some(kind) => {
-                        let sess = if kind == "profile" { TabSession::Profile { profile_id: s(&p["session"], "profileId") } } else { TabSession::Agent { key: s(&p["session"], "key") } };
-                        profiles::profile_dir(&PathBuf::from(need(&p, "profilesRoot")?), &sess).ok_or("The browser session id is not valid.")?
-                    }
-                    None => PathBuf::from(need(&p, "profile")?),
+                self.start_idle_watch(&p).await;
+                if lazy {
+                    // `lazy`: the browser starts with the first tab (and again after an idle close or a crash).
+                    let browser = program.ok().map(|(exe, kind)| json!({"program": exe.display().to_string(), "kind": kind}));
+                    return Ok(json!({"product": null, "protocolVersion": null, "lazy": true, "browser": browser}));
+                }
+                let started = {
+                    let _starting = self.starting.lock().await;
+                    self.start_browser(&p).await
                 };
-                // Proxy: a ready `--proxy-server` value, or a stored address text (`proxyAddress`).
-                let (mut proxy, mut proxy_sign_in) = (p["proxy"].as_str().map(String::from), None);
-                if let Some(text) = p["proxyAddress"].as_str() {
-                    let address = profiles::parse_proxy_address(text).ok_or("The proxy address is not valid.")?;
-                    match profiles::proxy_plan(&ProxyConnection::Address { proxy_id: String::new(), address: address.clone() }) {
-                        ProxyPlan::Direct { rules, sign_in } => (proxy, proxy_sign_in) = (Some(rules), sign_in),
-                        ProxyPlan::NeedsRelay => {
-                            let exit = relay::socks_exit(&address.host, address.port, address.username.as_deref().unwrap_or(""), address.password.as_deref().unwrap_or(""))?;
-                            let r = Relay::open(Arc::new(exit)).await?;
-                            (proxy, proxy_sign_in) = (Some(r.rules()), Some((r.username.to_string(), r.password.clone())));
-                            *self.relay.lock().await = Some(r);
-                        }
-                    }
+                if started.is_err() {
+                    self.forget_launch().await;
                 }
-                // Team computer exit: `proxyComputerMemberId` (see `computer.rs`; the team side answers `egress.open`).
-                if let Some(member) = p["proxyComputerMemberId"].as_str().filter(|m| !m.is_empty()) {
-                    let (rules, sign_in) = self.open_computer_relay(member).await?;
-                    (proxy, proxy_sign_in) = (Some(rules), Some(sign_in));
-                }
-                let launch = LaunchOpts {
-                    proxy,
-                    proxy_loopback: p["proxyLoopback"] == json!(true),
-                    headless: p["headless"] != json!(false),
-                    window: (p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32),
-                    // Tests only (needs CODEBOT_BROWSER_TESTS in the environment): local pages over https with a self-signed certificate.
-                    extra: if p["testIgnoreCertificateErrors"] == json!(true) && std::env::var_os("CODEBOT_BROWSER_TESTS").is_some() {
-                        vec!["--ignore-certificate-errors".to_string()]
-                    } else {
-                        vec![]
-                    },
-                };
-                let policy = match p["dialogPolicy"].as_str() {
-                    Some("accept") => DialogPolicy::Accept,
-                    Some("dismiss") => DialogPolicy::Dismiss,
-                    _ => DialogPolicy::Manual,
-                };
-                let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy, proxy_sign_in }).await?;
-                // The sign-in of sites (HTTP Basic, Digest) is answered by the app: `tab.httpSignIn` event, `httpSignInAnswer`.
-                if p["siteSignIn"] == json!(true) {
-                    b.enable_site_sign_in();
-                }
-                let (mut rx, out, limits) = (b.events(), self.out.clone(), self.limits.clone());
-                let fwd = tokio::spawn(async move {
-                    while let Ok(e) = rx.recv().await {
-                        // Tab bookkeeping: a popup joins the family (and the owner) of the tab that opened it;
-                        // a tab that closes on its own (`window.close()`) is remembered with its reason.
-                        match &e {
-                            BrowserEvent::TabCreated(t) => {
-                                if let Some(opener) = t.opener_id.as_deref() {
-                                    let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
-                                    let known = l.get_mut(&t.target_id).is_some();
-                                    let parent = l.get_mut(opener).map(|m| m.clone());
-                                    if let (false, Some(parent)) = (known, parent) {
-                                        l.insert(TabMeta {
-                                            id: t.target_id.clone(),
-                                            popup_parent: Some(opener.to_string()),
-                                            opener: Some(opener.to_string()),
-                                            last_used_at: now_ms(),
-                                            held: false,
-                                            closing: false,
-                                            sleeping: false,
-                                            frozen: false,
-                                            uploads: false,
-                                            shared_context: false,
-                                            requested_url: None,
-                                            ..parent
-                                        });
-                                    }
-                                }
-                            }
-                            BrowserEvent::TabClosed { target_id } | BrowserEvent::TabCrashed { target_id } => {
-                                let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
-                                if matches!(e, BrowserEvent::TabClosed { .. }) {
-                                    l.note_page_closed(target_id);
-                                }
-                                l.remove(target_id);
-                            }
-                            _ => {}
-                        }
-                        let ev = match e {
-                            BrowserEvent::TabCreated(t) => ("tab.created", json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})),
-                            BrowserEvent::TabUpdated(t) => ("tab.updated", json!({"tabId": t.target_id, "url": t.url, "title": t.title})),
-                            BrowserEvent::TabClosed { target_id } => ("tab.closed", json!({"tabId": target_id})),
-                            BrowserEvent::TabCrashed { target_id } => ("tab.crashed", json!({"tabId": target_id})),
-                            BrowserEvent::TabNavigated { target_id } => ("tab.navigated", json!({"tabId": target_id})),
-                            BrowserEvent::DialogOpened { target_id, dialog } => ("dialog.opened", json!({"tabId": target_id, "type": dialog.kind, "message": dialog.message, "defaultPrompt": dialog.default_prompt})),
-                            BrowserEvent::DialogClosed { target_id, accepted } => ("dialog.closed", json!({"tabId": target_id, "accepted": accepted})),
-                            BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
-                            BrowserEvent::Cursor { target_id, cursor } => ("cursor", json!({"tabId": target_id, "cursor": cursor})),
-                            BrowserEvent::SecretBlocked { target_id } => ("secret.blocked", json!({"tabId": target_id})),
-                            BrowserEvent::HttpSignIn { target_id, challenge } => (
-                                "tab.httpSignIn",
-                                json!({"tabId": target_id, "url": challenge.url, "origin": challenge.origin, "scheme": challenge.scheme, "realm": challenge.realm, "refused": challenge.refused}),
-                            ),
-                            BrowserEvent::Exited => ("exited", json!({})),
-                        };
-                        if out.send(event(ev.0, ev.1)).await.is_err() {
-                            break;
-                        }
-                    }
-                });
-                *self.forwarder.lock().await = Some(fwd);
-                // Idle close of agent tabs (TS: a 60 s sweep, tabs unused for `idleCloseMs`) and idle sleep/freeze
-                // (`sleep: {idleMs, awakeGraceMs, freezeMs}`); both off unless asked for.
-                let sleep_on = p["sleep"].is_object();
-                if sleep_on {
-                    self.handle_ext("tabsSleepConfig", p["sleep"].clone()).await;
-                }
-                let idle_close = p["idleCloseMs"].as_u64();
-                if idle_close.is_some() || sleep_on {
-                    let host = Arc::downgrade(self);
-                    let every = Duration::from_millis(p["sweepMs"].as_u64().unwrap_or(60_000).max(10));
-                    *self.sweeper.lock().await = Some(tokio::spawn(sweep_loop(every, now_ms(), move |now| {
-                        let host = host.clone();
-                        async move {
-                            let Some(h) = host.upgrade() else { return false };
-                            if idle_close.is_some() {
-                                h.sweep_idle(idle_close, now).await;
-                            }
-                            if sleep_on {
-                                h.sleep_sweep(now).await;
-                            }
-                            true
-                        }
-                    })));
-                }
-                let v = b.version().await.unwrap_or_default();
-                let recordings = p["recordingsDir"].as_str().map(PathBuf::from).or_else(|| p["downloadDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("codebot-recordings"));
-                let out2 = self.out.clone();
-                *self.recorder.lock().await = Some(Recorder::new(recordings, recorder::Limits::default(), move |tab, on| {
-                    let _ = out2.try_send(event("recording.state", json!({"tabId": tab, "recording": on})));
-                }));
-                *self.browser.lock().await = Some(b);
-                // Identity (user agent, hints, languages), location shim and the event watcher (cookie banners, location).
-                if p["identity"] != json!(false)
-                    && let Err(e) = self.setup_identity(&p).await
-                {
-                    eprintln!("browser: identity not applied: {e}");
-                }
-                self.ext.consent.store(p["cookieBanners"] != json!(false), Ordering::Relaxed);
-                self.setup_location().await?;
-                self.start_watcher().await?;
-                Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
+                started
             }
-            "tabs" => Ok(json!(self.browser().await?.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
+            // The person agreed to download Chrome Headless Shell (TS asks; never without asking): fetch it into
+            // `chromeRoot` (default: the app folder), with `browser.download` progress events. The next start finds it.
+            "downloadBrowser" => {
+                // One download at a time, and no browser start meanwhile (a start waits and then finds it).
+                let _starting = self.starting.lock().await;
+                let root = self.chrome_root(&p).await;
+                let out = self.out.clone();
+                let last = Arc::new(std::sync::atomic::AtomicU64::new(0));
+                let exe = tokio::task::spawn_blocking(move || {
+                    download::ensure_headless_shell(&root, &move |received, total| {
+                        // About every 4 MiB, and the end.
+                        if received - last.load(Ordering::Relaxed) >= 4 << 20 || Some(received) == total {
+                            last.store(received, Ordering::Relaxed);
+                            let _ = out.try_send(event("browser.download", json!({"received": received, "total": total})));
+                        }
+                    })
+                })
+                .await??;
+                Ok(json!({"program": exe.display().to_string()}))
+            }
+            "tabs" => match self.browser.lock().await.clone() {
+                Some(b) => Ok(json!(b.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
+                // Launched, but not running now (lazy, idle close, crash): no tabs.
+                None if self.launch_params.lock().await.is_some() => Ok(json!([])),
+                None => err("The browser is not launched."),
+            },
             "openTab" => {
+                // Counted while it runs, so the idle close never closes the browser under a tab being opened.
+                struct Opening<'a>(&'a std::sync::atomic::AtomicUsize);
+                impl Drop for Opening<'_> {
+                    fn drop(&mut self) {
+                        self.0.fetch_sub(1, Ordering::SeqCst);
+                    }
+                }
+                self.opening.fetch_add(1, Ordering::SeqCst);
+                let _opening = Opening(&self.opening);
                 // Agent tabs (an owner is named) stay inside the limits: the least recently used free tab makes room,
                 // or the call fails with the TS message. Tabs of the user or a private session are not counted.
                 let owner_thread = opt(&p, "ownerThreadId");
@@ -526,7 +686,7 @@ impl Host {
                 // The tab is registered before the page loads, so the cookie banner watcher and the location questions
                 // already know the owner when the first document is ready.
                 let url = p["url"].as_str().unwrap_or("about:blank");
-                let t = self.browser().await?.open_tab("about:blank").await?;
+                let t = self.ensure_browser().await?.open_tab("about:blank").await?;
                 let id = t.target_id().to_string();
                 self.tabs.lock().await.insert(id.clone(), t.clone());
                 {
@@ -923,14 +1083,20 @@ impl Host {
                 Ok(r?.to_json())
             }
             "recordingActive" => Ok(json!({"recording": self.recorder().await?.is_recording(need(&p, "tabId")?)})),
-            "downloads" => Ok(json!(self.browser().await?.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
+            "downloads" => match self.browser.lock().await.clone() {
+                Some(b) => Ok(json!(b.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
+                // Launched, but not running now (lazy, idle close, crash): no downloads.
+                None if self.launch_params.lock().await.is_some() => Ok(json!([])),
+                None => err("The browser is not launched."),
+            },
             "relayFailure" => Ok(json!({"failure": self.relay.lock().await.as_ref().and_then(|r| r.exit_failure()).map(|f| match f {
                 relay::RelayExitFailure::Unreachable => "unreachable",
                 relay::RelayExitFailure::SignIn => "signIn",
                 relay::RelayExitFailure::Address => "address",
             })})),
             "close" => {
-                self.shutdown().await;
+                self.forget_launch().await;
+                self.stop_browser(Some("closed")).await;
                 Ok(json!({"ok": true}))
             }
             other => match self.handle_ext(other, p).await {
@@ -940,8 +1106,28 @@ impl Host {
         }
     }
 
-    /// Stop screencasts, the event forwarder, then the browser (process tree included).
-    pub async fn shutdown(&self) {
+    /// The browser `lost` ended without being asked to: clean up and tell the caller (`exited`, reason `crashed`).
+    async fn browser_lost(&self, lost: &Browser) {
+        let _starting = self.starting.lock().await;
+        let current = self.browser.lock().await.clone();
+        if current.is_some_and(|b| b.cdp_ws_url() == lost.cdp_ws_url()) {
+            eprintln!("browser: the browser ended on its own; the next tab starts it again");
+            self.stop_browser_parts(Some("crashed")).await;
+        }
+    }
+
+    /// Close the browser and everything that belongs to it (tabs, screencasts, recordings, relay, watchers), keep the
+    /// `launch` parameters, and tell the caller (`exited` with `reason`) when one was running.
+    pub(crate) async fn stop_browser(&self, reason: Option<&str>) {
+        let _starting = self.starting.lock().await;
+        self.stop_browser_parts(reason).await;
+    }
+
+    /// `stop_browser` for a caller that holds `starting`.
+    async fn stop_browser_parts(&self, reason: Option<&str>) {
+        if let Some(h) = self.gone_watch.lock().await.take() {
+            h.abort();
+        }
         if let Some(h) = self.sweeper.lock().await.take() {
             h.abort();
         }
@@ -960,16 +1146,98 @@ impl Host {
             f.cast.stop().await;
         }
         self.tabs.lock().await.clear();
+        self.challenges.lock().await.clear();
+        self.ext.sleeping.lock().await.clear();
+        self.ext.consent_worlds.lock().unwrap_or_else(|e| e.into_inner()).clear();
         if let Some(r) = self.relay.lock().await.take() {
             r.close();
         }
-        let b = self.browser.lock().await.take();
-        if let Some(b) = b {
-            b.close().await;
-        }
+        // The forwarder first: the browser's own end event is not forwarded (the `exited` below says why).
         if let Some(f) = self.forwarder.lock().await.take() {
             f.abort();
         }
+        let b = self.browser.lock().await.take();
+        let had = b.is_some();
+        if let Some(b) = b {
+            b.close().await;
+        }
+        {
+            let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+            for id in l.ids() {
+                l.remove(&id);
+            }
+        }
+        *self.idle_since.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        if let (true, Some(reason)) = (had, reason) {
+            let _ = self.out.send(event("exited", json!({"reason": reason}))).await;
+        }
+    }
+
+    /// Forget the `launch` parameters and stop the idle close (after `close`, or a launch that failed).
+    async fn forget_launch(&self) {
+        *self.launch_params.lock().await = None;
+        if let Some(h) = self.idle_watch.lock().await.take() {
+            h.abort();
+        }
+    }
+
+    /// `browserIdleCloseMs` of `launch`: the browser closes after that long without tabs, downloads or tab openings
+    /// (it starts again with the next tab). Checked every quarter of that time (1 s to 30 s).
+    async fn start_idle_watch(self: &Arc<Self>, p: &Value) {
+        let Some(idle_ms) = p["browserIdleCloseMs"].as_u64().filter(|ms| *ms > 0) else { return };
+        let idle = Duration::from_millis(idle_ms);
+        let every = (idle / 4).clamp(Duration::from_secs(1), Duration::from_secs(30));
+        let host = Arc::downgrade(self);
+        let watch = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(every).await;
+                let Some(h) = host.upgrade() else { break };
+                h.idle_check(idle).await;
+            }
+        });
+        if let Some(old) = self.idle_watch.lock().await.replace(watch) {
+            old.abort();
+        }
+    }
+
+    /// No tab (agent, person, popup) and no tab being opened.
+    async fn free_of_tabs(&self) -> bool {
+        let no_limits = self.limits.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        no_limits && self.tabs.lock().await.is_empty() && self.opening.load(Ordering::SeqCst) == 0
+    }
+
+    /// One idle check: close the browser when it has been free for `idle`.
+    pub(crate) async fn idle_check(&self, idle: Duration) {
+        let Some(b) = self.browser.lock().await.clone() else { return };
+        let busy = !self.free_of_tabs().await || b.downloads().iter().any(|d| d.state == "inProgress");
+        let now = tokio::time::Instant::now();
+        let close = {
+            let mut since = self.idle_since.lock().unwrap_or_else(|e| e.into_inner());
+            match (*since, busy) {
+                (_, true) => {
+                    *since = None;
+                    false
+                }
+                (None, false) => {
+                    *since = Some(now);
+                    false
+                }
+                (Some(at), false) => now.duration_since(at) >= idle,
+            }
+        };
+        if close {
+            let _starting = self.starting.lock().await;
+            // Checked again under the lock: a tab may have opened meanwhile.
+            if self.free_of_tabs().await {
+                self.stop_browser_parts(Some("idle")).await;
+            }
+        }
+    }
+
+    /// Stop screencasts, the event forwarder, then the browser (process tree included); forget the launch.
+    pub async fn shutdown(&self) {
+        self.forget_launch().await;
+        self.stop_browser(None).await;
     }
 }
 

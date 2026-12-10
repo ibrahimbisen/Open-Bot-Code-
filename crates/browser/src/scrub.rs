@@ -9,6 +9,18 @@ use serde_json::Value;
 
 const HIDDEN_SECURITY_CODE: &str = "•••";
 
+/// TS `[\p{L}\p{N}]`: a letter or a number by general category. Not `char::is_alphabetic`, which also counts the
+/// Other_Alphabetic marks and symbols (U+24B6 Ⓐ is So, U+093F is Mc) that the TS lookarounds let through.
+fn letter_or_number(c: char) -> bool {
+    static LETTER_OR_NUMBER: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"^[\p{L}\p{N}]$").unwrap_or_else(|_| unreachable!("a fixed pattern")));
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric();
+    }
+    let mut buffer = [0u8; 4];
+    LETTER_OR_NUMBER.is_match(c.encode_utf8(&mut buffer))
+}
+
 #[derive(Clone, Debug)]
 enum Matcher {
     /// Card number: digits with `[\s.\-]*` between them, no digit before or after.
@@ -25,7 +37,7 @@ impl Matcher {
     /// Length (in chars) of a match starting exactly at `at`.
     fn match_at(&self, t: &[char], at: usize) -> Option<usize> {
         let digit = |c: char| c.is_ascii_digit();
-        let wordish = |c: char| c.is_alphabetic() || c.is_numeric();
+        let wordish = letter_or_number;
         match self {
             Matcher::Number(d) => {
                 if at > 0 && digit(t[at - 1]) {

@@ -68,6 +68,9 @@ async fn main() {
                     let m = e.to_string();
                     let code = if m.starts_with("unknown method") {
                         "UNKNOWN_METHOD"
+                    } else if m.starts_with(codebot_browser::download::NO_BROWSER) {
+                        // The app asks the person whether to download Chrome Headless Shell (`downloadBrowser`).
+                        "NO_BROWSER"
                     } else {
                         "BROWSER"
                     };

@@ -64,13 +64,31 @@ pub fn ensure_chrome(root: &Path, record: bool) -> Res<PathBuf> {
             pin.platform
         ));
     }
-    let zip_path = root.join(format!("{}-{}.zip.part", VERSION, pin.platform));
-    fs::create_dir_all(root)?;
-    let resp = ureq::get(pin.url).call()?;
+    let got = fetch_zip(pin.url, &root.join(format!("{}-{}.zip.part", VERSION, pin.platform)), &dir, &|_, _| {}, &|got| {
+        if record || got == pin.sha256 { Ok(()) } else { err(format!("hash mismatch: expected {}, got {got}", pin.sha256)) }
+    })?;
+    if record {
+        println!("sha256 {} {}", pin.platform, got);
+    }
+    if !exe.exists() {
+        return err("extracted archive has no executable");
+    }
+    Ok(exe)
+}
+
+/// Download `url` to `part`, hash it, let `check` accept the SHA-256 (hex), then extract it into `dir` (replaced).
+/// `progress(received, total)` follows the download. Returns the hash.
+fn fetch_zip(url: &str, part: &Path, dir: &Path, progress: &dyn Fn(u64, Option<u64>), check: &dyn Fn(&str) -> Res<()>) -> Res<String> {
+    if let Some(parent) = part.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let resp = ureq::get(url).call()?;
+    let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
     let mut reader = resp.into_body().into_reader();
-    let mut file = fs::File::create(&zip_path)?;
+    let mut file = fs::File::create(part)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
+    let mut received = 0u64;
     loop {
         let n = reader.read(&mut buf)?;
         if n == 0 {
@@ -78,26 +96,25 @@ pub fn ensure_chrome(root: &Path, record: bool) -> Res<PathBuf> {
         }
         hasher.update(&buf[..n]);
         file.write_all(&buf[..n])?;
+        received += n as u64;
+        progress(received, total);
     }
-    let got: String = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    if record {
-        println!("sha256 {} {}", pin.platform, got);
-    } else if got != pin.sha256 {
-        fs::remove_file(&zip_path).ok();
-        return err(format!("hash mismatch: expected {}, got {got}", pin.sha256));
+    file.sync_all()?;
+    drop(file);
+    let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if let Err(e) = check(&got) {
+        fs::remove_file(part).ok();
+        return Err(e);
     }
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
-    zip::ZipArchive::new(fs::File::open(&zip_path)?)?.extract(&dir)?;
-    fs::remove_file(&zip_path).ok();
-    if !exe.exists() {
-        return err("extracted archive has no executable");
+    let _ = fs::remove_dir_all(dir);
+    fs::create_dir_all(dir)?;
+    let extracted = zip::ZipArchive::new(fs::File::open(part)?).and_then(|mut z| z.extract(dir));
+    fs::remove_file(part).ok();
+    if let Err(e) = extracted {
+        let _ = fs::remove_dir_all(dir);
+        return Err(e.into());
     }
-    Ok(exe)
+    Ok(got)
 }
 
 /// Cached install only (never downloads).
@@ -107,68 +124,236 @@ pub fn find_chrome(root: &Path) -> Option<PathBuf> {
     exe.exists().then_some(exe)
 }
 
-/// Chrome-family browsers that are already installed, in the order to try them (never downloads). Used when the
-/// pinned Chrome for Testing is not there, or has no build for this CPU (Linux arm64). `env` reads an environment
-/// variable; the paths are built with the separator of `os` so the list can be checked on any host.
-pub fn system_chrome_candidates(os: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+/// Chrome Headless Shell of the pinned Chrome for Testing release: the browser the app downloads (once, after the person
+/// agreed) when no Chromium browser is installed. About half the download of the full Chrome for Testing, no window
+/// code, and less memory per page; it runs headless only, which is all the agents' browser needs.
+pub struct ShellPin {
+    pub platform: &'static str,
+    pub url: &'static str,
+    /// SHA-256 of the zip, once recorded in this repo (`fetch --record`). Until then the download trusts HTTPS and the
+    /// hash of the first download is kept next to the install, and a later download must match it.
+    pub sha256: Option<&'static str>,
+    /// Executable path relative to the extracted directory.
+    pub exe: &'static str,
+}
+
+/// The Headless Shell pin for an OS and CPU (`std::env::consts` names). Linux arm64 has no build.
+pub fn shell_pin_for(os: &str, arch: &str) -> Res<ShellPin> {
+    macro_rules! pin {
+        ($platform:literal, $exe:literal) => {
+            ShellPin {
+                platform: $platform,
+                url: concat!("https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/", $platform, "/chrome-headless-shell-", $platform, ".zip"),
+                sha256: None,
+                exe: concat!("chrome-headless-shell-", $platform, "/", $exe),
+            }
+        };
+    }
+    match (os, arch) {
+        ("macos", "aarch64") => Ok(pin!("mac-arm64", "chrome-headless-shell")),
+        ("macos", "x86_64") => Ok(pin!("mac-x64", "chrome-headless-shell")),
+        ("windows", "x86") => Ok(pin!("win32", "chrome-headless-shell.exe")),
+        ("windows", _) => Ok(pin!("win64", "chrome-headless-shell.exe")),
+        ("linux", "x86_64") => Ok(pin!("linux64", "chrome-headless-shell")),
+        (os, arch) => err(format!("Chrome Headless Shell has no build for {os}/{arch}.")),
+    }
+}
+
+fn shell_dir(root: &Path, pin: &ShellPin) -> PathBuf {
+    root.join(VERSION).join(format!("headless-shell-{}", pin.platform))
+}
+
+/// The downloaded Headless Shell under `root`, if it is there (never downloads).
+pub fn find_headless_shell(root: &Path) -> Option<PathBuf> {
+    let pin = shell_pin_for(std::env::consts::OS, std::env::consts::ARCH).ok()?;
+    let exe = shell_dir(root, &pin).join(pin.exe);
+    exe.is_file().then_some(exe)
+}
+
+/// The browser already downloaded under `root`: the Headless Shell, else a pinned Chrome for Testing (older installs
+/// and the test machines).
+pub fn find_downloaded(root: &Path) -> Option<PathBuf> {
+    find_headless_shell(root).or_else(|| find_chrome(root))
+}
+
+/// Download and unpack the Headless Shell under `root` (only call this after the person agreed). Returns its program.
+pub fn ensure_headless_shell(root: &Path, progress: &dyn Fn(u64, Option<u64>)) -> Res<PathBuf> {
+    let pin = shell_pin_for(std::env::consts::OS, std::env::consts::ARCH)?;
+    let dir = shell_dir(root, &pin);
+    let exe = dir.join(pin.exe);
+    if exe.is_file() {
+        return Ok(exe);
+    }
+    let kept = root.join(VERSION).join(format!("headless-shell-{}.sha256", pin.platform));
+    let expected = pin.sha256.map(String::from).or_else(|| fs::read_to_string(&kept).ok().map(|t| t.trim().to_string()));
+    let part = root.join(VERSION).join(format!("headless-shell-{}.zip.part", pin.platform));
+    let got = fetch_zip(pin.url, &part, &dir, progress, &|got| match &expected {
+        Some(want) if want != got => err(format!("The download of Chrome Headless Shell is not the expected file (SHA-256 {got}, expected {want}).")),
+        _ => Ok(()),
+    })?;
+    if pin.sha256.is_none() {
+        fs::write(&kept, format!("{got}\n"))?;
+    }
+    if !exe.is_file() {
+        let _ = fs::remove_dir_all(&dir);
+        return err("The downloaded Chrome Headless Shell has no program in it.");
+    }
+    Ok(exe)
+}
+
+/// The installed Chromium browsers the agents' browser can use (each with its own profile folder, never the person's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BrowserKind {
+    Brave,
+    Chrome,
+    Edge,
+    Chromium,
+}
+
+impl BrowserKind {
+    /// `brave`, `chrome`, `edge`, `chromium` (also `google-chrome`, `microsoft-edge`, `msedge`), any case.
+    pub fn parse(name: &str) -> Option<BrowserKind> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "brave" => Some(BrowserKind::Brave),
+            "chrome" | "google-chrome" => Some(BrowserKind::Chrome),
+            "edge" | "msedge" | "microsoft-edge" => Some(BrowserKind::Edge),
+            "chromium" => Some(BrowserKind::Chromium),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            BrowserKind::Brave => "brave",
+            BrowserKind::Chrome => "chrome",
+            BrowserKind::Edge => "edge",
+            BrowserKind::Chromium => "chromium",
+        }
+    }
+}
+
+/// The default order (manager decision 2026-12-09): Brave, then Chrome, then Edge, then Chromium.
+pub const DEFAULT_ORDER: [BrowserKind; 4] = [BrowserKind::Brave, BrowserKind::Chrome, BrowserKind::Edge, BrowserKind::Chromium];
+
+/// An order from a setting text (`"brave,chrome,edge,chromium"`, any separators): unknown names are skipped, repeats
+/// count once, and an empty result is the default order.
+pub fn parse_order(text: &str) -> Vec<BrowserKind> {
+    let mut out: Vec<BrowserKind> = vec![];
+    for kind in text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).filter_map(BrowserKind::parse) {
+        if !out.contains(&kind) {
+            out.push(kind);
+        }
+    }
+    if out.is_empty() { DEFAULT_ORDER.to_vec() } else { out }
+}
+
+/// Where `kind` is installed on `os`, in the order to try (never downloads). `env` reads an environment variable; the
+/// paths are built with the separator of `os`, so every list can be checked on any host.
+pub fn browser_candidates(os: &str, kind: BrowserKind, env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
     let var = |name: &str| env(name).filter(|v| !v.is_empty());
     let mut out: Vec<String> = vec![];
     match os {
         "macos" => {
-            let apps = ["Google Chrome", "Chromium", "Microsoft Edge"];
+            let app = match kind {
+                BrowserKind::Brave => "Brave Browser",
+                BrowserKind::Chrome => "Google Chrome",
+                BrowserKind::Edge => "Microsoft Edge",
+                BrowserKind::Chromium => "Chromium",
+            };
             let mut roots = vec!["/Applications".to_string()];
             if let Some(home) = var("HOME") {
                 roots.push(format!("{}/Applications", home.trim_end_matches('/')));
             }
             for root in roots {
-                for app in apps {
-                    out.push(format!("{root}/{app}.app/Contents/MacOS/{app}"));
-                }
+                out.push(format!("{root}/{app}.app/Contents/MacOS/{app}"));
             }
         }
         "windows" => {
-            // Edge ships with Windows, so it is the usual find; Chrome comes per machine or per user.
-            let chrome = r"Google\Chrome\Application\chrome.exe";
-            let chromium = r"Chromium\Application\chrome.exe";
-            let edge = r"Microsoft\Edge\Application\msedge.exe";
-            for (name, rel) in [("PROGRAMFILES", chrome), ("PROGRAMFILES(X86)", chrome), ("LOCALAPPDATA", chrome), ("LOCALAPPDATA", chromium), ("PROGRAMFILES(X86)", edge), ("PROGRAMFILES", edge)] {
+            // Per machine (Program Files, both views) and per user (Local AppData).
+            let rel = match kind {
+                BrowserKind::Brave => r"BraveSoftware\Brave-Browser\Application\brave.exe",
+                BrowserKind::Chrome => r"Google\Chrome\Application\chrome.exe",
+                BrowserKind::Edge => r"Microsoft\Edge\Application\msedge.exe",
+                BrowserKind::Chromium => r"Chromium\Application\chrome.exe",
+            };
+            for name in ["PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"] {
                 if let Some(base) = var(name) {
                     out.push(format!("{}\\{rel}", base.trim_end_matches('\\')));
                 }
             }
         }
-        // Linux and the other unixes: names on PATH, then the vendor folders. Snap and Flatpak builds are left out on
-        // purpose: their confinement cannot use a profile folder outside their own area.
+        // Linux and the other unixes: names on PATH, then the vendor folders. Snap and Flatpak builds are left out (see
+        // `confined_launcher`): their confinement cannot use a profile folder outside their own area.
         _ => {
-            let names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "microsoft-edge-stable"];
+            let (names, folders): (&[&str], &[&str]) = match kind {
+                BrowserKind::Brave => (&["brave-browser", "brave-browser-stable", "brave"], &["/opt/brave.com/brave/brave"]),
+                BrowserKind::Chrome => (&["google-chrome", "google-chrome-stable", "chrome"], &["/opt/google/chrome/chrome"]),
+                BrowserKind::Edge => (&["microsoft-edge", "microsoft-edge-stable"], &["/opt/microsoft/msedge/msedge"]),
+                BrowserKind::Chromium => (&["chromium", "chromium-browser"], &[]),
+            };
             for dir in var("PATH").unwrap_or_default().split(':').filter(|d| !d.is_empty()) {
                 for name in names {
                     out.push(format!("{}/{name}", dir.trim_end_matches('/')));
                 }
             }
-            out.extend(["/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge"].map(String::from));
+            out.extend(folders.iter().map(|f| f.to_string()));
         }
     }
     let mut seen = std::collections::HashSet::new();
     out.into_iter().filter(|p| seen.insert(p.clone())).map(PathBuf::from).collect()
 }
 
-/// The first installed browser of `system_chrome_candidates` for this machine.
-pub fn find_system_chrome() -> Option<PathBuf> {
-    system_chrome_candidates(std::env::consts::OS, &|name| std::env::var(name).ok()).into_iter().find(|p| p.is_file())
+/// Every candidate of `order` on `os`, kind by kind.
+pub fn installed_candidates(os: &str, order: &[BrowserKind], env: &dyn Fn(&str) -> Option<String>) -> Vec<(BrowserKind, PathBuf)> {
+    order.iter().flat_map(|&kind| browser_candidates(os, kind, env).into_iter().map(move |p| (kind, p))).collect()
 }
 
-/// The browser to start: the pinned download when it is installed, else (only when `allow_system`) an installed one.
-pub fn find_chrome_or_system(root: &Path, allow_system: bool) -> Option<PathBuf> {
-    find_chrome(root).or_else(|| allow_system.then(find_system_chrome).flatten())
+/// The Chromium browsers of the old (default-order) list, paths only.
+pub fn system_chrome_candidates(os: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    installed_candidates(os, &DEFAULT_ORDER, env).into_iter().map(|(_, p)| p).collect()
 }
+
+/// A Snap or Flatpak launcher (Linux): the program it starts cannot use a profile folder outside its own area, so it
+/// is not used. Seen through the real path (`/snap/...`, `.../flatpak/...`) or a launcher script that runs `snap`.
+pub fn confined_launcher(path: &Path) -> bool {
+    let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = real.to_string_lossy();
+    if text.starts_with("/snap/") || text.contains("/flatpak/") {
+        return true;
+    }
+    let mut head = [0u8; 1024];
+    let n = fs::File::open(&real).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    let head = String::from_utf8_lossy(&head[..n]);
+    head.starts_with("#!") && (head.contains("/snap/bin/") || head.contains("snap run") || head.contains("flatpak run"))
+}
+
+/// The first installed browser of `order` on this machine.
+pub fn find_installed(order: &[BrowserKind]) -> Option<(BrowserKind, PathBuf)> {
+    let linux_like = !matches!(std::env::consts::OS, "macos" | "windows");
+    installed_candidates(std::env::consts::OS, order, &|name| std::env::var(name).ok())
+        .into_iter()
+        .find(|(_, p)| p.is_file() && !(linux_like && confined_launcher(p)))
+}
+
+/// The first installed browser of the default order.
+pub fn find_system_chrome() -> Option<PathBuf> {
+    find_installed(&DEFAULT_ORDER).map(|(_, p)| p)
+}
+
+/// The browser to start: the downloaded one when it is installed, else (only when `allow_system`) an installed one.
+pub fn find_chrome_or_system(root: &Path, allow_system: bool) -> Option<PathBuf> {
+    find_downloaded(root).or_else(|| allow_system.then(find_system_chrome).flatten())
+}
+
+/// The start of the error text when no browser can be started (the host answers it with code `NO_BROWSER`).
+pub const NO_BROWSER: &str = "No browser for the agents was found";
 
 /// Which browser to start (decided before anything is downloaded or started).
 #[derive(Debug, PartialEq)]
 pub enum Choice {
     /// Start this program.
     Use(PathBuf),
-    /// Download the pinned Chrome for Testing, then start it.
+    /// Download Chrome Headless Shell (the caller agreed), then start it.
     Download,
     /// `chromePath` was given but is not a file.
     ExplicitMissing(PathBuf),
@@ -176,23 +361,92 @@ pub enum Choice {
     Missing,
 }
 
-/// The rules of the host `launch`, in order: an explicit `chromePath` always wins; then the pinned install; then an installed
-/// Chrome, Chromium or Edge when `system` is allowed (no download of 200 MB where a browser already exists); then a download
-/// when asked for and this platform has a pin.
-pub fn choose_browser(explicit: Option<&Path>, pinned: Option<PathBuf>, download: bool, pin_exists: bool, system: Option<PathBuf>) -> Choice {
+/// The rules of the host `launch`, in order: an explicit `chromePath` always wins; then an installed browser (`system`:
+/// Brave, Chrome, Edge, Chromium in the configured order, when the caller allows installed browsers); then the browser
+/// downloaded earlier under the app's folder (`downloaded`); then a download, only when the caller says the person
+/// agreed (`download`) and this platform has a build.
+pub fn choose_browser(explicit: Option<&Path>, system: Option<PathBuf>, downloaded: Option<PathBuf>, download: bool, can_download: bool) -> Choice {
     if let Some(path) = explicit {
         return if path.is_file() { Choice::Use(path.into()) } else { Choice::ExplicitMissing(path.into()) };
-    }
-    if let Some(exe) = pinned {
-        return Choice::Use(exe);
     }
     if let Some(exe) = system {
         return Choice::Use(exe);
     }
-    if download && pin_exists {
+    if let Some(exe) = downloaded {
+        return Choice::Use(exe);
+    }
+    if download && can_download {
         return Choice::Download;
     }
     Choice::Missing
+}
+
+/// Default profile folders of the person's own browsers on `os` (Chrome, Brave, Edge, Chromium, plus Chrome Beta, Dev and
+/// Canary). The agents' browser never starts with one of these, or a folder inside one.
+pub fn personal_profile_roots(os: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    let var = |name: &str| env(name).filter(|v| !v.is_empty());
+    let mut out = vec![];
+    match os {
+        "macos" => {
+            if let Some(home) = var("HOME") {
+                let base = format!("{}/Library/Application Support", home.trim_end_matches('/'));
+                for dir in ["Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome Canary", "BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser-Beta", "BraveSoftware/Brave-Browser-Nightly", "Microsoft Edge", "Microsoft Edge Beta", "Microsoft Edge Dev", "Chromium"] {
+                    out.push(format!("{base}/{dir}"));
+                }
+            }
+        }
+        "windows" => {
+            if let Some(local) = var("LOCALAPPDATA") {
+                let base = local.trim_end_matches('\\').to_string();
+                for dir in [r"Google\Chrome\User Data", r"Google\Chrome Beta\User Data", r"Google\Chrome SxS\User Data", r"BraveSoftware\Brave-Browser\User Data", r"Microsoft\Edge\User Data", r"Microsoft\Edge Beta\User Data", r"Chromium\User Data"] {
+                    out.push(format!("{base}\\{dir}"));
+                }
+            }
+        }
+        _ => {
+            let config = var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| format!("{}/.config", h.trim_end_matches('/'))));
+            if let Some(config) = config {
+                for dir in ["google-chrome", "google-chrome-beta", "google-chrome-unstable", "BraveSoftware/Brave-Browser", "microsoft-edge", "microsoft-edge-beta", "chromium"] {
+                    out.push(format!("{}/{dir}", config.trim_end_matches('/')));
+                }
+            }
+        }
+    }
+    out.into_iter().map(PathBuf::from).collect()
+}
+
+/// `path` with links resolved as far as it exists (a folder that is not made yet keeps its remaining parts).
+fn real_path(path: &Path) -> PathBuf {
+    let mut rest = vec![];
+    let mut at = path;
+    loop {
+        if let Ok(real) = fs::canonicalize(at) {
+            return rest.iter().rev().fold(real, |acc: PathBuf, part| acc.join(part));
+        }
+        match (at.parent(), at.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name.to_os_string());
+                at = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+
+/// True when `profile` is (or is inside) one of the person's own browser profiles. Compared without case on macOS and
+/// Windows (their usual file systems ignore it); the real path is used where the folder exists.
+pub fn is_personal_profile(os: &str, profile: &Path, env: &dyn Fn(&str) -> Option<String>) -> bool {
+    let norm = |p: &Path| -> String {
+        let real = real_path(p);
+        let text = real.to_string_lossy().replace('\\', "/");
+        let text = text.trim_end_matches('/').to_string();
+        if os == "linux" { text } else { text.to_lowercase() }
+    };
+    let target = norm(profile);
+    personal_profile_roots(os, env).iter().any(|root| {
+        let root = norm(root);
+        target == root || target.starts_with(&format!("{root}/"))
+    })
 }
 
 /// Where the pinned Chrome for Testing lives when the caller names no folder: `CODEBOT_CHROME_ROOT`, else the app data folder
@@ -262,61 +516,160 @@ mod tests {
     }
 
     #[test]
-    fn windows_candidates_follow_the_environment() {
+    fn windows_candidates_follow_the_environment_and_the_order() {
         let e = env(&[("PROGRAMFILES", r"C:\Program Files"), ("PROGRAMFILES(X86)", r"C:\Program Files (x86)\"), ("LOCALAPPDATA", r"C:\Users\a\AppData\Local")]);
         assert_eq!(
             texts(system_chrome_candidates("windows", &e)),
             [
+                r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+                r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+                r"C:\Users\a\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe",
                 r"C:\Program Files\Google\Chrome\Application\chrome.exe",
                 r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
                 r"C:\Users\a\AppData\Local\Google\Chrome\Application\chrome.exe",
-                r"C:\Users\a\AppData\Local\Chromium\Application\chrome.exe",
-                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                 r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Users\a\AppData\Local\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Chromium\Application\chrome.exe",
+                r"C:\Program Files (x86)\Chromium\Application\chrome.exe",
+                r"C:\Users\a\AppData\Local\Chromium\Application\chrome.exe",
             ]
         );
+        // Another order from the setting: Edge first, Brave left out.
+        let kinds: Vec<_> = installed_candidates("windows", &parse_order("edge, chrome"), &e).into_iter().map(|(k, _)| k).collect();
+        assert_eq!(kinds, [BrowserKind::Edge, BrowserKind::Edge, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Chrome, BrowserKind::Chrome]);
         // Missing variables just drop their entries.
         assert_eq!(system_chrome_candidates("windows", &env(&[])).len(), 0);
         assert_eq!(system_chrome_candidates("windows", &env(&[("PROGRAMFILES", "")])).len(), 0);
     }
 
     #[test]
-    fn linux_candidates_search_path_then_vendor_folders() {
+    fn linux_candidates_search_path_then_vendor_folders_brave_first() {
         let c = texts(system_chrome_candidates("linux", &env(&[("PATH", "/usr/local/bin::/usr/bin/")])));
-        assert_eq!(c[0], "/usr/local/bin/google-chrome");
-        assert!(c.contains(&"/usr/bin/chromium".to_string()) && c.contains(&"/usr/bin/microsoft-edge".to_string()));
-        assert_eq!(&c[c.len() - 2..], ["/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge"]);
+        assert_eq!(c[0], "/usr/local/bin/brave-browser");
+        let at = |p: &str| c.iter().position(|x| x == p).unwrap_or_else(|| panic!("{p} missing"));
+        assert!(at("/opt/brave.com/brave/brave") < at("/usr/local/bin/google-chrome"));
+        assert!(at("/opt/google/chrome/chrome") < at("/usr/local/bin/microsoft-edge"));
+        assert!(at("/opt/microsoft/msedge/msedge") < at("/usr/local/bin/chromium"));
+        assert!(c.contains(&"/usr/bin/chromium-browser".to_string()));
         assert!(!c.iter().any(|p| p.contains("snap")));
         // No PATH: only the vendor folders; a repeated PATH entry is listed once.
-        assert_eq!(texts(system_chrome_candidates("linux", &env(&[]))).len(), 2);
+        assert_eq!(texts(system_chrome_candidates("linux", &env(&[]))), ["/opt/brave.com/brave/brave", "/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge"]);
         let twice = texts(system_chrome_candidates("linux", &env(&[("PATH", "/usr/bin:/usr/bin")])));
         assert_eq!(twice.iter().filter(|p| *p == "/usr/bin/chromium").count(), 1);
     }
 
     #[test]
-    fn macos_candidates_look_in_both_applications_folders() {
+    fn macos_candidates_look_in_both_applications_folders_brave_first() {
         let c = texts(system_chrome_candidates("macos", &env(&[("HOME", "/Users/a")])));
-        assert_eq!(c[0], "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
-        assert_eq!(c[3], "/Users/a/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
-        assert_eq!(c.len(), 6);
-        assert_eq!(system_chrome_candidates("macos", &env(&[])).len(), 3);
+        assert_eq!(
+            c,
+            [
+                "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+                "/Users/a/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "/Users/a/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "/Users/a/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "/Applications/Chromium.app/Contents/MacOS/Chromium",
+                "/Users/a/Applications/Chromium.app/Contents/MacOS/Chromium",
+            ]
+        );
+        assert_eq!(system_chrome_candidates("macos", &env(&[])).len(), 4);
+    }
+
+    #[test]
+    fn the_order_setting_is_read_leniently() {
+        assert_eq!(parse_order(""), DEFAULT_ORDER);
+        assert_eq!(parse_order("nonsense"), DEFAULT_ORDER);
+        assert_eq!(parse_order("Chrome;brave chrome , MSEDGE"), [BrowserKind::Chrome, BrowserKind::Brave, BrowserKind::Edge]);
+        for kind in DEFAULT_ORDER {
+            assert_eq!(BrowserKind::parse(kind.name()), Some(kind));
+        }
     }
 
     #[test]
     fn the_choice_follows_the_rules_in_order() {
-        let (pinned, system) = (Some(PathBuf::from("/pinned/chrome")), Some(PathBuf::from("/usr/bin/chromium")));
+        let (system, downloaded) = (Some(PathBuf::from("/usr/bin/brave-browser")), Some(PathBuf::from("/data/headless-shell")));
         let here = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         // explicit path first, only when it is a file
-        assert_eq!(choose_browser(Some(&here), pinned.clone(), true, true, system.clone()), Choice::Use(here.clone()));
+        assert_eq!(choose_browser(Some(&here), system.clone(), downloaded.clone(), true, true), Choice::Use(here.clone()));
         let gone = PathBuf::from("/nonexistent/chrome");
-        assert_eq!(choose_browser(Some(&gone), pinned.clone(), true, true, system.clone()), Choice::ExplicitMissing(gone));
-        // then the pinned install, then an installed browser (no download where one exists), then a download
-        assert_eq!(choose_browser(None, pinned.clone(), true, true, system.clone()), Choice::Use("/pinned/chrome".into()));
-        assert_eq!(choose_browser(None, None, true, true, system.clone()), Choice::Use("/usr/bin/chromium".into()));
-        assert_eq!(choose_browser(None, None, true, true, None), Choice::Download);
-        assert_eq!(choose_browser(None, None, true, false, None), Choice::Missing, "no pin for this platform");
-        assert_eq!(choose_browser(None, None, false, true, None), Choice::Missing, "no permission to download");
-        assert_eq!(choose_browser(None, None, false, false, system), Choice::Use("/usr/bin/chromium".into()));
+        assert_eq!(choose_browser(Some(&gone), system.clone(), downloaded.clone(), true, true), Choice::ExplicitMissing(gone));
+        // then an installed browser, then the one downloaded before, then a download (only with consent and a build)
+        assert_eq!(choose_browser(None, system.clone(), downloaded.clone(), true, true), Choice::Use("/usr/bin/brave-browser".into()));
+        assert_eq!(choose_browser(None, None, downloaded.clone(), true, true), Choice::Use("/data/headless-shell".into()));
+        assert_eq!(choose_browser(None, None, None, true, true), Choice::Download);
+        assert_eq!(choose_browser(None, None, None, true, false), Choice::Missing, "no build for this platform");
+        assert_eq!(choose_browser(None, None, None, false, true), Choice::Missing, "no consent to download");
+    }
+
+    #[test]
+    fn every_headless_shell_platform_has_a_url_of_the_pinned_release() {
+        for (os, arch, platform, exe) in [
+            ("macos", "aarch64", "mac-arm64", "chrome-headless-shell"),
+            ("macos", "x86_64", "mac-x64", "chrome-headless-shell"),
+            ("windows", "x86_64", "win64", "chrome-headless-shell.exe"),
+            ("windows", "aarch64", "win64", "chrome-headless-shell.exe"),
+            ("windows", "x86", "win32", "chrome-headless-shell.exe"),
+            ("linux", "x86_64", "linux64", "chrome-headless-shell"),
+        ] {
+            let pin = shell_pin_for(os, arch).unwrap();
+            assert_eq!(pin.platform, platform);
+            assert_eq!(pin.url, format!("https://storage.googleapis.com/chrome-for-testing-public/{VERSION}/{platform}/chrome-headless-shell-{platform}.zip"));
+            assert_eq!(pin.exe, format!("chrome-headless-shell-{platform}/{exe}"));
+            if let Some(hash) = pin.sha256 {
+                assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()), "{os}: {hash}");
+            }
+        }
+        assert!(shell_pin_for("linux", "aarch64").is_err());
+    }
+
+    #[test]
+    fn the_downloaded_browser_is_found_under_the_root_only() {
+        let root = std::env::temp_dir().join(format!("obc-shell-{}", std::process::id()));
+        assert_eq!(find_downloaded(&root), None);
+        if let Ok(pin) = shell_pin_for(std::env::consts::OS, std::env::consts::ARCH) {
+            let exe = shell_dir(&root, &pin).join(pin.exe);
+            fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            fs::write(&exe, b"").unwrap();
+            assert_eq!(find_headless_shell(&root), Some(exe.clone()));
+            assert_eq!(find_downloaded(&root), Some(exe));
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_profile_of_the_persons_own_browser_is_recognised() {
+        let mac = env(&[("HOME", "/Users/a")]);
+        assert!(is_personal_profile("macos", Path::new("/Users/a/Library/Application Support/Google/Chrome"), &mac));
+        assert!(is_personal_profile("macos", Path::new("/Users/a/Library/Application Support/BraveSoftware/Brave-Browser/Default/"), &mac));
+        assert!(is_personal_profile("macos", Path::new("/users/A/library/application support/microsoft edge"), &mac));
+        assert!(!is_personal_profile("macos", Path::new("/Users/a/Library/Application Support/CodeBot/browser-profiles/agent-1"), &mac));
+        assert!(!is_personal_profile("macos", Path::new("/Users/a/Library/Application Support/Google/Chrome-for-agents"), &mac));
+        let win = env(&[("LOCALAPPDATA", r"C:\Users\a\AppData\Local")]);
+        assert!(is_personal_profile("windows", Path::new(r"C:\Users\a\AppData\Local\Google\Chrome\User Data"), &win));
+        assert!(is_personal_profile("windows", Path::new(r"c:\users\a\appdata\local\BraveSoftware\Brave-Browser\User Data\Profile 1"), &win));
+        assert!(!is_personal_profile("windows", Path::new(r"C:\Users\a\AppData\Roaming\CodeBot\profile"), &win));
+        let linux = env(&[("HOME", "/home/a")]);
+        assert!(is_personal_profile("linux", Path::new("/home/a/.config/google-chrome"), &linux));
+        assert!(is_personal_profile("linux", Path::new("/home/a/.config/chromium/Default"), &linux));
+        assert!(!is_personal_profile("linux", Path::new("/home/a/.config/Chromium"), &linux), "Linux names are case sensitive");
+        assert!(!is_personal_profile("linux", Path::new("/home/a/.config/CodeBot/browser"), &linux));
+    }
+
+    #[test]
+    fn snap_and_flatpak_launchers_are_recognised() {
+        let dir = std::env::temp_dir().join(format!("obc-launchers-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let snap = dir.join("chromium-browser");
+        fs::write(&snap, "#!/bin/sh\nexec /snap/bin/chromium \"$@\"\n").unwrap();
+        let wrapper = dir.join("google-chrome");
+        fs::write(&wrapper, "#!/bin/bash\nexec -a \"$0\" /opt/google/chrome/chrome \"$@\"\n").unwrap();
+        assert!(confined_launcher(&snap));
+        assert!(!confined_launcher(&wrapper));
+        assert!(!confined_launcher(&dir.join("missing")));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -353,10 +706,11 @@ mod tests {
     }
 
     #[test]
-    fn the_pinned_install_wins_and_system_browsers_need_permission() {
+    fn the_downloaded_install_wins_and_system_browsers_need_permission() {
         let nowhere = Path::new("/nonexistent/obc-chrome-root");
         assert_eq!(find_chrome_or_system(nowhere, false), None);
-        // With permission the answer is whatever this machine has (possibly nothing), never an error.
+        // With permission the answer is whatever this machine has (possibly nothing), never an error. Detection only:
+        // no browser of this machine is started by any test.
         let found = find_chrome_or_system(nowhere, true);
         assert_eq!(found, find_system_chrome());
     }

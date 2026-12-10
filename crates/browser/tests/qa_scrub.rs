@@ -9,22 +9,15 @@ fn short_secret() -> CardValueScrub {
     scrub
 }
 
-/// TS: `(?<![\p{L}\p{N}])pw1(?![\p{L}\p{N}])`. Rust checks `char::is_alphabetic`, which also counts Other_Alphabetic
-/// characters that are not letters (U+24B6 is So, U+093F is Mc), so the secret next to them stays visible.
+/// TS: `(?<![\p{L}\p{N}])pw1(?![\p{L}\p{N}])`. Rust checked `char::is_alphabetic`, which also counts Other_Alphabetic
+/// characters that are not letters (U+24B6 is So, U+093F is Mc), so the secret next to them stayed visible.
+/// Fixed (REV-BD): `scrub.rs` tests the general categories L and N.
 #[test]
-#[ignore = "QA bug #10"]
 fn short_secret_next_to_a_non_letter_alphabetic_char_is_hidden_like_ts() {
     let scrub = short_secret();
     assert_eq!(scrub.text("\u{24B6}pw1"), "\u{24B6}•••");
     assert_eq!(scrub.text("pw1\u{093F}"), "•••\u{093F}");
-}
-
-#[test]
-fn short_secret_next_to_a_non_letter_alphabetic_char_today() {
-    let scrub = short_secret();
-    assert_eq!(scrub.text("\u{24B6}pw1"), "\u{24B6}pw1");
-    assert_eq!(scrub.text("pw1\u{093F}"), "pw1\u{093F}");
-    // Where both agree.
+    // Where both always agreed (moved here from the removed "today" test).
     assert_eq!(scrub.text("apw1"), "apw1");
     assert_eq!(scrub.text("-pw1-"), "-•••-");
 }
