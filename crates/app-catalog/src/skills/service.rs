@@ -793,6 +793,46 @@ impl Skills {
         let id = id.to_owned();
         self.library_write(move |library| library.withdraw(&id, revision)).await
     }
+
+    /// `localSkillLearner(skills).read(skillId)` (`src/main/local-skill-learner.ts`): `{ description, instructions,
+    /// revision }` of the latest revision.
+    pub async fn learner_read(&self, skill_id: &str) -> Outcome<Value> {
+        let detail = self.library_get(skill_id, None).await?;
+        Ok(json!({
+            "description": detail["description"],
+            "instructions": detail["instructions"],
+            "revision": detail["version"],
+        }))
+    }
+
+    /// `localSkillLearner(skills).save(agentId, draft)`: the draft (`LearnedSkillDraft`) becomes revision 1 or the next
+    /// revision of the skill, which is then installed for the agent (withdrawn again when the install fails). The
+    /// answer is the `SkillConversationEvent`.
+    pub async fn learner_save(&self, agent_id: &str, draft: &Value) -> Outcome<Value> {
+        let text = |key: &str| draft[key].as_str().unwrap_or_default().to_owned();
+        let (description, instructions) = (text("description"), text("instructions"));
+        let creating = draft["action"] == "create";
+        let saved = if creating {
+            let bytes = learned_bundle(&[("name", text("name")), ("description", description)], &instructions, None)?;
+            self.library_write(move |library| library.create_from_bundle(&bytes, None)).await?
+        } else {
+            let (id, expected) = (text("skillId"), draft["expectedRevision"].as_i64().unwrap_or(0));
+            let old = self.library_bundle(&id, expected).await?;
+            let bytes = learned_bundle(&[("description", description)], &instructions, Some(&old))?;
+            self.library_write(move |library| library.revise_from_bundle(&id, expected, &bytes)).await?
+        };
+        let (id, revision) = (saved["id"].as_str().unwrap_or_default().to_owned(), saved["version"].as_i64().unwrap_or(0));
+        if let Err(error) = Skills::install_local(self, agent_id, &id, revision).await {
+            let _ = self.library_withdraw(&id, revision).await;
+            return Err(error);
+        }
+        Ok(json!({
+            "action": if creating { "created" } else { "revised" },
+            "skillId": id,
+            "revision": revision,
+            "skillName": saved["name"],
+        }))
+    }
 }
 
 /// `embeddedSkill(path, label)`: the `SKILL.md` of a skill folder for a template.
@@ -815,6 +855,37 @@ fn embedded_skill(path: &Path, label: &str) -> Outcome<Value> {
 
 fn to_service_error(error: ChannelError) -> ServiceError {
     ServiceError { message: error.message, reference: error.reference }
+}
+
+/// `newBundle` / `revisedBundle` of `local-skill-learner.ts`: a `SKILL.md` of `---\n<yaml of the fields>---\n\n<text>\n`.
+/// With the bundle of the revision before, its other files stay and its frontmatter keeps its other fields.
+fn learned_bundle(fields: &[(&str, String)], instructions: &str, old: Option<&[u8]>) -> Outcome<Vec<u8>> {
+    use serde_yaml_ng::{Mapping, Value as Yaml};
+    let plain = |error: String| ChannelError::plain(error);
+    let (mut files, executable, mut metadata) = match old {
+        None => (std::collections::BTreeMap::new(), std::collections::BTreeSet::new(), Mapping::new()),
+        Some(bytes) => {
+            let archive = codebot_catalog::skills::read_skill_archive(bytes).map_err(|e| plain(e.message))?;
+            let text = String::from_utf8(archive.files.get("SKILL.md").cloned().unwrap_or_default())
+                .map_err(|_| plain("The encoded data was not valid for encoding utf-8".into()))?;
+            let frontmatter = regex::Regex::new(r"^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)")
+                .map_err(|e| plain(e.to_string()))?
+                .captures(&text)
+                .map_or(String::new(), |found| found[1].to_owned());
+            let metadata: Yaml = serde_yaml_ng::from_str(&frontmatter).map_err(|e| plain(e.to_string()))?;
+            let Yaml::Mapping(metadata) = metadata else {
+                return Err(plain("The skill has no frontmatter to keep.".into()));
+            };
+            (archive.files, archive.executable, metadata)
+        }
+    };
+    for (key, value) in fields {
+        metadata.insert(Yaml::String((*key).to_owned()), Yaml::String(value.clone()));
+    }
+    let yaml = serde_yaml_ng::to_string(&metadata).map_err(|e| plain(e.to_string()))?;
+    let markdown = format!("---\n{yaml}---\n\n{}\n", codebot_catalog::skills::js_trim(instructions));
+    files.insert("SKILL.md".into(), markdown.into_bytes());
+    codebot_services::skill_source::zip_files(&files, &executable).map_err(services_error)
 }
 
 fn revision_number(revision: u64) -> i64 {
@@ -894,6 +965,14 @@ impl codebot_app_services::SkillService for Skills {
 
     async fn library_bundle(&self, id: &str, revision: u64) -> Result<Vec<u8>, ServiceError> {
         Skills::library_bundle(self, id, revision_number(revision)).await.map_err(to_service_error)
+    }
+
+    async fn learner_read(&self, skill_id: &str) -> Result<Value, ServiceError> {
+        Skills::learner_read(self, skill_id).await.map_err(to_service_error)
+    }
+
+    async fn learner_save(&self, agent_id: &str, draft: Value) -> Result<Value, ServiceError> {
+        Skills::learner_save(self, agent_id, &draft).await.map_err(to_service_error)
     }
 
     async fn library_withdraw(&self, id: &str, revision: u64) -> Result<(), ServiceError> {

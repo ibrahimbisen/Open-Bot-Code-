@@ -56,9 +56,15 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
         let host = weak.clone();
         ports.answer(scope, name, move |request| handler(&host_of(&host)?, request));
     };
-    // `conversationTurnEnded: (..) => this.#memoryReview.turnEnded(..)`. GAP (RT-WIRE3): `memory-review.ts` is not ported,
-    // so no memory review runs after turns; the turn ends as in TypeScript.
-    answer("hooks.conversationTurnEnded", |_, _| Ok(Value::Null));
+    // `conversationTurnEnded: (..) => this.#memoryReview.turnEnded(..)`. The review's counters are not ported (no memory
+    // review runs after turns); its first step, `#flush`, is: the lines of saved skills that waited for the turn
+    // (GAPS2, `skill_suggestion::flush_held_lines`; only the agent's own chat holds lines).
+    answer("hooks.conversationTurnEnded", |host, request| {
+        if request.arg(1).is_null() {
+            crate::skill_suggestion::flush_held_lines(host, request.str_arg(0)?);
+        }
+        Ok(Value::Null)
+    });
     // `turnStopped: (agentId, taskId, turnId) => this.#stoppedTurn(agentId, taskId) === turnId || (taskId === null &&
     // this.#requestedNewChats.has(agentId))`.
     answer("hooks.turnStopped", |host, request| {

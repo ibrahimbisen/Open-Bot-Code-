@@ -79,3 +79,28 @@ async fn a_create_whose_first_message_fails_removes_the_agent_again() {
     assert!(result.is_err());
     assert!(host.store().unwrap().list().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_held_skill_line_is_shown_when_the_turn_has_ended() {
+    use codebot_agent_host::skill_suggestion::{flush_held_lines, hold_line};
+    let folder = tempfile::tempdir().unwrap();
+    let host = open(folder.path());
+    host.store().unwrap().get_or_create("agent-1", Some("Ada"), None).await.unwrap();
+    let line = json!({
+        "id": "memory-review-x:skill-created", "turnId": "memory-review-x", "author": "system", "source": "system",
+        "status": "completed", "createdAt": "2026-01-01T00:00:00.000Z",
+        "itemType": "skill-event:created:local-skill-12345678-1234-1234-1234-123456789abc:1", "text": "Deploy app",
+    });
+    let shown = |host: &Arc<AgentHost>| {
+        let snapshot = codebot_agent_host::conversation::read(host, "agent-1").unwrap();
+        snapshot["messages"].as_array().unwrap().iter().filter(|m| m["id"] == "memory-review-x:skill-created").count()
+    };
+    hold_line(&host, "agent-1", line);
+    assert_eq!(shown(&host), 0);
+    let flushing = Arc::clone(&host);
+    host.run(move |host| async move { flush_held_lines(&host, "agent-1"); let _ = &flushing; }).await.unwrap();
+    assert_eq!(shown(&host), 1);
+    // A second flush has nothing left to show.
+    flush_held_lines(&host, "agent-1");
+    assert_eq!(shown(&host), 1);
+}

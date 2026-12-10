@@ -250,6 +250,11 @@ fn append_line(host: &Arc<AgentHost>, agent_id: &str, line: Value) {
     }
 }
 
+/// `conversation.heldLines.push(line)`: the line waits for the end of the running turn.
+pub fn hold_line(host: &Arc<AgentHost>, agent_id: &str, line: Value) {
+    lock(&state(host).held).push((agent_id.to_string(), line));
+}
+
 /// `MemoryReview.#flush`: the held lines of an agent, once its turn has ended.
 pub fn flush_held_lines(host: &Arc<AgentHost>, agent_id: &str) {
     if crate::conversation::turn_active(host, agent_id, None).unwrap_or(false) {
@@ -319,7 +324,7 @@ async fn save_once(host: &Arc<AgentHost>, agent_id: &str, message_id: &str) -> b
         Err(saved) => return saved,
     };
     if crate::conversation::turn_active(host, agent_id, None).unwrap_or(false) {
-        lock(&state(host).held).push((agent_id.to_string(), line));
+        hold_line(host, agent_id, line);
     } else {
         append_line(host, agent_id, line);
     }
