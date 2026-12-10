@@ -263,14 +263,24 @@ agents run under `claude-host`: turns, a tool step, the finish check, `--resume`
 `runtime-db-area:threads` and `runtime-db` are safe), `WORKFLOWS`, `BROWSER` + `BROWSER_PAGES` (REV-BD's title fix:
 the title shows at once, `titleQuickly` and `laterTitle` as flags off), `MESSAGING` (direct mode against the Telegram
 mock), `TEAM`, `SERVICES`, `CATALOG` (also with `--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector
-itself is not tested). Not yet: `ACP_FACADE` (and so `all` and `all-but-db`), see Fails. The Tauri shell's test mode
-passes too (below).
+itself is not tested), and since run `acp-fix-1` also `ACP_FACADE` and so `all` and `all-but-db`. The Tauri shell's
+test mode passes too (below).
 
-Fails:
+Rerun `acp-fix-1` (2026-12-10 01:39 to 01:42, `e2e/run.sh --profiles acp-facade,all-but-db,all --run-id acp-fix-1`,
+exit code 0; git `c1c0d4ce7` + changes; main and preload built 01:39; `provider-host` built 01:34 by the run, after
+CLIENT's fix in `src/main/rust-bridge/providers.ts` (01:18) and `crates/providers/src/acp_facade.rs` (01:17)): `off`
+baseline, `acp-facade`, `all-but-db` and `all` `safe`, every scenario as flags off. `providers-restart`:
+`customToolsAtEveryPrompt`, `customReloadsKeepTools`, `kimiToolsAtEveryPrompt` and `kimiReloadsKeepTools` are `true` in
+all four. The proxy refused the same six hosts as in `full-8`; nothing else left the computer.
 
-| flag sets | scenario | what differs | owner |
-|---|---|---|---|
-| `acp-facade`, `all-but-db`, `all` (runs `prov-3`, `prov-4`, `full-8`) | providers-restart | `customReloadsKeepTools: off=true here=false`. After the relaunch, the Rust ACP facade reads the custom agent's history with `session/load` and `mcpServers: []` (`codebot/historyFragments` -> `history_replay` with `OpenParams { cwd, ..default }`); flags off and `PROVIDERS` alone send the thread's 2 servers on every load. In `prov-4` `all` the empty load ran on the agent process of the turns, and the next prompt ran with 0 servers (`customToolsAtEveryPrompt` false): the agent loses CodeBot's tools. Details: `integration-health.md`, Open problems, 2026-12-10 00:05. The built-in `kimi` provider is not affected. | p3-providers (S2a) |
+Fails: none since `acp-facade`, `all-but-db` and `all` passed in `acp-fix-1`.
+
+Fixed since `full-8`, checked in `acp-fix-1`:
+- Rust ACP facade (`acp-facade`, `all-but-db`, `all`; runs `prov-3`, `prov-4`, `full-8`): after a relaunch the facade
+  read the custom agent's history with `session/load` and `mcpServers: []`, so the agent lost CodeBot's tools
+  (`customReloadsKeepTools: off=true here=false`). Fixed by CLIENT (01:18): `RustAcpFacadeClient.readHistory` sends
+  the thread's tools and bridge servers, `history_replay` opens the session through the `thread/resume` path, and a
+  session that is open and idle is not loaded again.
 
 Fixed since `full-7`, checked in `full-8`:
 - Rust turns with `DB_THREADS` (`all`, `runtime-db`, `runtime-db-area:threads`; runs `full-7`, `bisect-1`, `bisect-2`):
