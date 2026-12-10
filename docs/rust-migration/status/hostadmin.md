@@ -13,7 +13,9 @@ any other id goes to that server through the shared `RemoteServers`.
 | Signal home | `host-signal-home.ts` | `signal_home.rs` |
 | Voice model of the host | `host-voice-model.ts` | `voice.rs` (port `VoiceModels`) |
 | Provider variables and provider instances | `provider-environment-store.ts`, `provider-instance-store.ts` | `providers.rs` (port `ProviderSecrets`) |
-| Hidden models and model names | `model-visibility.ts` (not the picker), `model-names.ts`, `ipc-model-visibility.ts` | `models.rs` |
+| Hidden models and model names | `model-visibility.ts`, `model-names.ts`, `ipc-model-visibility.ts` | `models.rs` |
+| Model picker (`ModelReleaseCatalog`, `picker`, `listings`, `kept`) | `model-visibility.ts` | `picker.rs` (`HostAdmin::model_picker`, `model_listings`, `kept_models`) |
+| Machine alert monitor (checks, alerts, `setAlerts` reset, `pending`) | `machine-alerts.ts` (`MachineAlertMonitor`) | `machine_alerts.rs` (`HostAdmin::machine_alerts()`) |
 | Agent access and the server audit log | `agent-access-store.ts`, `server-audit-store.ts`, `ipc-agent-access.ts`, `ipc-server-audit.ts` | `access.rs` |
 | Host identity input | `ipc/server-inputs.ts`, `withLocalHostSummary` | `identity.rs` |
 | `errorReference`, `sourceText` | `packages/user-errors`, `packages/i18n` | `reference.rs`, `texts.rs`, `fail.rs` |
@@ -40,7 +42,9 @@ the real one.
 | Browser `closeAll`, `applyAgentTabLimit` | `ports::BrowserControl`, `set_browser` | BROWSER-PORT |
 | User browsing log `clear` | `ports::UserBrowsing`; default `browsing::BrowsingStepsFile` (the load rules of `readVersionedJsonFile`, then the file and its write path are removed; RP-011). The owner of a Rust `UserBrowsingLog` replaces it with `set_user_browsing` | BROWSER-PORT |
 | Automatic turn limit of server mode | `ports::HostMemory`, `set_host_memory` | none in the desktop app (`null`) |
-| Machine alert monitor (the checks, and the reset of active alerts after `setAlerts`) | not ported; the store is `stores().machine_alerts` | whoever ports `machine-alerts.ts` |
+| Machine readings of the alert monitor (`MachineMetricsSampler.read()`) | `machine_alerts::MachineMetrics`; the app calls `host_admin(context).machine_alerts().start(metrics)` | whoever ports `machine-metrics.ts` (CORE3 or SRV2) |
+| Saved custom providers of the picker (`customProviders.list()`) | `ports::CustomEndpoints`, `set_custom_endpoints` | PROV-ADMIN |
+| Per member stores of the host (`HostPorts.members`) | `channels/host_admin.rs` `member_stores(context)` implements `codebot_host::ports::MemberStores` | SRV2 passes it to `HostApp` |
 
 ## Other services that read the host settings
 
@@ -60,30 +64,44 @@ the real one.
   (RP-012).
 - Unit tests in each module (stores, decoders, references, access and audit, browsing steps file).
 
-## Handoff (2026-12-10 03:10, work paused)
+## Handoff (2026-12-10, new session)
 
 Done:
-- All 56 `host-admin:*` rows are TAURI. `crates/core/src/channels/host_admin.rs` registers them, with all 56 in `requests` and `remote`, and the event `app:agent-memory-limit`.
-- The stores, the access and audit stores, the provider settings, models, signal home, voice and identity are in `crates/host-admin`. clippy `-D warnings` (with tests) is clean. The unit tests and `qa_review_host_admin.rs` pass.
-- REVIEW-PORT RP-010, RP-011 and RP-012 are fixed: the tests are un-ignored and pass, and the rows in `review-port.md` say "Fixed".
-- The workflow timezone is bound (WF-B ask 4).
-- PROV-ADMIN installs `ProviderSecrets` (with `installed()` true). The `voice` group installs `VoiceModels` (2 lines in `channels/voice.rs`, agreed with VOICE).
-- The fixtures are recorded: `tests/fixtures/host-admin-cases.json` (23 cases) and `member-audit-cases.json`.
+- All 56 `host-admin:*` rows are TAURI (core `channels/host_admin.rs`, all in `requests` and `remote`).
+- Parity: `tests/parity.rs` runs to the end and passes (23 recorded Electron cases cover all 56 channels, local and
+  remote; plus the member audit cases). The 2 differences found (no `errorReference` from the message: `errno/EACCES`,
+  `http/503`) are fixed in `HostAdmin::call` (the `withReference` rule of trusted-ipc.ts).
+- New: `picker.rs` (the `ModelVisibility` picker with `ModelReleaseCatalog`, `listings`, `kept`; AGENT-PROV ask), with
+  `tests/picker_parity.rs` over `fixtures/model-picker-cases.json` (5 cases recorded from TS by
+  `tools/record-model-picker.ts`).
+- New: `machine_alerts.rs` (`MachineAlertMonitor`: checks, repeat, clear margin, CPU readings, recipient, `pending`,
+  and the reset of active alerts in `setAlerts`, which `set-machine-alerts` now uses).
+- New: `member_stores(context)` in `channels/host_admin.rs` (SRV2's `MemberStores` over the access and audit stores).
+- All host preference stores of the group are Rust; no TS store of this group is left.
 
-In progress:
-- `tests/parity.rs` (`the_recorded_electron_cases`, `the_recorded_member_audit_changes`) has never run to the end. The run was stopped at the pause.
+Not committed: the pre-commit hook fails on another stream's file (`BrowserLiveView.tsx`, see integration-health) and
+`--no-verify` was refused here. Commit with
+`git commit -m "rust: hostadmin: ..." -- crates/host-admin crates/core/src/channels/host_admin.rs docs/rust-migration/status/hostadmin.md`
+once the hook passes.
 
 Next steps, in order:
-1. `~/Developer/heavy-lock.sh cargo test -p codebot-host-admin --offline --test parity`. Fix each difference in the Rust code, not in the fixtures, unless the fake differs from `tools/record-host-admin.ts`.
-2. `git add crates/host-admin/tests/fixtures/*.json`.
-3. Run clippy `-D warnings` on `codebot-core` when `codebot-connectors` compiles again (CONN's crate was red at 03:05). Then run `cargo test -p codebot-core -- channels`.
-4. Run biome on `crates/host-admin/tools/` (clean at 03:05). Run tsc on the tools with the scratch config: `tsconfig.node.json` plus `include crates/host-admin/tools/*.ts` and `types ["node","bun"]`.
-5. QA-E2E check.
+1. Commit (above).
+2. When SRV2 takes `member_stores`, PROV-ADMIN installs `CustomEndpoints`, and the agent host is wired in the core,
+   check the adapter of `codebot_agent_host::providers::ModelVisibility` (integration-health, HOSTADMIN section).
+3. Start `machine_alerts().start(metrics)` when someone ports `MachineMetricsSampler`.
 
-Open requests to other agents:
-- SRV2: use `host_admin(context).access()`, `.audit()` and the stores in the Team API, and implement `MemberStores`.
-- SRV1: override `request_decoded`, `refresh_identity` and `apply_appearance`.
-- RT-WIRE3: implement the new `AgentService` methods.
-- AUTH: implement `list_remote_signal_homes`.
-- BROWSER-PORT: install `BrowserControl`. When `UserBrowsingLog` is ported, install it with `set_user_browsing`.
-- Not ported by anyone yet: the MachineAlertMonitor checks.
+Tests (repository root, `. $OBC/tools/env.sh` first):
+- `$OBC/tools/heavy.sh cargo test -p codebot-host-admin --offline --no-fail-fast` (39 unit, parity 2, picker parity 1,
+  qa_review 2).
+- `$OBC/tools/heavy.sh cargo clippy -p codebot-host-admin --all-targets --offline -- -D warnings`.
+- `$OBC/tools/heavy.sh cargo test -p codebot-core --offline --test qa_review_host_admin_wiring`.
+- Record again: `$OBC/tools/heavy.sh bun --preload ./crates/host-admin/tools/electron-stub.ts
+  crates/host-admin/tools/record-host-admin.ts` (and `record-model-picker.ts`).
+
+Open requests to other agents (integration-health.md, "HOSTADMIN (new session)"):
+- SRV2: pass `member_stores(context)` as `HostPorts.members`.
+- AGENT-PROV / RT-WIRE3 / CORE3: the `ModelVisibility` adapter and `set_model_visibility`.
+- PROV-ADMIN: `set_custom_endpoints`.
+- CORE3: the `hostAdmin` note of `ipc-coverage.ts`.
+- From before: SRV1 (`request_decoded`, `refresh_identity`, `apply_appearance`), RT-WIRE3 (`AgentService` methods),
+  AUTH (`list_remote_signal_homes`), BROWSER-PORT (`BrowserControl`, `UserBrowsingLog`).

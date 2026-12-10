@@ -38,6 +38,18 @@ pub struct NoUserBrowsing;
 
 impl UserBrowsing for NoUserBrowsing {}
 
+/// The saved custom providers (`customProviders.list()`, `CustomProviderSummary`: `id`, `harness`, `models[].id`) of
+/// PROV-ADMIN's store: the picker shows their models by default. Default: none.
+pub trait CustomEndpoints: Send + Sync {
+    fn list(&self) -> Vec<Value> {
+        Vec::new()
+    }
+}
+
+pub struct NoCustomEndpoints;
+
+impl CustomEndpoints for NoCustomEndpoints {}
+
 /// The memory reading of server mode (`ServerMemory.turnLimit()`, src/main/server-memory.ts): the automatic thread
 /// limit. The desktop app has none (`hostMemory` is null): `null`.
 pub trait HostMemory: Send + Sync {

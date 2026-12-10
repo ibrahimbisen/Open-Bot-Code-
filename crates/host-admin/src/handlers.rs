@@ -53,8 +53,19 @@ fn field(value: &Value, name: &str) -> Value {
 }
 
 impl HostAdmin {
-    /// One call of a channel of [`crate::METHODS`]: `params` is the scoped request `{ serverId, payload }`.
+    /// One call of a channel of [`crate::METHODS`]: `params` is the scoped request `{ serverId, payload }`. A failure
+    /// without a reference gets the one that `errorReference` finds in its message (`withReference` of
+    /// src/main/trusted-ipc.ts: a service error `EACCES: ...` gives `errno/EACCES`, `HTTP 503: ...` gives `http/503`).
     pub async fn call(self: &Arc<Self>, channel: &str, params: &Value) -> Outcome<Value> {
+        self.answer(channel, params).await.map_err(|mut failure| {
+            if failure.reference.is_none() {
+                failure.reference = crate::reference::error_reference(&failure.message, None, None);
+            }
+            failure
+        })
+    }
+
+    async fn answer(self: &Arc<Self>, channel: &str, params: &Value) -> Outcome<Value> {
         let (server_id, payload) = agent_request(params)?;
         let local = server_id == LOCAL_SERVER_ID;
         let servers = self.services.servers();
@@ -243,10 +254,11 @@ impl HostAdmin {
             "host-admin:set-machine-alerts" => {
                 let settings = set::parse_machine_alert_settings(present(payload))?;
                 if local {
-                    if !self.can_be_responsible(&settings["responsibleMemberId"]).await {
+                    let monitor = self.machine_alerts();
+                    if !monitor.can_be_responsible(settings["responsibleMemberId"].as_str()).await {
                         return Err(Failure::text(texts::MACHINE_ALERT_MEMBER_INVALID));
                     }
-                    return put(&s.machine_alerts, settings).await;
+                    return monitor.set_alerts(settings).await;
                 }
                 remote::admin(servers, &server_id, cap::MACHINE_RESOURCES, texts::MACHINE_RESOURCES_UNSUPPORTED, route::MACHINE_ALERTS_UPDATE, settings, decode::machine_alert_settings).await
             }
@@ -449,16 +461,6 @@ impl HostAdmin {
             self.services.agents().notify_provider_settings_changed().await;
         }
         Ok(after)
-    }
-
-    /// `MachineAlertMonitor.canBeResponsible(memberId)`: nobody, or an enabled owner or admin of the team.
-    async fn can_be_responsible(&self, member_id: &Value) -> bool {
-        let Some(member_id) = member_id.as_str() else { return true };
-        self.services.host().team_members().await.iter().any(|member| {
-            member.get("id").and_then(Value::as_str) == Some(member_id)
-                && !member.get("disabled").is_some_and(|d| !matches!(d, Value::Null | Value::Bool(false)))
-                && matches!(member.get("role").and_then(Value::as_str), Some("owner" | "admin"))
-        })
     }
 }
 

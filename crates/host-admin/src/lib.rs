@@ -17,7 +17,9 @@ pub mod fail;
 pub mod files;
 pub mod handlers;
 pub mod identity;
+pub mod machine_alerts;
 pub mod models;
+pub mod picker;
 pub mod ports;
 pub mod providers;
 pub mod reference;
@@ -37,10 +39,13 @@ use codebot_bridge::server::{Call, Registry};
 
 use crate::fail::Failure;
 use crate::ports::{
-    BrowserControl, HostMemory, NoBrowser, NoHostMemory, NoSecrets, ProviderSecrets, SharedPreference, UserBrowsing,
+    BrowserControl, CustomEndpoints, HostMemory, NoBrowser, NoCustomEndpoints, NoHostMemory, NoSecrets, ProviderSecrets,
+    SharedPreference, UserBrowsing,
 };
 use crate::access::{AgentAccessStore, ServerAuditStore};
+use crate::machine_alerts::MachineAlertMonitor;
 use crate::models::{ModelNames, ModelVisibility};
+use crate::picker::ReleaseCatalog;
 use crate::providers::{ProviderEnvironment, ProviderInstances};
 use crate::signal_home::{HttpFetch, SignalFetch, SignalHome};
 use crate::store::Store;
@@ -168,6 +173,9 @@ pub struct HostAdminConfig {
     /// The timed request of the signal home latency (`fetch` of `HostSignalHomeService`). `None`: the host's HTTP
     /// client.
     pub signal_fetch: Option<Arc<dyn SignalFetch>>,
+    /// The release catalog of the model pickers (`ModelReleaseCatalog`). `None`: the catalog files of this process
+    /// ([`ReleaseCatalog::of_process`]).
+    pub release_catalog: Option<ReleaseCatalog>,
 }
 
 /// An app event for the windows: the channel and the value.
@@ -175,7 +183,7 @@ pub type Events = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;
 
 impl HostAdminConfig {
     pub fn new(user_data: impl Into<PathBuf>, services: AppServices) -> Self {
-        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None, events: None, signal_fetch: None }
+        Self { user_data: user_data.into(), services, agent_memory_limit: None, system_timezone: None, events: None, signal_fetch: None, release_catalog: None }
     }
 }
 
@@ -185,6 +193,7 @@ struct Slots {
     browser: RwLock<Arc<dyn BrowserControl>>,
     user_browsing: RwLock<Arc<dyn UserBrowsing>>,
     host_memory: RwLock<Arc<dyn HostMemory>>,
+    custom_endpoints: RwLock<Arc<dyn CustomEndpoints>>,
 }
 
 pub struct HostAdmin {
@@ -198,6 +207,8 @@ pub struct HostAdmin {
     provider_environment: Arc<ProviderEnvironment>,
     provider_instances: ProviderInstances,
     models: Arc<ModelVisibility>,
+    catalog: Arc<ReleaseCatalog>,
+    machine_alerts: Arc<MachineAlertMonitor>,
     access: Arc<AgentAccessStore>,
     audit: Arc<ServerAuditStore>,
 }
@@ -220,9 +231,12 @@ impl HostAdmin {
         let fetch = config.signal_fetch.unwrap_or_else(|| Arc::new(HttpFetch));
         let signal_home = SignalHome::new(config.services.clone(), &folder, fetch);
         let events = config.events.unwrap_or_else(|| Arc::new(|_: &str, _| {}));
+        let stores = Stores::new(&folder);
+        let machine_alerts = Arc::new(MachineAlertMonitor::new(Arc::clone(&stores.machine_alerts), config.services.clone()));
         Self {
             services: config.services,
-            stores: Stores::new(&folder),
+            stores,
+            machine_alerts,
             agent_memory_limit,
             system_timezone,
             events,
@@ -230,6 +244,7 @@ impl HostAdmin {
             provider_environment: Arc::new(ProviderEnvironment::new(&folder)),
             provider_instances: ProviderInstances::new(&folder),
             models: Arc::new(ModelVisibility::new(&folder, Arc::new(ModelNames::new(&folder)))),
+            catalog: Arc::new(config.release_catalog.unwrap_or_else(ReleaseCatalog::of_process)),
             access: Arc::new(AgentAccessStore::new(&folder)),
             audit: Arc::new(ServerAuditStore::new(&folder)),
             slots: Slots {
@@ -238,6 +253,7 @@ impl HostAdmin {
                 browser: RwLock::new(Arc::new(NoBrowser)),
                 user_browsing: RwLock::new(Arc::new(browsing::BrowsingStepsFile::new(&folder))),
                 host_memory: RwLock::new(Arc::new(NoHostMemory)),
+                custom_endpoints: RwLock::new(Arc::new(NoCustomEndpoints)),
             },
         }
     }
@@ -327,6 +343,26 @@ impl HostAdmin {
 
     pub fn set_host_memory(&self, memory: Arc<dyn HostMemory>) {
         write(&self.slots.host_memory, memory);
+    }
+
+    /// The saved custom providers of PROV-ADMIN's store (the picker shows their models by default).
+    pub fn set_custom_endpoints(&self, endpoints: Arc<dyn CustomEndpoints>) {
+        write(&self.slots.custom_endpoints, endpoints);
+    }
+
+    /// The machine alert monitor of the host (`MachineAlertMonitor`): the team API subscribes to its alerts and reads
+    /// the pending ones; the app starts it with the machine readings (`start`).
+    pub fn machine_alerts(&self) -> &Arc<MachineAlertMonitor> {
+        &self.machine_alerts
+    }
+
+    /// The release catalog of the model pickers.
+    pub fn release_catalog(&self) -> &Arc<ReleaseCatalog> {
+        &self.catalog
+    }
+
+    fn custom_endpoints(&self) -> Arc<dyn CustomEndpoints> {
+        read(&self.slots.custom_endpoints)
     }
 
     fn secrets(&self) -> Arc<dyn ProviderSecrets> {
