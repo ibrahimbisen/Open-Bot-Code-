@@ -119,7 +119,15 @@ pub fn dpapi_unprotect(blob: &[u8]) -> Result<Vec<u8>, SecretError> {
     // SAFETY: `input` points into `blob`, which outlives the call; null pointers are allowed for the optional
     // arguments; `out` is a valid output slot.
     let ok = unsafe {
-        CryptUnprotectData(&input, std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), CRYPTPROTECT_UI_FORBIDDEN, &mut out)
+        CryptUnprotectData(
+            &input,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut out,
+        )
     };
     if ok == 0 || out.data.is_null() {
         return Err(SecretError::Decrypt);
@@ -134,7 +142,15 @@ pub fn dpapi_protect(plain: &[u8]) -> Result<Vec<u8>, SecretError> {
     let mut out = DataBlob { size: 0, data: std::ptr::null_mut() };
     // SAFETY: same as `dpapi_unprotect`.
     let ok = unsafe {
-        CryptProtectData(&input, std::ptr::null(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), CRYPTPROTECT_UI_FORBIDDEN, &mut out)
+        CryptProtectData(
+            &input,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut out,
+        )
     };
     if ok == 0 || out.data.is_null() {
         return Err(SecretError::Decrypt);
@@ -154,7 +170,7 @@ pub fn credential_read(target: &str) -> Option<Vec<u8>> {
     }
     // SAFETY: on success `credential` points to a CREDENTIALW that stays valid until `CredFree`. The blob has
     // `blob_size` readable bytes when the pointer is not null.
-    let blob = unsafe {
+    unsafe {
         let entry = &*credential;
         let bytes = if entry.blob.is_null() || entry.blob_size == 0 {
             None
@@ -163,8 +179,7 @@ pub fn credential_read(target: &str) -> Option<Vec<u8>> {
         };
         CredFree(credential.cast());
         bytes
-    };
-    blob
+    }
 }
 
 #[cfg(test)]
