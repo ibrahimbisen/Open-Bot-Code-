@@ -155,10 +155,25 @@ function placeholders(context: ScenarioContext): [string, string][] {
   return pairs.sort((left, right) => right[0].length - left[0].length);
 }
 
+/**
+ * A download that the run refuses on purpose. Electron's blocked request says "Request was cancelled.", the Tauri
+ * shell's egress proxy says "connect ECONNRESET host:port", and a Tauri run whose `.downloads` folder is a file (the
+ * harness plants it, `tauri-session.ts`) says "EEXIST ..." which the status shows as "Download failed. Try again.".
+ * The wording is the sandbox's, not the product's, so it is compared as one text. `Error[ref]:` is the reference id
+ * that Electron's IPC wrapper adds to an error that the Tauri shell has no id for; it is dropped from both.
+ */
+const REFUSED_DOWNLOAD =
+  /OpenBot Code could not download \S+?\. (?:Request was cancelled\.|connect ECONNRESET \S+|EEXIST[^\n]*)|Download failed\. Try again\./gu;
+
 function cleanText(text: string, pairs: [string, string][]): string {
   let out = text;
   for (const [from, to] of pairs) out = out.split(from).join(to);
-  return out.replace(UUID, "<uuid>").replace(ISO_TIME, "<time>").replace(LOOPBACK_PORT, "$1:<port>");
+  return out
+    .replace(UUID, "<uuid>")
+    .replace(ISO_TIME, "<time>")
+    .replace(LOOPBACK_PORT, "$1:<port>")
+    .replace(REFUSED_DOWNLOAD, "<download refused>")
+    .replace(/\bError\[ref\]:/gu, "Error:");
 }
 
 function isTime(value: number): boolean {

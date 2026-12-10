@@ -55,10 +55,12 @@ async function runSteps(context: ScenarioContext, steps: Step[]): Promise<Record
         await new Promise((done) => setTimeout(done, 100));
       await new Promise((done) => setTimeout(done, 250));
       type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
-      const list: { key: string; path: string; args?: Value[]; event?: string }[] = JSON.parse(stepsJson);
+      const list: { key: string; path: string; args?: Value[]; event?: string; pauseMs?: number }[] =
+        JSON.parse(stepsJson);
       const results: Record<string, { value?: Value; error?: string; events?: Value[]; missing?: boolean }> = {};
       // No named helpers here: tsx wraps them in `__name`, which the page does not have.
       for (const step of list) {
+        if (step.pauseMs) await new Promise((done) => setTimeout(done, step.pauseMs));
         let owner: object = window;
         let target: unknown = window.codebot;
         for (const part of step.path.split(".")) {
@@ -163,10 +165,25 @@ function placeholders(context: ScenarioContext): [string, string][] {
   return pairs.sort((left, right) => right[0].length - left[0].length);
 }
 
+/**
+ * A download that the run refuses on purpose. Electron's blocked request says "Request was cancelled.", the Tauri
+ * shell's egress proxy says "connect ECONNRESET host:port", and a Tauri run whose `.downloads` folder is a file (the
+ * harness plants it, `tauri-session.ts`) says "EEXIST ..." which the status shows as "Download failed. Try again.".
+ * The wording is the sandbox's, not the product's, so it is compared as one text. `Error[ref]:` is the reference id
+ * that Electron's IPC wrapper adds to an error that the Tauri shell has no id for; it is dropped from both.
+ */
+const REFUSED_DOWNLOAD =
+  /OpenBot Code could not download \S+?\. (?:Request was cancelled\.|connect ECONNRESET \S+|EEXIST[^\n]*)|Download failed\. Try again\./gu;
+
 function cleanText(text: string, pairs: [string, string][]): string {
   let out = text;
   for (const [from, to] of pairs) out = out.split(from).join(to);
-  return out.replace(UUID, "<uuid>").replace(ISO_TIME, "<time>").replace(LOOPBACK_PORT, "$1:<port>");
+  return out
+    .replace(UUID, "<uuid>")
+    .replace(ISO_TIME, "<time>")
+    .replace(LOOPBACK_PORT, "$1:<port>")
+    .replace(REFUSED_DOWNLOAD, "<download refused>")
+    .replace(/\bError\[ref\]:/gu, "Error:");
 }
 
 function isTime(value: number): boolean {
@@ -287,7 +304,7 @@ const PROVIDER_ADMIN: Area = {
     { key: "customDelete", path: "customProviders.delete", args: [{ id: CUSTOM.id }] },
     { key: "customListAfterDelete", path: "customProviders.list" },
     { key: "customBad", path: "customProviders.save", args: [{ ...CUSTOM, baseUrl: "not a url" }] },
-    { key: "status", path: "providerRuntimes.getStatus" },
+    { key: "status", path: "providerRuntimes.getStatus", pauseMs: 3000 },
     { key: "agentStatus", path: "agent.getStatus" },
   ],
   // Only the Hermes provider of the agent status (the input of the runtime snapshot's `hermes` row).
