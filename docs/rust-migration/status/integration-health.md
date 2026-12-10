@@ -5062,3 +5062,4 @@ page, and waits for the workspace with no connection notice and no first-run scr
   `hooks.quietRoutineDelivery(deliveryId)` in the `boot` scope, not `turns` (`turns` is serial: a call there with no
   request would drop a running turn's context). So please answer both `hooks.quietRoutineDelivery` and
   `hooks.quietRunDelivery` in `boot` (the turns answer stays as listed in agent-host.md).
+- 2026-12-10 TRANSFER: cloud-sync dates::parse_in trims both ends before the ISO parse, V8 answers NaN for an ISO date with trailing white space (instance-transfer runs.rs guards it locally); please fix at the source. Also: remote servers, channels, history, settings apply of instance transfer are not ported.
