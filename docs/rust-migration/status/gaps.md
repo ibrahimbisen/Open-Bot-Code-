@@ -121,3 +121,26 @@ USAGE-ACCESS:
 - MCP access: `agent_wiring::connect` now sets `set_agent_access` from the shared access store's `allows_agent`; test
   `an_agent_gets_exactly_the_mcp_servers_granted_to_it`.
 - `ipc-coverage.ts` ignores `//` comments in the ws_groups `CHANNELS` list (a comment with a bracket crashed it).
+
+## REMOTE-RTC
+
+Design of the remote-server WebRTC transport (the `TeamWebRtcClientTransport` of `remote-server-manager.ts`). Status: design only.
+
+- Done (REMOTE-RTC, 2026-12-10): directory refresh now runs the hosts-list fetch (`manager.rs`, test `directory_sync.rs`);
+  `reconcileWebRtcHosts` is `crates/servers/src/directory.rs`, replayed on 21 recorded TS cases (`reconcile_parity.rs`).
+- No new crate and no second WebRTC stack. The existing `team-webrtc` bridge already speaks `peer: "client"` (connect,
+  prepare-signal, send, restart-ice, disconnect-peer) to the same hidden page that the host uses (`shell/team_webrtc.rs`).
+- The client transport is block 3 of `status/team-rtc.md` (`crates/team-webrtc/src/client.rs`, TEAM-RTC's crate, not
+  written yet). It is 1.6k TS lines: session start/ticket/end calls to the account, end-to-end auth with a pinned host
+  key (`pinHostKey`, key sync), RPC and event channels with acks and recovery, file transfer (`files.rs` has both sides).
+- Seam in `servers`: a `WebRtcTransport` trait (listHosts, isConnected, connect, request, requestResponse, disconnect,
+  pinHostKey, begin/endHostKeySync, setTyping, sendDesktop, events) that `ManagerConfig` takes as `Option<Arc<..>>`.
+  `None` keeps today's behaviour (`error.remote.webRtcUnavailable`). `list_remote_hosts` and the session calls already
+  exist on `CentralAuth` (`app-services`), so the transport only needs that trait.
+- Order of work: (1) TEAM-RTC `client.rs` against a fake page and the loopback Signal fixture of `signal_home.rs`;
+  (2) trait + `#syncWebRtcHostsOnce` in `manager.rs` (reconcile, `replaceServers`, disconnect removed, key change times,
+  `localMemberLimit`, `accountHidden`); (3) route RPC/events/files of `is_webrtc()` servers through the trait;
+  (4) `setHidden`, invites, members through the same trait; (5) flag `CODEBOT_RUST_TEAM_WEBRTC` (shared with the host).
+- Not done: (1) to (5). Needs `followedHostKeyHandovers` and `hostKeyChangeTimes` (Ed25519 check of handover chains) too.
+- Why stopped: step 1 is TEAM-RTC's planned file and about 1.6k lines; a half-built transport in the shared
+  tree would break `servers`. Loopback tests only: the page is faked, Signal is a local server, no STUN/TURN.
