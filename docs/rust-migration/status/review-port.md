@@ -519,6 +519,8 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
   checked before and after open, read stops at limit + 1; a follow-up with `O_NONBLOCK` is uncommitted). The local
   import already checks regular file and size (`agent-host/src/mailbox/files.rs:253`-`:259`, `:615`-`:624`), as TS.
   Neither confines the path (any readable regular file, symlinks followed), so the user decision above still stands.
+  05:20: item 6 fixed in CORE3's working tree (`main.rs:221`-`:222`, `test_render::check_name`: no `/`, so the file
+  stays in `SPIKE_REPORT_DIR`); not committed yet (`main.rs` is modified, the 3dff7b5fe note says done).
   Not swept: I searched the contract types for path-like field names (`path`, `paths`, `filePath`, `folder`,
   `sourcePath`) and the Tauri commands; a path in a field with another name would be missed.
   Proposal (a design decision for the user; nobody changes behavior yet): (A) opaque tokens: the main side gives an id
