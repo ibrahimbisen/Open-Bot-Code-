@@ -554,3 +554,19 @@ async fn the_profile_is_read_again_while_the_main_window_has_the_focus() {
     refresh.refresh().await;
     assert_eq!(reads(), blurred);
 }
+
+#[tokio::test]
+async fn the_shared_service_keeps_the_host_credential_of_the_local_server() {
+    let setup = Setup::new(Service::new(|_| reply(200, json!({}))));
+    let (auth, events) = setup.auth();
+    let shared: Arc<dyn codebot_app_services::CentralAuth> = Arc::new(auth);
+    let token = "t".repeat(40);
+    shared.use_host_credential("Host-1", Some(token.clone())).await;
+    let kept = codebot_app_services::HostSiteCredential { host_id: "host-1".to_owned(), machine_token: token };
+    assert_eq!(shared.host_site_credential("host-1").await, Some(kept));
+    shared.use_host_credential("HOST-1", None).await;
+    assert_eq!(shared.host_site_credential("host-1").await, None);
+    assert!(setup.service.paths().is_empty(), "nothing is sent");
+    assert!(!setup.file.exists(), "nothing is stored");
+    assert!(events.lock().unwrap().is_empty(), "the state does not change");
+}

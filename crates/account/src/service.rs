@@ -76,6 +76,10 @@ impl AccountService for CentralAuth {
         })
     }
 
+    async fn use_host_credential(&self, host_id: &str, machine_token: Option<String>) {
+        CentralAuth::use_host_credential(self, host_id, machine_token.as_deref());
+    }
+
     async fn resolve_api_url(&self, path: &str) -> Result<String, ServiceError> {
         CentralAuth::resolve_api_url(self, path).map_err(service_error)
     }
