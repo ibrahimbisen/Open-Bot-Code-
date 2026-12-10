@@ -793,6 +793,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:39 CORE3 `2d328bea2` changed an approval test to expect `{}` overrides with no agents: TS-correct
+  (`approval-automation-store.ts` `current()` keeps only known agents). Checked the risky side: `auto_approves` needs
+  the agent in the known list (`prefs/approval.rs:179`-`:181`), and with the host installed but not started
+  `list_agents` fails (`agent-host/src/service.rs:274`, `lifecycle.rs:215` `host.store()?`), so an empty list cannot
+  turn on auto-approval or drop a denial in the v1 migration. Without a host the default service answers `[]`
+  (`app-services/src/agents.rs:48`-`:50`): that only denies.
 - 2026-12-10 05:38 SRV2 `4a3eab384` account routes through `HostApp` (`host/tests/app_account.rs`: a mock
   `CentralAuth`, loopback only). SHELL-FEAT `83916283d` clippy fixes leave RP-023 (`update.rs` key) and W-19
   (`protocols.rs` debug origin) as they were. Keychain guards still hold: `core/tests/test_keys_by_default.rs` lists
