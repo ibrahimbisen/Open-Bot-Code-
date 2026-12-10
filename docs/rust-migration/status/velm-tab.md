@@ -392,3 +392,89 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - Not covered by the e2e: real native full screen for a presentation (a test may not move the user's screen to a new
   Space; the page's request is refused or faked, and the shell's window is checked never to be in full screen), and
   `?mode=app` (the e2e drives the default mock mode, which the shell starts).
+
+## Windows and Linux (VELM-WIN, VA, 2026-12-10)
+
+Windows first (HANDOFF D6), Linux later. Nothing here ran on Windows or Linux: code reading plus type-checks.
+
+**Checked by code**
+- **Origins.** On Windows wry has no custom schemes, so the Tauri page is `http://tauri.localhost` (or `https://` with
+  `useHttpsScheme`; wry `webview2/mod.rs:530`). velm-host gives velmd both (`settings.rs` `DEFAULT_APP_ORIGINS`,
+  `https://` added now), plus `tauri://localhost` (macOS, Linux) and `codebot-app://app`. velmd matches `Origin`
+  exactly and still wants its token on every call.
+- **Mixed content: none.** `http://tauri.localhost` is a secure context in Chromium (a `*.localhost` host), so
+  `navigator.gpu` is offered; velmd's `http://127.0.0.1` is trustworthy to Chromium and WebKit.
+- **CSP.** The shell's page has none (`tauri.conf.json` `csp: null`, no meta), so Tauri's Windows IPC on
+  `http://ipc.localhost` is not blocked. Velm's pages add `connect-src 'self' blob: data: http://127.0.0.1:*
+  http://localhost:*` (`web/theme-early.js`).
+- **Cookies and storage.** The Velm frames are same-origin with the app page, so no third-party partitioning. The
+  token travels as an `Authorization` header, never a cookie (`web/embed.js`); sidecar mode has no accounts.
+- **Local Network Access: unknown for WebView2.** Electron 45 asked nothing (04:52). wry leaves unknown permission
+  kinds at WebView2's default (`webview2/mod.rs:578-620`), so a prompt or a refused fetch is possible. Filed
+  (integration-health VA 05:55, 3); checklist step 4.
+- **WebKitGTK (Linux).** Same origin as macOS (`tauri://localhost`), and WebKit has no LNA. The blocker to check first
+  is WebGPU: the board needs `navigator.gpu` (`web/viewer.js:579`) and has no fallback. velm-host keeps Linux off
+  (`settings.rs` `os_supported`).
+- **velmd as a sidecar on Windows.**
+  - Name `velmd.exe` (`locate.rs:65`), found next to the shell's exe, where `bundle.externalBin` puts it, or in
+    `<exe>\resources\bin`. The bundle source is `build/tauri-bin/velmd-x86_64-pc-windows-msvc.exe`
+    (`tauri.velm.conf.json`), written by `stage-rust-binaries.ts --tauri`.
+  - No console window (`CREATE_NO_WINDOW`, `process.rs:179`).
+  - Stop on quit: stdin closed, then `--parent-pid`, `POST /api/v1/shutdown`, then a kill. The shell's `ExitGate`
+    holds the exit meanwhile. A killed app closes velmd's stdin, and velmd stops by itself.
+  - Firewall: a sidecar binds 127.0.0.1 only and refuses `--addr` (velmd `main.rs:117,327,351`), so no Windows
+    Defender Firewall prompt is expected.
+  - Data: `<app data>\velm` (shell `velm.rs` `configure`). The native app's `%APPDATA%\Vellum` is refused, `\\?\`
+    paths included. Now also refused on Linux: `$XDG_DATA_HOME/Vellum` (`check_data_dir_with`).
+  - Environment: an allow-list that keeps `SystemRoot`, `APPDATA`, `TEMP` and the rest (`process.rs` `PASS_ENV`).
+- **The web client in a Windows bundle.**
+  - Tauri: `stage-velm-web.ts` copies it into the renderer's public folder, the shell's Vite build copies that into
+    the exe, and `.wasm` is served as `application/wasm` (tauri-utils `mime_type.rs:222`).
+  - Electron's Windows release builds the client with `scripts/build-web.sh` in Git Bash. Two Windows breaks there
+    are fixed (Velm `b578528`): a CRLF checkout (new `.gitattributes`), and the target folder path.
+
+**Type-checks** (WIN-LINUX's stub tools, `$OBC/tools/win-linux/fake-tools`, read-only, own target folder): `cargo
+clippy -p codebot-velm-host -p codebot-velm-tools --features codebot-velm-tools/host --all-targets -- -D warnings`
+for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`: clean. In the Velm repo, `cargo +1.97.1 clippy -p velmd -p
+vellum-store -p vellum-link -p vellum-words --all-targets -- -D warnings`, both targets: clean. VB's gnu check builds
+real `.exe` files (Velm `vb.md` 19).
+
+**Filed** (integration-health VA 05:55):
+1. `release.yml` builds no velmd for Windows or macOS.
+2. `rust-shell-package.yml` has no Velm.
+3. A WebView2 LNA plan for after the first run.
+
+**First real Windows run, in order**
+1. **Build.**
+   - Velm at `b578528` or later: `scripts/build-web.sh` in Git Bash, then `cargo build --release -p velmd`.
+   - Here: `bun scripts/stage-velm-web.ts --source <velm>/web/dist --require` and `bun scripts/stage-rust-binaries.ts
+     --velm-dir <velm> --tauri --require`.
+   - Then `cargo tauri build --config tauri.release.conf.json --config tauri.velm.conf.json`, and start with
+     `CODEBOT_VELM=1`.
+2. **Start.**
+   - No console window, and `velmd.exe` is a child of the app in Task Manager.
+   - No Windows Defender Firewall dialog.
+   - `<app data>\velm` appears, and velmd's ready line is in the log.
+3. **Settings > Velm.** Three rows, and a switch changes velmd's preference and back.
+4. **Open a board, with DevTools on the Velm frame.**
+   - `location.origin` is `http://tauri.localhost`, and there is no CSP, CORS or Local Network Access message.
+   - `fetch('<api>/api/v1/boards')` answers 200, and no prompt appears.
+   - If something is blocked: note the text and `navigator.userAgent` (the WebView2 version), then request 3.
+5. **WebGPU.** `navigator.gpu` gives an adapter, and the board draws. Use real hardware: a VM may have no GPU.
+6. **Keys on a real keyboard.**
+   - Ctrl+K opens Velm's palette, not OBC's search.
+   - Ctrl+, opens OBC's settings at Velm.
+   - Ctrl+Shift+P presents, and Esc ends it.
+   - Ctrl+F, Ctrl+P and F5 do not open WebView2's own find, print or reload.
+7. **Fonts.** Segoe UI, an emoji, and Turkish and Cyrillic text draw (velmd reads `C:\Windows\Fonts`).
+8. **Export.** PNG and SVG open the shell's save dialog and write the file; Cancel works.
+9. **Theme.** OBC light/dark changes Velm without a reload.
+10. **Quit.**
+    - Close the window or use tray Quit: the last edit is on disk, `velmd.exe` ends, and `runtime.json` is gone.
+    - End the app in Task Manager: `velmd.exe` ends by itself within seconds, and the next start opens the boards.
+11. **Second start.** It hands over to the running app, and one `velmd.exe` is left.
+12. **Paths.** A Windows user name with a space and a non-ASCII letter.
+13. **VB's linked velmd tests** on that machine: `sidecar.rs` and `rule_zero.rs`.
+
+**Linux later:** WebGPU in WebKitGTK first, then `os_supported`, AppImage `externalBin`, and steps 2-11 with
+WebKitGTK.

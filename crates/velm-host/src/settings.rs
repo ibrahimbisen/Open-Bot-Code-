@@ -26,8 +26,15 @@ pub const APP_FOLDER: &str = "CodeBot";
 pub const VELM_FOLDER: &str = "velm";
 
 /// Renderer origins of the app: packaged Electron (`codebot-app://app`), Tauri on macOS and Linux
-/// (`tauri://localhost`) and Tauri on Windows (`http://tauri.localhost`).
-pub const DEFAULT_APP_ORIGINS: &[&str] = &["codebot-app://app", "tauri://localhost", "http://tauri.localhost"];
+/// (`tauri://localhost`) and Tauri on Windows: `http://tauri.localhost`, or `https://tauri.localhost` when the window
+/// sets `useHttpsScheme` (WebView2 has no custom schemes; wry maps them to `http(s)://<scheme>.localhost`). velmd still
+/// wants its token on every call, so an origin only lets a page ask.
+pub const DEFAULT_APP_ORIGINS: &[&str] = &[
+    "codebot-app://app",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+];
 
 /// The same true values as `src/main/rust-bridge/flags.ts`.
 pub fn flag_on(value: Option<&str>) -> bool {
@@ -317,6 +324,13 @@ pub fn normalize_origin(raw: &str) -> Option<String> {
 /// `~/Library/Application Support/Vellum`, Windows `%APPDATA%\Vellum` (`...\AppData\Roaming\Vellum`), Linux
 /// `~/.local/share/Vellum`. Two writers on one folder would lose edits; this check fails before anything starts.
 pub fn check_data_dir(dir: &Path) -> Result<(), String> {
+    check_data_dir_with(dir, std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).as_deref())
+}
+
+/// [`check_data_dir`] with the native app's Linux base given: when `XDG_DATA_HOME` is set, the native app keeps its
+/// boards in `$XDG_DATA_HOME/Vellum` instead of `~/.local/share/Vellum` (vellum-app `data_directory`). Refused on every
+/// OS, which only errs on the safe side.
+pub fn check_data_dir_with(dir: &Path, xdg_data_home: Option<&Path>) -> Result<(), String> {
     if !dir.is_absolute() {
         return Err(format!(
             "the Velm data folder must be an absolute path: {}",
@@ -324,8 +338,14 @@ pub fn check_data_dir(dir: &Path) -> Result<(), String> {
         ));
     }
     let real = dir.canonicalize().ok();
+    let moved = xdg_data_home.filter(|base| base.is_absolute()).map(|base| base.join("Vellum"));
+    let moved_real = moved.as_deref().and_then(|folder| folder.canonicalize().ok());
     for path in std::iter::once(dir).chain(real.as_deref()) {
-        if is_native_app_folder(path) {
+        let in_moved = [moved.as_deref(), moved_real.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|folder| is_inside(path, folder));
+        if in_moved || is_native_app_folder(path) {
             return Err(format!(
                 "{} is the native Velm app's own data folder. Open Bot Code keeps its own boards in its app data folder.",
                 path.display()
@@ -333,6 +353,14 @@ pub fn check_data_dir(dir: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// True when `path` is `folder` or inside it, compared as text the way [`is_native_app_folder`] does (both
+/// separators, any case).
+fn is_inside(path: &Path, folder: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().to_lowercase().replace('\\', "/").trim_end_matches('/').to_owned();
+    let (path, folder) = (norm(path), norm(folder));
+    !folder.is_empty() && (path == folder || path.starts_with(&format!("{folder}/")))
 }
 
 /// True when `path` is, or is inside, a `Vellum` folder in one of the bases the native app uses. Both separators
@@ -516,6 +544,7 @@ mod tests {
                 "codebot-app://app",
                 "tauri://localhost",
                 "http://tauri.localhost",
+                "https://tauri.localhost",
                 "http://localhost:5173",
                 "http://localhost:1420"
             ]
@@ -533,8 +562,18 @@ mod tests {
         assert!(check_data_dir(&base.join(".local").join("share").join("Vellum").join("boards")).is_err());
         assert!(check_data_dir(&base.join("AppData").join("Roaming").join("CodeBot").join("velm")).is_ok());
         assert!(
-            check_data_dir(&base.join("Vellum")).is_ok(),
+            check_data_dir_with(&base.join("Vellum"), None).is_ok(),
             "only the native app's own bases are refused"
+        );
+        // Linux with XDG_DATA_HOME set: the native app's folder moves there, and so does the refusal.
+        let xdg = base.join("xdg-data");
+        assert!(check_data_dir_with(&xdg.join("Vellum"), Some(&xdg)).is_err());
+        assert!(check_data_dir_with(&xdg.join("vellum").join("boards"), Some(&xdg)).is_err());
+        assert!(check_data_dir_with(&xdg.join("Vellum2"), Some(&xdg)).is_ok());
+        assert!(check_data_dir_with(&xdg.join("CodeBot").join("velm"), Some(&xdg)).is_ok());
+        assert!(
+            check_data_dir_with(&base.join("Vellum"), Some(Path::new("relative"))).is_ok(),
+            "a relative XDG_DATA_HOME is ignored, as the XDG spec says"
         );
         assert!(is_native_app_folder(Path::new(
             r"C:\Users\me\AppData\Roaming\Vellum\boards"
