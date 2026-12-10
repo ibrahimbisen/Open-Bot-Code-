@@ -198,7 +198,9 @@ pub enum FacadeEvent {
     /// A question for the user. Answer with [`AcpFacade::respond`] using `id`.
     Request { id: String, method: String, params: Value },
     Diagnostic(String),
-    Exit { message: String, detail: Option<String> },
+    /// The agent ended. `by_client`: the client ended it itself or gave up on it (`#endAgentProcess`, a refused
+    /// sign-in), where the TS client emits a plain `Error` and not an `AgentProcessExitError`.
+    Exit { message: String, detail: Option<String>, by_client: bool },
 }
 
 struct Thread {
@@ -356,6 +358,7 @@ impl AcpFacade {
         flavor: Flavor,
         options: FacadeOptions,
     ) -> (AcpFacade, mpsc::UnboundedReceiver<FacadeEvent>) {
+        crate::acp_failure::warm_failure_patterns();
         let (out, out_rx) = mpsc::unbounded_channel();
         let (barrier, barrier_rx) = mpsc::unbounded_channel();
         let account = options.account.clone();
@@ -549,7 +552,7 @@ impl AcpFacade {
             AcpEvent::Diagnostic(text) => self.emit(FacadeEvent::Diagnostic(text)),
             AcpEvent::Exit { message, detail } => {
                 self.stop_subagents();
-                self.emit(FacadeEvent::Exit { message, detail });
+                self.emit(FacadeEvent::Exit { message, detail, by_client: false });
             }
         }
     }
@@ -889,7 +892,7 @@ impl AcpFacade {
 
     /// `#endAgentProcess`: tell the app the agent ended with `message`, then stop the client.
     fn end_agent_process(&self, message: String) {
-        self.emit(FacadeEvent::Exit { message, detail: None });
+        self.emit(FacadeEvent::Exit { message, detail: None, by_client: true });
         let facade = self.clone();
         tokio::spawn(async move { facade.stop().await });
     }
@@ -1023,21 +1026,28 @@ impl AcpFacade {
         }
     }
 
-    /// End the agent process and forget the threads.
+    /// End the agent process and forget the threads (`AcpConnection.stop`: the threads are cleared, then the process
+    /// ends). The running turns then end as the prompts of the TS client fail when its connection closes.
     pub async fn stop(&self) {
         *self.inner.private_session.lock().unwrap() = None;
-        self.fail_open_turns();
+        let open = self.open_turns();
         self.forget_threads();
         self.inner.client.stop().await;
         self.forget_threads();
+        self.fail_turns(open);
     }
 
-    /// The connection closes under the running turns, also those of threads the app closed: each one ends with the
-    /// SDK's error for a closed connection (`Error: ACP connection closed`), or as interrupted when the app stopped
-    /// it, as the prompts of the TS client fail.
-    fn fail_open_turns(&self) {
+    /// The threads with a running turn, also those the app closed during the turn.
+    fn open_turns(&self) -> Vec<(String, Arc<Mutex<Thread>>)> {
         let mut threads: Vec<(String, Arc<Mutex<Thread>>)> = self.inner.threads.lock().unwrap().iter().map(|(id, thread)| (id.clone(), thread.clone())).collect();
-        threads.extend(std::mem::take(&mut *self.inner.detached.lock().unwrap()));
+        threads.extend(self.inner.detached.lock().unwrap().iter().cloned());
+        threads.retain(|(_, thread)| thread.lock().unwrap().mapper.is_some());
+        threads
+    }
+
+    /// Each turn ends with the SDK's error for a closed connection (`Error: ACP connection closed`), or as
+    /// interrupted when the app stopped it.
+    fn fail_turns(&self, threads: Vec<(String, Arc<Mutex<Thread>>)>) {
         for (session, thread) in threads {
             let notes = {
                 let mut guard = thread.lock().unwrap();
@@ -1268,7 +1278,7 @@ impl AcpFacade {
             && request_error(&error).is_some_and(|e| e.code == -32000)
         {
             *self.inner.signed_in.lock().unwrap() = false;
-            self.emit(FacadeEvent::Exit { message: self.inner.options.sign_in_message.clone(), detail: None });
+            self.emit(FacadeEvent::Exit { message: self.inner.options.sign_in_message.clone(), detail: None, by_client: true });
         }
         if self.initialization().is_some() && !self.is_signed_in() {
             return message_error(self.inner.options.sign_in_message.clone());

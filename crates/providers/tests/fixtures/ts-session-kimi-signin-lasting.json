@@ -1,0 +1,113 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b3d2217e-77c8-4308-b834-61a7c914b7ad",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "b3d2217e-77c8-4308-b834-61a7c914b7ad",
+    "message": "sign in",
+    "causeCode": "authentication"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b3d2217e-77c8-4308-b834-61a7c914b7ad",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "exit",
+   "message": "sign in"
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": true,
+   "result": {
+    "rateLimits": {
+     "limitId": "kimi",
+     "primary": {
+      "usedPercent": 80,
+      "windowDurationMins": 300,
+      "resetsAt": 1796914800
+     },
+     "secondary": {
+      "usedPercent": 25,
+      "windowDurationMins": 10080,
+      "resetsAt": 1797465600
+     }
+    },
+    "rateLimitsByLimitId": null
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "b3d2217e-77c8-4308-b834-61a7c914b7ad",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": false,
+   "error": "ACP client is not running."
+  },
+  {
+   "method": "kimi/fetches",
+   "ok": true,
+   "result": [
+    {
+     "url": "https://api.kimi.com/coding/v1/usages",
+     "authorization": "Bearer tok-a"
+    },
+    {
+     "url": "https://api.kimi.com/coding/v1/models",
+     "authorization": "Bearer tok-a"
+    }
+   ]
+  }
+ ]
+}

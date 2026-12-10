@@ -1,0 +1,139 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "72a17c9a-49f0-4459-8edc-4a0ee0d78bba",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "72a17c9a-49f0-4459-8edc-4a0ee0d78bba",
+    "message": "sign in",
+    "causeCode": "authentication"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "72a17c9a-49f0-4459-8edc-4a0ee0d78bba",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "041c3cc1-a73a-4277-a33f-3aa6739f438a",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "041c3cc1-a73a-4277-a33f-3aa6739f438a",
+    "item": {
+     "id": "041c3cc1-a73a-4277-a33f-3aa6739f438a:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Hi."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "041c3cc1-a73a-4277-a33f-3aa6739f438a",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "72a17c9a-49f0-4459-8edc-4a0ee0d78bba",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": false,
+   "error": "The Kimi sign-in token has expired."
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "041c3cc1-a73a-4277-a33f-3aa6739f438a",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "kimi/fetches",
+   "ok": true,
+   "result": [
+    {
+     "url": "https://api.kimi.com/coding/v1/models",
+     "authorization": "Bearer tok-a"
+    }
+   ]
+  }
+ ]
+}

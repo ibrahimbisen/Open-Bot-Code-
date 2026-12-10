@@ -175,25 +175,34 @@ fn started_facade() -> (AcpFacade, tokio::sync::mpsc::UnboundedReceiver<FacadeEv
     AcpFacade::with_options(client, events, custom_agent_flavor("fake"), options)
 }
 
+/// The TS client clears its threads, ends the process, and then the prompt of the running turn fails with the
+/// SDK's `ACP connection closed` (recorded in `ts-session-kimi-subagent-stop`): the turn ends once, as failed,
+/// after the agent process ended, and the stop stays fast.
 #[tokio::test]
-async fn a_facade_stopped_during_a_turn_forgets_the_turn_before_the_agent_ends() {
+async fn a_facade_stopped_during_a_turn_ends_the_turn_once_as_failed_after_the_agent_ends() {
     let (facade, mut out) = started_facade();
     facade.request("initialize", &json!({})).await.unwrap();
     let thread = facade.request("thread/start", &json!({"cwd": std::env::temp_dir()})).await.unwrap();
+    let thread = thread["thread"]["id"].clone();
     let input = json!([{"type": "text", "text": "hang", "text_elements": []}]);
-    facade.request("turn/start", &json!({"threadId": thread["thread"]["id"], "input": input})).await.unwrap();
+    let turn = facade.request("turn/start", &json!({"threadId": thread, "input": input})).await.unwrap();
     let started = Instant::now();
     facade.stop().await;
     assert!(started.elapsed() < QUIT_LIMIT, "stop took {:?}", started.elapsed());
     let mut ends = Vec::new();
     while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(300), out.recv()).await {
         if let FacadeEvent::Notification(note) = event
-            && note.method == "turn/completed"
+            && matches!(note.method.as_str(), "error" | "turn/completed")
         {
-            ends.push(note.params);
+            ends.push(json!({"method": note.method, "params": note.params}));
         }
     }
-    assert_eq!(ends, Vec::<Value>::new(), "the stopped turn was ended after the stop");
+    let turn = &turn["turn"]["id"];
+    let want = json!([
+        {"method": "error", "params": {"threadId": thread, "turnId": turn, "message": "Error: ACP connection closed", "causeCode": "unknown"}},
+        {"method": "turn/completed", "params": {"threadId": thread, "turn": {"id": turn, "status": "failed"}}},
+    ]);
+    assert_eq!(Value::Array(ends), want, "the stopped turn did not end once as failed");
 }
 
 #[tokio::test]

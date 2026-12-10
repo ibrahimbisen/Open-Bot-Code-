@@ -1,0 +1,113 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "919de5ef-7259-4929-a312-39d9df87c1ed",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "919de5ef-7259-4929-a312-39d9df87c1ed",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "919de5ef-7259-4929-a312-39d9df87c1ed",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "919de5ef-7259-4929-a312-39d9df87c1ed",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": false,
+   "error": "Kimi usage returned HTTP 500."
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": true,
+   "result": {
+    "rateLimits": {
+     "limitId": "kimi",
+     "primary": {
+      "usedPercent": 80,
+      "windowDurationMins": 300,
+      "resetsAt": 1796914800
+     },
+     "secondary": {
+      "usedPercent": 25,
+      "windowDurationMins": 10080,
+      "resetsAt": 1797465600
+     }
+    },
+    "rateLimitsByLimitId": null
+   }
+  },
+  {
+   "method": "kimi/fetches",
+   "ok": true,
+   "result": [
+    {
+     "url": "https://api.kimi.com/coding/v1/models",
+     "authorization": "Bearer tok-a"
+    },
+    {
+     "url": "https://api.kimi.com/coding/v1/usages",
+     "authorization": "Bearer tok-a"
+    },
+    {
+     "url": "https://api.kimi.com/coding/v1/usages",
+     "authorization": "Bearer tok-a"
+    }
+   ]
+  }
+ ]
+}

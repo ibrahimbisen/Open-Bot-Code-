@@ -1,0 +1,931 @@
+{
+ "platform": "darwin",
+ "paths": [
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "",
+   "result": null
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "   ",
+   "result": null
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "/opt/codex/bin/codex",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "  /opt/codex/bin/codex \n",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "\t/x/y\r\n",
+   "result": "/x/y"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": " /x/nbsp ",
+   "result": "/x/nbsp"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "﻿/x/bom　",
+   "result": "/x/bom"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "/x/nel",
+   "result": "/x/nel"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "​/x/zwsp",
+   "result": "​/x/zwsp"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "provider": "codex",
+   "variable": "CODEBOT_CODEX_PATH",
+   "value": "/x/with space/codex",
+   "result": "/x/with space/codex"
+  },
+  {
+   "provider": "claude",
+   "variable": "CODEBOT_CLAUDE_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "claude",
+   "variable": "CODEBOT_CLAUDE_PATH",
+   "value": " /p/claude ",
+   "result": "/p/claude"
+  },
+  {
+   "provider": "grok",
+   "variable": "CODEBOT_GROK_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "grok",
+   "variable": "CODEBOT_GROK_PATH",
+   "value": " /p/grok ",
+   "result": "/p/grok"
+  },
+  {
+   "provider": "opencode",
+   "variable": "CODEBOT_OPENCODE_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "opencode",
+   "variable": "CODEBOT_OPENCODE_PATH",
+   "value": " /p/opencode ",
+   "result": "/p/opencode"
+  },
+  {
+   "provider": "antigravity",
+   "variable": "CODEBOT_ANTIGRAVITY_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "antigravity",
+   "variable": "CODEBOT_ANTIGRAVITY_PATH",
+   "value": " /p/antigravity ",
+   "result": "/p/antigravity"
+  },
+  {
+   "provider": "cursor",
+   "variable": "CODEBOT_CURSOR_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "cursor",
+   "variable": "CODEBOT_CURSOR_PATH",
+   "value": " /p/cursor ",
+   "result": "/p/cursor"
+  },
+  {
+   "provider": "cline",
+   "variable": "CODEBOT_CLINE_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "cline",
+   "variable": "CODEBOT_CLINE_PATH",
+   "value": " /p/cline ",
+   "result": "/p/cline"
+  },
+  {
+   "provider": "pi",
+   "variable": "CODEBOT_PI_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "pi",
+   "variable": "CODEBOT_PI_PATH",
+   "value": " /p/pi ",
+   "result": "/p/pi"
+  },
+  {
+   "provider": "muse",
+   "variable": "CODEBOT_MUSE_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "muse",
+   "variable": "CODEBOT_MUSE_PATH",
+   "value": " /p/muse ",
+   "result": "/p/muse"
+  },
+  {
+   "provider": "inception",
+   "variable": "CODEBOT_INCEPTION_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "inception",
+   "variable": "CODEBOT_INCEPTION_PATH",
+   "value": " /p/inception ",
+   "result": "/p/inception"
+  },
+  {
+   "provider": "deepseek",
+   "variable": "CODEBOT_DEEPSEEK_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "deepseek",
+   "variable": "CODEBOT_DEEPSEEK_PATH",
+   "value": " /p/deepseek ",
+   "result": "/p/deepseek"
+  },
+  {
+   "provider": "openrouter",
+   "variable": "CODEBOT_OPENROUTER_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "openrouter",
+   "variable": "CODEBOT_OPENROUTER_PATH",
+   "value": " /p/openrouter ",
+   "result": "/p/openrouter"
+  },
+  {
+   "provider": "hermes",
+   "variable": "CODEBOT_HERMES_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "hermes",
+   "variable": "CODEBOT_HERMES_PATH",
+   "value": " /p/hermes ",
+   "result": "/p/hermes"
+  },
+  {
+   "provider": "acp",
+   "variable": "CODEBOT_ACP_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "acp",
+   "variable": "CODEBOT_ACP_PATH",
+   "value": " /p/acp ",
+   "result": "/p/acp"
+  },
+  {
+   "provider": "kimi",
+   "variable": "CODEBOT_KIMI_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "kimi",
+   "variable": "CODEBOT_KIMI_PATH",
+   "value": " /p/kimi ",
+   "result": "/p/kimi"
+  },
+  {
+   "provider": "devin",
+   "variable": "CODEBOT_DEVIN_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "devin",
+   "variable": "CODEBOT_DEVIN_PATH",
+   "value": " /p/devin ",
+   "result": "/p/devin"
+  },
+  {
+   "provider": "copilot",
+   "variable": "CODEBOT_COPILOT_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "copilot",
+   "variable": "CODEBOT_COPILOT_PATH",
+   "value": " /p/copilot ",
+   "result": "/p/copilot"
+  },
+  {
+   "provider": "mistral",
+   "variable": "CODEBOT_MISTRAL_PATH",
+   "value": null,
+   "result": null
+  },
+  {
+   "provider": "mistral",
+   "variable": "CODEBOT_MISTRAL_PATH",
+   "value": " /p/mistral ",
+   "result": "/p/mistral"
+  }
+ ],
+ "homes": [
+  {
+   "reader": "codex",
+   "value": null,
+   "home": "/home/u",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": null,
+   "home": "/home/u/",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": null,
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "",
+   "home": "/home/u",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "",
+   "home": "/home/u/",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "   ",
+   "home": "/home/u",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "   ",
+   "home": "/home/u/",
+   "result": "/home/u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "   ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.codex"
+  },
+  {
+   "reader": "codex",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "/opt/codex/bin/codex",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "codex",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u/",
+   "result": "/x/y"
+  },
+  {
+   "reader": "codex",
+   "value": "\t/x/y\r\n",
+   "home": "C:\\Users\\u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "codex",
+   "value": " /x/nbsp ",
+   "home": "/home/u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "codex",
+   "value": " /x/nbsp ",
+   "home": "/home/u/",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "codex",
+   "value": " /x/nbsp ",
+   "home": "C:\\Users\\u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "codex",
+   "value": "﻿/x/bom　",
+   "home": "/home/u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "codex",
+   "value": "﻿/x/bom　",
+   "home": "/home/u/",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "codex",
+   "value": "﻿/x/bom　",
+   "home": "C:\\Users\\u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/nel",
+   "home": "/home/u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/nel",
+   "home": "/home/u/",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/nel",
+   "home": "C:\\Users\\u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "codex",
+   "value": "​/x/zwsp",
+   "home": "/home/u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "codex",
+   "value": "​/x/zwsp",
+   "home": "/home/u/",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "codex",
+   "value": "​/x/zwsp",
+   "home": "C:\\Users\\u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "codex",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "codex",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u/",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "codex",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/with space/codex",
+   "home": "/home/u",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/with space/codex",
+   "home": "/home/u/",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "codex",
+   "value": "/x/with space/codex",
+   "home": "C:\\Users\\u",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": null,
+   "home": "/home/u",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": null,
+   "home": "/home/u/",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": null,
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "",
+   "home": "/home/u",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "",
+   "home": "/home/u/",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "   ",
+   "home": "/home/u",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "   ",
+   "home": "/home/u/",
+   "result": "/home/u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "   ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi"
+  },
+  {
+   "reader": "kimi",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "/opt/codex/bin/codex",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimi",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u/",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimi",
+   "value": "\t/x/y\r\n",
+   "home": "C:\\Users\\u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimi",
+   "value": " /x/nbsp ",
+   "home": "/home/u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimi",
+   "value": " /x/nbsp ",
+   "home": "/home/u/",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimi",
+   "value": " /x/nbsp ",
+   "home": "C:\\Users\\u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimi",
+   "value": "﻿/x/bom　",
+   "home": "/home/u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimi",
+   "value": "﻿/x/bom　",
+   "home": "/home/u/",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimi",
+   "value": "﻿/x/bom　",
+   "home": "C:\\Users\\u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/nel",
+   "home": "/home/u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/nel",
+   "home": "/home/u/",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/nel",
+   "home": "C:\\Users\\u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimi",
+   "value": "​/x/zwsp",
+   "home": "/home/u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimi",
+   "value": "​/x/zwsp",
+   "home": "/home/u/",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimi",
+   "value": "​/x/zwsp",
+   "home": "C:\\Users\\u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimi",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimi",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u/",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimi",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/with space/codex",
+   "home": "/home/u",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/with space/codex",
+   "home": "/home/u/",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimi",
+   "value": "/x/with space/codex",
+   "home": "C:\\Users\\u",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": null,
+   "home": "/home/u",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": null,
+   "home": "/home/u/",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": null,
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "",
+   "home": "/home/u",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "",
+   "home": "/home/u/",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "   ",
+   "home": "/home/u",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "   ",
+   "home": "/home/u/",
+   "result": "/home/u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "   ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Users\\u/.kimi-code"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/opt/codex/bin/codex",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/opt/codex/bin/codex",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "/home/u/",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "  /opt/codex/bin/codex \n",
+   "home": "C:\\Users\\u",
+   "result": "/opt/codex/bin/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "\t/x/y\r\n",
+   "home": "/home/u/",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "\t/x/y\r\n",
+   "home": "C:\\Users\\u",
+   "result": "/x/y"
+  },
+  {
+   "reader": "kimiCode",
+   "value": " /x/nbsp ",
+   "home": "/home/u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": " /x/nbsp ",
+   "home": "/home/u/",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": " /x/nbsp ",
+   "home": "C:\\Users\\u",
+   "result": "/x/nbsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "﻿/x/bom　",
+   "home": "/home/u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "﻿/x/bom　",
+   "home": "/home/u/",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "﻿/x/bom　",
+   "home": "C:\\Users\\u",
+   "result": "/x/bom"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/nel",
+   "home": "/home/u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/nel",
+   "home": "/home/u/",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/nel",
+   "home": "C:\\Users\\u",
+   "result": "/x/nel"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "​/x/zwsp",
+   "home": "/home/u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "​/x/zwsp",
+   "home": "/home/u/",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "​/x/zwsp",
+   "home": "C:\\Users\\u",
+   "result": "​/x/zwsp"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "/home/u/",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "C:\\Program Files\\Codex\\codex.exe ",
+   "home": "C:\\Users\\u",
+   "result": "C:\\Program Files\\Codex\\codex.exe"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/with space/codex",
+   "home": "/home/u",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/with space/codex",
+   "home": "/home/u/",
+   "result": "/x/with space/codex"
+  },
+  {
+   "reader": "kimiCode",
+   "value": "/x/with space/codex",
+   "home": "C:\\Users\\u",
+   "result": "/x/with space/codex"
+  }
+ ]
+}

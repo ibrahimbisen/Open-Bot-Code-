@@ -886,3 +886,164 @@ async fn kimi_subagents_and_the_turn_end_when_the_client_stops() {
     finish(name, run, agent).await;
 }
 
+// ----- Kimi account readers in the facade: the saved sign-in check of the Python CLI and the rate limits -----
+
+const KIMI_API: &str = "https://api.kimi.com/coding/v1";
+const KIMI_LATER: i64 = 4_102_444_800;
+const KIMI_PAST: i64 = 1_000_000_000;
+
+/// The scripted `fetch` of the recorder: replies per URL in order (the last one stays), "fetch failed" for others.
+#[derive(Default)]
+struct KimiStub {
+    replies: std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<(u16, Option<Value>)>>>,
+    fetches: std::sync::Mutex<Vec<Value>>,
+}
+
+impl KimiStub {
+    fn new(replies: &[(&str, &[(u16, Option<Value>)])]) -> std::sync::Arc<KimiStub> {
+        let stub = KimiStub::default();
+        for (path, list) in replies {
+            stub.replies.lock().unwrap().insert(format!("{KIMI_API}{path}"), list.iter().cloned().collect());
+        }
+        std::sync::Arc::new(stub)
+    }
+
+    fn result(&self) -> Value {
+        json!({"method": "kimi/fetches", "ok": true, "result": self.fetches.lock().unwrap().clone()})
+    }
+}
+
+impl codebot_providers::kimi::KimiHttp for KimiStub {
+    fn get(&self, url: &str, bearer: &str, _timeout: Duration, _read_body: fn(u16) -> bool) -> Result<codebot_providers::kimi::HttpReply, String> {
+        self.fetches.lock().unwrap().push(json!({"url": url, "authorization": format!("Bearer {bearer}")}));
+        let mut replies = self.replies.lock().unwrap();
+        let Some(list) = replies.get_mut(url).filter(|list| !list.is_empty()) else {
+            return Err(codebot_providers::kimi::FETCH_FAILED.into());
+        };
+        let (status, body) = if list.len() > 1 { list.pop_front().unwrap() } else { list[0].clone() };
+        Ok(codebot_providers::kimi::HttpReply { status, body: Ok(body.map(|body| body.to_string().into_bytes()).unwrap_or_default()) })
+    }
+}
+
+/// A Kimi share folder (`KIMI_SHARE_DIR`) with the managed sign-in of the recorder.
+struct KimiShare(std::path::PathBuf);
+
+impl KimiShare {
+    fn new(expires_at: i64) -> KimiShare {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let at = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("kimi-share-{}-{at}", std::process::id()));
+        std::fs::create_dir_all(dir.join("credentials")).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            "default_model = \"kimi-code/kimi-for-coding\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\n\n[providers.\"managed:kimi-code\".oauth]\nstorage = \"file\"\nkey = \"oauth/kimi-code\"\n",
+        )
+        .unwrap();
+        let token = json!({"access_token": "tok-a", "refresh_token": "ref-a", "expires_at": expires_at});
+        std::fs::write(dir.join("credentials").join("kimi-code.json"), token.to_string()).unwrap();
+        KimiShare(dir)
+    }
+
+    fn options(&self, http: &std::sync::Arc<KimiStub>) -> FacadeOptions {
+        let env = [("KIMI_SHARE_DIR".to_string(), self.0.display().to_string())].into_iter().collect();
+        let mut kimi = codebot_providers::kimi::KimiAccount::new(true, true, env);
+        kimi.http = http.clone();
+        FacadeOptions { kimi: Some(kimi), ..options() }
+    }
+}
+
+impl Drop for KimiShare {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn kimi_usage_body() -> Value {
+    json!({
+        "usage": {"limit": "100", "used": "25", "remaining": "75", "resetTime": "2026-12-17T00:00:00Z"},
+        "limits": [{"window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"}, "detail": {"limit": "50", "remaining": "10", "resetTime": "2026-12-10T15:00:00Z"}}],
+    })
+}
+
+async fn kimi_finish(name: &str, mut run: Run, agent: tokio::task::JoinHandle<()>, http: &KimiStub) {
+    run.results.push(http.result());
+    finish(name, run, agent).await;
+}
+
+#[tokio::test]
+async fn kimi_refused_sign_in_with_an_expired_token_fails_only_the_turn() {
+    let name = "kimi-signin-turn";
+    let share = KimiShare::new(KIMI_PAST);
+    let http = KimiStub::new(&[("/models", &[(401, None)])]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, share.options(&http)).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "empty").await;
+    run.done(1).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    turn(&mut run, &thread, json!({}), "hi").await;
+    run.done(2).await;
+    kimi_finish(name, run, agent, &http).await;
+}
+
+#[tokio::test]
+async fn kimi_refused_sign_in_ends_the_agent_and_is_refused_again_at_the_next_start() {
+    let share = KimiShare::new(KIMI_LATER);
+    let name = "kimi-signin-lasting";
+    let http = KimiStub::new(&[("/models", &[(401, None)]), ("/usages", &[(200, Some(kimi_usage_body()))])]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, share.options(&http)).await;
+    let thread = start(&mut run, json!({})).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    turn(&mut run, &thread, json!({}), "empty").await;
+    run.done(1).await;
+    run.wait(|e| e["event"] == "exit").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    kimi_finish(name, run, agent, &http).await;
+
+    let name = "kimi-signin-at-start";
+    let http = KimiStub::new(&[]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, share.options(&http)).await;
+    run.call("account/read", json!({"refreshToken": false})).await;
+    run.call("model/list", json!({"includeHidden": false})).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    start(&mut run, json!({})).await;
+    kimi_finish(name, run, agent, &http).await;
+}
+
+#[tokio::test]
+async fn kimi_kept_sign_in_gives_the_empty_answer_failure_and_usage_errors_pass_through() {
+    let name = "kimi-signin-kept";
+    let share = KimiShare::new(KIMI_LATER);
+    let http = KimiStub::new(&[("/models", &[(200, Some(json!({"data": []})))]), ("/usages", &[(500, None), (200, Some(kimi_usage_body()))])]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, share.options(&http)).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "empty").await;
+    run.done(1).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    kimi_finish(name, run, agent, &http).await;
+}
+
+#[tokio::test]
+async fn kimi_sign_in_is_not_checked_for_a_model_outside_kimi_code() {
+    let name = "kimi-signin-other-model";
+    let share = KimiShare::new(KIMI_LATER);
+    let http = KimiStub::new(&[("/models", &[(401, None)])]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, share.options(&http)).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "empty").await;
+    run.done(1).await;
+    kimi_finish(name, run, agent, &http).await;
+}
+
+#[tokio::test]
+async fn kimi_profile_client_cancels_permission_requests() {
+    let name = "kimi-profile-permission";
+    let http = KimiStub::new(&[]);
+    let (mut run, agent) = open_scenario(name, Flavor::Kimi, FacadeOptions { profile_generation: true, ..options() }).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "ask").await;
+    run.done(1).await;
+    kimi_finish(name, run, agent, &http).await;
+}
+

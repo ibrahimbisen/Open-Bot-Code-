@@ -235,8 +235,8 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                             json!({ "event": "request", "client": name, "id": id, "method": method, "params": params })
                         }
                         FacadeEvent::Diagnostic(message) => json!({ "event": "diagnostic", "client": name, "message": message }),
-                        FacadeEvent::Exit { message, detail } => {
-                            json!({ "event": "exit", "client": name, "message": message, "detail": detail })
+                        FacadeEvent::Exit { message, detail, by_client } => {
+                            json!({ "event": "exit", "client": name, "message": message, "detail": detail, "byClient": by_client })
                         }
                     };
                     if out.send(line).is_err() {

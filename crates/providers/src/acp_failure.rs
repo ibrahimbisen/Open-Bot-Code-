@@ -83,6 +83,17 @@ pub fn classify_failure(message: &str) -> &'static str {
     "unknown"
 }
 
+/// Builds the failure patterns on a background thread, once per process. The TS client gets its patterns when its
+/// module loads; here the first failed turn (also the turns that a stop ends) would otherwise wait for them.
+pub fn warm_failure_patterns() {
+    static WARM: std::sync::Once = std::sync::Once::new();
+    WARM.call_once(|| {
+        let _ = std::thread::Builder::new().name("acp-failure-patterns".into()).spawn(|| {
+            classify_failure("");
+        });
+    });
+}
+
 /// `structuredCause`: a structured cause wins unless it is a vague refusal and the text says more.
 pub fn structured_cause(structured: Option<&'static str>, text: &'static str) -> &'static str {
     match structured {

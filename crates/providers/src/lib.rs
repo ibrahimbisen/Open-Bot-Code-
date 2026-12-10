@@ -23,6 +23,7 @@ pub mod acp_slash;
 pub mod acp_steering;
 pub mod acp_subagents;
 pub mod acp_turn;
+pub mod cli_env;
 pub mod codex;
 pub mod kimi;
 pub mod models;

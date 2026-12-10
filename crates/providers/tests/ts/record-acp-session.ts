@@ -9,7 +9,9 @@ import { AcpAgentClient } from "../../../../src/backend/acp-client";
 import { CURSOR_ACP_FLAVOR, DEVIN_ACP_FLAVOR, KIMI_ACP_FLAVOR, customAgentFlavor } from "../../../../src/backend/acp-flavor";
 import { runCauseEffect } from "../../../../src/backend/effect-boundary";
 import { Effect } from "effect";
-import { providerCall } from "../../../../src/backend/provider-client-effects";
+import { providerCall, providerFailure } from "../../../../src/backend/provider-client-effects";
+import { kimiSavedSignInCheck } from "../../../../src/backend/kimi-sign-in-check";
+import { readKimiUsage } from "../../../../src/backend/kimi-usage";
 import { acpSessionSteers, steerAcpSession } from "../../../../src/backend/acp-session-steering";
 import { installFakeAgent } from "../../../../scripts/provider-fakes/host";
 
@@ -1261,6 +1263,165 @@ await run({
     const thread = await start(c);
     await turn(c, thread, {}, "hold");
     await c.waitFor((e) => e.event === "notification" && e.method === "turn/subagents/updated");
+  },
+});
+
+// ---- Kimi account readers in the client (savedSignInCheck of the Python CLI, readRateLimits) with a scripted fetch;
+// each scenario adds the fetches it made as a "kimi/fetches" result ----
+const KIMI_API = "https://api.kimi.com/coding/v1";
+const KIMI_MODEL = "kimi-code/kimi-for-coding";
+const KIMI_LATER = 4_102_444_800;
+const KIMI_PAST = 1_000_000_000;
+const kimiModels = (model: string) => ({ models: { availableModels: [{ modelId: model, name: "Kimi" }], currentModelId: model } });
+const kimiShare = (expiresAt: number) => {
+  const share = mkdtempSync(join(tmpdir(), "kimi-share-"));
+  mkdirSync(join(share, "credentials"), { recursive: true });
+  writeFileSync(
+    join(share, "config.toml"),
+    `default_model = "${KIMI_MODEL}"\n\n[providers."managed:kimi-code"]\ntype = "kimi"\n\n[providers."managed:kimi-code".oauth]\nstorage = "file"\nkey = "oauth/kimi-code"\n`,
+  );
+  writeFileSync(join(share, "credentials", "kimi-code.json"), JSON.stringify({ access_token: "tok-a", refresh_token: "ref-a", expires_at: expiresAt }));
+  return share;
+};
+type KimiReply = { status: number; body?: Json };
+const kimiUsageBody = {
+  usage: { limit: "100", used: "25", remaining: "75", resetTime: "2026-12-17T00:00:00Z" },
+  limits: [{ window: { duration: 300, timeUnit: "TIME_UNIT_MINUTE" }, detail: { limit: "50", remaining: "10", resetTime: "2026-12-10T15:00:00Z" } }],
+};
+const kimiRun = async (spec: { name: string; share: string; model?: string; replies: Record<string, KimiReply[]>; profile?: boolean; prompts: Json; run: (c: Ctx) => Promise<void> }) => {
+  const left = new Map(Object.entries(spec.replies).map(([url, list]) => [url, [...list]]));
+  const fetches: Json[] = [];
+  const saved = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown, init?: { headers?: Record<string, string> }) => {
+    const url = String(input instanceof Request ? input.url : input);
+    fetches.push({ url, authorization: init?.headers?.Authorization ?? null });
+    const list = left.get(url);
+    if (!list || list.length === 0) throw new TypeError("fetch failed");
+    const reply = list.length > 1 ? list.shift()! : list[0]!;
+    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+  }) as typeof fetch;
+  const env = { ...process.env, KIMI_SHARE_DIR: spec.share };
+  try {
+    await run({
+      name: spec.name,
+      flavor: KIMI_ACP_FLAVOR,
+      agent: { newResult: kimiModels(spec.model ?? KIMI_MODEL), prompts: spec.prompts },
+      options: spec.profile
+        ? { profileGeneration: true }
+        : {
+            readRateLimits: () => readKimiUsage(true, env).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
+            savedSignInCheck: kimiSavedSignInCheck(() => env),
+          },
+      run: async (c) => {
+        await spec.run(c);
+        c.results.push({ method: "kimi/fetches", ok: true, result: fetches });
+      },
+    });
+  } finally {
+    globalThis.fetch = saved;
+  }
+};
+const kimiPrompts = { empty: { updates: [] }, hi: { updates: [chunk("Hi.")] } };
+const rateLimits = (c: Ctx) => quiet(c.request("account/rateLimits/read", {}));
+await kimiRun({
+  name: "kimi-signin-turn",
+  share: kimiShare(KIMI_PAST),
+  replies: { [`${KIMI_API}/models`]: [{ status: 401 }] },
+  prompts: kimiPrompts,
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "empty");
+    await done(c);
+    await rateLimits(c);
+    await turn(c, thread, {}, "hi");
+    await done(c, 2);
+  },
+});
+const lastingShare = kimiShare(KIMI_LATER);
+await kimiRun({
+  name: "kimi-signin-lasting",
+  share: lastingShare,
+  replies: { [`${KIMI_API}/models`]: [{ status: 401 }], [`${KIMI_API}/usages`]: [{ status: 200, body: kimiUsageBody }] },
+  prompts: kimiPrompts,
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await rateLimits(c);
+    await turn(c, thread, {}, "empty");
+    await done(c);
+    await c.waitFor((e) => e.event === "exit");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await rateLimits(c);
+  },
+});
+await kimiRun({
+  name: "kimi-signin-at-start",
+  share: lastingShare,
+  replies: {},
+  prompts: kimiPrompts,
+  run: async (c) => {
+    await init(c);
+    await quiet(c.request("account/read", { refreshToken: false }));
+    await quiet(c.request("model/list", { includeHidden: false }));
+    await rateLimits(c);
+    await quiet(start(c));
+  },
+});
+await kimiRun({
+  name: "kimi-signin-kept",
+  share: kimiShare(KIMI_LATER),
+  replies: { [`${KIMI_API}/models`]: [{ status: 200, body: { data: [] } }], [`${KIMI_API}/usages`]: [{ status: 500 }, { status: 200, body: kimiUsageBody }] },
+  prompts: kimiPrompts,
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "empty");
+    await done(c);
+    await rateLimits(c);
+    await rateLimits(c);
+  },
+});
+await kimiRun({
+  name: "kimi-signin-other-model",
+  share: kimiShare(KIMI_LATER),
+  model: "moonshot/kimi-k2",
+  replies: { [`${KIMI_API}/models`]: [{ status: 401 }] },
+  prompts: kimiPrompts,
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "empty");
+    await done(c);
+  },
+});
+await kimiRun({
+  name: "kimi-profile-permission",
+  share: kimiShare(KIMI_LATER),
+  replies: {},
+  profile: true,
+  prompts: {
+    ask: {
+      updates: [chunk("Profile.")],
+      requests: [
+        {
+          method: "session/request_permission",
+          params: {
+            toolCall: { toolCallId: "p1", title: "Write file", kind: "edit", status: "pending", rawInput: { path: "a.txt" } },
+            options: [
+              { optionId: "allow", name: "Allow", kind: "allow_once" },
+              { optionId: "deny", name: "Deny", kind: "reject_once" },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "ask");
+    await done(c);
   },
 });
 process.exit(0);
