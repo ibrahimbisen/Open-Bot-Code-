@@ -59,6 +59,7 @@ impl Answer {
         Self { status: 404, headers: Vec::new(), body: b"Not found".to_vec() }
     }
 
+    #[cfg(test)]
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
     }
@@ -260,7 +261,7 @@ pub async fn answer(services: &AppServices, scheme: &str, asked: &Asked<'_>) -> 
 }
 
 async fn attachment(services: &AppServices, asked: &Asked<'_>) -> Option<Answer> {
-    let id = asked.url.path().split('/').filter(|segment| !segment.is_empty()).next_back()?.to_owned();
+    let id = asked.url.path().split('/').rfind(|segment| !segment.is_empty())?.to_owned();
     let file = services.agents().resolve_attachment(&id).await.ok()??;
     let (path, mime_type) = (text(&file, "path")?, text(&file, "mimeType")?);
     let name = text(&file, "name").unwrap_or_default();

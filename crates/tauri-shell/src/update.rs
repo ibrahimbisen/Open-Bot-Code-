@@ -997,31 +997,31 @@ impl<B: Backend> Inner<B> {
     /// `#check(joinOutstandingRequest)`.
     async fn check(self: &Arc<Self>, join: bool) -> Status {
         enum Start {
-            Answer(Status),
+            Answer(Box<Status>),
             Superseding,
             Check(u64),
         }
         let start = {
             let mut state = self.lock();
             if !self.active(&state) || state.teardown_committed {
-                Start::Answer(state.status.clone())
+                Start::Answer(Box::new(state.status.clone()))
             } else if state.status.phase == Phase::Ready {
                 Start::Superseding
             } else if state.status.phase.busy() {
                 if state.status.phase == Phase::Downloading && !join {
                     self.schedule_check(&mut state, self.options.timing.check_interval);
                 }
-                Start::Answer(state.status.clone())
+                Start::Answer(Box::new(state.status.clone()))
             } else if state.check_request.is_some() && !join {
                 self.schedule_check(&mut state, self.options.timing.check_interval);
-                Start::Answer(state.status.clone())
+                Start::Answer(Box::new(state.status.clone()))
             } else {
                 state.check_generation += 1;
                 Start::Check(state.check_generation)
             }
         };
         let generation = match start {
-            Start::Answer(status) => return status,
+            Start::Answer(status) => return *status,
             Start::Superseding => return self.check_superseding().await,
             Start::Check(generation) => generation,
         };

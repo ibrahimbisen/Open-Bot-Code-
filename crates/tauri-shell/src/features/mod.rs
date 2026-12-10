@@ -206,16 +206,22 @@ pub fn main_renderer_reset(app: &AppHandle) {
 
 /// The channels of this module.
 pub fn handles(channel: &str) -> bool {
-    deep_links::CHANNELS.contains(&channel)
-        || matches!(
-            channel,
-            app_behavior::GET_CHANNEL
-                | app_behavior::SET_CHANNEL
-                | app_input::CHANNEL
-                | update_feed::GET_CHANNEL
-                | update_feed::SET_CHANNEL
-        )
+    CHANNELS.contains(&channel)
 }
+
+/// Every request channel of this module, as text for `tools/ipc-coverage.ts` (a test keeps it equal to the modules'
+/// constants).
+pub const CHANNELS: &[&str] = &[
+    "app:get-behavior-preference",
+    "app:set-behavior-preference",
+    "shell:app-input",
+    "app-update:get-feed",
+    "app-update:set-feed-url",
+    "servers:take-pending-invite",
+    "plugins:take-pending-listing",
+    "marketplace:take-pending-listing",
+    "agent-templates:take-pending-link",
+];
 
 /// The app channels of this module. Only the main and chat windows call them (the overlay windows have no such API).
 pub async fn call(app: &AppHandle, label: &str, channel: &str, args: &[Value]) -> Result<Value, String> {
@@ -467,6 +473,22 @@ pub fn flush_window_state(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_channel_list_is_the_modules_constants() {
+        let mut modules = vec![
+            super::app_behavior::GET_CHANNEL,
+            super::app_behavior::SET_CHANNEL,
+            super::app_input::CHANNEL,
+            super::update_feed::GET_CHANNEL,
+            super::update_feed::SET_CHANNEL,
+        ];
+        modules.extend(super::deep_links::CHANNELS);
+        let mut listed = super::CHANNELS.to_vec();
+        modules.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(listed, modules);
+    }
+
     use super::*;
 
     #[test]
