@@ -12,8 +12,8 @@ const AGENT: &str = "agent-22222222-2222-4222-8222-222222222222";
 
 /// `AgentApiKeys.removeAgent` (`src/backend/agent-api-keys.ts:156`) removes `<userData>/agent-api-keys/<id>` (the
 /// saved key files) and `<userData>/agent-api-keys/.vault/<id>` when the agent is deleted (`agent-removal.ts:246`).
+/// Fixed by AGENT-STORE in `c9c0ebd6a`; this test now guards it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-020"]
 async fn rp020_a_deleted_agent_leaves_no_api_key_files() {
     let folder = tempfile::tempdir().unwrap();
     let user_data = folder.path().join("userData");
