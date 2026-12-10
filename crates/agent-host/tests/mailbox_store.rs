@@ -3,6 +3,9 @@
 //! events and command receipts, the rows of the mailbox tables as stored (the JSON columns as text), and the files under
 //! the folder. The races start each step at once, in order (a step runs until it waits for the disk), then end them all.
 //! The recorder's header describes the format and the normalization.
+//!
+//! Unix only: the recording has the unix modes of the files (`chmod` steps, the 0700 and 0600 of the store).
+#![cfg(unix)]
 use codebot_agent_host::error::AgentError;
 use codebot_agent_host::mailbox::{EnqueueInput, Io, Mailbox};
 use codebot_agent_host::store::StoreDb;
